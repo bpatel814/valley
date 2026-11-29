@@ -37,10 +37,10 @@ function ensureGateStyles() {
 }
 
 const CHALLENGES = [
-  { question: "What is two plus three?", answer: "5", choices: ["4", "5", "6"] },
-  { question: "What is one plus three?", answer: "4", choices: ["3", "4", "5"] },
-  { question: "What is six minus two?", answer: "4", choices: ["3", "4", "5"] },
-  { question: "What is three plus three?", answer: "6", choices: ["5", "6", "7"] },
+  { question: "2 + 3 = ?", answer: "5", choices: ["4", "5", "6"] },
+  { question: "1 + 3 = ?", answer: "4", choices: ["3", "4", "5"] },
+  { question: "2 + 2 = ?", answer: "4", choices: ["3", "4", "5"] },
+  { question: "3 + 3 = ?", answer: "6", choices: ["5", "6", "7"] },
 ];
 
 /** Pure helper, exported so the adult check can be verified without a browser. */
