@@ -21,7 +21,7 @@ export class LivingGuidance {
         if (event?.id !== route || !event.mounted || this.entered || this.disposed) return;
         this.entered = true; this.guide(false);
       }),
-      events.on('screen:leave', event => { if (event?.id === route) this.interrupt(); }),
+      events.on('screen:leave', event => { if (event?.id === route) this.dispose(); }),
       events.on('settings:changed', () => this.interrupt()),
       events.on('mute:changed', () => this.interrupt()),
       events.on('session:end', () => this.interrupt()),

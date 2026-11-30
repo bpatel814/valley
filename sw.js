@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "ecd380e460f1";
+const CACHE_VERSION = "792d744af634";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -2521,8 +2521,8 @@ const PRECACHE_REVISIONS = {
   "./css/valley-home.css": "73a1ca335a3e",
   "./css/valley.css": "ef35f13d0aaf",
   "./css/water-garden.css": "d3fe8dce39f5",
-  "./demo.html": "be35eb6b60a9",
-  "./index.html": "39f253e9e0d7",
+  "./demo.html": "86357cfb83ee",
+  "./index.html": "53c1fe945d9f",
   "./js/app.js": "7d10e9930108",
   "./js/audio/music.js": "e6c90b48637f",
   "./js/audio/recorder.js": "772f7771a61d",
@@ -2634,7 +2634,7 @@ const PRECACHE_REVISIONS = {
   "./js/world/garden-cafe.js": "6f8c6c1c6c8d",
   "./js/world/idle-help.js": "21de222bd116",
   "./js/world/lazy-screen.js": "8647303991a8",
-  "./js/world/living-guidance.js": "585e2d8d73b1",
+  "./js/world/living-guidance.js": "969ea229f963",
   "./js/world/palette.js": "face2cb20a96",
   "./js/world/picture-view.js": "60448bd37230",
   "./js/world/pip.js": "6081d01a3de4",
