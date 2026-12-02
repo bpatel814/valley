@@ -10,6 +10,8 @@ import bus from "../bus.js";
 import { P } from "../palette.js";
 import { addScenery, picture } from "../scene.js";
 import { gardenSprite, playMarkMagic, playScribbleWind } from "../mark-magic.js";
+import { GARDEN_PATHS, nextGardenPath, nextGardenCircuit } from "../../data/garden-paths.js";
+import { gardenBedButton, openGardenBench } from "../garden-bench.js";
 import { GLYPHS } from "../../data/letters.js";
 import {
   PREWRITING_SEQUENCE, getPrewritingGlyph, GARDEN_NAME_LETTERS, gardenFlagProgress,
@@ -19,7 +21,7 @@ import { pickNext } from "../../engine/adaptive.js";
 import settings from "../../state/settings.js";
 import progress from "../../state/progress.js";
 import resume from "../../state/resume.js";
-import { gardenDraftKey, loadGardenDrafts, saveGardenDraft, flushGardenDraftWrites } from "../../state/garden-drafts.js";
+import { gardenDraftKey, keepGardenPlot, loadGardenDrafts, saveGardenDraft, flushGardenDraftWrites } from "../../state/garden-drafts.js";
 import speech from "../../audio/speech.js";
 import sfx from "../../audio/sfx.js";
 import pip from "../pip.js";
@@ -67,6 +69,7 @@ const GARDEN_ACTIONS = Object.freeze({
 });
 
 export function gardenActionPlan(item) {
+  if (GARDEN_PATHS[item]) return { start:[7,12], goals:[], startArt:'ui/leaf_badge' };
   return GARDEN_ACTIONS[item] || null;
 }
 
@@ -89,6 +92,10 @@ function gardenAction(item) {
   context.className = "garden-action garden-action--" + item;
   context.dataset.action = item;
   context.setAttribute("aria-label", "Your little garden path");
+  if (GARDEN_PATHS[item]) {
+    context.setAttribute("aria-label", GARDEN_PATHS[item].name);
+    return context;
+  }
 
   if (item === "rain") {
     const link = document.createElement("span");
@@ -165,6 +172,8 @@ export const garden = {
     this._restoring = false;
     this._editSerial = 0;
     this._savedNameAttempts = [];
+    this._plots = {};
+    this._closeBench = null;
     this.host = host;
 
     const s = settings.get() || {};
@@ -185,6 +194,10 @@ export const garden = {
     this.root = root;
     this._flags = this._raynaGarden ? this._hangNameFlags() : null;
     this._updateNameFlags();
+    if (this.mode === 'explore') {
+      this._bedButton = gardenBedButton(() => this._openBench());
+      root.append(this._bedButton);
+    }
     root.addEventListener('pointerdown', event => {
       if (this._checkpointing) { event.preventDefault(); event.stopImmediatePropagation(); }
     }, true);
@@ -213,7 +226,11 @@ export const garden = {
     this._openingGarden = true;
     if (this._gardenRetry) this._gardenRetry.disabled = true;
     let saved;
-    try { saved = await loadGardenDrafts(); }
+    try {
+      saved = await loadGardenDrafts();
+      if (!this._alive || this._visit !== visit) return;
+      this._plots = saved.plots || {};
+    }
     catch {
       if (!this._alive || this._visit !== visit) return;
       if (!this._gardenRecovery) {
@@ -256,8 +273,25 @@ export const garden = {
     await this._saveResume(completed);
   },
 
+  _openBench() {
+    if (this._closeBench || !this.tracer || this.busy()) return;
+    this._disarmFlow();
+    this._closeBench = openGardenBench(this.root,this._plots,this.item,
+      id => { this._disarmFlow(); void this._advance(id,{ flow:true, replay:true }); },
+      () => {
+        this._closeBench = null;
+        if (this._alive && this._completed && !this._independent) this._offerNext(true,{ flow:true });
+      });
+  },
+
   _pick(last) {
     if (this.mode === "explore") {
+      if (this._includeName && (GARDEN_PATHS[last] || GARDEN_NAME_LETTERS.includes(last))) {
+        const history = this._nameHistory();
+        const turns = new Set(history.filter(id => gardenNameSlot(id) >= 0)).size;
+        return nextGardenCircuit(last,turns,GARDEN_NAME_LETTERS[nextGardenNameSlot(history)],this._plots);
+      }
+      if (GARDEN_PATHS[last]) return nextGardenPath(last,this._plots);
       if (this._includeName) return nextExploreMark(last, this._nameHistory());
       const plays = ((progress.get().journey || {}).plays || 0);
       const at = Math.max(0, PREWRITING_SEQUENCE.indexOf(last));
@@ -281,7 +315,7 @@ export const garden = {
       if (this._includeName && GARDEN_NAME_LETTERS.includes(item)) {
         return { id: item, kind: "trace", glyph: GLYPHS[item], char: item };
       }
-      const id = PREWRITING_SEQUENCE.includes(item) ? item : PREWRITING_SEQUENCE[0];
+      const id = getPrewritingGlyph(item) ? item : PREWRITING_SEQUENCE[0];
       return { id, kind: "prewriting", glyph: getPrewritingGlyph(id), char: null };
     }
     const char = GLYPHS[item] ? item : "R";
@@ -350,7 +384,8 @@ export const garden = {
     this.actionContext = this.kind === "prewriting" ? gardenAction(this.item) : null;
     if (this.actionContext) box.appendChild(this.actionContext);
 
-    const level = this._level(this.char);
+    const level = GARDEN_PATHS[this.item] ? GARDEN_PATHS[this.item].stage - 1 : this._level(this.char);
+    if (GARDEN_PATHS[this.item]) box.dataset.trailLevel = String(level+1);
     if (level === 3 && this.char) {
       const model = document.createElement("div");
       model.className = "model-letter";
@@ -716,7 +751,12 @@ export const garden = {
     this._completed = true;
     this._friendMunch();
     const consequence = this._revealActionConsequence(visit, item);
+    const ink = kind === 'prewriting' ? this.tracer?.snapshot?.().strokes : null;
     const play = await progress.recordPlay(kind, item, resultAttemptId);
+    if (play.credited && ink?.length) {
+      try { const plots = await keepGardenPlot(item,ink); if (plots && this._active(visit,item)) this._plots = plots; }
+      catch { if (this._active(visit,item)) this._saveNotice('This garden flower could not be kept. Your mark is still on its paper.'); }
+    }
     // A finishing edit retires the visual visit, but this same accepted paper
     // still owns its one letter credit. A different paper or retired screen does not.
     if (kind === "trace" && play.credited && this._alive && this.item === item && this._attemptId === resultAttemptId) await progress.recordTrace(char, tier);
@@ -999,8 +1039,8 @@ export const garden = {
     speech.say("ui_choose_next");
   },
 
-  async _advance(next, { flow = false } = {}) {
-    if (!this._alive || !next || this._moving || next === this.item) return;
+  async _advance(next, { flow = false, replay = false } = {}) {
+    if (!this._alive || !next || this._moving || (next === this.item && !replay)) return;
     if (this._penDown || this.tracer?.pen?.drawing || !await this._checkpoint()) return;
     const visit = this._visit;
     this._moving = true;
@@ -1011,7 +1051,7 @@ export const garden = {
     const previous = saved.drafts[gardenDraftKey(next, this.mode)];
     // Automatically reopening a mark for another round makes a fresh guided
     // paper. Incomplete and deliberately restored papers retain full fidelity.
-    const stored = flow && this._includeName && previous?.completed && !previous.independent
+    const stored = flow && (this._includeName || replay) && previous?.completed && !previous.independent
       ? { resetRecovery: previous.resetRecovery || this._recoveryEntry(previous) } : previous;
     sfx.play("tap");
     const panes = [this.friendHost, this.stage, this.nextHost];
@@ -1114,6 +1154,7 @@ export const garden = {
   },
 
   onBack() {
+    if (this._closeBench) { this._closeBench(); return; }
     router.go("map", {}, { dir: "right" });
   },
 
@@ -1121,6 +1162,9 @@ export const garden = {
     this._disarmFlow();
     this._unbloom();
     this._alive = false;
+    this._closeBench?.();
+    this._closeBench = null;
+    this._bedButton = null;
     this._visit = null;
     for (const timer of this._timers) clearTimeout(timer);
     this._timers = [];

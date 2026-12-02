@@ -1,5 +1,6 @@
 // Garden marks belong to their own subject and support mode, beyond route resume.
 import db from './db.js';
+import { gardenPreview, normaliseGardenPlots } from './garden-bed.js';
 import { GLYPHS } from '../data/letters.js';
 import { PREWRITING_GLYPHS } from '../data/prewriting.js';
 
@@ -66,6 +67,7 @@ export function normaliseGardenDrafts(raw = {}) {
     if (drafts[key]?.mode === mode) lastByMode[mode] = key;
   }
   const result = { v: 1, drafts, lastByMode };
+  if (raw.plots !== undefined) result.plots = normaliseGardenPlots(raw.plots);
   if (new TextEncoder().encode(JSON.stringify(result)).byteLength > GARDEN_DRAFTS_MAX_BYTES) throw error('garden-draft-capacity');
   return result;
 }
@@ -85,6 +87,17 @@ export function saveGardenDraft(raw, { io = db } = {}) {
     const clean = normaliseGardenDrafts({ ...store, drafts: { ...store.drafts, [key]: draft }, lastByMode: { ...store.lastByMode, [draft.mode]: key } });
     await io.put('kv', GARDEN_DRAFTS_KEY, clean);
     return { draft: clone(draft), persistent: io.status().persistent };
+  });
+}
+// Garden flowers use the same saved record, write queue and family backup as the editable papers.
+export function keepGardenPlot(item, strokes, { io = db } = {}) {
+  const preview = gardenPreview(item,strokes);
+  if (!preview) return Promise.resolve(null);
+  return enqueue(async () => {
+    const store = await read(io);
+    const clean = normaliseGardenDrafts({ ...store, plots:{ ...store.plots, [item]:preview } });
+    await io.put('kv',GARDEN_DRAFTS_KEY,clean);
+    return clean.plots;
   });
 }
 export function flushGardenDraftWrites() { return tail; }

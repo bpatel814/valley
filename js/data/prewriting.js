@@ -2,6 +2,7 @@
 // GLYPHS contract as letters.js, so Tracer, guide and scorer need no special cases.
 // The order moves from one straight pull to curves, closed shapes and crossings.
 
+import { GARDEN_PATHS } from './garden-paths.js';
 import { GLYPHS } from "./letters.js";
 
 export const PREWRITING_GLYPHS = {
@@ -73,6 +74,8 @@ export const PREWRITING_SEQUENCE = Object.freeze([
   "cross",
 ]);
 
+Object.assign(PREWRITING_GLYPHS, GARDEN_PATHS);
+
 export const GARDEN_NAME_LETTERS = Object.freeze(["R", "A", "Y", "N", "A"]);
 
 // Explore drafts use this catalog for validation. Name letters keep their own
@@ -82,7 +85,7 @@ for (const char of new Set(GARDEN_NAME_LETTERS)) {
 }
 
 export function getPrewritingGlyph(id) {
-  return PREWRITING_SEQUENCE.includes(id) ? PREWRITING_GLYPHS[id] : null;
+  return GARDEN_PATHS[id] || (PREWRITING_SEQUENCE.includes(id) ? PREWRITING_GLYPHS[id] : null);
 }
 
 export function gardenNameSlot(attemptId) {

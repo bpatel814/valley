@@ -1,3 +1,5 @@
+import { GARDEN_PATHS } from "../data/garden-paths.js";
+import { growMark } from "./growing-mark-magic.js";
 import { christmasActive } from "../data/season.js";
 import settings from "../state/settings.js";
 import sfx from "../audio/sfx.js";
@@ -128,7 +130,15 @@ export function playMarkMagic(item, paper, tracer, reduced) {
     { transform: "translate(-50%, -50%) scale(1)", opacity: 1 },
   ], { duration, delay, easing: "ease-out" });
 
+  const plot = GARDEN_PATHS[item];
+  if (plot) {
+    layer.dataset.subject = plot.subject;
+    growMark(plot.subject,{ layer,route,strokes,start,end,center,bounds,w,h,reduced,sprite,travel,paintLines,pulse,later,motion,sfx });
+  }
   if (item === "rain") {
+    const mama = sprite(layer, "marks/growing/mama-umbrella", "mama-umbrella", h * .39,
+      { x: Math.max(h*.18, Math.min(w-h*.18, end.x+h*.19)), y: Math.min(h*.78,end.y-h*.11) });
+    pulse(mama,.7,450,420);
     sprite(layer, "marks/cloud", "cloud", h * .39, { x: start.x, y: Math.max(h * .11, start.y - h * .04) });
     for (let i = 0; i < 3; i++) {
       const drop = sprite(layer, winter ? "christmas/home/snowflake" : "stories/raindrop", "drop", h * (.17 - i * .026), reduced ? route[Math.floor(route.length * (i + 1) / 4)] : start);

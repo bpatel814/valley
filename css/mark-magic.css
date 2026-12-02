@@ -138,3 +138,35 @@
   .garden:has(.garden-flags) .garden-current { top:1px;left:77px; }
 }
 
+.garden-bed-entry { position:absolute; left:4%; bottom:6%; z-index:3; width:clamp(66px,9vw,112px); height:clamp(67px,12vh,98px); background:none; border:0; cursor:pointer; }
+.garden-bed-entry img:first-child { width:100%; height:100%; object-fit:contain; }
+.garden-bed-entry img:last-child { position:absolute; width:32%; height:32%; right:0; bottom:0; }
+.garden-bench { inset:0; margin:auto; width:min(88vw,900px); height:min(83vh,640px); max-width:94vw; max-height:94vh; box-sizing:border-box; overflow:hidden; padding:12px; border:5px solid #73563b; border-radius:22px; background:#d6b38b url('../assets/art/final/marks/growing/bench.webp') center/cover; color:#453327; }
+.garden-bench::backdrop { background:#233c32b5; }
+.garden-bench button { display:grid; place-items:center; padding:0; min-width:64px; min-height:64px; border:3px solid #936d40; border-radius:15px; background:#fff2cf; color:#654c30; cursor:pointer; }
+.garden-bench button:focus-visible,.garden-bed-entry:focus-visible { outline:4px solid #07738b; outline-offset:1px; }
+.garden-bench-back,.garden-bench-more { position:absolute; top:3%; font:700 46px/1 system-ui; }
+.garden-bench-back { left:2%; } .garden-bench-more { right:2%; }
+.garden-bench-levels { position:absolute; left:21%; right:21%; top:3%; display:flex; justify-content:center; gap:8px; }
+.garden-bench-levels button { width:min(27%,110px); }
+.garden-bench-levels [aria-pressed=true] { background:#e0f3bc; border-color:#38794d; box-shadow:inset 0 0 0 2px #59925e; }
+.garden-bed-leaves { display:flex; justify-content:center; }
+.garden-bed-leaves img { width:min(2.7vw,28px); min-width:15px; height:35px; object-fit:contain; }
+.garden-bench-plots { position:absolute; inset:21% 9% 16%; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); grid-auto-rows:minmax(0,1fr); gap:clamp(6px,1.8vh,15px); }
+.garden-bench-plots .garden-bench-plot { position:relative; overflow:hidden; background:#fffbed; border:2px solid #a1794d; border-radius:8px 15px 9px 13px; box-shadow:1px 4px 0 #8a6b45; }
+.garden-bench-plot img { position:absolute; object-fit:contain; right:3%; bottom:5%; width:43%; height:58%; }
+.garden-bench-plot svg { width:74%; height:91%; margin-right:16%; }
+.garden-bench path { fill:none; stroke:#bf8a60; stroke-width:5; stroke-linecap:round; stroke-linejoin:round; }
+.garden-bench .is-grown { background:#e7f3d7; border-color:#71925e; }
+.garden-bench .is-grown path,.garden-bench-grown path { stroke:#528b68; }
+.garden-bench-grown { position:absolute; bottom:1%; left:9%; right:9%; height:13%; display:flex; justify-content:center; border-radius:14px; background:#805a3b; border-bottom:4px solid #66482d; }
+.garden-bench-grown[hidden] { display:none; }
+.garden-bench-grown button { min-width:0; min-height:0; width:min(12%,74px); height:95%; background:#fbe5aa; border-radius:48% 44% 14% 18%; border:2px solid #916c3e; position:relative; }
+.garden-bench-grown svg { position:absolute; width:85%; height:80%; bottom:0; }
+.garden-bench-grown img { position:absolute; right:5%; top:0; height:48%; width:48%; object-fit:contain; }
+@media(max-height:524px) {
+  .garden-bench { height:91vh; }
+  .garden-bench-plots { inset:26% 8% 19%; }
+  .garden-bench-grown { height:18%; }
+}
+
