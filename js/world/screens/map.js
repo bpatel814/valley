@@ -37,6 +37,7 @@ const REGIONS = [
 ];
 const ROUTE_LABELS = {
   'town-tracks':['Town','Build roads and a station','shapes'],
+  'ice-cream-shop':['Ice cream shop','Make ice cream','shapes'],
   garden:['Garden','Make marks','mark'], meadow:['Words','Make a name','letter'], stories:['Stories','Make a story','book'],
   studio:['Draw','Paint and stamp','brush'], bridge:['Draw along','Make a picture','brush'], 'picture-post':['Picture mail','Send a picture','book'],
   'rolling-run':['Rolling hill','Roll a toy','shapes'], 'river-run':['River','Float a toy','shapes'], 'toy-workshop':['Toy workshop','Make a toy','shapes'],
@@ -48,6 +49,7 @@ const ROUTE_LABELS = {
 // Existing clips describe the destination without asking for controls not yet visible.
 export const MAP_GROUP_VOICES = Object.freeze({ together:'halloween_lane_invite' });
 export const MAP_ROUTE_VOICES = Object.freeze({
+  'ice-cream-shop':'shop_intro',
   garden:'ui_lets_feed', meadow:'ui_unicorn_lost_colors', stories:'play_stage_invite', studio:'family_mural_intro', bridge:'ui_lets_draw',
   'picture-post':'picture_post_intro', 'animal-friends':'object_cat',
   'boo-hollow':'halloween_boo_welcome', 'water-garden':'wg_free',
@@ -55,6 +57,7 @@ export const MAP_ROUTE_VOICES = Object.freeze({
 });
 export const MAP_ROUTE_PICTURES = Object.freeze({
   "town-tracks": "assets/art/final/town-map.svg",
+  "ice-cream-shop": "assets/art/final/ice-cream-shop/door.webp",
   "garden": "assets/art/final/characters/caterpillar_idle.webp",
   "meadow": "assets/art/final/characters/unicorn_idle.webp",
   "stories": "assets/art/final/stories/basket.webp",
@@ -426,7 +429,7 @@ export const map = {
         w = christmasActive(settings.get()) ? Math.round(h * .76) : Math.round(h * 1.48);
       }
       if (id === 'family-visitor') { h = tablet ? 122 : 78; w = Math.round(h*.78); }
-      if (['stories','bridge'].includes(id)) w = h = tablet ? 125 : 86;
+      if (['stories','bridge','ice-cream-shop'].includes(id)) w = h = tablet ? 125 : 86;
       if (id === 'perch') w = h = Math.max(64, Math.min(108, Math.min(width,height) * .10));
       if (id === 'sun' || id.startsWith('cloud-')) { w = tablet ? 105 : 64; h = tablet ? 78 : 64; }
       if (item.kind === 'friends' || id === 'visitor') w = h = tablet ? 80 : 64;

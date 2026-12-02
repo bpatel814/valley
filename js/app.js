@@ -36,6 +36,7 @@ const stories = lazyScreen('stories', () => import('./world/screens/stories.js')
 const discovery = lazyScreen('discovery', () => import('./world/screens/discovery.js'));
 const treehouse = lazyScreen('treehouse', () => import('./world/screens/treehouse.js'));
 const playStage = lazyScreen('play-stage', () => import('./world/screens/play-stage.js'));
+const shop = lazyScreen('ice-cream-shop', () => import('./world/screens/ice-cream-shop.js'));
 const picnic = lazyScreen('picnic', () => import('./world/screens/picnic.js'));
 const buildLab = lazyScreen('build-lab', () => import('./world/screens/build-lab.js'));
 const waterGarden = lazyScreen('water-garden', () => import('./world/screens/water-garden.js'));
@@ -49,7 +50,7 @@ const riverRun = lazyScreen('river-run', () => import('./world/screens/river-run
 const booHollow = lazyScreen('boo-hollow', () => import('./world/screens/boo-hollow.js'));
 const grandma = lazyScreen('grandma', () => import('./world/screens/grandma.js'));
 const LAZY_ACTIVITIES = [garden, meadow, bridge, studio, stories, discovery, treehouse, playStage, animalFriends, grandma,
-  picnic, buildLab, waterGarden, picturePost, toyWorkshop, rollingRun, townTracks, musicBand, riverRun, booHollow];
+  picnic, shop, buildLab, waterGarden, picturePost, toyWorkshop, rollingRun, townTracks, musicBand, riverRun, booHollow];
 
 let sessionStarted = false;
 let recapDue = false;
@@ -234,7 +235,7 @@ async function boot() {
   window.addEventListener('pointerdown', unlockAudio, true);
   window.addEventListener('keydown', unlockAudio, true);
   router.init(document.getElementById('app'));
-  for (const screen of [welcome, map, garden, meadow, bridge, studio, stories, discovery, treehouse, playStage, picnic, buildLab, waterGarden, picturePost, toyWorkshop, rollingRun, townTracks, riverRun, musicBand, animalFriends, booHollow, grandma, mamaBreak, parent]) { if (!temporaryDemo || screen !== parent) router.register(screen); }
+  for (const screen of [welcome, map, garden, meadow, bridge, studio, stories, discovery, treehouse, playStage, picnic, shop, buildLab, waterGarden, picturePost, toyWorkshop, rollingRun, townTracks, riverRun, musicBand, animalFriends, booHollow, grandma, mamaBreak, parent]) { if (!temporaryDemo || screen !== parent) router.register(screen); }
   if (!temporaryDemo) installParent(router);
   new Particles(document.getElementById('fx'));
   bus.on('settings:changed', applySettings);

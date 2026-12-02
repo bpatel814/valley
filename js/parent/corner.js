@@ -30,6 +30,7 @@ import {
 } from "../state/meadow-labels.js";
 import { normalizeDiscoveryState, flushDiscoveryWrites, load as loadDiscovery } from "../state/discovery.js";
 import { enterFullscreen, exitFullscreen, fullscreenElement, isStandalone } from "../engine/immersive.js";
+import { SHOP_KEY, restoredShop } from "../data/ice-cream-shop.js";
 import picnicState, { PICNIC_KEY, normalizePicnicStore } from "../state/picnic.js";
 import buildLabState, { BUILD_LAB_KEY, normalizeBuildLabState, buildLabGalleryKey, buildLabGalleryRow } from "../state/build-lab.js";
 import { WATER_GARDEN_KEY, normalizeWaterGardenStore, flushWaterGarden } from "../state/water-garden.js";
@@ -120,7 +121,7 @@ export const BACKUP_KV_KEYS = [
   MANDIR_KEY,
   "scrapbook", "family_mural_draft", "studio:draft:v1", "discovery", "stories.v1",
   "valley:display:v1", "valley-home:v1", MEADOW_LABELS_KEY, PLAY_STAGE_CURRENT_KEY,
-  PICNIC_KEY, BUILD_LAB_KEY, WATER_GARDEN_KEY, PICTURE_POST_KEY, BRIDGE_DRAFTS_KEY, TOY_WORKSHOP_KEY, ROLLING_RUN_KEY, MUSIC_BAND_KEY, ANIMAL_FRIENDS_KEY, MEADOW_DRAFTS_KEY, RIVER_RUN_KEY, GARDEN_DRAFTS_KEY,
+  SHOP_KEY, PICNIC_KEY, BUILD_LAB_KEY, WATER_GARDEN_KEY, PICTURE_POST_KEY, BRIDGE_DRAFTS_KEY, TOY_WORKSHOP_KEY, ROLLING_RUN_KEY, MUSIC_BAND_KEY, ANIMAL_FRIENDS_KEY, MEADOW_DRAFTS_KEY, RIVER_RUN_KEY, GARDEN_DRAFTS_KEY,
 ];
 
 /** Read completely before touching saved play; file access is not format validity. */
@@ -208,6 +209,7 @@ function checkedBackupEnvelope(obj) {
 }
 
 function normaliseBackupKv(key, value) {
+  if (key === SHOP_KEY) return restoredShop(value,value?.winter===true);
   if (key === MANDIR_KEY) return mandirDays(value);
   if (key === GARDEN_DRAFTS_KEY) return normaliseGardenDrafts(value);
   if (key === STORIES_KEY) return normaliseStoryState(value);
@@ -849,6 +851,7 @@ function playSection() {
     ["toy-workshop", "Toy workshop"],
     ["build-lab", "Build a bridge"],
     ["picnic", "Café and picnic"],
+    ["ice-cream-shop", "Ice cream shop"],
     ["music-band", "Music"],
     ["picture-post", "Picture mail"],
     ["boo-hollow", "Ghost friends"],

@@ -1,0 +1,32 @@
+const lines = {
+  intro: 'Who is at your ice cream shop? Look at the picture. Choose a cone or a cup.',
+  scoop: 'Tap a flavor, or scoop it onto your cone.',
+  serve: 'All ready? Ring the bell to give it to your friend.',
+  memory: 'Peek at the order. Tap your friend to see it again.',
+  two: 'Mint chip! Now you can stack two scoops.',
+  three: 'Stack three scoops. What will you put on top?',
+  blueberry: 'Blueberry is open! Look at that purple scoop.',
+  honey: 'A new flavor! Golden honey ripple.',
+  surprise: 'A surprise recipe! Let’s taste it.',
+  topping: 'There is room for a topping!',
+  mama: 'Mama closes her eyes for one more taste. Mmm!',
+  daddy: 'Daddy winks. He found his favorite bite!',
+  dada: 'Brrr! Dada’s forehead feels frosty. He grins.',
+  hiralba: 'Auntie giggles over her spoon. So creamy!',
+  ba: 'Ba tastes a little spoonful and smiles.',
+  ishan: 'Oh! A little ice cream on his nose!',
+  veer: 'Veer takes a big scoop. Delicious!',
+  bear: 'Bear licks his paw. He saved a little taste!',
+  unicorn_kitty: 'Unicorn Kitty has a dab of cream on her pink nose!',
+  chellar: 'Chellar licks his whiskers. Purr, purr!',
+  santa: 'Santa found a little cream in his beard!',
+  cocoa: 'Santa would like a warm cocoa with a star cookie.',
+  fish: 'A fishy scoop for Chellar! Add a crunchy fish cookie.',
+  next: 'Ring the bell for your next customer.',
+};
+export const SHOP_PHRASES = Object.fromEntries(
+  Object.entries(lines).map(([id, text]) => [
+    'shop_' + id,
+    { text, speaker: 'guide', note: 'Ice cream shop counter and customer reactions' },
+  ]),
+);

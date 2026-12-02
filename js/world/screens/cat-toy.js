@@ -450,10 +450,12 @@ export function createCatToy() {
     const toy = showFriend(slot, selected);
     setPhase('family-found');
     const who = seeker.dataset.who;
-    if (winter && who === 'mama' && selected === 'bear') {
+    const bearPose = who === 'daddy' ? personPose('daddy', winter ? 'christmas-found-bear' : 'found-bear')
+      : who === 'mama' && winter ? christmasArt('mama-finds-bear') : null;
+    if (selected === 'bear' && bearPose) {
       seeker.hidden = true;
       toy.classList.add('is-cuddling');
-      toy.firstElementChild.src = christmasArt('mama-finds-bear');
+      toy.firstElementChild.src = bearPose;
     } else {
       seeker.src = personPose(who, winter ? 'christmas-wave' : 'cheer');
     }

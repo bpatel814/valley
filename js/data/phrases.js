@@ -17,6 +17,7 @@ import { WORDS as WORD_CATALOG } from "./words.js";
 import { GLYPHS, UPPER, LOWER, DIGITS } from "./letters.js";
 import { SHOW_AND_TELL_PHRASES } from "./show-and-tell-phrases.js";
 import { STUDIO_PHRASES } from "./studio-phrases.js";
+import { SHOP_PHRASES } from "./shop-phrases.js";
 import { STORY_PHRASES } from "./story-phrases.js";
 import { DISCOVERY_PHRASES } from "./discovery-phrases.js";
 import { PLAY_STAGE_PHRASES } from "./play-stage-phrases.js";
@@ -51,6 +52,7 @@ export const PHRASES = {
   ...SHOW_AND_TELL_PHRASES,
   ...STUDIO_PHRASES,
   ...STORY_PHRASES,
+  ...SHOP_PHRASES,
   ...DISCOVERY_PHRASES,
   ...PLAY_STAGE_PHRASES,
   ...LIVING_PLAY_PHRASES,

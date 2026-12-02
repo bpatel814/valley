@@ -15,7 +15,7 @@ export const VALLEY_PLACES = Object.freeze([
   { id: 'toys', label: 'Toy glade', sound: 'chime',
     routes: ['discovery', 'piano', 'town-tracks', 'build-lab', 'music-band'] },
   { id: 'family', label: 'Family treehouse', sound: 'chime',
-    routes: ['treehouse', 'grandma', 'play-stage', 'picnic'] },
+    routes: ['treehouse', 'grandma', 'ice-cream-shop', 'play-stage', 'picnic'] },
 ].map(place => Object.freeze({ ...place, routes: Object.freeze(place.routes) })));
 
 // What each activity looks like standing in the valley. `friend` is a living
@@ -29,6 +29,7 @@ export const VALLEY_THINGS = Object.freeze({
   discovery: { art: 'assets/art/final/characters/discovery_idle.webp', label: 'Puzzles' },
   'town-tracks': { art: 'assets/art/final/town-map.svg', label: 'Town' },
   treehouse: { art: 'assets/art/final/places/together.webp', label: 'Scrapbook' },
+  'ice-cream-shop': {art:'assets/art/final/ice-cream-shop/door.webp', label:'Ice cream shop'},
   grandma: { art: 'assets/art/final/home/family-house.webp', label: 'Visit Ba' },
   'play-stage': { art: 'assets/art/final/play-stage/play_stage_booth_front.webp', label: 'Play stage',
     layers: ['assets/art/final/play-stage/play_stage_curtain_left.webp', 'assets/art/final/play-stage/play_stage_curtain_right.webp'] },
@@ -67,6 +68,7 @@ export function valleyLayout(isOpen) {
 export const BIG_ROUTES = Object.freeze(['grandma', 'piano', 'garden', 'studio', 'meadow', 'animal-friends']);
 export const HOME_ANCHORS = Object.freeze({
   'keepsake-tree': [.49,.59,.52,.54], 'family-visitor': [.63,.65,.68,.62],
+  'ice-cream-shop': [.68,.8,.77,.72],
   grandma: [.105,.59,.14,.58], piano: [.89,.59,.83,.49],
   garden: [.085,.97,.115,.91], meadow: [.247,.95,.42,.73],
   studio: [.916,.98,.875,.89], 'animal-friends': [.752,.96,.62,.94],

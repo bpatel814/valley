@@ -8,7 +8,9 @@ export const paintedPoses = {
     "looking",
     "namaste",
     "opening-gift",
-    "prasad"
+    "ordering",
+    "prasad",
+    "tasting"
   ],
   "dada": [
     "aarti",
@@ -18,15 +20,21 @@ export const paintedPoses = {
     "laughing",
     "looking",
     "opening-gift",
-    "pulling"
+    "ordering",
+    "pulling",
+    "tasting"
   ],
   "daddy": [
     "catching",
+    "christmas-found-bear",
     "christmas-wave",
+    "found-bear",
     "holding-gift",
     "looking",
     "opening-gift",
-    "sneaking-cookie"
+    "ordering",
+    "sneaking-cookie",
+    "tasting"
   ],
   "hiralba": [
     "cheer",
@@ -34,14 +42,18 @@ export const paintedPoses = {
     "holding-gift",
     "looking",
     "opening-gift",
+    "ordering",
     "standing",
+    "tasting",
     "wave"
   ],
   "ishan": [
     "christmas-wave",
     "holding-gift",
     "looking",
-    "opening-gift"
+    "opening-gift",
+    "ordering",
+    "tasting"
   ],
   "mama": [
     "catching",
@@ -49,7 +61,9 @@ export const paintedPoses = {
     "clapping",
     "holding-gift",
     "looking",
-    "opening-gift"
+    "opening-gift",
+    "ordering",
+    "tasting"
   ],
   "rayna": [
     "christmas-wave",
@@ -59,6 +73,8 @@ export const paintedPoses = {
     "christmas-wave",
     "holding-gift",
     "looking",
-    "opening-gift"
+    "opening-gift",
+    "ordering",
+    "tasting"
   ]
 };

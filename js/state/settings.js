@@ -41,7 +41,7 @@ export const REGIONS = [
 // Nov 16 2026). The ones off by default are being rebuilt as toys; each returns to
 // the default set when it passes.
 export const ACTIVITY_SWITCHES = [
-  "discovery", "treehouse",
+  "discovery", "treehouse", "ice-cream-shop",
   "town-tracks", "water-garden", "play-stage",
   "animal-friends", "rolling-run", "river-run", "toy-workshop", "build-lab",
   "picnic", "music-band", "picture-post", "boo-hollow",
@@ -177,7 +177,7 @@ export function isRegionEnabled(region) {
 export function activityRegion(route) {
   if (route === "boo-hollow") return "discovery";
   if (route === "toy-workshop") return "studio";
-  if (["play-stage", "picnic", "picture-post", "music-band"].includes(route)) return "treehouse";
+  if (["play-stage", "picnic", "picture-post", "music-band", "ice-cream-shop"].includes(route)) return "treehouse";
   if (["build-lab", "water-garden", "rolling-run", "town-tracks", "animal-friends", "river-run"].includes(route)) return "discovery";
   return route;
 }
@@ -197,7 +197,7 @@ export function isActivityEnabled(route) {
 export function enabledActivities() {
   const routes = enabledRegions();
   if (isRegionEnabled("treehouse")) routes.push("play-stage");
-  if (isRegionEnabled("treehouse")) routes.push("picnic", "picture-post", "music-band");
+  if (isRegionEnabled("treehouse")) routes.push("picnic", "picture-post", "music-band", "ice-cream-shop");
   if (isRegionEnabled("discovery")) routes.push("town-tracks", "build-lab", "water-garden", "rolling-run", "animal-friends", "river-run", "boo-hollow");
   if (isRegionEnabled("studio")) routes.push("toy-workshop");
   return routes.filter(isActivityEnabled);
