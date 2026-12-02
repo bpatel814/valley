@@ -48,8 +48,9 @@ const musicBand = lazyScreen('music-band', () => import('./world/screens/music-b
 const animalFriends = lazyScreen('animal-friends', () => import('./world/screens/animal-friends.js'));
 const riverRun = lazyScreen('river-run', () => import('./world/screens/river-run.js'));
 const booHollow = lazyScreen('boo-hollow', () => import('./world/screens/boo-hollow.js'));
+const doctor = lazyScreen('doctor', () => import('./world/screens/doctor.js'));
 const grandma = lazyScreen('grandma', () => import('./world/screens/grandma.js'));
-const LAZY_ACTIVITIES = [garden, meadow, bridge, studio, stories, discovery, treehouse, playStage, animalFriends, grandma,
+const LAZY_ACTIVITIES = [doctor, garden, meadow, bridge, studio, stories, discovery, treehouse, playStage, animalFriends, grandma,
   picnic, shop, buildLab, waterGarden, picturePost, toyWorkshop, rollingRun, townTracks, musicBand, riverRun, booHollow];
 
 let sessionStarted = false;
@@ -132,7 +133,7 @@ function updateChrome({ id } = {}) {
     session.startNewSession();
     sessionStarted = true;
   }
-  if (['welcome', 'parent', 'grandma', 'treehouse', 'play-stage', 'toy-workshop', 'rolling-run', 'town-tracks', 'music-band', 'animal-friends', 'river-run', 'mama-break'].includes(id)) {
+  if (['welcome', 'parent', 'doctor', 'grandma', 'treehouse', 'play-stage', 'toy-workshop', 'rolling-run', 'town-tracks', 'music-band', 'animal-friends', 'river-run', 'mama-break'].includes(id)) {
     pip.cancelOnboard();
     pip.hide();
   } else if (!progress.get().firstRunDone) {
@@ -235,7 +236,7 @@ async function boot() {
   window.addEventListener('pointerdown', unlockAudio, true);
   window.addEventListener('keydown', unlockAudio, true);
   router.init(document.getElementById('app'));
-  for (const screen of [welcome, map, garden, meadow, bridge, studio, stories, discovery, treehouse, playStage, picnic, shop, buildLab, waterGarden, picturePost, toyWorkshop, rollingRun, townTracks, riverRun, musicBand, animalFriends, booHollow, grandma, mamaBreak, parent]) { if (!temporaryDemo || screen !== parent) router.register(screen); }
+  for (const screen of [welcome, map, doctor, garden, meadow, bridge, studio, stories, discovery, treehouse, playStage, picnic, shop, buildLab, waterGarden, picturePost, toyWorkshop, rollingRun, townTracks, riverRun, musicBand, animalFriends, booHollow, grandma, mamaBreak, parent]) { if (!temporaryDemo || screen !== parent) router.register(screen); }
   if (!temporaryDemo) installParent(router);
   new Particles(document.getElementById('fx'));
   bus.on('settings:changed', applySettings);

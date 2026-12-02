@@ -48,7 +48,9 @@ export const DRAW_OBJECTS = [
 const P = (text, speaker, note) => ({ text, speaker: speaker || "guide", note: note || "" });
 
 import { MANDIR_LINES } from './mandir-phrases.js';
+import { DOCTOR_LINES } from './doctor.js';
 export const PHRASES = {
+  ...Object.fromEntries(Object.entries(DOCTOR_LINES).map(([key, text]) => [key, P(text, 'guide', 'pretend clinic')])),
   ...Object.fromEntries(Object.entries(MANDIR_LINES).map(([key,p])=>[key,{text:p.text,speaker:p.speaker,note:p.meaning}])) ,
   ...SHOW_AND_TELL_PHRASES,
   ...STUDIO_PHRASES,

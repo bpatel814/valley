@@ -15,7 +15,7 @@ export const VALLEY_PLACES = Object.freeze([
   { id: 'toys', label: 'Toy glade', sound: 'chime',
     routes: ['discovery', 'piano', 'town-tracks', 'build-lab', 'music-band'] },
   { id: 'family', label: 'Family treehouse', sound: 'chime',
-    routes: ['treehouse', 'grandma', 'ice-cream-shop', 'play-stage', 'picnic'] },
+    routes: ['treehouse', 'grandma', 'doctor', 'ice-cream-shop', 'play-stage', 'picnic'] },
 ].map(place => Object.freeze({ ...place, routes: Object.freeze(place.routes) })));
 
 // What each activity looks like standing in the valley. `friend` is a living
@@ -30,6 +30,7 @@ export const VALLEY_THINGS = Object.freeze({
   'town-tracks': { art: 'assets/art/final/town-map.svg', label: 'Town' },
   treehouse: { art: 'assets/art/final/places/together.webp', label: 'Scrapbook' },
   'ice-cream-shop': {art:'assets/art/final/ice-cream-shop/door.webp', label:'Ice cream shop'},
+  doctor: { art: 'assets/art/final/doctor/door.webp', label: 'Doctor Rayna: care for toys and family' },
   grandma: { art: 'assets/art/final/home/family-house.webp', label: 'Visit Ba' },
   'play-stage': { art: 'assets/art/final/play-stage/play_stage_booth_front.webp', label: 'Play stage',
     layers: ['assets/art/final/play-stage/play_stage_curtain_left.webp', 'assets/art/final/play-stage/play_stage_curtain_right.webp'] },
@@ -125,7 +126,14 @@ export function placeInMeadow(items, width, height, controls = []) {
     if (VALLEY_THINGS[item.id]) desired.floor = Math.round(height * .51);
     if (item.kind === 'friends') desired.floor = Math.round(height * .59);
     if (item.id.startsWith('cloud-') || item.id === 'sun' || item.id === 'rainbow') desired.ceiling = Math.max(item.h + 3, height * .42);
-    let spot = closestSpot(desired, occupied, width, height);
+    // The little clinic stands on the next strip of meadow, leaving the eight
+    // original doorways and new shop cart on their own paths.
+    if (item.id === 'doctor') {
+      desired.left = extent + 20;
+      desired.top = height * 0.55 - item.h;
+      extent = desired.left + item.w + 28;
+    }
+    let spot = closestSpot(desired, occupied, item.id === 'doctor' ? extent : width, height);
     if (!spot) {
       // Extend in touch-sized steps only when all collision-free spots are occupied.
       desired.left = extent - item.w / 2;

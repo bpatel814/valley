@@ -423,6 +423,7 @@ export const map = {
       if (BIG_ROUTES.includes(id)) w = h = base;
       if (['grandma','piano'].includes(id)) w = h = base + (tablet ? 42 : 14);
       if (height <= 350 && ['grandma','piano'].includes(id)) h = 125;
+      if (id === 'doctor') w = h = tablet ? 151 : 105;
       if (id === 'hero') { h = tablet ? 130 : 96; w = Math.max(66, Math.ceil(h * .70)); }
       if (id === 'keepsake-tree') {
         h = christmasActive(settings.get()) ? (tablet ? Math.min(255, height * .32) : Math.min(140, height * .31)) : (tablet ? 85 : 62);
@@ -444,7 +445,7 @@ export const map = {
       }
       return {...item, w, h};
     }).sort((a,b) => {
-      const order = item => ['pond','sky'].includes(item.habitat) ? 1.5 : rank(item.kind || item.id);
+      const order = item => item.id === 'doctor' ? Infinity : ['pond','sky'].includes(item.habitat) ? 1.5 : rank(item.kind || item.id);
       return order(a)-order(b);
     });
     let scene = placeInMeadow(specs,width,height,controls);

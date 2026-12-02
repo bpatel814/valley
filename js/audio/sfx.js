@@ -272,6 +272,12 @@ const SOUNDS = {
   jingle(t, out) {
     [784, 988, 1175].forEach((f0, i) => tone({ f0, t0: t + i * .105, dur: .31, peak: .11, attack: .014, out }));
   },
+  doctor_heartbeat(t, out) {
+    for (const start of [0, 0.57]) {
+      tone({ f0: 145, f1: 78, t0: t + start, dur: 0.13, peak: 0.15, attack: 0.018, out });
+      tone({ f0: 132, f1: 85, t0: t + start + 0.17, dur: 0.1, peak: 0.11, attack: 0.014, out });
+    }
+  },
   ding(t, out) {
     tone({ f0: 880, t0: t, dur: .78, peak: .16, attack: .012, out });
     tone({ f0: 2200, t0: t, dur: .2, peak: .026, out });
@@ -474,7 +480,7 @@ const SOUNDS = {
 // voice on a tablet speaker. These land every sound between -14 and -17 dBFS, with the
 // click, the nibble and the whoosh at the quiet end. The soft clipper holds the ceiling.
 const TRIM = {
-  jingle: 4, ding: 4, snow: 12, unwrap: 6, crunch: 7, munch: 5, sleigh: 4, hoho: 4,
+  doctor_heartbeat: 4, jingle: 4, ding: 4, snow: 12, unwrap: 6, crunch: 7, munch: 5, sleigh: 4, hoho: 4,
   knock: 8, door: 4, giggle: 4, cheer: 5, boing: 5, kiss: 7, snore: 5, meow: 4, purr: 5,
   woof: 4, moo: 4, oink: 5, beep: 5, buzz: 5, splash: 5, drip: 6, bubble: 6, rocket: 6, twinkle: 7,
   place: 6, success: 7, draw: 35,

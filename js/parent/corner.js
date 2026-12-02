@@ -845,6 +845,7 @@ function playSection() {
     ["town-tracks", "Town (trains and roads)"],
     ["water-garden", "Water garden"],
     ["play-stage", "Play stage"],
+    ["doctor", "Pretend clinic"],
     ["animal-friends", "Cat friend"],
     ["rolling-run", "Rolling hill"],
     ["river-run", "River"],

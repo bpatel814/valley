@@ -5,7 +5,7 @@ export const PLAY_GROUPS = Object.freeze([
   {id:'draw', title:'Draw', routes:['studio','bridge','picture-post']},
   {id:'play', title:'Play', routes:['boo-hollow','rolling-run','river-run','toy-workshop','animal-friends']},
   {id:'make', title:'Make', routes:['town-tracks','build-lab','water-garden','discovery','garden-cafe']},
-  {id:'together', title:'Together', routes:['treehouse','grandma','ice-cream-shop','picnic','music-band','play-stage']},
+  {id:'together', title:'Together', routes:['treehouse','grandma','doctor','ice-cream-shop','picnic','music-band','play-stage']},
 ].map(group=>Object.freeze({...group,routes:Object.freeze(group.routes)})));
 // A café is a distinct saved-work-preserving view of the existing Picnic route.
 export function resolvePlayDestination(id) {

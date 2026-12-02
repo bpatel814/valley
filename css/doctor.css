@@ -1,0 +1,471 @@
+.doctor-room {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+  background: #ffebc9;
+  touch-action: manipulation;
+}
+.doctor-room img {
+  display: block;
+  user-select: none;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+.doctor-room [hidden] {
+  display: none !important;
+}
+.doctor-backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+}
+.doctor-rayna {
+  position: absolute;
+  right: 66%;
+  bottom: 18.5%;
+  width: 28%;
+  height: 56%;
+  pointer-events: none;
+}
+.doctor-rayna img {
+  display: none;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: 100% 100%;
+}
+.doctor-rayna[data-pose='welcome'] .doctor-rayna-welcome,
+.doctor-rayna[data-pose='listen'] .doctor-rayna-listen,
+.doctor-rayna[data-pose='joy'] .doctor-rayna-joy {
+  display: block;
+}
+.doctor-room button {
+  font: inherit;
+  cursor: pointer;
+  appearance: none;
+  margin: 0;
+  min-width: 48px;
+  min-height: 48px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.doctor-room button:focus-visible {
+  outline: 4px solid #8162a4;
+  outline-offset: 3px;
+}
+.doctor-room button:disabled {
+  cursor: default;
+}
+.doctor-patient {
+  position: absolute;
+  left: 48%;
+  bottom: 28%;
+  height: 48%;
+  width: auto;
+  aspect-ratio: var(--patient-ratio, 1);
+  max-width: 37%;
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  transform: translateX(-50%);
+  touch-action: none !important;
+}
+.doctor-patient[data-family='true'] {
+  height: 58%;
+  bottom: 20%;
+}
+.doctor-actor {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: 50% 100%;
+  filter: drop-shadow(0 3px 2px #5c3c2926);
+}
+.doctor-spot {
+  position: absolute;
+  width: 17%;
+  aspect-ratio: 1;
+  border: 3px dashed #f7b17e;
+  border-radius: 50%;
+  opacity: 0;
+  transform: translate(-50%, -50%);
+  background: #ffecad27;
+  pointer-events: none;
+}
+.doctor-spot.is-shown {
+  opacity: 1;
+}
+.doctor-dressing {
+  position: absolute;
+  transform: translate(-50%, -50%) rotate(-9deg);
+  width: 28%;
+  height: 14%;
+  object-fit: contain;
+}
+.doctor-wriggle .doctor-actor {
+  animation: doctor-wiggle 3.5s ease-in-out infinite;
+  transform-origin: 50% 90%;
+}
+@keyframes doctor-wiggle {
+  0%,
+  45%,
+  100% {
+    transform: rotate(0);
+  }
+  20% {
+    transform: rotate(-3deg);
+  }
+  32% {
+    transform: rotate(2deg);
+  }
+}
+.doctor-actor.is-well {
+  animation: doctor-hop 0.8s ease-out 2;
+}
+@keyframes doctor-hop {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0);
+  }
+  40% {
+    transform: translateY(-7%) rotate(-3deg);
+  }
+}
+.doctor-needs {
+  position: absolute;
+  left: 64%;
+  top: 39%;
+  width: 12%;
+  height: 13%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+  pointer-events: none;
+}
+.doctor-need {
+  width: 46%;
+  min-width: 32px;
+  height: 55%;
+  object-fit: contain;
+  padding: 5%;
+  background: #fff8df;
+  border-radius: 48%;
+  border: 2px solid #ab8357;
+  box-sizing: content-box;
+}
+.doctor-need.is-done {
+  opacity: 0.4;
+}
+.doctor-need-card {
+  width: 80%;
+  max-height: 100%;
+  object-fit: contain;
+  transform: rotate(6deg);
+}
+.doctor-tools {
+  position: absolute;
+  bottom: 3.4%;
+  left: 19%;
+  width: 63%;
+  height: 16%;
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 1.7%;
+  padding: 0 2%;
+  border-radius: 26px;
+  background: #ffefd4ed;
+  border: 2px solid #c29a6a;
+  box-sizing: border-box;
+  box-shadow: 0 4px 0 #94694d77;
+}
+.doctor-tool {
+  display: grid;
+  place-items: center;
+  flex: 1;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  border: 0;
+  border-radius: 18px;
+  padding: 5px;
+  background: transparent;
+  box-shadow: none;
+  touch-action: none !important;
+}
+.doctor-tool img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+.doctor-tool[aria-pressed='true'] {
+  background: #fff8dc;
+  box-shadow: inset 0 0 0 3px #cc8a41;
+}
+.doctor-tool[data-hint] img {
+  animation: doctor-hint 1.7s ease-in-out infinite;
+}
+@keyframes doctor-hint {
+  50% {
+    transform: translateY(-6%) rotate(-5deg);
+  }
+}
+.doctor-tool:disabled {
+  opacity: 0.65;
+}
+.doctor-wall {
+  position: absolute;
+  left: 76.8%;
+  top: 17.2%;
+  width: 20.4%;
+  height: 22.7%;
+  border: 0;
+  padding: 0.5%;
+  border-radius: 5%;
+  background: transparent;
+  box-shadow: none;
+}
+.doctor-wall-cards {
+  display: grid;
+  grid-template: repeat(2, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr));
+  align-items: center;
+  justify-items: center;
+  width: 100%;
+  height: 100%;
+  gap: 3%;
+}
+.doctor-wall-card {
+  pointer-events: auto !important;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transform: rotate(-5deg);
+}
+.doctor-wall-card:nth-child(even) {
+  transform: rotate(6deg);
+}
+.doctor-waiting {
+  position: absolute;
+  left: 1.3%;
+  bottom: 3%;
+  width: 16.6%;
+  height: 20%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 3%;
+}
+.doctor-chair {
+  position: relative;
+  min-width: 0 !important;
+  width: 49%;
+  height: 80%;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding: 0 0 6px;
+}
+.doctor-chair::before {
+  content: '';
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  bottom: 0;
+  height: 10%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #a17a4d66, transparent 72%);
+}
+.doctor-wait-friend {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: 50% 100%;
+}
+.doctor-chair:disabled {
+  opacity: 0.72;
+}
+.doctor-reaction {
+  position: absolute;
+  left: 29%;
+  top: 44%;
+  width: 45%;
+  height: 32%;
+  pointer-events: none;
+}
+.doctor-effect {
+  width: 75%;
+  height: 100%;
+  object-fit: contain;
+  animation: doctor-hint 0.6s ease-in-out;
+}
+.doctor-reaction[data-tool='blanket'] {
+  left: 8%;
+  top: 57%;
+  width: 93%;
+  height: 39%;
+}
+.doctor-reaction[data-tool='bandage'] .doctor-effect {
+  display: none;
+}
+.doctor-reaction[data-tool='stethoscope'] {
+  left: 47%;
+  top: 60%;
+  width: 15%;
+  height: 12%;
+}
+.doctor-reaction[data-tool='stethoscope'] .doctor-effect {
+  width: 100%;
+  animation: doctor-beat 0.55s ease-out 2;
+}
+@keyframes doctor-beat {
+  30% {
+    transform: scale(1.22);
+  }
+}
+.doctor-room.is-taking-temperature .doctor-tool[data-tool='thermometer'] {
+  background: linear-gradient(to right, #f6d778, #fff5d2);
+  animation: doctor-timer 0.45s ease-out;
+}
+@keyframes doctor-timer {
+  from {
+    opacity: 0.5;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.doctor-dragged {
+  position: absolute;
+  width: 11%;
+  height: 16%;
+  transform: translate(-50%, -50%);
+  z-index: 6;
+  object-fit: contain;
+}
+.doctor-viewer {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: grid;
+  place-items: center;
+  background: #603f385c;
+}
+.doctor-close {
+  width: min(48vw, 55vh);
+  height: min(48vw, 55vh);
+  background: transparent;
+  border: 0;
+  padding: 0;
+  box-shadow: none;
+}
+.doctor-view-card {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 10px 14px #553d3666);
+}
+.doctor-older {
+  position: absolute;
+  left: 73%;
+  top: 45%;
+  width: 8%;
+  height: 11%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.doctor-older img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.doctor-paper-stamp {
+  position: absolute;
+  right: 12%;
+  bottom: 8%;
+  width: 20%;
+  height: 18%;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 1px #fff);
+}
+.doctor-close {
+  position: relative;
+}
+.doctor-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+[data-screen='doctor'] > .home,
+[data-screen='doctor'] > .mute {
+  z-index: 12;
+}
+[data-screen='doctor'] .control-caption {
+  display: none;
+}
+@media (min-aspect-ratio: 17/10) {
+  .doctor-patient {
+    height: 52%;
+    bottom: 28%;
+  }
+  .doctor-patient[data-family='true'] {
+    height: 62%;
+  }
+  .doctor-tools {
+    height: 18%;
+    left: 22%;
+    width: 57%;
+    bottom: 2.5%;
+  }
+  .doctor-needs {
+    left: 60%;
+  }
+  .doctor-wall {
+    padding: 1%;
+  }
+}
+@media (max-width: 600px) and (orientation: portrait) {
+  .doctor-rayna {
+    right: 70%;
+    width: 28%;
+    bottom: 32%;
+    height: 39%;
+  }
+  .doctor-tools {
+    left: 2%;
+    width: 96%;
+    height: 12%;
+  }
+  .doctor-patient {
+    max-width: 56%;
+    height: 40%;
+  }
+  .doctor-waiting {
+    left: 2%;
+    bottom: 16%;
+  }
+  .doctor-wall {
+    left: 71%;
+    width: 26%;
+  }
+  .doctor-needs {
+    left: 71%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .doctor-room * {
+    animation: none !important;
+  }
+}
+html.reduced-motion .doctor-room * {
+  animation: none !important;
+}

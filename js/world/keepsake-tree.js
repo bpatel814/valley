@@ -139,7 +139,7 @@ export function keepsakeGarden({ root, field, items }) {
       marks.replaceChildren();
       addLights(marks);
       for (const row of screen()) {
-        const mark = button('Move my ' + row.key, 'keepsake-mark');
+        const mark = button(row.kind === 'doctor' ? 'Move my clinic keepsake' : 'Move my ' + row.key, 'keepsake-mark');
         mark.dataset.keepsake = String(row.id);
         setPosition(mark, row.x, row.y);
         mark.append(image(paint(row, winter)));

@@ -41,6 +41,7 @@ export const REGIONS = [
 // Nov 16 2026). The ones off by default are being rebuilt as toys; each returns to
 // the default set when it passes.
 export const ACTIVITY_SWITCHES = [
+  "doctor",
   "discovery", "treehouse", "ice-cream-shop",
   "town-tracks", "water-garden", "play-stage",
   "animal-friends", "rolling-run", "river-run", "toy-workshop", "build-lab",
@@ -175,6 +176,7 @@ export function isRegionEnabled(region) {
 
 // The puppet stage belongs to Together and follows that parent's place switch.
 export function activityRegion(route) {
+  if (route === "doctor") return "grandma";
   if (route === "boo-hollow") return "discovery";
   if (route === "toy-workshop") return "studio";
   if (["play-stage", "picnic", "picture-post", "music-band", "ice-cream-shop"].includes(route)) return "treehouse";
@@ -196,6 +198,7 @@ export function isActivityEnabled(route) {
 
 export function enabledActivities() {
   const routes = enabledRegions();
+  if (isRegionEnabled("grandma")) routes.push("doctor");
   if (isRegionEnabled("treehouse")) routes.push("play-stage");
   if (isRegionEnabled("treehouse")) routes.push("picnic", "picture-post", "music-band", "ice-cream-shop");
   if (isRegionEnabled("discovery")) routes.push("town-tracks", "build-lab", "water-garden", "rolling-run", "animal-friends", "river-run", "boo-hollow");
