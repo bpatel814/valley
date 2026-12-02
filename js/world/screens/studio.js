@@ -863,12 +863,13 @@ export const studio = {
     preview.src = png;
     preview.alt = "your saved picture";
     const actions = overlay.querySelector(".studio-dialog-actions");
-    const keep = this._button("brush", "keep drawing", "studio-dialog-keep", () => {
+    const keepDrawing = () => {
       this._remixOf = saved.key;
       this._document.remixOf = saved.key;
       this._autosave();
       this._closeOverlay();
-    });
+    };
+    const keep = this._button("brush", "keep drawing", "studio-dialog-keep", keepDrawing);
     const fresh = this._button("new", "new picture", "studio-dialog-new", () => {
       this._resetPaper();
       this._closeOverlay();
@@ -903,6 +904,13 @@ export const studio = {
     more.setAttribute('aria-expanded', 'false');
     actions.append(...[keep, this._workshopButton(png, saved.key), fresh, more].filter(Boolean));
     overlay.append(extras);
+    // Give a child exploring these choices as long as they need.
+    if (db.status().persistent) {
+      this._savedTimer = setTimeout(keepDrawing, 3000);
+      const pause = () => clearTimeout(this._savedTimer);
+      overlay.addEventListener('pointerdown', pause, { once: true });
+      overlay.addEventListener('focusin', pause, { once: true });
+    }
   },
 
   _workshopButton(png = "", sourceKey = "") {
@@ -1088,6 +1096,7 @@ export const studio = {
   },
 
   _closeOverlay() {
+    clearTimeout(this._savedTimer);
     this._showAndTell?.destroy?.();
     this._showAndTell = null;
     this._overlay?.remove();

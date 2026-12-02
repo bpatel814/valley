@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "38e2be0067d0";
+const CACHE_VERSION = "2e99481d80c8";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -2301,12 +2301,12 @@ const PRECACHE_REVISIONS = {
   "./css/title-cast.css": "f4217cbb0921",
   "./css/town-tracks.css": "9fb95b992db3",
   "./css/toy-workshop.css": "0dfa3247b909",
-  "./css/valley-home.css": "5150a3e3872b",
+  "./css/valley-home.css": "078c31709e36",
   "./css/valley.css": "652c7dd8e787",
   "./css/water-garden.css": "d3fe8dce39f5",
-  "./css/word-alive.css": "346a4467ce3d",
-  "./demo.html": "cb6f5313b129",
-  "./index.html": "d89d596343b0",
+  "./css/word-alive.css": "e59d9e90b0c5",
+  "./demo.html": "6aefd97476d1",
+  "./index.html": "31c132340500",
   "./js/app.js": "7d10e9930108",
   "./js/audio/music.js": "cfcfe1c11a06",
   "./js/audio/recorder.js": "772f7771a61d",
@@ -2359,7 +2359,7 @@ const PRECACHE_REVISIONS = {
   "./js/data/toy-workshop.js": "5ae2d130f285",
   "./js/data/valley-profiles.js": "c59a47aab4ec",
   "./js/data/water-garden.js": "5d3a618db514",
-  "./js/data/words.js": "3c0ba1fa0491",
+  "./js/data/words.js": "eba9cd88acd8",
   "./js/engine/adaptive.js": "30750683e925",
   "./js/engine/compat.js": "e745cf0ba181",
   "./js/engine/geom.js": "0a3112834e99",
@@ -2372,7 +2372,7 @@ const PRECACHE_REVISIONS = {
   "./js/engine/viewport.js": "4b130b3aff52",
   "./js/parent/corner.js": "1d1f34c8c03c",
   "./js/parent/gallery.js": "1955737d133b",
-  "./js/parent/gate.js": "4bd299dbdf8c",
+  "./js/parent/gate.js": "37472fc5669b",
   "./js/parent/narration-review.js": "92f65e54ce78",
   "./js/parent/play-start.js": "8cd159ec6d93",
   "./js/parent/recording-hold.js": "c5d2e222d47c",
@@ -2435,10 +2435,10 @@ const PRECACHE_REVISIONS = {
   "./js/world/screens/build-lab.js": "b22fd4587112",
   "./js/world/screens/cat-toy.js": "f9e3b087a079",
   "./js/world/screens/discovery.js": "a26d50417f6b",
-  "./js/world/screens/garden.js": "25871242466e",
+  "./js/world/screens/garden.js": "cba65ebc346c",
   "./js/world/screens/grandma.js": "46a3f22e9cce",
   "./js/world/screens/mama-break.js": "56944871ea03",
-  "./js/world/screens/map.js": "3328c41418af",
+  "./js/world/screens/map.js": "8bde276aed16",
   "./js/world/screens/meadow.js": "9e731d2d7d67",
   "./js/world/screens/music-band.js": "16e2ddfd2d8c",
   "./js/world/screens/picnic.js": "a07903695658",
@@ -2447,14 +2447,14 @@ const PRECACHE_REVISIONS = {
   "./js/world/screens/river-run.js": "46d8e28964f0",
   "./js/world/screens/rolling-run.js": "7e7d6143bd71",
   "./js/world/screens/stories.js": "2c1b511220cf",
-  "./js/world/screens/studio.js": "d791550d97a5",
+  "./js/world/screens/studio.js": "b00dab43c301",
   "./js/world/screens/town-tracks.js": "4fb097b58f1c",
   "./js/world/screens/toy-workshop.js": "b7baabc6196c",
   "./js/world/screens/treehouse.js": "b21de407171b",
   "./js/world/screens/water-garden.js": "e4946cc4977d",
   "./js/world/screens/welcome.js": "df799dfcb945",
   "./js/world/show-and-tell.js": "a44fde3ac8d4",
-  "./js/world/valley-places.js": "67c7c99833d2",
+  "./js/world/valley-places.js": "ae3fbfa79579",
   "./js/world/welcome-entry.js": "a460adeec00f",
   "./js/world/word-alive.js": "29d15571b4bb",
   "./js/world/word-friend.js": "d46d2b72537a",

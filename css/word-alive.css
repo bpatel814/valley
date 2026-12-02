@@ -59,10 +59,7 @@
 .word-alive[data-word="SUN"] .word-alive__visitor { bottom: 35%; left: 23%; }
 .word-alive[data-word="SUN"] { background: rgb(255 204 104 / 13%); }
 .word-alive[data-word="SUN"] .word-alive__ink { left: 39%; top: 20%; width: 30%; }
-.word-alive[data-word="HAT"] .word-alive__visitor {
-  width: 32vh; height: 23vh; left: calc(5% + 2vh); bottom: 29%; transform-origin: center bottom;
-}
-.word-alive[data-word="HAT"] .word-alive__ink { top: 30%; }
+.word-alive[data-word="HAT"] .word-alive__ink { animation: none; }
 
 .meadow.learning-screen .word-row-wrap .meadow-unicorn {
   position: absolute; left: 2%; bottom: max(111px, 16%); z-index: 2;
@@ -88,7 +85,7 @@
 .reduced-motion .meadow-unicorn .char[data-art-mode="unicorn-progress"] .char-img--alternate.is-shown { transition: none; }
 .word-alive[data-word="CANDY"] { --arrival-size: min(72vh, 53vw); }
 .word-alive[data-word="HAT"] .word-alive__visitor {
-  left: 2%; bottom: 20%; width: 71vh; height: 48vh;
+  left: 2%; bottom: 20%; width: min(71vh,48vw); height: 48vh;
 }
 .meadow.learning-screen.is-word-result:has(.word-alive[data-word="HAT"]) .meadow-unicorn {
   left: calc(2% + 17.5vh);
@@ -174,6 +171,7 @@
   .word-alive:not([data-word="HAT"]):not([data-word="SUN"]) .word-alive__ink {
     left: 4%; top: max(80px, 20%); width: 32%;
   }
+  .word-alive[data-word="HAT"] .word-alive__ink { left: 52%; top: 27%; width: 25%; }
 }
 @media (min-height: 600px) {
   .meadow.learning-screen { --next-picture: 164px; --entry-picture: 116px; --subject-picture: 150px; }
@@ -182,9 +180,14 @@
 @media (orientation: portrait) {
   .meadow.learning-screen { grid-template-rows: minmax(235px, 30%) minmax(0,1fr) auto; }
   .meadow.learning-screen .word-row-wrap { grid-template-rows: var(--subject-picture) minmax(0,1fr); }
-  .meadow.learning-screen .word-row-wrap .meadow-unicorn { width: 26vw; height: 26vw; left: 3%; bottom: auto; top: 14%; }
+  .meadow.learning-screen:not(.is-word-result) .word-row-wrap { grid-template-columns: min(22vw,130px) minmax(0,1fr); }
+  .meadow.learning-screen:not(.is-word-result) .word-row-wrap .meadow-unicorn {
+    position: relative; inset: auto; width: 100%; height: min(22vw,130px); align-self: center;
+  }
   .meadow.learning-screen.is-word-result .meadow-actions { inset: auto 4% 2% 4%; flex-direction: row; }
-  .meadow.learning-screen.is-word-result .meadow-unicorn { top: auto; bottom: 28%; }
+  .meadow.learning-screen.is-word-result .word-row-wrap .meadow-unicorn { top: auto; bottom: 28%; width: 26vw; height: 26vw; }
+  .word-alive[data-word="HAT"] .word-alive__visitor { left: 4%; bottom: 39%; width: 48vw; height: 24vh; }
+  .meadow.learning-screen.is-word-result:has(.word-alive[data-word="HAT"]) .meadow-unicorn { left: 15%; }
   .word-alive__visitor { left: 28%; bottom: 31%; --arrival-size: 60vw; }
   .word-alive .word-alive__ink { left: 10%; width: 80%; top: 24%; }
 }

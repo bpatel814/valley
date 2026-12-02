@@ -94,9 +94,13 @@ export function mapIdleTarget(screen) {
   return screen._due || null;
 }
 
-export function openValleyDoor(route, { go = router.go, leave = url => window.location.assign(url), world = savedWorld.id } = {}) {
+export function openValleyDoor(route, { go = router.go, leave = url => window.location.assign(url), world = savedWorld.id, online = globalThis.navigator?.onLine } = {}) {
   const href = VALLEY_THINGS[route]?.href;
-  if (href) { leave(pianoAddress(world)); return true; }
+  if (href) {
+    if (online === false) return false;
+    leave(pianoAddress(world));
+    return true;
+  }
   const destination = resolvePlayDestination(route);
   return go(destination.route, { ...mapEntryParams(destination.route), ...destination.params }, { dir: 'left' });
 }
@@ -358,11 +362,11 @@ export const map = {
       const url = typeof row.png === 'string' ? row.png : URL.createObjectURL(row.png);
       if (typeof row.png !== 'string') this._urls.push(url);
       const button = paintedButton(url,'See my picture'); button.className = 'valley-kept-picture'; line.append(button);
-      onPaintedTouch(button, () => this.showPicture(url,button));
+      button.addEventListener('click', () => this.showPicture(url,button));
       const canvas = this.root.querySelector('.valley-easel-canvas');
       if (!index && canvas) { canvas.append(button.firstElementChild.cloneNode()); canvas.classList.add('has-picture'); }
     }
-    this._field.append(line); this._items.push({id:'gallery',el:line,count:rows.length}); this.arrange();
+    this._field.append(line); this._items.push({id:'gallery',el:line,count:rows.length,habitat:'grass'}); this.arrange();
   },
   showPicture(src, button) {
     if (this.root.querySelector('.valley-picture-view')) return;
@@ -371,10 +375,9 @@ export const map = {
     const image = document.createElement('img'); image.src = src; image.alt = ''; view.append(image);
     const close = () => { if (!view.isConnected) return; view.close(); view.remove(); button.focus({preventScroll:true}); };
     sfx.play('chime'); this.root.append(view); view.showModal(); view.focus({preventScroll:true});
-    // The finger that opened it may still be down; only the next press dismisses.
-    view.addEventListener('pointerdown', e => { e.preventDefault(); close(); });
+    // Keep the dialog above the doors until the whole tap has been consumed.
+    view.addEventListener('click', e => { e.stopPropagation(); close(); });
     view.addEventListener('keydown', e => { if (['Escape','Enter',' '].includes(e.key)) { e.preventDefault(); close(); } });
-    view.addEventListener('click', e => { if (!e.detail) close(); });
   },
   arrange() {
     const root = this.root;
@@ -402,7 +405,7 @@ export const map = {
       if (id === 'perch') w = h = Math.max(64, Math.min(108, Math.min(width,height) * .10));
       if (id === 'sun' || id.startsWith('cloud-')) { w = tablet ? 105 : 64; h = tablet ? 78 : 64; }
       if (item.kind === 'friends' || id === 'visitor') w = h = tablet ? 80 : 64;
-      if (id === 'gallery') { w = item.count * 104 - 8; h = 100; }
+      if (id === 'gallery') { w = item.count * 72 + 46; h = 106; }
       if (id === 'flowers') {
         const columns = Math.min(item.count, tablet ? 8 : Math.max(3,Math.ceil(item.count/2)),Math.max(1,Math.floor((width-6)/72)));
         item.el.style.setProperty('--beds-across',columns);

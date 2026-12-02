@@ -251,7 +251,7 @@ export const garden = {
       this._completed = true;
       if (this.actionContext) this.actionContext.classList.add("is-arrived", "is-complete");
       this._bloom(2, { still: true });
-      this._offerNext(true);
+      this._offerNext(true, { flow: !this._independent });
     }
     await this._saveResume(completed);
   },

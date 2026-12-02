@@ -33,9 +33,10 @@ body:has(.valley-home,.welcome-world) #parent-entry .rv-parent-entry.is-compact 
 .valley-home .grown-flower img, .valley-home .valley-local img { display:block; width:100%; height:100%; object-fit:contain; }
 .valley-home .grown-flower img { filter:hue-rotate(var(--bloom-hue)); }
 .valley-home .valley-grown { background-size:100% 16px; background-repeat:no-repeat; }
-.valley-home .valley-picture-line { display:flex; gap:8px; align-items:flex-end; background:url('../assets/art/final/home/picture-line.webp') center / 100% 100% no-repeat; pointer-events:none; }
-.valley-home .valley-kept-picture { width:96px; height:96px; padding:0; }
-.valley-home .valley-kept-picture img { display:block; background:#fffaf0; width:100%; height:100%; object-fit:contain; border:2px solid #8f6d49; box-sizing:border-box; box-shadow:0 2px 3px #46362e59; }
+.valley-home .valley-picture-line { display:flex; justify-content:center; gap:8px; align-items:flex-start; background:url('../assets/art/final/home/picture-line.webp') center / 100% 100% no-repeat; pointer-events:none; }
+.valley-home .valley-kept-picture { width:64px; height:64px; margin-top:26px; position:relative; }
+.valley-home .valley-kept-picture img { display:block; background:#fffaf0; width:100%; height:100%; object-fit:contain; border:3px solid #a77043; border-radius:2px; box-sizing:border-box; box-shadow:0 2px 3px #46362e59; }
+.valley-home .valley-kept-picture::after { content:''; position:absolute; top:-6px; left:calc(50% - 3px); width:5px; height:10px; background:#e9af52; border:1px solid #8d552c; border-radius:2px; }
 .valley-home .valley-window { position:absolute; left:65%; top:46%; width:19%; height:27.5%; border-radius:48% 48% 5% 5%; overflow:hidden; pointer-events:none; }
 .valley-home .valley-window img { position:absolute; top:0; left:-20%; width:140%; height:200%; object-fit:contain; object-position:center top; transform-origin:50% 85%; animation:window-wave 4.8s ease-in-out infinite; }
 @keyframes window-wave { 0%,65%,100% { rotate:0deg; } 74% { rotate:-8deg; } 85% { rotate:6deg; } }

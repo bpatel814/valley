@@ -48,7 +48,12 @@ export function createChallenge(random = Math.random) {
   const n = Number(random());
   const i = Number.isFinite(n) ? Math.max(0, Math.min(CHALLENGES.length - 1, Math.floor(n * CHALLENGES.length))) : 0;
   const c = CHALLENGES[i];
-  return { question: c.question, answer: c.answer, choices: [...c.choices] };
+  const choices = [...c.choices];
+  for (let end = choices.length - 1; end > 0; end--) {
+    const index = Math.max(0, Math.min(end, Math.floor(random() * (end + 1)) || 0));
+    [choices[index], choices[end]] = [choices[end], choices[index]];
+  }
+  return { question: c.question, answer: c.answer, choices };
 }
 
 export function checkAnswer(challenge, answer) {

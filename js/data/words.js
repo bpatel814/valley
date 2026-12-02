@@ -52,15 +52,16 @@ function profileWord(entry, profile) {
   return entry;
 }
 
-export function wordsForProfile(profile = settings.get().valleyProfile) {
-  return WORDS.filter((entry) => !entry.archivedOnly && (!entry.profileOnly || entry.profileOnly === profile))
+export function wordsForProfile(profile = settings.get().valleyProfile, inSeason = halloweenActive(settings.get())) {
+  return WORDS.filter(entry => !entry.archivedOnly && (!entry.profileOnly || entry.profileOnly === profile)
+    && (inSeason || !HALLOWEEN_WORDS.includes(entry)))
     .map((entry) => profileWord(entry, profile));
 }
 
 /** The catalogue stays fixed. Only the pictured invitations are reordered. */
 export function wordsForLevel(level = "explore", random = Math.random, profile = settings.get().valleyProfile,
   raynaPlays = 0, inSeason = halloweenActive(settings.get())) {
-  const deck = wordsForProfile(profile);
+  const deck = wordsForProfile(profile, inSeason);
   for (let i = deck.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));
     [deck[i], deck[j]] = [deck[j], deck[i]];
@@ -73,11 +74,9 @@ export function wordsForLevel(level = "explore", random = Math.random, profile =
   const self = take(entry => entry.word === "RAYNA");
   const relative = take(entry => entry.kind === "name");
   const opening = raynaPlays < 3 ? [self, relative] : [relative, self];
-  const seasonal = new Set(HALLOWEEN_WORDS.map(entry => entry.word));
-  const eligible = entry => inSeason || !seasonal.has(entry.word);
   // At independent levels, the third invitation is a short word.
-  const third = level === "explore" ? take(eligible)
-    : take(entry => eligible(entry) && entry.kind === "word" && entry.word.length <= 3);
+  const third = level === "explore" ? deck.shift()
+    : take(entry => entry.kind === "word" && entry.word.length <= 3);
   return [...opening, third, ...deck];
 }
 
