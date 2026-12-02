@@ -65,11 +65,14 @@ import {
   requireStoredPlayStageScene,
 } from "../state/play-stage.js";
 
-export const SPEAKERS = ["grandma", "mama", "papa", "veer"];
+import { MANDIR_LINES } from '../data/mandir-phrases.js';
+import { MANDIR_KEY, mandirDays, flushMandirVisits } from '../state/mandir.js';
+export const SPEAKERS = ["grandma", "grandpa", "mama", "papa", "veer"];
 // Storage IDs stay stable so existing family recordings still work.
-const SPEAKER_LABELS = { grandma: "Ba", mama: "Mama", papa: "Daddy", veer: "Veer" };
+const SPEAKER_LABELS = { grandma: "Ba", grandpa: "Dada", mama: "Mama", papa: "Daddy", veer: "Veer" };
 
 const LAST_ROW = {
+  grandpa: { key: "grandpa_proud", label: "Dada is proud" },
   grandma: { key: "grandma_hug", label: "A big hug" },
   mama: { key: "mama_love", label: "I love you" },
   papa: { key: "papa_love", label: "I love you" },
@@ -114,6 +117,7 @@ export const MAX_VOICE_IMPORT_BYTES = 5 * 1024 * 1024;
 export const MAX_BACKUP_IMPORT_BYTES = 128 * 1024 * 1024;
 export const MAX_BACKUP_GALLERY_RECORDS = 10000;
 export const BACKUP_KV_KEYS = [
+  MANDIR_KEY,
   "scrapbook", "family_mural_draft", "studio:draft:v1", "discovery", "stories.v1",
   "valley:display:v1", "valley-home:v1", MEADOW_LABELS_KEY, PLAY_STAGE_CURRENT_KEY,
   PICNIC_KEY, BUILD_LAB_KEY, WATER_GARDEN_KEY, PICTURE_POST_KEY, BRIDGE_DRAFTS_KEY, TOY_WORKSHOP_KEY, ROLLING_RUN_KEY, MUSIC_BAND_KEY, ANIMAL_FRIENDS_KEY, MEADOW_DRAFTS_KEY, RIVER_RUN_KEY, GARDEN_DRAFTS_KEY,
@@ -204,6 +208,7 @@ function checkedBackupEnvelope(obj) {
 }
 
 function normaliseBackupKv(key, value) {
+  if (key === MANDIR_KEY) return mandirDays(value);
   if (key === GARDEN_DRAFTS_KEY) return normaliseGardenDrafts(value);
   if (key === STORIES_KEY) return normaliseStoryState(value);
   if (key === STUDIO_DRAFT_KEY) return normaliseStudioDocument(value);
@@ -268,6 +273,7 @@ async function flushArtWrites() {
 export async function flushSavedPlayWrites() {
   await flushToyPhotos();
   await flushBooHollowWrites();
+  await flushMandirVisits();
   await flushDiscoveryWrites();
   await flushGardenDraftWrites();
   await flushStoryWrites();
@@ -330,6 +336,7 @@ async function restoreBackupPaused(obj) {
 async function restoreCheckedBackup(obj) {
   const backup = checkedBackupEnvelope(obj);
   await flushBooHollowWrites();
+  await flushMandirVisits();
   await flushDiscoveryWrites();
   await flushGardenDraftWrites();
   await flushStoryWrites();
@@ -390,6 +397,7 @@ async function restoreCheckedBackup(obj) {
 export function eraseSavedPlay() { return withPhotoImportsPaused(() => eraseSavedPlayPaused()); }
 async function eraseSavedPlayPaused() {
   await flushBooHollowWrites();
+  await flushMandirVisits();
   await flushDiscoveryWrites();
   await flushGardenDraftWrites();
   await flushStoryWrites();
@@ -425,8 +433,7 @@ async function eraseSavedPlayPaused() {
 
 const cleanups = [];
 const timers = [];
-let recorderMod = null;
-let recorderTried = false;
+let recorderPromise = null;
 let micMessage = "";
 let parentListeningPlayer = null;
 
@@ -919,11 +926,12 @@ function soundSection() {
   ]));
 }
 
-async function recorder() {
-  if (recorderMod || recorderTried) return recorderMod;
-  recorderTried = true;
-  try { recorderMod = await import("../audio/recorder.js"); } catch (_) { recorderMod = null; }
-  return recorderMod;
+function recorder() {
+  recorderPromise ??= import("../audio/recorder.js").catch(() => {
+    recorderPromise = null;
+    return null;
+  });
+  return recorderPromise;
 }
 
 function narrationReviewSection() {
@@ -1018,7 +1026,10 @@ function voicesSection(refreshers) {
     const mod = await recorder();
     if (disposed || visit !== paintSerial) return;
     rows.textContent = "";
-    for (const spec of VOICE_KEYS) {
+    const familyLines=Object.entries(MANDIR_LINES).filter(([,line])=>line.speaker===speaker)
+      .map(([id,line])=>({key:()=>id,label:`Mandir · ${line.text} (${line.reading}) · ${line.meaning}`}));
+    const records=speaker==='grandpa'?familyLines:[...familyLines,...VOICE_KEYS];
+    for (const spec of records) {
       const key = spec.key(speaker);
       const who = storeSpeaker(key, speaker);
       const label = typeof spec.label === "function" ? spec.label(speaker) : spec.label;

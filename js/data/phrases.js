@@ -45,7 +45,9 @@ export const DRAW_OBJECTS = [
 
 const P = (text, speaker, note) => ({ text, speaker: speaker || "guide", note: note || "" });
 
+import { MANDIR_LINES } from './mandir-phrases.js';
 export const PHRASES = {
+  ...Object.fromEntries(Object.entries(MANDIR_LINES).map(([key,p])=>[key,{text:p.text,speaker:p.speaker,note:p.meaning}])) ,
   ...SHOW_AND_TELL_PHRASES,
   ...STUDIO_PHRASES,
   ...STORY_PHRASES,
@@ -296,7 +298,7 @@ export const PRAISE = {
 export const RETRY = ["retry_1", "retry_2", "retry_3"];
 
 /** Speakers a clip folder or a recording may exist for. */
-export const SPEAKERS = ["guide", "grandma", "veer", "mama", "papa"];
+export const SPEAKERS = ["guide", "grandma", "veer", "mama", "papa", "grandpa"];
 
 // ------------------------------------------------------------------ pickers (pure)
 

@@ -6,9 +6,13 @@ export const paintedPoses = {
     "clapping",
     "holding-gift",
     "looking",
-    "opening-gift"
+    "namaste",
+    "opening-gift",
+    "prasad"
   ],
   "dada": [
+    "aarti",
+    "bell",
     "christmas-wave",
     "holding-gift",
     "laughing",

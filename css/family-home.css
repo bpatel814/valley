@@ -1,3 +1,5 @@
+@import url("./mandir.css");
+
 .family-home .control-caption { display: none; }
 .family-home > .home,
 .family-home > .mute { z-index: 12; min-width: 64px; min-height: 64px; }

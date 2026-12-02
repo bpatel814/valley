@@ -117,7 +117,7 @@ function sanitise(s) {
   if (!REGIONS.some((r) => out.regions[r])) out.regions.garden = true;
   out.voices = Object.assign(clone(DEFAULTS.voices), out.voices);
   const preferred = String(out.voices.preferred || "auto");
-  out.voices.preferred = ["auto", "grandma", "mama", "papa", "veer"].includes(preferred)
+  out.voices.preferred = ["auto", "grandma", "mama", "papa", "veer", "grandpa"].includes(preferred)
     ? preferred : "auto";
   return out;
 }

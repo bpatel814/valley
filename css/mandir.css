@@ -1,0 +1,294 @@
+.family-home .fh-target.fh-room-mandir {
+  position: absolute;
+  left: 13.6%;
+  top: 14%;
+  width: 9.5%;
+  height: 16%;
+  z-index: 3;
+  min-width: 58px;
+  min-height: 58px;
+  padding: 0;
+  overflow: hidden;
+  border: 4px solid #895027;
+  border-radius: 48% 48% 8% 8%;
+  background: #97602c;
+  box-shadow:
+    0 3px 0 #573d2d,
+    0 4px 8px #38250e3b;
+}
+.family-home .fh-room-mandir img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.24);
+}
+.mandir-room {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  overflow: hidden;
+  isolation: isolate;
+  background: #c29160;
+}
+.mandir-room img {
+  display: block;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.mandir-background {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  object-fit: cover;
+  object-position: 50% 47%;
+}
+.mandir-target {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  appearance: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 48px;
+  min-height: 48px;
+  box-shadow: none;
+  background: transparent;
+  color: #422a20;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.mandir-target img {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  object-fit: contain;
+}
+.mandir-target:focus-visible {
+  outline: 4px solid #fff5a1;
+  outline-offset: 3px;
+  border-radius: 18%;
+}
+.mandir-target[hidden] {
+  display: none;
+}
+.mandir-ba,
+.mandir-dada {
+  bottom: 12%;
+  width: 21%;
+  height: 55%;
+  z-index: 1;
+}
+.mandir-ba {
+  left: 3%;
+}
+.mandir-dada {
+  right: 3%;
+}
+.mandir-ba img,
+.mandir-dada img {
+  object-position: center bottom;
+  filter: drop-shadow(0 3px 3px #462b2330);
+}
+.mandir-hands-folded .mandir-ba::after {
+  content: '';
+  position: absolute;
+  left: 24%;
+  top: 35%;
+  width: 52%;
+  height: 28%;
+  pointer-events: none;
+  background: radial-gradient(ellipse, #ffef9a66, transparent 68%);
+}
+.mandir-back {
+  z-index: 6;
+  left: calc(var(--gutter, 16px) + var(--btn, 68px) + 12px);
+  top: var(--gutter, 16px);
+  width: var(--btn, 64px);
+  height: var(--btn, 64px);
+  border-radius: 50%;
+  border: 3px solid #654834;
+  background: #f7e6c4;
+  box-shadow: 0 3px 0 #77573955;
+}
+.mandir-back svg {
+  width: 54%;
+  height: 54%;
+}
+.mandir-bell,
+.mandir-diya,
+.mandir-flower,
+.mandir-thali {
+  bottom: 5.5%;
+  z-index: 3;
+  height: 15%;
+}
+.mandir-bell {
+  left: 28%;
+  width: 8%;
+}
+.mandir-bell img {
+  transform-origin: 50% 8%;
+}
+.mandir-diya {
+  left: 39%;
+  width: 9%;
+}
+.mandir-flower {
+  left: 51%;
+  width: 8%;
+  height: 12%;
+}
+.mandir-thali {
+  left: 61%;
+  width: 13%;
+  height: 15%;
+  touch-action: none;
+  z-index: 4;
+}
+.mandir-prasad {
+  left: 7%;
+  width: 11%;
+  height: 12%;
+  bottom: 2%;
+  z-index: 3;
+}
+.mandir-is-lit .mandir-diya img {
+  filter: drop-shadow(0 -4px 13px #ffbd3e);
+  animation: mandir-glow 2.8s ease-in-out infinite alternate;
+}
+@keyframes mandir-glow {
+  to {
+    filter: drop-shadow(0 -3px 7px #ffd464);
+  }
+}
+.mandir-offerings {
+  position: absolute;
+  z-index: 1;
+  bottom: 42.5%;
+  left: 39%;
+  width: 22%;
+  height: 5.5%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  pointer-events: none;
+}
+.mandir-offered {
+  max-width: 22%;
+  max-height: 100%;
+  transform: rotate(var(--tilt));
+  object-fit: contain;
+}
+.mandir-garland {
+  position: absolute;
+  top: 66%;
+  left: 39%;
+  width: 22%;
+  height: 6%;
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+  pointer-events: none;
+}
+.mandir-garland::before {
+  content: '';
+  position: absolute;
+  top: -45%;
+  left: 0;
+  width: 100%;
+  height: 78%;
+  border-bottom: 3px solid #c99c43;
+  border-radius: 0 0 50% 50%;
+  filter: drop-shadow(0 1px 1px #633b22);
+}
+.mandir-visit-flower {
+  position: relative;
+  width: 14.28%;
+  max-height: 75%;
+  object-fit: contain;
+  transform: translateY(var(--drop));
+  filter: drop-shadow(0 1px 1px #64381e);
+}
+.mandir-circle-guide {
+  position: absolute;
+  left: 61%;
+  bottom: 12%;
+  width: 13%;
+  height: 14%;
+  border: 3px dashed #fff6bf;
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+}
+.mandir-circling .mandir-circle-guide,
+.mandir-aarti .mandir-circle-guide {
+  opacity: 0.9;
+}
+.mandir-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@media (min-aspect-ratio: 17/10) {
+  .mandir-background {
+    object-position: 50% 35%;
+  }
+  .mandir-ba,
+  .mandir-dada {
+    bottom: 9%;
+    height: 59%;
+  }
+  .mandir-offerings {
+    bottom: 38%;
+  }
+  .mandir-garland {
+    top: 74%;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  .mandir-background {
+    object-fit: fill;
+  }
+  .mandir-ba,
+  .mandir-dada {
+    height: 38%;
+    bottom: 18%;
+  }
+  .mandir-bell {
+    left: 12%;
+  }
+  .mandir-diya {
+    left: 32%;
+  }
+  .mandir-flower {
+    left: 53%;
+  }
+  .mandir-thali {
+    left: 73%;
+  }
+  .mandir-bell,
+  .mandir-diya,
+  .mandir-flower,
+  .mandir-thali {
+    width: 15%;
+  }
+  .mandir-garland {
+    top: 66%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mandir-room * {
+    animation: none !important;
+  }
+}
+html.reduced-motion .mandir-room * {
+  animation: none !important;
+}

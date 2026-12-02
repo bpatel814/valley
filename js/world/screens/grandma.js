@@ -11,6 +11,7 @@ import discoveryState from "../../state/discovery.js";
 import { getStory, choiceAt } from "../../data/stories.js";
 import { discoveryMission, discoveryVariation } from "../../data/discovery.js";
 import { drawingById, drawingSVG } from "../../data/drawings.js";
+import { openMandir } from "../mandir.js";
 import speech from "../../audio/speech.js";
 import sfx from "../../audio/sfx.js";
 import settings from "../../state/settings.js";
@@ -178,8 +179,16 @@ export function finishingLines(completed) {
 }
 
 let room = null;
+let mandir = null;
+
+function leaveMandir() {
+  if (!mandir || mandir.holding()) return;
+  mandir.close(); mandir=null;
+  if (room) { room.hidden=false; room.querySelector('.fh-room-mandir')?.focus?.(); }
+}
 
 function closeRoom() {
+  mandir?.close(); mandir=null;
   clearTimeout(timer);
   visit += 1;
   room?.remove();
@@ -247,6 +256,13 @@ function addRoomChoices(destination, rest, myVisit) {
     room.append(button);
     return;
   }
+  const shrine=touchTarget("fh-room-mandir","Visit the mandir with Ba and Dada",()=>{
+    if(!isCurrent() || mandir) return;
+    clearTimeout(timer); speech.cancel(); room.hidden=true;
+    mandir=openMandir(host,leaveMandir);
+  });
+  shrine.append(painted(HOUSE_ART + "mandir-room.webp","fh-mandir-thumbnail"));
+  room.append(shrine);
   room.append(touchTarget("fh-room-window", "back outside through the window", backOutside),
     touchTarget("fh-room-door", "back outside through the door", backOutside));
   if (destination.stories || destination.scrapbook) room.append(painted(HOUSE_ART + "room-table.webp", "fh-room-table"));
@@ -804,11 +820,12 @@ export function unmount() {
 }
 
 export function onBack() {
+  if (mandir) { leaveMandir(); return; }
   if (busy) return;
   const christmasBack = room?.querySelector('.fh-xmas-back');
   if (christmasBack) { christmasBack.click(); return; }
   if (room && host.dataset.grandmaMode === "visit") backOutside();
   else void router.go("map", {}, { dir: "right" });
 }
-export const screen = { id: "grandma", mount, unmount, onBack, busy: () => busy, breakBusy: () => busy, beforeLeave: () => !!host && !busy, beforeBreak: () => !!host && !busy };
+export const screen = { id: "grandma", mount, unmount, onBack, busy: () => busy || !!mandir?.holding(), breakBusy: () => busy || !!mandir?.holding(), beforeLeave: () => !!host && !busy && !mandir?.holding(), beforeBreak: () => !!host && !busy && !mandir?.holding() };
 export default screen;
