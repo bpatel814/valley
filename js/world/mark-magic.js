@@ -1,3 +1,5 @@
+import { christmasActive } from "../data/season.js";
+import settings from "../state/settings.js";
 import sfx from "../audio/sfx.js";
 
 const artRoot = "assets/art/final/";
@@ -97,6 +99,8 @@ export function playMarkMagic(item, paper, tracer, reduced) {
   const layer = document.createElement("div");
   layer.className = "mark-magic";
   layer.dataset.magic = item;
+  const winter = christmasActive(settings.get());
+  if (winter) layer.dataset.season = "christmas";
   paper.append(layer);
   const animations = [];
   const timers = [];
@@ -127,10 +131,10 @@ export function playMarkMagic(item, paper, tracer, reduced) {
   if (item === "rain") {
     sprite(layer, "marks/cloud", "cloud", h * .39, { x: start.x, y: Math.max(h * .11, start.y - h * .04) });
     for (let i = 0; i < 3; i++) {
-      const drop = sprite(layer, "stories/raindrop", "drop", h * (.17 - i * .026), reduced ? route[Math.floor(route.length * (i + 1) / 4)] : start);
+      const drop = sprite(layer, winter ? "christmas/home/snowflake" : "stories/raindrop", "drop", h * (.17 - i * .026), reduced ? route[Math.floor(route.length * (i + 1) / 4)] : start);
       travel(drop, route, 850, { delay: i * 205 });
     }
-    const flower = sprite(layer, "stickers/draw_flower", "flower", h * .40,
+    const flower = sprite(layer, winter ? "christmas/snowman" : "stickers/draw_flower", "flower", h * .40,
       { x: end.x, y: Math.min(h * .9, end.y - h * .08) });
     pulse(flower, .16, 580, 850);
   }
@@ -148,7 +152,12 @@ export function playMarkMagic(item, paper, tracer, reduced) {
     });
   }
 
-  if (item === "hill") {
+  if (item === "hill" && winter) {
+    const path = route.map(p => ({ x: p.x, y: p.y - h * .10 }));
+    const sled = sprite(layer, "christmas/sleigh", "sled", h * .36, reduced ? path.at(-1) : path[0]);
+    travel(sled, path, 1500, { rotate: (a,b) => Math.max(-25, Math.min(25, (b.y-a.y) / (Math.abs(b.x-a.x) || 1) * 45)) });
+    sfx.play("sleigh");
+  } else if (item === "hill") {
     const ball = sprite(layer, "stories/ball", "ball", h * .32, reduced ? center : start);
     const raised = route.map(p => ({ x: p.x, y: p.y - h * .12 }));
     travel(ball, [...raised, {x: end.x + h * .16, y: end.y - h * .23},
@@ -161,10 +170,20 @@ export function playMarkMagic(item, paper, tracer, reduced) {
     const bands = paintLines(layer, [ink.points], BAND_COLORS, h * .018, h * .017);
     sprite(layer, "stickers/draw_rainbow", "glint", h * .17, { x: center.x, y: Math.max(h * .12, bounds.top - h * .08) });
     motion(bands, [{ opacity: .1 }, { opacity: 1 }], { duration: 580 });
+    if (winter) {
+      const colors = ["red", "gold", "blue", "heart"];
+      for (let i = 0; i < 7; i++) {
+        const distance = ink.total * (i + .5) / 7;
+        const j = ink.distances.findIndex(value => value >= distance);
+        const bulb = sprite(layer, "christmas/ornament-" + colors[i % colors.length], "bulb", h * .16, ink.points[Math.max(0, j)]);
+        pulse(bulb, .25, 235, i * 140);
+      }
+    } else {
     const y = Math.min(h * .76, bounds.top + h * .31);
     const unicorn = sprite(layer, "characters/unicorn_cheer", "unicorn", h * .43, { x: reduced ? center.x : bounds.left, y });
     travel(unicorn, [{x:bounds.left,y}, {x: center.x - h * .12,y:y-h*.035}, {x:center.x,y},
       {x:center.x+h*.14,y:y-h*.04}, {x:bounds.right,y}], 1500, { delay: 350 });
+    }
   }
 
   if (item === "bubble") {
@@ -213,7 +232,7 @@ export function playMarkMagic(item, paper, tracer, reduced) {
       { duration: 1930, easing: "ease-in-out" });
   }
 
-  const sound = { rain: "drip", rainbow: "twinkle", rocketTrail: "rocket", cross: "whoosh" }[item];
+  const sound = { rain: winter ? "snow" : "drip", rainbow: winter ? "jingle" : "twinkle", rocketTrail: "rocket", cross: "whoosh" }[item];
   if (sound) sfx.play(sound);
 
   return {

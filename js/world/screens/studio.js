@@ -9,7 +9,7 @@ import { drawingSVG } from "../../data/drawings.js";
 import {
   STUDIO_COLORS,
   STUDIO_STAMPS,
-  ALL_STUDIO_STAMPS,
+  studioColorChoices,
   studioStampChoices,
   STUDIO_COLOR_BY_ID,
   STUDIO_STAMP_BY_ID,
@@ -30,6 +30,7 @@ import {
   listStudioPictures,
   flushStudioWrites,
 } from "../../state/studio.js";
+import { christmasActive } from "../../data/season.js";
 import settings from "../../state/settings.js";
 import db from "../../state/db.js";
 import router, { homeButton, muteButton, tapify, recoveryAction } from "../router.js";
@@ -140,7 +141,7 @@ function drawPaintStroke(ctx, stroke, frame, liveTime) {
     ctx.beginPath();
     if (length) { ctx.moveTo(ax, ay); ctx.lineTo(ax + dx, ay + dy); ctx.stroke(); }
     else { ctx.arc(ax, ay, ctx.lineWidth / 2, 0, 2 * Math.PI); ctx.fill(); }
-    if (stroke.brush === 'sparkle') {
+    if (stroke.brush === 'sparkle' || stroke.brush === 'snow') {
       while (nextStar <= distance + length) {
         const t = length ? (nextStar - distance) / length : 0;
         const age = liveTime - (a.t + (b.t - a.t) * t);
@@ -152,6 +153,21 @@ function drawPaintStroke(ctx, stroke, frame, liveTime) {
     distance += length;
   }
   for (const [x,y,r] of stars) {
+    if (stroke.brush === 'snow') {
+      ctx.strokeStyle = '#a6daef';
+      ctx.lineWidth = Math.max(1, r * .16);
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = Math.PI * i / 3;
+        const dx = Math.cos(a) * r * 1.4, dy = Math.sin(a) * r * 1.4;
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + dx, y + dy);
+        ctx.moveTo(x + dx * .5 - dy * .24, y + dy * .5 + dx * .24);
+        ctx.lineTo(x + dx * .72, y + dy * .72);
+      }
+      ctx.stroke();
+      continue;
+    }
     ctx.fillStyle = '#fff7c1';
     ctx.beginPath();
     for (let i = 0; i < 8; i++) {
@@ -165,7 +181,7 @@ function drawPaintStroke(ctx, stroke, frame, liveTime) {
 }
 
 function drawStroke(ctx, stroke, frame, liveTime = Infinity) {
-  if (['rainbow','sparkle','plain'].includes(stroke.brush)) return drawPaintStroke(ctx, stroke, frame, liveTime);
+  if (['rainbow','sparkle','plain','snow'].includes(stroke.brush)) return drawPaintStroke(ctx, stroke, frame, liveTime);
 
   const points = stroke.points || [];
   if (!points.length) return;
@@ -227,8 +243,9 @@ export const studio = {
     this._brush = 'plain';
     this._twinkling = null;
     this._stampMotion = null;
-    this._color = STUDIO_COLORS[0].id;
-    this._stamp = STUDIO_STAMPS[0].id;
+    this._winter = christmasActive(settings.get());
+    this._color = studioColorChoices(settings.get())[0].id;
+    this._stamp = studioStampChoices(settings.get())[0].id;
     this._colorPage = 0;
     this._stampPage = 0;
     this._picturePage = 0;
@@ -245,7 +262,7 @@ export const studio = {
     this._renderFrame = 0;
     this._resizePending = false;
     this._remixOf = "";
-    this._document = blankStudioDocument();
+    this._document = blankStudioDocument(this._winter ? { paper: 'winter-tree' } : {});
 
     const root = document.createElement("div");
     root.className = "studio is-brush";
@@ -269,6 +286,22 @@ export const studio = {
     this.startCue.setAttribute('aria-hidden', 'true');
     this.startCue.innerHTML = '<span class="studio-start-picture"></span>';
     this.paper.append(this.startCue);
+    this.paperChoice = null;
+    if (this._winter) {
+      const choice = document.createElement('button');
+      choice.type = 'button';
+      choice.className = 'studio-paper-choice';
+      choice.innerHTML = '<img alt="" src="assets/art/final/christmas/tree.webp">';
+      choice.addEventListener('click', () => {
+        if (this._editingBlocked() || studioHasContent(this._document)) return;
+        this._document.paper = this._document.paper === 'winter-tree' ? 'plain' : 'winter-tree';
+        this._autosave();
+        this._updateActions();
+        this._scheduleRender();
+      });
+      this.paperChoice = choice;
+      this.paper.append(choice);
+    }
     this.keptLine = document.createElement('div');
     this.keptLine.className = 'studio-kept-line';
     this.keptLine.setAttribute('aria-hidden', 'true');
@@ -311,14 +344,15 @@ export const studio = {
     try {
       const initial = await this._loadInitialDocument(params);
       if (!this._alive || visit !== this._visit) return;
-      if (initial && studioHasContent(initial)) {
+      if (initial && (studioHasContent(initial) || initial.paper)) {
         this._document = initial;
+        this._loadPictureArt(initial);
         this._remixOf = initial.remixOf || "";
         this._scheduleRender();
       }
       this._loading = false;
       this._updateActions();
-      if (!this._capacityKind) speech.say("studio_intro");
+      if (!this._capacityKind) speech.say(this._document.paper === 'winter-tree' ? "christmas_paint" : "studio_intro");
     } catch {
       if (!this._alive || visit !== this._visit) return;
       this._initialLoadFailed = true;
@@ -542,7 +576,7 @@ export const studio = {
     if (!this.tray) return;
     this.tray.replaceChildren();
     const isBrush = this._mode === "brush";
-    const list = isBrush ? STUDIO_COLORS : studioStampChoices(settings.get());
+    const list = isBrush ? studioColorChoices(settings.get()) : studioStampChoices(settings.get());
     const pageNumber = isBrush ? this._colorPage : this._stampPage;
     const page = trayPage(list, pageNumber);
     this.tray.setAttribute("aria-label", isBrush ? "choose a color" : "choose a picture stamp");
@@ -653,7 +687,7 @@ export const studio = {
     this._liveStroke = {
       id: makeId("stroke"),
       color: color.value,
-      brush: this._brush || 'plain',
+      brush: color.id === 'snow' && this._brush === 'plain' ? 'snow' : this._brush || 'plain',
       width: this.pen?.activeType === 'touch' ? .046 : .032,
       points: [mapped],
     };
@@ -755,7 +789,7 @@ export const studio = {
   },
 
   _resetPaper() {
-    this._document = blankStudioDocument();
+    this._document = blankStudioDocument(this._winter ? { paper: 'winter-tree' } : {});
     this._remixOf = "";
     this._liveStroke = null;
     // Persist an empty draft through the same ordered, failure-tracked path as
@@ -1039,6 +1073,7 @@ export const studio = {
     if (!this._alive || this._saving || this.pen?.drawing) return;
     if (studioHasContent(this._document) && this._contentSignature() !== this._keptContent) return this._askKeepBeforePicture(row);
     this._document = normaliseStudioDocument({ ...row.document, remixOf: row.key });
+    this._loadPictureArt(this._document);
     this._keptContent = this._contentSignature();
     this._remixOf = row.key;
     this._autosave();
@@ -1050,7 +1085,7 @@ export const studio = {
   },
 
   _contentSignature() {
-    return JSON.stringify({ strokes: this._document.strokes, stamps: this._document.stamps, actions: this._document.actions });
+    return JSON.stringify({ paper: this._document.paper, strokes: this._document.strokes, stamps: this._document.stamps, actions: this._document.actions });
   },
 
   _askKeepBeforePicture(row) {
@@ -1108,7 +1143,7 @@ export const studio = {
     if (!this.startCue) return;
     const show = !this._loading && !this._saving && !this._overlay && !this._showAndTell &&
       !this.pen?.drawing && !this._liveStroke && !this._liveStamp && !studioHasContent(this._document);
-    this.startCue.hidden = !show;
+    this.startCue.hidden = !show || this._document.paper === 'winter-tree';
     if (!show) return;
     const stamp = this._mode === 'stamp';
     const image = this.startCue.querySelector('.studio-start-picture');
@@ -1122,6 +1157,13 @@ export const studio = {
     const blocked = !!(this._loading || this._saving || this.pen?.drawing);
     const hasActions = !!this._document.actions.length;
     const hasContent = !!(this._document.strokes.length || this._document.stamps.length);
+    if (this.paperChoice) {
+      const tree = this._document.paper === 'winter-tree';
+      this.paperChoice.hidden = hasContent;
+      this.paperChoice.disabled = blocked;
+      this.paperChoice.dataset.paper = tree ? 'tree' : 'plain';
+      this.paperChoice.setAttribute('aria-label', tree ? 'choose plain paper' : 'choose tree paper');
+    }
     if (this.undoButton) { this.undoButton.hidden = !hasActions; this.undoButton.disabled = blocked || !hasActions; }
     if (this.clearButton) { this.clearButton.hidden = !hasContent; this.clearButton.disabled = blocked || !hasContent; }
     if (this.picturesButton) this.picturesButton.disabled = blocked;
@@ -1136,10 +1178,19 @@ export const studio = {
   },
 
   _preloadStamps() {
-    for (const definition of ALL_STUDIO_STAMPS) {
+    for (const definition of studioStampChoices(settings.get())) {
       void this._stampAsset(definition).then(() => {
         if (this._alive) this._scheduleRender();
       });
+    }
+  },
+
+  _loadPictureArt(doc) {
+    const ids = new Set(doc.stamps.map(item => item.stamp));
+    if (doc.paper === 'winter-tree') ids.add('winter-tree');
+    for (const id of ids) {
+      if (!this._assetPromises || !STUDIO_STAMP_BY_ID[id]) continue;
+      void this._stampAsset(STUDIO_STAMP_BY_ID[id]).then(() => { if (this._alive) this._scheduleRender(); });
     }
   },
 
@@ -1209,6 +1260,12 @@ export const studio = {
     ctx.beginPath();
     ctx.rect(frame.x, frame.y, frame.width, frame.height);
     ctx.clip();
+    if (document.paper === 'winter-tree') {
+      ctx.fillStyle = '#233e65';
+      ctx.fillRect(frame.x, frame.y, frame.width, frame.height);
+      const tree = this._resolvedAsset('winter-tree');
+      if (tree) this._drawStamp(ctx, { x:.5, y:.52, size:.86, rotation:0 }, tree, frame);
+    }
     const twinkleTime = stroke => {
       if (!this.canvas || ctx.canvas !== this.canvas || stroke.id !== this._twinkling || reducedPaintMotion()) return Infinity;
       const now = performance.now();
@@ -1252,7 +1309,7 @@ export const studio = {
     ctx.translate(frame.x + point.x, frame.y + point.y);
     let tilt = stamp.rotation;
     const motion = this._stampMotion;
-    if (motion?.id === stamp.id && ctx.canvas === this.canvas && !reducedPaintMotion()) {
+    if (motion && motion.id === stamp.id && ctx.canvas === this.canvas && !reducedPaintMotion()) {
       const t = Math.min(1, (performance.now() - motion.start) / 520);
       if (t < 1) {
         if (motion.kind === 'land') {
@@ -1268,6 +1325,7 @@ export const studio = {
   },
 
   async _makePNG(studioDocument) {
+    if (studioDocument.paper === 'winter-tree') await this._stampAsset(STUDIO_STAMP_BY_ID['winter-tree']);
     for (const stamp of studioDocument.stamps) {
       const definition = STUDIO_STAMP_BY_ID[stamp.stamp];
       if (definition) await this._stampAsset(definition);

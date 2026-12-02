@@ -14,7 +14,9 @@ import { drawingById, drawingSVG } from "../../data/drawings.js";
 import speech from "../../audio/speech.js";
 import sfx from "../../audio/sfx.js";
 import settings from "../../state/settings.js";
-import {halloweenActive, seasonHero} from "../../data/season.js";
+import { personPose } from "../../data/people.js";
+import { decorateChristmasHouse, addChristmasRoom } from "../family-christmas.js";
+import {christmasActive, christmasArt, halloweenActive, seasonHero} from "../../data/season.js";
 import {valleyProfile} from "../../data/valley-profiles.js";
 
 let visit = 0;
@@ -197,7 +199,7 @@ function roomPerson(guestId, index, myVisit) {
   const person = PEOPLE[guestId];
   const ba = guestId === "ba";
   const costume = halloweenActive(settings.get()) && COSTUMES[guestId];
-  const image = painted(costume || characterArt(person.idle), "fh-person-paint");
+  const image = painted(christmasActive(settings.get()) ? personPose(guestId, "christmas-wave") : costume || characterArt(person.idle), "fh-person-paint");
   const button = touchTarget(ba ? "fh-room-ba" : "fh-room-guest", `hug ${person.name}`, async () => {
     if (busy || myVisit !== visit) return;
     hugPerson(button, guestId, ba ? "chime" : "kiss");
@@ -288,9 +290,12 @@ async function mountRoom(el, params = {}) {
   room = node("main", "fh-room");
   room.append(painted(HOUSE_ART + "room.webp", "fh-room-paint"), roomPerson("ba", 0, myVisit));
   const family = [...met].filter(id => id !== "ba");
+  const christmas = christmasActive(settings.get());
+  if (christmas && !family.includes("hiralba")) family.unshift("hiralba");
   for (const [index, guestId] of family.entries()) room.append(roomPerson(guestId, index, myVisit));
   const destinations = roomDestinations(id => settings.isActivityEnabled(id), params.sessionEnd);
   addRoomChoices(destinations, params.sessionEnd, myVisit);
+  if (christmas) addChristmasRoom(room, params.sessionEnd);
   el.prepend(room);
 
   const day = session.today();
@@ -327,6 +332,7 @@ async function mountRoom(el, params = {}) {
 const ART = "assets/art/final/";
 const HOUSE_ART = ART + "family-home/";
 const PEOPLE = {
+  hiralba: { name: "Hiral Ba", voice: "HIRALBA" },
   mama: { name: "Mama", voice: "MAMA", idle: "family_adult1_idle", cheer: "mommy" },
   daddy: { name: "Daddy", voice: "DADDY", idle: "family_adult2_idle", cheer: "daddy" },
   ba: { name: "Ba", voice: "BA", idle: "family_grandma_idle", wave: HOUSE_ART + "ba-greeting.webp", cheer: "ba" },
@@ -472,7 +478,7 @@ function playWindow(where, surface, stage) {
   const guest = WINDOW_GUESTS[windowTurn++ % WINDOW_GUESTS.length];
   windowFace?.remove();
   const person = PEOPLE[guest.id];
-  const image = painted(guest.src || person.wave || characterArt(person.idle), "fh-window-person");
+  const image = painted(person && christmasActive(settings.get()) ? personPose(guest.id, "christmas-wave") : guest.src || person.wave || characterArt(person.idle), "fh-window-person");
   const face = node("span", "fh-window-face");
   face.dataset.face = guest.id;
   face.classList.toggle("fh-window-face--person", !!person);
@@ -504,6 +510,9 @@ function playWindow(where, surface, stage) {
 
 function playDoor(house, building, where, target, label, stage) {
   let phase = "ready";
+  const christmas = christmasActive(settings.get());
+  const guests = christmas && house.id === "grandparents" ? [...house.guests, "hiralba"] : house.guests;
+  const wave = (id, person) => christmas ? personPose(id, "christmas-wave") : person.wave || characterArt(person.idle);
   let retiring = 0;
   let guestId;
   let face;
@@ -521,7 +530,7 @@ function playDoor(house, building, where, target, label, stage) {
       const person = PEOPLE[guestId];
       out.disabled = true;
       const image = out.querySelector("img");
-      image.src = person.wave || characterArt(person.idle);
+      image.src = wave(guestId, person);
       wiggle(image);
       animate(image, [{ transform: "none", opacity: 1 }, { transform: "none", opacity: 1, offset: .45 },
         { transform: "scale(.55) translateY(24%)", opacity: 0 }], 570);
@@ -545,7 +554,7 @@ function playDoor(house, building, where, target, label, stage) {
     target.setAttribute("aria-label", label);
     face.remove();
     face = null;
-    const image = painted(cheerArt(person.cheer), "fh-person-paint");
+    const image = painted(christmas ? personPose(guestId, "christmas-wave") : cheerArt(person.cheer), "fh-person-paint");
     out = touchTarget(`fh-person fh-person--${house.id}`, `hug ${person.name}`, () => {
       if (phase !== "outside") return;
       hugPerson(out, guestId);
@@ -567,11 +576,11 @@ function playDoor(house, building, where, target, label, stage) {
     // This cue contains both wooden knocks. Keep the second visible shiver.
     after(135, () => wiggle(leaf));
     after(315, () => {
-      guestId = nextDoorGuest(house.guests, lastAtDoor.get(house.id));
+      guestId = nextDoorGuest(guests, lastAtDoor.get(house.id));
       lastAtDoor.set(house.id, guestId);
       met.add(guestId);
       const person = PEOPLE[guestId];
-      face = painted(person.wave || characterArt(person.idle), "fh-door-face");
+      face = painted(wave(guestId, person), "fh-door-face");
       face.dataset.person = guestId;
       where.append(face);
       setPhase("peeking");
@@ -614,17 +623,18 @@ function openRoom() {
 const COSTUMES = { veer: ART + "halloween/veer-iron-man-v1.svg", ishan: ART + "halloween/ishan-lion-v1.svg" };
 
 function addCousins(stage, seasonal = false) {
-  const ishan = painted(seasonal ? COSTUMES.ishan : characterArt("family_ishan_idle"), "fh-person-paint");
+  const christmas = christmasActive(settings.get());
+  const ishan = painted(christmas ? personPose("ishan", "christmas-wave") : seasonal ? COSTUMES.ishan : characterArt("family_ishan_idle"), "fh-person-paint");
   let ishanTimer = 0;
   function ishanPose(pose) {
     stopTimer(ishanTimer);
     met.add("ishan");
-    ishan.src = seasonal ? COSTUMES.ishan : pose === "wave" ? HOUSE_ART + "ishan-greeting.webp" : cheerArt("ishan");
+    ishan.src = christmas ? personPose("ishan", "christmas-wave") : seasonal ? COSTUMES.ishan : pose === "wave" ? HOUSE_ART + "ishan-greeting.webp" : cheerArt("ishan");
     ishan.dataset.pose = pose;
     if (pose === "wave") wiggle(ishan);
     else hop(ishan);
     ishanTimer = after(940, () => {
-      ishan.src = seasonal ? COSTUMES.ishan : characterArt("family_ishan_idle");
+      ishan.src = christmas ? personPose("ishan", "christmas-wave") : seasonal ? COSTUMES.ishan : characterArt("family_ishan_idle");
       ishan.dataset.pose = "idle";
     });
   }
@@ -634,14 +644,14 @@ function addCousins(stage, seasonal = false) {
   });
   ishanTarget.append(ishan);
 
-  const veer = painted(seasonal ? COSTUMES.veer : characterArt("veer_idle"), "fh-person-paint");
+  const veer = painted(christmas ? personPose("veer", "christmas-wave") : seasonal ? COSTUMES.veer : characterArt("veer_idle"), "fh-person-paint");
   let pose = "hidden";
   let veerTimer = 0;
   function setVeer(state) {
     pose = state;
     veerTarget.dataset.pose = state;
     veerTarget.disabled = state === "hidden" || state === "hiding";
-    if (state !== "hidden" && state !== "hiding") veer.src = seasonal ? COSTUMES.veer : characterArt(`veer_${state}`);
+    if (state !== "hidden" && state !== "hiding") veer.src = christmas && state === "wave" ? personPose("veer", "christmas-wave") : seasonal ? COSTUMES.veer : characterArt(`veer_${state}`);
   }
   function growSleepy() {
     stopTimer(veerTimer);
@@ -715,6 +725,8 @@ function showStreet() {
     painted(ART + "bg/meadow/layer1.webp", "fh-meadow"),
     painted(ART + "bg/meadow/layer2.webp", "fh-verge"),
   );
+  const christmas = christmasActive(settings.get());
+  if (christmas) stage.replaceChildren(painted(christmasArt("hide/meadow"), "fh-xmas-landscape"));
   for (const house of HOUSES) {
     const building = node("section", `fh-house fh-house--${house.id}`);
     building.append(painted(`${HOUSE_ART}${house.id}-home.webp`, "fh-house-paint"));
@@ -745,11 +757,12 @@ function showStreet() {
         openRoom();
       }));
     }
+    if (christmas) decorateChristmasHouse(building);
     stage.append(building);
   }
   stage.append(painted(HOUSE_ART + "picnic.webp", "fh-picnic"), painted(HOUSE_ART + "bush.webp", "fh-bush"));
   const hero = seasonHero(valleyProfile(settings.get().valleyProfile), settings.get());
-  stage.append(painted(hero.costume ? ART + "halloween/rayna-trex-source-head-v3-runtime.webp" : `${ART}${hero.art}.webp`, "fh-rayna"));
+  stage.append(painted(christmas ? personPose("rayna", "christmas-wave") : hero.costume ? ART + "halloween/rayna-trex-source-head-v3-runtime.webp" : `${ART}${hero.art}.webp`, "fh-rayna"));
   const seasonal = halloweenActive(settings.get());
   if (seasonal) stage.append(painted(ART + "halloween/pumpkin-paper-v1-runtime.webp", "fh-pumpkin"));
   addCousins(stage, seasonal);
@@ -792,6 +805,8 @@ export function unmount() {
 
 export function onBack() {
   if (busy) return;
+  const christmasBack = room?.querySelector('.fh-xmas-back');
+  if (christmasBack) { christmasBack.click(); return; }
   if (room && host.dataset.grandmaMode === "visit") backOutside();
   else void router.go("map", {}, { dir: "right" });
 }

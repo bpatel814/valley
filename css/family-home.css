@@ -127,3 +127,47 @@
 
 .fh-pumpkin { position: absolute; bottom: 10%; left: 72%; width: 5%; height: 13%; object-fit: contain; z-index: 3; }
 .fh-panel[data-hint] { filter: brightness(1.09); }
+
+.fh-xmas-landscape { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.fh-xmas-lights { position:absolute; display:flex; pointer-events:none; top:29%; left:8%; width:83%; height:12%; z-index:3; }
+.fh-xmas-lights img { width:25%; height:100%; object-fit:fill; }
+.fh-xmas-wreath { position:absolute; left:36%; top:50%; width:11%; height:13%; object-fit:contain; z-index:3; }
+.fh-house:has(.fh-panel[data-phase]:not([data-phase="ready"])) .fh-xmas-wreath { visibility:hidden; }
+.fh-room--christmas > .fh-xmas-lights { left:9%; top:.3%; width:84%; height:10%; }
+.fh-xmas-stocking, .fh-xmas-tree { position:absolute; object-fit:contain; pointer-events:none; }
+.fh-xmas-stocking { left:76%; top:18%; width:7%; height:17%; }
+.fh-xmas-tree { left:1%; bottom:7%; width:13%; height:39%; }
+.fh-room .fh-xmas-gifts, .fh-room .fh-xmas-cookies { position:absolute; border:0; background:none; padding:0; min-width:64px; min-height:64px; cursor:pointer; }
+.fh-xmas-gifts { left:5%; bottom:4%; width:9%; height:14%; }
+.fh-xmas-cookies { left:45.5%; bottom:7%; width:10%; height:11%; }
+.fh-room--christmas .fh-room-scrapbook { left:56%; width:10%; }
+.fh-room--christmas .fh-room-stories { left:34%; width:11%; }
+.fh-xmas-gifts img,.fh-xmas-cookies img,.fh-xmas-play button img { width:100%; height:100%; object-fit:contain; }
+.fh-xmas-play { position:absolute; inset:0; z-index:10; isolation:isolate; background:#725238 url('../assets/art/final/christmas/hide/hearth.webp') center/cover; }
+.fh-xmas-play button { border:0; padding:0; background:transparent; cursor:pointer; min-height:64px; min-width:64px; touch-action:manipulation; }
+.fh-xmas-play button:disabled { opacity:1; cursor:default; }
+.fh-xmas-play button:focus-visible,.fh-xmas-gifts:focus-visible,.fh-xmas-cookies:focus-visible { outline:4px solid #fff4af; outline-offset:2px; border-radius:16px; }
+.fh-xmas-play > img,.fh-xmas-play > button { position:absolute; object-fit:contain; }
+.fh-xmas-host { left:13%; bottom:9%; width:30%; height:55%; object-position:bottom; }
+.fh-xmas-play .fh-xmas-back,.fh-xmas-play .fh-xmas-next { z-index:2; display:grid; place-items:center; background:#ffedbf; color:#663f35; border:4px solid #93673c; border-radius:50%; font:700 50px/.7 system-ui; box-shadow:0 3px 0 #503726; }
+.fh-xmas-back { left:2%; bottom:4%; }
+.fh-xmas-next { right:2%; bottom:6%; }
+.fh-xmas-parcels,.fh-xmas-people { position:absolute; left:43%; right:6%; bottom:10%; height:39%; display:flex; align-items:flex-end; justify-content:space-evenly; }
+.fh-xmas-parcel { position:relative; width:30%; height:61%; transform:rotate(-4deg); }
+.fh-xmas-parcel:nth-child(2) { align-self:flex-start; transform:rotate(4deg); }
+.fh-xmas-play .fh-xmas-tag { position:absolute; width:36%; height:38%; left:46%; top:50%; transform:rotate(10deg); }
+.fh-xmas-people { right:5%; left:39%; height:46%; bottom:18%; }
+.fh-xmas-person { height:100%; width:32%; }
+.fh-xmas-person img { object-position:center bottom; }
+.fh-xmas-receiver { left:48%; bottom:10%; height:64%; width:30%; }
+.fh-xmas-carry { left:31%; bottom:28%; width:10%; height:16%; touch-action:none !important; z-index:2; }
+.fh-xmas-play .fh-xmas-carry img { visibility:hidden; }
+.fh-xmas-play .fh-xmas-carry.is-carried img { visibility:visible; }
+.fh-xmas-play .fh-xmas-baby { height:43%; }
+.fh-xmas-surprise { left:72%; top:21%; width:15%; height:24%; transform:rotate(7deg); filter:drop-shadow(0 3px 8px #fef3b2); }
+.fh-xmas-again { right:4%; bottom:7%; width:11%; height:16%; }
+@media (prefers-reduced-motion:no-preference) {
+  .fh-xmas-surprise { animation:fh-unwrap .55s ease-out both; }
+  @keyframes fh-unwrap { from { opacity:0; translate:-24% 40%; scale:.5; } to { opacity:1; translate:0; scale:1; } }
+}
+html.reduced-motion .fh-xmas-play img { animation:none; }

@@ -20,6 +20,7 @@ import { STUDIO_PHRASES } from "./studio-phrases.js";
 import { STORY_PHRASES } from "./story-phrases.js";
 import { DISCOVERY_PHRASES } from "./discovery-phrases.js";
 import { PLAY_STAGE_PHRASES } from "./play-stage-phrases.js";
+import { CHRISTMAS_HOME_PHRASES } from "./christmas-home-phrases.js";
 import { HIDE_PHRASES } from "./hide-phrases.js";
 import { LIVING_PLAY_PHRASES } from "./living-play-phrases.js";
 import { MESSAGE_DAY_PHRASES } from "./message-day-phrases.js";
@@ -52,6 +53,7 @@ export const PHRASES = {
   ...PLAY_STAGE_PHRASES,
   ...LIVING_PLAY_PHRASES,
   ...HIDE_PHRASES,
+  ...CHRISTMAS_HOME_PHRASES,
   ...MESSAGE_DAY_PHRASES,
   ...HALLOWEEN_PHRASES,
   christmas_hello: P("Merry Christmas, little star!", "guide", "Rayna taps her Christmas portrait on the title page"),

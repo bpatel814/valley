@@ -1,4 +1,5 @@
-import { halloweenActive } from './season.js';
+import { PEOPLE, personPose } from './people.js';
+import { christmasActive, halloweenActive } from './season.js';
 // Open Rainbow Studio materials. Trays page at five items so every choice stays large.
 export const STUDIO_PAGE_SIZE = 5;
 
@@ -47,12 +48,29 @@ export const HALLOWEEN_STUDIO_STAMPS = Object.freeze([
   { id: "halloween-butterfly", label: "Halloween butterfly", kind: "art", art: "halloween/refresh/butterfly-open" },
   { id: "halloween-caterpillar", label: "pumpkin caterpillar", kind: "art", art: "halloween/refresh/caterpillar" },
 ]);
-export const ALL_STUDIO_STAMPS = Object.freeze([...STUDIO_STAMPS, ...HALLOWEEN_STUDIO_STAMPS]);
+const holidayStamp = (id, label, art, voice = 'jingle') => ({ id: 'winter-' + id, label, art, voice, kind: 'art' });
+export const CHRISTMAS_STUDIO_STAMPS = Object.freeze([
+  holidayStamp('santa', 'Santa', 'christmas/santa-wave', 'hoho'),
+  holidayStamp('tree', 'Christmas tree', 'christmas/tree'),
+  holidayStamp('snowman', 'snowman', 'christmas/snowman', 'snow'),
+  holidayStamp('gingerbread', 'gingerbread friend', 'christmas/home/gingerbread', 'munch'),
+  holidayStamp('bauble', 'red ornament', 'christmas/ornament-red'),
+  holidayStamp('star', 'tree star', 'christmas/star'),
+  holidayStamp('lights', 'Christmas lights', 'christmas/lights'),
+  holidayStamp('heart', 'heart ornament', 'christmas/ornament-heart'),
+  ...PEOPLE.map(p => holidayStamp(p.id, p.name + ' in a Santa hat', personPose(p.id, 'christmas-wave').replace('assets/art/final/', '').replace('.webp', ''), 'giggle')),
+]);
+const snowInk = { id: 'snow', label: 'snow ink', value: '#f0faff' };
+export function studioColorChoices(preferences = {}, date = new Date()) {
+  return christmasActive(preferences, date) ? [snowInk, ...STUDIO_COLORS] : STUDIO_COLORS;
+}
+export const ALL_STUDIO_STAMPS = Object.freeze([...STUDIO_STAMPS, ...HALLOWEEN_STUDIO_STAMPS, ...CHRISTMAS_STUDIO_STAMPS]);
 export function studioStampChoices(preferences = {}, date = new Date()) {
-  return halloweenActive(preferences, date) ? ALL_STUDIO_STAMPS : STUDIO_STAMPS;
+  if (christmasActive(preferences, date)) return [...CHRISTMAS_STUDIO_STAMPS, ...STUDIO_STAMPS];
+  return halloweenActive(preferences, date) ? [...STUDIO_STAMPS, ...HALLOWEEN_STUDIO_STAMPS] : STUDIO_STAMPS;
 }
 
-export const STUDIO_COLOR_BY_ID = Object.freeze(Object.fromEntries(STUDIO_COLORS.map((item) => [item.id, item])));
+export const STUDIO_COLOR_BY_ID = Object.freeze(Object.fromEntries([...STUDIO_COLORS, snowInk].map((item) => [item.id, item])));
 export const STUDIO_STAMP_BY_ID = Object.freeze(Object.fromEntries(ALL_STUDIO_STAMPS.map((item) => [item.id, item])));
 
 export function trayPage(items, page, size = STUDIO_PAGE_SIZE) {

@@ -590,3 +590,10 @@
     grid-column: 2; grid-row: 2; align-self: start; border: 0; gap: 8px; padding: 0;
   }
 }
+
+.studio-paper-choice { position:absolute; left:1%; bottom:2%; display:grid; place-items:center; width:64px;height:64px; border-radius:15px; border:3px solid #b28d61; background:#263e66; cursor:pointer; }
+.studio-paper-choice[hidden] { display:none; }
+.studio-paper-choice img { max-width:85%; height:90%; pointer-events:none; }
+.studio-paper-choice[data-paper="tree"] { background:#fffdf7; }
+.studio-paper-choice[data-paper="tree"] img { visibility:hidden; }
+.studio-paper-choice[data-paper="tree"]::after { content:''; position:absolute; width:49%; height:64%; border:2px solid #b39a7a; border-radius:3px; transform:rotate(7deg); box-shadow:3px 3px 0 #dbc7a6; }

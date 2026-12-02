@@ -1,0 +1,193 @@
+import { PEOPLE, personPose } from '../data/people.js';
+import { christmasArt } from '../data/season.js';
+import progress from '../state/progress.js';
+import speech from '../audio/speech.js';
+import sfx from '../audio/sfx.js';
+
+function image(src, className = '') {
+  const img = document.createElement('img');
+  img.src = src;
+  img.alt = '';
+  img.className = className;
+  img.draggable = false;
+  return img;
+}
+
+function button(label, className, onClick, ...images) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = className;
+  btn.setAttribute('aria-label', label);
+  btn.append(...images);
+  btn.addEventListener('click', onClick);
+  return btn;
+}
+
+function stringLights() {
+  const line = document.createElement('div');
+  line.className = 'fh-xmas-lights';
+  for (let i = 0; i < 4; i++) line.append(image(christmasArt('lights')));
+  return line;
+}
+
+export function decorateChristmasHouse(building) {
+  building.append(stringLights(), image(christmasArt('home/wreath'), 'fh-xmas-wreath'));
+}
+
+const parcels = [
+  { id: 'red', name: 'present with a reindeer tag', surprise: 'reindeer' },
+  { id: 'blue', name: 'present with a snowman tag', surprise: 'snowman' },
+  { id: 'gold', name: 'present with a gingerbread tag', surprise: 'home/gingerbread' },
+];
+const recipients = PEOPLE.filter(person => person.id !== 'rayna');
+const cousins = recipients.filter(person => ['veer', 'ishan'].includes(person.id));
+
+export function addChristmasRoom(room, resting) {
+  room.classList.add('fh-room--christmas');
+  room.append(stringLights(), image(christmasArt('stocking'), 'fh-xmas-stocking'));
+  const tree = image(christmasArt('tree'), 'fh-xmas-tree');
+  room.append(tree);
+  if (resting) return;
+  let panel;
+  let parcel;
+  let page;
+  function open(mode) {
+    panel?.remove();
+    panel = document.createElement('section');
+    panel.className = 'fh-xmas-play';
+    panel.setAttribute('role', 'dialog');
+    panel.setAttribute('aria-modal', 'true');
+    panel.setAttribute('aria-label', 'Christmas by the fire');
+    room.append(panel);
+    for (const sibling of room.children) {
+      if (sibling === panel || sibling.inert) continue;
+      sibling.inert = true;
+      sibling.dataset.giftBackdrop = '';
+    }
+    page = 0;
+    if (mode === 'cookies') choosePerson(true);
+    else choosePresent();
+  }
+  function clear(stage) {
+    panel.dataset.stage = stage;
+    panel.replaceChildren(button('back to Ba’s room', 'fh-xmas-back', () => {
+      speech.cancel();
+      panel.remove();
+      panel = null;
+      for (const sibling of room.querySelectorAll('[data-gift-backdrop]')) {
+        sibling.inert = false;
+        delete sibling.dataset.giftBackdrop;
+      }
+    }, arrow('‹')));
+  }
+  function arrow(sign) {
+    const span = document.createElement('span');
+    span.textContent = sign;
+    span.setAttribute('aria-hidden', 'true');
+    return span;
+  }
+  function choosePresent() {
+    clear('choose');
+    panel.append(image(personPose('rayna', 'christmas-wave'), 'fh-xmas-host'));
+    const choices = document.createElement('div');
+    choices.className = 'fh-xmas-parcels';
+    for (const item of parcels) {
+      const present = button(item.name, 'fh-xmas-parcel', () => {
+        parcel = item;
+        sfx.play('jingle');
+        choosePerson(false);
+      }, image(christmasArt('gift-closed')));
+      present.append(image(christmasArt(item.surprise), 'fh-xmas-tag'));
+      present.dataset.parcel = item.id;
+      choices.append(present);
+    }
+    panel.append(choices);
+    void speech.say('christmas_choose_gift');
+  }
+
+  function choosePerson(cookie, speak = true) {
+    clear(cookie ? 'cookie-choice' : 'recipient');
+    const giver = image(christmasArt(cookie ? 'home/give-cookies' : 'home/give-present'), 'fh-xmas-host');
+    panel.append(giver);
+    const people = cookie ? cousins : recipients;
+    const group = document.createElement('div');
+    group.className = 'fh-xmas-people';
+    for (const person of people.slice(page * 3, page * 3 + 3)) {
+      const choice = button(person.name, 'fh-xmas-person', () => receive(person, cookie), image(personPose(person.id, 'christmas-wave')));
+      choice.dataset.recipient = person.id;
+      group.append(choice);
+    }
+    panel.append(group);
+    if (people.length > 3) panel.append(button('more family', 'fh-xmas-next', () => {
+      page = (page + 1) % Math.ceil(people.length / 3);
+      choosePerson(cookie, false);
+    }, arrow('›')));
+    // A small child can tap the person or carry the parcel/plate to them.
+    const carry = button(cookie ? 'carry cookies to a cousin' : 'carry the present to someone', 'fh-xmas-carry', () => {
+      if (speak) void speech.say(cookie ? 'christmas_cookies' : 'christmas_give');
+    }, image(christmasArt(cookie ? 'home/cookie-plate' : 'gift-closed')));
+    if (!cookie) carry.dataset.parcel = parcel.id;
+    carry.onpointerdown = e => {
+      carry.classList.add('is-carried');
+      carry.setPointerCapture?.(e.pointerId);
+      const start = { x:e.clientX, y:e.clientY };
+      carry.onpointermove = event => { carry.style.translate = (event.clientX-start.x)+'px '+(event.clientY-start.y)+'px'; };
+      const release = event => {
+        carry.onpointermove = carry.onpointerup = carry.onpointercancel = null;
+        carry.style.translate = '';
+        carry.classList.remove('is-carried');
+        carry.releasePointerCapture?.(e.pointerId);
+        if (event.type === 'pointercancel' || Math.hypot(event.clientX-start.x,event.clientY-start.y) < 9) return;
+        const target = document.elementFromPoint(event.clientX,event.clientY)?.closest('[data-recipient]');
+        if (target && group.contains(target)) receive(people.find(p => p.id === target.dataset.recipient), cookie);
+      };
+      carry.onpointerup = carry.onpointercancel = release;
+    };
+    panel.append(carry);
+    if (speak) void speech.say(cookie ? 'christmas_cookies' : 'christmas_give');
+  }
+
+  function receive(person, cookie) {
+    clear(cookie ? 'ate-cookie' : 'holding');
+    panel.append(image(cookie ? christmasArt('home/give-cookies') : personPose('rayna', 'giggle'), 'fh-xmas-host'));
+    const openGift = () => {
+      if (panel.dataset.stage !== 'holding') return;
+      panel.dataset.stage = 'opened';
+      receiver.replaceChildren(image(personPose(person.id, 'opening-gift')));
+      receiver.disabled = true;
+      sfx.play('unwrap');
+      void speech.say('word_' + person.word);
+      panel.append(image(christmasArt(parcel.surprise), 'fh-xmas-surprise'));
+      again();
+      record('present-' + parcel.id);
+    };
+    const receiver = button(cookie ? person.name + ' eating a cookie' : 'open the present with ' + person.name,
+      'fh-xmas-receiver', openGift, image(cookie ? christmasArt('home/' + person.id + '-cookie') : personPose(person.id, 'holding-gift')));
+    receiver.dataset.person = person.id;
+    if (cookie && person.id === 'ishan') receiver.classList.add('fh-xmas-baby');
+    panel.append(receiver);
+    if (!cookie) {
+      sfx.play('chime');
+      void speech.say('christmas_open');
+      return;
+    }
+    receiver.disabled = true;
+    sfx.play('munch');
+    void speech.say('word_' + person.word);
+    again();
+    record('cookie');
+    function again() {
+      panel.append(button(cookie ? 'share another cookie' : 'give another present', 'fh-xmas-again',
+        () => open(cookie ? 'cookies' : 'presents'), image(christmasArt(cookie ? 'home/cookie-plate' : 'gift-closed'))));
+    }
+    function record(kind) {
+      const id = 'gift-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+      void progress.recordPlay('gift', kind + '-' + person.id, id).catch(() => {});
+    }
+  }
+
+  room.append(
+    button('choose a Christmas present', 'fh-xmas-gifts', () => open('presents'), image(christmasArt('gift-closed'))),
+    button('share cookies with Veer and Ishan', 'fh-xmas-cookies', () => open('cookies'), image(christmasArt('home/cookie-plate')))
+  );
+}
