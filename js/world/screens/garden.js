@@ -844,7 +844,7 @@ export const garden = {
     };
     const skip = (event) => {
       if (!ready() || (event.button !== undefined && event.button !== 0)) return;
-      if (event.target?.closest?.(".garden-header, .garden-tool-host, .garden-next")) return;
+      if (event.target?.closest?.(".garden-header, .garden-tool-host, .garden-next, .garden-bed-entry")) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       go();

@@ -15,7 +15,7 @@ import { isPreviewRouteEnabled } from '../../data/preview-access.js';
 import { availablePlayGroups, resolvePlayDestination } from '../../data/play-catalog.js';
 import speech from '../../audio/speech.js';
 import { valleyProfile } from '../../data/valley-profiles.js';
-import { loadDailyVisitor } from '../../state/valley-home.js';
+import { loadMapVisit } from '../../state/valley-home.js';
 import { wordInfo } from '../../data/words.js';
 import { halloweenActive, seasonHero } from '../../data/season.js';
 import { savedWorld } from '../../state/saved-world.js';
@@ -213,7 +213,7 @@ export const map = {
     host.append(root);
     this.root = root;
     this._offs.push(touchTheScene(root));
-    this._offs.push(keepsakeGarden({ root, field, items:this._items }));
+    const dailyVisit = loadMapVisit();
     if (christmasActive(settings.get())) {
       field.addEventListener('pointerdown', event => {
         if (event.target.closest('button,[data-painted-touch],dialog') || event.isPrimary === false) return;
@@ -249,6 +249,7 @@ export const map = {
 
     });
     const buttons = [...meadow.querySelectorAll('[data-destination]')];
+    this._offs.push(keepsakeGarden({ root, field, items:this._items, doors:buttons, dailyVisit }));
     this._bigs = BIG_ROUTES.map(id => buttons.find(b => b.dataset.destination === id)).filter(Boolean);
     for (const el of buttons) this._items.push({id:el.dataset.destination, el});
     const journey = progress.get().journey || {};
@@ -293,7 +294,7 @@ export const map = {
     // The selected database belongs to this page's world. A late read must not
     // insert a visitor into the next mount after a fast exit and return.
     const visit = id => { if (root === this.root && this._alive) this.addVisitor(id); };
-    loadDailyVisitor().then(visit, () => visit('rabbit'));
+    dailyVisit.then(row => visit(row.visitor), () => visit('rabbit'));
     latestCreations().then(rows => { if (root === this.root && this._alive) this.hangPictures(rows); });
     this._offs.push(bus.on('settings:changed', () => { if (settings.get().reducedMotion) { this._idleMotion?.cancel?.(); this._idleMotion = null; } }));
     this._idleHelp = this.watchIdle();

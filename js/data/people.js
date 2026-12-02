@@ -2,21 +2,21 @@ import { paintedPoses } from './people-poses.js';
 
 const root = 'assets/art/final/';
 const family = [
-  ['mama', 'Mama', 'family_adult1_idle', 'mommy'],
-  ['daddy', 'Daddy', 'family_adult2_idle', 'daddy'],
-  ['dada', 'Dada', 'family_grandpa_idle', 'grandpa'],
+  ['mama', 'Mama', 'family_adult1_idle', 'family-cheer/celebrate_mommy'],
+  ['daddy', 'Daddy', 'family_adult2_idle', 'family-cheer/celebrate_daddy'],
+  ['dada', 'Dada', 'family_grandpa_idle', 'family-cheer/celebrate_grandpa'],
   ['hiralba', 'Hiral Ba'],
-  ['ba', 'Ba', 'family_grandma_idle', 'ba'],
-  ['veer', 'Veer', 'veer_idle', 'veer'],
-  ['ishan', 'Ishan', 'family_ishan_idle', 'ishan'],
-  ['rayna', 'Rayna', 'family_child1_idle', 'rayna'],
+  ['ba', 'Ba', 'family_grandma_idle', 'family-cheer/celebrate_ba'],
+  ['veer', 'Veer', 'veer_idle', 'characters/veer_cheer'],
+  ['ishan', 'Ishan', 'family_ishan_idle', 'family-cheer/celebrate_ishan'],
+  ['rayna', 'Rayna', 'family_child1_idle', 'family-cheer/celebrate_rayna'],
 ];
 
-export const PEOPLE = Object.freeze(family.map(([id, name, oldStanding, oldCheer]) =>
+export const PEOPLE = Object.freeze(family.map(([id, name, oldStanding, cheerArt]) =>
   Object.freeze({
     id, name, word: name.replace(/ /g, '').toUpperCase(),
     standing: oldStanding ? root + 'characters/' + oldStanding + '.webp' : root + 'people/' + id + '/standing.webp',
-    cheer: oldCheer ? root + 'family-cheer/celebrate_' + oldCheer + '.webp' : root + 'people/' + id + '/cheer.webp',
+    cheer: root + (cheerArt || 'people/' + id + '/cheer') + '.webp',
   })));
 
 const byId = new Map(PEOPLE.map(person => [person.id, person]));

@@ -8,6 +8,7 @@ import { iconSVG } from './router.js';
 
 const artRoot = 'assets/art/final/';
 const ornaments = ['ornament-red', 'ornament-blue', 'ornament-gold', 'ornament-heart'];
+const giftsByDay = [...ornaments, 'bell', 'stocking', 'gingerbread'];
 const family = PEOPLE.filter(person => person.id !== 'rayna');
 const flower = artRoot + 'props/counting-flower.webp';
 const hash = value => Array.from(value).reduce((sum, ch) => sum + ch.charCodeAt(0), 0);
@@ -35,7 +36,10 @@ function button(label, cls) {
 function paint(row, winter) {
   if (!winter) return flower;
   if (row.kind === 'tree-star') return christmasArt('star');
-  if (row.kind === 'visitor') return christmasArt('ornament-heart');
+  if (row.kind === 'visitor') {
+    const shape = row.key.split('/')[1];
+    return christmasArt(giftsByDay.includes(shape) ? shape : 'ornament-heart');
+  }
   return christmasArt(ornaments[hash(row.kind + row.key) % ornaments.length]);
 }
 function setPosition(el, x, y) {
@@ -43,12 +47,17 @@ function setPosition(el, x, y) {
   el.style.top = (y * 100) + '%';
 }
 
-export function keepsakeGarden({ root, field, items }) {
+export function keepsakeGarden({ root, field, items, doors = [], dailyVisit }) {
   const date = new Date();
   const winter = christmasActive(settings.get(), date);
   const season = winter ? 'christmas' : 'garden';
   const day = session.today();
-  const visitor = family[hash(day) % family.length];
+  const ordinal = Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000);
+  const visitor = family[ordinal % family.length];
+  const playable = doors.filter(door => door.dataset.destination !== 'piano' && !door.disabled);
+  const door = playable.length ? playable[ordinal % playable.length] : null;
+  const shape = giftsByDay[ordinal % giftsByDay.length];
+  let visitCount = 1;
   const onTree = () => rows().filter(row => row && row.season === season && row.kind !== 'morning-gift');
   const tree = button(winter ? 'Decorate my Christmas tree' : 'Plant my keepsake garden', 'valley-keepsake-tree');
   const baseArt = winter ? christmasArt('tree') : artRoot + 'home/soil.webp';
@@ -57,10 +66,11 @@ export function keepsakeGarden({ root, field, items }) {
   tree.append(baubles);
   const person = button(visitor.name + ' has something for me', 'valley-family-visitor');
   person.append(image(personPose(visitor.id, winter ? 'christmas-wave' : 'standing')));
-  const offering = image(winter ? christmasArt('ornament-heart') : flower, 'visitor-offering');
+  const offering = image(winter ? christmasArt(shape) : flower, 'visitor-offering');
   person.append(offering);
+  if (door) person.dataset.visitorDoor = door.dataset.destination;
   field.append(tree, person);
-  items.push({ id: 'keepsake-tree', el: tree }, { id: 'family-visitor', el: person });
+  items.push({ id: 'keepsake-tree', el: tree }, { id: 'family-visitor', el: person, near:door?.dataset.destination });
   let dialog = null;
   let giftScene = null;
   let alive = true;
@@ -73,11 +83,21 @@ export function keepsakeGarden({ root, field, items }) {
 
   function addLights(container) {
     if (!winter) return;
-    const visits = new Set(onTree().map(row => row.day)).size;
-    for (let i = 0; i < Math.min(3, 1 + Math.floor(visits / 3)); i++) {
-      const lights = image(christmasArt('lights'), 'keepsake-lights');
-      setPosition(lights, .5, .47 + i * .13);
+    for (let i = 0; i < Math.min(7, visitCount); i++) {
+      const lights = image(christmasArt('tree-fairy-strand'), 'keepsake-lights');
+      lights.style.width = (23 + i * 9) + '%';
+      lights.style.height = 'auto';
+      lights.style.transform = 'translate(-50%,-50%) rotate(' + (i % 2 ? -5 : 3) + 'deg)';
+      setPosition(lights, .5, .26 + i * .081);
       container.prepend(lights);
+    }
+    for (let i = 7; i < visitCount; i++) {
+      const light = image(christmasArt('tree-fairy-bulb'), 'keepsake-extra-light');
+      const level = (i - 7) % 6;
+      const halfWidth = .08 + level * .052;
+      const fraction = ((i * 7) % 13) / 12;
+      setPosition(light, .5 + halfWidth * (2 * fraction - 1), .31 + level * .081);
+      container.prepend(light);
     }
   }
 
@@ -106,7 +126,7 @@ export function keepsakeGarden({ root, field, items }) {
     giftScene = null;
     if (alive) tree.focus({preventScroll:true});
   };
-  async function open(gift = false) {
+  async function open(gift = false, invited = false) {
     if (dialog || !alive) return;
     const view = node('dialog', 'keepsake-workshop ' + (winter ? 'winter' : 'summer'));
     dialog = view;
@@ -127,6 +147,17 @@ export function keepsakeGarden({ root, field, items }) {
     const tray = button(winter ? 'Choose the next ornament' : 'Choose the next flower', 'keepsake-tray');
     const helper = image(personPose(visitor.id, 'cheer'), 'keepsake-helper');
     view.append(board, helper, tray);
+    if (invited && door) {
+      const invite = button(visitor.name + ': ' + door.getAttribute('aria-label'), 'keepsake-invited-door');
+      invite.dataset.target = door.dataset.destination;
+      const inside = door.querySelector('img');
+      if (inside) invite.append(image(inside.currentSrc || inside.src));
+      else invite.innerHTML = iconSVG('play');
+      const arrow = node('span','keepsake-invited-arrow'); arrow.innerHTML = iconSVG('next');
+      invite.append(arrow);
+      invite.addEventListener('click', () => { close(); door.click(); });
+      view.append(invite);
+    }
     const starId = 'star-' + (date.getFullYear() - (date.getMonth() === 0 ? 1 : 0));
     if (starDay && !onTree().some(row => row.kind === 'tree-star' && row.key === starId)) {
       await progress.recordPlay('tree-star', starId, starId);
@@ -140,6 +171,7 @@ export function keepsakeGarden({ root, field, items }) {
       addLights(marks);
       for (const row of screen()) {
         const mark = button(row.kind === 'doctor' ? 'Move my clinic keepsake' : 'Move my ' + row.key, 'keepsake-mark');
+        if (row.kind === 'visitor') mark.setAttribute('aria-label', winter ? 'Move my visitor ornament' : 'Move my visitor flower');
         mark.dataset.keepsake = String(row.id);
         setPosition(mark, row.x, row.y);
         mark.append(image(paint(row, winter)));
@@ -271,14 +303,21 @@ export function keepsakeGarden({ root, field, items }) {
     if (writing) return;
     writing = true;
     try {
-      if (!hasVisited()) await progress.recordPlay('visitor', visitor.id, 'visitor-' + day);
+      if (!hasVisited()) await progress.recordPlay('visitor', winter ? visitor.id + '/' + shape : visitor.id, 'visitor-' + day);
       if (!alive) return;
       person.firstElementChild.src = personPose(visitor.id, 'cheer');
       sfx.play(winter ? 'jingle' : 'kiss');
       updateHome();
-      await open();
+      await open(false, true);
     } finally { writing = false; }
   });
+  if (winter) dailyVisit?.then(record => {
+    if (!alive) return;
+    visitCount = Math.min(32, Math.max(1, record.winterDays?.length || 0));
+    updateHome();
+    const marks = dialog?.querySelector('.keepsake-marks');
+    if (marks) { marks.querySelectorAll('.keepsake-lights,.keepsake-extra-light').forEach(light => light.remove()); addLights(marks); }
+  }, () => {});
   updateHome();
   return () => { alive = false; close(); };
 }

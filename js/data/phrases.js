@@ -50,6 +50,10 @@ const P = (text, speaker, note) => ({ text, speaker: speaker || "guide", note: n
 import { MANDIR_LINES } from './mandir-phrases.js';
 import { DOCTOR_LINES } from './doctor.js';
 export const PHRASES = {
+  beach_picnic_choose: P("Pick a snack. Who would like a bite?", "guide", "Beach picnic opens"),
+  beach_picnic_yum: P("Yum! Who else is hungry?", "guide", "Another toy is waiting"),
+  beach_picnic_shell: P("A shell for sharing with your friends!", "guide", "All three toys had a snack"),
+
   ...Object.fromEntries(Object.entries(DOCTOR_LINES).map(([key, text]) => [key, P(text, 'guide', 'pretend clinic')])),
   ...Object.fromEntries(Object.entries(MANDIR_LINES).map(([key,p])=>[key,{text:p.text,speaker:p.speaker,note:p.meaning}])) ,
   ...SHOW_AND_TELL_PHRASES,

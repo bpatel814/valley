@@ -108,10 +108,20 @@ export function placeInMeadow(items, width, height, controls = []) {
   const occupied = [...controls], positions = new Map();
   const tablet = height >= 600 && width >= 850;
   let extent = width;
-  for (const item of items) {
+  // Place the day’s door and its guest together before scenery fills the spaces alongside it.
+  const guest = items.find(item => item.near);
+  const destination = guest && items.find(item => item.id === guest.near);
+  const ordered = destination ? items.filter(item => item !== guest && item !== destination) : items;
+  if (destination) ordered.splice(ordered.findIndex(item => item.id === 'keepsake-tree') + 1, 0, destination, guest);
+  for (const item of ordered) {
     const anchor = HOME_ANCHORS[item.id] || HOME_ANCHORS[item.kind] || [.5,.65,.5,.62];
     const x = anchor[tablet ? 2 : 0], y = anchor[tablet ? 3 : 1];
     const desired = { ...item, left: width * x - item.w / 2, top: height * y - item.h };
+    const neighbour = item.near && positions.get(item.near);
+    if (neighbour) {
+      desired.left = neighbour.x + neighbour.w + item.w + 8 > width ? neighbour.x - item.w - 8 : neighbour.x + neighbour.w + 8;
+      desired.top = neighbour.y + neighbour.h - item.h;
+    }
     if (item.habitat === 'pond') {
       desired.left = width * .95 - item.w / 2;
       desired.top = height * .64 - item.h / 2;

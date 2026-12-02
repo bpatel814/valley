@@ -296,6 +296,35 @@
   pointer-events: none;
   filter: drop-shadow(0 4px 3px #3c2e3536);
 }
+.cat-toy-scene button.hide-picnic-door {
+  position:absolute; bottom:2%; left:2%; width:clamp(70px,12vh,110px); height:clamp(64px,11vh,100px);
+  z-index:6; background:#fff5db; border:3px solid #946542; border-radius:35%;
+}
+.hide-picnic-door img:first-child {width:100%;height:50%;position:absolute;bottom:0;left:0;}
+.hide-picnic-door img:last-child {width:73%;height:73%;position:absolute;bottom:18%;left:14%;}
+.cat-toy-scene[data-phase='picnic'] :is(.cat-toy-stage,.hide-targets,.hide-picks,.hide-turn,.hide-room,.hide-picnic-door) { display:none; }
+.beach-picnic { position:absolute;inset:0;z-index:4;isolation:isolate; }
+.beach-picnic img {object-fit:contain;width:100%;height:100%;pointer-events:none;user-select:none;}
+.beach-picnic .picnic-blanket {position:absolute;bottom:-9%;left:7%;width:86%;height:56%;}
+.picnic-guests {position:absolute;left:11%;right:11%;height:45%;bottom:30%;display:flex;align-items:end;justify-content:space-around;}
+.cat-toy-scene .picnic-guest {width:29%;height:100%;position:relative;background:transparent;border:0;filter:drop-shadow(0 3px 2px #49382b35);}
+.picnic-guest > img:first-child {object-position:center bottom;}
+.picnic-guest .picnic-bite {position:absolute;top:37%;left:47%;width:20%;height:16%;animation:picnic-nibble .85s ease-in forwards;}
+@keyframes picnic-nibble {from{transform:translateY(100%) scale(1.1)}to{transform:scale(.1);opacity:0;}}
+.picnic-snacks {position:absolute;bottom:3%;left:12%;right:12%;height:23%;display:flex;align-items:center;justify-content:space-evenly;}
+.cat-toy-scene button.picnic-snack {position:relative;height:100%;width:26%;background:transparent;border:0;touch-action:none;}
+.picnic-snack img:first-child {position:absolute;height:68%;bottom:0;left:0;}
+.picnic-snack img:last-child {position:absolute;left:22%;bottom:22%;width:56%;height:66%;}
+.picnic-snack[aria-pressed='true'] img:first-child {filter:drop-shadow(0 0 5px #fff5a2) drop-shadow(0 2px 2px #987f32);}
+.picnic-shells {position:absolute;top:3%;left:20%;right:20%;height:9%;display:flex;justify-content:center;pointer-events:none;}
+.picnic-shells img {max-width:12%;}
+.cat-toy-scene :is(.picnic-repeat,.picnic-back) {position:absolute;background:#ffedce;border:3px solid #9b744b;border-radius:50%;}
+.cat-toy-scene .picnic-repeat {bottom:5%;left:45%;width:10%;min-width:65px;height:15%;min-height:60px;}
+.cat-toy-scene .picnic-back {top:11px;left:82px;width:57px;height:57px;}
+.picnic-back img {transform:rotate(180deg);padding:10%;}
+.beach-picnic [hidden] {display:none;}
+@media (prefers-reduced-motion:reduce) {.picnic-guest .picnic-bite {animation:none;opacity:0;}}
+.reduced-motion .picnic-guest .picnic-bite {animation:none;opacity:0;}
 .hide-rest {
   position: absolute;
   inset: auto 8% 12%;

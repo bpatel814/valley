@@ -1,4 +1,5 @@
 import router, { homeButton, muteButton } from '../router.js';
+import { openPicnic } from '../beach-picnic.js';
 import sfx from '../../audio/sfx.js';
 import speech from '../../audio/speech.js';
 import settings from '../../state/settings.js';
@@ -93,11 +94,17 @@ function friend(id, pose = 'standing') {
   const person = PEOPLE.find((p) => p.id === id);
   return { label: person.name, art: personPose(id, pose), sound: 'giggle' };
 }
-const scenes = ['hearth', 'garden', 'meadow'];
+const scenes = ['hearth', 'garden', 'meadow', 'beach'];
 function sceneArt(room, winter) {
   return (winter ? winterArt : hideArt)(room);
 }
 function landmarks(room, winter) {
+  if (room === 'beach') return [
+    place('pail','the sand pail',hideArt('picnic-pail')),
+    place('castle','the sandcastle',hideArt('picnic-castle')),
+    place('tent','the sun tent',hideArt('picnic-tent')),
+    basket, den
+  ];
   if (room === 'hearth')
     return winter
       ? [chair, curtain, place('gifts', 'the present', christmasArt('gift-closed')), basket, bed]
@@ -146,6 +153,7 @@ const calm = () =>
 
 export function createCatToy() {
   let root, scene, stage, prompt, mode, change, seeker, trail, rest, home, mute, observer;
+  let picnicDoor, closePicnic;
   let places = [],
     props = [],
     targets = [],
@@ -182,6 +190,7 @@ export function createCatToy() {
     timers.delete(t);
   }
   function halt() {
+    closePicnic?.(); closePicnic = null;
     timers.forEach(clearTimeout);
     timers.clear();
     drag?.ghost?.remove();
@@ -198,6 +207,7 @@ export function createCatToy() {
     roomIndex = (index + scenes.length) % scenes.length;
     const room = scenes[roomIndex];
     root.dataset.room = room;
+    if (picnicDoor) picnicDoor.hidden = room !== 'beach';
     scene.src = sceneArt(room, winter);
     change.firstElementChild.src = sceneArt(scenes[(roomIndex + 1) % scenes.length], winter);
     change.setAttribute('aria-label', 'Play in the ' + scenes[(roomIndex + 1) % scenes.length]);
@@ -657,10 +667,17 @@ export function createCatToy() {
         seek();
       });
       change.append(image(sceneArt('garden', winter)), image(ART + 'ui/arrow_right.webp'));
+      picnicDoor = button('hide-picnic-door','Have a beach picnic with my toys', () => {
+        if (closePicnic) return;
+        halt();
+        setPhase('picnic');
+        closePicnic = openPicnic(root,seek);
+      });
+      picnicDoor.append(image(hideArt('picnic-blanket')),image(hideArt('hiding-basket-v1')));
       home = homeButton();
       home.setAttribute('aria-label', 'Home: back to your valley');
       mute = muteButton();
-      root.append(seeker, trail, prompt, rest, mode, change, home, mute);
+      root.append(seeker, trail, prompt, rest, mode, change, picnicDoor, home, mute);
       host.append(root);
       changeRoom(roomIndex);
       seek();
