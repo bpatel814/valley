@@ -2,6 +2,8 @@ import { installIdleHelp } from '../idle-help.js';
 import session from '../../state/session.js';
 import { installControlCue } from '../control-cue.js';
 // Open Rainbow Studio: blank paper, child-led marks, stamps, undo, save, and remix.
+import { strokeWidthAt } from "../../engine/ink.js";
+import { rainbowAt } from "../palette.js";
 import { PenInput } from "../../engine/pen.js";
 import { drawingSVG } from "../../data/drawings.js";
 import {
@@ -68,16 +70,33 @@ function actionButton(icon, label, className, onTap, isActive) {
   button.className = `studio-button tap ${className || ""}`;
   button.setAttribute("aria-label", label);
   button.innerHTML = icon === 'more' ? '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="12" cy="32" r="5" fill="currentColor"/><circle cx="32" cy="32" r="5" fill="currentColor"/><circle cx="52" cy="32" r="5" fill="currentColor"/></svg>' : ICONS[icon];
-  const captions = { more: 'More', brush: 'Draw', stamp: 'Stamps', undo: 'Undo', clear: 'Clear', pictures: 'Pictures', save: 'Keep', guide: 'Draw along', next: 'More', back: 'Back', keep: 'Keep drawing', new: 'New picture', talk: 'Tell a story', map: 'On the map' };
-  if (captions[icon]) {
-    const caption = document.createElement('span');
-    caption.className = 'studio-button-caption'; caption.textContent = captions[icon];
-    button.append(caption);
+  const painted = {
+    undo: 'ui/undo', clear: 'ui/clear', pictures: 'places/art', save: 'ui/heart',
+    guide: 'ui/showme', next: 'ui/arrow_right', back: 'ui/arrow_left',
+    stamp: 'characters/pip_idle', keep: 'ui/undo', map: 'ui/home',
+  }[icon];
+  if (painted) {
+    const image = document.createElement('img');
+    image.src = 'assets/art/final/' + painted + '.webp';
+    image.alt = '';
+    button.innerHTML = '';
+    button.append(image);
   }
   const phraseKey = className?.split(/\s+/).includes('studio-tool') ? ({brush:'studio_brush',stamp:'studio_stamp'})[icon] || ''
     : ['studio-pictures','studio-dialog-pictures'].some(cls => className?.split(/\s+/).includes(cls)) ? 'studio_pictures' : '';
   installControlCue(button, { phraseKey, isActive });
   return tapify(button, onTap);
+}
+
+function pictureNotice(element, description) {
+  element.setAttribute('aria-label', description);
+  element.setAttribute('role', 'img');
+  element.title = description;
+  const image = document.createElement('img');
+  image.src = 'assets/art/final/ui/hand.webp';
+  image.alt = '';
+  image.className = 'studio-notice-picture';
+  element.append(image);
 }
 
 function makeId(prefix) {
@@ -98,7 +117,56 @@ function svgImage(markup) {
   });
 }
 
-function drawStroke(ctx, stroke, frame) {
+const rainbowInk = Array.from({ length: 256 }, (_, i) => rainbowAt(i / 256));
+const reducedPaintMotion = () => settings.get().reducedMotion || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+function drawPaintStroke(ctx, stroke, frame, liveTime) {
+  const scale = Math.min(frame.width, frame.height);
+  const width = stroke.width * scale;
+  const step = width * 2.7;
+  let distance = 0, nextStar = 0;
+  const stars = [];
+  ctx.save();
+  ctx.lineCap = ctx.lineJoin = 'round';
+  for (let i = 0; i < stroke.points.length; i++) {
+    const a = stroke.points[Math.max(0, i - 1)], b = stroke.points[i];
+    const ax = frame.x + a.x * frame.width, ay = frame.y + a.y * frame.height;
+    const dx = (b.x - a.x) * frame.width, dy = (b.y - a.y) * frame.height;
+    const length = Math.hypot(dx, dy);
+    const ink = stroke.brush === 'rainbow'
+      ? rainbowInk[Math.floor(((distance + length / 2) / scale % 1) * 256)] : stroke.color;
+    ctx.lineWidth = strokeWidthAt(width, .25 + .25 * (a.p + b.p), 'solid');
+    ctx.strokeStyle = ctx.fillStyle = ink;
+    ctx.beginPath();
+    if (length) { ctx.moveTo(ax, ay); ctx.lineTo(ax + dx, ay + dy); ctx.stroke(); }
+    else { ctx.arc(ax, ay, ctx.lineWidth / 2, 0, 2 * Math.PI); ctx.fill(); }
+    if (stroke.brush === 'sparkle') {
+      while (nextStar <= distance + length) {
+        const t = length ? (nextStar - distance) / length : 0;
+        const age = liveTime - (a.t + (b.t - a.t) * t);
+        const twinkle = age >= 0 && age < 330 ? 1 + .7 * Math.sin(Math.PI * age / 330) : 1;
+        stars.push([ax + dx * t, ay + dy * t, width * .52 * twinkle]);
+        nextStar += step;
+      }
+    }
+    distance += length;
+  }
+  for (const [x,y,r] of stars) {
+    ctx.fillStyle = '#fff7c1';
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const angle = i * Math.PI / 4, radius = i % 2 ? r * .26 : r;
+      const px = x + Math.cos(angle) * radius, py = y + Math.sin(angle) * radius;
+      if (!i) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawStroke(ctx, stroke, frame, liveTime = Infinity) {
+  if (['rainbow','sparkle','plain'].includes(stroke.brush)) return drawPaintStroke(ctx, stroke, frame, liveTime);
+
   const points = stroke.points || [];
   if (!points.length) return;
   const scale = Math.min(frame.width, frame.height);
@@ -156,6 +224,9 @@ export const studio = {
     this._alive = true;
     this.host = host;
     this._mode = "brush";
+    this._brush = 'plain';
+    this._twinkling = null;
+    this._stampMotion = null;
     this._color = STUDIO_COLORS[0].id;
     this._stamp = STUDIO_STAMPS[0].id;
     this._colorPage = 0;
@@ -196,8 +267,16 @@ export const studio = {
     this.startCue = document.createElement('div');
     this.startCue.className = 'studio-start-cue';
     this.startCue.setAttribute('aria-hidden', 'true');
-    this.startCue.innerHTML = '<span class="studio-start-picture"></span><span class="studio-start-caption"></span>';
+    this.startCue.innerHTML = '<span class="studio-start-picture"></span>';
     this.paper.append(this.startCue);
+    this.keptLine = document.createElement('div');
+    this.keptLine.className = 'studio-kept-line';
+    this.keptLine.setAttribute('aria-hidden', 'true');
+    this.paper.append(this.keptLine);
+    this._keptRows = [];
+    void listStudioPictures().then(rows => {
+      if (this._alive && this._visit === visit && !this._keptRows.length) this._hangPictures(rows);
+    }).catch(() => {});
     this.tray = root.querySelector(".studio-tray");
     this.overlayHost = root.querySelector(".studio-overlay-host");
 
@@ -253,7 +332,7 @@ export const studio = {
     const dialog = this._makeOverlay("paper could not open");
     dialog.classList.add("studio-initial-recovery");
     const message = document.createElement("p");
-    message.textContent = "Your saved paper could not open. Try again, or go home and ask a grown-up for help.";
+    pictureNotice(message, "Your saved paper could not open. Try again, or go home and ask a grown-up for help.");
     const actions = dialog.querySelector(".studio-dialog-actions");
     dialog.insertBefore(message, actions);
     const home = recoveryAction("home", "Home", () => {
@@ -365,7 +444,17 @@ export const studio = {
     const stamp = this._button("stamp", "picture stamps", "studio-tool", () => this._setMode("stamp"));
     stamp.dataset.tool = "stamp";
     stamp.setAttribute("aria-pressed", "false");
-    host.append(brush, stamp);
+    brush.dataset.brush = 'plain';
+    const tips = ['rainbow','sparkle'].map(kind => {
+      const tip = this._button('brush', kind + ' brush', 'studio-tool', () => this._setMode('brush', kind));
+      tip.dataset.tool = 'brush'; tip.dataset.brush = kind;
+      tip.setAttribute('aria-pressed', 'false');
+      const picture = document.createElement('img');
+      picture.alt = ''; picture.src = 'assets/art/final/stickers/draw_' + (kind === 'rainbow' ? 'rainbow' : 'star') + '.webp';
+      tip.replaceChildren(picture);
+      return tip;
+    });
+    host.append(brush, stamp, ...tips);
   },
 
   _buildCapacityCue() {
@@ -398,7 +487,7 @@ export const studio = {
     this._capacityCue.dataset.kind = kind;
     this.root.querySelector(".studio-main").classList.toggle("has-capacity-cue", !!kind);
     this._capacityIcon.innerHTML = ICONS[kind === "lift" ? "lift" : "save"];
-    this._capacityLabel.textContent = kind === "lift" ? "Lift up, then draw another line." : "Keep your picture, then try a fresh page.";
+    this._capacityCue.setAttribute("aria-label", kind === "lift" ? "Lift up, then draw another line." : "Keep your picture, then try a fresh page.");
     this._capacityKeep.hidden = kind === "lift";
     this._capacityKeep.disabled = this._editingBlocked();
   },
@@ -422,7 +511,7 @@ export const studio = {
         void router.go(this._workshopReturnTo);
       });
       const hill = document.createElement("img");
-      hill.src = "assets/art/final/rolling-run/ramp-v1.png"; hill.alt = "";
+      hill.src = "assets/art/final/rolling-run/ramp-v1.webp"; hill.alt = "";
       hill.style.cssText = "width:100%;height:100%;object-fit:contain";
       this._returnToHill.replaceChildren(hill);
       host.appendChild(this._returnToHill);
@@ -430,14 +519,15 @@ export const studio = {
     this._updateActions();
   },
 
-  _setMode(mode) {
+  _setMode(mode, brush = 'plain') {
     if (this._editingBlocked()) return;
     if (mode !== "brush" && mode !== "stamp") return;
     this._mode = mode;
+    if (mode === 'brush') this._brush = brush;
     this.root.classList.toggle("is-brush", mode === "brush");
     this.root.classList.toggle("is-stamp", mode === "stamp");
     for (const button of this.root.querySelectorAll("[data-tool]")) {
-      const selected = button.dataset.tool === mode;
+      const selected = button.dataset.tool === mode && (mode !== 'brush' || button.dataset.brush === this._brush);
       button.classList.toggle("is-selected", selected);
       button.setAttribute("aria-pressed", String(selected));
     }
@@ -497,8 +587,9 @@ export const studio = {
 
   _appendStampPreview(host, definition) {
     const source = definition.kind === "art" && art.getOriginal(definition.art);
-    if (source) {
-      const image = source.cloneNode();
+    if (definition.kind === 'art') {
+      const image = source ? source.cloneNode() : new Image();
+      if (!source) image.src = 'assets/art/final/' + definition.art + '.webp';
       image.alt = "";
       image.draggable = false;
       host.appendChild(image);
@@ -523,11 +614,35 @@ export const studio = {
   _strokeStart(point) {
     if (this._inputBlocked()) return;
     bus.emit("stroke:start", { screen: this.id });
+    const rect = this.canvas.getBoundingClientRect();
+    const page = this._document;
+    const aspect = Math.max(.45, Math.min(2.5, rect.width / rect.height));
+    if (!studioHasContent(page)) page.aspect = aspect;
+    // Extend an existing sheet only when a child actually draws in its margin.
+    // Map its marks with one uniform scale, preserving circles and portraits.
+    if (aspect !== page.aspect && !studioCanvasToPaper(point, page.aspect, rect.width, rect.height).inside) {
+      const old = studioPaperFrame(page.aspect, rect.width, rect.height);
+      const next = studioPaperFrame(aspect, rect.width, rect.height);
+      const scale = Math.min(old.width, old.height) / Math.min(next.width, next.height);
+      const move = mark => {
+        mark.x = (old.x - next.x + mark.x * old.width) / next.width;
+        mark.y = (old.y - next.y + mark.y * old.height) / next.height;
+      };
+      for (const stroke of page.strokes) { stroke.points.forEach(move); stroke.width *= scale; }
+      for (const stamp of page.stamps) { move(stamp); stamp.size *= scale; }
+      page.aspect = aspect;
+    }
     const mapped = this._normalPoint(point);
     if (!mapped.inside) return;
     delete mapped.inside;
     if (this._mode === "stamp") {
-      this._placeStamp(mapped, true);
+      const frame = studioPaperFrame(page.aspect, rect.width, rect.height);
+      const tapped = [...page.stamps].reverse().find(stamp => {
+        const radius = stamp.size * Math.min(frame.width, frame.height) * .43;
+        return Math.hypot((stamp.x - mapped.x) * frame.width, (stamp.y - mapped.y) * frame.height) < radius;
+      });
+      if (tapped) this._animateStamp(tapped, 'wiggle');
+      else this._placeStamp(mapped, true);
       return;
     }
     if (this._document.strokes.length >= STUDIO_INPUT_CAPACITY.strokes) {
@@ -538,10 +653,13 @@ export const studio = {
     this._liveStroke = {
       id: makeId("stroke"),
       color: color.value,
-      brush: "marker",
-      width: 0.022,
+      brush: this._brush || 'plain',
+      width: this.pen?.activeType === 'touch' ? .046 : .032,
       points: [mapped],
     };
+    this._lastBrushSound = performance.now();
+    sfx.play('draw');
+    if (this._liveStroke.brush === 'sparkle' && !reducedPaintMotion()) this._twinkling = this._liveStroke.id;
     this._scheduleRender();
     this._updateActions();
   },
@@ -558,6 +676,10 @@ export const studio = {
     const mapped = this._normalPoint(point);
     delete mapped.inside;
     this._liveStroke.points.push(mapped);
+    if (performance.now() - this._lastBrushSound > 380) {
+      sfx.play('draw');
+      this._lastBrushSound = performance.now();
+    }
     if (this._liveStroke.points.length === STUDIO_INPUT_CAPACITY.points) this._updateCapacityCue();
     this._scheduleRender();
   },
@@ -588,14 +710,17 @@ export const studio = {
       return;
     }
     const definition = STUDIO_STAMP_BY_ID[this._stamp] || STUDIO_STAMPS[0];
+    const box = this.canvas.getBoundingClientRect();
+    const frame = studioPaperFrame(this._document.aspect, box.width, box.height);
     const stamp = {
       id: makeId("stamp"),
       stamp: definition.id,
       x: point.x,
       y: point.y,
-      size: 0.2,
+      size: Math.max(.24, Math.min(.5, 152 / Math.min(frame.width, frame.height))),
       rotation: ((this._document.stamps.length % 3) - 1) * 4,
     };
+    this._animateStamp(stamp, 'land');
     if (provisional) this._liveStamp = stamp;
     else this._commitStamp(stamp);
     this._scheduleRender();
@@ -610,7 +735,14 @@ export const studio = {
     this._autosave();
     this._scheduleRender();
     this._updateActions();
-    sfx.play("place");
+  },
+
+  _animateStamp(stamp, kind) {
+    if (!reducedPaintMotion()) this._stampMotion = { id:stamp.id, kind, start:performance.now() };
+    const voice = STUDIO_STAMP_BY_ID[stamp.stamp]?.voice;
+    if (kind === 'land' || !voice) sfx.play('place');
+    if (voice) sfx.play(voice);
+    this._scheduleRender();
   },
 
   _autosave() {
@@ -678,8 +810,10 @@ export const studio = {
       if (!this._alive || visit !== this._visit || !saved) return;
       this._keptContent = this._contentSignature();
       this._saveProblem = false;
-      this._showSaved(saved, png);
       sfx.play("success");
+      await this._flyToLine(saved.key, png);
+      if (!this._alive || visit !== this._visit) return saved;
+      this._showSaved(saved, png);
       speech.say("studio_saved");
       return saved;
     } catch (error) {
@@ -691,6 +825,34 @@ export const studio = {
         this._updateActions();
       }
     }
+  },
+
+  _hangPictures(rows) {
+    this._keptRows = rows.filter(row => row.png).slice(0,3).map(({key,png}) => ({key,png}));
+    this.keptLine.replaceChildren(...this._keptRows.map(({png}) => {
+      const picture = new Image();
+      picture.src = png; picture.alt = '';
+      return picture;
+    }));
+  },
+
+  async _flyToLine(key, png) {
+    if (!this.keptLine) return;
+    this._hangPictures([{key,png}, ...this._keptRows.filter(row => row.key !== key)]);
+    const target = this.keptLine.firstElementChild;
+    if (!target || reducedPaintMotion() || !target.animate) return;
+    const start = this.canvas.getBoundingClientRect();
+    const end = target.getBoundingClientRect();
+    const dx = start.left + start.width / 2 - end.left - end.width / 2;
+    const dy = start.top + start.height / 2 - end.top - end.height / 2;
+    const scale = Math.min(start.width / end.width, start.height / end.height) * .92;
+    const flight = target.animate([
+      {transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + scale + ') rotate(-2deg)'},
+      {transform: 'translate(0,0) scale(1) rotate(2deg)'}
+    ], {duration: 900, easing:'cubic-bezier(.4,0,.18,1)'});
+    this._flight = flight;
+    try { await flight.finished; } catch { /* leaving retires the flight */ }
+    if (this._flight === flight) this._flight = null;
   },
 
   _showSaved(saved, png) {
@@ -728,7 +890,7 @@ export const studio = {
     if (!db.status().persistent) {
       overlay.classList.add("has-temporary-note");
       const notice = document.createElement("p"); notice.className = "studio-temporary-notice";
-      notice.textContent = "This picture is here while the app stays open. Ask a grown-up to keep a backup.";
+      pictureNotice(notice, "This picture is here while the app stays open. Ask a grown-up to keep a backup.");
       overlay.insertBefore(notice, actions);
     }
     const extras = document.createElement('div'); extras.className = 'studio-extra-actions';
@@ -737,7 +899,6 @@ export const studio = {
     const more = this._button('more', 'more picture choices', 'studio-dialog-more', () => {
       extras.hidden = !extras.hidden;
       more.setAttribute('aria-expanded', String(!extras.hidden));
-      more.querySelector('.studio-button-caption').textContent = extras.hidden ? 'More' : 'Less';
     });
     more.setAttribute('aria-expanded', 'false');
     actions.append(...[keep, this._workshopButton(png, saved.key), fresh, more].filter(Boolean));
@@ -760,8 +921,6 @@ export const studio = {
     const wheels = new Image();
     wheels.src = art.get("toy-workshop/wheels-v1")?.src || "assets/art/final/toy-workshop/wheels-v1.png";
     wheels.alt = ""; wheels.className = "studio-toy-wheels"; button.append(wheels);
-    const caption = document.createElement('span'); caption.className = 'studio-button-caption studio-toy-caption';
-    caption.textContent = 'Make a toy'; button.append(caption);
     return button;
   },
 
@@ -812,10 +971,9 @@ export const studio = {
   _showPictureReadError() {
     const dialog = this._makeOverlay("pictures could not open");
     const message = document.createElement("p");
-    message.textContent = "Pictures could not be opened. Your current paper is still here. Try again, or ask a grown-up for help.";
+    pictureNotice(message, "Pictures could not be opened. Your current paper is still here. Try again, or ask a grown-up for help.");
     const actions = dialog.querySelector(".studio-dialog-actions"); dialog.insertBefore(message, actions);
     const retry=this._button("next", "try opening my pictures again", "studio-dialog-retry", () => { this._closeOverlay(); void this._showPictures(); });
-    retry.querySelector(".studio-button-caption").textContent="Try again";
     actions.append(this._button("back", "back to my paper", "studio-dialog-keep", () => this._closeOverlay()), retry);
   },
 
@@ -864,7 +1022,7 @@ export const studio = {
     overlay.insertBefore(gallery, actions);
     if (!db.status().persistent) {
       const warning=document.createElement("p");warning.className="studio-temporary-notice";
-      warning.textContent="Pictures saved on this device may be unavailable right now. Ask a grown-up to check storage before closing.";
+      pictureNotice(warning, "Pictures saved on this device may be unavailable right now. Ask a grown-up to check storage before closing.");
       overlay.insertBefore(warning, actions);
     }
   },
@@ -910,7 +1068,7 @@ export const studio = {
     const overlay = this._makeOverlay("Your picture is still here");
     overlay.classList.add("studio-save-problem");
     const message = document.createElement("p");
-    message.textContent = error?.code === "studio-capacity" ? "This picture is larger than can be kept here. Your marks are still on the paper." : "Saving could not finish. Your marks are still on the paper. Try again.";
+    pictureNotice(message, error?.code === "studio-capacity" ? "This picture is larger than can be kept here. Your marks are still on the paper." : "Saving could not finish. Your marks are still on the paper. Try again.");
     overlay.insertBefore(message, overlay.querySelector(".studio-dialog-actions"));
     overlay.querySelector(".studio-dialog-actions").append(
       this._button("brush", "return to my picture", "studio-dialog-keep", () => this._closeOverlay()),
@@ -948,7 +1106,6 @@ export const studio = {
     image.replaceChildren();
     if (stamp) this._appendStampPreview(image, STUDIO_STAMP_BY_ID[this._stamp] || STUDIO_STAMPS[0]);
     else image.innerHTML = '<svg viewBox="0 0 160 90" aria-hidden="true"><path d="M15 70Q40 15 65 50T135 25" fill="none" stroke="#9f78cc" stroke-width="9" stroke-linecap="round"/><path d="m123 17 14 7-9 13" fill="none" stroke="#79549d" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-    this.startCue.querySelector('.studio-start-caption').textContent = stamp ? 'Tap the paper' : 'Draw on the paper';
   },
 
   _updateActions() {
@@ -983,6 +1140,12 @@ export const studio = {
       if (definition.kind === "art") {
         const image = art.getOriginal(definition.art);
         if (image) return Promise.resolve(image);
+        return new Promise(resolve => {
+          const asset = new Image();
+          asset.onload = () => resolve(asset);
+          asset.onerror = () => resolve(null);
+          asset.src = 'assets/art/final/' + definition.art + '.webp';
+        });
       }
       const drawing = definition.drawing || definition.id;
       return svgImage(drawingSVG(drawing, { title: "" }));
@@ -1030,32 +1193,32 @@ export const studio = {
 
   _drawDocument(ctx, width, height, document, liveStroke = null, liveStamp = null) {
     ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = "#f7efe7";
+    ctx.fillStyle = "#fffdf8";
     ctx.fillRect(0, 0, width, height);
     const frame = studioPaperFrame(document.aspect, width, height);
-    ctx.save();
-    ctx.shadowColor = "rgba(74, 59, 52, .14)";
-    ctx.shadowBlur = 14;
-    ctx.fillStyle = "#fffdf8";
-    ctx.fillRect(frame.x, frame.y, frame.width, frame.height);
-    ctx.restore();
     ctx.save();
     ctx.beginPath();
     ctx.rect(frame.x, frame.y, frame.width, frame.height);
     ctx.clip();
+    const twinkleTime = stroke => {
+      if (!this.canvas || ctx.canvas !== this.canvas || stroke.id !== this._twinkling || reducedPaintMotion()) return Infinity;
+      const now = performance.now();
+      if (now - stroke.points.at(-1).t < 330) this._scheduleRender();
+      return now;
+    };
     const strokes = new Map(document.strokes.map((item) => [item.id, item]));
     const stamps = new Map(document.stamps.map((item) => [item.id, item]));
     for (const action of document.actions) {
       if (action.kind === "stroke") {
         const stroke = strokes.get(action.id);
-        if (stroke) drawStroke(ctx, stroke, frame);
+        if (stroke) drawStroke(ctx, stroke, frame, twinkleTime(stroke));
       } else if (action.kind === "stamp") {
         const stamp = stamps.get(action.id);
         const asset = stamp && this._resolvedAsset(stamp.stamp);
         if (stamp && asset) this._drawStamp(ctx, stamp, asset, frame);
       }
     }
-    if (liveStroke) drawStroke(ctx, liveStroke, frame);
+    if (liveStroke) drawStroke(ctx, liveStroke, frame, twinkleTime(liveStroke));
     if (liveStamp) {
       const asset = this._resolvedAsset(liveStamp.stamp);
       if (asset) this._drawStamp(ctx, liveStamp, asset, frame);
@@ -1078,7 +1241,19 @@ export const studio = {
     ctx.save();
     const point = studioPaperToCanvas(stamp, frame.aspect, frame.width, frame.height);
     ctx.translate(frame.x + point.x, frame.y + point.y);
-    ctx.rotate(stamp.rotation * Math.PI / 180);
+    let tilt = stamp.rotation;
+    const motion = this._stampMotion;
+    if (motion?.id === stamp.id && ctx.canvas === this.canvas && !reducedPaintMotion()) {
+      const t = Math.min(1, (performance.now() - motion.start) / 520);
+      if (t < 1) {
+        if (motion.kind === 'land') {
+          const squash = .26 * Math.cos(t * Math.PI * 3) * (1 - t) ** 2;
+          ctx.scale(1 + squash, 1 - squash);
+        } else tilt += Math.sin(t * Math.PI * 4) * (1 - t) * 17;
+        this._scheduleRender();
+      }
+    }
+    ctx.rotate(tilt * Math.PI / 180);
     ctx.drawImage(image, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
     ctx.restore();
   },
@@ -1145,6 +1320,9 @@ export const studio = {
 
   unmount() {
     this._idleHelp?.(); this._idleHelp = null; this._offIdleSettings?.(); this._offIdleSettings = null; this._idleMotion?.cancel?.(); this._idleMotion = null;
+    this._flight?.cancel();
+    this._flight = null;
+    this.keptLine = null;
     this._settleInput(false);
     this._alive = false;
     this._visit = (this._visit || 0) + 1;

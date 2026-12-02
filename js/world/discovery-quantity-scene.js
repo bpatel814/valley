@@ -14,7 +14,7 @@ export function quantityLabel(variation, count) {
   return `${amount(count)} ${amount(count) === 1 ? object.one : object.many}`;
 }
 function item(object, x, y, size = 66, extra = false) {
-  return `<image data-counting-object="${object.key}"${extra ? ' data-extra="true"' : ''} href="assets/art/final/props/counting-${object.key}.png" x="${x}" y="${y}" width="${size}" height="${size}" preserveAspectRatio="xMidYMid meet"/>`;
+  return `<image data-counting-object="${object.key}"${extra ? ' data-extra="true"' : ''} href="assets/art/final/props/counting-${object.key}.webp" x="${x}" y="${y}" width="${size}" height="${size}" preserveAspectRatio="xMidYMid meet"/>`;
 }
 function positions(count) {
   if (count <= 3) return Array.from({ length: count }, (_, i) => [110 + (i - (count - 1) / 2) * 70 - 33, 47]);

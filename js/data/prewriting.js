@@ -2,6 +2,8 @@
 // GLYPHS contract as letters.js, so Tracer, guide and scorer need no special cases.
 // The order moves from one straight pull to curves, closed shapes and crossings.
 
+import { GLYPHS } from "./letters.js";
+
 export const PREWRITING_GLYPHS = {
   rain: {
     id: "rain",
@@ -71,8 +73,45 @@ export const PREWRITING_SEQUENCE = Object.freeze([
   "cross",
 ]);
 
+export const GARDEN_NAME_LETTERS = Object.freeze(["R", "A", "Y", "N", "A"]);
+
+// Explore drafts use this catalog for validation. Name letters keep their own
+// exact Explore papers while the enumerable marks remain the seven drawings.
+for (const char of new Set(GARDEN_NAME_LETTERS)) {
+  Object.defineProperty(PREWRITING_GLYPHS, char, { value: GLYPHS[char] });
+}
+
 export function getPrewritingGlyph(id) {
-  return PREWRITING_GLYPHS[id] || null;
+  return PREWRITING_SEQUENCE.includes(id) ? PREWRITING_GLYPHS[id] : null;
+}
+
+export function gardenNameSlot(attemptId) {
+  const matched = /^garden:explore:([RAYN]):name([0-4]):/.exec(attemptId || "");
+  if (!matched) return -1;
+  const slot = Number(matched[2]);
+  return GARDEN_NAME_LETTERS[slot] === matched[1] ? slot : -1;
+}
+
+export function nextGardenNameSlot(attempts = []) {
+  for (let i = attempts.length - 1; i >= 0; i--) {
+    const slot = gardenNameSlot(attempts[i]);
+    if (slot >= 0) return (slot + 1) % GARDEN_NAME_LETTERS.length;
+  }
+  return 0;
+}
+
+export function nextExploreMark(last, attempts = []) {
+  const at = PREWRITING_SEQUENCE.indexOf(last) + 1;
+  return at < PREWRITING_SEQUENCE.length ? PREWRITING_SEQUENCE[at]
+    : GARDEN_NAME_LETTERS[nextGardenNameSlot(attempts)];
+}
+
+export function gardenFlagProgress(letters = {}) {
+  return GARDEN_NAME_LETTERS.map((char, i) => {
+    const plays = letters[char]?.attempts || 0;
+    const required = GARDEN_NAME_LETTERS.slice(0, i + 1).filter(letter => letter === char).length;
+    return plays >= required;
+  });
 }
 
 export default PREWRITING_GLYPHS;

@@ -187,7 +187,9 @@ export const bridge = {
     this._back = iconButton("back", "back to drawing choices, keeping my marks", "bridge-back", () => this.onBack());
     root.append(this._home, this._mute, this._back);
     this.notice = document.createElement("div"); this.notice.className = "bridge-save-status"; this.notice.setAttribute("role", "status"); this.notice.setAttribute("aria-live", "polite"); this.notice.hidden = true;
-    this.saveRetry = document.createElement("button"); this.saveRetry.type = "button"; this.saveRetry.className = "bridge-save-retry tap"; this.saveRetry.textContent = "Try saving again";
+    this.saveRetry = document.createElement("button"); this.saveRetry.type = "button"; this.saveRetry.className = "bridge-save-retry tap";
+    this.saveRetry.innerHTML = ICONS.replay;
+    this.saveRetry.setAttribute("aria-label", "Try saving again");
     tapify(this.saveRetry, () => { if (!this._blocked()) void this.beforeLeave(); }); this.saveRetry.hidden = true;
     root.append(this.notice, this.saveRetry);
     this._inputGuard = event => { if (this._moving || this._checkpointing || this._finishing) { event.preventDefault(); event.stopImmediatePropagation(); } };
@@ -535,7 +537,7 @@ export const bridge = {
     if (!this._alive) return;
     const message = bridgeCheckpointMessage(this._draftIssue, db.isMemory());
     if (this.notice) { this.notice.textContent = this._draftIssue ? message : db.isMemory() ? "Only here while the app is open" : ""; this.notice.hidden = !!this._draftIssue || !this.notice.textContent; }
-    if (this.saveRetry) { this.saveRetry.hidden = !this._draftIssue; this.saveRetry.disabled = this._blocked(); this.saveRetry.textContent = /capacity|full|limit/.test(this._draftIssue) ? "Save needs room. Retry" : "Marks are here. Retry save"; this.saveRetry.setAttribute("aria-label", message || "Try saving again"); }
+    if (this.saveRetry) { this.saveRetry.hidden = !this._draftIssue; this.saveRetry.disabled = this._blocked(); this.saveRetry.setAttribute("aria-label", message || "Try saving again"); }
     this._updateDone();
   },
 

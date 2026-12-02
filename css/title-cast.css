@@ -61,3 +61,11 @@
 .play-entry-cover .welcome-tap-cue { right:-14px; bottom:-4px; width:clamp(38px,9vmin,54px); height:clamp(38px,9vmin,54px); }
 .play-entry-cover .play-entry-play:disabled { opacity:1; cursor:wait; }
 .play-entry-cover .play-entry-play:focus-visible { outline:4px solid #3674b1; outline-offset:4px; }
+
+.welcome-world [data-painted-touch], .valley-home [data-painted-touch] { pointer-events:auto; cursor:pointer; touch-action:manipulation; }
+.welcome-world .welcome-pip { min-width:64px; min-height:64px; }
+.welcome-world .welcome-sun { position:absolute; left:12%; top:4%; width:clamp(64px,11vmin,94px); height:clamp(64px,11vmin,94px); padding:0; background:transparent; border:0; z-index:1; }
+.welcome-sun > img, .valley-sky > img { width:100%; height:100%; object-fit:contain; pointer-events:none; }
+.title-reaction-pose, .pip-flight-frames { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background-position:center; background-repeat:no-repeat; background-size:contain; pointer-events:none; }
+.welcome-world :has(> .title-reaction-pose) > .char, :has(> .pip-flight-frames) > .char { visibility:hidden; }
+.valley-touch-pop { position:absolute; width:48px; height:48px; z-index:8; margin:-24px; object-fit:contain; pointer-events:none; }

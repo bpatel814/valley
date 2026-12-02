@@ -8,15 +8,17 @@ import session from '../../state/session.js';
 import progress from '../../state/progress.js';
 import sfx from '../../audio/sfx.js';
 import { UPPER, LOWER, DIGITS } from '../../data/letters.js';
-import pip from '../pip.js';
+import pip, { onPaintedTouch, paintReaction, touchTheScene } from '../pip.js';
 import { isPreviewRouteEnabled } from '../../data/preview-access.js';
 import { availablePlayGroups, resolvePlayDestination } from '../../data/play-catalog.js';
-import { installIdleHelp } from '../idle-help.js';
 import speech from '../../audio/speech.js';
 import { valleyProfile } from '../../data/valley-profiles.js';
+import { loadDailyVisitor } from '../../state/valley-home.js';
+import { wordInfo } from '../../data/words.js';
 import { halloweenActive, seasonHero } from '../../data/season.js';
+import { savedWorld } from '../../state/saved-world.js';
 import db from '../../state/db.js';
-import { VALLEY_DOORS, VALLEY_THINGS, valleyLayout } from '../valley-places.js';
+import { VALLEY_DOORS, VALLEY_THINGS, valleyLayout, BIG_ROUTES, placeInMeadow, hintPerch, pianoAddress } from '../valley-places.js';
 
 export function poolFor(kind) {
   if (kind === 'all') return [...UPPER, ...LOWER, ...DIGITS];
@@ -57,8 +59,8 @@ export const MAP_ROUTE_PICTURES = Object.freeze({
   "studio": "assets/art/final/places/art.webp",
   "bridge": "assets/art/final/characters/bridge_idle.webp",
   "picture-post": "assets/art/final/picture-post/envelope.png",
-  "rolling-run": "assets/art/final/rolling-run/ramp-v1.png",
-  "river-run": "assets/art/final/river-run/dock-v1.png",
+  "rolling-run": "assets/art/final/rolling-run/ramp-v1.webp",
+  "river-run": "assets/art/final/river-run/dock-v1.webp",
   "toy-workshop": "assets/art/final/toy-workshop/wheels-v1.png",
   "animal-friends": "assets/art/final/stories/black-cat.webp",
   "boo-hollow": "assets/art/final/halloween/boo-path-v1-runtime.webp",
@@ -92,18 +94,19 @@ export function mapIdleTarget(screen) {
   return screen._due || null;
 }
 
+export function openValleyDoor(route, { go = router.go, leave = url => window.location.assign(url), world = savedWorld.id } = {}) {
+  const href = VALLEY_THINGS[route]?.href;
+  if (href) { leave(pianoAddress(world)); return true; }
+  const destination = resolvePlayDestination(route);
+  return go(destination.route, { ...mapEntryParams(destination.route), ...destination.params }, { dir: 'left' });
+}
+
 function cue(kind) {
   if (kind === 'book') return iconSVG('book');
   if (kind === 'shapes') return '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M12 31L26 8L40 31Z" fill="#efafc3" stroke="#6e5746" stroke-width="3" stroke-linejoin="round"/><rect x="10" y="37" width="23" height="20" rx="3" fill="#a7d8be" stroke="#6e5746" stroke-width="3"/><circle cx="46" cy="45" r="12" fill="#ffe19d" stroke="#6e5746" stroke-width="3"/></svg>';
   if (kind === 'letter') return glyphSVG('A', '#775cb4');
   if (kind === 'mark') return '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M10 48Q32 0 54 48" fill="none" stroke="#8f6bc3" stroke-width="8" stroke-linecap="round"/><circle cx="10" cy="48" r="7" fill="#f7cf50" stroke="#685047" stroke-width="3"/></svg>';
   return '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="m21 43 24-30q6-7 10-1 2 3-1 7L29 48Z" fill="#c1adeb" stroke="#604b43" stroke-width="4" stroke-linejoin="round"/><path d="M27 43C11 34 15 54 7 54c13 9 25-1 20-11Z" fill="#ed9cbb" stroke="#604b43" stroke-width="4"/></svg>';
-}
-
-function flowerSVG(lit = 3, variant = 0) {
-  const colors = ['#f49abb', '#c3a3ed', '#ffd681', '#9fd8c0'];
-  const color = colors[variant % colors.length];
-  return `<svg viewBox="0 0 100 118" aria-hidden="true"><path d="M50 61v50M50 99q-24 2-27-18 25-4 27 18m0-3q23-1 26-21-24 0-26 21" fill="#9ad7ad" stroke="#627754" stroke-width="4" stroke-linejoin="round"/>${[0, 120, 240].map((angle, i) => `<ellipse cx="50" cy="30" rx="19" ry="26" transform="rotate(${angle} 50 48)" fill="${i < lit ? color : '#f6edea'}" stroke="${i < lit ? '#86645e' : '#c5b7bd'}" stroke-width="3"/>`).join('')}<circle cx="50" cy="49" r="16" fill="#ffe29a" stroke="#86645e" stroke-width="3"/><circle cx="45" cy="47" r="2" fill="#5c4941"/><circle cx="56" cy="47" r="2" fill="#5c4941"/><path d="M45 54q5 5 10 0" fill="none" stroke="#5c4941" stroke-width="2.5" stroke-linecap="round"/></svg>`;
 }
 
 // The valley itself is home (work order item 6, Nov 16 2026): five places stand
@@ -116,18 +119,31 @@ function reducedMotion() {
     || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 }
 
-async function latestCreation() {
-  // Something she made last time hangs on the easel. Reads only; never writes.
+async function latestCreations() {
   try {
     const rows = await db.entries('gallery');
-    let best = null;
-    for (const [, row] of rows || []) {
+    return (rows || []).map(([, row]) => row).filter(row => {
       const png = row?.png;
-      const usable = (typeof png === 'string' && png.startsWith('data:image/')) || (typeof Blob !== 'undefined' && png instanceof Blob);
-      if (usable && Number.isFinite(row.at) && (!best || row.at > best.at)) best = row;
-    }
-    return best;
-  } catch (_) { return null; }
+      return Number.isFinite(row?.at) && ((typeof png === 'string' && png.startsWith('data:image/')) || (typeof Blob !== 'undefined' && png instanceof Blob));
+    }).sort((a,b) => b.at-a.at).slice(0,3);
+  } catch (_) { return []; }
+}
+
+const writtenTricks = {
+  DOG:['hop','woof'], CAT:['wave','meow'], PIG:['nibble','oink'], COW:['wave','moo'], BUS:['puff','beep'], BEE:['loop','buzz'],
+};
+const visitors = {
+  rabbit: ['stories/rabbit','hop','boing'], boat: ['stories/boat','wave','splash'],
+  moon: ['stories/moon','beam','twinkle'], fish: ['stickers/draw_fish','hop','splash'],
+  icecream: ['stickers/draw_icecream','twirl','chime'], bus: ['stickers/meadow_bus','puff','beep'],
+  bear: ['home/plush_bear_idle','wave','giggle'], 'unicorn-kitty': ['home/plush_unicorn_kitty_idle','hop','purr'],
+  spider: ['home/squishy_spider_idle','puff','boing'],
+};
+let lastAtWindow = '';
+function paintedButton(src, label) {
+  const el = document.createElement('button'); el.type = 'button'; el.setAttribute('aria-label',label);
+  const img = document.createElement('img'); img.src = src; img.alt = ''; img.draggable = false;
+  el.append(img); return el;
 }
 
 export const map = {
@@ -135,6 +151,7 @@ export const map = {
   async mount(host) {
     this._alive = true;
     this._leaving = false;
+    pip.beginMapVisit();
     const profile = valleyProfile(settings.get().valleyProfile);
     document.title = profile.title;
     host.setAttribute('aria-label', profile.title);
@@ -146,21 +163,46 @@ export const map = {
     root.className = 'map valley-map valley-home';
     // Plain hills behind the places: the places are the scene, the backdrop stays quiet.
     const scenery = addScenery(root, 'map', { foreground: false });
-    const backdrop = (halloweenActive(settings.get()) && picture('halloween/boo-hollow-background-v1', { className: 'scene-layer' }))
-      || picture('bg/stories/day', { className: 'scene-layer' });
+    const backdrop = document.createElement('img');
+    backdrop.className = 'scene-layer'; backdrop.alt = ''; backdrop.draggable = false;
+    backdrop.src = halloweenActive(settings.get()) ? 'assets/art/final/halloween/boo-hollow-background-v1-runtime.webp' : 'assets/art/final/bg/discovery/layer1.webp';
     if (backdrop && scenery) scenery.replaceChildren(backdrop);
+    const viewport = document.createElement('div');
+    viewport.className = 'valley-viewport';
+    const field = document.createElement('div');
+    field.className = 'valley-field';
+    if (scenery) field.append(scenery);
+    viewport.append(field); root.append(viewport);
+    this._field = field;
+    this._items = [];
+    for (const sky of ['sun', 'cloud-west', 'cloud-east', 'rainbow']) {
+      const el = document.createElement('button');
+      const img = document.createElement('img'); img.alt = ''; img.draggable = false;
+      img.src = sky === 'rainbow' ? 'assets/art/final/stickers/draw_rainbow.webp' : 'assets/art/final/home/' + sky + '.webp';
+      el.type = 'button'; el.append(img);
+      el.className = 'valley-sky'; el.dataset.sky = sky;
+      field.append(el); this._items.push({id:sky, el});
+      const kind = sky === 'sun' ? 'beam' : sky === 'rainbow' ? 'shimmer' : 'puff';
+      onPaintedTouch(el, () => paintReaction(el,kind,sky === 'sun' ? 'chime' : 'sparkle'), sky.split('-')[0]);
+    }
+    const perch = document.createElement('span');
+    perch.className = 'valley-perch'; field.append(perch);
+    this._items.push({id:'perch', el:perch});
     const heroLook = seasonHero(profile, settings.get());
     const child = picture(heroLook.art, { alt: heroLook.alt }) || picture(profile.heroArt, { alt: profile.heroAlt });
     if (child) {
       const hero = document.createElement('div');
       hero.className = `title-${profile.id} valley-${profile.id} valley-home-hero`;
       hero.classList.toggle('title-costume', heroLook.costume && child.alt === heroLook.alt);
-      hero.append(child); root.append(hero);
+      hero.append(child); field.append(hero); this._items.push({id:'hero', el:hero});
       this._hero = hero;
+      let move = 0;
+      onPaintedTouch(hero, () => paintReaction(hero, ['wave','hop','twirl'][move++ % 3], 'giggle'), heroLook.alt);
     }
-    root.insertAdjacentHTML('beforeend', '<div class="valley-grown" aria-hidden="true"></div><div class="valley-places"></div>');
+    field.insertAdjacentHTML('beforeend', '<div class="valley-grown"></div><div class="valley-places"></div>');
     host.append(root);
     this.root = root;
+    this._offs.push(touchTheScene(root));
 
     const registered = new Set(router.registered());
     const isOpen = route => VALLEY_DOORS.includes(route) || (registered.has(route) && isPreviewRouteEnabled(route) && settings.isActivityEnabled(route));
@@ -176,28 +218,41 @@ export const map = {
       spot.dataset.place = place.id;
       const extras = document.createElement('div');
       extras.className = 'valley-extras';
-      for (const route of place.extras) extras.append(this.thing(route, place, false));
-      const big = this.thing(place.main, place, true);
+      for (const route of place.extras) extras.append(this.thing(route, place, BIG_ROUTES.includes(route)));
+      const big = this.thing(place.main, place, BIG_ROUTES.includes(place.main));
       spot.append(extras, big);
       meadow.append(spot);
-      this._bigs.push(big);
+
     });
+    const buttons = [...meadow.querySelectorAll('[data-destination]')];
+    this._bigs = BIG_ROUTES.map(id => buttons.find(b => b.dataset.destination === id)).filter(Boolean);
+    for (const el of buttons) this._items.push({id:el.dataset.destination, el});
     const journey = progress.get().journey || {};
     const suggested = this._bigs[(journey.plays || 0) % Math.max(1, this._bigs.length)] || null;
     if (suggested) { suggested.classList.add('is-suggested'); this._due = suggested; }
 
     this._mute = muteButton();
     root.append(this._mute);
-    const paintJourney = () => {
-      const grown = progress.get().journey || {};
-      root.querySelector('.valley-grown').innerHTML = Array.from({ length: Math.min(10, grown.flowers || 0) }, (_, i) => `<span class="grown-flower" style="--flower-i:${i};--flower-tilt:${(i % 3 - 1) * 7}deg">${flowerSVG(3, i)}</span>`).join('');
-    };
+    this._pan = paintedButton('assets/art/final/ui/arrow_right.webp','More meadow');
+    this._pan.className = 'valley-pan-cue'; this._pan.hidden = true;
+    this._pan.dataset.paintedTouch = 'true';
+    this._pan.addEventListener('pointerdown', e => { if (e.button === 0) paintReaction(this._pan,'puff','tap'); });
+    this._pan.addEventListener('click', () => {
+      const left = this._pan.dataset.direction === 'left' ? 0 : viewport.scrollLeft + Math.round(viewport.clientWidth*.78);
+      viewport.scrollTo({left, behavior:reducedMotion() ? 'instant' : 'smooth'});
+    });
+    root.append(this._pan);
+    this.arrange();
+    this._resize = new ResizeObserver(() => this.arrange());
+    this._resize.observe(root);
+    viewport.addEventListener('scroll', () => { this.syncPanCue(); this.parkPip(); });
+    const paintJourney = () => this.growFlowers();
     paintJourney();
     this._offs.push(bus.on('progress:changed', paintJourney));
     this._offs.push(bus.on('journey:play', paintJourney));
     this._timers.push(setTimeout(() => {
       const target = mapIdleTarget(this);
-      if (this._alive && target && !pip.isOnboarding()) pip.rest(target, { dx: .32, dy: -.4 });
+      if (this._alive && target && !pip.isOnboarding()) this.parkPip();
     }, 350));
     // The places breathe: one gentle sway at a time, never all at once.
     let last = -1;
@@ -210,32 +265,194 @@ export const map = {
         { transform: 'rotate(0deg)' }, { transform: 'rotate(-2.5deg)' }, { transform: 'rotate(2deg)' }, { transform: 'rotate(0deg)' },
       ], { duration: 1100, easing: 'ease-in-out' });
     }, WIGGLE_MS);
-    // Her latest creation on the easel, after the scene is already up.
-    latestCreation().then(row => {
-      const canvas = this.root?.querySelector('.valley-easel-canvas');
-      if (!row || !canvas || !this._alive) return;
-      const img = document.createElement('img');
-      img.alt = ''; img.draggable = false;
-      if (typeof row.png === 'string') img.src = row.png;
-      else { const url = URL.createObjectURL(row.png); this._urls.push(url); img.src = url; }
-      img.addEventListener('error', () => img.remove());
-      canvas.append(img); canvas.classList.add('has-picture');
-    });
+    this.addWrittenFriends();
+    // The selected database belongs to this page's world. A late read must not
+    // insert a visitor into the next mount after a fast exit and return.
+    const visit = id => { if (root === this.root && this._alive) this.addVisitor(id); };
+    loadDailyVisitor().then(visit, () => visit('rabbit'));
+    latestCreations().then(rows => { if (root === this.root && this._alive) this.hangPictures(rows); });
     this._offs.push(bus.on('settings:changed', () => { if (settings.get().reducedMotion) { this._idleMotion?.cancel?.(); this._idleMotion = null; } }));
-    this._idleHelp = installIdleHelp(root, {
-      active: () => this._alive && router.current() === 'map' && !router.isMoving() && !session.isBreakLocked() && !pip.isOnboarding() && !speech.isSpeaking() && !!mapIdleTarget(this),
-      demonstrate: () => {
-        const target = mapIdleTarget(this); if (!target) return null; target.classList.add('is-control-cued');
-        const motion = !reducedMotion() && target.querySelector('.valley-thing-body')?.animate?.([{ translate: '0 0' }, { translate: '0 -6%' }, { translate: '0 0' }], { duration: 1200, iterations: 1, easing: 'ease-in-out' });
-        this._idleMotion = motion || null; motion?.finished?.catch?.(() => {});
-        let voiceOwned = !settings.get().muted && speech.isUnlocked();
-        if (voiceOwned) Promise.resolve(speech.say('ui_map_invite')).then(() => { voiceOwned = false; }, () => { voiceOwned = false; });
-        let visualDone = false;
-        const clearVisual = () => { if (visualDone) return; visualDone = true; motion?.cancel?.(); if (this._idleMotion === motion) this._idleMotion = null; target.classList.remove('is-control-cued'); };
-        const visualTimer = setTimeout(clearVisual, 2400);
-        return () => { clearTimeout(visualTimer); clearVisual(); if (voiceOwned && speech.isSpeaking()) speech.cancel(); voiceOwned = false; };
-      },
+    this._idleHelp = this.watchIdle();
+  },
+  watchIdle() {
+    let timer, clearHint;
+    let cursor = Math.max(0,this._bigs.indexOf(this._due));
+    const schedule = () => {
+      clearTimeout(timer); clearHint?.(); clearHint = null;
+      if (!this._alive || document.hidden) return;
+      timer = setTimeout(invite,8000);
+    };
+    const invite = () => {
+      if (!this._alive || document.hidden || router.current() !== 'map') return;
+      if (this._leaving || router.isMoving() || session.isBreakLocked() || this.root.querySelector('dialog[open]') || document.querySelector('.play-entry-cover')) {
+        timer = setTimeout(invite,8000); return;
+      }
+      const shown = el => { const box = el.getBoundingClientRect(); return box.left >= 0 && box.right <= innerWidth+1; };
+      const order = this._bigs.slice(cursor).concat(this._bigs.slice(0,cursor));
+      const target = order.find(shown);
+      if (target) {
+        cursor=(this._bigs.indexOf(target)+1)%this._bigs.length; this._due=target;
+        this.parkPip(target); target.classList.add('is-control-cued');
+        const frames = reducedMotion() ? [{filter:'brightness(1.15)'},{filter:'brightness(1.15)'}] :
+          [{translate:'0 0'},{translate:'0 -18%',offset:.32},{translate:'0 -18%',offset:.62},{translate:'0 0'}];
+        const motion = target.querySelector('.valley-thing-body')?.animate(frames,{duration:1450,easing:'ease-in-out'});
+        this._idleMotion = motion;
+        if (!settings.get().muted && !speech.isSpeaking()) pip.inviteOnce();
+        clearHint = () => { motion?.cancel(); target.classList.remove('is-control-cued'); this._idleMotion=null; };
+        timer = setTimeout(() => { clearHint?.(); clearHint=null; timer=setTimeout(invite,6550); },1450);
+      } else timer = setTimeout(invite,8000);
+    };
+    for (const event of ['pointerdown','keydown','visibilitychange']) document.addEventListener(event,schedule,true);
+    schedule();
+    return () => {
+      clearTimeout(timer); clearHint?.();
+      for (const event of ['pointerdown','keydown','visibilitychange']) document.removeEventListener(event,schedule,true);
+    };
+  },
+  growFlowers() {
+    const bed = this._field.querySelector('.valley-grown');
+    const count = Math.min(12, Math.max(0, Number(progress.get().journey?.flowers) || 0));
+    if (bed.childElementCount === count) return;
+    this._items = this._items.filter(item => item.id !== 'flowers');
+    bed.replaceChildren();
+    for (let i=0; i<count; i++) {
+      const flower = paintedButton('assets/art/final/props/counting-flower.webp', 'Flower');
+      flower.className = 'grown-flower'; flower.style.setProperty('--bloom-hue',(i%4)*19+'deg');
+      bed.append(flower); onPaintedTouch(flower, () => paintReaction(flower,'hop','boing'));
+    }
+    if (count) this._items.push({id:'flowers', el:bed, count});
+    this.arrange();
+  },
+  addWrittenFriends() {
+    const words = progress.get().words || {};
+    const written = Object.keys(words).filter(word => words[word]?.stripe || words[word]?.plays > 0);
+    for (const word of written.filter(word => writtenTricks[word]).slice(-5)) {
+      const el = paintedButton('assets/art/final/' + wordInfo(word).art + '.webp',word);
+      const [move,sound] = writtenTricks[word]; el.dataset.writtenFriend = word;
+      el.className = 'valley-local'; this._field.append(el); this._items.push({id:word, kind:'friends', el});
+      onPaintedTouch(el, () => paintReaction(el,move,sound));
+    }
+    const house = this.root.querySelector('[data-destination="grandma"] .valley-thing-body');
+    if (house) {
+      const family = written.filter(word => wordInfo(word)?.kind === 'name' || ['MOM','DAD'].includes(word));
+      const next = family.length ? family[(family.indexOf(lastAtWindow)+1) % family.length] : 'BA';
+      lastAtWindow = next;
+      const pane = document.createElement('span'); pane.className = 'valley-window'; pane.dataset.familyWindow = next;
+      const face = document.createElement('img'); face.alt = ''; face.draggable = false;
+      face.src = 'assets/art/final/' + wordInfo(next).art + '.webp'; pane.append(face); house.append(pane);
+    }
+    this.arrange();
+  },
+  addVisitor(id) {
+    const [asset,move,sound] = visitors[id];
+    const el = paintedButton('assets/art/final/' + asset + '.webp',id);
+    el.className = 'valley-local'; el.dataset.visitor = id;
+    onPaintedTouch(el, () => paintReaction(el,move,sound));
+    const habitat = id === 'moon' ? 'sky' : ['boat','fish'].includes(id) ? 'pond' : 'grass';
+    this._field.append(el); this._items.push({id:'visitor', el, habitat}); this.arrange();
+  },
+  hangPictures(rows) {
+    if (!rows.length) return;
+    const line = document.createElement('div'); line.className = 'valley-picture-line';
+    for (const [index,row] of rows.entries()) {
+      const url = typeof row.png === 'string' ? row.png : URL.createObjectURL(row.png);
+      if (typeof row.png !== 'string') this._urls.push(url);
+      const button = paintedButton(url,'See my picture'); button.className = 'valley-kept-picture'; line.append(button);
+      onPaintedTouch(button, () => this.showPicture(url,button));
+      const canvas = this.root.querySelector('.valley-easel-canvas');
+      if (!index && canvas) { canvas.append(button.firstElementChild.cloneNode()); canvas.classList.add('has-picture'); }
+    }
+    this._field.append(line); this._items.push({id:'gallery',el:line,count:rows.length}); this.arrange();
+  },
+  showPicture(src, button) {
+    if (this.root.querySelector('.valley-picture-view')) return;
+    const view = document.createElement('dialog'); view.className = 'valley-picture-view';
+    view.setAttribute('aria-label','My picture'); view.tabIndex = -1;
+    const image = document.createElement('img'); image.src = src; image.alt = ''; view.append(image);
+    const close = () => { if (!view.isConnected) return; view.close(); view.remove(); button.focus({preventScroll:true}); };
+    sfx.play('chime'); this.root.append(view); view.showModal(); view.focus({preventScroll:true});
+    // The finger that opened it may still be down; only the next press dismisses.
+    view.addEventListener('pointerdown', e => { e.preventDefault(); close(); });
+    view.addEventListener('keydown', e => { if (['Escape','Enter',' '].includes(e.key)) { e.preventDefault(); close(); } });
+    view.addEventListener('click', e => { if (!e.detail) close(); });
+  },
+  arrange() {
+    const root = this.root;
+    if (!root) return;
+    const width = root.clientWidth, height = root.clientHeight;
+    if (!width || !height) return;
+    const tablet = height >= 600 && width >= 850;
+    const base = tablet ? Math.min(178, Math.max(160, width * .145)) : 120;
+    const small = tablet ? Math.min(94, width * .08) : 72;
+    const controls = [this._mute, document.querySelector('#parent-entry')].filter(Boolean).map(el => {
+      const box = el.getBoundingClientRect(), view = root.getBoundingClientRect();
+      return {x:box.left-view.left, y:box.top-view.top, w:Math.max(64,box.width), h:Math.max(64,box.height)};
     });
+    // Reserve both corners even while the grown-up button is still mounting.
+    controls.push({x:0,y:0,w:76,h:76},{x:width-76,y:0,w:76,h:76});
+    const priority = ['gallery','flowers',...BIG_ROUTES,'hero','friends','visitor','treehouse','stories','discovery','play-stage','bridge','perch','sun','cloud-west','cloud-east'];
+    const rank = id => priority.includes(id) ? priority.indexOf(id) : priority.length;
+    const specs = this._items.map(item => {
+      const {id} = item;
+      let w = small, h = small;
+      if (BIG_ROUTES.includes(id)) w = h = base;
+      if (['grandma','piano'].includes(id)) w = h = base + (tablet ? 42 : 14);
+      if (height <= 350 && ['grandma','piano'].includes(id)) h = 125;
+      if (id === 'hero') { h = tablet ? 130 : 96; w = Math.max(66, Math.ceil(h * .70)); }
+      if (id === 'perch') w = h = Math.max(64, Math.min(108, Math.min(width,height) * .10));
+      if (id === 'sun' || id.startsWith('cloud-')) { w = tablet ? 105 : 64; h = tablet ? 78 : 64; }
+      if (item.kind === 'friends' || id === 'visitor') w = h = tablet ? 80 : 64;
+      if (id === 'gallery') { w = item.count * 104 - 8; h = 100; }
+      if (id === 'flowers') {
+        const columns = Math.min(item.count, tablet ? 8 : Math.max(3,Math.ceil(item.count/2)),Math.max(1,Math.floor((width-6)/72)));
+        item.el.style.setProperty('--beds-across',columns);
+        const rows = Math.ceil(item.count/columns);
+        item.el.style.backgroundImage = Array(rows).fill("url('assets/art/final/home/soil.webp')").join(',');
+        item.el.style.backgroundPosition = Array.from({length:rows},(_,i) => 'center '+(i*72+48)+'px').join(',');
+        w = columns*72-8; h = Math.ceil(item.count/columns)*72-8;
+      }
+      return {...item, w, h};
+    }).sort((a,b) => {
+      const order = item => ['pond','sky'].includes(item.habitat) ? 1.5 : rank(item.kind || item.id);
+      return order(a)-order(b);
+    });
+    let scene = placeInMeadow(specs,width,height,controls);
+    this._pan.hidden = scene.extent <= width+1;
+    if (!this._pan.hidden) {
+      const cue = this._pan.getBoundingClientRect(), view = root.getBoundingClientRect();
+      controls.push({x:cue.left-view.left,y:cue.top-view.top,w:cue.width,h:cue.height});
+      scene = placeInMeadow(specs,width,height,controls);
+    }
+    const {positions,extent} = scene;
+    this._field.style.width = extent + 'px';
+    for (const {id, el} of specs) {
+      const {x,y,w,h} = positions.get(id);
+      Object.assign(el.style, {left:x+'px', top:y+'px', width:w+'px', height:h+'px'});
+    }
+    this.syncPanCue(); this.parkPip();
+  },
+  syncPanCue() {
+    if (!this._pan || this._pan.hidden) return;
+    const viewport = this._field.parentElement;
+    const direction = viewport.scrollLeft >= viewport.scrollWidth-viewport.clientWidth-2 ? 'left' : 'right';
+    if (this._pan.dataset.direction === direction) return;
+    this._pan.dataset.direction = direction; this._pan.setAttribute('aria-label',direction === 'left' ? 'Back across the meadow' : 'More meadow');
+    this._pan.firstElementChild.src = 'assets/art/final/ui/arrow_'+direction+'.webp';
+  },
+  parkPip(target) {
+    if (!this._alive || router.current() !== 'map') return;
+    const perch = this._field?.querySelector('.valley-perch');
+    if (!perch) return;
+    const rest = perch.getBoundingClientRect();
+    if (!target && rest.left >= 0 && rest.right <= innerWidth) {
+      pip.rest(perch, { dx:0, dy:0, ms:1 }); return;
+    }
+    const rectOf = el => { const r=el.getBoundingClientRect(); return {x:r.left,y:r.top,w:r.width,h:r.height}; };
+    const occupied = [...this._field.querySelectorAll('[data-destination],[data-painted-touch]'),this._mute,this._pan?.hidden ? null : this._pan,document.querySelector('#parent-entry')].filter(Boolean).map(rectOf);
+    const size = rest.width;
+    const spot = hintPerch(rectOf(target || perch),size,occupied,innerWidth,innerHeight);
+    if (spot) { pip.show(); void pip.moveTo(spot.x+size/2,spot.y+size/2,target ? 560 : 1); }
+    else pip.hide();
   },
   /** One thing standing in the valley: a friend or a picture she can touch. */
   thing(route, place, big) {
@@ -271,7 +488,8 @@ export const map = {
     const answer = () => {
       if (answered || !this._alive || this._leaving) return;
       answered = true;
-      sfx.play(place.sound || 'tap');
+      // The existing sparkle is three soft sine notes (C, E, G).
+      sfx.play(route === 'piano' ? 'sparkle' : (place.sound || 'tap'));
       character?.set('cheer');
       if (!reducedMotion()) {
         body.animate?.([
@@ -286,13 +504,10 @@ export const map = {
       answer();
       this._leaving = true;
       this._hero?.animate?.([{ translate: '0 0' }, { translate: '0 -6%' }, { translate: '0 0' }], { duration: 380 });
-      if (spec.href) { this._timers.push(setTimeout(() => { window.location.assign(spec.href); }, reducedMotion() ? 60 : 300)); return; }
-      const destination = resolvePlayDestination(route);
-      const params = { ...mapEntryParams(destination.route), ...destination.params };
       this._timers.push(setTimeout(async () => {
-        const moved = await router.go(destination.route, params, { dir: 'left' });
+        const moved = await openValleyDoor(route);
         if (!moved && this._alive) { this._leaving = false; answered = false; character?.set('idle'); }
-      }, reducedMotion() ? 60 : 300));
+      }, spec.href ? 300 : (reducedMotion() ? 60 : 300)));
     });
     button.addEventListener('pointercancel', () => { if (!this._leaving) { answered = false; character?.set('idle'); } });
     return button;
@@ -300,7 +515,7 @@ export const map = {
   busy() { return false; },
   onBack() {},
   unmount() {
-    this._alive = false;
+    this._alive = false; this._pan = null; this._resize?.disconnect(); this._field = null; this._items = [];
     clearInterval(this._wiggle); this._wiggle = null;
     this._idleHelp?.(); this._idleHelp = null; this._idleMotion?.cancel?.(); this._idleMotion = null;
     this._timers?.forEach(clearTimeout);

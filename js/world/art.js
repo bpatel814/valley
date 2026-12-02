@@ -10,8 +10,32 @@
 
 const MANIFEST_URL = "assets/art/manifest.json";
 import settings from '../state/settings.js';
+import { usesFullCorner } from '../data/cat-corner-mode.js';
 import { halloweenActive, seasonalArtKey, seasonalBackgroundKey, seasonLogo, seasonLogoFallback } from '../data/season.js';
 const BASE = "assets/art/";
+
+// WebP siblings for older PNG-only manifest entries. PNG stays available on decode failure.
+const WEBP_SIBLINGS = new Set([
+  "assets/art/final/music-band/bell-v1.png",
+  "assets/art/final/music-band/drum-v1.png",
+  "assets/art/final/music-band/shaker-v1.png",
+  "assets/art/final/music-band/wood-v1.png",
+  "assets/art/final/props/blanket-waves.png",
+  "assets/art/final/props/coat-spots.png",
+  "assets/art/final/props/counting-apple.png",
+  "assets/art/final/props/counting-leaf.png",
+  "assets/art/final/props/counting-star.png",
+  "assets/art/final/props/scarf-stripes.png",
+  "assets/art/final/props/sorting-basket.png",
+  "assets/art/final/river-run/dock-v1.png",
+  "assets/art/final/rolling-run/ramp-v1.png",
+  "assets/art/final/stickers/draw_friendlyghost-v2.png",
+  "assets/art/final/stickers/draw_pumpkin-v2.png",
+  "assets/art/final/stickers/draw_skeleton-v2.png",
+  "assets/art/final/stickers/draw_spider-v2.png",
+  "assets/art/final/stickers/draw_witchhat-v2.png",
+  "assets/art/final/toy-workshop/puppet-handle-v1.png",
+]);
 
 let manifest = {};
 let loaded = false;
@@ -111,6 +135,8 @@ const ROUTE_ART = Object.freeze({
   "toy-workshop": [prefix("toy-workshop/"), exact("river-run/float-v1")],
   "rolling-run": [exact("toy-workshop/wheels-v1", "rolling-run/ramp-v1", "rolling-run/block-v1", "rolling-run/landing-mat-v1", "stickers/draw_flower")],
   "music-band": [prefix("music-band/"), exact("characters/family_adult1_idle", "characters/veer_idle")],
+  // The simple toy draws its three selected WebPs directly.
+  "cat-toy": [exact("stories/black-cat")],
   "animal-friends": [prefix("animal-friends/"), exact("stories/black-cat", "props/wg-cat-resting-v1", "characters/family_ishan_idle", "characters/family_grandma_idle", "characters/family_grandpa_idle")],
   "river-run": [prefix("river-run/"), exact("characters/family_adult1_idle", "characters/family_grandma_idle", "characters/family_ishan_idle")],
   "boo-hollow": [prefix('halloween/'), exact('bg/shared/layer0', 'bg/map/layer1', 'characters/family_child1_idle', 'characters/family_grandma_idle', 'characters/family_grandpa_idle', 'characters/veer_idle', 'characters/family_ishan_idle', 'ui/veer-title')],
@@ -164,7 +190,9 @@ function loadImageSources(sources) {
 function loadOne(key, entry) {
   if (images.has(key)) return Promise.resolve(images.get(key));
   if (pending.has(key)) return pending.get(key);
-  const sources = [resolve(entry && entry.webp), resolve(entry && entry.png), resolve(entry && entry.svg)].filter(Boolean);
+  const png = resolve(entry?.png);
+  const webp = resolve(entry?.webp) || (WEBP_SIBLINGS.has(png) ? png.replace(/\.png$/, ".webp") : null);
+  const sources = [webp, png, resolve(entry?.svg)].filter(Boolean);
   const promise = loadImageSources(sources).then(img => {
     if (img) images.set(key, img);
     return img;
@@ -240,9 +268,10 @@ export function routeKeys(route) {
   }
   // Seasonal art waits for its season: outside Halloween the title and home
   // never show it, and it was about 40% of the image bytes before the title.
-  if (['welcome', 'map'].includes(String(route)) && !halloweenActive(settings.get())) {
+  if (['welcome', 'map', 'grandma'].includes(String(route)) && !halloweenActive(settings.get())) {
     for (const key of [...selected]) if (key.startsWith('halloween/')) selected.delete(key);
   }
+  if (route === 'studio' && !settings.isActivityEnabled('toy-workshop')) selected.delete('toy-workshop/wheels-v1');
   return [...selected];
 }
 
@@ -260,9 +289,9 @@ export async function ensure(keysToLoad) {
 }
 
 /** Decode all art a route reads synchronously, plus intentional direct image URLs. */
-export async function ensureRoute(route) {
+export async function ensureRoute(route, params = {}) {
   await load();
-  const id = String(route || "");
+  const id = route === "animal-friends" && !usesFullCorner(params) ? "cat-toy" : String(route || "");
   const [result] = await Promise.all([
     ensure(routeKeys(id)),
     halloweenActive(settings.get()) ? ensure(['halloween/treat-bucket-v1', seasonalBackgroundKey(id, settings.get()), seasonalBackgroundKey('map', settings.get())]) : Promise.resolve(),

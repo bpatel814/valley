@@ -86,7 +86,7 @@ export async function go(id, params = {}, opts = {}) {
   }, 180) : 0;
   if (old) old.host.inert = true;
   try {
-    await art.ensureRoute(id);
+    await art.ensureRoute(id, params);
   } catch (error) {
     // Published art has procedural fallbacks. A damaged optional image must not
     // strand navigation, and ensureRoute already retries PNG after WebP.

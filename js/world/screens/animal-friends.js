@@ -1,5 +1,6 @@
 import { installIdleHelp } from '../idle-help.js';
 import catToy from './cat-toy.js';
+import { usesFullCorner } from '../../data/cat-corner-mode.js';
 import speech from '../../audio/speech.js';
 import router, { homeButton, muteButton, iconSVG, tapify } from '../router.js';
 import art from '../art.js';
@@ -529,9 +530,7 @@ export const legacyAnimalFriends = {
 };
 
 // Work order item 8: the route opens the toy unless the older corner is needed.
-export function usesFullCorner(params = {}, preferences = settings.get()) {
-  return !!(params.returnedOutingId || params.sourceKey || preferences?.catCornerFull === true);
-}
+export { usesFullCorner };
 let activeAnimalScreen = null;
 export default {
   id: 'animal-friends',

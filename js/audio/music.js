@@ -3,8 +3,8 @@
 // 'calm' (pads only, arpeggio every other beat), cross-fading over 3 s.
 //
 // It is a background bed with conservative software attenuation. Device loudness
-// is not established by the gain values below. It ducks 60 percent within
-// 120 ms whenever a line is spoken (bus 'say:start'), restoring over 600 ms on 'say:end'.
+// is not established by the gain values below. The bed ducks within 70 ms for speech and cheers, with
+// the plucked melody receding further to leave the foreground clear.
 //
 // Scheduled with a lookahead scheduler (25 ms tick, 100 ms lookahead) so the loop is
 // seamless and a throttled tab cannot tear it. Pauses on document.hidden, resumes on
@@ -58,9 +58,19 @@ const SECTIONS = [
 ];
 
 // A two-bar plucked figure. null is a rest; numbers index the section's arp notes.
-const ARP = [
-  0, null, 1, null, 2, null, 1, null,
-  3, null, 2, null, 0, null, null, null,
+const FIGURES = [
+  [
+    0, null, 1, null, 2, null, 1, null,
+    3, null, 2, null, 0, null, null, null,
+  ],
+  [
+    0, null, null, 1, 2, null, null, null,
+    1, null, 0, null, 3, null, null, null,
+  ],
+  [
+    2, null, 1, null, 0, null, null, null,
+    3, null, null, 2, 1, null, 0, null,
+  ],
 ];
 
 // Conservative software attenuation following a reported excessive-volume issue.
@@ -76,14 +86,15 @@ const FADE = 3.0;          // layer cross-fade, seconds
 
 let ctx = null;
 let mix = null;      // overall bed level
-let duckG = null;    // voice ducking
+let duckG = null, melodyDuck = null;
+let speaking = false, cheerUntil = 0;
 let muteG = null;    // mute
 let padG = null, pluckG = null, bassG = null;
 
 let started = false;
 let running = false;
 let timer = 0;
-let step = 0;            // position in the 128-step loop
+let step = 0;            // position across three 128-step passes
 let nextTime = 0;        // ctx time of the next step
 let current = "play";
 let muted = false;
@@ -111,7 +122,9 @@ function build() {
   applyVolume(0);
 
   padG = ctx.createGain(); padG.gain.value = 1; padG.connect(mix);
-  pluckG = ctx.createGain(); pluckG.gain.value = 1; pluckG.connect(mix);
+  melodyDuck = ctx.createGain(); melodyDuck.connect(mix);
+  pluckG = ctx.createGain(); pluckG.gain.value = 1; pluckG.connect(melodyDuck);
+  if (speaking || cheerUntil > ctx.currentTime) applyDuck();
   bassG = ctx.createGain(); bassG.gain.value = 1; bassG.connect(mix);
   return true;
 }
@@ -241,7 +254,8 @@ function scheduleStep(i, t) {
   if (i % STEPS_PER_BAR === 0) bass(section.bass, t);
 
   // Plucked arpeggio.
-  const slot = ARP[i % ARP.length];
+  const figure = FIGURES[Math.floor(i / LOOP_STEPS)];
+  const slot = figure[i % figure.length];
   if (slot != null) {
     const onBeat = i % 4 === 0;   // every other beat, for the calm layer
     if (current === "play" || onBeat) {
@@ -265,7 +279,7 @@ function tick() {
     if (nextTime < ctx.currentTime) nextTime = ctx.currentTime + 0.02;  // woken from a throttle
     scheduleStep(step, nextTime);
     nextTime += STEP;
-    step = (step + 1) % LOOP_STEPS;
+    step = (step + 1) % (LOOP_STEPS * FIGURES.length);
   }
 }
 
@@ -320,14 +334,33 @@ export function layer(name) {
 /** Which layer is playing. */
 export function currentLayer() { return current; }
 
-/** Voice ducking: down 60 percent within 120 ms, back up over 600 ms. */
-export function duck(on) {
-  if (!ctx || !duckG) return;
+// The plucked line shares the narrator's register, so it recedes a little
+// further than the pads and bass. Both releases follow the audio clock.
+function applyDuck() {
+  if (!ctx || !melodyDuck) return;
   const t = ctx.currentTime;
-  duckG.gain.cancelScheduledValues(t);
-  duckG.gain.setValueAtTime(duckG.gain.value, t);
-  if (on) duckG.gain.linearRampToValueAtTime(0.4, t + 0.12);
-  else duckG.gain.linearRampToValueAtTime(1.0, t + 0.6);
+  function ramp(param, low) {
+    if (param.cancelAndHoldAtTime) param.cancelAndHoldAtTime(t);
+    else {
+      const value = param.value;
+      param.cancelScheduledValues(t);
+      param.setValueAtTime(value, t);
+    }
+    if (speaking || cheerUntil > t) {
+      param.linearRampToValueAtTime(low, t + 0.07);
+      if (speaking) return;
+      const end = Math.max(t + 0.07, cheerUntil);
+      param.setValueAtTime(low, end);
+      param.linearRampToValueAtTime(1, end + 0.6);
+    } else param.linearRampToValueAtTime(1, t + 0.6);
+  }
+  ramp(duckG.gain, 0.4);
+  ramp(melodyDuck.gain, 0.72);
+}
+
+export function duck(on) {
+  speaking = !!on;
+  applyDuck();
 }
 
 /** Ramp the bed's overall level to MUSIC_PEAK * musicGain(). seconds=0 jumps immediately. */
@@ -367,6 +400,10 @@ function hidden() {
   return typeof document !== "undefined" && document.hidden;
 }
 
+bus.on("sfx:cheer", ({ end }) => {
+  cheerUntil = end;
+  applyDuck();
+});
 bus.on("say:start", () => duck(true));
 bus.on("say:end", () => duck(false));
 bus.on("mute:changed", (d) => {

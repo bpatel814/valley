@@ -1,12 +1,5 @@
 // Cat friend as a toy (work order item 8, backlog V10, Nov 16 2026).
 //
-// Hide and seek that never ends: three big hiding places stand in the meadow and
-// the cat is behind one of them. The place hiding her wiggles now and then. A
-// tap pops the place at once; the cat springs out (with the found-you voice) or
-// a little surprise does. Petting her makes hearts; three pets and she curls up
-// for a nap. Then she hides again by herself. Nothing to read, no buttons but
-// Home and Sound, no way to fail, nothing saved: the older corner (saved corners,
-// pictures, garden visits) is untouched and still opens from its own routes.
 import router, { homeButton, muteButton } from '../router.js';
 import { addScenery, picture } from '../scene.js';
 import sfx from '../../audio/sfx.js';
@@ -15,22 +8,70 @@ import settings from '../../state/settings.js';
 
 const A = 'assets/art/final/';
 export const CAT_PLACES = Object.freeze([
-  Object.freeze({ id: 'leaf', art: A + 'animal-friends/leafy-screen-v1.png', voice: 'living_animal_leaves', label: 'the leafy bush' }),
-  Object.freeze({ id: 'basket', art: A + 'animal-friends/hiding-basket-v1.png', voice: 'living_animal_basket', label: 'the basket' }),
-  Object.freeze({ id: 'shelter', art: A + 'animal-friends/blanket-shelter-v1.png', voice: 'living_animal_blanket', label: 'the blanket den' }),
+  Object.freeze({ id: 'leaf', art: A + 'hide/leafy-screen-v1.webp', voice: 'living_animal_leaves', label: 'the leafy bush' }),
+  Object.freeze({ id: 'basket', art: A + 'hide/hiding-basket-v1.webp', voice: 'living_animal_basket', label: 'the basket' }),
+  Object.freeze({ id: 'shelter', art: A + 'hide/blanket-shelter-v1.webp', voice: 'living_animal_blanket', label: 'the blanket den' }),
+  Object.freeze({ id: 'bed', art: A + 'hide/cozy-bed-v1.webp', label: 'the cozy bed' }),
+  Object.freeze({ id: 'canopy', art: A + 'hide/shade-canopy-v1.webp', label: 'the shady canopy' }),
+  Object.freeze({ id: 'cover', art: A + 'hide/blanket-cover-v1.webp', label: 'the soft blanket' }),
 ]);
 export const CAT_SURPRISES = Object.freeze([
   Object.freeze({ id: 'butterfly', art: A + 'characters/butterfly_open.webp' }),
   Object.freeze({ id: 'ball', art: A + 'stories/ball.webp' }),
   Object.freeze({ id: 'bunny', art: A + 'stories/rabbit.webp' }),
+  Object.freeze({ id: 'fish', art: A + 'stickers/draw_fish.webp' }),
+  Object.freeze({ id: 'boat', art: A + 'stories/boat.webp' }),
+  Object.freeze({ id: 'hat', art: A + 'stories/hat.webp' }),
+  Object.freeze({ id: 'bee', art: A + 'stories/bee.webp' }),
 ]);
-export const CAT_ART = Object.freeze({ cat: A + 'stories/black-cat.webp', rest: A + 'props/wg-cat-resting-v1.png' });
+export const CAT_ART = Object.freeze({ cat: A + 'stories/black-cat.webp', rest: A + 'hide/resting-cat.webp' });
+const F = A + 'characters/';
+const H = A + 'hide/';
+const friends = {
+  cat: { label: 'the cat', art: CAT_ART.cat, rest: CAT_ART.rest, reveal: 'meow', pet: 'purr' },
+  pip: { label: 'Pip', art: F + 'pip_fly_0.webp', happy: F + 'pip_happy.webp', rest: F + 'pip_sleepy.webp', reveal: 'whoosh', pet: 'chime' },
+  bear: { label: 'the bear', art: H + 'plush_bear_idle.webp', reveal: 'boing', pet: 'kiss' },
+  kitty: { label: 'Unicorn Kitty', art: H + 'plush_unicorn_kitty_idle.webp', reveal: 'sparkle', pet: 'twinkle' },
+  spider: { label: 'the spider', art: H + 'squishy_spider_idle.webp', reveal: 'giggle', pet: 'boing' },
+  veer: { label: 'Veer', art: F + 'veer_cheer.webp', happy: F + 'veer_happy.webp', rest: F + 'veer_sleepy.webp', reveal: 'cheer', pet: 'giggle' },
+};
+
+function shuffle(items, random) {
+  for (let i = items.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [items[i], items[j]] = [items[j], items[i]];
+  }
+  return items;
+}
+
+// A cat round alternates with a draw from the five other friends.
+export function friendRounds(random = Math.random) {
+  let catNext = true;
+  let bag = [];
+  return () => {
+    const isCat = catNext;
+    catNext = !catNext;
+    if (isCat) return 'cat';
+    if (!bag.length) bag = shuffle(Object.keys(friends).filter(id => id !== 'cat'), random);
+    return bag.pop();
+  };
+}
+
+const movements = {
+  cat: ['translateY(14%) scale(.85)', 'translateY(-8%)', 'none'],
+  pip: ['translate(-12%,14%) rotate(-8deg)', 'translate(8%,-13%) rotate(7deg)', 'none'],
+  bear: ['rotate(-22deg)', 'rotate(8deg) scale(1.08,.93)', 'none'],
+  kitty: ['scale(.88) rotate(8deg)', 'scale(1.05) rotate(-6deg)', 'none'],
+  spider: ['rotate(-10deg)', 'rotate(10deg)', 'rotate(-7deg)', 'none'],
+  veer: ['translateY(12%)', 'translateY(-13%)', 'none'],
+};
 export const PETS_TO_NAP = 3;
 const HINT_MS = 5200, STAY_MS = 6500, NAP_MS = 4200;
 
 /** A different hiding place from the one she was just found in. */
 export function nextHidingPlace(current, random = Math.random, count = CAT_PLACES.length) {
   if (count < 2) return 0;
+  if (current < 0) return Math.floor(random() * count);
   const pick = Math.floor(random() * (count - 1));
   return current >= 0 && pick >= current ? pick + 1 : pick;
 }
@@ -49,10 +90,12 @@ export function createCatToy() {
   let host = null, alive = false, enteredFromMap = true, mute = null;
   let places = [], cat = null, catImg = null, stage = null;
   let catAt = 0, phase = 'hidden', pets = 0, turn = 0;
+  let drawFriend, friendId, friend, roundPlaces;
   const timers = new Set();
   const later = (fn, ms) => { const t = setTimeout(() => { timers.delete(t); if (alive) fn(); }, ms); timers.add(t); return t; };
   const clearAll = () => { timers.forEach(clearTimeout); timers.clear(); };
-  let hintTimer = 0, leaveTimer = 0;
+  let hintTimer = 0, peekTimer = 0, leaveTimer = 0;
+  let peek;
 
   const animate = (el, frames, opts) => (reducedMotion() || !el?.animate) ? null : el.animate(frames, opts);
   const hop = el => animate(el, [
@@ -60,9 +103,38 @@ export function createCatToy() {
     { transform: 'translateY(-9%) scale(.97,1.05)', offset: .6 }, { transform: 'translateY(0) scale(1,1)' },
   ], { duration: 420, easing: 'cubic-bezier(.34,1.4,.64,1)' });
 
+  function arrangeRound(lastPlace, nextSlot) {
+    const pool = shuffle([...CAT_PLACES], Math.random);
+    const fresh = pool.find(place => !roundPlaces.includes(place));
+    const order = pool.filter(place => place !== fresh).slice(0, 2);
+    order.push(fresh);
+    shuffle(order, Math.random);
+    if (order[nextSlot] === lastPlace) {
+      const other = (nextSlot + 1) % 3;
+      [order[nextSlot], order[other]] = [order[other], order[nextSlot]];
+    }
+    roundPlaces = order;
+    places.forEach((button, slot) => {
+      const place = order[slot];
+      button.className = 'cat-toy-place cat-toy-place--' + place.id;
+      button.setAttribute('aria-label', 'Look in ' + place.label);
+      button.querySelector('.cat-toy-place-art').src = place.art;
+      button.style.setProperty('--lift', (2 + Math.random() * 8) + 'vh');
+    });
+  }
+
+  function chooseFriend() {
+    friendId = drawFriend();
+    friend = friends[friendId];
+    cat.dataset.friend = friendId;
+    cat.setAttribute('aria-label', 'Pet ' + friend.label);
+    catImg.src = friend.art;
+  }
+
   function placeCat(index, visible) {
     catAt = index;
     cat.style.setProperty('--slot', String(index));
+    cat.style.setProperty('--lift', places[index].style.getPropertyValue('--lift'));
     cat.classList.toggle('is-out', visible);
     cat.setAttribute('aria-hidden', String(!visible));
     cat.tabIndex = visible ? 0 : -1;
@@ -70,9 +142,8 @@ export function createCatToy() {
 
   function hearts(x, y, count = 3) {
     for (let i = 0; i < count; i++) {
-      const heart = document.createElement('span');
+      const heart = img(A + 'stickers/draw_heart.webp');
       heart.className = 'cat-toy-heart'; heart.setAttribute('aria-hidden', 'true');
-      heart.innerHTML = '<svg viewBox="0 0 32 30"><path d="M16 28C5 20 1 14 1 8.5A7.5 7.5 0 0 1 16 5a7.5 7.5 0 0 1 15 3.5C31 14 27 20 16 28Z" fill="#f59ab9" stroke="#a5566f" stroke-width="2"/></svg>';
       heart.style.left = `${x + (i - (count - 1) / 2) * 4}%`; heart.style.top = `${y}%`;
       stage.append(heart);
       const motion = animate(heart, [{ transform: 'translate(-50%,0) scale(.6)', opacity: 0 }, { transform: 'translate(-50%,-30px) scale(1)', opacity: 1, offset: .3 },
@@ -81,36 +152,45 @@ export function createCatToy() {
     }
   }
 
+  function hint() {
+    if (phase !== 'hidden') return;
+    const place = places[catAt];
+    const art = place.querySelector('.cat-toy-place-art');
+    place.prepend(peek);
+    peek.src = friend.art;
+    peek.dataset.friend = friendId;
+    peek.classList.add('is-peeking');
+    animate(art, ['rotate(0)', 'rotate(-3deg)', 'rotate(2.5deg)', 'rotate(0)'].map(transform => ({ transform })), { duration: 900 });
+    clearTimeout(peekTimer);
+    timers.delete(peekTimer);
+    peekTimer = later(() => peek.classList.remove('is-peeking'), 1100);
+  }
+
   function scheduleHint() {
-    clearTimeout(hintTimer); timers.delete(hintTimer);
-    hintTimer = later(() => {
-      if (phase === 'hidden') {
-        // The place hiding her rustles; a tip of a tail would be next.
-        animate(places[catAt].querySelector('.cat-toy-place-art'), [
-          { transform: 'rotate(0)' }, { transform: 'rotate(-3deg)' }, { transform: 'rotate(2.5deg)' }, { transform: 'rotate(-1.5deg)' }, { transform: 'rotate(0)' },
-        ], { duration: 900, easing: 'ease-in-out' });
-      }
-      scheduleHint();
-    }, HINT_MS);
+    clearTimeout(hintTimer);
+    timers.delete(hintTimer);
+    hintTimer = later(() => { hint(); scheduleHint(); }, HINT_MS);
   }
 
   function hideAgain() {
     if (!alive || phase === 'moving') return;
     clearTimeout(leaveTimer); timers.delete(leaveTimer);
     phase = 'moving';
-    catImg.src = CAT_ART.cat; cat.classList.remove('is-resting');
-    const next = nextHidingPlace(catAt);
+    cat.classList.remove('is-resting');
+    const next = nextHidingPlace(catAt, Math.random, places.length);
     cat.classList.remove('is-out');
-    later(() => { placeCat(next, false); phase = 'hidden'; scheduleHint(); }, reducedMotion() ? 50 : 520);
+    later(() => { arrangeRound(roundPlaces[catAt], next); chooseFriend(); placeCat(next, false); phase = 'hidden'; scheduleHint(); }, reducedMotion() ? 50 : 520);
   }
 
   function stayThenHide(ms = STAY_MS) { clearTimeout(leaveTimer); timers.delete(leaveTimer); leaveTimer = later(hideAgain, ms); }
 
   function found(index) {
     phase = 'found'; pets = 0;
+    peek.classList.remove('is-peeking');
     placeCat(index, true);
-    sfx.play('sparkle');
-    say(CAT_PLACES[index].voice);
+    sfx.play(friend.reveal);
+    animate(catImg, movements[friendId].map(transform => ({ transform })), { duration: 550 });
+    if (friendId === 'cat') say(roundPlaces[index].voice || 'play_stage_actor_revealed');
     hearts(18 + index * 32, 30, 3);
     stayThenHide();
   }
@@ -121,36 +201,90 @@ export function createCatToy() {
     el.style.setProperty('--slot', String(index));
     stage.append(el);
     sfx.play('pop');
-    const frames = kind.id === 'butterfly'
-      ? [{ transform: 'translate(-50%,10%) scale(.4)', opacity: 0 }, { transform: 'translate(-50%,-60%) scale(1)', opacity: 1, offset: .35 }, { transform: 'translate(10%,-180%) scale(.8) rotate(12deg)', opacity: 0 }]
-      : kind.id === 'ball'
-        ? [{ transform: 'translate(-50%,20%) scale(.5)', opacity: 0 }, { transform: 'translate(-50%,-70%) scale(1)', opacity: 1, offset: .3 }, { transform: 'translate(-50%,0) scale(1.05,.92)', offset: .55 }, { transform: 'translate(-50%,-30%) scale(1)', offset: .72 }, { transform: 'translate(-50%,10%) scale(.8)', opacity: 0 }]
-        : [{ transform: 'translate(-50%,40%)', opacity: 0 }, { transform: 'translate(-50%,-25%)', opacity: 1, offset: .3 }, { transform: 'translate(-50%,-25%)', opacity: 1, offset: .75 }, { transform: 'translate(-50%,40%)', opacity: 0 }];
-    const motion = animate(el, frames, { duration: 1500, easing: 'ease-in-out' });
-    later(() => el.remove(), motion ? 1550 : 600);
+    el.style.setProperty('--lift', places[index].style.getPropertyValue('--lift'));
+    const moves = {
+      butterfly: ['translate(-65%,5%) rotate(-12deg)', 'translate(-50%,-24%)', 'translate(-30%,-15%) rotate(9deg)'],
+      ball: ['translate(-50%,0) scale(1.06,.9)', 'translate(-50%,-40%)', 'translate(-50%,0) scale(1.05,.94)', 'translate(-50%,-12%)'],
+      bunny: ['translate(-60%,5%)', 'translate(-50%,-24%) rotate(5deg)', 'translate(-36%,0)'],
+      fish: ['translate(-55%,0) rotate(-10deg)', 'translate(-50%,-26%) rotate(18deg)', 'translate(-45%,0) scaleX(-1)'],
+      boat: ['translate(-60%,0) rotate(-8deg)', 'translate(-50%,-8%) rotate(8deg)', 'translate(-40%,0) rotate(-5deg)'],
+      hat: ['translate(-50%,-24%) rotate(-15deg)', 'translate(-50%,0) rotate(9deg)', 'translate(-50%,-5%) rotate(-3deg)'],
+      bee: ['translate(-68%,0) rotate(-8deg)', 'translate(-49%,-22%) rotate(10deg)', 'translate(-30%,-9%) rotate(4deg)'],
+    };
+    animate(el, moves[kind.id].map(transform => ({ transform })), { duration: 800, easing: 'ease-in-out', fill: 'forwards' });
+    later(() => el.remove(), 1450);
     // The place where she really is giggles right after, so the next tap can find her.
-    later(() => { if (phase === 'hidden') animate(places[catAt].querySelector('.cat-toy-place-art'), [{ transform: 'rotate(0)' }, { transform: 'rotate(-3deg)' }, { transform: 'rotate(3deg)' }, { transform: 'rotate(0)' }], { duration: 700 }); }, 900);
+    later(hint, 900);
   }
 
   function tapPlace(index) {
     if (!alive) return;
     hop(places[index].querySelector('.cat-toy-place-art'));
     if (phase === 'hidden') { if (index === catAt) found(index); else surprise(index); }
-    else if (phase === 'found' && index !== catAt) { sfx.play('pop'); }
+    else if (index !== catAt) surprise(index);
+    else if (phase === 'found') pet();
+    else sfx.play('tap');
   }
 
   function pet() {
-    if (!alive || phase !== 'found') return;
+    if (!alive) return;
+    if (phase === 'resting') { sfx.play(friend.pet); hearts(18 + catAt * 32, 26, 1); return; }
+    if (phase !== 'found') return;
     pets += 1;
-    sfx.play('chime');
-    hop(catImg);
+    sfx.play(friend.pet);
+    if (friend.happy) catImg.src = friend.happy;
+    if (friendId === 'bear') animate(catImg, [{ transform: 'scale(1)' }, { transform: 'scale(.91,1.04) rotate(-6deg)' }, { transform: 'scale(1)' }], { duration: 450 });
+    else hop(catImg);
     hearts(18 + catAt * 32, 26, 2);
     if (pets >= PETS_TO_NAP) {
       phase = 'resting'; clearTimeout(leaveTimer); timers.delete(leaveTimer);
-      cat.classList.add('is-resting'); catImg.src = CAT_ART.rest;
-      say('living_animal_rest');
+      cat.classList.add('is-resting'); catImg.src = friend.rest || friend.art;
+      if (friendId === 'cat') say('living_animal_rest');
       later(() => { if (phase === 'resting') { phase = 'found'; hideAgain(); } }, NAP_MS);
     } else stayThenHide();
+  }
+
+  function addMeadowTouches(root) {
+    const flower = A + 'stickers/draw_flower.webp';
+    const drop = A + 'stories/raindrop.webp';
+    function bloom(x, y, rainy) {
+      const sprout = img(rainy ? drop : flower, 'cat-toy-sprout');
+      const bounds = root.getBoundingClientRect();
+      sprout.style.left = Math.max(26, Math.min(bounds.width - 26, x - bounds.left)) + 'px';
+      sprout.style.top = Math.max(26, Math.min(bounds.height - 26, y - bounds.top)) + 'px';
+      root.append(sprout);
+      animate(sprout, (rainy ? ['translate(-50%,-70%)', 'translate(-50%,12%)'] :
+        ['translate(-50%,-30%) scale(.55)', 'translate(-50%,-50%) scale(1.08)', 'translate(-50%,-50%)']).map(transform => ({ transform })), { duration: 540 });
+      later(() => sprout.remove(), 850);
+    }
+    const ornaments = [
+      ['sun', 'Touch the sun', A + 'stickers/draw_sun.webp', 'twinkle'],
+      ['cloud', 'Touch the cloud', H + 'cloud.webp', 'drip'],
+      ['flowers', 'Touch the flowers', flower, 'chime'],
+    ];
+    for (const [id, label, src, sound] of ornaments) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'cat-toy-ornament cat-toy-' + id;
+      button.setAttribute('aria-label', label);
+      const art = img(src);
+      button.append(art);
+      const touch = () => {
+        sfx.play(sound);
+        hop(art);
+        const r = button.getBoundingClientRect();
+        bloom(r.left + r.width / 2, r.bottom + 12, id === 'cloud');
+      };
+      button.addEventListener('pointerdown', e => { if (e.button === 0) { e.preventDefault(); touch(); } });
+      button.addEventListener('click', e => { if (e.detail === 0) touch(); });
+      root.append(button);
+    }
+    root.addEventListener('pointerdown', e => {
+      if (e.button !== 0 || e.target.closest('button')) return;
+      const sky = e.clientY < root.getBoundingClientRect().height * .42;
+      sfx.play(sky ? 'drip' : 'pop');
+      bloom(e.clientX, e.clientY, sky);
+    });
   }
 
   return {
@@ -169,14 +303,17 @@ export function createCatToy() {
       cat.setAttribute('aria-label', 'Pet the cat');
       catImg = img(CAT_ART.cat, 'cat-toy-cat-art');
       cat.append(catImg);
+      peek = img(CAT_ART.cat, 'cat-toy-peek');
       cat.addEventListener('pointerdown', event => { if (event.button === 0) { event.preventDefault(); pet(); } });
       cat.addEventListener('click', event => { if (event.detail === 0) pet(); }); // keyboard
       stage.append(cat);
-      places = CAT_PLACES.map((place, index) => {
+      roundPlaces = [];
+      places = CAT_PLACES.slice(0, 3).map((place, index) => {
         const b = document.createElement('button'); b.type = 'button'; b.className = `cat-toy-place cat-toy-place--${place.id}`;
         b.style.setProperty('--slot', String(index));
         b.setAttribute('aria-label', `Look in ${place.label}`);
-        const art = img(place.art, 'cat-toy-place-art'); b.append(art);
+        const art = document.createElement('img');
+        art.className = 'cat-toy-place-art'; art.alt = ''; art.draggable = false; b.append(art);
         // Touch answers on finger-down; a keyboard press still works through click.
         b.addEventListener('pointerdown', event => { if (event.button === 0) { event.preventDefault(); tapPlace(index); } });
         b.addEventListener('click', event => { if (event.detail === 0) tapPlace(index); });
@@ -184,14 +321,19 @@ export function createCatToy() {
         return b;
       });
       root.append(stage);
+      addMeadowTouches(root);
       const home = homeButton(); home.setAttribute('aria-label', 'Home: back to your valley');
       mute = muteButton();
       root.append(home, mute);
       host.append(root);
-      placeCat(nextHidingPlace(-1), false);
+      drawFriend = friendRounds();
+      chooseFriend();
+      const first = Math.floor(Math.random() * places.length);
+      arrangeRound(null, first);
+      placeCat(first, false);
       scheduleHint();
       // A first nudge: the place hiding her rustles soon after she arrives.
-      later(() => { if (phase === 'hidden') animate(places[catAt].querySelector('.cat-toy-place-art'), [{ transform: 'rotate(0)' }, { transform: 'rotate(-3deg)' }, { transform: 'rotate(3deg)' }, { transform: 'rotate(0)' }], { duration: 800 }); }, 1400);
+      later(hint, 1400);
       say('living_animal_seek');
     },
     busy() { return false; },
@@ -204,8 +346,9 @@ export function createCatToy() {
       host = stage = cat = catImg = mute = null; places = [];
     },
     // For tests: the current state, read only.
-    _state() { return { phase, catAt, pets }; },
+    _state() { return { phase, catAt, pets, friendId }; },
   };
 }
 
 export default createCatToy();
+

@@ -231,7 +231,147 @@ function noiseBurst({ t0, dur, center, q = 1, peak = 0.15, type = "bandpass", sw
 
 const NOTES = { C6: 1046.5, E6: 1318.51, G6: 1567.98, D5: 587.33, FS5: 739.99 };
 
+// A voiced breath with a moving mouth resonance. A low-pass keeps the buzz rounded;
+// changing the pitch and mouth opening independently gives the animals distinct calls.
+function voiced(t, out, { pitch, vowel, dur, attack = 0.035, pulse = 0, level = 0.16 }) {
+  const drift = variation();
+  const voice = ctx.createOscillator();
+  voice.type = "sawtooth";
+  voice.frequency.setValueAtTime(pitch[0] * drift, t);
+  voice.frequency.exponentialRampToValueAtTime(pitch[1] * drift, t + dur * 0.42);
+  voice.frequency.exponentialRampToValueAtTime(pitch[2] * drift, t + dur);
+  const mouth = ctx.createBiquadFilter();
+  mouth.type = "lowpass";
+  mouth.Q.value = 2;
+  mouth.frequency.setValueAtTime(vowel[0] * drift, t);
+  mouth.frequency.exponentialRampToValueAtTime(vowel[1] * drift, t + dur * 0.7);
+  const breath = ctx.createGain();
+  breath.gain.value = pulse ? 0.68 : 1;
+  if (pulse) {
+    const flutter = ctx.createOscillator(), depth = ctx.createGain();
+    flutter.frequency.value = pulse * drift;
+    depth.gain.value = 0.3;
+    flutter.connect(depth).connect(breath.gain);
+    flutter.start(t);
+    flutter.stop(t + dur);
+  }
+  const envelope = ctx.createGain();
+  envelope.gain.setValueAtTime(0, t);
+  envelope.gain.linearRampToValueAtTime(level, t + attack);
+  envelope.gain.exponentialRampToValueAtTime(level * 0.72, t + dur * 0.62);
+  envelope.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  voice.connect(mouth).connect(breath).connect(envelope).connect(out);
+  voice.start(t);
+  voice.stop(t + dur);
+}
+
+
+function variation() { return 0.975 + Math.random() * 0.05; }
+
 const SOUNDS = {
+  knock(t, out) {
+    SOUNDS.halloween_knock(t, out, variation());
+  },
+  door(t, out) {
+    voiced(t, out, { pitch: [84, 145, 116], vowel: [660, 990], pulse: 19, dur: 0.36 });
+    tone({ f0: 290 * variation(), f1: 155, t0: t + 0.38, dur: 0.065, peak: 0.14, out });
+  },
+  giggle(t, out) {
+    [0, 0.13, 0.25].forEach((delay, i) => {
+      const f = 310 + i * 55;
+      voiced(t + delay, out, { pitch: [f, f * 1.26, f * 0.92], vowel: [870, 1500], dur: 0.11, attack: 0.018 });
+    });
+  },
+  cheer(t, out) {
+    bus.emit("sfx:cheer", { end: t + 0.48 });
+    voiced(t, out, { pitch: [305, 510, 475], vowel: [460, 1680], dur: 0.48, attack: 0.065 });
+  },
+  boing(t, out) {
+    const p = variation();
+    [0, 0.095, 0.18, 0.26].forEach((d, i) => {
+      tone({ type: "triangle", f0: (145 + 35 * i) * p, f1: (620 - 75 * i) * p, t0: t + d, dur: 0.15, peak: 0.17 / (1 + i), out });
+    });
+  },
+  kiss(t, out) {
+    const p = variation();
+    noiseBurst({ t0: t, dur: 0.09, center: 1000 * p, sweepTo: 2200 * p, q: 0.7, peak: 0.14, out });
+    tone({ f0: 620 * p, f1: 290 * p, t0: t + 0.09, dur: 0.045, peak: 0.12, out });
+  },
+  snore(t, out) {
+    voiced(t, out, { pitch: [90, 119, 95], vowel: [310, 560], pulse: 13, attack: 0.18, dur: 0.61 });
+    noiseBurst({ t0: t + 0.58, dur: 0.32, center: 680, sweepTo: 320, q: 0.65, peak: 0.22, buffer: pink(), out });
+  },
+  meow(t, out) {
+    voiced(t, out, { pitch: [365, 570, 265], vowel: [1480, 515], dur: 0.56, attack: 0.065 });
+  },
+  purr(t, out) {
+    voiced(t, out, { pitch: [92, 98, 90], vowel: [250, 320], pulse: 26, dur: 0.88, attack: 0.13 });
+  },
+  woof(t, out) {
+    voiced(t, out, { pitch: [180, 215, 87], vowel: [890, 305], dur: 0.20, attack: 0.02 });
+    noiseBurst({ t0: t + 0.10, dur: 0.13, center: 650, sweepTo: 280, peak: 0.12, buffer: pink(), out });
+  },
+  moo(t, out) {
+    voiced(t, out, { pitch: [108, 143, 91], vowel: [275, 480], dur: 0.94, attack: 0.15 });
+  },
+  oink(t, out) {
+    voiced(t, out, { pitch: [142, 206, 128], vowel: [1200, 630], pulse: 35, dur: 0.19, attack: 0.023 });
+    voiced(t + 0.24, out, { pitch: [155, 200, 118], vowel: [1050, 590], pulse: 37, dur: 0.15, attack: 0.025 });
+  },
+  beep(t, out) {
+    const p = variation();
+    [0, 0.19].forEach(delay => {
+      [311, 392].forEach(f => tone({ type: "triangle", f0: f * p, t0: t + delay, dur: 0.16, peak: 0.095, attack: 0.024, out }));
+    });
+  },
+  buzz(t, out) {
+    voiced(t, out, { pitch: [198, 242, 181], vowel: [1400, 820], pulse: 48, dur: 0.53, attack: 0.07 });
+  },
+  splash(t, out) {
+    const p = variation();
+    noiseBurst({ t0: t, dur: 0.25, center: 1750 * p, sweepTo: 560 * p, q: 0.55, peak: 0.28, out });
+    [0.085, 0.145, 0.22].forEach((d,i) => tone({ f0: (640 + 95 * i) * p, f1: (940 + 110 * i) * p, t0: t + d, dur: 0.055, peak: 0.09-i * 0.015, out }));
+  },
+  drip(t, out) {
+    const p = variation();
+    tone({ f0: 670 * p, f1: 1370 * p, t0: t, dur: 0.09, peak: 0.15, attack: 0.015, out });
+  },
+  bubble(t, out) {
+    const p = variation();
+    [0, 0.12, 0.265].forEach((d,i) => tone({ f0: (250 + 75 * i) * p, f1: (625 + 130 * i) * p, t0: t + d, dur: 0.095, peak: 0.14, out }));
+  },
+  rocket(t, out) {
+    const p = variation();
+    noiseBurst({ t0: t, dur: 0.62, center: 280 * p, sweepTo: 2000 * p, q: 0.75, peak: 0.30, out });
+    voiced(t, out, { pitch: [110, 250, 755], vowel: [340, 1200], dur: 0.58, attack: 0.12, level: 0.10 });
+    [880, 1108].forEach((f,i) => tone({ f0: f * p, t0: t + 0.55 + i * 0.09, dur: 0.18, peak: 0.10, out }));
+  },
+  twinkle(t, out) {
+    const p = variation();
+    [988, 1480, 1245].forEach((f,i) => {
+      tone({ f0: f * p, t0: t + i * 0.105, dur: 0.27, peak: 0.12-i * 0.018, attack: 0.015, out });
+      tone({ f0: f * p * 2, t0: t + i * 0.105, dur: 0.095, peak: 0.021, out });
+    });
+  },
+
+
+  // A rubber stamp settling on paper, followed by a short brush of fibres.
+  place(t, out) {
+    const p = variation();
+    tone({ f0: 180 * p, f1: 92 * p, t0: t, dur: 0.12, peak: 0.14, out });
+    noiseBurst({ t0: t, dur: 0.055, center: 1150 * p, peak: 0.09, buffer: pink(), out });
+  },
+  success(t, out) {
+    const p = variation();
+    tone({ type: "triangle", f0: 392 * p, t0: t, dur: 0.24, peak: 0.13, attack: 0.022, out });
+    tone({ type: "triangle", f0: 494 * p, t0: t + 0.16, dur: 0.34, peak: 0.13, attack: 0.022, out });
+  },
+  draw(t, out) {
+    const p = variation();
+    noiseBurst({ t0: t, dur: 0.19, center: 2400 * p, sweepTo: 930 * p, q: 0.8, peak: 0.16, buffer: pink(), out });
+  },
+
+
   // soft click: 8 ms noise burst through a bandpass at 1.8 kHz
   tap(t, out) { noiseBurst({ t0: t, dur: 0.008, center: 1800, q: 1.1, peak: 0.15, out }); },
 
@@ -275,10 +415,10 @@ const SOUNDS = {
   whoosh(t, out) { noiseBurst({ t0: t, dur: 0.3, center: 300, sweepTo: 2600, q: 1.4, peak: 0.09, out }); },
 
   // Two rounded wooden taps. Slow attacks and low tones keep the door friendly.
-  halloween_knock(t, out) {
+  halloween_knock(t, out, p = 1) {
     [0, 0.24].forEach((delay, i) => {
-      tone({ f0: 190, f1: 155, t0: t + delay, dur: 0.16, peak: 0.09 - i * 0.01, attack: 0.018, out });
-      tone({ f0: 310, t0: t + delay, dur: 0.10, peak: 0.025, attack: 0.016, out });
+      tone({ f0: 190*p, f1: 155*p, t0: t + delay, dur: 0.16, peak: 0.09 - i * 0.01, attack: 0.018, out });
+      tone({ f0: 310*p, t0: t + delay, dur: 0.10, peak: 0.025, attack: 0.016, out });
     });
   },
 
@@ -305,6 +445,9 @@ const SOUNDS = {
 // voice on a tablet speaker. These land every sound between -14 and -17 dBFS, with the
 // click, the nibble and the whoosh at the quiet end. The soft clipper holds the ceiling.
 const TRIM = {
+  knock: 8, door: 4, giggle: 4, cheer: 5, boing: 5, kiss: 7, snore: 5, meow: 4, purr: 5,
+  woof: 4, moo: 4, oink: 5, beep: 5, buzz: 5, splash: 5, drip: 6, bubble: 6, rocket: 6, twinkle: 7,
+  place: 6, success: 7, draw: 35,
   tap: 11, sparkle: 8, pop: 6, chime: 6, crack: 5, hatch: 6.5, nibble: 6.5, whoosh: 32,
   halloween_knock: 2, halloween_candy: 4, halloween_boo: 2,
 };

@@ -22,7 +22,7 @@ import { loadRollingRun, rollingRunView, changeRollingRun, undoRollingRun, rolli
 
 export const ROLL_RAMP_ART = 'rolling-run/ramp-v1';
 export const ROLL_WHEELS_ART = 'toy-workshop/wheels-v1';
-export const ROLL_RAMP_PATH = 'assets/art/final/rolling-run/ramp-v1.png';
+export const ROLL_RAMP_PATH = 'assets/art/final/rolling-run/ramp-v1.webp';
 // Measured opaque top surface, independent of padding and faint stray pixels.
 export const ROLL_RAMP_CONTACT = Object.freeze({ width: 2172, height: 724, left: 100, right: 2050, surface: 312 });
 export const ROLL_WHEEL_CONTACT = Object.freeze({ width: 2079, height: 756, left: 99, right: 1979, foot: 664 });

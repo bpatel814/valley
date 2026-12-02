@@ -293,7 +293,7 @@ function paintBasket() {
     const take = button(`Keep this exact picture toy and take it to ${part.place}`, `Take this toy to ${part.place}`, () => takeToyToPlace(part.route, part.region, part.place));
     take.classList.add('workshop-take-to-hill');
     const destination = partImage(snapshot.draft.behavior);
-    if (snapshot.draft.behavior === 'rolling') destination.src = 'assets/art/final/rolling-run/ramp-v1.png';
+    if (snapshot.draft.behavior === 'rolling') destination.src = 'assets/art/final/rolling-run/ramp-v1.webp';
     take.prepend(destination); sheet.append(take);
   }
   if (snapshot.draft.assembled && router.registered().includes('music-band') && settings.isActivityEnabled('music-band')) {

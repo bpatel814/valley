@@ -1396,6 +1396,20 @@ export class PlayStageController {
     const order = playStagePieceOrder(this.scene);
     for (const actor of order.hiddenActors) hidden.appendChild(this._actorNode(actor, true));
     for (const actor of order.actors) pieces.appendChild(this._actorNode(actor, false));
+    // Keep each peeking face tappable when a foreground puppet stands at the booth.
+    // The puppet art stays behind the curtain, exactly as it does in a kept scene.
+    for (const actor of order.hiddenActors) {
+      const target = document.createElement("button");
+      target.type = "button";
+      target.className = "play-stage-peek-target";
+      target.dataset.actorId = actor.id;
+      target.setAttribute("aria-label", `bring back ${ACTORS[actor.role]?.label || "my puppet"}`);
+      const face = playStageActorGeometry(actor, this.layout).face;
+      const offset = playStageHiddenOffset(actor, this.layout);
+      target.style.left = `${clamp(face.x + offset.x - 32, opening.x, opening.x + opening.width - 64)}px`;
+      target.style.top = `${clamp(face.y + offset.y - 40, opening.y, opening.y + opening.height - 64)}px`;
+      pieces.appendChild(target);
+    }
     for (const prop of order.hiddenProps) this._appendProp(hidden, prop, { x: opening.x, y: opening.y });
     for (const prop of order.props) this._appendProp(isDisplayedPicture(prop) ? displays : pieces, prop);
     const beat = this.replay && this._replayBeat;
@@ -1738,9 +1752,16 @@ export class PlayStageController {
 
   _actorNode(actor, hidden) {
     const meta = ACTORS[actor.role] || ACTORS.rayna;
-    const node = document.createElement("button"); node.type = "button";
+    const node = document.createElement(hidden ? "span" : "button");
     node.className = `play-stage-actor${!this.selectedPropId && this.selectedActorId === actor.id ? " is-selected" : ""}${hidden ? " is-hidden" : ""}`;
-    node.dataset.actorId = actor.id; node.setAttribute("aria-label", hidden ? `bring back ${meta.label}` : `move ${meta.label}`);
+    if (hidden) {
+      node.dataset.peeking = actor.id;
+      node.setAttribute("aria-hidden", "true");
+    } else {
+      node.type = "button";
+      node.dataset.actorId = actor.id;
+      node.setAttribute("aria-label", `move ${meta.label}`);
+    }
     const source = art.get(actor.art || meta.art);
     if (source) { const image = source.cloneNode(); image.alt = ""; image.draggable = false; node.appendChild(image); }
     const geometry = playStageActorGeometry(actor, this.layout, this.scene);
@@ -1839,6 +1860,9 @@ export class PlayStageController {
     else { const source = art.get(prop.art); if (source) { const image = source.cloneNode(); image.alt = ""; image.draggable = false; node.appendChild(image); } }
     const box = geometry.hit || geometry.bounds;
     node.style.left = `${box.x - offset.x}px`; node.style.top = `${box.y - offset.y}px`;
+    if (!prop.ownerActorId && prop.placement === "ground") {
+      node.style.top = `clamp(0px, ${box.y}px, calc(100% - ${Math.max(64, box.height)}px - 2px))`;
+    }
     node.style.width = `${box.width}px`; node.style.height = `${box.height}px`;
     node.style.minWidth = "0"; node.style.minHeight = "0";
     node.style.setProperty("--prop-padding", `${geometry.padding}px`);
@@ -2236,10 +2260,10 @@ export class PlayStageController {
     this._interruptInvite();
     if (this.overlay || this.saving || this.preparing || this.checkpointing) return;
     if (this.paradeDraft) { this.gesture = { kind: "parade", start: point, point, moved: false }; this._setBusy(true); return; }
-    const actorNode = event.target.closest?.("[data-actor-id]");
+    const actorNode = event.target.closest?.("[data-actor-id]") || event.target.closest?.("[data-peeking]");
     const propNode = event.target.closest?.("[data-prop-id]");
     if (actorNode) {
-      const actor = this._interactionScene().actors.find((item) => item.id === actorNode.dataset.actorId);
+      const actor = this._interactionScene().actors.find((item) => item.id === (actorNode.dataset.actorId || actorNode.dataset.peeking));
       if (!actor) return;
       if (actor.hidden) { this._commit({ type: "reveal-actor", actorId: actor.id }); return; }
       const geometry = playStageActorGeometry(actor, this.layout);
@@ -2467,7 +2491,7 @@ export class PlayStageController {
     }
     const replaceShow = !!this.scene.pictureShow;
     this._openPicker(replaceShow ? 'Keep this room or choose the incoming tune' : 'Our Picture Show can join this room', [
-      { id: 'incoming-show', preview: source.sign.png, invitation: true, label: replaceShow ? 'Add this picture and replace this room’s tune; Undo brings the old show back' : 'Add our exact picture and kept tune to this room' },
+      { id: 'incoming-show', preview: source.sign.png, invitation: true, label: replaceShow ? 'Add this picture and replace this roomâ€™s tune; Undo brings the old show back' : 'Add our exact picture and kept tune to this room' },
       { id: 'keep-room', icon: 'back', invitation: true, label: 'Keep playing in my current room' },
     ], '', choice => { if (choice.id === 'keep-room') this._closeOverlay(); else void this._installPictureShow(source, replaceShow); }); return true;
   }
@@ -2586,7 +2610,13 @@ export class PlayStageController {
       if (choice.caption) { const caption = document.createElement('span'); caption.className = 'play-stage-picker-stored'; caption.textContent = choice.caption; item.appendChild(caption); }
       if (choice.storedPropId) { const caption = document.createElement("span"); caption.className = "play-stage-picker-stored"; caption.textContent = "In basket"; item.appendChild(caption); }
       else if (choice.stagePropId) { const caption = document.createElement("span"); caption.className = "play-stage-picker-stored is-on-stage"; caption.textContent = "On stage"; item.appendChild(caption); }
-      if (choice.unavailable) { const caption = document.createElement("span"); caption.className = "play-stage-picker-retry"; caption.textContent = "Try build again"; item.appendChild(caption); }
+      if (choice.storedPropId || choice.stagePropId || choice.unavailable) {
+        const marker = document.createElement("span");
+        marker.className = "play-stage-picker-marker";
+        marker.setAttribute("aria-hidden", "true");
+        marker.innerHTML = choice.unavailable ? iconSVG("replay") : choice.storedPropId ? ICONS.basket : ICONS.peek;
+        item.appendChild(marker);
+      }
       tapify(item, () => { if (this.alive && this.overlay === overlay && !this.saving && !this.preparing && !this.checkpointing && !this.gesture) onChoose(choice); }); grid.appendChild(item);
     }
     const nav = document.createElement("div"); nav.className = "play-stage-picker-nav";

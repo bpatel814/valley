@@ -1,8 +1,6 @@
 // Ba's room: a calm family vignette built from today's real local keepsakes.
 
-import router, { homeButton, muteButton, tapify, iconSVG } from "../router.js";
-import { addScenery } from "../scene.js";
-import Character from "../characters.js";
+import router, { homeButton, muteButton, iconSVG } from "../router.js";
 import art from "../art.js";
 import * as gallery from "../../parent/gallery.js";
 import scrapbook from "../scrapbook.js";
@@ -22,31 +20,16 @@ import {valleyProfile} from "../../data/valley-profiles.js";
 let visit = 0;
 let host = null;
 let mute = null;
-let grandma = null;
 let timer = 0;
 let busy = false;
 
 const REST_ICON = '<svg viewBox="0 0 96 96" aria-hidden="true"><path d="M64 13c-6 3-10 10-10 17 0 13 12 23 25 20-5 13-17 22-32 22-21 0-37-16-37-36 0-19 15-35 34-36 8 0 15 2 20 6Z" fill="#f6d778" stroke="#634c45" stroke-width="5" stroke-linejoin="round"/><path d="M37 48c-13-15-31 3-17 17l17 16 17-16c14-14-4-32-17-17Z" fill="#ef9ab6" stroke="#634c45" stroke-width="5"/></svg>';
 const STORY_ICON = '<svg viewBox="0 0 96 96" aria-hidden="true"><path d="M48 24C35 14 19 14 11 18v54c13-6 25-3 37 5 12-8 24-11 37-5V18c-15-5-27-1-37 6Z" fill="#fff8d8" stroke="#634c45" stroke-width="5" stroke-linejoin="round"/><path d="M48 24v51" stroke="#634c45" stroke-width="4"/><path d="m28 29 5 10 11 2-8 7 2 11-10-6-10 6 2-11-8-7 11-2Z" fill="#f4c76d"/></svg>';
-const PALETTE_ICON = '<svg viewBox="0 0 96 96" aria-hidden="true"><path d="M50 9C27 8 10 25 10 46c0 23 22 38 40 34 12-3-3-15 8-20h14C94 55 87 12 50 9Z" fill="#ffe4a1" stroke="#634c45" stroke-width="5"/><circle cx="31" cy="31" r="7" fill="#ef9ab6"/><circle cx="50" cy="23" r="7" fill="#83bfd8"/><circle cx="70" cy="33" r="7" fill="#a88ed8"/><circle cx="28" cy="55" r="7" fill="#7ac89f"/></svg>';
 const DISCOVERY_ICON = '<svg viewBox="0 0 96 96" aria-hidden="true"><circle cx="40" cy="39" r="25" fill="#d9f2e1" stroke="#634c45" stroke-width="6"/><path d="m58 57 23 23" stroke="#634c45" stroke-width="10" stroke-linecap="round"/><path d="M40 20v38M21 39h38" stroke="#78b996" stroke-width="5" stroke-linecap="round"/><circle cx="40" cy="39" r="8" fill="#ffe27d"/></svg>';
 
 function reduced() {
-  return document.documentElement.classList.contains("reduced-motion") ||
+  return settings.get().reducedMotion || document.documentElement.classList.contains("reduced-motion") ||
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-
-function action(label, icon, cls, onTap) {
-  const myVisit = visit;
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = `grandma-action tap ${cls}`;
-  button.setAttribute("aria-label", label);
-  button.innerHTML = icon;
-  return tapify(button, event => {
-    if (myVisit !== visit || !host || busy || !button.isConnected) return;
-    return onTap(event);
-  });
 }
 
 function imageFor(key, cls = "") {
@@ -149,14 +132,6 @@ function rewardStrip(summary) {
   return strip;
 }
 
-function emptyAlbum() {
-  const node = document.createElement("div");
-  node.className = "grandma-empty-album";
-  node.setAttribute("aria-label", "a cozy empty family album");
-  node.innerHTML = '<svg viewBox="0 0 300 190" aria-hidden="true"><path d="M18 34c45-13 89-8 132 18 43-26 87-31 132-18v130c-45-13-89-8-132 18-43-26-87-31-132-18Z" fill="#fff8dc" stroke="#634c45" stroke-width="8" stroke-linejoin="round"/><path d="M150 52v130" stroke="#c99978" stroke-width="5"/><path d="M48 79h66m-66 27h78m49-27h76m-76 27h55" stroke="#e5cda9" stroke-width="8" stroke-linecap="round"/><path d="M76 127c-20-23-48 5-26 25l26 23 26-23c22-20-6-48-26-25Z" fill="#ef9ab6" stroke="#634c45" stroke-width="5"/></svg>';
-  return node;
-}
-
 function recapSequence({ drawings, story, discovery }) {
   const keys = [];
   if (story) keys.push("grandma_recap_story");
@@ -185,167 +160,640 @@ async function saySequence(keys, myVisit) {
   }
 }
 
-function enterQuiet(room, actions, myVisit) {
-  if (myVisit !== visit || room.classList.contains("is-settled")) return;
-  busy = true;
-  sfx.play("chime");
-  room.classList.add("is-settled");
-  actions.replaceChildren();
-  const quiet = document.createElement("div");
-  quiet.className = "grandma-quiet-mark";
-  quiet.innerHTML = REST_ICON;
-  quiet.setAttribute("aria-label", "resting together");
-  actions.appendChild(quiet);
-  grandma?.setState?.("idle");
-  speech.say("grandma_rest_ready").finally(() => {
-    if (myVisit === visit) busy = false;
-  });
+export function roomDestinations(isEnabled, sessionEnd = false) {
+  if (sessionEnd) return {};
+  const artRoute = ["studio", "bridge"].find(isEnabled);
+  return {
+    stories: isEnabled("stories") ? "stories" : null,
+    scrapbook: isEnabled("treehouse") ? "treehouse" : null,
+    paint: artRoute || null,
+  };
 }
 
-export async function mount(el, params = {}) {
+export function finishingLines(completed) {
+  const recap = recapSequence(completed);
+  return recap.length ? [...recap, "grandma_rest_ready"] : ["grandma_time_for_break"];
+}
+
+let room = null;
+
+function closeRoom() {
+  clearTimeout(timer);
+  visit += 1;
+  room?.remove();
+  room = null;
+  host?.classList.remove("grandma-house");
+}
+
+function backOutside() {
+  if (busy) return;
+  sfx.play("door");
+  speech.cancel();
+  closeRoom();
+  showStreet();
+}
+
+function roomPerson(guestId, index, myVisit) {
+  const person = PEOPLE[guestId];
+  const ba = guestId === "ba";
+  const costume = halloweenActive(settings.get()) && COSTUMES[guestId];
+  const image = painted(costume || characterArt(person.idle), "fh-person-paint");
+  const button = touchTarget(ba ? "fh-room-ba" : "fh-room-guest", `hug ${person.name}`, async () => {
+    if (busy || myVisit !== visit) return;
+    hugPerson(button, guestId, ba ? "chime" : "kiss");
+    if (!ba) return;
+    busy = true;
+    try {
+      await speech.say("grandma_hug");
+      if (myVisit === visit) await progress.awardSticker(progress.MILESTONES.grandmaHug);
+    } catch (_) {
+      // Affection still plays if the existing sticker write fails.
+    } finally {
+      if (myVisit === visit) busy = false;
+    }
+  });
+  button.dataset.person = guestId;
+  if (!ba) button.style.setProperty("--guest-index", String(index));
+  button.append(image);
+  return button;
+}
+
+function paintedButton(cls, label, props, action) {
+  const button = touchTarget(cls, label, action);
+  for (const prop of props) button.append(painted(HOUSE_ART + prop + ".webp", "fh-room-prop"));
+  return button;
+}
+
+function addRoomChoices(destination, rest, myVisit) {
+  const currentRoom = room;
+  const isCurrent = () => myVisit === visit && !busy;
+  const door = painted(HOUSE_ART + "room-door.webp", "fh-room-door-paint");
+  room.append(door);
+  if (rest) {
+    const button = touchTarget("fh-room-rest", "all done and rest", () => {
+      if (!isCurrent()) return;
+      sfx.play("chime");
+      const resting = node("div", "fh-room-rest-mark");
+      resting.setAttribute("aria-label", "resting together");
+      resting.innerHTML = REST_ICON;
+      button.replaceWith(resting);
+      currentRoom.classList.add("is-settled");
+      busy = true;
+      speech.say("grandma_rest_ready").finally(() => { if (myVisit === visit) busy = false; });
+    });
+    button.innerHTML = REST_ICON;
+    room.append(button);
+    return;
+  }
+  room.append(touchTarget("fh-room-window", "back outside through the window", backOutside),
+    touchTarget("fh-room-door", "back outside through the door", backOutside));
+  if (destination.stories || destination.scrapbook) room.append(painted(HOUSE_ART + "room-table.webp", "fh-room-table"));
+  const choices = [
+    ["stories", "make a picture story with Ba", ["room-book", "room-book", "room-book"], "chime", "left"],
+    ["scrapbook", "open my family scrapbook", ["room-book"], "chime", "left"],
+    ["paint", "make a picture together", ["room-easel"], "tap", "right"],
+  ];
+  for (const [name, label, props, sound, dir] of choices) {
+    const route = destination[name];
+    if (!route) continue;
+    const button = paintedButton(`fh-room-${name}`, label, props, () => {
+      if (!isCurrent()) return;
+      sfx.play(sound);
+      void router.go(route, {}, { dir });
+    });
+    button.dataset.route = route;
+    room.append(button);
+  }
+}
+
+function placeKeepsakes(cards) {
+  if (!cards.length) return;
+  let showing = 0;
+  const frame = touchTarget("fh-frame", "look at today's keepsakes", () => {
+    if (cards.length < 2 || busy) return;
+    showing = (showing + 1) % cards.length;
+    frame.replaceChildren(cards[showing]);
+    sfx.play("tap");
+    animate(cards[showing], [{ opacity: .65 }, { opacity: 1 }], 180);
+  });
+  if (cards.length === 1) frame.setAttribute("aria-label", "today's keepsake in the picture frame");
+  frame.append(cards[0]);
+  room.append(frame);
+}
+
+async function mountRoom(el, params = {}) {
   const myVisit = ++visit;
   busy = true;
-  host = el;
-  host.classList.add("family-screen", "grandma-house");
-  host.dataset.grandmaMode = params.sessionEnd ? "session-end" : "visit";
-  addScenery(host, "map", { foreground: false });
-  host.appendChild(homeButton());
-  mute = muteButton();
-  host.appendChild(mute);
+  el.classList.add("grandma-house");
+  room = node("main", "fh-room");
+  room.append(painted(HOUSE_ART + "room.webp", "fh-room-paint"), roomPerson("ba", 0, myVisit));
+  const family = [...met].filter(id => id !== "ba");
+  for (const [index, guestId] of family.entries()) room.append(roomPerson(guestId, index, myVisit));
+  const destinations = roomDestinations(id => settings.isRegionEnabled(id), params.sessionEnd);
+  addRoomChoices(destinations, params.sessionEnd, myVisit);
+  el.prepend(room);
 
   const day = session.today();
-  const [galleryResult, storyResult, discoveryResult] = await Promise.all([
+  const [drawings, storyResult, discoveryResult] = await Promise.all([
     gallery.list(day).catch(() => []),
     storyState.load().catch(() => ({ book: [] })),
     discoveryState.load().catch(() => ({ visits: [] })),
   ]);
   if (myVisit !== visit) return;
-
-  const completed = todaysCompletions(day, {
-    drawings: galleryResult,
-    book: storyResult?.book,
-    visits: discoveryResult?.visits,
-  });
-  const drawings = completed.drawings;
-  const storyCard = completed.story;
-  const discoveryCard = completed.discovery;
-  const summary = scrapbook.todaySummary(day);
-
-  const room = document.createElement("main");
-  room.className = "grandma-room";
-  room.dataset.hasKeepsakes = drawings.length || storyCard || discoveryCard ? "true" : "false";
-
-  const hearth = document.createElement("section");
-  hearth.className = "grandma-hearth";
-  const rug = document.createElement("span");
-  rug.className = "grandma-rug";
-  rug.setAttribute("aria-hidden", "true");
-  const chair = document.createElement("span");
-  chair.className = "grandma-chair";
-  chair.setAttribute("aria-hidden", "true");
-  const grandmaButton = document.createElement("button");
-  grandmaButton.type = "button";
-  grandmaButton.className = "grandma-hug tap";
-  grandmaButton.setAttribute("aria-label", "hug Ba");
-  const grandmaHost = document.createElement("span");
-  grandmaButton.appendChild(grandmaHost);
-  const heart = document.createElement("span");
-  heart.className = "grandma-heart";
-  heart.innerHTML = iconSVG("heart");
-  heart.setAttribute("aria-hidden", "true");
-  hearth.append(rug, chair, grandmaButton, heart);
+  const completed = todaysCompletions(day, { drawings, book: storyResult?.book, visits: discoveryResult?.visits });
+  const cards = [...completed.drawings.map(drawingKeepsake), storyKeepsake(completed.story),
+    discoveryKeepsake(completed.discovery), rewardStrip(scrapbook.todaySummary(day))].filter(Boolean);
+  placeKeepsakes(cards);
+  room.dataset.hasKeepsakes = String(cards.length > 0);
   if (halloweenActive(settings.get())) {
-    room.classList.add('grandma-halloween');
-    const profile = valleyProfile(settings.get().valleyProfile), hero = seasonHero(profile, settings.get());
-    const child = imageFor(hero.art, 'grandma-season-child');
-    if (child) hearth.append(child);
-    const friends = document.createElement('div'); friends.className = 'grandma-season-friends';
-    friends.setAttribute('aria-label', 'Your ghost friends came home with you');
-    for (const row of galleryResult.filter(row => row.id === 'ghost' && row.png).slice(0, 2)) {
-      const original = document.createElement('img'); original.src = row.png; original.alt = 'Your own saved ghost friend'; friends.append(original);
+    const ghosts = node("div", "fh-room-ghosts");
+    for (const row of drawings.filter(row => row.id === "ghost" && row.png).slice(0, 2)) {
+      const ghost = painted(row.png, "fh-room-ghost");
+      ghost.alt = "Your own saved ghost friend";
+      ghosts.append(ghost);
     }
-    if (friends.children.length) hearth.append(friends);
+    if (ghosts.children.length) room.append(ghosts);
+    const hero = seasonHero(valleyProfile(settings.get().valleyProfile), settings.get());
+    if (hero.costume) room.append(painted(ART + "halloween/rayna-trex-source-head-v3-runtime.webp", "fh-room-season-child"));
   }
-  grandma = new Character(grandmaHost, { name: "grandma", art: true, follow: false });
-  tapify(grandmaButton, async () => {
-    if (busy || myVisit !== visit || !grandmaButton.isConnected) return;
-    busy = true;
-    sfx.play("chime");
-    grandma?.celebrate(1);
-    heart.classList.remove("is-showing");
-    void heart.offsetWidth;
-    heart.classList.add("is-showing");
-    try {
-      await speech.say("grandma_hug");
-      if (myVisit === visit && grandmaButton.isConnected) await progress.awardSticker(progress.MILESTONES.grandmaHug);
-    } catch (_) {
-      // The affection does not depend on a reward write succeeding.
-    } finally {
-      if (myVisit === visit) busy = false;
-    }
-  });
-
-  const album = document.createElement("section");
-  album.className = "grandma-album";
-  album.setAttribute("aria-label", "today's family album");
-  const keepsakes = document.createElement("div");
-  keepsakes.className = "grandma-keepsakes";
-  const cards = [drawingKeepsake(drawings[0]), storyKeepsake(storyCard), discoveryKeepsake(discoveryCard)].filter(Boolean);
-  if (cards.length) keepsakes.append(...cards);
-  else keepsakes.appendChild(emptyAlbum());
-  const rewards = rewardStrip(summary);
-  if (rewards) album.append(keepsakes, rewards);
-  else album.appendChild(keepsakes);
-
-  const actions = document.createElement("nav");
-  actions.className = "grandma-choices";
-  actions.setAttribute("aria-label", params.sessionEnd ? "rest choices" : "family activities");
-  if (params.sessionEnd) {
-    actions.appendChild(action("all done and rest", REST_ICON, "grandma-rest", () => enterQuiet(room, actions, myVisit)));
-  } else {
-    if (settings.isRegionEnabled("stories")) actions.appendChild(action("make a picture story with Ba", STORY_ICON, "grandma-story", () => {
-      sfx.play("chime");
-      router.go("stories", {}, { dir: "left" });
-    }));
-    if (settings.isRegionEnabled("treehouse")) actions.appendChild(action("open my family scrapbook", iconSVG("book"), "grandma-book", () => {
-      sfx.play("chime");
-      router.go("treehouse", {}, { dir: "left" });
-    }));
-    const makePlace = ["studio", "bridge"].find((id) => settings.isRegionEnabled(id));
-    if (makePlace) actions.appendChild(action("make a picture together", PALETTE_ICON, "grandma-make", () => {
-      sfx.play("tap");
-      router.go(makePlace, {}, { dir: "right" });
-    }));
-  }
-
-  room.append(hearth, album, actions);
-  host.appendChild(room);
   busy = false;
-  const recap = recapSequence({ drawings, story: storyCard, discovery: discoveryCard });
   timer = setTimeout(() => {
     if (myVisit !== visit) return;
-    if (params.sessionEnd) void saySequence(recap.length ? [...recap, "grandma_rest_ready"] : ["grandma_time_for_break"], myVisit);
-    else speech.say(cards.length ? "grandma_proud" : "grandma_hello");
+    if (params.sessionEnd) void saySequence(finishingLines(completed), myVisit);
+    else void speech.say(completed.drawings.length || completed.story || completed.discovery ? "grandma_proud" : "grandma_hello");
   }, reduced() ? 30 : 280);
 }
 
+const ART = "assets/art/final/";
+const HOUSE_ART = ART + "family-home/";
+const PEOPLE = {
+  mama: { name: "Mama", voice: "MAMA", idle: "family_adult1_idle", cheer: "mommy" },
+  daddy: { name: "Daddy", voice: "DADDY", idle: "family_adult2_idle", cheer: "daddy" },
+  ba: { name: "Ba", voice: "BA", idle: "family_grandma_idle", wave: HOUSE_ART + "ba-greeting.webp", cheer: "ba" },
+  veer: { name: "Veer", idle: "veer_idle", cheer: "veer" },
+  ishan: { name: "Ishan", idle: "family_ishan_idle", cheer: "ishan" },
+  dada: { name: "Dada", voice: "DADA", idle: "family_grandpa_idle", cheer: "grandpa" },
+};
+const characterArt = id => `${ART}characters/${id}.webp`;
+const cheerArt = id => `${ART}family-cheer/celebrate_${id}.webp`;
+const HOUSES = [
+  { id: "family", label: "our house", guests: ["mama", "daddy"], panels: [
+    { id: "window-left", x: 9.2, y: 49.9, w: 13, h: 19.4, hit: 14.1 },
+    { id: "door", x: 31.8, y: 46.1, w: 20, h: 30.6, hit: 43.8 },
+    { id: "window-right", x: 65.8, y: 45.7, w: 19.8, h: 23.4, hit: 76 },
+  ] },
+  { id: "grandparents", label: "Ba and Dada's house", guests: ["ba", "dada"], panels: [
+    { id: "door", x: 32.2, y: 42.9, w: 20.8, h: 35.5, hit: 39.7 },
+    { id: "window-right", x: 60.5, y: 43.8, w: 23.3, h: 25.7, hit: 73 },
+  ] },
+];
+
+let street = null;
+let homeControl = null;
+const streetTimers = new Set();
+const met = new Set();
+const lastAtDoor = new Map();
+
+export function nextDoorGuest(guests, previous, random = Math.random) {
+  const available = guests.filter(guest => guest !== previous);
+  return available[Math.floor(random() * available.length)];
+}
+
+function after(ms, then) {
+  const stage = street;
+  const timer = setTimeout(() => {
+    streetTimers.delete(timer);
+    if (stage && street === stage) then();
+  }, ms);
+  streetTimers.add(timer);
+  return timer;
+}
+
+function stopTimer(timer) {
+  clearTimeout(timer);
+  streetTimers.delete(timer);
+}
+
+function closeStreet() {
+  streetTimers.forEach(clearTimeout);
+  streetTimers.clear();
+  windowFace = null;
+  street?.remove();
+  street = null;
+}
+
+function loadStyles() {
+  if (document.getElementById("family-home-styles")) return;
+  const link = document.createElement("link");
+  link.id = "family-home-styles";
+  link.rel = "stylesheet";
+  link.href = new URL("../../../css/family-home.css", import.meta.url).href;
+  document.head.append(link);
+}
+
+function node(tag, cls) {
+  const element = document.createElement(tag);
+  element.className = cls;
+  return element;
+}
+
+function painted(src, cls) {
+  const image = node("img", cls);
+  image.src = src;
+  image.alt = "";
+  image.draggable = false;
+  return image;
+}
+
+function touchTarget(cls, label, onTap) {
+  const button = node("button", `fh-target ${cls}`);
+  button.type = "button";
+  button.setAttribute("aria-label", label);
+  button.addEventListener("pointerdown", event => {
+    if (!button.disabled && event.button === 0 && event.isPrimary) onTap(event);
+  });
+  button.addEventListener("click", event => {
+    if (event.detail === 0) onTap(event);
+  });
+  return button;
+}
+
+function animate(element, frames, duration) {
+  if (!reduced()) element.animate?.(frames, { duration, easing: "ease-out", composite: "add" });
+}
+
+function wiggle(element) {
+  animate(element, [
+    { transform: "rotate(0)" }, { transform: "rotate(-4deg)" },
+    { transform: "rotate(3deg)" }, { transform: "rotate(0)" },
+  ], 420);
+}
+
+function hop(element) {
+  animate(element, [
+    { transform: "translateY(0)" }, { transform: "translateY(-9%) scale(1.02)", offset: .47 },
+    { transform: "translateY(0)" },
+  ], 420);
+}
+
+function hugPerson(button, personId, sound = "kiss") {
+  sfx.play(sound);
+  animate(button.querySelector("img"), [
+    { transform: "none" }, { transform: "translateY(-4%) scale(1.12) rotate(-6deg)", offset: .38 }, { transform: "none" },
+  ], 480);
+  const heart = painted(ART + "ui/heart.webp", "fh-heart");
+  button.append(heart);
+  animate(heart, [
+    { transform: "translateY(10px) scale(.8)", opacity: .8 },
+    { transform: "translateY(-19px)", opacity: 1, offset: .36 },
+    { transform: "translateY(-53px)", opacity: 0 },
+  ], 890);
+  if (button.closest(".fh-street")) after(900, () => heart.remove());
+  else setTimeout(() => heart.remove(), 900);
+  if (personId === "ba" && sound === "kiss") void progress.awardSticker(progress.MILESTONES.grandmaHug).catch(() => {});
+}
+
+const WINDOW_GUESTS = [
+  { id: "cat", src: ART + "stories/black-cat.webp" },
+  { id: "dada" },
+  { id: "pip", src: characterArt("pip_fly_1") },
+  { id: "ba" },
+  { id: "bear", src: HOUSE_ART + "plush_bear_idle.webp" },
+  { id: "daddy" },
+  { id: "spider", src: HOUSE_ART + "squishy_spider_idle.webp" },
+  { id: "mama" },
+  { id: "unicorn", src: HOUSE_ART + "plush_unicorn_kitty_idle.webp" },
+];
+
+let windowTurn = 0;
+let windowFace = null;
+
+function playWindow(where, surface, stage) {
+  const guest = WINDOW_GUESTS[windowTurn++ % WINDOW_GUESTS.length];
+  windowFace?.remove();
+  const person = PEOPLE[guest.id];
+  const image = painted(guest.src || person.wave || characterArt(person.idle), "fh-window-person");
+  const face = node("span", "fh-window-face");
+  face.dataset.face = guest.id;
+  face.classList.toggle("fh-window-face--person", !!person);
+  face.classList.toggle("fh-window-face--cat", guest.id === "cat");
+  face.append(image);
+  where.append(face);
+  windowFace = face;
+  sfx.play("giggle");
+  wiggle(surface);
+  hop(stage.querySelector(".fh-rayna"));
+  if (person) met.add(guest.id);
+  if (guest.id === "cat") {
+    animate(image, [{ transform: "translateY(88%)" }, { transform: "translateY(58%)", offset: .24 },
+      { transform: "translateY(56%)", offset: .58 }, { transform: "none" }], 530);
+  } else {
+    animate(image, [{ transform: "translateY(100%)" }, { transform: "translateY(-6%)", offset: .7 },
+      { transform: "none" }], 240);
+  }
+  if (guest.id === "spider") after(250, () => { if (face === windowFace) wiggle(image); });
+  after(880, () => {
+    if (face !== windowFace) return;
+    animate(image, [{ transform: "none" }, { transform: "translateY(110%)" }], 290);
+    after(reduced() ? 0 : 270, () => {
+      face.remove();
+      if (face === windowFace) windowFace = null;
+    });
+  });
+}
+
+function playDoor(house, building, where, target, label, stage) {
+  let phase = "ready";
+  let retiring = 0;
+  let guestId;
+  let face;
+  let out;
+
+  const setPhase = value => { phase = value; where.dataset.phase = value; };
+  setPhase("ready");
+
+  function returnInside() {
+    if (phase !== "peeking" && phase !== "outside") return;
+    stopTimer(retiring);
+    setPhase("returning");
+    target.setAttribute("aria-label", label);
+    if (out) {
+      const person = PEOPLE[guestId];
+      out.disabled = true;
+      const image = out.querySelector("img");
+      image.src = person.wave || characterArt(person.idle);
+      wiggle(image);
+      animate(image, [{ transform: "none", opacity: 1 }, { transform: "none", opacity: 1, offset: .45 },
+        { transform: "scale(.55) translateY(24%)", opacity: 0 }], 570);
+    } else wiggle(face);
+    after(reduced() ? 100 : 580, () => {
+      face?.remove();
+      out?.remove();
+      face = out = null;
+      setPhase("ready");
+    });
+  }
+
+  function stay() {
+    stopTimer(retiring);
+    retiring = after(6000, returnInside);
+  }
+
+  function stepOut() {
+    setPhase("outside");
+    const person = PEOPLE[guestId];
+    target.setAttribute("aria-label", label);
+    face.remove();
+    face = null;
+    const image = painted(cheerArt(person.cheer), "fh-person-paint");
+    out = touchTarget(`fh-person fh-person--${house.id}`, `hug ${person.name}`, () => {
+      if (phase !== "outside") return;
+      hugPerson(out, guestId);
+      stay();
+    });
+    out.dataset.person = guestId;
+    out.append(image);
+    stage.append(out);
+    hop(image);
+    sfx.play("cheer");
+    stay();
+  }
+
+  function knock() {
+    setPhase("knocking");
+    const leaf = where.querySelector(".fh-door-leaf");
+    sfx.play("knock");
+    wiggle(leaf);
+    // This cue contains both wooden knocks. Keep the second visible shiver.
+    after(135, () => wiggle(leaf));
+    after(315, () => {
+      guestId = nextDoorGuest(house.guests, lastAtDoor.get(house.id));
+      lastAtDoor.set(house.id, guestId);
+      met.add(guestId);
+      const person = PEOPLE[guestId];
+      face = painted(person.wave || characterArt(person.idle), "fh-door-face");
+      face.dataset.person = guestId;
+      where.append(face);
+      setPhase("peeking");
+      target.setAttribute("aria-label", `${person.name} peeking out`);
+      animate(face, [{ transform: "translateX(90%) rotate(4deg)" }, { transform: "none" }], 220);
+      wiggle(face);
+      hop(stage.querySelector(".fh-rayna"));
+      sfx.play("door");
+      void speech.say(`word_${person.voice}`);
+      stay();
+    });
+  }
+
+  const close = touchTarget("fh-house-close", `say goodbye at ${house.label}`, returnInside);
+  building.prepend(close);
+  close.classList.add("fh-close-when-guest");
+  return event => {
+    if (phase === "ready" && house.id === "grandparents" && event.type === "pointerdown") {
+      const opening = where.getBoundingClientRect();
+      const x = (event.clientX - opening.left) / opening.width;
+      const y = (event.clientY - opening.top) / opening.height;
+      if (x >= .12 && x <= .27 && y >= .27 && y <= .95) {
+        sfx.play("door");
+        openRoom();
+        return;
+      }
+    }
+    if (phase === "ready") knock();
+    else if (phase === "peeking") stepOut();
+    else if (phase === "outside") returnInside();
+  };
+}
+
+function openRoom() {
+  closeStreet();
+  speech.cancel();
+  void mountRoom(host);
+}
+
+const COSTUMES = { veer: ART + "halloween/veer-iron-man-v1.svg", ishan: ART + "halloween/ishan-lion-v1.svg" };
+
+function addCousins(stage, seasonal = false) {
+  const ishan = painted(seasonal ? COSTUMES.ishan : characterArt("family_ishan_idle"), "fh-person-paint");
+  let ishanTimer = 0;
+  function ishanPose(pose) {
+    stopTimer(ishanTimer);
+    met.add("ishan");
+    ishan.src = seasonal ? COSTUMES.ishan : pose === "wave" ? HOUSE_ART + "ishan-greeting.webp" : cheerArt("ishan");
+    ishan.dataset.pose = pose;
+    if (pose === "wave") wiggle(ishan);
+    else hop(ishan);
+    ishanTimer = after(940, () => {
+      ishan.src = seasonal ? COSTUMES.ishan : characterArt("family_ishan_idle");
+      ishan.dataset.pose = "idle";
+    });
+  }
+  const ishanTarget = touchTarget("fh-ishan", "wave to Ishan at the picnic", () => {
+    sfx.play("tap");
+    ishanPose("wave");
+  });
+  ishanTarget.append(ishan);
+
+  const veer = painted(seasonal ? COSTUMES.veer : characterArt("veer_idle"), "fh-person-paint");
+  let pose = "hidden";
+  let veerTimer = 0;
+  function setVeer(state) {
+    pose = state;
+    veerTarget.dataset.pose = state;
+    veerTarget.disabled = state === "hidden" || state === "hiding";
+    if (state !== "hidden" && state !== "hiding") veer.src = seasonal ? COSTUMES.veer : characterArt(`veer_${state}`);
+  }
+  function growSleepy() {
+    stopTimer(veerTimer);
+    veerTimer = after(4100, () => {
+      setVeer("sleepy");
+      sfx.play("snore");
+      veerTimer = after(1070, () => {
+        setVeer("hiding");
+        animate(veer, [{ transform: "none" }, { transform: "translate(-32%, 52%) scale(.45)", opacity: 0 }], 550);
+        veerTimer = after(reduced() ? 80 : 540, () => setVeer("hidden"));
+      });
+    });
+  }
+  function happyVeer() {
+    setVeer("happy");
+    sfx.play("cheer");
+    hop(veer);
+    growSleepy();
+  }
+  const veerTarget = touchTarget("fh-veer", "play with Veer", happyVeer);
+  veerTarget.append(veer);
+  setVeer("hidden");
+  const bush = stage.querySelector(".fh-bush");
+  const bushTarget = touchTarget("fh-bush-target", "the leafy bush", () => {
+    wiggle(bush);
+    if (pose === "hiding") return;
+    if (pose !== "hidden") { happyVeer(); return; }
+    sfx.play("boing");
+    met.add("veer");
+    setVeer("idle");
+    ishanPose("clap");
+    animate(veer, [{ transform: "translate(-38%, 48%) scale(.52)" }, { transform: "translateY(-14%)", offset: .64 },
+      { transform: "none" }], 510);
+    veerTimer = after(530, () => {
+      if (pose !== "idle") return;
+      setVeer("cheer");
+      sfx.play("cheer");
+      growSleepy();
+    });
+  });
+  stage.append(ishanTarget, veerTarget, bushTarget);
+}
+
+function keepStreetAlive(stage) {
+  const panels = Array.from(stage.querySelectorAll(".fh-panel"));
+  let current = -1;
+  let wait = 0;
+  function schedule() {
+    stopTimer(wait);
+    wait = after(5000, () => {
+      current = (current + 1) % panels.length;
+      const panel = panels[current];
+      const surface = panel.matches('.fh-door-ajar, [data-kind="door"]:not([data-phase="ready"])')
+        ? panel.querySelector(".fh-door-leaf") : panel.querySelector(".fh-panel-paint");
+      panel.dataset.hint = "true";
+      wiggle(surface);
+      after(460, () => delete panel.dataset.hint);
+      schedule();
+    });
+  }
+  stage.addEventListener("pointerdown", schedule, { capture: true });
+  stage.addEventListener("click", event => { if (event.detail === 0) schedule(); });
+  schedule();
+}
+
+function showStreet() {
+  const stage = node("main", "fh-street");
+  street = stage;
+  stage.append(
+    painted(ART + "bg/shared/layer0.webp", "fh-sky"),
+    painted(ART + "bg/meadow/layer1.webp", "fh-meadow"),
+    painted(ART + "bg/meadow/layer2.webp", "fh-verge"),
+  );
+  for (const house of HOUSES) {
+    const building = node("section", `fh-house fh-house--${house.id}`);
+    building.append(painted(`${HOUSE_ART}${house.id}-home.webp`, "fh-house-paint"));
+    for (const panel of house.panels) {
+      const where = node("div", "fh-panel");
+      Object.assign(where.style, { left: `${panel.x}%`, top: `${panel.y}%`, width: `${panel.w}%`, height: `${panel.h}%` });
+      const path = `${HOUSE_ART}${house.id}-${panel.id}`;
+      const type = panel.id === "door" ? "door" : "window";
+      const open = house.id === "grandparents" && type === "door";
+      where.dataset.kind = type;
+      where.classList.toggle("fh-door-ajar", open);
+      const surface = painted(`${path}.webp`, "fh-panel-paint");
+      where.append(surface);
+      if (type === "door") where.append(painted(`${path}way.webp`, "fh-doorway"), painted(`${path}-leaf.webp`, "fh-door-leaf"));
+      building.append(where);
+      const label = `${house.label}, ${panel.id.replace("-", " ")}`;
+      let play = () => playWindow(where, surface, stage);
+      const target = touchTarget("fh-panel-target", label, event => play(event));
+      if (type === "door") play = playDoor(house, building, where, target, label, stage);
+      target.dataset.panel = `${house.id}-${panel.id}`;
+      target.style.left = `${panel.hit}%`;
+      target.style.top = `${panel.y + panel.h / 2}%`;
+      building.append(target);
+    }
+    if (house.id === "grandparents") {
+      building.append(touchTarget("fh-threshold", "step through Ba's open doorway", () => {
+        sfx.play("door");
+        openRoom();
+      }));
+    }
+    stage.append(building);
+  }
+  stage.append(painted(HOUSE_ART + "picnic.webp", "fh-picnic"), painted(HOUSE_ART + "bush.webp", "fh-bush"));
+  const hero = seasonHero(valleyProfile(settings.get().valleyProfile), settings.get());
+  stage.append(painted(hero.costume ? ART + "halloween/rayna-trex-source-head-v3-runtime.webp" : `${ART}${hero.art}.webp`, "fh-rayna"));
+  const seasonal = halloweenActive(settings.get());
+  if (seasonal) stage.append(painted(ART + "halloween/pumpkin-paper-v1-runtime.webp", "fh-pumpkin"));
+  addCousins(stage, seasonal);
+  host.prepend(stage);
+  keepStreetAlive(stage);
+}
+
+export async function mount(el, params = {}) {
+  loadStyles();
+  met.clear();
+  windowTurn = 0;
+  lastAtDoor.clear();
+  host = el;
+  host.classList.add("family-home");
+  host.dataset.grandmaMode = params.sessionEnd ? "session-end" : "visit";
+  homeControl = homeButton();
+  mute = muteButton();
+  host.append(homeControl, mute);
+  if (params.sessionEnd) return mountRoom(host, params);
+  showStreet();
+}
+
 export function unmount() {
-  visit += 1;
+  closeStreet();
+  homeControl?.destroy?.();
+  homeControl = null;
   busy = false;
   clearTimeout(timer);
   timer = 0;
-  grandma?.destroy();
-  grandma = null;
+  closeRoom();
   mute?.destroy?.();
   mute = null;
   speech.cancel();
   if (host) {
-    host.classList.remove("family-screen", "grandma-house");
+    host.classList.remove("family-home");
     delete host.dataset.grandmaMode;
   }
   host = null;
 }
 
-export function onBack() { if (!busy) router.go("map", {}, { dir: "right" }); }
+export function onBack() {
+  if (busy) return;
+  if (room && host.dataset.grandmaMode === "visit") backOutside();
+  else void router.go("map", {}, { dir: "right" });
+}
 export const screen = { id: "grandma", mount, unmount, onBack, busy: () => busy, breakBusy: () => busy, beforeLeave: () => !!host && !busy, beforeBreak: () => !!host && !busy };
 export default screen;

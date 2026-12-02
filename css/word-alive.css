@@ -1,0 +1,190 @@
+/* The scene uses the existing meadow painting right to its edges. */
+.meadow.learning-screen.is-word-result .meadow-stage { position: static; }
+.meadow.learning-screen.is-word-result .meadow-current-word,
+.meadow.learning-screen.is-word-result .word-row { display: none; }
+.word-alive {
+  position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none;
+  --arrival-size: min(54vh, 39vw);
+}
+.word-alive__visitor {
+  position: absolute; left: 34%; bottom: 12%; width: var(--arrival-size); height: var(--arrival-size);
+  padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none;
+  outline-offset: 5px; pointer-events: auto; touch-action: manipulation; transform-origin: center bottom;
+}
+.word-alive__visitor img {
+  position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; max-width: none;
+  object-fit: contain; user-select: none; pointer-events: none; transform-origin: center bottom;
+}
+.word-alive__cheer { visibility: hidden; }
+.word-alive[data-phase="run"] .word-alive__visitor { animation: wa-enter .62s ease-out both; }
+.word-alive[data-phase="run"] .word-alive__standing { animation: wa-stride .16s ease-in-out 4 alternate; }
+.word-alive[data-phase="land"] .word-alive__visitor { animation: wa-land .18s ease both; }
+.word-alive[data-phase="cheer"] .word-alive__standing { visibility: hidden; }
+.word-alive[data-phase="cheer"] .word-alive__cheer { visibility: visible; animation: wa-hop .46s ease-out; }
+.word-alive .word-alive__ink {
+  position: absolute; left: 25%; top: 16%; width: 46%; max-width: none; height: 16%; min-height: 0;
+  display: flex; justify-content: center; align-items: center; padding: 0; gap: 0;
+  background: none; border: none; box-shadow: none; animation: wa-ink .85s ease-out both;
+}
+.word-alive .word-alive__ink canvas { flex: 1 1 0; width: 0; max-width: 14vh; min-width: 0; height: 100%; }
+.meadow.learning-screen.is-word-result .meadow-actions { z-index: 2; }
+@keyframes wa-enter { from { transform: translateX(-78vw); } to { transform: translateX(0); } }
+@keyframes wa-stride { from { transform: rotate(-4deg); } to { transform: translateY(-3%) rotate(4deg); } }
+@keyframes wa-land { 60% { transform: scale(1.055,.92); } }
+@keyframes wa-hop { 45% { transform: translateY(-10%) rotate(2deg); } }
+@keyframes wa-ink { from { opacity: .25; transform: translateY(10vh); } }
+@media (prefers-reduced-motion: reduce) { .word-alive, .word-alive * { animation: none !important; } }
+.reduced-motion .word-alive, .reduced-motion .word-alive * { animation: none !important; }
+
+.word-alive__heart, .word-alive__flower { position: absolute; display: none; pointer-events: none; object-fit: contain; }
+.word-alive__flower { width: 19vh; height: 28vh; bottom: 8%; left: 3%; }
+.word-alive__heart { height: 14vh; width: 14vh; left: 52%; bottom: 48%; }
+.word-alive[data-reaction="hug"] .word-alive__heart { display: block; animation: wa-heart .82s ease-out; }
+.word-alive[data-reaction="peek"] .word-alive__flower { display: block; }
+.word-alive[data-reaction="wave"] .word-alive__standing { visibility: visible; }
+.word-alive[data-reaction="wave"] .word-alive__cheer { visibility: hidden; }
+.word-alive[data-reaction="hop"] .word-alive__visitor { animation: wa-hop .48s ease-out; }
+.word-alive[data-reaction="wave"] .word-alive__visitor { animation: wa-wave .7s ease-in-out; }
+.word-alive[data-reaction="hug"] .word-alive__visitor { animation: wa-hug .78s ease-in-out; }
+.word-alive[data-reaction="spin"] .word-alive__visitor { animation: wa-spin .65s ease-in-out; }
+.word-alive[data-reaction="peek"] .word-alive__visitor { animation: wa-peek .86s ease-in-out; }
+@keyframes wa-wave { 25%, 65% { transform: rotate(-7deg); } 45% { transform: rotate(3deg); } }
+@keyframes wa-hug { 50% { transform: scale(1.12) rotate(-7deg); } }
+@keyframes wa-spin { to { transform: rotateY(360deg); } }
+@keyframes wa-peek { 43%, 62% { transform: translateX(calc(-34vw + 3vh)) scale(.82) rotate(-8deg); } }
+@keyframes wa-heart { from { transform: translateY(2vh) scale(.6); } to { transform: translateY(-3vh); } }
+
+.word-alive--thing { --arrival-size: min(53vh, 42vw); }
+.word-alive[data-word="BEE"] .word-alive__visitor { bottom: 22%; }
+.word-alive[data-word="SUN"] .word-alive__visitor { bottom: 35%; left: 23%; }
+.word-alive[data-word="SUN"] { background: rgb(255 204 104 / 13%); }
+.word-alive[data-word="SUN"] .word-alive__ink { left: 39%; top: 20%; width: 30%; }
+.word-alive[data-word="HAT"] .word-alive__visitor {
+  width: 32vh; height: 23vh; left: calc(5% + 2vh); bottom: 29%; transform-origin: center bottom;
+}
+.word-alive[data-word="HAT"] .word-alive__ink { top: 30%; }
+
+.meadow.learning-screen .word-row-wrap .meadow-unicorn {
+  position: absolute; left: 2%; bottom: max(111px, 16%); z-index: 2;
+  width: 31vh; height: 31vh; margin: 0; padding: 0; pointer-events: none;
+}
+.meadow.learning-screen .word-row-wrap .meadow-unicorn .char {
+  --char-size: 31vh; width: 100%; height: 100%;
+}
+.meadow.learning-screen.is-word-result .word-row-wrap .meadow-unicorn {
+  width: 36vh; height: 36vh; left: 4%; bottom: 5%; z-index: 1;
+}
+.meadow.learning-screen.is-word-result .word-row-wrap .meadow-unicorn .char { --char-size: 36vh; }
+.meadow-unicorn .char-progress__badge { display: none; }
+/* A growing circle begins on the painted forelock, revealing the first colour
+   there even when only one of the original nineteen stripes has been earned. */
+.meadow-unicorn .char[data-art-mode="unicorn-progress"] .char-img--alternate.is-shown {
+  clip-path: circle(calc(var(--char-fill, 0%) * 1.22) at 44% 15%);
+  transition: clip-path .9s ease-in-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .meadow-unicorn .char[data-art-mode="unicorn-progress"] .char-img--alternate.is-shown { transition: none; }
+}
+.reduced-motion .meadow-unicorn .char[data-art-mode="unicorn-progress"] .char-img--alternate.is-shown { transition: none; }
+.word-alive[data-word="CANDY"] { --arrival-size: min(72vh, 53vw); }
+.word-alive[data-word="HAT"] .word-alive__visitor {
+  left: 2%; bottom: 20%; width: 71vh; height: 48vh;
+}
+.meadow.learning-screen.is-word-result:has(.word-alive[data-word="HAT"]) .meadow-unicorn {
+  left: calc(2% + 17.5vh);
+}
+
+.meadow.learning-screen .control-caption, .meadow.learning-screen .learning-choice__arrow { display: none; }
+.meadow.learning-screen {
+  --next-picture: 120px;
+  --entry-picture: 104px;
+  --subject-picture: 122px;
+  --writing-column: clamp(250px, 32vw, 400px);
+}
+.meadow.learning-screen .meadow-subject-cue {
+  width: var(--subject-picture); height: var(--subject-picture); min-width: var(--subject-picture);
+  min-height: var(--subject-picture); flex: none; padding: 0; border: none;
+}
+.meadow.learning-screen .meadow-subject-picture { width: 100%; height: 100%; object-fit: contain; }
+.meadow.learning-screen .meadow-entry-choice,
+.meadow.learning-screen .meadow-entry-choice.has-saved-label {
+  width: var(--entry-picture); height: var(--entry-picture); min-width: var(--entry-picture);
+  min-height: var(--entry-picture); flex: 0 0 var(--entry-picture); padding: 0; border: none;
+}
+.meadow.learning-screen .meadow-entry-choice__saved-ink { display: none; }
+.meadow.learning-screen.is-word-result .meadow-actions {
+  position: absolute; inset: 20% 2% auto auto; width: auto; height: auto; padding: 0;
+  display: flex; align-items: center; justify-content: center; gap: 10px; overflow: visible;
+}
+.meadow.learning-screen .meadow-word-choice:not(.meadow-rewrite-choice) {
+  width: var(--next-picture); height: var(--next-picture); min-height: var(--next-picture);
+  min-width: var(--next-picture); flex: none; padding: 0; border: none; overflow: hidden;
+  background-color: #fff9ec; box-shadow: 0 3px 0 rgb(75 56 42 / 20%);
+}
+.meadow.learning-screen .meadow-word-choice__picture,
+.meadow.learning-screen .meadow-word-choice__art { width: 100%; height: 100%; max-height: none; }
+.meadow.learning-screen .meadow-rewrite-choice {
+  position: fixed; left: 18%; top: 8px; width: 64px; height: 64px; min-width: 64px; min-height: 64px;
+  padding: 10px; flex: none; display: grid; place-items: center;
+}
+.meadow.learning-screen .meadow-rewrite-choice__mark {
+  position: static; width: 100%; height: 100%; border: none; background: none; box-shadow: none;
+}
+.meadow.learning-screen .meadow-rewrite-choice .meadow-word-choice__picture { display: none; }
+.meadow.learning-screen .meadow-save-status:has(>span[hidden]):has(>button[hidden]) { display: none; }
+.meadow.learning-screen .meadow-save-status:has(>span:not([hidden])) {
+  position: absolute; bottom: 4px; left: 30%; right: 12%; z-index: 5;
+}
+.meadow.learning-screen .meadow-save-retry { min-width: 64px; min-height: 64px; }
+.meadow-entry-page {
+  flex: 0 0 64px; width: 64px; height: 64px; min-width: 64px; min-height: 64px;
+  display: grid; place-items: center; padding: 12px; border-radius: 50%;
+  border: 3px solid var(--ink); background: var(--paper); color: var(--ink);
+}
+.meadow-entry-page svg { width: 100%; height: 100%; }
+@media (orientation: landscape) {
+  .meadow.learning-screen {
+    grid-template-columns: var(--writing-column) minmax(0,1fr); grid-template-rows: minmax(0,1fr);
+    padding: 78px 10px 8px; gap: 8px;
+  }
+  .meadow.learning-screen .word-row-wrap { display: contents; }
+  .meadow.learning-screen .meadow-current-word { display: contents; }
+  .meadow.learning-screen .meadow-subject-cue { position: absolute; left: max(83px, calc(17% - 54px)); top: clamp(8px, 5vh, 50px); }
+  .meadow.learning-screen .word-row {
+    position: absolute; left: max(120px, 15%); top: calc(clamp(8px, 5vh, 50px) + var(--subject-picture) + 10px);
+    --wbox: clamp(18px, 2.25vw, 30px); gap: 2px;
+  }
+  .meadow.learning-screen .meadow-entry-choices {
+    position: absolute; left: 8px; bottom: 5px; height: calc(var(--entry-picture) + 12px);
+    width: max-content; max-width: none; flex-flow: row nowrap; align-items: center;
+    justify-content: flex-start; gap: 10px; overflow: visible;
+  }
+  .meadow.learning-screen .meadow-stage { grid-template-columns: minmax(0,1fr) 66px; }
+  .meadow.learning-screen .meadow-tool-host { min-width: 64px; }
+  .meadow.learning-screen .rv-tracer__tools { --rv-tool-size: 64px !important; --rv-tool-gap: 8px !important; }
+  .meadow.learning-screen .rv-btn { width: 64px; height: 64px; }
+  .meadow.learning-screen.is-word-result .meadow-current-word,
+  .meadow.learning-screen.is-word-result .word-row,
+  .meadow.learning-screen.is-word-result .meadow-entry-choices { display: none; }
+  .meadow.learning-screen.is-word-result .meadow-actions { flex-direction: column; top: max(80px, 17%); }
+  .meadow.learning-screen .meadow-subject-cue, .meadow.learning-screen .word-row,
+  .meadow.learning-screen .meadow-entry-choices, .meadow.learning-screen.is-word-result .meadow-actions {
+    position: fixed; grid-area: auto; z-index: 2;
+  }
+  .word-alive:not([data-word="HAT"]):not([data-word="SUN"]) .word-alive__ink {
+    left: 4%; top: max(80px, 20%); width: 32%;
+  }
+}
+@media (min-height: 600px) {
+  .meadow.learning-screen { --next-picture: 164px; --entry-picture: 116px; --subject-picture: 150px; }
+  .meadow.learning-screen.is-word-result .meadow-actions { top: 25%; }
+}
+@media (orientation: portrait) {
+  .meadow.learning-screen { grid-template-rows: minmax(235px, 30%) minmax(0,1fr) auto; }
+  .meadow.learning-screen .word-row-wrap { grid-template-rows: var(--subject-picture) minmax(0,1fr); }
+  .meadow.learning-screen .word-row-wrap .meadow-unicorn { width: 26vw; height: 26vw; left: 3%; bottom: auto; top: 14%; }
+  .meadow.learning-screen.is-word-result .meadow-actions { inset: auto 4% 2% 4%; flex-direction: row; }
+  .meadow.learning-screen.is-word-result .meadow-unicorn { top: auto; bottom: 28%; }
+  .word-alive__visitor { left: 28%; bottom: 31%; --arrival-size: 60vw; }
+  .word-alive .word-alive__ink { left: 10%; width: 80%; top: 24%; }
+}

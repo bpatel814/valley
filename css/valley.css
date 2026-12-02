@@ -340,3 +340,9 @@ html.reduced-motion .region.is-suggested::after { animation: none; opacity: .65;
   .valley-map .valley-rayna, .valley-map .valley-veer { height:23%; }
 }
 
+
+
+/* Buttons retain their spoken labels and native keyboard interaction. */
+.screen .mute .control-caption, .screen .home .control-caption,
+.screen .home-btn .control-caption, .screen .btn-home .control-caption,
+.screen .welcome-play-caption { display:none; }

@@ -23,26 +23,26 @@ export const VALLEY_PLACES = Object.freeze([
 export const VALLEY_THINGS = Object.freeze({
   garden: { friend: 'caterpillar', label: 'Garden: trace with the caterpillar' },
   meadow: { friend: 'unicorn', label: 'Write a name with the unicorn' },
-  stories: { art: 'assets/art/final/stories/basket.webp', label: 'Stories' },
+  stories: { art: 'assets/art/final/home/books.webp', label: 'Stories' },
   studio: { art: 'assets/art/final/places/art.webp', label: 'Paint and stamp', easel: true },
   bridge: { art: 'assets/art/final/characters/bridge_idle.webp', label: 'Draw along' },
   discovery: { art: 'assets/art/final/characters/discovery_idle.webp', label: 'Puzzles' },
   'town-tracks': { art: 'assets/art/final/town-map.svg', label: 'Town' },
   treehouse: { art: 'assets/art/final/places/together.webp', label: 'Scrapbook' },
-  grandma: { art: 'assets/art/final/characters/family_grandma_idle.webp', label: 'Visit Ba' },
+  grandma: { art: 'assets/art/final/home/family-house.webp', label: 'Visit Ba' },
   'play-stage': { art: 'assets/art/final/play-stage/play_stage_booth_front.webp', label: 'Play stage',
     layers: ['assets/art/final/play-stage/play_stage_curtain_left.webp', 'assets/art/final/play-stage/play_stage_curtain_right.webp'] },
   'water-garden': { art: 'assets/art/final/props/counting-flower.webp', label: 'Water garden' },
-  'animal-friends': { art: 'assets/art/final/stories/black-cat.webp', label: 'Cat friend' },
+  'animal-friends': { art: 'assets/art/final/home/basket.webp', layers: ['assets/art/final/stories/black-cat.webp'], label: 'Cat friend' },
   'boo-hollow': { art: 'assets/art/final/halloween/boo-path-v1-runtime.webp', label: 'Ghost friends' },
-  'rolling-run': { art: 'assets/art/final/rolling-run/ramp-v1.png', label: 'Rolling hill' },
-  'river-run': { art: 'assets/art/final/river-run/dock-v1.png', label: 'River' },
+  'rolling-run': { art: 'assets/art/final/rolling-run/ramp-v1.webp', label: 'Rolling hill' },
+  'river-run': { art: 'assets/art/final/river-run/dock-v1.webp', label: 'River' },
   'picture-post': { art: 'assets/art/final/picture-post/envelope.png', label: 'Picture mail' },
   'toy-workshop': { art: 'assets/art/final/toy-workshop/wheels-v1.png', label: 'Toy workshop' },
   'build-lab': { art: 'assets/art/final/characters/discovery_idle.webp', label: 'Build a bridge' },
   'music-band': { art: 'assets/art/final/music-band/drum-v1.png', label: 'Music' },
   // A door out of the Valley to the Birthday Piano (work order item 9, Nov 16 2026).
-  piano: { art: 'assets/art/final/doors/birthday-piano-door.webp', label: 'Play the Birthday Piano', href: 'https://bpatel814.github.io/piano/' },
+  piano: { art: 'assets/art/final/home/music-house.webp', label: 'Play the Birthday Piano', href: 'https://bpatel814.github.io/piano/' },
   picnic: { art: 'assets/art/final/garden-cafe/table-v1.png', label: 'Café and picnic' },
 });
 
@@ -60,4 +60,101 @@ export function valleyLayout(isOpen) {
     if (!open.length) return [];
     return [{ id: place.id, label: place.label, sound: place.sound, main: open[0], extras: open.slice(1) }];
   });
+}
+
+// Preferred positions are the centres of the painted things (and their feet).
+// On small screens a newly enabled place can extend the same meadow to the right.
+export const BIG_ROUTES = Object.freeze(['grandma', 'piano', 'garden', 'studio', 'meadow', 'animal-friends']);
+export const HOME_ANCHORS = Object.freeze({
+  grandma: [.105,.59,.14,.58], piano: [.89,.59,.83,.49],
+  garden: [.085,.97,.115,.91], meadow: [.247,.95,.42,.73],
+  studio: [.916,.98,.875,.89], 'animal-friends': [.752,.96,.62,.94],
+  treehouse: [.253,.52,.31,.43], stories: [.35,.54,.31,.55],
+  discovery: [.448,.54,.52,.54], 'play-stage': [.55,.52,.69,.63],
+  bridge: [.65,.55,.49,.87], hero: [.74,.595,.53,.718],
+  sun: [.155,.215,.23,.16], 'cloud-west': [.253,.215,.41,.24],
+  'cloud-east': [.799,.205,.77,.18], perch: [.71,.22,.67,.27],
+  rainbow: [.50,.28,.53,.29], gallery: [.475,.29,.43,.49],
+  flowers: [.5,.988,.32,.975], visitor: [.605,.815,.67,.795],
+  friends: [.41,.80,.35,.78],
+});
+
+function closestSpot(wanted, occupied, width, height) {
+  const {w, h, left, top, floor = 0} = wanted;
+  const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
+  const limitX = width - w - 3, limitY = Math.min(height - h - 3, (wanted.ceiling || height) - h);
+  if (limitX < 3 || limitY < 3) return null;
+  const minY = Math.min(limitY, Math.max(3, floor - h));
+  const xs = new Set([3, limitX, clamp(left, 3, limitX)]);
+  const ys = new Set([minY, limitY, clamp(top, minY, limitY)]);
+  for (const other of occupied) {
+    xs.add(clamp(other.x - w - 8, 3, limitX)); xs.add(clamp(other.x + other.w + 8, 3, limitX));
+    ys.add(clamp(other.y - h - 8, minY, limitY)); ys.add(clamp(other.y + other.h + 8, minY, limitY));
+  }
+  let best = null, cost = Infinity;
+  for (const x of xs) for (const y of ys) {
+    const distance = ((x - left) / width) ** 2 + ((y - top) / height) ** 2;
+    if (distance >= cost || occupied.some(o => x < o.x + o.w + 8 && x + w + 8 > o.x && y < o.y + o.h + 8 && y + h + 8 > o.y)) continue;
+    best = {x, y, w, h}; cost = distance;
+  }
+  return best;
+}
+
+export function placeInMeadow(items, width, height, controls = []) {
+  const occupied = [...controls], positions = new Map();
+  const tablet = height >= 600 && width >= 850;
+  let extent = width;
+  for (const item of items) {
+    const anchor = HOME_ANCHORS[item.id] || HOME_ANCHORS[item.kind] || [.5,.65,.5,.62];
+    const x = anchor[tablet ? 2 : 0], y = anchor[tablet ? 3 : 1];
+    const desired = { ...item, left: width * x - item.w / 2, top: height * y - item.h };
+    if (item.habitat === 'pond') {
+      desired.left = width * .95 - item.w / 2;
+      desired.top = height * .64 - item.h / 2;
+    }
+    if (item.habitat === 'sky') {
+      desired.left = width * .68 - item.w / 2;
+      desired.top = height * .31 - item.h;
+      desired.ceiling = height * .44;
+    }
+    if (item.habitat === 'grass') desired.floor = height * .58;
+    if (item.id === 'hero') desired.floor = Math.round(height * .55);
+    if (VALLEY_THINGS[item.id]) desired.floor = Math.round(height * .51);
+    if (item.kind === 'friends') desired.floor = Math.round(height * .59);
+    if (item.id.startsWith('cloud-') || item.id === 'sun' || item.id === 'rainbow') desired.ceiling = Math.max(item.h + 3, height * .42);
+    let spot = closestSpot(desired, occupied, width, height);
+    if (!spot) {
+      // Extend in touch-sized steps only when all collision-free spots are occupied.
+      desired.left = extent - item.w / 2;
+      do {
+        extent += 24;
+        spot = closestSpot(desired, occupied, extent, height);
+      } while (!spot && height >= item.h + 6);
+    }
+    if (!spot) spot = {x: extent, y: 3, w: item.w, h: item.h};
+    extent = Math.max(extent, spot.x + spot.w + 3);
+    positions.set(item.id, spot);
+    if (item.id === 'flowers') {
+      // A small friend can sit in the unplanted part of the bed.
+      const columns = Math.round((spot.w+8)/72);
+      for (let i=0;i<item.count;i++) occupied.push({x:spot.x+(i%columns)*72,y:spot.y+Math.floor(i/columns)*72,w:64,h:64});
+    } else occupied.push(spot);
+  }
+  return { positions, extent };
+}
+
+
+
+// The unqualified original Valley has its own shared save. Preserve that
+// distinction even if its grown-up chose a child display portrait.
+export function pianoAddress(world) {
+  const base = VALLEY_THINGS.piano.href;
+  return world === 'rayna' || world === 'veer' ? base + '?world=' + world : base;
+}
+
+
+// Pick the nearest free resting place to this door in the currently visible
+// meadow. The full butterfly stays on screen and clear of every live target.
+export function hintPerch(target, size, occupied, width, height) {
+  return closestSpot({w:size,h:size,left:target.x+(target.w-size)/2,top:target.y+(target.h-size)/2}, occupied, width, height);
 }

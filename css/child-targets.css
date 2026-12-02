@@ -25,3 +25,94 @@
 /* Water garden's routine status line is not shown; save feedback for a grown-up still is. */
 #app .water-garden:not([data-keep-feedback="true"]) .wg-status { position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; clip-path: inset(50%) !important; white-space: nowrap !important; }
 #app .wg-header h1 { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* These places already pair each caption with a picture. Keep status messages
+   in the accessibility tree and give the artwork the space the captions used. */
+#app :is([data-screen="stories"], [data-screen="discovery"], [data-screen="treehouse"],
+         [data-screen="bridge"], [data-screen="play-stage"]) :is(
+  .control-caption, .story-browse > span, .story-cover__continue > span, .story-save-problem p,
+  .discovery-group > span:last-child, .discovery-activities > span, .discovery-card-caption,
+  .discovery-picker-notice, .discovery-resume > span:not(.discovery-resume-picture),
+  .family-tab-caption, .family-tab--pages > span, .family-sticker > b,
+  .scrapbook-placement-guide > span:not([class]),
+  .scrapbook-notice, .family-gallery-warning, .family-gallery-retry > span, .mural-capacity-label,
+  .mural-save-recovery p, .mural-load-recovery p, .load-recovery-icon + span,
+  .bridge-mode-label, .bridge-work-label, .bridge-save-status, .bridge-load-recovery p,
+  .play-stage-button > span:not([class]), .play-stage-cast-chip > span:not([class]),
+  .play-stage-turn-token > span:not([class]), .play-stage-story-card-label,
+  .play-stage-story-card-caption, .play-stage-picker-question, .play-stage-picker-stored,
+  .play-stage-tools-heading > span, .play-stage-kept-caption, .play-stage-checkpoint-status,
+  .play-stage-performance-status, .play-stage-performance-invitation > span:not([class]),
+  .play-stage-load-recovery p, .play-stage-error p
+) {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  clip-path: inset(50%) !important;
+  white-space: nowrap;
+  border: 0 !important;
+}
+
+#app :is([data-screen="stories"], [data-screen="discovery"], [data-screen="treehouse"],
+         [data-screen="bridge"], [data-screen="play-stage"]) button {
+  min-width: 64px !important;
+  min-height: 64px !important;
+}
+#app .bridge.is-drawing > .bridge-back { left: 84px; }
+#app .bridge.is-drawing .bridge-work { top: 80px; grid-template-rows: minmax(0,1fr) 64px; }
+#app .bridge-mode-choice { grid-template-rows: minmax(0,1fr); }
+#app .bridge-save-retry svg { width: 36px; height: 36px; }
+#app .play-stage-peek-target {
+  position: absolute;
+  width: 64px;
+  height: 64px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  pointer-events: auto;
+  touch-action: none;
+}
+#app .play-stage-picker-marker {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 30px;
+  height: 30px;
+  padding: 2px;
+  border-radius: 50%;
+  background: #fff9e6;
+  pointer-events: none;
+}
+#app .play-stage-picker-marker svg { width: 100%; height: 100%; }
+@media (orientation: portrait) {
+  #app .bridge.is-drawing .bridge-work { grid-template-rows: 78px minmax(0,1fr) 64px; }
+}
+
+@media (orientation: landscape) and (max-height: 440px) {
+  /* Four pages fit beside the paper even on the shortest tablet. */
+  #app .treehouse .family-book, #app .treehouse .family-book.is-decorating {
+    inset: 12px 90px;
+  }
+  #app .treehouse .family-tabs { padding: 4px; gap: 8px; justify-content: center; }
+  #app .play-stage-overlay:not(.play-stage-tools):not(.play-stage-kept):not(.play-stage-error) {
+    grid-template-columns: 68px minmax(0,1fr);
+    grid-template-rows: minmax(0,1fr) 64px;
+  }
+  #app .play-stage-tools {
+    display: grid;
+    grid-template-columns: 64px minmax(0,1fr);
+    grid-auto-rows: max-content;
+    align-content: safe center;
+    gap: 8px 16px;
+  }
+  #app .play-stage-tools-heading { grid-column: 1; grid-row: 1 / span 5; align-self: start; }
+  #app .play-stage-tools > :not(.play-stage-tools-heading) { grid-column: 2; }
+  #app .play-stage-tools > .play-stage-story-card { min-height: 68px; padding: 4px; }
+  #app .play-stage-tools .play-stage-story-picture { height: 60px; }
+  #app .play-stage-tools .play-stage-tool-invite { justify-self: center; height: 64px; }
+}

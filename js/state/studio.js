@@ -39,7 +39,7 @@ function copyStroke(stroke, index) {
   return {
     id: token(stroke.id, `stroke_${index}`) || `stroke_${index}`,
     color,
-    brush: ["marker", "crayon", "solid"].includes(stroke.brush) ? stroke.brush : "marker",
+    brush: ["marker", "crayon", "solid", "plain", "rainbow", "sparkle"].includes(stroke.brush) ? stroke.brush : "marker",
     width: clamp(finite(stroke.width, 0.022), 0.005, 0.09),
     points,
   };

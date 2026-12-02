@@ -102,19 +102,19 @@ function repeatedDots(count, fill = "#ffb6cf") {
 export function discoveryPicture(token, extra = {}) {
   token = String(token || "circle");
   if (token === "baskets") {
-    return '<span class="discovery-menu-art discovery-menu-art--basket" aria-hidden="true"><img src="assets/art/final/props/sorting-basket.png" alt=""></span>';
+    return '<span class="discovery-menu-art discovery-menu-art--basket" aria-hidden="true"><img src="assets/art/final/props/sorting-basket.webp" alt=""></span>';
   }
   if (token === "beds") {
     return '<span class="discovery-menu-art discovery-menu-art--bed" aria-hidden="true"><img src="assets/art/final/props/bug_bed.webp" alt=""></span>';
   }
   if (token === "patches") {
-    return '<span class="discovery-menu-art discovery-menu-art--patterns" aria-hidden="true"><img src="assets/art/final/props/coat-spots.png" alt=""><img src="assets/art/final/props/scarf-stripes.png" alt=""></span>';
+    return '<span class="discovery-menu-art discovery-menu-art--patterns" aria-hidden="true"><img src="assets/art/final/props/coat-spots.webp" alt=""><img src="assets/art/final/props/scarf-stripes.webp" alt=""></span>';
   }
   if (token === "flowers") {
     return '<span class="discovery-menu-art discovery-menu-art--flower" aria-hidden="true"><img src="assets/art/final/props/counting-flower.webp" alt=""><img src="assets/art/final/props/counting-pot.webp" alt=""></span>';
   }
   if (token === "more") {
-    return '<span class="discovery-menu-art discovery-menu-art--more" aria-hidden="true"><img src="assets/art/final/props/counting-apple.png" alt=""><img src="assets/art/final/props/counting-apple.png" alt=""><img src="assets/art/final/props/counting-apple.png" alt=""></span>';
+    return '<span class="discovery-menu-art discovery-menu-art--more" aria-hidden="true"><img src="assets/art/final/props/counting-apple.webp" alt=""><img src="assets/art/final/props/counting-apple.webp" alt=""><img src="assets/art/final/props/counting-apple.webp" alt=""></span>';
   }
   if (token === "activities") {
     return '<svg viewBox="0 0 100 100" aria-hidden="true" data-picture="activities"><rect x="12" y="12" width="33" height="33" rx="9" fill="#a7dfb0" stroke="#3c8251" stroke-width="5"/><rect x="55" y="12" width="33" height="33" rx="9" fill="#ffb6cf" stroke="#a84972" stroke-width="5"/><rect x="12" y="55" width="33" height="33" rx="9" fill="#ffe38a" stroke="#a97822" stroke-width="5"/><rect x="55" y="55" width="33" height="33" rx="9" fill="#a9def9" stroke="#337a9e" stroke-width="5"/></svg>';
@@ -242,9 +242,9 @@ export function discoveryScenePicture(scene) {
   if (token === "leaf-table") return `<div class="discovery-table-scene discovery-table-scene--leaf"><span></span>${discoveryPicture("leaf-gold")}${discoveryPicture("leaf-green")}</div>`;
   if (token === "sewing-table") return '<div class="discovery-table-scene discovery-table-scene--sewing"><span class="thread-spool"></span><span class="thread-line"></span></div>';
   if (/shadow/.test(token)) return `<div class="discovery-shadow">${discoveryPicture(token.replace("shadow-", ""))}</div>`;
-  if (token === "coat-spots") return '<div class="discovery-illustrated-pattern pattern-object-spots"><img src="assets/art/final/props/coat-spots.png" alt="coat with purple spots"></div>';
-  if (token === "scarf-stripes") return '<div class="discovery-illustrated-pattern pattern-object-stripes"><img src="assets/art/final/props/scarf-stripes.png" alt="scarf with blue stripes"></div>';
-  if (token === "blanket-waves") return '<div class="discovery-illustrated-pattern pattern-object-waves"><img src="assets/art/final/props/blanket-waves.png" alt="blanket with purple waves"></div>';
+  if (token === "coat-spots") return '<div class="discovery-illustrated-pattern pattern-object-spots"><img src="assets/art/final/props/coat-spots.webp" alt="coat with purple spots"></div>';
+  if (token === "scarf-stripes") return '<div class="discovery-illustrated-pattern pattern-object-stripes"><img src="assets/art/final/props/scarf-stripes.webp" alt="scarf with blue stripes"></div>';
+  if (token === "blanket-waves") return '<div class="discovery-illustrated-pattern pattern-object-waves"><img src="assets/art/final/props/blanket-waves.webp" alt="blanket with purple waves"></div>';
   if (/two-apples/.test(token)) return discoveryPicture("set-2");
   if (/three-leaves/.test(token)) return discoveryPicture("set-3");
   if (/one-star/.test(token)) return discoveryPicture("set-1");
@@ -515,9 +515,9 @@ export const discovery = {
       ["boo-hollow", "Boo Hollow: draw a ghost friend and visit family", "assets/art/final/halloween/boo-path-v1-runtime.webp", "Make a ghost"],
       ["build-lab", "Build Lab: construct and test a bridge", "assets/art/final/characters/discovery_idle.webp", "Build a bridge"],
       ["water-garden", "Water Garden: plant and draw water paths", "assets/art/final/props/counting-flower.webp", "Water flowers"],
-      ["rolling-run", "Rolling Run: try your picture toy on a hill", "assets/art/final/rolling-run/ramp-v1.png", "Roll a toy"],
-      ["river-run", "River Run: try your picture toy on the water", "assets/art/final/river-run/dock-v1.png", "Sail a toy"],
-      ["animal-friends", "Animal Friends: find, arrange and visit your black cat", "assets/art/final/stories/black-cat.png", "Visit the cat"],
+      ["rolling-run", "Rolling Run: try your picture toy on a hill", "assets/art/final/rolling-run/ramp-v1.webp", "Roll a toy"],
+      ["river-run", "River Run: try your picture toy on the water", "assets/art/final/river-run/dock-v1.webp", "Sail a toy"],
+      ["animal-friends", "Animal Friends: find, arrange and visit your black cat", "assets/art/final/stories/black-cat.webp", "Visit the cat"],
     ]) {
       const routeGroup = ['boo-hollow', 'build-lab', 'water-garden'].includes(route) ? 'make' : 'move';
       if (group !== routeGroup || !router.registered().includes(route)) continue;

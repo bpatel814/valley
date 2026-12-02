@@ -1,4 +1,4 @@
-import { mountWordFriend, mountFamilyWordPicture } from '../word-friend.js';
+import { mountArrival, loadWordAliveStyles } from '../word-alive.js';
 import { seasonalWordArtKey } from '../../data/season.js';
 // meadow.js - short, meaningful words written one friendly letter at a time.
 // Finished letters keep the child's own ink. Nothing advances after a weak trace or
@@ -30,6 +30,15 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 function reduced() {
   return document.documentElement.classList.contains("reduced-motion") ||
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function picturePress(button, action) {
+  tapify(button);
+  const choose = () => { sfx.play('tap'); action(); };
+  button.addEventListener('pointerdown', event => {
+    if (event.button === 0 && event.isPrimary !== false) choose();
+  });
+  button.addEventListener('click', event => { if (!event.detail) choose(); });
 }
 
 function attemptId(prefix) {
@@ -175,6 +184,7 @@ export const meadow = {
   _timers: [],
 
   async mount(host, params = {}) {
+    loadWordAliveStyles();
     this._offs = [];
     this._timers = [];
     this._alive = true;
@@ -196,7 +206,7 @@ export const meadow = {
 
     const config = settings.get() || {};
     this.mode = ["grow", "challenge"].includes(config.learningLevel) ? config.learningLevel : "explore";
-    this.wordList = wordsForLevel(this.mode);
+    this.wordList = wordsForLevel(this.mode, Math.random, settings.get().valleyProfile, progress.get()?.words?.RAYNA?.plays || 0);
     await this._openSavedMeadow(host, params, config, visit);
   },
 
@@ -207,7 +217,8 @@ export const meadow = {
     let drafts, savedLabels;
     try {
       [, savedLabels, drafts] = await Promise.all([
-        art.ensure(this.wordList.flatMap((entry) => [entry.art, seasonalWordArtKey(entry.art, config)]).filter(Boolean)),
+        art.ensure([...this.wordList.flatMap((entry) => [entry.art, seasonalWordArtKey(entry.art, config)]),
+          'characters/unicorn_cheer', 'characters/unicorn_cheer_grey'].filter(Boolean)),
         loadMeadowLabelsChecked(), loadMeadowDrafts(),
       ]);
     } catch {
@@ -267,6 +278,7 @@ export const meadow = {
     tapify(this.saveRetry, () => { if (!this._blocked() && this.saveRetry.isConnected) return this._saveResume(this._completed()); });
     tapify(this.subjectCue, () => { if (this.savedLabel && !this._viewingSaved && !this._blocked()) this._openSavedLabel(this.word, { allowCurrent: true }); });
     root.addEventListener('pointerdown', event => {
+      if (event.target.closest?.('.word-alive__visitor') && !this._moving && !this._checkpointing) return;
       if (this._moving || this._checkpointing || this._celebrating) { event.preventDefault(); event.stopImmediatePropagation(); }
     }, true);
     this._layout = () => this._layoutPaper();
@@ -309,7 +321,6 @@ export const meadow = {
       this.tiers = Array(this.letters.length).fill(1); this.inkSnapshots = this.savedLabel.snapshots;
     }
     if ((start.completed || this._viewingSaved) && this.tiers.every((tier) => tier >= 1)) {
-      speech.word(this.word);
       this._turnDone = true;
       this.box.hidden = true;
       const restoredInk = this.inkSnapshots.every(Boolean)
@@ -346,6 +357,7 @@ export const meadow = {
 
   _resetStage() {
     this._wordFriend?.destroy(); this._wordFriend = null;
+    this.uni?.set?.('idle');
     this.stage.innerHTML = '<div class="meadow-paper-stage"><div class="trace-box"></div></div><div class="meadow-tool-host"></div><div class="meadow-actions"></div>';
     this.paperStage = this.stage.querySelector('.meadow-paper-stage');
     this.box = this.stage.querySelector('.trace-box');
@@ -398,6 +410,7 @@ export const meadow = {
         : this._savingCount ? 'Keeping your word…' : 'Your word is kept.';
     // Routine saves are for screen readers only; a child cannot read them (work order item 7).
     this.notice.classList.toggle('is-routine-note', !failed && this._persistent !== false && db.status().persistent);
+    this.notice.hidden = !failed && this._persistent !== false && db.status().persistent;
     this.saveRetry.hidden = !failed; this.saveRetry.disabled = !!(this._savingCount || this._held() || this._moving || this._checkpointing);
   },
 
@@ -445,39 +458,42 @@ export const meadow = {
     return [...new Set([...suggested, ...(this._draftWords || []), ...saved])]
       .filter((word) => word !== this.word)
       .map(retainedWordInfo)
-      .filter((entry) => entry && entry.art && !entry.archivedOnly);
+      .filter((entry) => entry?.art && (!entry.archivedOnly || this.savedLabels?.[entry.word]));
   },
 
-  _renderEntryChoices() {
+  _renderEntryChoices(page = 0) {
     if (!this.entryChoices) return;
     this.entryChoices.innerHTML = "";
     const visit = this._visit;
-    for (const candidate of this._entryCandidates()) {
-      const plan = meadowChoicePlan(candidate.word);
+    const candidates = this._entryCandidates();
+    const pages = Math.ceil(candidates.length / 2);
+    const first = Math.min(page * 2, Math.max(0, candidates.length - 2));
+    for (const candidate of candidates.slice(first, first + 2)) {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "meadow-entry-choice tap";
       button.dataset.entryWord = candidate.word;
       button.appendChild(subjectPicture(candidate.word, "meadow-entry-choice__art"));
-      const initial = document.createElement("span");
-      initial.className = "meadow-entry-choice__initial";
-      initial.innerHTML = glyphSVG(plan.initial, P.lilacDeep);
-      button.appendChild(initial);
-      const name = document.createElement("span");
-      name.className = "meadow-choice-name";
-      name.textContent = candidate.word;
-      button.appendChild(name);
       const saved = this.savedLabels && this.savedLabels[candidate.word];
       if (saved) {
         button.setAttribute("aria-label", "see your " + candidate.word.toLowerCase() + " " + (candidate.kind === "name" ? "name" : "word"));
         button.classList.add("has-saved-label");
         button.appendChild(inkLabel(candidate.word, saved.snapshots, "meadow-entry-choice__saved-ink"));
-        tapify(button, () => { if (button.isConnected && this._visit === visit) this._advance(candidate.word, { viewSaved: true }); });
+        picturePress(button, () => { if (button.isConnected && this._visit === visit) this._advance(candidate.word, { viewSaved: true }); });
       } else {
         button.setAttribute("aria-label", "write " + candidate.word.toLowerCase());
-        tapify(button, () => { if (button.isConnected && this._visit === visit) this._advance(candidate.word); });
+        picturePress(button, () => { if (button.isConnected && this._visit === visit) this._advance(candidate.word); });
       }
       this.entryChoices.appendChild(button);
+    }
+    if (pages > 1) {
+      const more = document.createElement('button');
+      more.type = 'button';
+      more.className = 'meadow-entry-page tap';
+      more.setAttribute('aria-label', 'More word pictures');
+      more.innerHTML = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M17 32h29M34 18l14 14-14 14" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      picturePress(more, () => { if (more.isConnected && !this._blocked()) this._renderEntryChoices((page + 1) % pages); });
+      this.entryChoices.appendChild(more);
     }
   },
 
@@ -492,24 +508,17 @@ export const meadow = {
     if (!this.stage) return;
     this._wordFriend?.destroy(); this._wordFriend = null;
     this.stage.querySelector(".meadow-word-result")?.remove();
-    const result = document.createElement("article");
-    result.className = "meadow-word-result";
-    result.setAttribute("aria-label", this.word.toLowerCase() + " with the child's written label");
-    const visit = this._visit, word = this.word;
-    const resolvedPicture = subjectPicture(word, "meadow-word-result__picture");
-    const greeting = {
-      active: () => this._alive && this._visit === visit && this.word === word,
-      sound: () => sfx.play('chime'),
-    };
-    this._wordFriend = mountWordFriend(word, greeting) || (meadowChoicePlan(word)?.kind === 'name'
-      ? mountFamilyWordPicture(word, resolvedPicture, greeting) : null);
-    result.append(
-      this._wordFriend?.element || resolvedPicture,
-      inkLabel(this.word, snapshots, "meadow-ink-label--result"),
-    );
-    this.stage.appendChild(result);
+    const word = this.word, visit = this._visit;
+    const active = () => this._alive && this._visit === visit && this.word === word;
     this.paperStage.hidden = true; this.toolHost.hidden = true;
-    if (this.root) this.root.classList.add("is-word-result");
+    this.root.classList.add('is-word-result');
+    this.uni?.set?.('cheer');
+    void speech.word(RETIRED_FAMILY_WORDS[word] || word);
+    this._wordFriend = mountArrival({ word, picture: subjectPicture(word, ''),
+      ink: inkLabel(word, snapshots, 'meadow-ink-label--result'), active, reduced,
+      sound: name => sfx.play(name) });
+    this.stage.appendChild(this._wordFriend.element);
+    this._wordFriend.enter();
   },
 
   _paintRow() {
@@ -590,6 +599,14 @@ export const meadow = {
       // A finishing stroke or Undo retires its pending visual response. The same
       // paper keeps its attempt identity, then recognition checks the edited ink.
       this._letterResponse = null;
+      if (this.root.classList.contains('is-word-result')) {
+        this._wordFriend?.destroy(); this._wordFriend = null;
+        this.stage.querySelector('.meadow-word-result')?.remove();
+        this.root.classList.remove('is-word-result');
+        this.uni?.set?.('idle');
+        this.box.hidden = this.paperStage.hidden = this.toolHost.hidden = false;
+        this._layoutPaper();
+      }
       this._turnDone = false;
       this._celebrating = false;
       this.tiers[this.index] = null;
@@ -777,13 +794,13 @@ export const meadow = {
     if (!active()) return;
     this._celebrating = true;
     this._viewingSaved = false;
+    this.box.hidden = true;
+    this._showWordResult(this.inkSnapshots);
     const before = (progress.get().unicorn || {}).stripes || 0;
     const modern = WORDS.some(entry => entry.word === word);
     const recorded = modern ? await progress.recordWord(word, this.tiers.slice()) : { earned: false };
     if (!active()) return;
-    const play = modern && this.tiers.every((tier) => tier >= 1)
-      ? await progress.recordPlay("word", word, this._wordAttemptId)
-      : { credited: false, rewarded: false };
+    if (modern && this.tiers.every(tier => tier >= 1)) await progress.recordPlay("word", word, this._wordAttemptId);
     if (!active()) return;
     const after = (progress.get().unicorn || {}).stripes || 0;
     await this._saveResume(true);
@@ -801,27 +818,16 @@ export const meadow = {
 
     if (recorded.earned || after > before) {
       const stripe = Math.max(0, after - 1);
-      await this.uni.anticipate();
-      if (!active()) return;
-      await this.uni.fillStripe(stripe, 900);
-      if (!active()) return;
+      void this.uni.fillStripe(stripe, 900);
       this.uni.setStripes(after);
-      speech.say("ui_stripe_back");
-      await celebrate(3, this.uni, null);
-    } else {
-      speech.praise(2);
-      await celebrate(play.rewarded ? 3 : 2, this.uni, null);
     }
-    if (!active()) return;
     this._celebrating = false;
-    this.box.hidden = true;
-    this._showWordResult(savedLabel?.snapshots || this.inkSnapshots);
     this._offerNextWords();
   },
 
   _nextCandidates() {
     if (this._seenWords.size >= this.wordList.length) {
-      this.wordList = wordsForLevel(this.mode);
+      this.wordList = wordsForLevel(this.mode, Math.random, settings.get().valleyProfile, progress.get()?.words?.RAYNA?.plays || 0);
       this._seenWords = new Set([this.word]);
     }
     return nextWordChoices(this.wordList, this.word, this._seenWords);
@@ -842,11 +848,10 @@ export const meadow = {
       rewrite.append(picture);
       rewrite.insertAdjacentHTML("beforeend", '<span class="meadow-rewrite-choice__mark" aria-hidden="true">' + iconSVG("replay") + '</span>');
       const word = this.word, visit = this._visit;
-      tapify(rewrite, () => { if (rewrite.isConnected && this._visit === visit && this.word === word) this._advance(word, { rewrite: true }); });
+      picturePress(rewrite, () => { if (rewrite.isConnected && this._visit === visit && this.word === word) this._advance(word, { rewrite: true }); });
       this.actions.appendChild(rewrite);
     }
     for (const candidate of this._nextCandidates()) {
-      const plan = meadowChoicePlan(candidate.word);
       const button = document.createElement("button");
       button.type = "button";
       button.className = "learning-choice learning-next meadow-word-choice tap glow";
@@ -855,23 +860,15 @@ export const meadow = {
       const choicePicture = document.createElement("span");
       choicePicture.className = "learning-choice__picture meadow-word-choice__picture";
       choicePicture.appendChild(subjectPicture(candidate.word, "meadow-word-choice__art"));
-      const initial = document.createElement("span");
-      initial.className = "meadow-word-choice__initial";
-      initial.innerHTML = glyphSVG(plan.initial, P.lilacDeep);
-      choicePicture.appendChild(initial);
       button.appendChild(choicePicture);
-      const name = document.createElement("span");
-      name.className = "meadow-choice-name";
-      name.textContent = candidate.word;
-      button.appendChild(name);
       button.insertAdjacentHTML("beforeend", '<svg class="learning-choice__arrow" viewBox="0 0 64 64" aria-hidden="true"><path d="M13 32 H49 M37 18 L51 32 L37 46" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>');
       const visit = this._visit;
-      tapify(button, () => { if (button.isConnected && this._visit === visit) this._advance(candidate.word); });
+      picturePress(button, () => { if (button.isConnected && this._visit === visit) this._advance(candidate.word, { rewrite: true }); });
       this.actions.appendChild(button);
     }
     const first = this.actions.querySelector("button");
     if (first && !pip.isOnboarding()) pip.flyTo(first, { dy: -0.7 });
-    speech.say("ui_choose_next");
+
   },
 
   async _advance(word, { rewrite = false, viewSaved = false } = {}) {
@@ -913,7 +910,7 @@ export const meadow = {
         this._loadLetter(this.index, restoring ? draft.traceSnapshot : null, null, false);
         this._announceWordThenLetter(visit, next, this.index);
       }
-      await this._saveResume(this._completed()); sfx.play('tap');
+      await this._saveResume(this._completed());
       return true;
     } catch (error) {
       if (this._alive && this._visit === visit) { this._draftIssue = error.code || 'write'; this._paintSaveStatus(); }

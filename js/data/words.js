@@ -2,6 +2,7 @@
 //
 // Stable saved catalogue; each Meadow visit gets a varied, family-led choice deck.
 
+import { halloweenActive } from "./season.js";
 import { GLYPHS } from "./letters.js";
 import settings from "../state/settings.js";
 
@@ -56,28 +57,28 @@ export function wordsForProfile(profile = settings.get().valleyProfile) {
     .map((entry) => profileWord(entry, profile));
 }
 
-/** A shuffled visit, with a relative among its first three pictured choices. */
-export function wordsForLevel(level = "explore", random = Math.random, profile = settings.get().valleyProfile) {
+/** The catalogue stays fixed. Only the pictured invitations are reordered. */
+export function wordsForLevel(level = "explore", random = Math.random, profile = settings.get().valleyProfile,
+  raynaPlays = 0, inSeason = halloweenActive(settings.get())) {
   const deck = wordsForProfile(profile);
   for (let i = deck.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));
     [deck[i], deck[j]] = [deck[j], deck[i]];
   }
+  const take = predicate => deck.splice(deck.findIndex(predicate), 1)[0];
   if (profile === "veer") {
     const cousins = new Set(["VEER", "RAYNA", "ISHAN"]);
-    return [...deck.filter((entry) => cousins.has(entry.word)), ...deck.filter((entry) => !cousins.has(entry.word))];
+    return [...deck.filter(entry => cousins.has(entry.word)), ...deck.filter(entry => !cousins.has(entry.word))];
   }
-  // Keep a short starting word at the more independent levels.
-  if (level === "grow" || level === "challenge") {
-    const i = deck.findIndex((entry) => entry.kind === "word" && entry.word.length <= 3);
-    [deck[0], deck[i]] = [deck[i], deck[0]];
-  }
-  if (!deck.slice(0, 3).some(isRelative)) {
-    const i = deck.findIndex(isRelative);
-    const slot = 1 + Math.floor(random() * 2);
-    [deck[slot], deck[i]] = [deck[i], deck[slot]];
-  }
-  return deck;
+  const self = take(entry => entry.word === "RAYNA");
+  const relative = take(entry => entry.kind === "name");
+  const opening = raynaPlays < 3 ? [self, relative] : [relative, self];
+  const seasonal = new Set(HALLOWEEN_WORDS.map(entry => entry.word));
+  const eligible = entry => inSeason || !seasonal.has(entry.word);
+  // At independent levels, the third invitation is a short word.
+  const third = level === "explore" ? take(eligible)
+    : take(entry => eligible(entry) && entry.kind === "word" && entry.word.length <= 3);
+  return [...opening, third, ...deck];
 }
 
 function isRelative(entry) {

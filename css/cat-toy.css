@@ -47,3 +47,45 @@ html.reduced-motion .cat-toy-cat { transition: none; }
 @media (orientation: portrait) {
   .cat-toy-stage { --place-w: 30vw; height: 60%; bottom: 8%; }
 }
+.cat-toy-heart { object-fit: contain; opacity: 1; }
+.cat-toy-cat[data-friend="veer"] { height: 54vh; width: min(27vw, 44vh); left: calc(18% + var(--slot) * 32% - min(13.5vw, 22vh)); }
+.cat-toy-cat.is-out[data-friend="veer"] { transform: translateY(-8%); }
+
+.cat-toy-place-art { position: relative; }
+.cat-toy-peek {
+  position: absolute; left: 22%; width: 56%; height: 100%; top: -14%;
+  object-fit: contain; object-position: center top; clip-path: inset(0 0 65% 0);
+  opacity: 0; pointer-events: none;
+}
+.cat-toy-peek.is-peeking { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.reduced-motion) .cat-toy-peek.is-peeking { animation: cat-peek 1.1s both; }
+}
+@keyframes cat-peek { 0%, 100% { transform: translateY(14%); opacity: 0; } 20%, 82% { transform: none; opacity: 1; } }
+
+.cat-toy .control-caption { display: none; }
+.cat-toy-stage { --place-w: min(29vw, 57vh); }
+.cat-toy-place { bottom: var(--lift, 0px); }
+.cat-toy-cat { bottom: calc(var(--lift, 0px) + var(--place-w) * .167); }
+.cat-toy-ornament {
+  position: absolute; border: 0; padding: 0; background: transparent; box-shadow: none;
+  width: clamp(64px, 13vh, 116px); height: clamp(64px, 13vh, 116px); cursor: pointer; touch-action: manipulation;
+}
+.cat-toy-ornament img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.cat-toy-sun { left: 27%; top: 2%; }
+.cat-toy-cloud { left: 49%; top: 4%; width: clamp(94px, 17vh, 156px); }
+.cat-toy-flowers { left: 34%; bottom: 0; transform: translateX(-50%); z-index: 3; }
+.cat-toy-sprout { width: 50px; height: 50px; object-fit: contain; position: absolute; transform: translate(-50%,-50%); z-index: 8; pointer-events: none; }
+.cat-toy-ornament { z-index: 1; }
+.cat-toy-stage { pointer-events: none; z-index: 2; }
+.cat-toy-place { pointer-events: auto; }
+@media (min-height: 650px) {
+  .cat-toy-stage { --place-w: 30.5vw; bottom: 7%; }
+}
+
+
+
+.cat-toy-surprise {
+  width: clamp(126px, 29vh, 220px); height: clamp(126px, 29vh, 220px);
+  bottom: calc(var(--lift, 0px) + var(--place-w) * .46); opacity: 1;
+}

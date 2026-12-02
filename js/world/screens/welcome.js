@@ -1,9 +1,11 @@
+import { loadDailyVisitor } from '../../state/valley-home.js';
 import { welcomeEntry } from '../welcome-entry.js';
 import { enterFullscreen } from '../../engine/immersive.js';
 import router, { makeButton, muteButton } from '../router.js';
 import { Character } from '../characters.js';
 import { addScenery, picture } from '../scene.js';
 import sfx from '../../audio/sfx.js';
+import { loopPip, onPaintedTouch, paintReaction, touchTheScene } from '../pip.js';
 import settings from '../../state/settings.js';
 import { valleyProfile } from '../../data/valley-profiles.js';
 import { seasonHero, seasonLogo, seasonLogoFallback, halloweenActive } from '../../data/season.js';
@@ -12,6 +14,7 @@ export const welcome = {
   id: 'welcome',
   async mount(host) {
     this._alive = true;
+    void loadDailyVisitor().catch(() => {});
     const profile = valleyProfile(settings.get().valleyProfile);
     document.title = profile.title;
     host.setAttribute('aria-label', profile.title);
@@ -34,6 +37,8 @@ export const welcome = {
       hero.className = `title-${profile.id} welcome-${profile.id}`;
       hero.classList.toggle('title-costume', heroLook.costume && child.alt === heroLook.alt);
       hero.append(child); root.append(hero);
+      let move = 0;
+      onPaintedTouch(hero, () => paintReaction(hero, ['wave','hop','twirl'][move++ % 3], 'giggle'), heroLook.alt);
     }
     host.append(root);
     this._characters = [
@@ -41,6 +46,23 @@ export const welcome = {
       new Character(root.querySelector('.welcome-caterpillar'), { name: 'caterpillar', art: true, follow: true, segments: 6 }),
       new Character(root.querySelector('.welcome-pip'), { name: 'pip', art: true, follow: false }),
     ];
+    const unicorn = root.querySelector('.welcome-unicorn'), caterpillar = root.querySelector('.welcome-caterpillar');
+    for (const [el, pose, sound, file] of [[unicorn,'hop','sparkle','unicorn_cheer'],[caterpillar,'nibble','nibble','caterpillar_nibble']]) {
+      onPaintedTouch(el, () => {
+        paintReaction(el,pose,sound);
+        el.querySelector('.title-reaction-pose')?.remove();
+        const figure = document.createElement('img');
+        figure.className = 'title-reaction-pose'; figure.alt = '';
+        figure.src = 'assets/art/final/characters/' + file + '.webp'; el.append(figure);
+        paintPose(figure, pose);
+      }, file.split('_')[0]);
+    }
+    const butterfly = root.querySelector('.welcome-pip');
+    onPaintedTouch(butterfly, () => loopPip(butterfly), 'Pip');
+    const sun = document.createElement('button'); sun.type = 'button'; sun.className = 'welcome-sun';
+    sun.innerHTML = '<img src="assets/art/final/home/sun.webp" alt="">'; root.append(sun);
+    onPaintedTouch(sun, () => paintReaction(sun,'beam','chime'), 'Sun');
+    this._offTouch = touchTheScene(root);
     if (halloweenActive(settings.get())) {
       const greet = makeButton({ icon: 'heart', cls: 'welcome-ghost', label: 'Say hello to the friendly ghost' });
       greet.replaceChildren();
@@ -86,6 +108,11 @@ export const welcome = {
   },
   busy() { return false; },
   onBack() {},
-  unmount() { this._alive = false; this._entry?.destroy(); this._characters?.forEach(c => c.destroy()); this._mute?.destroy?.(); },
+  unmount() { this._alive = false; this._offTouch?.(); this._entry?.destroy(); this._characters?.forEach(c => c.destroy()); this._mute?.destroy?.(); },
 };
+function paintPose(img, pose) {
+  const still = settings.get().reducedMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const middle = pose === 'hop' ? { translate:'0 -16%' } : { rotate:'9deg' };
+  img.animate(still ? [{opacity:1},{opacity:1}] : [{},middle,{}], { duration:680, easing:'ease-in-out' }).finished.then(() => img.remove(), () => img.remove());
+}
 export default welcome;

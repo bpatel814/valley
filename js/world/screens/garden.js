@@ -7,10 +7,14 @@ import { Character, characterSVG, glyphSVG } from "../characters.js";
 import { celebrate } from "../fx.js";
 import router, { homeButton, muteButton, tapify, recoveryAction } from "../router.js";
 import bus from "../bus.js";
-import { letterHue, P } from "../palette.js";
+import { P } from "../palette.js";
 import { addScenery, picture } from "../scene.js";
+import { gardenSprite, playMarkMagic, playScribbleWind } from "../mark-magic.js";
 import { GLYPHS } from "../../data/letters.js";
-import { PREWRITING_SEQUENCE, getPrewritingGlyph } from "../../data/prewriting.js";
+import {
+  PREWRITING_SEQUENCE, getPrewritingGlyph, GARDEN_NAME_LETTERS, gardenFlagProgress,
+  gardenNameSlot, nextExploreMark, nextGardenNameSlot,
+} from "../../data/prewriting.js";
 import { pickNext } from "../../engine/adaptive.js";
 import settings from "../../state/settings.js";
 import progress from "../../state/progress.js";
@@ -21,10 +25,20 @@ import sfx from "../../audio/sfx.js";
 import pip from "../pip.js";
 import { poolFor } from "./map.js";
 
+function loadMarkStyles() {
+  if (document.getElementById("mark-magic-css")) return;
+  const link = document.createElement("link");
+  link.id = "mark-magic-css";
+  link.rel = "stylesheet";
+  link.href = "css/mark-magic.css";
+  document.head.appendChild(link);
+}
+
 const NAME_LETTERS = ["R", "A", "Y", "N"];
 // After a finished mark has been celebrated, the bloom stays this long before the
 // next mark slides in by itself. A tap anywhere (except the tools) skips ahead.
 export const FLOW_HOLD_MS = 1500;
+const HATCH_HOLD_MS = 250;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const copy = value => JSON.parse(JSON.stringify(value));
 
@@ -134,6 +148,7 @@ export const garden = {
   _timers: [],
 
   async mount(host, params = {}) {
+    loadMarkStyles();
     this._offs = [];
     this._timers = [];
     this._alive = true;
@@ -149,11 +164,14 @@ export const garden = {
     this._independent = false;
     this._restoring = false;
     this._editSerial = 0;
+    this._savedNameAttempts = [];
     this.host = host;
 
     const s = settings.get() || {};
     this.mode = ["grow", "challenge"].includes(s.learningLevel) ? s.learningLevel : "explore";
     this.pool = poolFor(s.pool);
+    this._raynaGarden = s.valleyProfile === "rayna";
+    this._includeName = this._raynaGarden && this.mode === "explore";
 
     const root = document.createElement("div");
     root.className = "garden learning-screen";
@@ -165,6 +183,8 @@ export const garden = {
     host.appendChild(root);
     addScenery(root, "garden", { foreground: false });
     this.root = root;
+    this._flags = this._raynaGarden ? this._hangNameFlags() : null;
+    this._updateNameFlags();
     root.addEventListener('pointerdown', event => {
       if (this._checkpointing) { event.preventDefault(); event.stopImmediatePropagation(); }
     }, true);
@@ -211,6 +231,12 @@ export const garden = {
     const restoredMode = params.mode === this.mode ? params.mode : null;
     const requested = restoredMode ? (params.item || params.char) : null;
     const last = saved.drafts[saved.lastByMode[this.mode]];
+    if (this._includeName) {
+      this._savedNameAttempts = Object.values(saved.drafts)
+        .filter(draft => draft.completed && gardenNameSlot(draft.attemptId) >= 0)
+        .map(draft => draft.attemptId)
+        .sort((a, b) => parseInt(a.split(":").at(-2), 36) - parseInt(b.split(":").at(-2), 36));
+    }
     const first = requested || last?.item || this._pick(null);
     const stored = saved.drafts[gardenDraftKey(first, this.mode)];
     const legacy = restoredMode && params.traceSnapshot;
@@ -232,6 +258,7 @@ export const garden = {
 
   _pick(last) {
     if (this.mode === "explore") {
+      if (this._includeName) return nextExploreMark(last, this._nameHistory());
       const plays = ((progress.get().journey || {}).plays || 0);
       const at = Math.max(0, PREWRITING_SEQUENCE.indexOf(last));
       return PREWRITING_SEQUENCE[last ? (at + 1) % PREWRITING_SEQUENCE.length : plays % PREWRITING_SEQUENCE.length];
@@ -251,6 +278,9 @@ export const garden = {
 
   _resolve(item) {
     if (this.mode === "explore") {
+      if (this._includeName && GARDEN_NAME_LETTERS.includes(item)) {
+        return { id: item, kind: "trace", glyph: GLYPHS[item], char: item };
+      }
       const id = PREWRITING_SEQUENCE.includes(item) ? item : PREWRITING_SEQUENCE[0];
       return { id, kind: "prewriting", glyph: getPrewritingGlyph(id), char: null };
     }
@@ -275,7 +305,11 @@ export const garden = {
     this.kind = turn.kind;
     this.char = turn.char;
     this.glyph = turn.glyph;
-    this._attemptId = savedAttemptId || attemptId("garden:" + this.mode + ":" + this.item);
+    const savedNameSlot = gardenNameSlot(savedAttemptId);
+    this._nameSlot = this._includeName && turn.char
+      ? (savedNameSlot >= 0 ? savedNameSlot : nextGardenNameSlot(this._nameHistory()))
+      : -1;
+    this._attemptId = savedAttemptId || this._newAttempt();
     this._turnDone = false;
     this._completed = false;
     this._okIdx = -1;
@@ -286,16 +320,19 @@ export const garden = {
     this._clearToolGuards();
 
     if (this.cat) this.cat.destroy();
-    const journey = progress.get().journey || {};
-    const segments = this.mode === "explore"
-      ? Math.min(6, (journey.petals || 0) * 2)
-      : Math.round((letterState(this.char).fed || 0) * 6);
+    const segments = (progress.get().journey || {}).petals || 0;
+    this._friendSegments?.remove();
+    this._friendSegments = document.createElement("div");
+    this._friendSegments.className = "garden-friend__segments";
+    this._friendSegments.setAttribute("aria-hidden", "true");
+    this.friendHost.append(this._friendSegments);
     this.cat = new Character(this.friendHost, {
       name: "caterpillar",
       letter: this.char || "",
-      segments,
+      segments: segments * 2,
       follow: true,
     });
+    this._growFriend(segments);
 
     if (this._actionResizeObserver) this._actionResizeObserver.disconnect();
     this._actionResizeObserver = null;
@@ -356,6 +393,60 @@ export const garden = {
     this._refreshRecovery();
     if (this.kind === "trace") speech.letter(this.char);
     else speech.say(this.glyph.phraseKey);
+  },
+
+  _nameHistory() {
+    return [...(this._savedNameAttempts || []), ...(progress.get().journey?.attempts || [])];
+  },
+
+  _newAttempt() {
+    const nameSuffix = this._nameSlot >= 0 ? ":name" + this._nameSlot : "";
+    return attemptId("garden:" + this.mode + ":" + this.item + nameSuffix);
+  },
+
+  _hangNameFlags() {
+    const banner = document.createElement("div");
+    banner.className = "garden-flags";
+    banner.setAttribute("aria-label", "Your name flags");
+    banner.append(gardenSprite("marks/flags", "garden-flags__string"));
+    for (const [i] of GARDEN_NAME_LETTERS.entries()) {
+      const flag = document.createElement("div");
+      flag.className = "garden-flag";
+      flag.style.setProperty("--flag-i", i);
+      flag.append(gardenSprite("marks/flags", "garden-flag__color"), document.createElement("span"));
+      banner.append(flag);
+    }
+    this.root.append(banner);
+    return banner;
+  },
+
+  _updateNameFlags() {
+    if (!this._flags) return false;
+    const wasFull = this._flags.querySelectorAll(".is-lit").length === GARDEN_NAME_LETTERS.length;
+    const lit = gardenFlagProgress(progress.get().letters);
+    this._flags.querySelectorAll(".garden-flag").forEach((flag, i) => {
+      flag.classList.toggle("is-lit", lit[i]);
+      flag.querySelector("span").textContent = lit[i] ? GARDEN_NAME_LETTERS[i] : "";
+    });
+    return !wasFull && lit.every(Boolean);
+  },
+
+  async _cheerUnderFlags() {
+    if (!this.root || !this._flags) return;
+    const actor = gardenSprite("family-cheer/celebrate_rayna", "garden-flag-cheer");
+    this.root.append(actor);
+    sfx.play("cheer");
+    const calm = reduced();
+    const run = calm ? null : actor.animate?.([
+      { translate: "-58vw 0", rotate: "-6deg", opacity: 1 },
+      { translate: "-15vw -4vh", rotate: "5deg", opacity: 1, offset: .42 },
+      { translate: "0 -6vh", rotate: "-3deg", opacity: 1, offset: .60 },
+      { translate: "0 0", rotate: "0deg", opacity: 1, offset: .78 },
+      { translate: "12vw 0", rotate: "0deg", opacity: 0 },
+    ], { duration: 1710, fill: "both", easing: "ease-in-out" });
+    run?.finished.catch(() => {});
+    try { await sleep(calm ? 800 : 1730); }
+    finally { run?.cancel(); actor.remove(); }
   },
 
   _clearToolGuards() {
@@ -422,7 +513,7 @@ export const garden = {
     // Heavy, exact ink has its own durable per-subject store. Route resume is light.
     const pending = saveGardenDraft(draft).then(async result => {
       await resume.save({ screen: 'garden', params: { mode: draft.mode, item: draft.item,
-        char: draft.mode === "explore" ? null : draft.item, attemptId: draft.attemptId, completed: draft.completed }, strokes: [] });
+        char: PREWRITING_SEQUENCE.includes(draft.item) ? null : draft.item, attemptId: draft.attemptId, completed: draft.completed }, strokes: [] });
       if (this._alive && this._visit === visit && this.tracer === tracer && this._draftWrite === pending) {
         this._saveNotice(result?.persistent ? '' : 'Your mark is here for now. Device saving is unavailable; keep this page open.');
       }
@@ -473,7 +564,7 @@ export const garden = {
       this.nextHost.innerHTML = "";
       if (this.actionContext) this.actionContext.classList.remove("is-complete", "is-arrived", "is-carrying", "is-bloom-focus");
     }
-    if (!this.tracer?.snapshot().strokes.length) this._attemptId = attemptId("garden:" + this.mode + ":" + this.item);
+    if (!this.tracer?.snapshot().strokes.length) this._attemptId = this._newAttempt();
     if (this._independent && !this.tracer?.snapshot().strokes.length) {
       this._independent=false; this.tracer.autoEvaluate=true;
     }
@@ -492,11 +583,41 @@ export const garden = {
   _nibble() {
     if (!this.cat || this._turnDone) return;
     sfx.play("pop");
-    this.cat.set("happy");
     this.cat.bounce();
+  },
+
+  _friendMunch() {
     const cat = this.cat;
-    const timer = setTimeout(() => { if (this._alive && this.cat === cat) cat.set("idle"); }, 500);
+    if (!cat?.el?.appendChild) return;
+    const nibble = gardenSprite("characters/caterpillar_nibble", "garden-friend__nibble");
+    this._friendMunchEl?.remove();
+    this._friendMunchEl = nibble;
+    cat.el.classList.add("garden-friend--munching");
+    cat.el.appendChild(nibble);
+    const timer = setTimeout(() => {
+      nibble.remove();
+      if (this._friendMunchEl !== nibble) return;
+      this._friendMunchEl = null;
+      cat.el.classList.remove("garden-friend--munching");
+    }, 650);
     this._timers.push(timer);
+  },
+
+  _growFriend(segments) {
+    if (!this._friendSegments || !this.cat) return;
+    const before = this._friendSegments.children.length;
+    for (const piece of [...this._friendSegments.children].slice(segments)) piece.remove();
+    for (let i = before; i < segments; i++) {
+      const piece = gardenSprite("marks/caterpillar-segment", "garden-friend__segment");
+      piece.style.setProperty("--segment-left", ((i + 1) * -9) + "%");
+      this._friendSegments.appendChild(piece);
+      if (!reduced() && piece.animate) piece.animate([
+        { opacity: 0, scale: .55 }, { opacity: 1, scale: 1 },
+      ], { duration: 330, easing: "ease-out" }).finished?.catch(() => {});
+    }
+    const dots = (this.cat.o.segments || 0);
+    this.cat.setSegments(segments * 2);
+    this._popSegments(dots, segments * 2);
   },
 
   _layoutRainAction() {
@@ -552,34 +673,17 @@ export const garden = {
   async _revealActionConsequence(visit, item) {
     const context = this.actionContext;
     if (!context) return this._active(visit, item);
-    if (item !== "rain") {
-      context.classList.add("is-complete");
-      return this._active(visit, item);
+    context.classList.add("is-complete", "is-carrying");
+    const magic = playMarkMagic(item, this.box, this.tracer, reduced());
+    if (magic) {
+      this._markMagic = magic;
+      await sleep(magic.duration);
+      magic.stop();
+      if (this._markMagic === magic) this._markMagic = null;
     }
-    this._layoutRainAction();
-    const traveler = context.querySelector(".garden-action__traveler");
-    context.classList.add("is-carrying");
-    if (!reduced() && traveler && this._rainGeometry && traveler.animate) {
-      const { pathX, startY, endY, goalX, arrivalY } = this._rainGeometry;
-      const motion = traveler.animate([
-        { left: pathX + "px", top: startY + "px", opacity: 0.2, offset: 0 },
-        { left: pathX + "px", top: startY + "px", opacity: 1, offset: 0.08 },
-        { left: pathX + "px", top: endY + "px", opacity: 1, offset: 0.84 },
-        { left: goalX + "px", top: arrivalY + "px", opacity: 0.9, offset: 1 },
-      ], { duration: 820, easing: "cubic-bezier(.3,.05,.2,1)", fill: "forwards" });
-      await waitForVisual(motion.finished, 1100);
-      if (!this._active(visit, item)) { motion.cancel(); return false; }
-      context.classList.add("is-arrived");
-      motion.cancel();
-    } else {
-      context.classList.add("is-arrived");
-      await sleep(180);
-      if (!this._active(visit, item)) return false;
-    }
-    context.classList.add("is-complete", "is-bloom-focus");
-    await sleep(reduced() ? 520 : 900);
     if (!this._active(visit, item)) return false;
-    context.classList.remove("is-bloom-focus", "is-carrying");
+    context.classList.remove("is-carrying");
+    context.classList.add("is-arrived");
     return true;
   },
 
@@ -610,27 +714,31 @@ export const garden = {
     }
 
     this._completed = true;
+    this._friendMunch();
+    const consequence = this._revealActionConsequence(visit, item);
     const play = await progress.recordPlay(kind, item, resultAttemptId);
     // A finishing edit retires the visual visit, but this same accepted paper
     // still owns its one letter credit. A different paper or retired screen does not.
     if (kind === "trace" && play.credited && this._alive && this.item === item && this._attemptId === resultAttemptId) await progress.recordTrace(char, tier);
     if (!this._active(visit, item)) return;
+    const nameCelebration = kind === "trace" && this._updateNameFlags();
     this._saveResume(true);
-
-    if (!(await this._revealActionConsequence(visit, item))) return;
-    this._bloom(tier);
-    this._cheer(true);
-
-    if (this.cat) {
-      await waitForVisual(this.cat.anticipate(), 900);
-      if (!this._active(visit, item)) return;
+    if (play.credited) {
       const petals = (progress.get().journey || {}).petals || 0;
-      const before = (this.cat.o && this.cat.o.segments) | 0;
-      this.cat.setSegments(this.mode === "explore" ? petals * 2 : Math.round((letterState(char).fed || 0) * 6));
-      this._popSegments(before, (this.cat.o && this.cat.o.segments) | 0);
+      this._growFriend(play.rewarded ? 3 : petals);
     }
+
+    if (!(await consequence)) return;
+    this._bloom(tier);
+    if (kind === "trace") this._cheer(true);
+
+    if (kind === "trace" && !nameCelebration && this.cat) await waitForVisual(this.cat.anticipate(), 900);
+    if (!this._active(visit, item)) return;
     speech.praise(tier);
-    await celebrate(tier, this.cat, null);
+    if (nameCelebration) await this._cheerUnderFlags();
+    else if (kind === "trace" && this._nameSlot < 0 && !(play.rewarded && play.credited)) await celebrate(tier, this.cat, null);
+    else if (this._nameSlot >= 0 && !play.rewarded) await sleep(900);
+    if (kind === "prewriting" && !play.rewarded) await sleep(940);
     if (!this._active(visit, item)) return;
 
     if (play.rewarded && play.credited) {
@@ -645,7 +753,7 @@ export const garden = {
   // The finished mark becomes a big flower behind her own line: the reward fills
   // the paper instead of a 30 px bud at the edge. Removed on any edit or new mark.
   _bloom(tier, { still = false } = {}) {
-    if (!this._alive || !this.box?.appendChild) return;
+    if (!this._alive || this.kind === "prewriting" || this._nameSlot >= 0 || !this.box?.appendChild) return;
     this._unbloom();
     const bloom = document.createElement("div");
     bloom.className = "garden-bloom garden-bloom--tier" + Math.max(1, Math.min(3, tier | 0)) + (still || reduced() ? " is-still" : "");
@@ -656,6 +764,8 @@ export const garden = {
   },
 
   _unbloom() {
+    this._markMagic?.stop();
+    this._markMagic = null;
     this._bloomEl?.remove?.();
     this._bloomEl = null;
   },
@@ -681,7 +791,7 @@ export const garden = {
   // Keep the flow going: after the celebration the next mark arrives by itself,
   // and a tap anywhere outside the tools skips straight to it. Undo, Start again
   // and Show stay usable (any edit cancels the move), so she can repeat a mark.
-  _armFlow(next) {
+  _armFlow(next, hold = FLOW_HOLD_MS) {
     this._disarmFlow();
     if (!this._alive || !this.root?.addEventListener) return;
     const visit = this._visit, item = this.item;
@@ -690,7 +800,7 @@ export const garden = {
     const go = () => {
       this._disarmFlow();
       if (!ready()) return;
-      try { Promise.resolve(this._advance(next)).catch(() => {}); } catch (_) {}
+      try { Promise.resolve(this._advance(next, { flow: true })).catch(() => {}); } catch (_) {}
     };
     const skip = (event) => {
       if (!ready() || (event.button !== undefined && event.button !== 0)) return;
@@ -700,7 +810,7 @@ export const garden = {
       go();
     };
     this.root.addEventListener("pointerdown", skip, true);
-    const timer = setTimeout(go, FLOW_HOLD_MS);
+    const timer = setTimeout(go, hold);
     this._timers.push(timer);
     this._flow = { skip, timer, root: this.root };
   },
@@ -729,14 +839,30 @@ export const garden = {
     this._refreshRecovery(); this._saveNotice(message);
   },
 
+  _scribbleResponse(tracer, snapshot) {
+    sfx.play("giggle");
+    sfx.play("whoosh");
+    this.cat?.set("cheer");
+    this.cat?.bounce();
+    const calm = typeof document === "undefined" || reduced();
+    const wind = playScribbleWind(this.box, tracer, snapshot, calm);
+    const cat = this.cat;
+    const finished = sleep(calm ? 200 : 700);
+    void finished.then(() => { wind?.(); if (this.cat === cat) cat?.set("idle"); });
+    return finished;
+  },
+
   async _guidedReset(visit,item) {
     const tracer=this.tracer, before=this._captureDraft(false), edit=this._editSerial;
     if (!before || !before.traceSnapshot.strokes.length) { this._turnDone=false; this._completed=false; this._celebrating=false; return false; }
-    if (this._resetRecovery) {
+    const response = this._scribbleResponse(tracer, before.traceSnapshot);
+    // A fresh sheet can let another lone scribble go without replacing the
+    // previously recoverable paper. Retain both if the live sheet has earlier ink.
+    if (this._resetRecovery && before.traceSnapshot.strokes.length > 1) {
       this._keepResetMarks('Your new marks are still here. Your earlier marks can also be brought back.');
       await this._saveResume(false).catch(()=>{}); return false;
     }
-    const recovery=this._recoveryEntry(before), after=copy(before.traceSnapshot); after.strokes.pop();
+    const recovery=this._resetRecovery || this._recoveryEntry(before), after=copy(before.traceSnapshot); after.strokes.pop();
     this._checkpointing=true;
     try {
       // Both papers land together before an automatic reset changes live ink.
@@ -751,13 +877,16 @@ export const garden = {
       if (this._penDown || tracer.pen?.drawing || edit !== this._editSerial || JSON.stringify(tracer.snapshot()) !== JSON.stringify(before.traceSnapshot)) {
         this._keepResetMarks('Your current marks are still here. Your earlier marks can also be brought back.'); await this._saveResume(false).catch(()=>{}); return false;
       }
-      await speech.say('ui_scribble_reset'); await sleep(220);
+      await response;
       if (!this._active(visit,item) || this.tracer !== tracer) return false;
       if (this._penDown || tracer.pen?.drawing || edit !== this._editSerial || JSON.stringify(tracer.snapshot()) !== JSON.stringify(before.traceSnapshot)) {
         this._keepResetMarks('Your current marks are still here. Your earlier marks can also be brought back.'); await this._saveResume(false).catch(()=>{}); return false;
       }
       this._restoring=true;
-      try { tracer.discardLastAttempt(); } finally { this._restoring=false; }
+      try {
+        tracer.discardLastAttempt();
+        tracer._nudgeFrom = performance.now();
+      } finally { this._restoring=false; }
       this._turnDone=false; this._completed=false; this._celebrating=false; this.nextHost.innerHTML='';
       this._refreshRecovery();
       this._saveNotice(result.persistent ? '' : 'Your earlier marks can be brought back here for now. Device saving is unavailable; keep this page open.');
@@ -837,7 +966,7 @@ export const garden = {
       sfx.play("tap");
       this._turnDone = false;
       this._completed = false;
-      this._attemptId = attemptId("garden:" + this.mode + ":" + this.item);
+      this._attemptId = this._newAttempt();
       this.nextHost.innerHTML = "";
       if (this.actionContext) this.actionContext.classList.remove("is-complete", "is-arrived", "is-carrying", "is-bloom-focus");
       this.tracer.clear();
@@ -847,7 +976,7 @@ export const garden = {
     this.nextHost.appendChild(button);
   },
 
-  _offerNext(glow, { flow = false } = {}) {
+  _offerNext(glow, { flow = false, hold } = {}) {
     if (!this._alive) return;
     const next = this._pick(this.item);
     const nextTurn = this._resolve(next);
@@ -861,16 +990,16 @@ export const garden = {
       '<span class="learning-choice__picture">' +
       (nextTurn.kind === "trace" ? glyphSVG(nextTurn.char, P.lilacDeep) : preview(nextTurn.glyph)) +
       '</span><svg class="learning-choice__arrow" viewBox="0 0 64 64" aria-hidden="true"><path d="M13 32 H49 M37 18 L51 32 L37 46" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-    tapify(button, () => { this._disarmFlow(); return this._advance(next); });
+    tapify(button, () => { this._disarmFlow(); return this._advance(next, { flow: true }); });
     this.nextHost.innerHTML = "";
     this.nextHost.appendChild(button);
     // In the flow the next mark comes by itself, so no "choose the next one" prompt.
-    if (flow) { this._armFlow(next); return; }
+    if (flow) { this._armFlow(next, hold); return; }
     if (!pip.isOnboarding()) pip.flyTo(button, { dy: -0.7 });
     speech.say("ui_choose_next");
   },
 
-  async _advance(next) {
+  async _advance(next, { flow = false } = {}) {
     if (!this._alive || !next || this._moving || next === this.item) return;
     if (this._penDown || this.tracer?.pen?.drawing || !await this._checkpoint()) return;
     const visit = this._visit;
@@ -879,7 +1008,11 @@ export const garden = {
     try { saved = await loadGardenDrafts(); }
     catch { if (this._alive && this._visit === visit) { this._moving = false; this._saveNotice('This mark could not be opened. Your current mark is still here.'); } return; }
     if (!this._alive || this._visit !== visit) return;
-    const stored = saved.drafts[gardenDraftKey(next, this.mode)];
+    const previous = saved.drafts[gardenDraftKey(next, this.mode)];
+    // Automatically reopening a mark for another round makes a fresh guided
+    // paper. Incomplete and deliberately restored papers retain full fidelity.
+    const stored = flow && this._includeName && previous?.completed && !previous.independent
+      ? { resetRecovery: previous.resetRecovery || this._recoveryEntry(previous) } : previous;
     sfx.play("tap");
     const panes = [this.friendHost, this.stage, this.nextHost];
     if (!reduced()) {
@@ -911,40 +1044,69 @@ export const garden = {
     this._hatching = true;
     const overlay = document.createElement("div");
     overlay.className = "garden-hatch";
-    this.friendHost.appendChild(overlay);
+    overlay.setAttribute("aria-hidden", "true");
+    const parent = this.root || this.friendHost;
+    parent.appendChild(overlay);
 
-    const cocoon = new Character(overlay, { name: "cocoon", size: "100%", follow: false });
-    cocoon.el.style.opacity = "0";
-    if (!reduced() && cocoon.el.animate) {
-      const motion = cocoon.el.animate(
-        [{ opacity: 0, transform: "scale(.6)" }, { opacity: 1, transform: "scale(1)" }],
-        { duration: 600, easing: "cubic-bezier(.22,.61,.36,1)", fill: "forwards" }
-      );
-      await waitForVisual(motion.finished, 900);
-      motion.cancel();
+    const cocoon = gardenSprite("characters/cocoon", "garden-hatch__cocoon");
+    cocoon.dataset.name = "cocoon";
+    overlay.append(cocoon);
+    const calm = reduced();
+    const moves = [];
+    const animate = (el, frames, options) => {
+      if (calm || !el.animate) return;
+      const motion = el.animate(frames, options);
+      motion.finished?.catch(() => {});
+      moves.push(motion);
+    };
+    const alive = () => this._active(visit, item);
+    try {
+      animate(cocoon, [
+        { opacity: .75, scale: .92, rotate: "0deg" },
+        { opacity: 1, scale: 1, rotate: "-8deg" },
+        { opacity: 1, scale: 1, rotate: "7deg" },
+        { opacity: 1, scale: 1, rotate: "-4deg" },
+        { opacity: 1, scale: 1, rotate: "0deg" },
+      ], { duration: 600, easing: "ease-in-out" });
+      await sleep(calm ? 260 : 610);
+      if (!alive()) return;
+      cocoon.src = "assets/art/final/characters/cocoon_open.webp";
+      overlay.dataset.phase = "open";
+      sfx.play("crack");
+
+      await sleep(calm ? 140 : 260);
+      if (!alive()) return;
+      const fly = gardenSprite("characters/butterfly_open", "garden-hatch__butterfly");
+      overlay.append(fly);
+      overlay.dataset.phase = "fly";
+      speech.say("ui_butterfly_hatched");
+      sfx.play("hatch");
+      const paper = this.box.getBoundingClientRect();
+      const host = parent.getBoundingClientRect();
+      const rx = Math.max(80, Math.min(host.width * .33, paper.width * .59));
+      const ry = Math.max(65, Math.min(host.height * .37, paper.height * .49));
+      const xy = (x,y) => x + "px " + y + "px";
+      animate(fly, [
+        { translate:xy(0,34), rotate:"0deg", scale:.25, offset:0 },
+        { translate:xy(0,-35), rotate:"-6deg", scale:1, offset:.13 },
+        { translate:xy(0,-ry), rotate:"9deg", scale:1, offset:.25 },
+        { translate:xy(rx,-ry*.63), rotate:"30deg", scale:1, offset:.40 },
+        { translate:xy(rx*.83,ry*.57), rotate:"24deg", scale:.92, offset:.54 },
+        { translate:xy(0,ry), rotate:"-10deg", scale:.90, offset:.65 },
+        { translate:xy(-rx,ry*.33), rotate:"-23deg", scale:.90, offset:.75 },
+        { translate:xy(-rx*.84,-ry*.70), rotate:"8deg", scale:.88, offset:.84 },
+        { translate:xy(0,-ry), rotate:"26deg", scale:.80, offset:.92 },
+        { translate:xy(host.width*.49,-host.height*.56), rotate:"30deg", scale:.45, opacity:0, offset:1 },
+      ], { duration: 1960, fill:"both" });
+      await sleep(calm ? 420 : 1980);
+      if (!alive()) return;
+      this._growFriend(0);
+      this._hatching = false;
+      this._offerNext(true, { flow: true, hold: HATCH_HOLD_MS });
+    } finally {
+      for (const motion of moves) motion.cancel?.();
+      overlay.remove();
     }
-    if (!this._active(visit, item)) { cocoon.destroy(); overlay.remove(); return; }
-    cocoon.el.style.opacity = "1";
-    sfx.play("crack");
-    if (!reduced() && cocoon.el.animate) cocoon.el.animate(
-      [{ transform: "rotate(0deg)" }, { transform: "rotate(-3deg)" }, { transform: "rotate(3deg)" }, { transform: "rotate(0deg)" }],
-      { duration: 900, easing: "ease-in-out" }
-    );
-    await sleep(900);
-    if (!this._active(visit, item)) { cocoon.destroy(); overlay.remove(); return; }
-
-    cocoon.destroy();
-    const fly = new Character(overlay, { name: "butterfly", size: "100%", hue: letterHue(this.char || "R"), follow: false });
-    speech.say("ui_butterfly_hatched");
-    sfx.play("hatch");
-    await celebrate(3, fly, null);
-    if (this._active(visit, item)) await sleep(reduced() ? 250 : 650);
-    fly.destroy();
-    overlay.remove();
-    if (!this._active(visit, item)) return;
-    if (this.cat) this.cat.setSegments(0);
-    this._hatching = false;
-    this._offerNext(true, { flow: true });
   },
 
   busy() {
