@@ -340,7 +340,7 @@ function paintTools() {
   [1, 2, 3].forEach(repeat => { const choice = button(`Play the tune ${repeat} ${repeat === 1 ? 'time' : 'times'}`, '♫'.repeat(repeat), () => { change({ type: 'repeat', repeat }); paintTools(); }); choice.setAttribute('aria-pressed', String(draft.repeat === repeat)); repeats.append(choice); }); shelf.append(repeats);
   const extras = document.createElement('div'); extras.className = 'band-tool-options';
   extras.append(button('Choose your exact picture as the band sign', 'Your sign', () => openSheet('pictures'), iconSVG('art')), button('Choose a toy pattern to play as instruments', 'Toy pattern', () => openSheet('toys'), iconSVG('book')),
-    button('Choose a kept tune and your exact picture for Our Picture Show in Theater', 'Our Picture Show', () => openSheet('show'), iconSVG('play')),
+    ...(settings.isActivityEnabled('play-stage') ? [button('Choose a kept tune and your exact picture for Our Picture Show in Theater', 'Our Picture Show', () => openSheet('show'), iconSVG('play'))] : []),
     button('Start a fresh tune. Undo brings this tune back.', 'New tune', () => { change({ type: 'fresh' }); closeSheet(); }, '<span aria-hidden="true">＋</span>'));
   shelf.append(extras);
 }
@@ -357,7 +357,8 @@ function paintSaved() {
       try { const pictureShow = detachKeptMusicShow(row, asset); void router.go('play-stage', { pictureShow }); }
       catch { message('This show needs a smaller whole picture. Your tune and original picture stay here. Choose another sign and keep it.'); }
     }, iconSVG(png ? 'play' : 'art'));
-    card.append(take); grid.append(card); });
+    if (settings.isActivityEnabled('play-stage')) card.append(take);
+    grid.append(card); });
   shelf.append(grid); if (!page.items.length) { const p = document.createElement('p'); p.textContent = 'Keep a tune here. You can open it and change it later.'; shelf.append(p); } pager(page.page, page.pages, paintSaved);
 }
 function paintPictures() {

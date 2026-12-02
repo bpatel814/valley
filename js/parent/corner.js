@@ -16,6 +16,7 @@ import * as perf from "../state/perf.js";
 import * as gallery from "./gallery.js";
 import * as db from "../state/db.js";
 import { rainbowAt, letterHue, P } from "../world/palette.js";
+import { displayWord } from "../data/words.js";
 import { UPPER, LOWER, DIGITS } from "../data/letters.js";
 import { speakerFor } from "../data/phrases.js";
 import { createParentListeningPlayer, loadNarrationReview } from "./narration-review.js";
@@ -552,7 +553,7 @@ function wordChip(word, st, i) {
   const earned = !!(st && st.stripe);
   return h("div", {
     class: "rv-word" + (earned ? " is-earned" : ""),
-    text: word,
+    text: displayWord(word),
     style: earned ? { background: rainbowAt(i / 16), borderColor: P.ink } : null,
   });
 }
@@ -830,6 +831,8 @@ function playSection() {
   // One switch per activity inside a place (work order item 5, Nov 16 2026).
   const activityChoices = settings.activityChoices();
   const activities = [
+    ["discovery", "Puzzles"],
+    ["treehouse", "Scrapbook"],
     ["town-tracks", "Town (trains and roads)"],
     ["water-garden", "Water garden"],
     ["play-stage", "Play stage"],
@@ -885,6 +888,7 @@ function playSection() {
     toggle("Calmer motion (fewer particles)", !!s.reducedMotion, (v) => settings.set({ reducedMotion: v })),
     toggle("Dark drawing paper", !!s.darkPaper, (v) => settings.set({ darkPaper: v })),
     toggle("Halloween decorations (October 15 to November 3)", !s.halloweenOff, (v) => settings.set({ halloweenOff: !v })),
+    toggle("Christmas decorations (December 1 to January 1)", !s.christmasOff, (v) => settings.set({ christmasOff: !v })),
     toggle("Sound off", !!s.muted, (v) => settings.set({ muted: v })),
   ]));
 }

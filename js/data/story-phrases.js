@@ -3,7 +3,8 @@
 // reaches for the next large picture.
 
 const P = (text, note) => Object.freeze({ text, speaker: "guide", note });
-const phrases = {};
+import { WINTER_PHRASES } from './christmas-stories.js';
+const phrases = {...WINTER_PHRASES};
 const add = (key, text, note) => { phrases[key] = P(text, note); };
 
 add("story_ui_choose", "Choose a story picture.", "Storybook library invitation");

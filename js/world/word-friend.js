@@ -1,6 +1,8 @@
 // Each picture has its own entrance and replay. Motions end exactly on the
 // resting target so a finger can find the same friend after every trick.
 const tricks = {
+  BEAR: ['boing', 1400, ['translate(-45vw,0)', 'translate(-15vw,-12%) rotate(-8deg)', 'translateY(2%) scale(1.1,.9)', 'none']],
+  UNICORNKITTY: ['twinkle', 1600, ['translate(-29vw,10vh) scale(.65)', 'translate(-7vw,-18vh) rotate(-8deg)', 'translate(5vw,-10vh) rotate(8deg)', 'none']],
   DOG: ['woof', 1500, ['translateX(-65vw)', 'translate(7vw,-4%)', 'translateX(28vw)', 'translateX(28vw) scaleX(-1)', 'translate(8vw,-5%) scaleX(-1)', 'scaleX(-1)', 'scale(1,.94)', 'none']],
   CAT: ['meow', 1400, ['translateX(-55vw)', 'translate(-24vw,-2%) rotate(-3deg)', 'translate(-10vw,0)', 'rotate(-3deg)', 'scaleX(.55) translateY(3%)', 'none']],
   PIG: ['oink', 1280, ['translateX(-55vw)', 'translate(-20vw,-4%)', 'rotate(0)', 'translateY(-5%) rotate(100deg)', 'rotate(260deg)', 'rotate(360deg)']],

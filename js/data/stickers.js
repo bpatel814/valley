@@ -12,10 +12,8 @@ export const STICKER_PREWRITING = ["rain", "path", "hill", "rainbow", "bubble", 
 
 export const STICKER_WORDS = WORD_CATALOG.map((entry) => entry.word);
 
-export const STICKER_DRAWINGS = [
-  "sun", "rainbow", "flower", "house", "balloon", "caterpillar", "cat", "butterfly",
-  "fish", "unicorn", "star", "heart", "icecream", "tree", "veer", "pumpkin", "friendlyghost", "spider", "skeleton", "witchhat",
-];
+import { DRAWINGS, drawingById } from './drawings.js';
+export const STICKER_DRAWINGS = DRAWINGS.map(item => item.id);
 
 const MILESTONES = [
   ["ms_first_hatch", "First butterfly"],
@@ -42,7 +40,7 @@ export const STICKERS = [
     id: "gem_" + w,
     kind: "gem",
     key: w,
-    label: w + " gem",
+    label: (WORD_CATALOG.find(entry => entry.word === w)?.display || w) + " gem",
     art: "stickers/gem_" + w,
     hue: letterHue(w[0]),
   })),
@@ -50,8 +48,8 @@ export const STICKERS = [
     id: "draw_" + d,
     kind: "draw",
     key: d,
-    label: title(d) + " drawing",
-    art: "stickers/draw_" + d,
+    label: title(drawingById(d).label) + " drawing",
+    art: drawingById(d).art || "stickers/draw_" + d,
     hue: rainbowAt(i / STICKER_DRAWINGS.length),
   })),
   ...STICKER_PREWRITING.map((id, i) => ({

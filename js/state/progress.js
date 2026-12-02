@@ -17,6 +17,8 @@ import { emit } from "../world/bus.js";
 import { applyResult } from "../engine/adaptive.js";
 import { UPPER, LOWER, DIGITS } from "../data/letters.js";
 import { today } from "./session.js";
+import settings from "./settings.js";
+import { christmasActive } from "../data/season.js";
 import { RETIRED_FAMILY_WORDS, WORDS as WORD_CATALOG } from "../data/words.js";
 
 export const SCHEMA_VERSION = 2;
@@ -25,10 +27,8 @@ export const SCHEMA_VERSION = 2;
 export const WORDS = WORD_CATALOG.map((entry) => entry.word);
 
 /** The guided-drawing objects, in bridge order. */
-export const DRAWINGS = [
-  "sun", "rainbow", "flower", "house", "balloon", "caterpillar", "cat", "butterfly",
-  "fish", "unicorn", "star", "heart", "icecream", "tree", "veer", "pumpkin", "friendlyghost", "spider", "skeleton", "witchhat",
-];
+import { DRAWINGS as DRAWING_CATALOG } from '../data/drawings.js';
+export const DRAWINGS = DRAWING_CATALOG.map(item => item.id);
 
 export const MILESTONES = {
   firstHatch: "ms_first_hatch",
@@ -148,7 +148,10 @@ function normalise(raw) {
     word.plays = count(word.plays);
     s.words[w] = word;
   }
-  for (const d of DRAWINGS) {
+  for (const item of DRAWING_CATALOG) {
+    const d=item.id;
+    // Untouched seasonal activities must not add rows to an old backup.
+    if (item.art && !s.drawings[d]) continue;
     const cur = Object.assign(newDrawing(), s.drawings[d]);
     cur.steps = [0, 1, 2].map((i) => !!(cur.steps && cur.steps[i]));
     s.drawings[d] = cur;
@@ -286,6 +289,10 @@ async function recordPlayNow(kind, key, attemptId) {
   state.journey.recent.push({ kind: knd, key: item });
   state.journey.recent = state.journey.recent.slice(-MAX_RECENT);
   state.journey.plays = count(state.journey.plays + 1);
+  const keepsakes = Array.isArray(state.journey.keepsakes) ? state.journey.keepsakes : [];
+  keepsakes.push({ id: state.journey.plays, kind: knd, key: item, day: today(),
+    season: christmasActive(settings.get()) ? "christmas" : "garden" });
+  state.journey.keepsakes = keepsakes;
   state.journey.petals += 1;
 
   let rewarded = false;
@@ -305,6 +312,19 @@ async function recordPlayNow(kind, key, attemptId) {
   emit("journey:play", { kind: knd, key: item, ...result });
   if (rewarded) emit("journey:reward", { kind: knd, key: item, ...result });
   return result;
+}
+
+/** Store the child's chosen coordinates in the same write queue as completed play. */
+export function placeKeepsake(id, x, y) {
+  return enqueueWrite(async () => {
+    const rows = state.journey.keepsakes;
+    const row = Array.isArray(rows) && rows.find(entry => entry?.id === id);
+    if (!row || !Number.isFinite(x) || !Number.isFinite(y)) return false;
+    row.x = bounded(x, 0, 1);
+    row.y = bounded(y, 0, 1);
+    await changed("keepsake", { id });
+    return true;
+  });
 }
 
 /**
@@ -501,7 +521,7 @@ export async function importJSON(obj) {
 export function normaliseImportedProgress(raw) { return normalise(migrate(raw)); }
 
 export const progress = {
-  load, get, isLoaded, recordPlay, recordTrace, recordWord, recordDrawing, awardSticker, stickers,
+  load, get, isLoaded, recordPlay, placeKeepsake, recordTrace, recordWord, recordDrawing, awardSticker, stickers,
   markFirstRun, resetToday, resetAll, exportJSON, importJSON,
   normaliseImportedProgress, WORDS, DRAWINGS, ALL_GLYPHS, MILESTONES, SCHEMA_VERSION,
 };

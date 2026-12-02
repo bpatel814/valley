@@ -192,7 +192,7 @@ export class BooHollowScreen {
     }
     actions.append(this._button('visit Ba, Dada, Veer and Ishan', HAND_ICON, () => this._showLane(), 'Family doors'));
     if (friends.length) actions.append(this._button('play a lantern walk with my ghost friends', iconSVG('star'), () => this._renderTrail(), 'Play together'));
-    actions.append(this._button('go to Explore and the Discovery Glade', iconSVG('next'), () => { void router.go('discovery'); }, 'Explore'));
+    if (settings.isActivityEnabled('discovery')) actions.append(this._button('go to Explore and the Discovery Glade', iconSVG('next'), () => { void router.go('discovery'); }, 'Explore'));
     if (pages > 1) actions.append(this._button('more ghost friends', iconSVG('next'), () => { this._page = (this._page + 1) % pages; this._renderHollow(); }));
     place.append(board, actions); this.main.append(place);
     this.frame = mountCreationFrame(board);

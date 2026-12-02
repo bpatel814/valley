@@ -80,7 +80,7 @@ export class Particles {
       this.pen.x = p.x;
       this.pen.y = p.y;
       this.pen.has = true;
-      this.trail(p.x, p.y, p.v);
+      if (!d.pointerType || d.pointerType === 'pen') this.trail(p.x, p.y, p.v);
     });
     this._offEnd = bus.on("stroke:end", () => {
       this._trailLast = null;

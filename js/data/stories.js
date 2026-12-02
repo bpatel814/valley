@@ -1,3 +1,4 @@
+import { WINTER_STORIES } from './christmas-stories.js';
 // Eight three-beat picture stories. Labels are accessibility metadata for adults;
 // children choose from pictures and narration, so visible reading is never required.
 
@@ -32,6 +33,7 @@ const C = (id) => picture("character", id);
 // unavailable-picture state after that recovery is exhausted.
 const O = (id) => picture("story", id);
 export const CAUSAL_SCENE_ACTORS = Object.freeze({
+  ...Object.fromEntries(WINTER_STORIES.map(item => [item.id,item.actors])),
   "rayna-rainy-r": Object.freeze([
     Object.freeze({ id: "rayna", label: "Rayna", picture: C("family_child1") }),
   ]),
@@ -292,6 +294,7 @@ export const STORIES = Object.freeze([
       "veer|house|heart": "story_star_end_veer_house_heart",
       "veer|house|balloon": "story_star_end_veer_house_balloon",
     }),
+  ...WINTER_STORIES,
 ]);
 
 export const STORY_BY_ID = Object.freeze(Object.fromEntries(STORIES.map((item) => [item.id, item])));
@@ -369,6 +372,7 @@ export function choiceReaction(storyOrId, index, choiceId, selectedIds = []) {
  */
 export function causalSceneState(storyOrId, selectedIds = []) {
   const item = typeof storyOrId === "string" ? getStory(storyOrId) : storyOrId;
+  if (item?.winter) return {beat:selectedIds.length, phase:selectedIds.length === 3 ? 'finished' : 'playing'};
   if (!item || !CAUSAL_STORY_IDS.includes(item.id)) return null;
   const choices = [];
   for (let index = 0; index < item.encounters.length && index < selectedIds.length; index++) {

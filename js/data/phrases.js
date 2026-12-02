@@ -20,6 +20,7 @@ import { STUDIO_PHRASES } from "./studio-phrases.js";
 import { STORY_PHRASES } from "./story-phrases.js";
 import { DISCOVERY_PHRASES } from "./discovery-phrases.js";
 import { PLAY_STAGE_PHRASES } from "./play-stage-phrases.js";
+import { HIDE_PHRASES } from "./hide-phrases.js";
 import { LIVING_PLAY_PHRASES } from "./living-play-phrases.js";
 import { MESSAGE_DAY_PHRASES } from "./message-day-phrases.js";
 import { HALLOWEEN_PHRASES } from './halloween-phrases.js';
@@ -50,8 +51,10 @@ export const PHRASES = {
   ...DISCOVERY_PHRASES,
   ...PLAY_STAGE_PHRASES,
   ...LIVING_PLAY_PHRASES,
+  ...HIDE_PHRASES,
   ...MESSAGE_DAY_PHRASES,
   ...HALLOWEEN_PHRASES,
+  christmas_hello: P("Merry Christmas, little star!", "guide", "Rayna taps her Christmas portrait on the title page"),
   play_stage_performance_choose: P("Choose a show, or make your own.", "guide", "choose an authored or free puppet performance"),
   play_stage_performance_gift: P("Choose your picture from the basket. Wrap it, give it to a friend, then open the surprise.", "guide", "owned picture gift performance invitation"),
   play_stage_performance_parade: P("Make a family parade. Move your friends, make a hop, and pass a gift. You choose the order.", "guide", "child-ordered family parade invitation"),
@@ -164,6 +167,16 @@ export const PHRASES = {
   word_MASA: P("Masa.", "guide", "Optional Veer family word; whole-word recording is not yet available"),
   word_BA: P("Ba.", "guide", "Unicorn Meadow presents the word BA"),
   word_DADA: P("Dada.", "guide", "Unicorn Meadow presents the word DADA"),
+  word_HIRALBA: P("Hiral Ba.", "guide", "Unicorn Meadow names the finished picture"),
+  word_BEAR: P("Bear!", "guide", "Unicorn Meadow names the finished picture"),
+  word_UNICORNKITTY: P("Unicorn Kitty!", "guide", "Unicorn Meadow names the finished picture"),
+  word_CHELLAR: P("Chellar!", "guide", "Unicorn Meadow names the finished picture"),
+  word_TREE: P("Tree.", "guide", "Unicorn Meadow names the finished picture"),
+  word_STAR: P("Star.", "guide", "Unicorn Meadow names the finished picture"),
+  word_SANTA: P("Santa!", "guide", "Unicorn Meadow names the finished picture"),
+  word_GIFT: P("Gift.", "guide", "Unicorn Meadow names the finished picture"),
+  word_BELL: P("Bell.", "guide", "Unicorn Meadow names the finished picture"),
+  word_SNOW: P("Snow.", "guide", "Unicorn Meadow names the finished picture"),
   word_BOO: P("Boo! A friendly ghost.", "guide", "Gentle pictured short Halloween word; visual/silent fallback until an approved clip exists"),
   word_GHOST: P("Ghost.", "guide", "Original friendly ghost illustration, not a child drawing"),
   word_CANDY: P("Candy.", "guide", "Pictured Halloween word; uses visual/silent fallback until an approved clip exists"),

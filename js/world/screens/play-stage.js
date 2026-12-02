@@ -2836,7 +2836,7 @@ export class PlayStageController {
 
   _goHome() { return this._leave("map"); }
 
-  _goBack() { return this._leave(!this.enteredFromMap && settings.isRegionEnabled("treehouse") ? "treehouse" : "map"); }
+  _goBack() { return this._leave(!this.enteredFromMap && settings.isActivityEnabled("treehouse") ? "treehouse" : "map"); }
 
   _leave(destination) {
     if (!this.alive || this.checkpointing) return false;

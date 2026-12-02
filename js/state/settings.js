@@ -41,6 +41,7 @@ export const REGIONS = [
 // Nov 16 2026). The ones off by default are being rebuilt as toys; each returns to
 // the default set when it passes.
 export const ACTIVITY_SWITCHES = [
+  "discovery", "treehouse",
   "town-tracks", "water-garden", "play-stage",
   "animal-friends", "rolling-run", "river-run", "toy-workshop", "build-lab",
   "picnic", "music-band", "picture-post", "boo-hollow",
@@ -48,6 +49,7 @@ export const ACTIVITY_SWITCHES = [
 // Nov 16 2026 pruning rule (Balk): Town and Water garden would need a rebuild to be
 // good, so they are off by default too; the code and saves stay for a parent's switch.
 export const ACTIVITIES_OFF_BY_DEFAULT = [
+  "discovery", "treehouse", "play-stage",
   "town-tracks", "water-garden", "rolling-run", "river-run", "toy-workshop", "build-lab",
   "picnic", "music-band", "picture-post", "boo-hollow",
 ];
@@ -85,6 +87,7 @@ function sanitise(s) {
   out.darkPaper = !!out.darkPaper;
   // Do not add a field to untouched v8 settings; old backups stay byte-equivalent.
   if (Object.hasOwn(out, 'halloweenOff')) out.halloweenOff = out.halloweenOff === true;
+  if (Object.hasOwn(out, 'christmasOff')) out.christmasOff = out.christmasOff === true;
   out.playStageInviteSeen = !!out.playStageInviteSeen;
   // Grown-up choice: Cat friend opens the older full corner instead of the toy.
   if (Object.hasOwn(out, "catCornerFull")) out.catCornerFull = out.catCornerFull === true;
@@ -93,6 +96,9 @@ function sanitise(s) {
     const chosen = out.activities && typeof out.activities === "object" && !Array.isArray(out.activities) ? out.activities : {};
     out.activities = Object.fromEntries(Object.entries(defaultActivities())
       .map(([id, on]) => [id, typeof chosen[id] === "boolean" ? chosen[id] : on]));
+    // Older versions materialised every default after *any* switch changed.
+    // Their true Play Stage value cannot identify an intentional restoration.
+    if (!out.activitySetR2) out.activities["play-stage"] = false;
   }
   const volume = (value, fallback) => {
     const n = Number(value);
@@ -143,6 +149,7 @@ export function isLoaded() { return loaded; }
 export async function set(patch) {
   const wasMuted = state.muted;
   const chosen = { ...(patch || {}) };
+  if (chosen.activities) chosen.activitySetR2 = true;
   // The first switch a parent touches fixes the whole current set, so later
   // changes to the curated default never flip their other choices.
   if (chosen.activities && !state.activities) chosen.activities = { ...defaultActivities(), ...chosen.activities };

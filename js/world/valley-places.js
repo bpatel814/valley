@@ -23,9 +23,9 @@ export const VALLEY_PLACES = Object.freeze([
 export const VALLEY_THINGS = Object.freeze({
   garden: { friend: 'caterpillar', label: 'Garden: trace with the caterpillar' },
   meadow: { friend: 'unicorn', label: 'Write a name with the unicorn' },
-  stories: { art: 'assets/art/final/home/books.webp', label: 'Stories' },
+  stories: { art: 'assets/art/final/home/storybook-door.webp', label: 'Stories' },
   studio: { art: 'assets/art/final/places/art.webp', label: 'Paint and stamp', easel: true },
-  bridge: { art: 'assets/art/final/characters/bridge_idle.webp', label: 'Draw along' },
+  bridge: { art: 'assets/art/final/home/drawing-door.webp', label: 'Draw along' },
   discovery: { art: 'assets/art/final/characters/discovery_idle.webp', label: 'Puzzles' },
   'town-tracks': { art: 'assets/art/final/town-map.svg', label: 'Town' },
   treehouse: { art: 'assets/art/final/places/together.webp', label: 'Scrapbook' },
@@ -66,6 +66,7 @@ export function valleyLayout(isOpen) {
 // On small screens a newly enabled place can extend the same meadow to the right.
 export const BIG_ROUTES = Object.freeze(['grandma', 'piano', 'garden', 'studio', 'meadow', 'animal-friends']);
 export const HOME_ANCHORS = Object.freeze({
+  'keepsake-tree': [.49,.59,.52,.54], 'family-visitor': [.63,.65,.68,.62],
   grandma: [.105,.59,.14,.58], piano: [.89,.59,.83,.49],
   garden: [.085,.97,.115,.91], meadow: [.247,.95,.42,.73],
   studio: [.916,.98,.875,.89], 'animal-friends': [.752,.96,.62,.94],

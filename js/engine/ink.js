@@ -188,7 +188,7 @@ export class InkLayer {
     if (live.length >= this._lens.length) this._growLens();
     this._lens[live.length] = this._lens[live.length - 1] + d;
     live.push(clean);
-    this._lastMove = clean;
+    this._lastMove = pt;
     this._dirty = true;
     this._schedule();
     return true;
@@ -376,7 +376,7 @@ export class InkLayer {
     // One sparkle-trail event per frame, not one per digitiser sample: fx.js listens.
     if (this.emitMove && live && this._lastMove) {
       const m = this._lastMove;
-      emit("stroke:move", { x: m.x, y: m.y, v: m.v || 0 });
+      emit("stroke:move", { x: m.x, y: m.y, v: m.v || 0, pointerType: this.pointerType });
       this._lastMove = null;
     }
 

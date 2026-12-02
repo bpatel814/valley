@@ -1,6 +1,8 @@
 // Rainbow Bridge: choose a picture, follow a broad guide, then make it your own.
+import { targetStrokes } from "../../engine/scorer.js";
 import { Tracer } from "../../engine/tracer.js";
-import { DRAWINGS, drawingById, drawingHasMarks, drawingSVG, glyphForStep } from "../../data/drawings.js";
+import { DRAWINGS, drawingById, drawingShelf, drawingHasMarks, drawingSVG, glyphForStep } from "../../data/drawings.js";
+import { showLivingDrawing, livingDrawingPng } from "../drawing-alive.js";
 import router, { homeButton, muteButton, tapify, recoveryAction } from "../router.js";
 import { addScenery } from "../scene.js";
 import art from "../art.js";
@@ -105,6 +107,13 @@ function iconButton(icon, label, className, onTap) {
 }
 
 function appendSubjectArt(host, item, className = "") {
+  if (item.art) {
+    const picture=document.createElement('img');
+    picture.src='assets/art/final/'+item.art+'.webp'; picture.className=className;
+    picture.alt=item.label; picture.draggable=false;
+    picture.onerror=()=>{host.innerHTML=drawingSVG(item,{className,title:item.label});};
+    host.appendChild(picture); return;
+  }
   const model = className === "bridge-model-art" ? art.get(`models/draw_${item.id}`) : null;
   const image = model || art.get(`stickers/draw_${item.id}`);
   if (image) {
@@ -195,7 +204,18 @@ export const bridge = {
     this._inputGuard = event => { if (this._moving || this._checkpointing || this._finishing) { event.preventDefault(); event.stopImmediatePropagation(); } };
     root.addEventListener("pointerdown", this._inputGuard, true);
     this._offs = [
-      bus.on("stroke:start", () => { this._penDown = true; }),
+      bus.on("stroke:start", () => { this._penDown = true; this._hintPip?.remove(); }),
+      bus.on("trace:idle", cue => {
+        const tracer=this.tracer;
+        if (!tracer || this._watching || this._blocked() || cue.char!==this.item?.id) return;
+        const p=targetStrokes(tracer.glyph)[cue.strokeIndex]?.[0]; if (!p) return;
+        this._hintPip?.remove();
+        const pip=document.createElement('img'); pip.src='assets/art/final/characters/pip_idle.webp'; pip.alt='';
+        pip.className='bridge-start-friend';
+        pip.style.left=(tracer.box.x+p.x*tracer.box.w/100)+'px'; pip.style.top=(tracer.box.y+p.y*tracer.box.h/100)+'px';
+        tracer.el.appendChild(pip); this._hintPip=pip;
+        clearTimeout(this._pipTimer); this._pipTimer=setTimeout(()=>pip.remove(),2600);
+      }),
       bus.on("stroke:end", () => { this._penDown = false; }),
     ];
     this._boundLayout = () => this._layoutPaper();
@@ -222,7 +242,11 @@ export const bridge = {
     this.item = null;
     this.root.classList.remove("is-drawing", "is-reward", "is-choosing-mode");
     this.root.classList.add("is-picking");
-    const model = bridgeSubjectPage(page);
+    this._shelf = drawingShelf(settings.get());
+    const today = new Date();
+    const dayIndex = Math.floor(Date.UTC(today.getFullYear(),today.getMonth(),today.getDate()) / 86400000);
+    const featured = this._shelf[dayIndex % Math.min(5,this._shelf.length)];
+    const model = bridgeSubjectPage(page,this._shelf);
     this._pickerPage = model.page;
     this.main.innerHTML =
       '<div class="bridge-picker">' +
@@ -237,11 +261,24 @@ export const bridge = {
       button.className = "bridge-choice tap";
       button.setAttribute("aria-label", item.label);
       appendSubjectArt(button, item, "bridge-choice-art");
+      const saved=progress.get().drawings?.[item.id];
+      const drafts=[...this._modeDrafts.values()].filter(d=>d.id===item.id && d.strokes?.length).sort((a,b)=>b.at-a.at);
+      if (item===featured) {
+        const ribbon=document.createElement('span'); ribbon.className='bridge-daily-ribbon';
+        ribbon.textContent='★'; ribbon.setAttribute('aria-hidden','true'); button.appendChild(ribbon);
+        button.setAttribute('aria-description',"Today's drawing");
+      }
+      if (drafts.length || saved?.steps?.some(Boolean)) {
+        const dots=document.createElement('span'); dots.className='bridge-choice-progress';
+        dots.setAttribute('aria-hidden','true'); dots.textContent=drafts.length?'✎':[0,1,2].map(i=>saved.steps[i]?'●':'○').join(' ');
+        button.appendChild(dots);
+      }
       tapify(button, () => {
         if (!this._alive || this._workView !== view) return;
         sfx.play("tap");
         speech.object(item.id);
-        this._showModes(item);
+        const draft=drafts[0], step=draft?.step ?? nextDrawingStep(saved);
+        this._start(item,step,draft?.strokes,draft?.attemptId,draft?.coordinateSpace,draft?.mode,draft?.guideRevision);
       });
       subjects.appendChild(button);
     }
@@ -324,7 +361,7 @@ export const bridge = {
     const back = iconButton("back", "choose a different picture", "bridge-mode-back", () => {
       if (!this._alive || this._workView !== view) return;
       sfx.play("tap");
-      const index = Math.max(0, DRAWINGS.findIndex((drawing) => drawing.id === item.id));
+      const index = Math.max(0, (this._shelf || drawingShelf(settings.get())).findIndex((drawing) => drawing.id === item.id));
       this._showPicker(Math.floor(index / BRIDGE_SUBJECT_PAGE_SIZE));
     });
     this.main.querySelector(".bridge-mode-back-wrap").appendChild(back);
@@ -623,7 +660,9 @@ export const bridge = {
     try {
       if (!await this._rememberModeDraft()) { if (this._active(visit)) this.tracer?.continueDrawing?.(); return false; }
       if (!this._active(visit)) return false;
-      const png = this.tracer.ink?.toPNG ? this.tracer.ink.toPNG(512, 512) : null;
+      const painted = snapshot.coordinateSpace === 'glyph' ? await livingDrawingPng(item,snapshot.strokes) : null;
+      if (!this._active(visit)) return false;
+      const png = painted || this.tracer.ink?.toPNG?.(512,512) || null;
       const savedPicture = await saveBridgePicture({ id: item.id, step, png, strokes: snapshot.strokes, attemptId });
       if (!savedPicture) throw new Error("picture refused");
       if (!this._active(visit)) return false;
@@ -666,34 +705,21 @@ export const bridge = {
     this.main.innerHTML =
       '<div class="bridge-reward">' +
         '<div class="bridge-reward-burst" aria-hidden="true"></div>' +
-        '<div class="bridge-preview"></div>' +
+        '<button type="button" class="bridge-preview tap"></button>' +
         '<div class="bridge-petals" aria-label="flower petals"></div>' +
         '<div class="bridge-reward-actions"></div>' +
       '</div>';
 
     const preview = this.main.querySelector(".bridge-preview");
-    if (png) {
-      const image = document.createElement("img");
-      image.src = png;
-      image.alt = `your drawing inspired by ${item.label}`;
-      preview.appendChild(image);
-    } else {
-      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-      svg.classList.add("bridge-preview-ink");
-      svg.setAttribute("viewBox", "0 0 100 100");
-      svg.setAttribute("role", "img");
-      svg.setAttribute("aria-label", `your drawing inspired by ${item.label}`);
-      for (const [index, stroke] of (snapshot && snapshot.strokes || []).entries()) {
-        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-        path.setAttribute("d", stroke.map((point, pointIndex) => `${pointIndex ? "L" : "M"}${point.x} ${point.y}`).join(" "));
-        path.setAttribute("fill", "none");
-        path.setAttribute("stroke", ["#f2799b", "#f2b84b", "#58bfa8", "#5aa9e6", "#9a7fe0"][index % 5]);
-        path.setAttribute("stroke-width", "3");
-        path.setAttribute("stroke-linecap", "round");
-        path.setAttribute("stroke-linejoin", "round");
-        svg.appendChild(path);
-      }
-      preview.appendChild(svg);
+    preview.setAttribute('aria-label', `play with your drawing of ${item.label}`);
+    if (snapshot?.coordinateSpace === 'glyph' && snapshot.strokes?.length) {
+      showLivingDrawing(preview,item,snapshot.strokes,motion => {
+        const sound=({ring:'ding',open:'unwrap',lights:'jingle',wave:'snow',twirl:'sparkle',swing:'ding'})[motion] || 'tap';
+        sfx.play(sound);
+      });
+    } else if (png) {
+      const image=document.createElement('img'); image.src=png;
+      image.alt=`your drawing inspired by ${item.label}`; preview.appendChild(image);
     }
     if (drawingResult && drawingResult.earned) preview.classList.add("earned-sticker");
 
@@ -712,12 +738,16 @@ export const bridge = {
     const primary = iconButton(advances ? "next" : "replay", advances ? "next drawing step" : "draw it again", "bridge-primary", () => {
       if (!this._alive || this._workView !== view) return;
       sfx.play("tap");
-      this._start(item, nextStep, null, newAttempt(item.id, nextStep), null, this.mode);
+      this._start(item, nextStep, null, null, null, this.mode);
     });
+    if (advances) {
+      primary.innerHTML=ICONS[nextStep===1?'follow':'invent'];
+      primary.classList.add('bridge-next-challenge');
+    }
     const choose = iconButton("choose", "choose another picture", "bridge-choose", () => {
       if (!this._alive || this._workView !== view) return;
       sfx.play("tap");
-      const index = Math.max(0, DRAWINGS.findIndex((drawing) => drawing.id === item.id));
+      const index = Math.max(0, (this._shelf || drawingShelf(settings.get())).findIndex((drawing) => drawing.id === item.id));
       this._showPicker(Math.floor(index / BRIDGE_SUBJECT_PAGE_SIZE));
       speech.say("ui_lets_draw");
     });
@@ -731,6 +761,7 @@ export const bridge = {
 
   _destroyTracer() {
     this._workView = (this._workView || 0) + 1;
+    clearTimeout(this._pipTimer); this._hintPip?.remove(); this._hintPip=null;
     this._layoutObserver?.disconnect(); this._layoutObserver = null;
     for (const [button, guard] of this._toolGuards || []) button.removeEventListener('click', guard, true);
     this._toolGuards = [];
@@ -767,7 +798,7 @@ export const bridge = {
     if (this.root && this.root.classList.contains("is-drawing") && this.item) {
       return this._showModes(this.item, { preserve: true });
     } else if (this.root && this.root.classList.contains("is-choosing-mode") && this.item) {
-      const index = Math.max(0, DRAWINGS.findIndex((drawing) => drawing.id === this.item.id));
+      const index = Math.max(0, (this._shelf || drawingShelf(settings.get())).findIndex((drawing) => drawing.id === this.item.id));
       return this._showPicker(Math.floor(index / BRIDGE_SUBJECT_PAGE_SIZE));
     } else return router.go("map", {}, { dir: "right" });
   },

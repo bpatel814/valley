@@ -5,10 +5,12 @@ import router, { makeButton, muteButton } from '../router.js';
 import { Character } from '../characters.js';
 import { addScenery, picture } from '../scene.js';
 import sfx from '../../audio/sfx.js';
+import speech from '../../audio/speech.js';
+import { personPose } from '../../data/people.js';
 import { loopPip, onPaintedTouch, paintReaction, touchTheScene } from '../pip.js';
 import settings from '../../state/settings.js';
 import { valleyProfile } from '../../data/valley-profiles.js';
-import { seasonHero, seasonLogo, seasonLogoFallback, halloweenActive } from '../../data/season.js';
+import { seasonHero, seasonLogo, seasonLogoFallback, halloweenActive, christmasActive, christmasArt } from '../../data/season.js';
 
 export const welcome = {
   id: 'welcome',
@@ -23,6 +25,13 @@ export const welcome = {
     const scenery = addScenery(root, 'map');
     const autumn = halloweenActive(settings.get()) && picture('halloween/boo-hollow-background-v1', { className: 'scene-layer' });
     if (autumn) scenery.replaceChildren(autumn);
+    if (christmasActive(settings.get())) {
+      const winter = document.createElement('img');
+      winter.alt = '';
+      winter.className = 'scene-layer';
+      winter.src = christmasArt('valley-snow');
+      scenery.replaceChildren(winter);
+    }
     root.insertAdjacentHTML('beforeend', `<div class="welcome-title"><img src="${seasonLogo(profile, settings.get())}" data-fallback="${seasonLogoFallback(profile, settings.get())}" alt="${profile.title}" draggable="false"/></div><div class="welcome-unicorn"></div><div class="welcome-caterpillar"></div><div class="welcome-pip"></div><div class="welcome-play"></div>`);
     const logo = root.querySelector('.welcome-title img');
     logo.addEventListener('error', () => {
@@ -38,7 +47,18 @@ export const welcome = {
       hero.classList.toggle('title-costume', heroLook.costume && child.alt === heroLook.alt);
       hero.append(child); root.append(hero);
       let move = 0;
-      onPaintedTouch(hero, () => paintReaction(hero, ['wave','hop','twirl'][move++ % 3], 'giggle'), heroLook.alt);
+      const christmas = christmasActive(settings.get());
+      if (christmas) {
+        const wave = personPose(profile.id, 'christmas-wave');
+        if (wave) {
+          child.src = wave;
+          hero.classList.add('title-costume');
+        }
+      }
+      onPaintedTouch(hero, () => {
+        paintReaction(hero, ['wave','hop','twirl'][move++ % 3], christmas ? 'jingle' : 'giggle');
+        if (christmas && move === 1 && !settings.get().muted) void speech.say('christmas_hello');
+      }, heroLook.alt);
     }
     host.append(root);
     this._characters = [

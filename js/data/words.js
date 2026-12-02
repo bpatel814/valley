@@ -2,7 +2,8 @@
 //
 // Stable saved catalogue; each Meadow visit gets a varied, family-led choice deck.
 
-import { halloweenActive } from "./season.js";
+import { PEOPLE, TOYS } from "./people.js";
+import { christmasActive, halloweenActive } from "./season.js";
 import { GLYPHS } from "./letters.js";
 import settings from "../state/settings.js";
 
@@ -43,7 +44,21 @@ export const HALLOWEEN_WORDS = [
   { word: "PUMPKIN", kind: "word", art: "halloween/pumpkin-paper-v1" },
 ];
 // Append only: old words and their save/reward identities remain unchanged.
-export const WORDS = [...NAME_WORDS, ...SHORT_WORDS, ...HALLOWEEN_WORDS];
+const keyFromPath = path => path.replace("assets/art/final/", "").replace(".webp", "");
+const aunt = PEOPLE.find(person => person.id === "hiralba");
+const hName = { word: aunt.word, display: "HIRAL BA", kind: "name", art: keyFromPath(aunt.standing) };
+export const TOY_WORDS = TOYS.slice(0, 3).map(toy => ({
+  word: toy.name.replaceAll(" ", "").toUpperCase(), display: toy.name.toUpperCase(),
+  kind: "word", art: keyFromPath(toy.art),
+}));
+export const CHRISTMAS_WORDS = [
+  ["TREE", "christmas/tree"], ["STAR", "christmas/star"], ["SANTA", "christmas/santa-sack"],
+  ["GIFT", "christmas/gift-closed"], ["BELL", "music-band/bell-v1"], ["SNOW", "christmas/snow"],
+].map(([word, art]) => ({ word, kind: "word", art }));
+export const WORDS = [...NAME_WORDS, ...SHORT_WORDS, ...HALLOWEEN_WORDS, hName, ...TOY_WORDS, ...CHRISTMAS_WORDS];
+const relatives = PEOPLE.filter(person => person.id !== "rayna").map(person => person.word);
+const halloween = new Set(HALLOWEEN_WORDS.map(entry => entry.word));
+const christmas = new Set(CHRISTMAS_WORDS.map(entry => entry.word));
 
 function profileWord(entry, profile) {
   if (profile === "veer" && ["DADDY", "DAD"].includes(entry.word)) {
@@ -52,32 +67,33 @@ function profileWord(entry, profile) {
   return entry;
 }
 
-export function wordsForProfile(profile = settings.get().valleyProfile, inSeason = halloweenActive(settings.get())) {
+export function wordsForProfile(profile = settings.get().valleyProfile, inSeason = halloweenActive(settings.get()), winter = christmasActive(settings.get())) {
   return WORDS.filter(entry => !entry.archivedOnly && (!entry.profileOnly || entry.profileOnly === profile)
-    && (inSeason || !HALLOWEEN_WORDS.includes(entry)))
+    && (inSeason || !halloween.has(entry.word)) && (winter || !christmas.has(entry.word)))
     .map((entry) => profileWord(entry, profile));
 }
 
 /** The catalogue stays fixed. Only the pictured invitations are reordered. */
 export function wordsForLevel(level = "explore", random = Math.random, profile = settings.get().valleyProfile,
-  raynaPlays = 0, inSeason = halloweenActive(settings.get())) {
-  const deck = wordsForProfile(profile, inSeason);
+  raynaPlays = 0, inSeason = halloweenActive(settings.get()), winter = christmasActive(settings.get()), writtenToday = new Set()) {
+  const deck = wordsForProfile(profile, inSeason, winter);
   for (let i = deck.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));
     [deck[i], deck[j]] = [deck[j], deck[i]];
   }
-  const take = predicate => deck.splice(deck.findIndex(predicate), 1)[0];
   if (profile === "veer") {
     const cousins = new Set(["VEER", "RAYNA", "ISHAN"]);
     return [...deck.filter(entry => cousins.has(entry.word)), ...deck.filter(entry => !cousins.has(entry.word))];
   }
-  const self = take(entry => entry.word === "RAYNA");
-  const relative = take(entry => entry.kind === "name");
-  const opening = raynaPlays < 3 ? [self, relative] : [relative, self];
-  // At independent levels, the third invitation is a short word.
-  const third = level === "explore" ? deck.shift()
-    : take(entry => entry.kind === "word" && entry.word.length <= 3);
-  return [...opening, third, ...deck];
+  const family = relatives.map(word => deck.find(entry => entry.word === word))
+    .sort((a, b) => Number(writtenToday.has(a.word)) - Number(writtenToday.has(b.word)));
+  const self = deck.find(entry => entry.word === "RAYNA");
+  const winterChoice = CHRISTMAS_WORDS.find(entry => !writtenToday.has(entry.word)) || CHRISTMAS_WORDS[0];
+  const invitation = winter ? winterChoice : TOY_WORDS[0];
+  const opening = raynaPlays < 3 && !writtenToday.has("RAYNA")
+    ? [self, family[0], invitation] : [family[0], self, invitation];
+  const order = [...opening, family[1], ...TOY_WORDS, ...family, self, ...(winter ? CHRISTMAS_WORDS : []), ...deck];
+  return [...new Map(order.map(entry => [entry.word, entry])).values()];
 }
 
 function isRelative(entry) {
@@ -90,6 +106,12 @@ export function nextWordChoices(deck, current, seen = new Set()) {
   const available = deck.filter((entry) => entry.word !== current);
   const fresh = available.filter((entry) => !seen.has(entry.word));
   const choices = [...fresh, ...available.filter((entry) => seen.has(entry.word))].slice(0, 2);
+  const group = christmas.has(current) ? CHRISTMAS_WORDS : TOY_WORDS.some(entry => entry.word === current) ? TOY_WORDS : null;
+  if (group) {
+    const themed = available.find(entry => group.some(member => member.word === entry.word) && !seen.has(entry.word));
+    const relative = [...fresh, ...available].find(isRelative);
+    if (themed && relative) return seen.has(relative.word) ? [themed, relative] : [relative, themed];
+  }
   const hasMetFamily = [...seen].some((word) => isRelative(wordInfo(word) || {}));
   if (!hasMetFamily && !isRelative(wordInfo(current) || {}) && !choices.some(isRelative)) {
     const relative = available.find(isRelative);
@@ -104,6 +126,8 @@ export function wordInfo(word) {
   const entry = WORDS.find((e) => e.word === w);
   return entry ? profileWord(entry, settings.get().valleyProfile) : null;
 }
+
+export function displayWord(word) { return wordInfo(word)?.display || word; }
 
 /** The glyph record for every letter of a word, in order. Unknown letters are skipped. */
 export function wordGlyphs(word) {

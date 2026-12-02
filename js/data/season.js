@@ -5,6 +5,15 @@ export function halloweenActive(settings = {}, date = new Date()) {
   return (month === 9 && day >= 15) || (month === 10 && day <= 3);
 }
 
+export function christmasActive(settings = {}, date = new Date()) {
+  if (settings.christmasOff === true || !Number.isFinite(date?.getTime?.())) return false;
+  return date.getMonth() === 11 || (date.getMonth() === 0 && date.getDate() === 1);
+}
+
+export function christmasArt(key) {
+  return 'assets/art/final/christmas/' + key + '.webp';
+}
+
 export function seasonHero(profile, settings = {}, date = new Date()) {
   return profile.id === 'rayna' && halloweenActive(settings, date)
     ? { art: 'halloween/rayna-trex-idle-v2', alt: 'Rayna in her pink T-rex costume', costume: true }

@@ -1,5 +1,7 @@
 // Home: the valley itself. Five places, one tap to play, no words (see valley-places.js).
 import { Character, glyphSVG } from '../characters.js';
+import { keepsakeGarden } from '../keepsake-tree.js';
+import { christmasActive, christmasArt } from '../../data/season.js';
 import router, { tapify, muteButton, iconSVG } from '../router.js';
 import { addScenery, picture } from '../scene.js';
 import bus from '../bus.js';
@@ -170,6 +172,7 @@ export const map = {
     const backdrop = document.createElement('img');
     backdrop.className = 'scene-layer'; backdrop.alt = ''; backdrop.draggable = false;
     backdrop.src = halloweenActive(settings.get()) ? 'assets/art/final/halloween/boo-hollow-background-v1-runtime.webp' : 'assets/art/final/bg/discovery/layer1.webp';
+    if (christmasActive(settings.get())) backdrop.src = christmasArt('valley-snow');
     if (backdrop && scenery) scenery.replaceChildren(backdrop);
     const viewport = document.createElement('div');
     viewport.className = 'valley-viewport';
@@ -207,6 +210,20 @@ export const map = {
     host.append(root);
     this.root = root;
     this._offs.push(touchTheScene(root));
+    this._offs.push(keepsakeGarden({ root, field, items:this._items }));
+    if (christmasActive(settings.get())) {
+      field.addEventListener('pointerdown', event => {
+        if (event.target.closest('button,[data-painted-touch],dialog') || event.isPrimary === false) return;
+        const bounds = field.getBoundingClientRect();
+        const snow = document.createElement('span');
+        const ground = event.clientY - bounds.top > bounds.height * .49;
+        snow.className = ground ? 'snow-footprints' : 'snow-puff';
+        Object.assign(snow.style,{ left:(event.clientX-bounds.left)+'px', top:(event.clientY-bounds.top)+'px' });
+        field.append(snow);
+        sfx.play(ground ? 'crunch' : 'snow');
+        setTimeout(() => snow.remove(), 1600);
+      });
+    }
 
     const registered = new Set(router.registered());
     const isOpen = route => VALLEY_DOORS.includes(route) || (registered.has(route) && isPreviewRouteEnabled(route) && settings.isActivityEnabled(route));
@@ -394,6 +411,8 @@ export const map = {
     // Reserve both corners even while the grown-up button is still mounting.
     controls.push({x:0,y:0,w:76,h:76},{x:width-76,y:0,w:76,h:76});
     const priority = ['gallery','flowers',...BIG_ROUTES,'hero','friends','visitor','treehouse','stories','discovery','play-stage','bridge','perch','sun','cloud-west','cloud-east'];
+    priority.unshift('keepsake-tree');
+    priority.splice(priority.indexOf('hero') + 1, 0, 'family-visitor');
     const rank = id => priority.includes(id) ? priority.indexOf(id) : priority.length;
     const specs = this._items.map(item => {
       const {id} = item;
@@ -402,6 +421,12 @@ export const map = {
       if (['grandma','piano'].includes(id)) w = h = base + (tablet ? 42 : 14);
       if (height <= 350 && ['grandma','piano'].includes(id)) h = 125;
       if (id === 'hero') { h = tablet ? 130 : 96; w = Math.max(66, Math.ceil(h * .70)); }
+      if (id === 'keepsake-tree') {
+        h = christmasActive(settings.get()) ? (tablet ? Math.min(255, height * .32) : Math.min(140, height * .31)) : (tablet ? 85 : 62);
+        w = christmasActive(settings.get()) ? Math.round(h * .76) : Math.round(h * 1.48);
+      }
+      if (id === 'family-visitor') { h = tablet ? 122 : 78; w = Math.round(h*.78); }
+      if (['stories','bridge'].includes(id)) w = h = tablet ? 125 : 86;
       if (id === 'perch') w = h = Math.max(64, Math.min(108, Math.min(width,height) * .10));
       if (id === 'sun' || id.startsWith('cloud-')) { w = tablet ? 105 : 64; h = tablet ? 78 : 64; }
       if (item.kind === 'friends' || id === 'visitor') w = h = tablet ? 80 : 64;

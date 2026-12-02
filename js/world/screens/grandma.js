@@ -289,7 +289,7 @@ async function mountRoom(el, params = {}) {
   room.append(painted(HOUSE_ART + "room.webp", "fh-room-paint"), roomPerson("ba", 0, myVisit));
   const family = [...met].filter(id => id !== "ba");
   for (const [index, guestId] of family.entries()) room.append(roomPerson(guestId, index, myVisit));
-  const destinations = roomDestinations(id => settings.isRegionEnabled(id), params.sessionEnd);
+  const destinations = roomDestinations(id => settings.isActivityEnabled(id), params.sessionEnd);
   addRoomChoices(destinations, params.sessionEnd, myVisit);
   el.prepend(room);
 

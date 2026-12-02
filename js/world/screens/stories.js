@@ -12,6 +12,8 @@ import sfx from "../../audio/sfx.js";
 import resume from "../../state/resume.js";
 import settings from "../../state/settings.js";
 import { openShowAndTell } from "../show-and-tell.js";
+import progress from "../../state/progress.js";
+import { christmasActive, christmasArt } from "../../data/season.js";
 import storyState from "../../state/stories.js";
 import { STORIES, getStory, choiceAt, choiceReaction, encounterPrompt, endingPhrase, drawingFallbackForStoryPicture, causalSceneState, CAUSAL_SCENE_ACTORS } from "../../data/stories.js";
 import { drawingById, drawingSVG } from "../../data/drawings.js";
@@ -79,7 +81,10 @@ function pictureNode(spec, label = "picture", className = "story-picture") {
   if (!spec) return frame;
 
   let image = null;
-  if (spec.kind === "story") image = imageFor(`stories/${spec.id}`, "story-picture__image");
+  if (spec.kind === "painted") {
+    image = document.createElement('img');
+    Object.assign(image, {className:'story-picture__image', src:spec.src, alt:'', draggable:false});
+  } else if (spec.kind === "story") image = imageFor(`stories/${spec.id}`, "story-picture__image");
   else if (spec.kind === "character") image = imageFor(`characters/${spec.id}_idle`, "story-picture__image") || imageFor(`characters/${spec.id}`, "story-picture__image");
   else if (spec.kind === "drawing") image = imageFor(`stickers/draw_${spec.id}`, "story-picture__image");
   if (image) {
@@ -132,6 +137,7 @@ function dots(index, total = 3) {
 
 export const stories = {
   id: "stories",
+  _titles: STORIES.filter(item => !item.winter),
 
   _tap(button, onTap, { page = true, recovery = false } = {}) {
     const mount = this._mountVisit, visit = this._visit;
@@ -156,7 +162,9 @@ export const stories = {
     this._heldPointers = new Set();
     this._narrationToken = 0;
     this._idleVoiceUsed = false;
-    this._libraryPage = Math.max(0, Math.min(1, Number(params.page) | 0));
+    const winter = christmasActive(settings.get());
+    this._titles = winter ? [...STORIES.filter(item => item.winter), ...STORIES.filter(item => !item.winter)] : STORIES.filter(item => !item.winter);
+    this._libraryPage = Math.max(0, Math.min(Math.ceil(this._titles.length / PAGE_SIZE)-1, Number(params.page) | 0));
     this._bookPage = Math.max(0, Number(params.bookPage) | 0);
     this.host = host;
 
@@ -223,7 +231,7 @@ export const stories = {
       // Browsing and reloading the shelf never force an unfinished story open.
       // Explicit saved storyId links still resume the exact in-progress beat.
       if (params.page == null && saved.draft) {
-        this._libraryPage = Math.max(0, Math.floor(STORIES.findIndex(item => item.id === saved.draft.storyId) / PAGE_SIZE));
+        this._libraryPage = Math.max(0, Math.floor(this._titles.findIndex(item => item.id === saved.draft.storyId) / PAGE_SIZE));
       }
       this._showLibrary();
     }
@@ -317,15 +325,21 @@ export const stories = {
     return this._applySceneState(scene, this.story, draft.choices, { animateBeat: index });
   },
 
-  _appendCausalActors(container, item) {
+  _appendCausalActors(container, item, playable = false) {
     const actors = CAUSAL_SCENE_ACTORS[item?.id];
     if (!container || !actors) return false;
     container.classList.add("has-causal-scene");
     for (const actor of actors) {
-      const node = document.createElement("span");
+      const node = document.createElement(playable ? "button" : "span");
       node.className = "story-actor";
       node.dataset.actorId = actor.id;
-      node.setAttribute("aria-hidden", "true");
+      if (playable) {
+        node.type = 'button'; node.setAttribute('aria-label','Play with ' + actor.label);
+        this._tap(node, () => {
+          sfx.play(actor.sound || ({cat:'meow',moon:'twinkle',rabbit:'boing'})[actor.id] || 'chime');
+          if (!reduced()) node.firstElementChild?.animate?.([{transform:'none'},{transform:'translateY(-7%) rotate(5deg)'},{transform:'none'}],{duration:510});
+        });
+      } else node.setAttribute("aria-hidden", "true");
       node.appendChild(pictureNode(actor.picture, actor.label));
       container.appendChild(node);
     }
@@ -340,7 +354,22 @@ export const stories = {
     if (causal) {
       container.dataset.storyBeat = String(causal.beat);
       container.dataset.storyPhase = causal.phase;
-      if (item.id === "name-mail") {
+      if (item.winter) {
+        container.dataset.winterStory = item.id;
+        container.dataset.opening = choices[0] || '';
+        if (item.id === 'chellars-tree') {
+          const cat = container.querySelector('[data-actor-id="chellar"] img');
+          if (cat) cat.src = choices[2] === 'bed' ? './assets/art/final/hide/resting-cat.webp' : item.actors[1].picture.src;
+        }
+        if (item.id === 'bears-snow-day') {
+          const friend = container.querySelector('[data-actor-id="snowman"] img');
+          if (friend) friend.src = christmasArt('story-snowman-' + (choices[0] || 'bare'));
+        }
+        if (item.id === 'santa-stuck') {
+          const santa = container.querySelector('[data-actor-id="boots"] img');
+          if (santa) santa.src = christmasArt(choices.length >= 2 ? 'santa-laugh' : 'santa-chimney');
+        }
+      } else if (item.id === "name-mail") {
         container.dataset.storyMarker = causal.marker;
         container.dataset.storyRoute = causal.route;
         container.dataset.storyDelivery = causal.delivery;
@@ -466,7 +495,7 @@ export const stories = {
   },
 
   _showLibrary() {
-    if (this.story) this._libraryPage = Math.max(0, Math.floor(STORIES.indexOf(this.story) / PAGE_SIZE));
+    if (this.story) this._libraryPage = Math.max(0, Math.floor(this._titles.indexOf(this.story) / PAGE_SIZE));
     this._destroyShowAndTell();
     this._stopNarration();
     this._destroyCharacter();
@@ -477,13 +506,17 @@ export const stories = {
     this.main.replaceChildren();
     const shell = document.createElement("section");
     shell.className = "story-library card";
-    shell.appendChild(dots(this._libraryPage, 2));
+    const pages = Math.ceil(this._titles.length / PAGE_SIZE);
+    shell.appendChild(dots(this._libraryPage, pages));
+    const date = new Date();
+    const day = Math.floor(Date.UTC(date.getFullYear(),date.getMonth(),date.getDate()) / 86400000);
+    const daily = this._titles[day % (this._titles[0]?.winter ? 4 : this._titles.length)];
 
     const grid = document.createElement("div");
     grid.className = "story-library__grid";
     const start = this._libraryPage * PAGE_SIZE;
     const saved = storyState.get();
-    for (const item of STORIES.slice(start, start + PAGE_SIZE)) {
+    for (const item of this._titles.slice(start, start + PAGE_SIZE)) {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "story-cover tap";
@@ -493,6 +526,10 @@ export const stories = {
       pictures.dataset.storyId = item.id;
       for (const spec of item.cover.slice(0, 3)) pictures.appendChild(pictureNode(spec, item.label, "story-cover__picture"));
       button.appendChild(pictures);
+      if (item.id === daily.id) {
+        button.classList.add('is-daily-story');
+        button.setAttribute('aria-description', "Today's story");
+      }
       const draft = saved.drafts?.[item.id] || (saved.draft?.storyId === item.id ? saved.draft : null);
       if (draft?.choices.length) {
         button.classList.add("has-draft");
@@ -514,9 +551,9 @@ export const stories = {
     const tools = document.createElement("div");
     tools.className = "story-library__tools";
     tools.append(
-      this._button(this._libraryPage ? "previous story pictures" : "more story pictures", iconSVG(this._libraryPage ? "replay" : "next"), "story-page", () => {
+      this._button(this._libraryPage === pages-1 ? "first story pictures" : "more story pictures", iconSVG(this._libraryPage === pages-1 ? "replay" : "next"), "story-page", () => {
         sfx.play("tap");
-        this._libraryPage = this._libraryPage ? 0 : 1;
+        this._libraryPage = (this._libraryPage + 1) % pages;
         this._showLibrary();
       }),
       this._bookButton(),
@@ -552,7 +589,9 @@ export const stories = {
       let card;
       try { card = await storyState.finishStory(item.id); }
       catch (error) { if (this._alive && this._visit === visit) this._showProblem(error, () => this._next()); return; }
-      if (card && this._alive && this._visit === visit) return this._showComplete(card);
+      if (card && this._alive && this._visit === visit) {
+        await this._keepEnding(card,visit);
+      }
       return;
     }
     this._renderBeat(true);
@@ -602,11 +641,13 @@ export const stories = {
       sceneLayer = document.createElement("div");
       sceneLayer.className = "story-causal-plane";
       world.appendChild(sceneLayer);
-      this._appendCausalActors(sceneLayer, this.story);
+      this._appendCausalActors(sceneLayer, this.story, true);
       world.classList.add("has-causal-scene");
     } else {
-      const host = document.createElement("div");
-      host.className = "story-host";
+      const host = document.createElement("button");
+      host.type = 'button'; host.className = "story-host is-playable";
+      host.setAttribute('aria-label', 'Greet the storyteller');
+      this._tap(host, () => { this.character?.bounce(); sfx.play('giggle'); });
       world.appendChild(host);
       this.character = new Character(host, { name: this.story.host, state: "idle", follow: false, art: true });
     }
@@ -616,10 +657,14 @@ export const stories = {
     sceneLayer.appendChild(props);
     if (this.story.lead && !causal) {
       world.classList.add("has-lead");
-      const lead = document.createElement("span");
-      lead.className = "story-lead";
+      const lead = document.createElement("button");
+      lead.type = 'button'; lead.className = "story-lead is-playable";
       lead.dataset.leadId = this.story.lead.id;
-      lead.setAttribute("aria-hidden", "true");
+      lead.setAttribute("aria-label", "Play with the " + this.story.lead.id);
+      this._tap(lead, () => {
+        sfx.play('twinkle');
+        if (!reduced()) lead.firstElementChild?.animate?.([{transform:'none'},{transform:'scale(1.14) rotate(9deg)'},{transform:'none'}],{duration:580});
+      });
       lead.appendChild(pictureNode(this.story.lead, this.story.label));
       world.appendChild(lead);
     }
@@ -682,7 +727,8 @@ export const stories = {
     const index = storyState.get().draft?.choices.length || 0;
     [...group.children].forEach((entry) => { entry.disabled = true; });
     button.classList.add("is-chosen");
-    sfx.play("chime");
+
+    sfx.play(option.sound || "chime");
     let draft;
     try { draft = await storyState.recordStoryChoice(this.story.id, option.id); }
     catch (error) { if (this._alive && this._visit === visit) this._showProblem(error, () => this._renderRecoveredChoice()); return; }
@@ -693,6 +739,7 @@ export const stories = {
       this._markIdle("choice-not-saved");
       return;
     }
+    group.classList?.add("has-choice");
     this.character?.set("happy");
     this.character?.bounce();
     const reactionKey = choiceReaction(this.story, index, option.id, draft.choices);
@@ -727,7 +774,16 @@ export const stories = {
       if (this._alive && this._visit === visit) this._markIdle("finish-failed");
       return;
     }
-    this._showComplete(card, true);
+    await this._keepEnding(card,visit);
+  },
+
+  async _keepEnding(card, visit) {
+    try { await progress.recordPlay('story',card.storyId,card.id); }
+    catch (error) {
+      if (this._alive && this._visit === visit) this._showProblem(error, () => this._keepEnding(card,visit));
+      return;
+    }
+    if (this._alive && this._visit === visit) this._showComplete(card,true);
   },
 
   _cardNode(card, large = false) {
@@ -777,6 +833,7 @@ export const stories = {
     this.main.replaceChildren();
     const shell = document.createElement("section");
     shell.className = "story-complete card";
+    if (newlySaved) shell.classList.add('just-finished');
     shell.appendChild(this._cardNode(card, true));
     const controls = document.createElement("div");
     controls.className = "story-complete__controls";
@@ -802,6 +859,22 @@ export const stories = {
     controls.append(done, actions);
     shell.appendChild(controls);
     this.main.appendChild(shell);
+    if (newlySaved) {
+      sfx.play('cheer');
+      const page = shell.querySelector('.story-keepsake__scene');
+      const book = shell.querySelector('.story-book-button');
+      if (!reduced() && page && book && shell.animate) {
+        const copy = document.createElement('div');
+        copy.className = 'story-page-flight';
+        copy.setAttribute('aria-hidden','true');
+        copy.append(page.cloneNode(true)); shell.append(copy);
+        const a = copy.getBoundingClientRect(), b = book.getBoundingClientRect();
+        const dx = b.x+b.width/2-a.x-a.width/2, dy = b.y+b.height/2-a.y-a.height/2;
+        const flight = copy.animate([{opacity:0,transform:'scale(1.05)'},{opacity:1,offset:.24,transform:'scale(1)'},
+          {opacity:0,transform:`translate(${dx}px,${dy}px) scale(.08) rotate(9deg)` }], {duration:1250,delay:450,fill:'both',easing:'ease-in-out'});
+        flight.finished.then(() => copy.remove(), () => copy.remove());
+      }
+    }
     resume.save({ screen: "stories", params: { view: "book" } });
     const token = this._narrationToken;
     if (newlySaved) this._say("story_ui_saved").then(() => {

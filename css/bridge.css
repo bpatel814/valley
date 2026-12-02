@@ -576,3 +576,52 @@ html.reduced-motion .bridge-petals.just-earned { animation: none; }
 @media(max-width:380px) and (orientation:portrait) {
   .bridge.is-drawing .bridge-work { grid-template-rows:78px minmax(0,1fr) 44px; }
 }
+
+.bridge-choice { position:relative; grid-template: minmax(0,1fr) / minmax(0,1fr); padding:12%; }
+.bridge-choice-art,.bridge-model-art { min-width:0; min-height:0; max-width:100%; max-height:100%; }
+.bridge-daily-ribbon {
+  position:absolute; top:-6px; right:10%; width:27%; height:34%;
+  display:grid; place-content:center; padding-bottom:7%;
+  background:#bd593e; color:#fff4bc; font-size:clamp(15px,2vw,25px);
+  clip-path:polygon(0 0,100% 0,100% 100%,50% 79%,0 100%);
+  pointer-events:none;
+}
+.bridge-choice-progress {
+  position:absolute; bottom:4%; left:50%; transform:translateX(-50%);
+  padding:1px 8px; border-radius:10px; background:#fff9e8; color:#515646;
+  font:bold 16px/1.1 system-ui; white-space:nowrap; pointer-events:none;
+}
+.bridge-start-friend {
+  width:clamp(32px,6vmin,55px); position:absolute; z-index:2; pointer-events:none;
+  transform:translate(-97%,-88%) rotate(-15deg);
+}
+.bridge-preview {
+  cursor:pointer; border:0; -webkit-appearance:none; touch-action:manipulation;
+  background:radial-gradient(ellipse at center,#fffcf1 40%,#f7e8cb);
+}
+.bridge-preview .bridge-preview-ink { display:block; overflow:visible; }
+.bridge-preview-ink g { transform-origin:center; transform-box:fill-box; }
+.bridge-preview.is-playing .bridge-child-mark {
+  animation:bridge-paint-in .8s both; animation-delay:var(--paint-delay,0ms);
+}
+.bridge-preview.is-playing g { animation:bridge-drawing-hop .9s ease .2s both; }
+.bridge-preview.is-playing:is([data-motion="ring"],[data-motion="swing"]) g {
+  transform-origin:50% 8%; animation:bridge-drawing-swing 1.4s ease both;
+}
+.bridge-preview.is-playing[data-motion="twirl"] g { animation:bridge-drawing-twirl 1.15s ease both; }
+.bridge-preview.is-playing[data-motion="open"] g { animation:bridge-gift-open .85s ease both; }
+.bridge-preview.is-playing[data-motion="swim"] g { animation:bridge-drawing-swim 1.3s ease both; }
+.bridge-preview.is-playing .bridge-waving-mark {
+  transform-box:fill-box; transform-origin:80% 95%; animation:bridge-arm-wave 1.2s ease .25s;
+}
+.bridge-preview.is-playing .bridge-ink-light { animation:bridge-light-on .85s ease .3s both; }
+@keyframes bridge-paint-in { from { fill-opacity:.05; } to { fill-opacity:.92; } }
+@keyframes bridge-drawing-hop { 35% { transform:translateY(-6%) rotate(-4deg); } 65% { transform:rotate(3deg); } }
+@keyframes bridge-drawing-swing { 18% { transform:rotate(12deg); } 46% { transform:rotate(-10deg); } 72% { transform:rotate(5deg); } }
+@keyframes bridge-drawing-twirl { 32% { transform:rotate(-10deg) scale(.94); } 66% { transform:rotate(12deg) scale(1.04); } }
+@keyframes bridge-gift-open { 25% { transform:scale(1.07,.88); } 57% { transform:translateY(-7%) scale(.96,1.08); } }
+@keyframes bridge-drawing-swim { 30% { transform:translateX(-8%) rotate(-5deg); } 70% { transform:translateX(6%) rotate(4deg); } }
+@keyframes bridge-arm-wave { 30%,75% { transform:rotate(15deg); } 50% { transform:rotate(-6deg); } }
+@keyframes bridge-light-on { from { opacity:.1; } to { opacity:1; } }
+@media (prefers-reduced-motion:reduce) { .bridge-preview.is-playing * { animation:none!important; } }
+html.reduced-motion .bridge-preview.is-playing * { animation:none!important; }

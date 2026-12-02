@@ -13,7 +13,7 @@
 import bus from "../world/bus.js";
 import * as sfx from "./sfx.js";
 import * as settingsMod from "../state/settings.js";
-import { halloweenActive } from "../data/season.js";
+import { halloweenActive, christmasActive } from "../data/season.js";
 
 const S = () => settingsMod.settings || settingsMod.default || settingsMod;
 const currentSettings = () => {
@@ -242,7 +242,9 @@ function seasonalPluck(freq, t, onBeat, i) {
 function scheduleStep(i, t) {
   const bar = Math.floor(i / STEPS_PER_BAR);
   const section = SECTIONS[Math.floor(bar / 4) % SECTIONS.length];
-  const seasonal = halloweenActive(currentSettings());
+  const preferences = currentSettings();
+  const seasonal = halloweenActive(preferences);
+  const winter = christmasActive(preferences);
 
   // Pads: one chord every four bars, held for the whole section.
   if (i % (STEPS_PER_BAR * 4) === 0) {
@@ -261,7 +263,10 @@ function scheduleStep(i, t) {
     if (current === "play" || onBeat) {
       const freq = section.arp[slot % section.arp.length];
       if (seasonal) seasonalPluck(freq, t, onBeat, i);
-      else pluck(freq, t, PLUCK_PEAK * (onBeat ? 1 : 0.75));
+      else if (winter && onBeat) {
+        seasonalNote(freq, t, { peak: .092, attack: .028, decay: .85 });
+        if (i % 8 === 0) seasonalNote(freq * 2, t + .12, { peak: .024, attack: .025, decay: .62 });
+      } else pluck(freq, t, PLUCK_PEAK * (onBeat ? 1 : 0.75));
     }
   }
 

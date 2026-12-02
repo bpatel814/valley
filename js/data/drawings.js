@@ -1,6 +1,8 @@
 // Rainbow Bridge teaching paths use the same 0..100 space as letters. Colored
 // models are separate illustrations so the finished activity does not look like
 // a worksheet.
+import { WINTER_DRAWINGS } from './winter-drawings.js';
+import { christmasActive, halloweenActive } from './season.js';
 const S = (id, label, intro, strokes, model) => ({ id, label, intro, strokes, model });
 
 const SUBJECTS = [
@@ -138,9 +140,9 @@ const LEGACY_GUIDES = {
   ] },
 };
 
-export const DRAWINGS = SUBJECTS.map((subject) => Object.freeze({
+export const DRAWINGS = [...SUBJECTS, ...WINTER_DRAWINGS].map((subject) => Object.freeze({
   ...subject,
-  guideDescription: GUIDE_DESCRIPTIONS[subject.id],
+  guideDescription: subject.guideDescription || GUIDE_DESCRIPTIONS[subject.id],
   guideRevision: LEGACY_GUIDES[subject.id] ? 2 : 1,
   ...(LEGACY_GUIDES[subject.id] ? {
     legacyIntro: LEGACY_GUIDES[subject.id].intro,
@@ -150,6 +152,18 @@ export const DRAWINGS = SUBJECTS.map((subject) => Object.freeze({
 }));
 
 export const DRAWING_BY_ID = Object.freeze(Object.fromEntries(DRAWINGS.map((item) => [item.id, item])));
+
+const halloweenIds = new Set(['pumpkin','friendlyghost','spider','skeleton','witchhat']);
+export function drawingShelf(preferences = {}, date = new Date()) {
+  const everyday = DRAWINGS.filter(item => !item.art && !halloweenIds.has(item.id));
+  if (christmasActive(preferences,date)) {
+    const winter = WINTER_DRAWINGS.map(item => DRAWING_BY_ID[item.id]);
+    winter.splice(2,0,DRAWING_BY_ID.star);
+    return [...winter, ...everyday.filter(item => item.id !== 'star')];
+  }
+  if (halloweenActive(preferences,date)) return [...DRAWINGS.filter(item => halloweenIds.has(item.id)), ...everyday];
+  return everyday;
+}
 
 export function drawingById(id) {
   return DRAWING_BY_ID[String(id || "").toLowerCase()] || null;

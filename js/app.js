@@ -21,7 +21,7 @@ import { wordInfo } from './data/words.js';
 import { installViewport } from './engine/viewport.js';
 import db from './state/db.js';
 import { savedWorld, temporaryDemo } from './state/saved-world.js';
-import { halloweenActive } from './data/season.js';
+import { halloweenActive, christmasActive } from './data/season.js';
 import { mountPlayInvitation } from './world/play-invitation.js';
 import { watchWorldUnlock } from './world/world-unlock-watch.js';
 import { lazyScreen, preloadScreens } from './world/lazy-screen.js';
@@ -105,6 +105,7 @@ function applySettings() {
   html.classList.toggle('reduced-motion', !!s.reducedMotion);
   html.classList.toggle('dark-paper', !!s.darkPaper);
   html.classList.toggle('halloween-active', halloweenActive(s));
+  html.classList.toggle('christmas-active', christmasActive(s));
   html.classList.toggle('hand-left', s.handedness === 'left');
   html.classList.toggle('hand-right', s.handedness !== 'left');
   music.mute(!!s.muted);

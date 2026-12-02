@@ -398,7 +398,7 @@ export default {
     const bridges = pictureButton(button('Open your kept bridges and all building options', '', () => openOptions('saved')), 'save', 'Bridges');
     host.querySelector('.build-config-launchers').append(mission, stream, bridges);
     const album = pictureButton(button('Open all your kept bridges and pictures in the family album', '', () => { void router.go('treehouse', { page: 'drawings' }); }), 'save', 'Album');
-    configSheet.querySelector('.build-options-extras').append(album);
+    if (settings.isActivityEnabled('treehouse')) configSheet.querySelector('.build-options-extras').append(album);
     const invitations = document.createElement('div'); invitations.className = 'build-invitations'; invitations.setAttribute('aria-label', 'Choose a bridge invitation');
     const crossing = button('A bridge for the caterpillar. Free building.', '', () => { change({ type: 'invitation', invitation: 'crossing' }); closeOptions(); }); crossing.dataset.invitation = 'crossing'; crossing.innerHTML = `<img src="${buildCrosserArt()}" alt=""><span>A bridge to cross</span>`;
     const delivery = button('Our picture delivery', '', () => { if (state.get().current.parcel) { change({ type: 'invitation', invitation: 'delivery' }); closeOptions(); } else void choosePicture(); }); delivery.dataset.invitation = 'delivery'; delivery.innerHTML = `<img src="${buildCrosserArt()}" alt=""><span class="build-invitation-parcel" aria-hidden="true">▧</span><span>Our picture delivery</span>`;

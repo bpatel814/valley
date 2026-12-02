@@ -191,3 +191,66 @@
   .word-alive__visitor { left: 28%; bottom: 31%; --arrival-size: 60vw; }
   .word-alive .word-alive__ink { left: 10%; width: 80%; top: 24%; }
 }
+/* The tag fills with her real strokes while the parcel waits beside the paper. */
+.meadow.learning-screen[data-parcel]:not([data-parcel=""]):not(.is-word-result) .word-row {
+  overflow: visible; padding: 7px 10px; border-radius: 10px; background: #fff4cd;
+  border: 2px solid #be9360; box-shadow: 0 3px 0 #a17b4b38; z-index: 3;
+}
+.meadow.learning-screen[data-parcel]:not([data-parcel=""]):not(.is-word-result) .meadow-subject-cue::after {
+  content: ""; position: absolute; pointer-events: none; width: 57%; height: 57%; bottom: 0; right: 0;
+  background: url("../assets/art/final/christmas/gift-closed.webp") center/contain no-repeat;
+}
+.meadow.learning-screen[data-parcel="garden"]:not(.is-word-result) .meadow-subject-cue::after {
+  background-image: url("../assets/art/final/stories/basket.webp");
+}
+.meadow[data-word="HIRALBA"] .wbox:nth-child(6),
+.meadow [data-word="HIRALBA"] canvas:nth-child(6),
+.meadow[data-word="UNICORNKITTY"] .wbox:nth-child(8),
+.meadow [data-word="UNICORNKITTY"] canvas:nth-child(8) { margin-left: .45em; }
+.meadow-stroke-friend {
+  position:absolute; width:clamp(19px,3.5vh,34px); height:clamp(19px,3.5vh,34px); object-fit:contain;
+  pointer-events:none; user-select:none; z-index:2; transform:translate(7%,-80%); transition: top .22s ease-out,left .22s ease-out;
+}
+.parcel-scene button, .winter-writing__piece, .toy-picnic__den {
+  border:0; padding:0; background:none; box-shadow:none; pointer-events:auto; touch-action:manipulation;
+}
+.parcel-scene .word-alive__visitor { left:24%; bottom:12%; width:min(48vw,62vh); height:62%; }
+.parcel-scene[data-phase="delivery"] .word-alive__visitor { animation: parcel-arrive .8s ease-out both; }
+@keyframes parcel-arrive { from { transform:translateX(-23vw); opacity:.3; } }
+.parcel-box,.parcel-toy,.toy-picnic__den,.winter-writing__piece { position:absolute; }
+.parcel-box { left:53%; bottom:6%; width:22%; height:29%; }
+.parcel-box img,.parcel-toy img,.toy-picnic__den img,.winter-writing__piece img { width:100%; height:100%; object-fit:contain; pointer-events:none; }
+.parcel-box img.parcel-ribbon { position:absolute; inset:0 0 auto 28%; width:44%; height:43%; }
+.parcel-box .word-alive__ink, .winter-writing__label .meadow-ink-label {
+  border:2px solid #bf965e; border-radius:14px; background:#fff4ce; box-shadow:0 3px 1px #50332124;
+  display:flex; justify-content:center; align-items:center; gap:0; padding:5px 8px;
+}
+.meadow .parcel-scene[data-word] .parcel-box .word-alive__ink { position:absolute; left:-10%; top:58%; width:107%; height:43%; animation:none; transform:rotate(-5deg); }
+.parcel-box .word-alive__ink canvas, .winter-writing__label canvas { min-width:0; width:0; height:100%; max-width:7vh; flex:1; }
+.parcel-toy { left:58%; bottom:35%; width:15%; height:18%; visibility:hidden; }
+.parcel-scene[data-phase="open"] .parcel-toy { visibility:visible; }
+.winter-writing { isolation:isolate; }
+.winter-writing__piece { min-width:54px; min-height:54px; }
+.winter-writing__piece[data-piece="TREE"] { left:36%; bottom:11%; width:32%; height:63%; }
+.winter-writing__piece[data-piece="STAR"] { left:47%; bottom:70%; width:10%; height:14%; }
+.winter-writing__piece[data-piece="SANTA"] { left:18%; bottom:10%; width:20%; height:39%; }
+.winter-writing__piece[data-piece="GIFT"] { left:58%; bottom:9%; width:11%; height:17%; }
+.winter-writing__piece[data-piece="BELL"] { left:51%; bottom:43%; width:9%; height:15%; }
+.winter-writing__piece[data-piece="SNOW"] { left:24%; bottom:57%; width:16%; height:23%; }
+.winter-writing__label { position:absolute; left:5%; top:19%; height:11%; width:31%; }
+.winter-writing__label .meadow-ink-label { width:100%; max-width:100%; height:100%; min-height:0; }
+.meadow.is-word-result:has(.winter-writing,.toy-picnic) .meadow-unicorn { visibility:hidden; }
+.toy-picnic__den { bottom:8%; width:22%; height:35%; }
+.toy-picnic__den[data-den="0"] { left:15%; }
+.toy-picnic__den[data-den="1"] { left:54%; }
+.toy-picnic .word-alive__visitor { left:33%; bottom:25%; width:25%; height:38%; transition:left .42s, bottom .42s; }
+.toy-picnic[data-hiding="0"] .word-alive__visitor { left:10%; bottom:19%; }
+.toy-picnic[data-hiding="1"] .word-alive__visitor { left:58%; bottom:19%; }
+@media (orientation:portrait) {
+  .parcel-box { bottom:28%; left:52%; height:16%; width:28%; }
+  .parcel-toy { bottom:45%; left:60%; }
+  .parcel-scene .word-alive__visitor { bottom:32%; left:5%; height:42%; width:65%; }
+  .winter-writing, .toy-picnic { bottom:22%; }
+}
+@media (prefers-reduced-motion:reduce) { .meadow-stroke-friend,.toy-picnic .word-alive__visitor {transition:none;} }
+.reduced-motion .meadow-stroke-friend,.reduced-motion .toy-picnic .word-alive__visitor {transition:none;}

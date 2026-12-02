@@ -269,6 +269,35 @@ function voiced(t, out, { pitch, vowel, dur, attack = 0.035, pulse = 0, level = 
 function variation() { return 0.975 + Math.random() * 0.05; }
 
 const SOUNDS = {
+  jingle(t, out) {
+    [784, 988, 1175].forEach((f0, i) => tone({ f0, t0: t + i * .105, dur: .31, peak: .11, attack: .014, out }));
+  },
+  ding(t, out) {
+    tone({ f0: 880, t0: t, dur: .78, peak: .16, attack: .012, out });
+    tone({ f0: 2200, t0: t, dur: .2, peak: .026, out });
+  },
+  snow(t, out) {
+    noiseBurst({ t0: t, dur: .48, center: 1600, sweepTo: 750, q: .65, peak: .13, buffer: pink(), out });
+  },
+  unwrap(t, out) {
+    [.0, .11, .23].forEach((delay, i) => noiseBurst({ t0: t + delay, dur: .1 + .045 * i, center: 2600 - 330 * i, q: .8, peak: .18, out }));
+  },
+  crunch(t, out) {
+    [0, .048].forEach(delay => noiseBurst({ t0: t + delay, dur: .081, center: 1450, sweepTo: 720, peak: .19, out }));
+  },
+  munch(t, out) {
+    [0, .22].forEach(delay => {
+      noiseBurst({ t0: t + delay, dur: .1, center: 830, peak: .17, out });
+      tone({ f0: 350, f1: 209, t0: t + delay, dur: .14, peak: .055, out });
+    });
+  },
+  sleigh(t, out) {
+    [0, .13, .35, .49].forEach((delay, i) => tone({ f0: i % 2 ? 1175 : 988, t0: t + delay, dur: .2, peak: .10, out }));
+    noiseBurst({ t0: t + .1, dur: .53, center: 860, sweepTo: 1500, peak: .13, buffer: pink(), out });
+  },
+  hoho(t, out) {
+    [0, .22, .46].forEach((delay, i) => tone({ type: 'triangle', f0: 240 - i * 12, f1: 161, t0: t + delay, dur: .17, peak: .15, attack: .045, out }));
+  },
   knock(t, out) {
     SOUNDS.halloween_knock(t, out, variation());
   },
@@ -445,6 +474,7 @@ const SOUNDS = {
 // voice on a tablet speaker. These land every sound between -14 and -17 dBFS, with the
 // click, the nibble and the whoosh at the quiet end. The soft clipper holds the ceiling.
 const TRIM = {
+  jingle: 4, ding: 4, snow: 12, unwrap: 6, crunch: 7, munch: 5, sleigh: 4, hoho: 4,
   knock: 8, door: 4, giggle: 4, cheer: 5, boing: 5, kiss: 7, snore: 5, meow: 4, purr: 5,
   woof: 4, moo: 4, oink: 5, beep: 5, buzz: 5, splash: 5, drip: 6, bubble: 6, rocket: 6, twinkle: 7,
   place: 6, success: 7, draw: 35,

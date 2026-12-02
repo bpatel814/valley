@@ -16,6 +16,7 @@ import { resample, pointToPolylineDistance, pointToPolylineDirectionDistance } f
 import { P } from "../world/palette.js";
 import { emit, on } from "../world/bus.js";
 import session from "../state/session.js";
+import { scratch, stopScratch } from '../audio/sfx.js';
 
 export const MATCH = { coverage: 0.5, precision: 0.4 };
 const IDLE_MS = 8000;        // quiet this long and the start dot waves at her
@@ -233,7 +234,7 @@ export class Tracer {
     this.ink = new InkLayer(this.inkCanvas, { style: { kind: "rainbow", width: 10, ...(style || {}) } });
     this.pen = new PenInput(this.inkCanvas, {
       allowFinger,
-      onStrokeStart: (pt) => this._onStart(pt),
+      onStrokeStart: (pt, event) => this._onStart(pt, event?.pointerType),
       onStrokeMove: (pt) => this._onMove(pt),
       onStrokeEnd: (pts, info) => this._onEnd(pts, info),
       onHover: (pt) => this.onStroke(pt, "hover"),
@@ -245,7 +246,8 @@ export class Tracer {
     if (typeof addEventListener === "function") addEventListener("resize", this._onWinResize);
     this._onVisibility = () => this._touched();
     document.addEventListener?.("visibilitychange", this._onVisibility);
-    this._idleOffs = [on("session:end", this._onVisibility), on("session:reset", this._onVisibility)];
+    this._idleOffs = [on("session:end", this._onVisibility), on("session:reset", this._onVisibility),
+      on('stroke:move', point => { if (this.pen?.activeType === 'pen' && point.pointerType === 'pen') scratch(point.v); })];
 
     this.resize();
     this._loopBound = (now) => this._loop(now);
@@ -379,11 +381,12 @@ export class Tracer {
     this._idleChecked = false;
   }
 
-  _onStart(pt) {
+  _onStart(pt, pointerType) {
     this._traceRevision++;
     this._touched();
+    this.ink.pointerType = pointerType;
     this.ink.begin(pt);
-    emit("stroke:start", { x: pt.x, y: pt.y, v: pt.v || 0 });
+    emit("stroke:start", { x: pt.x, y: pt.y, v: pt.v || 0, pointerType });
     this.onStroke(pt, "start");
   }
 
@@ -396,6 +399,7 @@ export class Tracer {
   }
 
   _onEnd(_pts, info = {}) {
+    if (this.ink.pointerType === 'pen') stopScratch();
     this._touched();
     if (info.discarded) {
       this.ink.undo();
@@ -683,6 +687,7 @@ export class Tracer {
   setAllowFinger(on) { this.pen.setAllowFinger(on); }
 
   destroy() {
+    if (this.ink?.pointerType === 'pen') stopScratch();
     this._traceRevision++;
     if (this._raf) cancelAnimationFrame(this._raf);
     this._raf = 0;

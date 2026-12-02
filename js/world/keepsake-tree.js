@@ -1,0 +1,284 @@
+import { christmasActive, christmasArt } from '../data/season.js';
+import { PEOPLE, personPose } from '../data/people.js';
+import progress from '../state/progress.js';
+import settings from '../state/settings.js';
+import session from '../state/session.js';
+import sfx from '../audio/sfx.js';
+import { iconSVG } from './router.js';
+
+const artRoot = 'assets/art/final/';
+const ornaments = ['ornament-red', 'ornament-blue', 'ornament-gold', 'ornament-heart'];
+const family = PEOPLE.filter(person => person.id !== 'rayna');
+const flower = artRoot + 'props/counting-flower.webp';
+const hash = value => Array.from(value).reduce((sum, ch) => sum + ch.charCodeAt(0), 0);
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+const rows = () => Array.isArray(progress.get().journey?.keepsakes) ? progress.get().journey.keepsakes : [];
+
+function node(tag, cls) {
+  const el = document.createElement(tag);
+  el.className = cls;
+  return el;
+}
+function image(src, cls = '') {
+  const el = node('img', cls);
+  el.src = src;
+  el.alt = '';
+  el.draggable = false;
+  return el;
+}
+function button(label, cls) {
+  const el = node('button', cls);
+  el.type = 'button';
+  el.setAttribute('aria-label', label);
+  return el;
+}
+function paint(row, winter) {
+  if (!winter) return flower;
+  if (row.kind === 'tree-star') return christmasArt('star');
+  if (row.kind === 'visitor') return christmasArt('ornament-heart');
+  return christmasArt(ornaments[hash(row.kind + row.key) % ornaments.length]);
+}
+function setPosition(el, x, y) {
+  el.style.left = (x * 100) + '%';
+  el.style.top = (y * 100) + '%';
+}
+
+export function keepsakeGarden({ root, field, items }) {
+  const date = new Date();
+  const winter = christmasActive(settings.get(), date);
+  const season = winter ? 'christmas' : 'garden';
+  const day = session.today();
+  const visitor = family[hash(day) % family.length];
+  const onTree = () => rows().filter(row => row && row.season === season && row.kind !== 'morning-gift');
+  const tree = button(winter ? 'Decorate my Christmas tree' : 'Plant my keepsake garden', 'valley-keepsake-tree');
+  const baseArt = winter ? christmasArt('tree') : artRoot + 'home/soil.webp';
+  tree.append(image(baseArt, 'keepsake-base'));
+  const baubles = node('span', 'keepsake-miniatures');
+  tree.append(baubles);
+  const person = button(visitor.name + ' has something for me', 'valley-family-visitor');
+  person.append(image(personPose(visitor.id, winter ? 'christmas-wave' : 'standing')));
+  const offering = image(winter ? christmasArt('ornament-heart') : flower, 'visitor-offering');
+  person.append(offering);
+  field.append(tree, person);
+  items.push({ id: 'keepsake-tree', el: tree }, { id: 'family-visitor', el: person });
+  let dialog = null;
+  let giftScene = null;
+  let alive = true;
+  let writing = false;
+  const screen = () => onTree().filter(row => Number.isFinite(row.x) && Number.isFinite(row.y));
+  const unplaced = () => onTree().filter(row => !Number.isFinite(row.x));
+  const hasVisited = () => rows().some(row => row?.kind === 'visitor' && row.day === day);
+  const starDay = winter && ((date.getMonth() === 11 && date.getDate() >= 24) || date.getMonth() === 0);
+  const morning = winter && date.getMonth() === 11 && date.getDate() === 25;
+
+  function addLights(container) {
+    if (!winter) return;
+    const visits = new Set(onTree().map(row => row.day)).size;
+    for (let i = 0; i < Math.min(3, 1 + Math.floor(visits / 3)); i++) {
+      const lights = image(christmasArt('lights'), 'keepsake-lights');
+      setPosition(lights, .5, .47 + i * .13);
+      container.prepend(lights);
+    }
+  }
+
+  function updateHome() {
+    baubles.replaceChildren();
+    const placed = screen();
+    if (!winter && !placed.length) baubles.append(image(flower, 'garden-first-flower'));
+    for (const row of placed.slice(-55)) {
+      const el = image(paint(row, winter), 'keepsake-mini');
+      setPosition(el, row.x, row.y);
+      baubles.append(el);
+    }
+    const pending = unplaced();
+    if (pending.length || morning) {
+      const incoming = image(pending.length ? paint(pending[0], winter) : christmasArt('gift-closed'), 'keepsake-waiting');
+      baubles.append(incoming);
+    }
+    addLights(baubles);
+    offering.hidden = hasVisited();
+  }
+  const close = () => {
+    if (!dialog) return;
+    dialog.close();
+    dialog.remove();
+    dialog = null;
+    giftScene = null;
+    if (alive) tree.focus({preventScroll:true});
+  };
+  async function open(gift = false) {
+    if (dialog || !alive) return;
+    const view = node('dialog', 'keepsake-workshop ' + (winter ? 'winter' : 'summer'));
+    dialog = view;
+    view.setAttribute('aria-label', winter ? 'My Christmas tree' : 'My keepsake garden');
+    root.append(view);
+    const back = button('Back to my valley', 'keepsake-back');
+    back.innerHTML = iconSVG('back');
+    back.addEventListener('click', close);
+    view.append(back);
+    view.addEventListener('cancel', event => { event.preventDefault(); close(); });
+    view.showModal();
+    const board = node('div', 'keepsake-board');
+    board.setAttribute('role', 'group');
+    board.setAttribute('aria-label', winter ? 'Branches for ornaments' : 'Earth for flowers');
+    board.append(image(baseArt, 'keepsake-base'));
+    const marks = node('div', 'keepsake-marks');
+    board.append(marks);
+    const tray = button(winter ? 'Choose the next ornament' : 'Choose the next flower', 'keepsake-tray');
+    const helper = image(personPose(visitor.id, 'cheer'), 'keepsake-helper');
+    view.append(board, helper, tray);
+    const starId = 'star-' + (date.getFullYear() - (date.getMonth() === 0 ? 1 : 0));
+    if (starDay && !onTree().some(row => row.kind === 'tree-star' && row.key === starId)) {
+      await progress.recordPlay('tree-star', starId, starId);
+    }
+    if (!view.isConnected) return;
+    let selected = null;
+    let drag = null;
+    let suppressClick = false;
+    function redraw() {
+      marks.replaceChildren();
+      addLights(marks);
+      for (const row of screen()) {
+        const mark = button('Move my ' + row.key, 'keepsake-mark');
+        mark.dataset.keepsake = String(row.id);
+        setPosition(mark, row.x, row.y);
+        mark.append(image(paint(row, winter)));
+        marks.append(mark);
+      }
+      const next = unplaced()[0];
+      tray.hidden = !next;
+      tray.replaceChildren();
+      if (next) {
+        tray.dataset.keepsake = String(next.id);
+        tray.append(image(paint(next, winter)));
+      }
+      selected = next?.id ?? null;
+      updateHome();
+    }
+    function boardPoint(x, y) {
+      const rect = board.getBoundingClientRect();
+      return [(x - rect.left) / rect.width, (y - rect.top) / rect.height];
+    }
+    async function place(id, x, y) {
+      if (writing || id == null) return;
+      writing = true;
+      try {
+        const top = winter ? clamp(y, .06, .88) : clamp(y, .42, .57);
+        const half = winter ? .075 + top * .43 : .46;
+        await progress.placeKeepsake(id, clamp(x, .5 - half, .5 + half), top);
+        if (!view.isConnected) return;
+        sfx.play(winter ? 'ding' : 'place');
+        redraw();
+        if (!settings.get().reducedMotion) helper.animate?.([{ transform:'rotate(-3deg)' },{ transform:'translateY(-4%) rotate(3deg)' },{ transform:'none' }], { duration:420 });
+      } finally { writing = false; }
+    }
+    function pick(event) {
+      const target = event.target.closest('[data-keepsake]');
+      if (!target || event.isPrimary === false || event.button > 0) return;
+      selected = Number(target.dataset.keepsake);
+      drag = { id: event.pointerId, x: event.clientX, y: event.clientY, target };
+      target.setPointerCapture?.(event.pointerId);
+    }
+    view.addEventListener('pointerdown', pick);
+    view.addEventListener('pointermove', event => {
+      if (drag?.id !== event.pointerId) return;
+      drag.target.style.translate = (event.clientX - drag.x) + 'px ' + (event.clientY - drag.y) + 'px';
+    });
+    view.addEventListener('pointercancel', () => { if (drag) drag.target.style.translate = ''; drag = null; });
+    view.addEventListener('pointerup', event => {
+      if (drag?.id !== event.pointerId) return;
+      drag.target.style.translate = '';
+      const moved = Math.hypot(event.clientX - drag.x, event.clientY - drag.y) > 9;
+      drag = null;
+      if (!moved) return;
+      suppressClick = true;
+      setTimeout(() => { suppressClick = false; }, 0);
+      const [x,y] = boardPoint(event.clientX, event.clientY);
+      if (x >= 0 && x <= 1 && y >= 0 && y <= 1) void place(selected, x, y);
+    });
+    tray.addEventListener('click', () => { if (!suppressClick) { selected = Number(tray.dataset.keepsake); sfx.play('tap'); board.classList.add('expecting'); } });
+    board.addEventListener('click', event => {
+      if (suppressClick) return;
+      const mark = event.target.closest('[data-keepsake]');
+      if (mark) { selected = Number(mark.dataset.keepsake); sfx.play(winter ? 'jingle' : 'twinkle'); return; }
+      if (selected != null) void place(selected, ...boardPoint(event.clientX, event.clientY));
+      else sfx.play(winter ? 'snow' : 'twinkle');
+    });
+    if (morning) {
+      const giftButton = button('Open Christmas presents with my family', 'morning-invite');
+      giftButton.append(image(christmasArt('gift-closed')));
+      view.append(giftButton);
+      giftButton.addEventListener('click', () => showMorning(view));
+    }
+    redraw();
+    if (gift && morning) showMorning(view);
+  }
+  function showMorning(view) {
+    if (giftScene) return;
+    giftScene = node('div','morning-family');
+    const cast = image(christmasArt('santa-wave'), 'morning-person');
+    const gift = button('Unwrap the next family present', 'morning-parcel');
+    const gifts = [
+      ['stickers/draw_butterfly.webp','flutter','twinkle'], ['stories/ball.webp','tumble','boing'],
+      ['props/scarf-stripes.webp','flutter','giggle'], ['stickers/draw_flower.webp','flutter','chime'],
+      ['stickers/draw_heart.webp','tumble','kiss'], ['stickers/meadow_bus.webp','tumble','beep'], ['hide/plush_bear_idle.webp','flutter','giggle'],
+    ];
+    const treasure = button('Play with the surprise inside', 'morning-surprise');
+    treasure.addEventListener('click', () => {
+      const [,motion,sound] = gifts[index];
+      sfx.play(sound);
+      if (!settings.get().reducedMotion) treasure.animate?.(motion === 'tumble'
+        ? [{rotate:'0deg'},{rotate:'22deg',translate:'12% -8%'},{rotate:'0deg'}]
+        : [{translate:'0 0'},{translate:'-9% -16%',rotate:'-8deg'},{translate:'0 0'}],{duration:620});
+    });
+    const current = new Set(rows().filter(row => row?.kind === 'morning-gift' && row.day === day).map(row => row.key));
+    let index = family.findIndex(person => !current.has(person.id));
+    if (index < 0) index = 0;
+    let opened = false;
+    let busy = false;
+    const paintGift = () => {
+      const member = family[index];
+      cast.src = personPose(member.id, opened ? 'opening-gift' : 'holding-gift');
+      gift.replaceChildren(image(christmasArt(opened ? 'gift-open' : 'gift-closed')));
+      treasure.hidden = !opened;
+      treasure.replaceChildren(image(artRoot + gifts[index][0]));
+      gift.setAttribute('aria-label', opened ? 'Give another present' : 'Open a present with ' + member.name);
+    };
+    gift.addEventListener('click', async () => {
+      if (busy) return;
+      if (opened) { index = (index + 1) % family.length; opened = false; }
+      else {
+        opened = true;
+        const member = family[index];
+        sfx.play('unwrap');
+        if (!current.has(member.id)) {
+          busy = true;
+          try { await progress.recordPlay('morning-gift', member.id, 'morning-' + day + '-' + member.id); current.add(member.id); }
+          finally { busy = false; }
+        }
+      }
+      paintGift();
+    });
+    const santa = button('Make Santa laugh', 'morning-santa');
+    santa.append(image(christmasArt('santa-wave')));
+    santa.addEventListener('click', () => { santa.firstChild.src = christmasArt('santa-laugh'); sfx.play('hoho'); });
+    giftScene.append(cast, gift, santa, treasure);
+    view.append(giftScene);
+    paintGift();
+  }
+  tree.addEventListener('click', () => { sfx.play(winter ? 'jingle' : 'chime'); void open(morning && !unplaced().length); });
+  person.addEventListener('click', async () => {
+    if (writing) return;
+    writing = true;
+    try {
+      if (!hasVisited()) await progress.recordPlay('visitor', visitor.id, 'visitor-' + day);
+      if (!alive) return;
+      person.firstElementChild.src = personPose(visitor.id, 'cheer');
+      sfx.play(winter ? 'jingle' : 'kiss');
+      updateHome();
+      await open();
+    } finally { writing = false; }
+  });
+  updateHome();
+  return () => { alive = false; close(); };
+}
