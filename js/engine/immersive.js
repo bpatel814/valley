@@ -20,10 +20,12 @@ export function isIpad(nav = globalThis.navigator) {
 // is showing, any control in that corner steps down below it.
 export const IPAD_CORNER = 108;
 export const IPAD_CORNER_DROP = 94; // matches the translate in css/child-targets.css
-// Corner chrome only: a small control whose box starts in the corner.
+// Corner chrome only: a small control whose box starts in the corner, or one
+// stacked right below it (Stories keeps "choose a story" under Home), so the
+// whole little column steps down together and keeps its spacing.
 export function cornerControl(rect, zone = IPAD_CORNER) {
   return rect.width > 1 && rect.width <= 130 && rect.height <= 130 && rect.right > 0 && rect.bottom > 0 &&
-    rect.left < zone && rect.top < zone * .8;
+    rect.left < zone && rect.top < zone * 2.05;
 }
 export function watchIpadCorner({ doc = globalThis.document, win = globalThis.window, nav = globalThis.navigator } = {}) {
   if (!doc || !isIpad(nav)) return () => {};
