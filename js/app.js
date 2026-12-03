@@ -23,6 +23,7 @@ import db from './state/db.js';
 import { savedWorld, temporaryDemo } from './state/saved-world.js';
 import { halloweenActive, christmasActive, snowySeason } from './data/season.js';
 import { mountPlayInvitation } from './world/play-invitation.js';
+import { watchIpadCorner } from './engine/immersive.js';
 import { watchWorldUnlock } from './world/world-unlock-watch.js';
 import { lazyScreen, preloadScreens } from './world/lazy-screen.js';
 // Activities load on first use (work order item 10, Nov 16 2026): the title and
@@ -285,6 +286,7 @@ async function boot() {
   // The first usable scene wins the network. Service-worker installation can
   // cache the full offline game after that scene is decoded and mounted.
   void pwa.init({ initialScreen: router.current() });
+  watchIpadCorner();
   // Fetch the open activities' code quietly once the first scene is up, so the
   // first tap from home does not wait (work order item 10).
   setTimeout(() => {

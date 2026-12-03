@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "e42aa8f06e67";
+const CACHE_VERSION = "a1617acdbea3";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -3410,7 +3410,7 @@ const PRECACHE_REVISIONS = {
   "./css/build-lab.css": "6450c79ca992",
   "./css/cat-toy.css": "4a4ee351f500",
   "./css/characters-art.css": "790280a93b49",
-  "./css/child-targets.css": "db08ac7e4080",
+  "./css/child-targets.css": "22976b4ee42f",
   "./css/creation-frame.css": "62fbc224412a",
   "./css/discovery.css": "c09c3eddf033",
   "./css/doctor.css": "5b6d0e9d2ba0",
@@ -3446,9 +3446,9 @@ const PRECACHE_REVISIONS = {
   "./css/valley.css": "652c7dd8e787",
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/word-alive.css": "bebabd7ffa56",
-  "./demo.html": "fb89b5d8f5d0",
-  "./index.html": "b61aa65f575a",
-  "./js/app.js": "8fe750ab2468",
+  "./demo.html": "53649df5d948",
+  "./index.html": "4db979d38e05",
+  "./js/app.js": "44b759f0e53c",
   "./js/audio/music.js": "1cf866c053b9",
   "./js/audio/recorder.js": "772f7771a61d",
   "./js/audio/sfx.js": "2e57fb4ed9e7",
@@ -3521,7 +3521,7 @@ const PRECACHE_REVISIONS = {
   "./js/engine/compat.js": "e745cf0ba181",
   "./js/engine/geom.js": "0a3112834e99",
   "./js/engine/guide.js": "ad17952121d2",
-  "./js/engine/immersive.js": "9fcb99c5833e",
+  "./js/engine/immersive.js": "22c808dfeeae",
   "./js/engine/ink.js": "49e368171b30",
   "./js/engine/pen.js": "5c5f3ffad424",
   "./js/engine/scorer.js": "d03fe84829be",
@@ -3612,7 +3612,7 @@ const PRECACHE_REVISIONS = {
   "./js/world/screens/grandma.js": "7193ae66d7c6",
   "./js/world/screens/ice-cream-shop.js": "feeee4ab2e40",
   "./js/world/screens/mama-break.js": "40effaa08f25",
-  "./js/world/screens/map.js": "73e045c4b61b",
+  "./js/world/screens/map.js": "9f3c1de28cd1",
   "./js/world/screens/meadow.js": "a94f0ee171b8",
   "./js/world/screens/music-band.js": "214e44c4bb65",
   "./js/world/screens/picnic.js": "a07903695658",

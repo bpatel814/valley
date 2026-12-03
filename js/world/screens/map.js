@@ -271,6 +271,11 @@ export const map = {
     this.arrange();
     this._resize = new ResizeObserver(() => this.arrange());
     this._resize.observe(root);
+    const fullscreenMoved = () => this._timers.push(setTimeout(() => { if (this.root === root) this.arrange(); }, 150));
+    for (const type of ['fullscreenchange', 'webkitfullscreenchange']) {
+      document.addEventListener(type, fullscreenMoved);
+      this._offs.push(() => document.removeEventListener(type, fullscreenMoved));
+    }
     viewport.addEventListener('scroll', () => { this.syncPanCue(); this.parkPip(); });
     const paintJourney = () => this.growFlowers();
     paintJourney();
@@ -415,6 +420,8 @@ export const map = {
     });
     // Reserve both corners even while the grown-up button is still mounting.
     controls.push({x:0,y:0,w:76,h:76},{x:width-76,y:0,w:76,h:76});
+    // iPad fullscreen: the system exit sits in the corner and the gear steps below it.
+    if (document.documentElement.dataset.ipadChrome === 'fullscreen') controls.push({x:0,y:0,w:112,h:196});
     const doors = this._items.filter(item => item.el.dataset.destination);
     const priority = ['keepsake-tree', ...BIG_ROUTES, 'doctor', 'family-visitor', ...doors.map(item => item.id),
       'hero', 'gallery', 'flowers', 'friends', 'visitor', 'perch', 'sun', 'cloud-west', 'cloud-east'];

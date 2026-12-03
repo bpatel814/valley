@@ -116,3 +116,9 @@
   #app .play-stage-tools .play-stage-story-picture { height: 60px; }
   #app .play-stage-tools .play-stage-tool-invite { justify-self: center; height: 64px; }
 }
+
+/* iPadOS element fullscreen draws its own round exit (X) over the top-left
+   corner. js/engine/immersive.js marks the controls that sit there; they step
+   down below it while fullscreen lasts (the Piano uses the same 112px line). */
+html[data-ipad-chrome="fullscreen"] .in-ipad-corner { translate: 0 94px; z-index: 30; }
+html[data-ipad-chrome="fullscreen"] .lifts-ipad-corner { z-index: 29 !important; }
