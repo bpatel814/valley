@@ -181,6 +181,18 @@ html.reduced-motion .fh-xmas-play img { animation:none; }
   border-radius:50%; background:radial-gradient(ellipse,#6e452e4d,transparent 72%); pointer-events:none;
 }
 .family-home .fh-room:has(.fh-room-mandir) .fh-room-mandir { left:25%; top:13%; width:32%; height:30%; }
+/* Dada rings from the mandir: a warm glow so the way in is easy to see. */
+.family-home .fh-room-mandir.is-calling { animation: fh-mandir-call 1.6s ease-in-out; }
+@keyframes fh-mandir-call {
+  0%, 100% { box-shadow: 0 3px 0 #573d2d, 0 4px 8px #38250e3b; filter: none; scale: 1; }
+  30%, 70% { box-shadow: 0 3px 0 #573d2d, 0 0 34px 16px #ffe27a; filter: brightness(1.12) saturate(1.1); scale: 1.06; }
+}
+html.reduced-motion .family-home .fh-room-mandir.is-calling { animation: none; box-shadow: 0 3px 0 #573d2d, 0 0 22px 8px #ffd665; }
+@media (prefers-reduced-motion: reduce) {
+  .family-home .fh-room-mandir.is-calling { animation: none; box-shadow: 0 3px 0 #573d2d, 0 0 22px 8px #ffd665; }
+}
+/* The Christmas present sits in front of Ba's (large) hug target. */
+.fh-room .fh-xmas-gifts, .fh-room .fh-xmas-cookies { z-index: 5; }
 .family-home .fh-room:has(.fh-room-mandir) .fh-frame { left:58%; top:14%; width:16%; height:28%; }
 .family-home .fh-room .fh-family-portrait {
   position:absolute; display:flex; align-items:flex-end; justify-content:center; gap:0; padding:2px;

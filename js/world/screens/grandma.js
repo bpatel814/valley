@@ -193,6 +193,7 @@ function leaveMandir() {
 
 function closeRoom() {
   pictureUrls.splice(0).forEach(url => URL.revokeObjectURL(url));
+  stopMandirCall();
   mandir?.close(); mandir=null;
   clearTimeout(timer);
   visit += 1;
@@ -261,12 +262,14 @@ function addRoomChoices(destination, rest, myVisit) {
   }
   const shrine=touchTarget("fh-room-mandir","Visit the mandir with Ba and Dada",()=>{
     if(!isCurrent() || mandir) return;
+    mandirFound = true; stopMandirCall();
     clearTimeout(timer); speech.cancel(); room.hidden=true;
     mandir=openMandir(host,leaveMandir);
   });
   shrine.append(painted(HOUSE_ART + "mandir-room.webp","fh-mandir-thumbnail"));
   shrine.append(painted(personPose("dada", "bell"), "fh-mandir-guide"));
   room.append(shrine);
+  callFromMandir(shrine, myVisit);
   room.append(touchTarget("fh-room-window", "back outside through the window", backOutside),
     touchTarget("fh-room-door", "back outside through the door", backOutside));
   if (destination.stories || destination.scrapbook) room.append(painted(HOUSE_ART + "room-table.webp", "fh-room-table"));
@@ -286,6 +289,32 @@ function addRoomChoices(destination, rest, myVisit) {
     button.dataset.route = route;
     room.append(button);
   }
+}
+
+// Until she has been to the mandir on this visit, Dada rings his bell from it
+// now and then (a glow and the real bell sound), so the way in is never a
+// secret. It waits for Ba's hello and for quiet, and stops after a few calls.
+let mandirCall = 0;
+let mandirFound = false;
+function stopMandirCall() { clearTimeout(mandirCall); mandirCall = 0; }
+function callFromMandir(shrine, myVisit) {
+  let calls = 0;
+  const later = ms => { stopMandirCall(); mandirCall = setTimeout(call, ms); };
+  function call() {
+    if (myVisit !== visit || mandirFound || mandir || !shrine.isConnected || room?.hidden || room?.querySelector(".fh-xmas-play")) return;
+    if (busy || speech.isSpeaking?.() || document.hidden) { later(1500); return; }
+    calls += 1;
+    shrine.classList.add("is-calling");
+    sfx.play("mandir_bell");
+    const guide = shrine.querySelector(".fh-mandir-guide");
+    animate(guide, [{ transform: "rotate(0)" }, { transform: "rotate(-5deg)" }, { transform: "rotate(4deg)" },
+      { transform: "rotate(-3deg)" }, { transform: "rotate(0)" }], 900);
+    setTimeout(() => shrine.classList.remove("is-calling"), 1700);
+    if (calls < 4) later(calls === 1 ? 7000 : 10000);
+  }
+  // Her own taps elsewhere push the next call back; the first one comes soon.
+  room.addEventListener("pointerdown", () => { if (calls && calls < 4 && !mandirFound) later(8000); }, { capture: true });
+  later(reduced() ? 2600 : 3200);
 }
 
 function placeKeepsakes(cards) {
@@ -644,16 +673,19 @@ function playDoor(house, building, where, target, label, stage) {
   const close = touchTarget("fh-house-close", `say goodbye at ${house.label}`, returnInside);
   building.prepend(close);
   close.classList.add("fh-close-when-guest");
-  return event => {
-    if (phase === "ready" && house.id === "grandparents" && event.type === "pointerdown") {
-      const opening = where.getBoundingClientRect();
-      const x = (event.clientX - opening.left) / opening.width;
-      const y = (event.clientY - opening.top) / opening.height;
-      if (x >= .12 && x <= .27 && y >= .27 && y <= .95) {
+  return () => {
+    // Ba's door always lets her in: a knock, a face at the door, then inside.
+    // (It used to open only from a thin strip of the doorway, so a tap on the
+    // door itself played knock-knock forever and the room and mandir were lost.)
+    if (house.id === "grandparents") {
+      if (phase === "ready") {
+        knock();
+        after(reduced() ? 400 : 1150, () => { sfx.play("door"); openRoom(); });
+      } else if (phase === "peeking" || phase === "outside") {
         sfx.play("door");
         openRoom();
-        return;
       }
+      return;
     }
     if (phase === "ready") knock();
     else if (phase === "peeking") stepOut();
@@ -821,6 +853,7 @@ function showStreet() {
 export async function mount(el, params = {}) {
   loadStyles();
   met.clear();
+  mandirFound = false;
   windowTurn = 0;
   lastAtDoor.clear();
   host = el;
@@ -829,7 +862,9 @@ export async function mount(el, params = {}) {
   homeControl = homeButton();
   mute = muteButton();
   host.append(homeControl, mute);
-  if (params.sessionEnd) return mountRoom(host, params);
+  // "Visit Ba" opens Ba's living room, where the mandir is. The family street
+  // is just outside her door (the room's door and window lead out to it).
+  if (params.sessionEnd || !params.street) return mountRoom(host, params);
   showStreet();
 }
 
