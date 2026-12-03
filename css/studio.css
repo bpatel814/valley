@@ -597,3 +597,20 @@
 .studio-paper-choice[data-paper="tree"] { background:#fffdf7; }
 .studio-paper-choice[data-paper="tree"] img { visibility:hidden; }
 .studio-paper-choice[data-paper="tree"]::after { content:''; position:absolute; width:49%; height:64%; border:2px solid #b39a7a; border-radius:3px; transform:rotate(7deg); box-shadow:3px 3px 0 #dbc7a6; }
+
+/* Portrait: the base .studio tray rule (two columns) stacked the six paint
+   choices three deep, so blue and the next-page arrow slid under the paper
+   and, on a phone, the swatches climbed over Home and Sound. Lay the choices
+   out in rows that fit the materials band. */
+@media (orientation: portrait), (max-aspect-ratio: 1.15) {
+  .studio .studio-main { grid-template-rows: 136px minmax(0, 1fr) 82px; }
+  .studio .studio-main.has-capacity-cue { grid-template-rows: 136px minmax(0, 1fr) 82px 48px; }
+  .studio .studio-tools { grid-template-columns: repeat(2, 64px); gap: 8px; }
+  .studio .studio-tray { grid-template-columns: repeat(3, 64px); gap: 8px; max-width: none; }
+}
+@media (orientation: portrait) and (min-width: 600px) {
+  .studio .studio-main { grid-template-rows: 112px minmax(0, 1fr) 92px; }
+  .studio .studio-main.has-capacity-cue { grid-template-rows: 112px minmax(0, 1fr) 92px 48px; }
+  .studio .studio-tools { grid-template-columns: repeat(4, 64px); }
+  .studio .studio-tray { grid-template-columns: repeat(6, 64px); }
+}

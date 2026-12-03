@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "a1617acdbea3";
+const CACHE_VERSION = "7f4e522e1715";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -3437,7 +3437,7 @@ const PRECACHE_REVISIONS = {
   "./css/show-and-tell.css": "447d99d8a0f0",
   "./css/stories.css": "6cef0f4575d7",
   "./css/story-scenes-five.css": "8153f0a08dc5",
-  "./css/studio.css": "0878174e6b52",
+  "./css/studio.css": "b4e65d592da2",
   "./css/theme.css": "57638b59a1aa",
   "./css/title-cast.css": "f4217cbb0921",
   "./css/town-tracks.css": "9fb95b992db3",
@@ -3446,8 +3446,8 @@ const PRECACHE_REVISIONS = {
   "./css/valley.css": "652c7dd8e787",
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/word-alive.css": "bebabd7ffa56",
-  "./demo.html": "53649df5d948",
-  "./index.html": "4db979d38e05",
+  "./demo.html": "ca770affe6d1",
+  "./index.html": "a96625f512a5",
   "./js/app.js": "44b759f0e53c",
   "./js/audio/music.js": "1cf866c053b9",
   "./js/audio/recorder.js": "772f7771a61d",
