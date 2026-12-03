@@ -404,3 +404,12 @@
   }
   .parcel-scene[data-placement="basket"] .parcel-box { left:68%; bottom:32%; width:16%; height:13%; }
 }
+.parcel-scene .parcel-duet {
+  position:absolute; left:66%; bottom:27%; width:18%; height:32%;
+  border:0; padding:0; background:transparent; transform-origin:bottom center;
+}
+.parcel-duet img { width:100%; height:100%; object-fit:contain; }
+.parcel-duet[hidden], .parcel-scene:not([data-phase="open"]) .parcel-duet { display:none; }
+@media (orientation:portrait) {
+  .parcel-scene .parcel-duet { left:67%; bottom:43%; width:29%; height:23%; }
+}

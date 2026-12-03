@@ -36,6 +36,7 @@
   height: 100%;
   object-fit: contain;
   object-position: 100% 100%;
+  filter: drop-shadow(1px 3px 2px #5c3c2933);
 }
 .doctor-rayna[data-pose='welcome'] .doctor-rayna-welcome,
 .doctor-rayna[data-pose='listen'] .doctor-rayna-listen,

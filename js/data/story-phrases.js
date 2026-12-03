@@ -9,9 +9,9 @@ const add = (key, text, note) => { phrases[key] = P(text, note); };
 
 add("story_ui_choose", "Choose a story picture.", "Storybook library invitation");
 add("story_ui_next", "Turn the page.", "A chosen picture has reacted; child may advance");
-add("story_ui_saved", "Your story is safe in your storybook.", "A local keepsake card was saved");
+add("story_ui_saved", "Your story is saved.", "A local keepsake card was saved");
 add("story_ui_book", "Here are your story cards.", "Open locally saved Storybook cards");
-add("story_ui_empty_book", "Your first story card is waiting to be made.", "Empty local Storybook");
+add("story_ui_empty_book", "Let’s make a story.", "Empty local Storybook");
 add("story_ui_replay", "Want to tell it a different way?", "Replay invitation without pressure");
 
 // Rayna and words that begin with the same sound.

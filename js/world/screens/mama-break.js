@@ -7,14 +7,14 @@ import music from '../../audio/music.js';
 import session from '../../state/session.js';
 import { showAdultChallenge, dismissAdultChallenge } from '../../parent/gate.js';
 
-const TEXT = "Rayna, sweetheart, remember to be kind. It's time for a little break. Let's take a breath together. I love you.";
-const TIMER_TEXT = "Rayna, sweetheart, it's time for a little break. Let's put our game down and take a breath. I love you.";
+import { BREAK_REMINDERS } from '../../data/break-reminders.js';
 const back = () => router.go('parent', { onBack: () => router.go('map', {}, { dir: 'right' }) }, { dir: 'right' });
 
 export const mamaBreak = {
   id: 'mama-break',
   mount(host, params = {}) {
     const timed = params.sessionEnd === true || session.isBreakLocked();
+    const reminder = BREAK_REMINDERS[timed ? 'timed' : 'manual'];
     host.dataset.mamaMode = timed ? 'timed' : 'manual';
     host.setAttribute('aria-label', 'A little break with Mama');
     const root = document.createElement('div');
@@ -33,7 +33,7 @@ export const mamaBreak = {
         <p class="mama-break__status" role="status" aria-live="polite"></p>
       </div>`;
     host.append(root);
-    root.querySelector('.mama-break__message').textContent = timed ? TIMER_TEXT : TEXT;
+    root.querySelector('.mama-break__message').textContent = reminder.text;
     const backButton = root.querySelector('.mama-break__back');
     if (timed) {
       backButton.innerHTML = '<span aria-hidden="true">&#9881;</span> Grown-ups';
@@ -46,7 +46,7 @@ export const mamaBreak = {
     root.querySelector('.mama-break__sound').append(this._mute);
 
     const audio = document.createElement('audio');
-    audio.src = timed ? 'assets/audio/mama-timer-heart.mp3' : 'assets/audio/mama-break-heart.mp3';
+    audio.src = reminder.file;
     audio.preload = 'auto';
     root.append(audio);
     const hear = root.querySelector('.mama-break__hear');

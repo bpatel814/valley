@@ -240,6 +240,20 @@ function seasonalPluck(freq, t, onBeat, i) {
 // ------------------------------------------------------------------ scheduler
 
 function scheduleStep(i, t) {
+  if (current === 'mandir') {
+    // Plucked open strings alternate tonic, fifth and octave. A quieter
+    // second partial gives the lingering string its tanpura-like resonance.
+    if (i % 2 === 0) {
+      const f = [146.83, 220, 293.66, 146.83][Math.floor(i / 2) % 4];
+      seasonalNote(f, t, {type:'triangle', peak:.31, attack:.04, decay:2.2});
+      seasonalNote(f * 2.004, t, {peak:.099, attack:.08, decay:1.7});
+    }
+    if (i % 32 === 17) {
+      seasonalNote(1175,t,{peak:.037,attack:.04,decay:.12});
+      seasonalNote(1480,t+.17,{peak:.03,attack:.03,decay:.15});
+    }
+    return;
+  }
   const bar = Math.floor(i / STEPS_PER_BAR);
   const section = SECTIONS[Math.floor(bar / 4) % SECTIONS.length];
   const preferences = currentSettings();
@@ -332,7 +346,13 @@ function applyLayer(seconds) {
 
 /** Cross-fade between the full 'play' bed and the 'calm' pads-only bed over 3 s. */
 export function layer(name) {
-  current = name === "calm" ? "calm" : "play";
+  const nextLayer = name === 'mandir' ? name : name === 'calm' ? 'calm' : 'play';
+  if (current !== nextLayer && (current === 'mandir' || nextLayer === 'mandir')) {
+    stopVoices();
+    step = 0;
+    if (ctx) nextTime = ctx.currentTime + .03;
+  }
+  current = nextLayer;
   applyLayer(FADE);
 }
 

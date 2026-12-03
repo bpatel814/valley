@@ -115,7 +115,7 @@ export function deleteBridgeDraft(id, step, mode = "", attemptId = null) {
 // a write that was already waiting when the adult requested it.
 export function resetBridgeDrafts() { return enqueue(() => db.del("kv", BRIDGE_DRAFTS_KEY)); }
 
-export function saveBridgePicture({ id, step, png, strokes, attemptId, at = Date.now() } = {}, { io = db } = {}) {
+export function saveBridgePicture({ id, step, png, strokes, attemptId, coordinateSpace, at = Date.now() } = {}, { io = db } = {}) {
   const subject = token(id, 40);
   const attempt = token(attemptId, 120);
   const ink = normaliseBridgeStrokes(strokes);
@@ -139,7 +139,8 @@ export function saveBridgePicture({ id, step, png, strokes, attemptId, at = Date
         }
         continue;
       }
-      const row = withinCapacity({ id: subject, day, at: Number(at) || Date.now(), png, strokes: ink, step: level, attemptId: attempt });
+      const row = withinCapacity({ id: subject, day, at: Number(at) || Date.now(), png, strokes: ink, step: level, attemptId: attempt,
+        ...(coordinateSpace==='glyph' ? {coordinateSpace} : {}) });
       await io.put("gallery", candidate, row);
       return { key: candidate, row };
     }

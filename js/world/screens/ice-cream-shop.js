@@ -4,7 +4,7 @@ import progress from '../../state/progress.js';
 import db from '../../state/db.js';
 import speech from '../../audio/speech.js';
 import sfx from '../../audio/sfx.js';
-import { christmasActive, christmasArt } from '../../data/season.js';
+import { christmasActive, christmasArt, snowySeason } from '../../data/season.js';
 import {
   SHOP_KEY,
   BASES,
@@ -140,7 +140,7 @@ function select(game, id) {
   if (JSON.stringify(next) === JSON.stringify(dish)) return;
   game.state.dish = next;
   void persist(game.state).catch(() => retrySave(game, () => persist(game.state)));
-  sfx.play(id === 'undo' ? 'tap' : 'pop');
+  sfx.play(id === 'undo' ? 'tap' : !dish.base ? 'place' : next.scoops.length > dish.scoops.length ? 'shop_scoop' : 'crunch');
   const hint = !dish.base ? 'scoop' : !readyDish(dish) && readyDish(next) ? 'serve' : '';
   render(game, true);
   if (hint && served === 0) guide(game, hint);
@@ -194,7 +194,7 @@ async function finishOrder(game) {
     await persist(state);
     await credit(game);
     if (current !== game) return;
-    sfx.play('chime');
+    sfx.play('shop_bell');
     render(game);
     void (async () => {
       if (!last.matched) {
@@ -219,7 +219,7 @@ async function nextCustomer(game) {
     game.state.last = null;
     await persist(game.state);
     if (current !== game) return;
-    sfx.play('chime');
+    sfx.play(sfx.familyCue(orderNow(game).guest, 'door'));
     render(game);
     guide(game, flavorCue(game.state.served, orderNow(game).guest));
   } catch {
@@ -386,7 +386,7 @@ export async function mount(host) {
   host.append(game.scene);
   mountControls(game);
   game.scene.style.backgroundImage =
-    'url("' + (game.winter ? christmasArt('shop-counter') : shopArt('counter')) + '")';
+    'url("' + (game.winter ? christmasArt('shop-counter') : snowySeason() ? 'assets/art/final/winter/shop.webp' : shopArt('counter')) + '")';
   await writes.catch(() => {});
   const raw = await db.getStrict('kv', SHOP_KEY);
   if (current !== game) return;
@@ -400,6 +400,7 @@ export async function mount(host) {
     }
   }
   if (current !== game) return;
+  if (!game.state.last) sfx.play(sfx.familyCue(orderNow(game).guest,'door'));
   dragInteractions(game);
   render(game);
   guide(game, game.state.last ? 'next' : flavorCue(game.state.served, orderNow(game).guest));

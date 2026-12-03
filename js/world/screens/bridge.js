@@ -2,7 +2,8 @@
 import { targetStrokes } from "../../engine/scorer.js";
 import { Tracer } from "../../engine/tracer.js";
 import { DRAWINGS, drawingById, drawingShelf, drawingHasMarks, drawingSVG, glyphForStep } from "../../data/drawings.js";
-import { showLivingDrawing, livingDrawingPng } from "../drawing-alive.js";
+import { showLivingDrawing, showSavedDrawing, livingDrawingPng } from "../drawing-alive.js";
+import { drawingPhoto, drawingPictureIndex, visibleDrawingPictures } from "../drawing-pictures.js";
 import router, { homeButton, muteButton, tapify, recoveryAction } from "../router.js";
 import { addScenery } from "../scene.js";
 import art from "../art.js";
@@ -51,6 +52,17 @@ export function nextDrawingStep(drawingState) {
   const steps = drawingState && Array.isArray(drawingState.steps) ? drawingState.steps : [];
   const open = [0, 1, 2].find((i) => !steps[i]);
   return open === undefined ? 2 : open;
+}
+
+export function nextDrawingChallenge(item, step, shelf) {
+  const count = glyphForStep(item,step).strokes.length;
+  const choices = shelf.flatMap((candidate,order) => [0,1].map(level => ({
+    item:candidate, step:level, count:glyphForStep(candidate,level).strokes.length, order,
+  })));
+  const rising = choices.filter(option => option.count>count)
+    .sort((a,b) => a.count-b.count || Number(a.item.id===item.id)-Number(b.item.id===item.id) || a.order-b.order);
+  return rising[0] || choices.find(option => option.item.id!==item.id && option.count===count)
+    || choices.find(option => option.item.id!==item.id) || {item,step,count};
 }
 
 export function bridgeTryStep(id, drawingState, drafts = new Map()) {
@@ -147,6 +159,7 @@ export const bridge = {
     this._savingCount = 0;
     this._pickerPage = 0;
     this._modeDrafts = new Map();
+    this._pictureIndex = new Map();
     this.host = host;
     const visit = this._visit;
     await this._openSavedDrawings(params, visit);
@@ -157,7 +170,11 @@ export const bridge = {
     this._openingDrawings = true;
     if (this._drawingRetry) this._drawingRetry.disabled = true;
     let drafts;
-    try { drafts = await loadBridgeDrafts(); }
+    try {
+      const [stored,pictures] = await Promise.all([loadBridgeDrafts(),drawingPictureIndex()]);
+      drafts=stored;
+      if (this._active(visit)) this._pictureIndex=pictures;
+    }
     catch {
       if (!this._active(visit)) return;
       if (!this._drawingRecovery) {
@@ -187,7 +204,7 @@ export const bridge = {
     root.className = "bridge";
     root.innerHTML = '<main class="bridge-main"></main>';
     host.appendChild(root);
-    addScenery(root, "map", { foreground: false });
+    addScenery(root, "bridge", { foreground: false });
     this.root = root;
     this.main = root.querySelector(".bridge-main");
 
@@ -254,6 +271,7 @@ export const bridge = {
         '<div class="bridge-picker-pages" aria-label="more drawing pictures"></div>' +
       '</div>';
     const picker = this.main.querySelector(".bridge-picker");
+    void this._hangPictures(picker);
     const subjects = this.main.querySelector(".bridge-subjects");
     for (const item of model.items) {
       const button = document.createElement("button");
@@ -311,6 +329,31 @@ export const bridge = {
   },
 
   _showModes(item, options = {}) { return this._transition(() => this._renderModes(item, options)); },
+
+  async _hangPictures(host, exclude='') {
+    const view=this._workView;
+    if(!this._pictureIndex?.size) return;
+    const rows=await visibleDrawingPictures(this._pictureIndex);
+    if(!this._alive || view!==this._workView || !host.isConnected) return;
+    const line=document.createElement('div');
+    line.className='bridge-picture-line'; line.setAttribute('role','group');
+    line.setAttribute('aria-label','Drawings you have kept');
+    for(const {key,row} of rows.filter(entry=>entry.key!==exclude)) {
+      const item=drawingById(row.id);
+      const picture=document.createElement('button'); picture.type='button'; picture.className='bridge-kept-picture';
+      picture.setAttribute('aria-label','Play with your saved '+item.label);
+      picture.append(drawingPhoto(row,'bridge-kept-ink'));
+      tapify(picture,()=>{
+        if(!this._alive || view!==this._workView || this._blocked()) return;
+        this.item=item;
+        this._showReward({item,step:row.step||0,png:row.png,
+          snapshot:{strokes:row.strokes,coordinateSpace:row.coordinateSpace}, drawingResult:{galleryKey:key},
+          plan:{matched:true}, archived:true});
+      });
+      line.append(picture);
+    }
+    if(line.childElementCount) host.append(line);
+  },
 
   _renderModes(item, options = {}) {
     if (!item) return;
@@ -441,6 +484,14 @@ export const bridge = {
     this.model = this.main.querySelector(".bridge-model");
     appendSubjectArt(this.model, item, "bridge-model-art");
     this.model.setAttribute("aria-description", item.guideDescription);
+    if(mode!=="watch" && this._pictureIndex?.has(item.id)) {
+      void visibleDrawingPictures(this._pictureIndex,item.id).then(([first])=>{
+        if(!first || this._workView!==view || !this._alive) return;
+        const firstTry=drawingPhoto(first.row,'bridge-first-try');
+        firstTry.alt='Your first drawing of '+item.label;
+        this.main.querySelector('.bridge-work-context')?.append(firstTry);
+      });
+    }
     this.model.setAttribute("aria-label", step === 2 ? "hide example" : item.label);
     if (step === 2) tapify(this.model, () => { if (this._alive && view === this._workView) this._toggleModel(); });
     else this.model.disabled = true;
@@ -669,9 +720,13 @@ export const bridge = {
       const painted = snapshot.coordinateSpace === 'glyph' ? await livingDrawingPng(item,snapshot.strokes) : null;
       if (!this._active(visit)) return false;
       const png = painted || this.tracer.ink?.toPNG?.(512,512) || null;
-      const savedPicture = await saveBridgePicture({ id: item.id, step, png, strokes: snapshot.strokes, attemptId });
+      const savedPicture = await saveBridgePicture({ id: item.id, step, png, strokes: snapshot.strokes, coordinateSpace:snapshot.coordinateSpace, attemptId });
       if (!savedPicture) throw new Error("picture refused");
       if (!this._active(visit)) return false;
+      const prior = this._pictureIndex?.get(item.id) || [];
+      if(savedPicture.row && !prior.some(entry=>entry.key===savedPicture.key)) {
+        prior.push({key:savedPicture.key,day:savedPicture.row.day}); this._pictureIndex?.set(item.id,prior);
+      }
       let drawingResult = { earned: false, galleryKey: savedPicture.key };
       if (plan.recordsProgress) {
         // The Bridge owns the actual keepsake row above. Passing no PNG prevents
@@ -701,12 +756,12 @@ export const bridge = {
     }
   },
 
-  _showReward({ item, step, png, snapshot, drawingResult, playResult, plan }) {
+  _showReward({ item, step, png, snapshot, drawingResult, playResult, plan, archived=false }) {
     this._destroyTracer();
     const view = this._workView;
     this._finishing = false;
     this._hinted = false;
-    this.root.classList.remove("is-drawing", "is-picking");
+    this.root.classList.remove("is-drawing", "is-picking","is-choosing-mode");
     this.root.classList.add("is-reward");
     this.main.innerHTML =
       '<div class="bridge-reward">' +
@@ -718,15 +773,10 @@ export const bridge = {
 
     const preview = this.main.querySelector(".bridge-preview");
     preview.setAttribute('aria-label', `play with your drawing of ${item.label}`);
+    const playSound=motion => sfx.play(({ring:'ding',open:'unwrap',lights:'chime',wave:'snow',twirl:'sparkle',swing:'ding',swim:'bubble',sail:'splash',fly:'whoosh',hop:'boing',dance:'giggle',nod:'twinkle'})[motion] || 'tap');
     if (snapshot?.coordinateSpace === 'glyph' && snapshot.strokes?.length) {
-      showLivingDrawing(preview,item,snapshot.strokes,motion => {
-        const sound=({ring:'ding',open:'unwrap',lights:'jingle',wave:'snow',twirl:'sparkle',swing:'ding'})[motion] || 'tap';
-        sfx.play(sound);
-      });
-    } else if (png) {
-      const image=document.createElement('img'); image.src=png;
-      image.alt=`your drawing inspired by ${item.label}`; preview.appendChild(image);
-    }
+      this._stopDrawing=showLivingDrawing(preview,item,snapshot.strokes,playSound);
+    } else if (png) this._stopDrawing=showSavedDrawing(preview,item,png,playSound);
     if (drawingResult && drawingResult.earned) preview.classList.add("earned-sticker");
 
     const petals = this.main.querySelector(".bridge-petals");
@@ -739,17 +789,19 @@ export const bridge = {
     if (playResult && playResult.rewarded) petals.classList.add("just-earned", "is-flower");
 
     const actions = this.main.querySelector(".bridge-reward-actions");
-    const nextStep = plan && Number.isInteger(plan.nextStep) ? plan.nextStep : step;
-    const advances = nextStep > step;
-    const primary = iconButton(advances ? "next" : "replay", advances ? "next drawing step" : "draw it again", "bridge-primary", () => {
+    const shelf=this._shelf || drawingShelf(settings.get());
+    const next=plan?.matched || step===2 ? nextDrawingChallenge(item,step,shelf) : {item,step,count:glyphForStep(item,step).strokes.length};
+    const primary = iconButton("next","Draw "+next.item.label+" next, "+next.count+" strokes","bridge-primary", () => {
       if (!this._alive || this._workView !== view) return;
       sfx.play("tap");
-      this._start(item, nextStep, null, null, null, this.mode);
+      this._start(next.item,next.step);
     });
-    if (advances) {
-      primary.innerHTML=ICONS[nextStep===1?'follow':'invent'];
-      primary.classList.add('bridge-next-challenge');
-    }
+    primary.innerHTML='';
+    primary.dataset.nextId=next.item.id; primary.dataset.nextStep=String(next.step);
+    appendSubjectArt(primary,next.item,'bridge-next-picture');
+    const steps=document.createElement('span'); steps.className='bridge-next-marks'; steps.setAttribute('aria-hidden','true');
+    for(let i=0;i<next.count;i++) steps.append(document.createElement('i'));
+    primary.append(steps);
     const choose = iconButton("choose", "choose another picture", "bridge-choose", () => {
       if (!this._alive || this._workView !== view) return;
       sfx.play("tap");
@@ -757,15 +809,21 @@ export const bridge = {
       this._showPicker(Math.floor(index / BRIDGE_SUBJECT_PAGE_SIZE));
       speech.say("ui_lets_draw");
     });
-    const modes = iconButton("modes", `choose how to draw ${item.label}`, "bridge-modes", () => {
+    const again = iconButton("replay", `draw ${item.label} again`, "bridge-again", () => {
       if (!this._alive || this._workView !== view) return;
       sfx.play("tap");
-      this._showModes(item, { preserve: false });
+      this._start(item,step);
     });
-    actions.append(primary, modes, choose);
+    again.append(drawingPhoto({png},'bridge-again-ink'));
+    choose.innerHTML='';
+    const cup=document.createElement('img'); cup.src='assets/art/final/places/art.webp'; cup.alt=''; choose.append(cup);
+    actions.append(primary, again, choose);
+    this.main.querySelector('.bridge-reward').dataset.archived=String(archived);
+    void this._hangPictures(this.main.querySelector('.bridge-reward'),drawingResult?.galleryKey);
   },
 
   _destroyTracer() {
+    this._stopDrawing?.(); this._stopDrawing=null;
     this._workView = (this._workView || 0) + 1;
     clearTimeout(this._pipTimer); this._hintPip?.remove(); this._hintPip=null;
     this._layoutObserver?.disconnect(); this._layoutObserver = null;

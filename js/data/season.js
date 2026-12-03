@@ -14,6 +14,18 @@ export function christmasArt(key) {
   return 'assets/art/final/christmas/' + key + '.webp';
 }
 
+// Snow lasts through February. December festivities have their own switch.
+export function snowySeason(date = new Date()) {
+  return [11, 0, 1].includes(date.getMonth());
+}
+
+export function valleyLandscape(region, preferences = {}, date = new Date()) {
+  if (halloweenActive(preferences, date)) return null;
+  if (christmasActive(preferences, date) && region === 'map') return christmasArt('valley-snow');
+  if (snowySeason(date)) return 'assets/art/final/winter/bridge-snow.webp';
+  return 'assets/art/final/bg/valley/garden.webp';
+}
+
 export function seasonHero(profile, settings = {}, date = new Date()) {
   return profile.id === 'rayna' && halloweenActive(settings, date)
     ? { art: 'halloween/rayna-trex-idle-v2', alt: 'Rayna in her pink T-rex costume', costume: true }

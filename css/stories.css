@@ -1155,3 +1155,20 @@ html.reduced-motion .story-lead { animation: none !important; transition: none !
 .story-library__tools .story-page > svg { width:27%; }
 .story-following-cover { position:relative; display:block; width:61%; height:100%; }
 .story-following-cover > :is(img,svg) { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
+
+/* Daytime story illustrations share the painted meadow outside the shelf.
+   Story-specific scenes for Christmas and night-time adventures keep their own art. */
+:root { --story-day-scene: url("../assets/art/final/bg/valley/garden.webp"); }
+:root.snow-season { --story-day-scene: url("../assets/art/final/winter/bridge-snow.webp"); }
+:is(.story-cover__scene,.story-world,.story-keepsake__scene):is(
+  [data-story-id="rayna-rainy-r"], [data-story-id="pip-bouncy-b"], [data-story-id="cat-hat-picnic"],
+  [data-story-id="cozy-c-sounds"], [data-story-id="name-mail"], [data-story-id="valley-signs"]
+) { background: var(--story-day-scene) center / cover no-repeat; }
+:is(.story-world,.story-keepsake__scene):is(
+  [data-story-id="rayna-rainy-r"], [data-story-id="pip-bouncy-b"], [data-story-id="cat-hat-picnic"],
+  [data-story-id="cozy-c-sounds"]
+)::before { display: none; }
+.snow-season :is(.story-cover__scene,.story-world,.story-keepsake__scene):is([data-story-id="moon-tune"],[data-story-id="lost-star"]) {
+  background: linear-gradient(#383063b0, #42365f9c), var(--story-day-scene) center / cover no-repeat;
+}
+.snow-season .story-world[data-story-id="moon-tune"]::before { display: none; }

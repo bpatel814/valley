@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Valley listening room</title><link rel="stylesheet" href="../css/listening-room.css"></head>
+<body><main>
+<header><h1>Valley listening room</h1><button id="theme" type="button" aria-pressed="false">Dark mode</button></header>
+<section class="player" aria-label="Listening tour"><div class="transport"><button id="tour" disabled>Play two-minute tour</button><button id="stop" disabled>Stop</button></div>
+<div class="status"><span id="now" role="status">Loading the catalog…</span><button id="mark-current" hidden>Mark for review</button></div></section>
+<h2>Sound catalog</h2>
+<div class="choices"><label>Find a line or sound<input id="search" type="search" placeholder="Search words or cue name"></label><label>Place<select id="place"><option value="">All places</option></select></label><button id="marked" aria-pressed="false">Marked only</button></div>
+<div id="count" role="status"></div><section id="rows" aria-label="Sounds and lines"></section><footer>Review marks stay in this browser. <button id="download" type="button">Save marked list</button></footer>
+</main><script type="module" src="../js/parent/listening-room.js"></script></body></html>

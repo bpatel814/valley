@@ -90,7 +90,6 @@
 .fh-room { position: absolute; inset: 0; overflow: hidden; isolation: isolate; }
 .fh-room img { display: block; user-select: none; pointer-events: none; }
 .fh-room > img:first-child { position: absolute; inset: 0; width: 100%; height: 100%; }
-.fh-room-door-paint { position: absolute; left: 84%; top: 24%; width: 14%; height: 57%; object-fit: fill; }
 .family-home .fh-room-door { left: 84%; top: 24%; width: 14%; height: 57%; }
 .family-home .fh-room-window { left: 1%; top: max(23%, 84px); width: 8%; height: 20%; }
 .family-home .fh-room-ba { left: 10%; bottom: 8%; width: 18%; height: 52%; }
@@ -173,3 +172,22 @@
   @keyframes fh-unwrap { from { opacity:0; translate:-24% 40%; scale:.5; } to { opacity:1; translate:0; scale:1; } }
 }
 html.reduced-motion .fh-xmas-play img { animation:none; }
+.family-home .fh-room-ba { left:9%; bottom:9%; width:20%; height:48%; }
+.family-home .fh-room-guest { left:32%; top:auto; bottom:19%; width:17%; height:36%; }
+.family-home .fh-room-guest[data-seat="1"] { left:61%; bottom:15%; width:16%; height:42%; }
+.family-home .fh-room :is(.fh-person-paint,.fh-room-prop) { filter:drop-shadow(1px 4px 2px #58341d50); }
+.family-home .fh-room :is(.fh-room-ba,.fh-room-guest)::before {
+  content:""; position:absolute; inset:auto 14% -.6% 14%; height:5%;
+  border-radius:50%; background:radial-gradient(ellipse,#6e452e4d,transparent 72%); pointer-events:none;
+}
+.family-home .fh-room:has(.fh-room-mandir) .fh-room-mandir { left:25%; top:13%; width:32%; height:30%; }
+.family-home .fh-room:has(.fh-room-mandir) .fh-frame { left:58%; top:14%; width:16%; height:28%; }
+.family-home .fh-room .fh-family-portrait {
+  position:absolute; display:flex; align-items:flex-end; justify-content:center; gap:0; padding:2px;
+  background:linear-gradient(#e3f2ef,#fcf1ca 78%,#e2c28c); border:4px solid #945f36;
+  border-radius:5px; box-shadow:0 2px 4px #62432355;
+}
+.fh-portrait-person { position:absolute; left:-18%; bottom:-3%; width:80%; height:100%; }
+.fh-portrait-person:nth-child(2) { left:24%; width:54%; height:58%; z-index:1; }
+.fh-portrait-person:nth-child(3) { left:57%; width:48%; height:93%; }
+.fh-portrait-person img { width:100%; height:100%; object-fit:contain; object-position:center bottom; }

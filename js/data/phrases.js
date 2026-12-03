@@ -50,7 +50,7 @@ const P = (text, speaker, note) => ({ text, speaker: speaker || "guide", note: n
 import { MANDIR_LINES } from './mandir-phrases.js';
 import { DOCTOR_LINES } from './doctor.js';
 export const PHRASES = {
-  beach_picnic_choose: P("Pick a snack. Who would like a bite?", "guide", "Beach picnic opens"),
+  beach_picnic_choose: P("Who wants a bite?", "guide", "Beach picnic opens"),
   beach_picnic_yum: P("Yum! Who else is hungry?", "guide", "Another toy is waiting"),
   beach_picnic_shell: P("A shell for sharing with your friends!", "guide", "All three toys had a snack"),
 
@@ -115,7 +115,7 @@ export const PHRASES = {
   grandma_recap_discovery: P("Look what you explored today.", "guide", "Ba acknowledges an actually completed Discovery activity from today"),
   grandma_recap_picture: P("Your picture is safe in our family album.", "guide", "Ba shows an actual saved picture from today"),
   grandma_rest_ready: P("All done for now. Let's rest together.", "guide", "the child chooses a calm end with Ba"),
-  ui_map_invite: P("Pick a friend or a place. You can draw, build, or make a story.", "guide", "first map invitation; Pip repeats it on request"),
+  ui_map_invite: P("Where shall we play?", "guide", "first map invitation; Pip repeats it on request"),
   ui_try_the_path: P("You can follow the path, or make it your own.", "guide", "optional support in guided drawing"),
   family_mural_intro: P("Let's make a picture together!", "guide", "family co-play mural"),
   mural_turn_full: P("Pass the pen, or keep your mural.", "guide", "current family mural turn reaches its stored mark limit"),

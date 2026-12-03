@@ -9,5 +9,5 @@ export const GARDEN_PATH_PHRASES = {
   prewrite_plot_tent: cue('Up the tent, down, and back across.', 'three sided tent'),
   prewrite_plot_balloon: cue('Draw the string and a round balloon!', 'two shapes make a picture'),
   prewrite_plot_beartrail: cue('Lead Bear all the way home.', 'sustained winding path'),
-  prewrite_bed: cue('Pick a garden picture. Try a little trail or a bigger one.', 'garden bed choices'),
+  prewrite_bed: cue('Pick a picture trail.', 'garden bed choices'),
 };

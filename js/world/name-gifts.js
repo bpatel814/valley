@@ -1,3 +1,4 @@
+import { familyCue } from '../audio/sfx.js';
 import { PEOPLE, TOYS, personPose } from '../data/people.js';
 import { christmasArt } from '../data/season.js';
 import { today } from '../state/session.js';
@@ -57,11 +58,48 @@ export function mountParcel({scene, visitor, picture, ink, person, winter, editi
   const pose = (who, name) => veerDad && who.id === 'daddy'
     ? art('characters/family_veer_dad_idle') : personPose(who.id, name);
   let guest = person, opened = false, take = 0, timer = 0;
+  let playingEdition = currentEdition, partner, beats = [], echoes = [];
+  function quiet() {
+    echoes.forEach(clearTimeout);
+    echoes = []; beats = [];
+  }
+  const duet = control('parcel-duet', 'Play together', answer);
+  function pickPartner() {
+    quiet();
+    const friends = PEOPLE.filter(who => who.id !== guest.id);
+    partner = playingEdition >= gifts.length ? friends[(playingEdition - gifts.length) % friends.length] : null;
+    duet.hidden = !partner;
+    if (!partner) return;
+    const [favorite] = actors[partner.id];
+    duet.setAttribute('aria-label', 'Tap to hear ' + partner.name + ' play your rhythm back');
+    duet.replaceChildren(img(pose(partner, favorite === 'mouse' ? 'chasing' : favorite)));
+  }
+  function echo() {
+    if (!active() || !partner) return;
+    sound(nameGift(partner,0)[2]);
+    if (!reduced()) duet.animate([{transform:'rotate(-5deg)'},{transform:'translateY(-6%) rotate(5deg)'},{transform:'none'}],{duration:260});
+  }
+  function answer() {
+    if (!active() || !partner) return;
+    echoes.forEach(clearTimeout);
+    const phrase = beats.length ? beats : [0];
+    echoes = phrase.map(t => setTimeout(echo, 30+t-phrase[0]));
+    beats = [];
+  }
+  function tapGift() {
+    perform();
+    if (!opened || !partner) return;
+    const now = performance.now();
+    if (now - (beats.at(-1) ?? now) > 1300) beats = [];
+    beats.push(now); beats = beats.slice(-4);
+    echoes.forEach(clearTimeout);
+    echoes = [setTimeout(answer,750)];
+  }
   function after(fn, ms) {
     clearTimeout(timer);
     timer = setTimeout(() => { if (active()) fn(); }, ms);
   }
-  const toy = control('parcel-toy', action, perform);
+  const toy = control('parcel-toy', action, tapGift);
   const prop = img(giftArt(key)); toy.append(prop);
   const box = control('parcel-box', 'Open the parcel for ' + person.name, open);
   const wrap = img(winter ? christmasArt('gift-closed') : art('stories/basket'), 'parcel-wrapping');
@@ -70,7 +108,7 @@ export function mountParcel({scene, visitor, picture, ink, person, winter, editi
   const tag = control('parcel-tag', 'Hear your ' + person.name + ' tag', () => speak(person.word));
   tag.append(ink);
   visitor.setAttribute('aria-label', action + ' with ' + guest.name);
-  visitor.addEventListener('click', () => opened ? perform() : open());
+  visitor.addEventListener('click', () => opened ? tapGift() : open());
   const gathering = document.createElement('div');
   gathering.className = 'parcel-guests';
   gathering.setAttribute('role', 'group');
@@ -84,7 +122,7 @@ export function mountParcel({scene, visitor, picture, ink, person, winter, editi
     const node = control('parcel-guest', 'Give the ' + key + ' to ' + who.name, () => {
       if (!active()) return;
       if (!opened) open();
-      guest = who;
+      guest = who; pickPartner();
       speak(who.word); perform();
     });
     node.dataset.person = who.id;
@@ -99,7 +137,8 @@ export function mountParcel({scene, visitor, picture, ink, person, winter, editi
     }
     gathering.append(node);
   }
-  scene.append(box, toy, tag, gathering);
+  pickPartner();
+  scene.append(box, toy, tag, gathering, duet);
   const last = labels[person.word];
   const earlier = last ? [...(fresh ? [last] : []), ...(last.pastTags || [])] : [];
   if (earlier.length) {
@@ -112,12 +151,13 @@ export function mountParcel({scene, visitor, picture, ink, person, winter, editi
       if (!active()) return;
       selected=index;
       const item = tags[index];
-      [key, action, effect, trick] = nameGift(person, item.giftEdition ?? Math.max(0,currentEdition-index));
+      playingEdition = item.giftEdition ?? Math.max(0,currentEdition-index);
+      [key, action, effect, trick] = nameGift(person, playingEdition);
       scene.dataset.surprise = key;
       prop.src = giftArt(key); toy.setAttribute('aria-label',action);
       if (winter) wrap.src = christmasArt('gift-open');
       tag.replaceChildren(index === 0 ? ink : inkLabel(person.word, item.snapshots, 'word-alive__ink', item.inkColors || []));
-      guest = person; opened = true; perform();
+      guest = person; opened = true; pickPartner(); perform();
       for (const button of shelf.querySelectorAll('[data-tag-index]')) button.setAttribute('aria-pressed',String(Number(button.dataset.tagIndex) === index));
     }
     function addHistoryTag(index) {
@@ -189,9 +229,9 @@ export function mountParcel({scene, visitor, picture, ink, person, winter, editi
   return {element: scene, enter() {
     picture.src = pose(person, winter ? 'holding-gift' : 'standing');
     scene.dataset.phase = 'delivery';
-    sound('whoosh');
+    sound(familyCue(person.id, 'whoosh'));
     after(open, reduced() ? 1000 : 2000);
-  }, destroy() { clearTimeout(timer); scene.remove(); }};
+  }, destroy() { clearTimeout(timer); quiet(); scene.remove(); }};
 }
 
 function wearableSpot(key, guest) {

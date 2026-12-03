@@ -6,7 +6,7 @@ import settings from '../../state/settings.js';
 import progress from '../../state/progress.js';
 import { HIDE_ROOMS as scenes, roomSpots } from '../../data/hide-rooms.js';
 import { PEOPLE, TOYS, personPose } from '../../data/people.js';
-import { christmasActive, christmasArt } from '../../data/season.js';
+import { christmasActive, christmasArt, snowySeason } from '../../data/season.js';
 
 const ART = 'assets/art/final/';
 const hideArt = (name) => ART + 'hide/' + name + '.webp';
@@ -95,6 +95,10 @@ function friend(id, pose = 'standing') {
   return { label: person.name, art: personPose(id, pose), sound: 'giggle' };
 }
 function sceneArt(room, winter) {
+  if (room === 'meadow' && (winter || snowySeason())) return ART + 'winter/orchard.webp';
+  if (!winter && snowySeason() && room !== 'hearth') {
+    return ART + 'winter/' + (room === 'garden' ? 'hide-garden' : room) + '.webp';
+  }
   return (winter ? winterArt : hideArt)(room);
 }
 const image = (src, cls = '') => {
@@ -233,7 +237,7 @@ export function createCatToy() {
     roomDoor.firstChild.src = sceneArt(scenes[(index + 1) % scenes.length], winter);
     picnicDoor.hidden = room !== 'beach';
     places.forEach((p) => p.nook.remove());
-    places = roomSpots(room, winter).map((p, i) => {
+    places = roomSpots(room, winter || (room !== 'hearth' && snowySeason())).map((p, i) => {
       const nook = document.createElement('div');
       nook.className = 'hide-nook';
       nook.dataset.slot = i;
@@ -248,7 +252,7 @@ export function createCatToy() {
       let art;
       if (p.prop) {
         art = image(
-          p.prop.startsWith('winter/') ? winterArt(p.prop.slice(7)) : hideArt(p.prop),
+          p.prop.startsWith('winter/') ? ART + p.prop + '.webp' : hideArt(p.prop),
           'hide-prop',
         );
         b.append(art);
@@ -423,7 +427,7 @@ export function createCatToy() {
     b.style.setProperty('--origin-x', (p.x - 50) * 0.8 + 'vw');
     b.style.setProperty('--origin-y', (p.y - 60) * 0.7 + 'vh');
     cast.replaceChildren(b);
-    sfx.play(f.sound);
+    sfx.play(sfx.familyCue(id, f.sound));
     remember(id);
     return b;
   }

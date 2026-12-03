@@ -474,18 +474,63 @@ const SOUNDS = {
   },
 };
 
+// Short musical greetings: a distinct contour for each person, all from the same scale.
+const FAMILY_NOTES = {
+  mama: [392, 494, 587], daddy: [294, 440, 370], dada: [247, 294, 370], hiralba: [494, 440, 587],
+  ba: [370, 330, 294], veer: [440, 587, 659], ishan: [659, 587, 494], rayna: [587, 740, 659],
+};
+export function familyCue(id, fallback = 'giggle') {
+  return Object.hasOwn(FAMILY_NOTES, id) ? 'family_' + id : fallback;
+}
+for (const [id, notes] of Object.entries(FAMILY_NOTES)) {
+  SOUNDS['family_' + id] = (t, out) => notes.forEach((f0, i) => {
+    tone({ type:'triangle', f0, t0:t + [.0,.16,.37][i], dur:i===2?.42:.23, attack:.025, peak:.14, out });
+  });
+}
+Object.assign(SOUNDS, {
+  mandir_bell(t, out) {
+    // Inharmonic modes decay at different rates, as in a small hanging brass bell.
+    [[466,2.9,.16],[938,2.1,.065],[1262,1.45,.055],[1780,.70,.025],[2320,.32,.013]].forEach(([f0,dur,peak]) =>
+      tone({f0,t0:t,dur,peak,attack:.013,out}));
+  },
+  mandir_wick(t,out) {
+    noiseBurst({t0:t,dur:.34,center:1600,sweepTo:590,q:.65,peak:.24,buffer:pink(),out});
+    tone({f0:350,f1:430,t0:t+.09,dur:.25,peak:.055,attack:.06,out});
+  },
+  mandir_aarti(t,out) {
+    [294,330,370,440,370,330,294].forEach((f0,i)=>tone({f0,t0:t+i*.37,dur:.57,peak:.13,attack:.07,out}));
+  },
+  mandir_petals(t,out) {
+    [0,.09,.21].forEach(d=>noiseBurst({t0:t+d,dur:.11,center:1150,sweepTo:580,q:.8,peak:.13,buffer:pink(),out}));
+  },
+  shop_scoop(t,out) {
+    noiseBurst({t0:t,dur:.29,center:880,sweepTo:1750,q:.7,peak:.17,buffer:pink(),out});
+    tone({f0:375,f1:510,t0:t+.21,dur:.12,attack:.018,peak:.10,out});
+  },
+  shop_bell(t,out) {
+    [988,1978,2950].forEach((f0,i)=>tone({f0,t0:t,dur:[.68,.27,.16][i],peak:[.16,.04,.012][i],attack:.012,out}));
+  },
+  doctor_plaster(t,out) {
+    noiseBurst({t0:t,dur:.20,center:2100,sweepTo:980,q:.75,peak:.22,out});
+    tone({f0:173,f1:108,t0:t+.23,dur:.095,peak:.12,attack:.012,out});
+  },
+});
+
+
 // Per-sound trim, measured by rendering each sound through an OfflineAudioContext.
 // A narrow bandpass on noise, or a 50 ms envelope, throws away 15 to 30 dB, so the
 // nominal envelope peaks above would arrive at -28 to -48 dBFS: inaudible next to a
 // voice on a tablet speaker. These land every sound between -14 and -17 dBFS, with the
 // click, the nibble and the whoosh at the quiet end. The soft clipper holds the ceiling.
 const TRIM = {
-  doctor_heartbeat: 4, jingle: 4, ding: 4, snow: 12, unwrap: 6, crunch: 7, munch: 5, sleigh: 4, hoho: 4,
+  ...Object.fromEntries(Object.keys(FAMILY_NOTES).map(id => [familyCue(id), 5])),
+  mandir_bell: 3.0, mandir_wick: 10, mandir_aarti: 4.5, mandir_petals: 21, shop_scoop: 7, shop_bell: 4, doctor_plaster: 4.5,
+  doctor_heartbeat: 4, jingle: 4, ding: 4, snow: 17, unwrap: 6, crunch: 7, munch: 5, sleigh: 4, hoho: 4,
   knock: 8, door: 4, giggle: 4, cheer: 5, boing: 5, kiss: 7, snore: 5, meow: 4, purr: 5,
   woof: 4, moo: 4, oink: 5, beep: 5, buzz: 5, splash: 5, drip: 6, bubble: 6, rocket: 6, twinkle: 7,
   place: 6, success: 7, draw: 35,
   tap: 11, sparkle: 8, pop: 6, chime: 6, crack: 5, hatch: 6.5, nibble: 6.5, whoosh: 32,
-  halloween_knock: 2, halloween_candy: 4, halloween_boo: 2,
+  halloween_knock: 2, halloween_candy: 7, halloween_boo: 3,
 };
 
 /** Names play() accepts. */
@@ -582,7 +627,7 @@ export function stopScratch() {
 }
 
 export const sfx = {
-  unlock, context, ensure, play, scratch, stopScratch,
+  unlock, context, ensure, play, familyCue, scratch, stopScratch,
   setMuted, isMuted, NAMES, MASTER_GAIN,
 };
 export default sfx;

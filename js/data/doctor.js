@@ -8,23 +8,23 @@ export const PATIENTS = [
 export const TOOLS = {
   stethoscope: { label: 'Listen with the stethoscope', sound: 'doctor_heartbeat' },
   thermometer: { label: 'Hold the pretend thermometer', sound: 'ding' },
-  bandage: { label: 'Place a heart bandage', sound: 'place' },
+  bandage: { label: 'Place a heart bandage', sound: 'doctor_plaster' },
   tissue: { label: 'Offer a tissue', sound: 'whoosh' },
   blanket: { label: 'Give a blanket and cuddle', sound: 'kiss' },
 };
 export const DOCTOR_LINES = {
-  doctor_bear: 'Bear has a rumbly tummy. Can you help Bear?',
-  doctor_kitty: 'Unicorn Kitty bumped her horn. Let’s help her feel better.',
-  doctor_chellar: 'There’s a little leaf on Chellar’s paw. Can you help?',
+  doctor_bear: 'Bear’s tummy rumbles.',
+  doctor_kitty: 'Unicorn Kitty bumped her horn.',
+  doctor_chellar: 'A leaf on Chellar’s paw!',
   doctor_daddy: 'Achoo! Daddy has the sneezes.',
-  doctor_dada: 'Dada has a little bump on his head. Let’s take care of him.',
-  doctor_tools: 'Choose a tool. Then touch your patient.',
-  doctor_hold: 'Keep holding for a little moment.',
-  doctor_cold: 'Brrr! Your patient would like a cuddle, too.',
-  doctor_listen: 'Can you hear that little heartbeat, too?',
-  doctor_sniffle: 'Sniff, sniff. Your patient could use a tissue, too.',
-  doctor_warm: 'Your patient feels warm, too. Let’s hold the thermometer.',
-  doctor_thanks: 'You helped! Here’s a thank-you picture for your wall.',
+  doctor_dada: 'Dada bumped his head.',
+  doctor_tools: 'Which tool will help?',
+  doctor_hold: 'Hold it here.',
+  doctor_cold: 'Brrr! A blanket?',
+  doctor_listen: 'Hear the heartbeat?',
+  doctor_sniffle: 'Sniff! A tissue?',
+  doctor_warm: 'Feeling warm?',
+  doctor_thanks: 'A picture for you!',
 };
 export function doctorHistory(journey) {
   return (Array.isArray(journey?.keepsakes) ? journey.keepsakes : []).flatMap((row) => {

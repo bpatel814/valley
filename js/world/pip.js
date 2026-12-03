@@ -97,6 +97,7 @@ export function mapPromptKey(groupOpen = false) { return groupOpen ? 'discovery_
 
 class Pip {
   constructor() {
+    this.greeted = false;
     this.el = null; this.layer = null; this.ch = null;
     this.x = 0; this.y = 0; this.raf = 0;
     this._flightDone = null; this._timers = new Set();
@@ -249,6 +250,8 @@ class Pip {
       void progress.markFirstRun(); this.cancelOnboard(); this.hide();
     }));
     this.show(); guideScreen();
+    if (this.greeted || router.current() !== 'map') return;
+    this.greeted = true;
     speech.say('ui_hi_rayna').then(() => {
       if (this.onboarding && version === this._introVersion && router.current() === 'map') this.inviteOnce();
     });

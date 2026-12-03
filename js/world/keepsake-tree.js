@@ -1,4 +1,4 @@
-import { christmasActive, christmasArt } from '../data/season.js';
+import { christmasActive, christmasArt, valleyLandscape } from '../data/season.js';
 import { PEOPLE, personPose } from '../data/people.js';
 import progress from '../state/progress.js';
 import settings from '../state/settings.js';
@@ -137,6 +137,8 @@ export function keepsakeGarden({ root, field, items, doors = [], dailyVisit }) {
   async function open(gift = false) {
     if (dialog || !alive) return;
     const view = node('dialog', 'keepsake-workshop ' + (winter ? 'winter' : 'summer'));
+    const landscape = valleyLandscape('map', settings.get());
+    if (landscape) view.style.backgroundImage = 'url("' + landscape + '")';
     dialog = view;
     view.setAttribute('aria-label', winter ? 'My Christmas tree' : 'My keepsake garden');
     root.append(view);
@@ -153,7 +155,7 @@ export function keepsakeGarden({ root, field, items, doors = [], dailyVisit }) {
     const marks = node('div', 'keepsake-marks');
     board.append(marks);
     const tray = button(winter ? 'Choose the next ornament' : 'Choose the next flower', 'keepsake-tray');
-    const helper = image(personPose(visitor.id, 'cheer'), 'keepsake-helper');
+    const helper = image(personPose(visitor.id, winter ? 'christmas-wave' : 'standing'), 'keepsake-helper');
     view.append(board, helper, tray);
     const starId = 'star-' + (date.getFullYear() - (date.getMonth() === 0 ? 1 : 0));
     if (starDay && !onTree().some(row => row.kind === 'tree-star' && row.key === starId)) {

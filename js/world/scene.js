@@ -1,7 +1,7 @@
 // Shared storybook scenery. These are the original, preserved art layers.
 import art from './art.js';
 import settings from '../state/settings.js';
-import { halloweenActive, seasonalBackgroundKey } from '../data/season.js';
+import { halloweenActive, seasonalBackgroundKey, valleyLandscape } from '../data/season.js';
 
 export function addScenery(root, region = 'map', { foreground = true } = {}) {
   root.classList.add('world-scene');
@@ -22,6 +22,16 @@ export function addScenery(root, region = 'map', { foreground = true } = {}) {
     img.draggable = false;
     backdrop.append(img);
   });
+  if (['map', 'bridge', 'garden', 'meadow'].includes(region)) {
+    const painted = valleyLandscape(region, settings.get());
+    if (painted) {
+      const image = document.createElement('img');
+      image.className = 'scene-layer scene-landscape'; image.alt = ''; image.draggable = false;
+      image.addEventListener('error', () => image.remove(), {once:true});
+      image.src = painted;
+      backdrop.append(image);
+    }
+  }
   root.prepend(backdrop);
   if (halloweenActive(settings.get()) && art.has('halloween/treat-bucket-v1')) {
     const props = document.createElement('div');

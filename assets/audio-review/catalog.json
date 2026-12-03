@@ -1,0 +1,476 @@
+{
+  "jingle": {
+    "file": "jingle.mp3",
+    "peak": -24.6,
+    "rms": -36.1,
+    "ms": 570
+  },
+  "doctor_heartbeat": {
+    "file": "doctor_heartbeat.mp3",
+    "peak": -22.6,
+    "rms": -38.6,
+    "ms": 920
+  },
+  "ding": {
+    "file": "ding.mp3",
+    "peak": -21.35,
+    "rms": -35.65,
+    "ms": 755
+  },
+  "snow": {
+    "file": "snow.mp3",
+    "peak": -25.16,
+    "rms": -43.57,
+    "ms": 495
+  },
+  "unwrap": {
+    "file": "unwrap.mp3",
+    "peak": -20.47,
+    "rms": -38.53,
+    "ms": 495
+  },
+  "crunch": {
+    "file": "crunch.mp3",
+    "peak": -21.99,
+    "rms": -38.99,
+    "ms": 223
+  },
+  "munch": {
+    "file": "munch.mp3",
+    "peak": -23.03,
+    "rms": -41.46,
+    "ms": 437
+  },
+  "sleigh": {
+    "file": "sleigh.mp3",
+    "peak": -25.04,
+    "rms": -38.76,
+    "ms": 754
+  },
+  "hoho": {
+    "file": "hoho.mp3",
+    "peak": -22.6,
+    "rms": -36.6,
+    "ms": 705
+  },
+  "knock": {
+    "file": "knock.mp3",
+    "peak": -20.48,
+    "rms": -35.45,
+    "ms": 492
+  },
+  "door": {
+    "file": "door.mp3",
+    "peak": -21.43,
+    "rms": -35.09,
+    "ms": 532
+  },
+  "giggle": {
+    "file": "giggle.mp3",
+    "peak": -21.82,
+    "rms": -32.48,
+    "ms": 450
+  },
+  "cheer": {
+    "file": "cheer.mp3",
+    "peak": -21.47,
+    "rms": -29.84,
+    "ms": 553
+  },
+  "boing": {
+    "file": "boing.mp3",
+    "peak": -20.84,
+    "rms": -38.02,
+    "ms": 485
+  },
+  "kiss": {
+    "file": "kiss.mp3",
+    "peak": -20.73,
+    "rms": -37.47,
+    "ms": 229
+  },
+  "snore": {
+    "file": "snore.mp3",
+    "peak": -20.38,
+    "rms": -34.51,
+    "ms": 902
+  },
+  "meow": {
+    "file": "meow.mp3",
+    "peak": -21.67,
+    "rms": -31.22,
+    "ms": 617
+  },
+  "purr": {
+    "file": "purr.mp3",
+    "peak": -20.69,
+    "rms": -32.3,
+    "ms": 920
+  },
+  "woof": {
+    "file": "woof.mp3",
+    "peak": -21.43,
+    "rms": -32.35,
+    "ms": 281
+  },
+  "moo": {
+    "file": "moo.mp3",
+    "peak": -21.9,
+    "rms": -31.28,
+    "ms": 974
+  },
+  "oink": {
+    "file": "oink.mp3",
+    "peak": -20.17,
+    "rms": -33.7,
+    "ms": 477
+  },
+  "beep": {
+    "file": "beep.mp3",
+    "peak": -20.63,
+    "rms": -36.62,
+    "ms": 437
+  },
+  "buzz": {
+    "file": "buzz.mp3",
+    "peak": -20.06,
+    "rms": -32.61,
+    "ms": 588
+  },
+  "splash": {
+    "file": "splash.mp3",
+    "peak": -18.85,
+    "rms": -36.52,
+    "ms": 365
+  },
+  "drip": {
+    "file": "drip.mp3",
+    "peak": -20.02,
+    "rms": -34.3,
+    "ms": 178
+  },
+  "bubble": {
+    "file": "bubble.mp3",
+    "peak": -20.36,
+    "rms": -34.67,
+    "ms": 447
+  },
+  "rocket": {
+    "file": "rocket.mp3",
+    "peak": -21.36,
+    "rms": -32.41,
+    "ms": 897
+  },
+  "twinkle": {
+    "file": "twinkle.mp3",
+    "peak": -20.06,
+    "rms": -32.42,
+    "ms": 553
+  },
+  "place": {
+    "file": "place.mp3",
+    "peak": -20.34,
+    "rms": -35.23,
+    "ms": 205
+  },
+  "success": {
+    "file": "success.mp3",
+    "peak": -20.02,
+    "rms": -33.71,
+    "ms": 568
+  },
+  "draw": {
+    "file": "draw.mp3",
+    "peak": -19.62,
+    "rms": -37.9,
+    "ms": 280
+  },
+  "tap": {
+    "file": "tap.mp3",
+    "peak": -20.85,
+    "rms": -43,
+    "ms": 115
+  },
+  "sparkle": {
+    "file": "sparkle.mp3",
+    "peak": -20.13,
+    "rms": -32.81,
+    "ms": 376
+  },
+  "pop": {
+    "file": "pop.mp3",
+    "peak": -19.31,
+    "rms": -34.35,
+    "ms": 177
+  },
+  "chime": {
+    "file": "chime.mp3",
+    "peak": -20.45,
+    "rms": -34.62,
+    "ms": 541
+  },
+  "crack": {
+    "file": "crack.mp3",
+    "peak": -19.97,
+    "rms": -36.87,
+    "ms": 203
+  },
+  "hatch": {
+    "file": "hatch.mp3",
+    "peak": -19.98,
+    "rms": -32.55,
+    "ms": 714
+  },
+  "nibble": {
+    "file": "nibble.mp3",
+    "peak": -22.1,
+    "rms": -38.81,
+    "ms": 230
+  },
+  "whoosh": {
+    "file": "whoosh.mp3",
+    "peak": -21.48,
+    "rms": -40.28,
+    "ms": 476
+  },
+  "halloween_knock": {
+    "file": "halloween_knock.mp3",
+    "peak": -30.89,
+    "rms": -46.58,
+    "ms": 456
+  },
+  "halloween_candy": {
+    "file": "halloween_candy.mp3",
+    "peak": -35.02,
+    "rms": -52.94,
+    "ms": 555
+  },
+  "halloween_boo": {
+    "file": "halloween_boo.mp3",
+    "peak": -32.69,
+    "rms": -46.08,
+    "ms": 647
+  },
+  "family_mama": {
+    "file": "family_mama.mp3",
+    "peak": -21.62,
+    "rms": -35.5,
+    "ms": 833
+  },
+  "family_daddy": {
+    "file": "family_daddy.mp3",
+    "peak": -21.66,
+    "rms": -35.51,
+    "ms": 833
+  },
+  "family_dada": {
+    "file": "family_dada.mp3",
+    "peak": -21.67,
+    "rms": -35.51,
+    "ms": 833
+  },
+  "family_hiralba": {
+    "file": "family_hiralba.mp3",
+    "peak": -21.63,
+    "rms": -35.51,
+    "ms": 833
+  },
+  "family_ba": {
+    "file": "family_ba.mp3",
+    "peak": -21.56,
+    "rms": -35.51,
+    "ms": 833
+  },
+  "family_veer": {
+    "file": "family_veer.mp3",
+    "peak": -21.69,
+    "rms": -35.5,
+    "ms": 832
+  },
+  "family_ishan": {
+    "file": "family_ishan.mp3",
+    "peak": -21.62,
+    "rms": -35.51,
+    "ms": 834
+  },
+  "family_rayna": {
+    "file": "family_rayna.mp3",
+    "peak": -21.7,
+    "rms": -35.5,
+    "ms": 832
+  },
+  "mandir_bell": {
+    "file": "mandir_bell.mp3",
+    "peak": -20.16,
+    "rms": -36.85,
+    "ms": 2426
+  },
+  "mandir_wick": {
+    "file": "mandir_wick.mp3",
+    "peak": -23.04,
+    "rms": -35.79,
+    "ms": 431
+  },
+  "mandir_aarti": {
+    "file": "mandir_aarti.mp3",
+    "peak": -22.63,
+    "rms": -33.51,
+    "ms": 2813
+  },
+  "mandir_petals": {
+    "file": "mandir_petals.mp3",
+    "peak": -24.94,
+    "rms": -41.59,
+    "ms": 408
+  },
+  "shop_scoop": {
+    "file": "shop_scoop.mp3",
+    "peak": -21.67,
+    "rms": -38.34,
+    "ms": 416
+  },
+  "shop_bell": {
+    "file": "shop_bell.mp3",
+    "peak": -21.28,
+    "rms": -35.61,
+    "ms": 670
+  },
+  "doctor_plaster": {
+    "file": "doctor_plaster.mp3",
+    "peak": -20.87,
+    "rms": -39.15,
+    "ms": 406
+  },
+  "band_drum": {
+    "file": "band_drum.mp3",
+    "peak": -46.2,
+    "rms": -59.55,
+    "ms": 191
+  },
+  "band_drum_echo": {
+    "file": "band_drum_echo.mp3",
+    "peak": -46.37,
+    "rms": -59.55,
+    "ms": 190
+  },
+  "band_drum_pulse": {
+    "file": "band_drum_pulse.mp3",
+    "peak": -45.76,
+    "rms": -59.38,
+    "ms": 196
+  },
+  "band_drum_echo_pulse": {
+    "file": "band_drum_echo_pulse.mp3",
+    "peak": -45.07,
+    "rms": -59.01,
+    "ms": 194
+  },
+  "band_shaker": {
+    "file": "band_shaker.mp3",
+    "peak": -44.65,
+    "rms": -59.94,
+    "ms": 155
+  },
+  "band_shaker_echo": {
+    "file": "band_shaker_echo.mp3",
+    "peak": -43.84,
+    "rms": -59.94,
+    "ms": 155
+  },
+  "band_shaker_pulse": {
+    "file": "band_shaker_pulse.mp3",
+    "peak": -42.13,
+    "rms": -59.5,
+    "ms": 173
+  },
+  "band_shaker_echo_pulse": {
+    "file": "band_shaker_echo_pulse.mp3",
+    "peak": -41.51,
+    "rms": -59.5,
+    "ms": 173
+  },
+  "band_bell": {
+    "file": "band_bell.mp3",
+    "peak": -46.25,
+    "rms": -58.66,
+    "ms": 297
+  },
+  "band_bell_echo": {
+    "file": "band_bell_echo.mp3",
+    "peak": -46.23,
+    "rms": -58.67,
+    "ms": 298
+  },
+  "band_bell_pulse": {
+    "file": "band_bell_pulse.mp3",
+    "peak": -43.26,
+    "rms": -58.28,
+    "ms": 297
+  },
+  "band_bell_echo_pulse": {
+    "file": "band_bell_echo_pulse.mp3",
+    "peak": -43.29,
+    "rms": -58.29,
+    "ms": 298
+  },
+  "band_wood": {
+    "file": "band_wood.mp3",
+    "peak": -46.8,
+    "rms": -62.06,
+    "ms": 153
+  },
+  "band_wood_echo": {
+    "file": "band_wood_echo.mp3",
+    "peak": -46.68,
+    "rms": -62.06,
+    "ms": 153
+  },
+  "band_wood_pulse": {
+    "file": "band_wood_pulse.mp3",
+    "peak": -43.61,
+    "rms": -61.14,
+    "ms": 173
+  },
+  "band_wood_echo_pulse": {
+    "file": "band_wood_echo_pulse.mp3",
+    "peak": -43.54,
+    "rms": -61.16,
+    "ms": 173
+  },
+  "scratch": {
+    "file": "scratch.mp3",
+    "peak": -27.62,
+    "rms": -39.17,
+    "ms": 1035
+  },
+  "music_play": {
+    "file": "music_play.mp3",
+    "peak": -37.53,
+    "rms": -50.33,
+    "ms": 8200
+  },
+  "music_calm": {
+    "file": "music_calm.mp3",
+    "peak": -39.06,
+    "rms": -49.89,
+    "ms": 8200
+  },
+  "music_winter": {
+    "file": "music_winter.mp3",
+    "peak": -37.56,
+    "rms": -50.52,
+    "ms": 8200
+  },
+  "music_halloween": {
+    "file": "music_halloween.mp3",
+    "peak": -37.55,
+    "rms": -50.6,
+    "ms": 8200
+  },
+  "music_mandir": {
+    "file": "music_mandir.mp3",
+    "peak": -40.26,
+    "rms": -52.33,
+    "ms": 8200
+  }
+}

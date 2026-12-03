@@ -1,3 +1,4 @@
+import music from '../audio/music.js';
 import speech from '../audio/speech.js';
 import sfx from '../audio/sfx.js';
 import { visitMandir } from '../state/mandir.js';
@@ -109,6 +110,8 @@ export function openMandir(host, onBack) {
     back,
     status,
   );
+  const previousLayer = music.currentLayer();
+  music.layer('mandir');
   host.prepend(stage);
   stage.tabIndex = -1;
   stage.focus({ preventScroll: true });
@@ -142,7 +145,7 @@ export function openMandir(host, onBack) {
   }
   function ring() {
     dadaPicture.src = pose('dada', 'bell');
-    answer('bell', 'ding', 'Dada rings the bell.');
+    answer('bell', 'mandir_bell', 'Dada rings the bell.');
     animate(
       bell.firstChild,
       [
@@ -162,7 +165,7 @@ export function openMandir(host, onBack) {
   function light() {
     stage.classList.add('mandir-is-lit');
     lamp.src = prop('diya-lit');
-    answer('diya', 'twinkle', 'The diya is glowing.');
+    answer('diya', 'mandir_wick', 'The diya is glowing.');
     animate(
       lamp,
       [{ filter: 'brightness(.85)' }, { filter: 'brightness(1.18)' }, { filter: 'none' }],
@@ -170,7 +173,7 @@ export function openMandir(host, onBack) {
     );
   }
   function offer() {
-    answer('flower', 'place', 'A marigold rests in front of the murtis.');
+    answer('flower', 'mandir_petals', 'A marigold rests in front of the murtis.');
     state.offered++;
     if (offerings.children.length >= 5) offerings.firstElementChild.remove();
     const blossom = image(prop('flower'), 'mandir-offered');
@@ -189,7 +192,7 @@ export function openMandir(host, onBack) {
     if (state.baPhase === 'offering') return takePrasad();
     if (state.baPhase !== 'ready') return;
     state.baPhase = 'folding';
-    answer('namaste', 'sparkle', 'Hands folded with Ba and Dada.');
+    answer('namaste', 'mandir_petals', 'Hands folded with Ba and Dada.');
     stage.classList.add('mandir-hands-folded');
     animate(
       baPicture,
@@ -205,7 +208,7 @@ export function openMandir(host, onBack) {
   }
   function takePrasad() {
     if (state.baPhase !== 'offering') return;
-    answer('prasad', 'munch', 'Ba shares prasad.');
+    answer('prasad', 'place', 'Ba shares prasad.');
     baPicture.src = pose('ba', 'prasad');
     state.baPhase = 'sharing';
     stage.classList.remove('mandir-hands-folded');
@@ -251,7 +254,7 @@ export function openMandir(host, onBack) {
     stage.classList.add('mandir-aarti');
     if (done) {
       stage.dataset.circles = String((Number(stage.dataset.circles) || 0) + 1);
-      answer('aarti', 'chime', 'The aarti thali made a circle.');
+      answer('aarti', 'mandir_aarti', 'The aarti thali made a circle.');
     } else {
       sfx.play('tap');
       say('aarti');
@@ -306,6 +309,7 @@ export function openMandir(host, onBack) {
   return {
     holding: () => state.pointer !== null,
     close() {
+      if (music.currentLayer() === 'mandir') music.layer(previousLayer);
       disposed = true;
       state.pointer = null;
       for (const t of timers) clearTimeout(t);

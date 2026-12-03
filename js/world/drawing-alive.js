@@ -1,9 +1,29 @@
 // Geometry here comes only from the child's saved pen samples. Closed strokes
 // accept paint; open strokes retain their own outline and end positions.
 const palette = ['#ea9490','#90c5ab','#f2ca76','#90bddb','#bf9dd5'];
-const motions = { star:'twirl', rainbow:'swing', heart:'dance', fish:'swim', butterfly:'wave', balloon:'swing', sun:'twirl', flower:'nod', cat:'nod', icecream:'swing', tree:'lights' };
+const motions = { star:'twirl', rainbow:'swing', heart:'dance', fish:'swim', butterfly:'fly', balloon:'fly', sun:'twirl', flower:'nod', cat:'nod', icecream:'swing', tree:'lights', house:'lights', caterpillar:'hop', unicorn:'hop', pumpkin:'lights', friendlyghost:'fly', spider:'swing', skeleton:'dance', witchhat:'fly' };
+export const drawingMotion = item => item.motion || motions[item.id] || 'dance';
 
-export function showLivingDrawing(button,item,strokes,onPlay) {
+// Old saves don't identify the coordinate system of their points. Their PNG
+// is authoritative. Move that exact picture even when no vector ink survives.
+export function showSavedDrawing(button,item,png,onPlay) {
+  const ns='http://www.w3.org/2000/svg';
+  const svg=document.createElementNS(ns,'svg');
+  svg.setAttribute('class','bridge-preview-ink'); svg.setAttribute('viewBox','0 0 100 100');
+  svg.setAttribute('aria-hidden','true');
+  const add=(tag,attrs,parent)=>{
+    const el=document.createElementNS(ns,tag);
+    for(const [key,value] of Object.entries(attrs)) el.setAttribute(key,String(value));
+    parent.appendChild(el);return el;
+  };
+  const paper=add('g',{},svg);
+  add('image',{x:0,y:0,width:100,height:100,href:png},paper);
+  button.appendChild(svg); button.dataset.subject=item.id; button.dataset.motion=drawingMotion(item);
+  return animateDrawing({button,item,motion:drawingMotion(item),svg,paper,shapes:[],
+    bounds:{x:18,y:18,w:64,h:64},add,onPlay});
+}
+
+export function showLivingDrawing(button,item,strokes,onPlay,{still=false}={}) {
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns,'svg');
   const paper = document.createElementNS(ns,'g');
@@ -17,7 +37,7 @@ export function showLivingDrawing(button,item,strokes,onPlay) {
     parent.appendChild(node); return node;
   };
   let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
-  const motion=item.motion || motions[item.id] || 'dance';
+  const motion=drawingMotion(item);
   for (const [i,stroke] of marks.entries()) {
     let loX=Infinity,loY=Infinity,hiX=-Infinity,hiY=-Infinity;
     for (const p of stroke) {
@@ -51,7 +71,7 @@ export function showLivingDrawing(button,item,strokes,onPlay) {
       minY-=h*.17;
     }
     if (capped || item.id==='bell' || item.id==='candycane' || item.id==='present') {
-      const id='bridge-painted-boundary';
+      const id='bridge-painted-'+item.id;
       const clip=add('clipPath',{id},svg);
       add('path',{d:shape.path.getAttribute('d')},clip);
       const details=add('g',{'clip-path':'url(#'+id+')','class':'bridge-painted-detail'});
@@ -80,6 +100,19 @@ export function showLivingDrawing(button,item,strokes,onPlay) {
         }
       }
     }
+    if(item.id==='reindeer') {
+      for(const dx of [.30,.70]) {
+        add('ellipse',{cx:x+w*dx,cy:y+h*.38,rx:w*.034,ry:h*.048,fill:'#48362e'});
+        add('circle',{cx:x+w*(dx-.008),cy:y+h*.363,r:w*.008,fill:'#fff5df'});
+      }
+      const nose=shapes.length>=6 && shapes.at(-1).closed ? shapes.at(-1) : null;
+      add('ellipse',{cx:nose ? nose.loX+nose.w/2 : mid,cy:nose ? nose.loY+nose.h/2 : y+h*.74,
+        rx:w*.112,ry:h*.102,fill:'#e75742',class:'bridge-reindeer-nose'});
+      if(shapes.length===2 && !shapes[1].closed) {
+        const other=shapes[1].path.cloneNode(); other.setAttribute('transform',`translate(${mid*2} 0) scale(-1 1)`);
+        paper.appendChild(other); maxX=Math.max(maxX,mid*2-shapes[1].loX);
+      }
+    }
   } else if(item.id==='rainbow' && marks.length===1) {
     for (const [dy,color] of [[3.4,'#e9bf61'],[6.8,'#78b7b0']]) {
       add('path',{d:shapes[0].path.getAttribute('d'),transform:`translate(0 ${dy})`,fill:'none',stroke:color,'stroke-width':3.4,'stroke-linecap':'round'});
@@ -94,17 +127,14 @@ export function showLivingDrawing(button,item,strokes,onPlay) {
       bulb.setAttribute('fill',palette[Math.floor(t*5)]);bulb.setAttribute('class','bridge-ink-light'); paper.appendChild(bulb);
     }
   }
-  const side=Math.max(36,maxX-minX,maxY-minY)*1.36;
+  const bounds={x:minX,y:minY,w:Math.max(1,maxX-minX),h:Math.max(1,maxY-minY)};
+  const side=Math.max(36,bounds.w,bounds.h)*1.48;
   svg.setAttribute('viewBox',[(minX+maxX-side)/2,(minY+maxY-side)/2,side,side].join(' '));
   svg.appendChild(paper); button.appendChild(svg);
   button.dataset.motion=motion; button.dataset.strokes=String(marks.length);
-  const start=() => {
-    button.classList.remove('is-playing');
-    void button.offsetWidth;
-    button.classList.add('is-playing');
-  };
-  start();
-  button.addEventListener('click',() => { start(); onPlay(motion); });
+  button.dataset.subject=item.id;
+  if (still) return;
+  return animateDrawing({button,item,motion,svg,paper,shapes,bounds,add,onPlay});
 }
 
 // Keep the same painted ink for the gallery and the home ornament. The
@@ -113,7 +143,7 @@ export async function livingDrawingPng(item,strokes) {
   if (typeof Image==='undefined' || typeof XMLSerializer==='undefined') return null;
   try {
     const holder=document.createElement('button');
-    showLivingDrawing(holder,item,strokes,()=>{});
+    showLivingDrawing(holder,item,strokes,()=>{},{still:true});
     const svg=holder.querySelector('svg'); if (!svg) return null;
     svg.setAttribute('width','512'); svg.setAttribute('height','512');
     const pic=new Image();
@@ -125,4 +155,100 @@ export async function livingDrawingPng(item,strokes) {
     ctx.drawImage(pic,0,0,512,512);
     return canvas.toDataURL('image/png');
   } catch { return null; }
+}
+
+function animateDrawing({button,item,motion,paper,svg,shapes,bounds,add,onPlay}) {
+  const {x,y,w,h}=bounds, cx=x+w/2, cy=y+h/2;
+  const dots=[], limbs=[...paper.querySelectorAll('.bridge-waving-mark')];
+  const over=add('g',{'aria-hidden':'true'},svg);
+  const subject=item.id;
+  let movingTop, light, moving, anchored;
+  if (subject==='present') {
+    // Split her outline: the top of the very same pen path lifts as a lid.
+    const cap=y+h*.25;
+    const lid=add('clipPath',{id:'bridge-lid'},svg);
+    add('rect',{x:x-w,y:y-h,width:w*3,height:h*1.25},lid);
+    const base=add('clipPath',{id:'bridge-box'},svg);
+    add('rect',{x:x-w,y:cap,width:w*3,height:h*2},base);
+    movingTop=add('g',{},svg);
+    const topCopy=paper.cloneNode(true); topCopy.setAttribute('clip-path','url(#bridge-lid)'); movingTop.append(topCopy);
+    paper.setAttribute('clip-path','url(#bridge-box)');
+    light=add('path',{d:'M0 3 C-11 -4 -8 -12 0 -7 C8 -13 12 -4 0 3Z',fill:'#cf4c72'},over);
+  } else if (subject==='reindeer') {
+    light=paper.querySelector('.bridge-reindeer-nose');
+  } else if (subject==='stocking') {
+    moving=add('g',{},svg); const toySize=w*.28;
+    add('rect',{x:-toySize/2,y:-toySize,width:toySize,height:toySize,rx:2,fill:'#68b7a8',stroke:'#705040','stroke-width':1.4},moving);
+    add('path',{d:'M0 '+(-toySize)+'V0',stroke:'#f4c15f','stroke-width':toySize*.22},moving);
+    svg.insertBefore(moving,paper);
+  } else if(subject==='bell') {
+    moving=add('g',{},paper);
+    add('line',{x1:cx,y1:y+h*.77,x2:cx,y2:y+h*1.04,stroke:'#815e3b','stroke-width':2},moving);
+    add('circle',{cx,cy:y+h*1.04,r:w*.07,fill:'#b67b36',stroke:'#654936','stroke-width':1.3},moving);
+  }
+  if(subject==='ornament') anchored=add('line',{x1:cx,y1:y-h*.23,x2:cx,y2:y,stroke:'#9b6a36','stroke-width':1.5},svg);
+  if (subject==='gingerbread' && shapes[0]?.closed) {
+    const head=shapes[0]; for(const dx of [.33,.66]) add('circle',{cx:head.loX+head.w*dx,cy:head.loY+head.h*.42,r:head.w*.043,fill:'#5a3933'},paper);
+  }
+  const bulbs=[...paper.querySelectorAll('.bridge-ink-light')];
+  if(motion==='lights' && !bulbs.length) {
+    for(const p of [.27,.5,.73]) bulbs.push(add('circle',{cx:x+w*p,cy:y+h*(.62-(p%0.2)),r:Math.max(1.2,w*.036),fill:'#f8c344'},paper));
+  }
+  for(let i=0;i<4;i++) dots.push(add('circle',{r:Math.max(.8,w*.022),fill:palette[i],opacity:0},over));
+  svg.appendChild(over);
+  let frame=0, wake=0, replay=0;
+  const rad=Math.PI;
+  function pose(t) {
+    const arc=Math.sin(rad*t), beat=Math.sin(rad*4*t)*arc, sway=Math.sin(rad*2*t)*arc;
+    let dx=0,dy=0,angle=0,sx=1,sy=1, pivotX=cx,pivotY=cy;
+    switch(motion) {
+      case 'swing': case 'ring': pivotY=y-h*.12; angle=beat*(motion==='ring'?25:29); break;
+      case 'twirl': angle=subject==='candycane'?sway*48:t*360; dy=-h*.11*arc; break;
+      case 'nod': pivotY=y+h; angle=beat*10; sy=1-.12*arc; break;
+      case 'wave': angle=beat*4; break;
+      case 'fly': dx=w*.20*sway; dy=-h*.18*arc; angle=beat*9; sx=1-.15*Math.abs(beat); break;
+      case 'sail': case 'swim': dx=w*.24*sway; dy=h*.06*beat; angle=beat*8; break;
+      case 'hop': case 'dance': dx=w*.12*sway; dy=-h*.21*Math.abs(beat); angle=beat*15; break;
+      case 'lights': angle=beat*2; break;
+      case 'open': break;
+      default: dy=-h*.12*arc; angle=beat*10;
+    }
+    paper.setAttribute('transform',`translate(${dx} ${dy}) rotate(${angle} ${pivotX} ${pivotY}) translate(${cx} ${cy}) scale(${sx} ${sy}) translate(${-cx} ${-cy})`);
+    for(const limb of limbs) limb.setAttribute('transform',`rotate(${beat*33} ${cx+w*.24} ${cy+h*.12})`);
+    if(movingTop) {
+      movingTop.setAttribute('transform',`translate(0 ${-h*.24*arc}) rotate(${-arc*11} ${x} ${y+h*.24})`);
+      light.setAttribute('transform',`translate(${cx} ${y+h*(.29-.13*arc)}) scale(${arc*w/59})`);
+    } else if(light) light.setAttribute('opacity',String(.35+.65*Math.abs(beat)));
+    if(moving) moving.setAttribute('transform',subject==='bell'? `rotate(${-beat*55} ${cx} ${y+h*.77})` :
+      `translate(${x+w*.72} ${y+h*(.15-.22*arc)}) rotate(${beat*12})`);
+    if(anchored) anchored.setAttribute('transform',`rotate(${angle} ${pivotX} ${pivotY})`);
+    bulbs.forEach((b,i)=>{b.setAttribute('opacity',String(.30+.70*(.5+.5*Math.sin(t*rad*5-i)))); b.setAttribute('r',String(Math.max(1.4,w*.035)*(1+.4*Math.max(0,beat))));});
+    dots.forEach((dot,i)=>{
+      const u=(t+i*.19)%1;
+      const swim=motion==='swim'||motion==='sail';
+      dot.setAttribute('cx',String(swim?x-w*.12-w*.16*u:cx+w*(i-1.5)*.23));
+      dot.setAttribute('cy',String(swim?cy+h*(.2-.38*u):y+h*(.13-.25*u)));
+      dot.setAttribute('opacity',String(Math.max(0,arc*Math.sin(u*rad)*.8)));
+    });
+  }
+  function play(remaining=1,manual=false) {
+    cancelAnimationFrame(frame);clearTimeout(wake);
+    const reduced=document.documentElement?.classList.contains('reduced-motion') || window.matchMedia('(prefers-reduced-motion:reduce)').matches;
+    button.dataset.take=String(++replay);
+    if(manual) onPlay(motion);
+    if(reduced) {pose(replay%2?.36:0);return;}
+    let began;
+    function tick(now) {
+      if(!button.isConnected) return;
+      began??=now;
+      const t=Math.min(1,(now-began)/2150);
+      pose(t);
+      if(t<1) frame=requestAnimationFrame(tick);
+      else if(remaining>0) wake=setTimeout(()=>{if(button.isConnected && !document.hidden) play(remaining-1);},1400);
+    }
+    frame=requestAnimationFrame(tick);
+  }
+  const activate=()=>play(0,true);
+  button.addEventListener('click',activate); play();
+  return ()=>{cancelAnimationFrame(frame);clearTimeout(wake);button.removeEventListener('click',activate);};
 }

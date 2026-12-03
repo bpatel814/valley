@@ -1,7 +1,7 @@
 // Home: the valley itself. Five places, one tap to play, no words (see valley-places.js).
 import { Character, glyphSVG } from '../characters.js';
 import { keepsakeGarden } from '../keepsake-tree.js';
-import { christmasActive, christmasArt } from '../../data/season.js';
+import { christmasActive, snowySeason } from '../../data/season.js';
 import router, { tapify, muteButton, iconSVG } from '../router.js';
 import { addScenery, picture } from '../scene.js';
 import bus from '../bus.js';
@@ -172,11 +172,12 @@ export const map = {
     root.className = 'map valley-map valley-home';
     // Plain hills behind the places: the places are the scene, the backdrop stays quiet.
     const scenery = addScenery(root, 'map', { foreground: false });
-    const backdrop = document.createElement('img');
-    backdrop.className = 'scene-layer'; backdrop.alt = ''; backdrop.draggable = false;
-    backdrop.src = halloweenActive(settings.get()) ? 'assets/art/final/halloween/boo-hollow-background-v1-runtime.webp' : 'assets/art/final/bg/discovery/layer1.webp';
-    if (christmasActive(settings.get())) backdrop.src = christmasArt('valley-snow');
-    if (backdrop && scenery) scenery.replaceChildren(backdrop);
+    if (halloweenActive(settings.get())) {
+      const backdrop = document.createElement('img');
+      backdrop.className = 'scene-layer'; backdrop.alt = ''; backdrop.draggable = false;
+      backdrop.src = 'assets/art/final/halloween/boo-hollow-background-v1-runtime.webp';
+      scenery.replaceChildren(backdrop);
+    }
     const viewport = document.createElement('div');
     viewport.className = 'valley-viewport';
     const field = document.createElement('div');
@@ -214,7 +215,7 @@ export const map = {
     this.root = root;
     this._offs.push(touchTheScene(root));
     const dailyVisit = loadMapVisit();
-    if (christmasActive(settings.get())) {
+    if (snowySeason()) {
       field.addEventListener('pointerdown', event => {
         if (event.target.closest('button,[data-painted-touch],dialog') || event.isPrimary === false) return;
         const bounds = field.getBoundingClientRect();

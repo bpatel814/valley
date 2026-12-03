@@ -17,7 +17,7 @@ import sfx from "../../audio/sfx.js";
 import settings from "../../state/settings.js";
 import { personPose } from "../../data/people.js";
 import { decorateChristmasHouse, addChristmasRoom } from "../family-christmas.js";
-import {christmasActive, christmasArt, halloweenActive, seasonHero} from "../../data/season.js";
+import {christmasActive, snowySeason, halloweenActive, seasonHero, valleyLandscape} from "../../data/season.js";
 import {valleyProfile} from "../../data/valley-profiles.js";
 
 let visit = 0;
@@ -85,10 +85,13 @@ function drawingKeepsake(row) {
   if (!row || !row.png) return null;
   const frame = document.createElement("figure");
   frame.className = "today-keepsake today-drawing";
-  frame.setAttribute("aria-label", "today's saved picture");
+  frame.setAttribute("aria-label", "your saved picture");
   const image = document.createElement("img");
-  image.src = row.png;
-  image.alt = "today's saved picture";
+  if (row.png instanceof Blob) {
+    image.src = URL.createObjectURL(row.png);
+    pictureUrls.push(image.src);
+  } else image.src = row.png;
+  image.alt = "your saved picture";
   image.draggable = false;
   frame.appendChild(image);
   return frame;
@@ -180,6 +183,7 @@ export function finishingLines(completed) {
 
 let room = null;
 let mandir = null;
+const pictureUrls = [];
 
 function leaveMandir() {
   if (!mandir || mandir.holding()) return;
@@ -188,6 +192,7 @@ function leaveMandir() {
 }
 
 function closeRoom() {
+  pictureUrls.splice(0).forEach(url => URL.revokeObjectURL(url));
   mandir?.close(); mandir=null;
   clearTimeout(timer);
   visit += 1;
@@ -204,15 +209,15 @@ function backOutside() {
   showStreet();
 }
 
-function roomPerson(guestId, index, myVisit) {
+function roomPerson(guestId, index, myVisit, greetNext) {
   const person = PEOPLE[guestId];
   const ba = guestId === "ba";
   const costume = halloweenActive(settings.get()) && COSTUMES[guestId];
-  const image = painted(christmasActive(settings.get()) ? personPose(guestId, "christmas-wave") : costume || characterArt(person.idle), "fh-person-paint");
+  const image = painted(christmasActive(settings.get()) ? personPose(guestId, "christmas-wave") : costume || personPose(guestId, "standing"), "fh-person-paint");
   const button = touchTarget(ba ? "fh-room-ba" : "fh-room-guest", `hug ${person.name}`, async () => {
     if (busy || myVisit !== visit) return;
     hugPerson(button, guestId, ba ? "chime" : "kiss");
-    if (!ba) return;
+    if (!ba) { greetNext?.(button); return; }
     busy = true;
     try {
       await speech.say("grandma_hug");
@@ -224,7 +229,7 @@ function roomPerson(guestId, index, myVisit) {
     }
   });
   button.dataset.person = guestId;
-  if (!ba) button.style.setProperty("--guest-index", String(index));
+  if (!ba) button.dataset.seat = String(index);
   button.append(image);
   return button;
 }
@@ -238,8 +243,6 @@ function paintedButton(cls, label, props, action) {
 function addRoomChoices(destination, rest, myVisit) {
   const currentRoom = room;
   const isCurrent = () => myVisit === visit && !busy;
-  const door = painted(HOUSE_ART + "room-door.webp", "fh-room-door-paint");
-  room.append(door);
   if (rest) {
     const button = touchTarget("fh-room-rest", "all done and rest", () => {
       if (!isCurrent()) return;
@@ -286,16 +289,27 @@ function addRoomChoices(destination, rest, myVisit) {
 }
 
 function placeKeepsakes(cards) {
-  if (!cards.length) return;
+  if (!cards.length) {
+    const portrait = node("div","fh-frame fh-family-portrait");
+    portrait.setAttribute("role","img");
+    portrait.setAttribute("aria-label","Ba, Rayna and Dada together");
+    for (const id of ["ba", "rayna", "dada"]) {
+      const sitter = node("span", "fh-portrait-person");
+      sitter.append(painted(personPose(id, "standing"), ""));
+      portrait.append(sitter);
+    }
+    room.append(portrait);
+    return;
+  }
   let showing = 0;
-  const frame = touchTarget("fh-frame", "look at today's keepsakes", () => {
+  const frame = touchTarget("fh-frame", "look at my keepsakes", () => {
     if (cards.length < 2 || busy) return;
     showing = (showing + 1) % cards.length;
     frame.replaceChildren(cards[showing]);
     sfx.play("tap");
     animate(cards[showing], [{ opacity: .65 }, { opacity: 1 }], 180);
   });
-  if (cards.length === 1) frame.setAttribute("aria-label", "today's keepsake in the picture frame");
+  if (cards.length === 1) frame.setAttribute("aria-label", "my keepsake in the picture frame");
   frame.append(cards[0]);
   room.append(frame);
 }
@@ -306,10 +320,22 @@ async function mountRoom(el, params = {}) {
   el.classList.add("grandma-house");
   room = node("main", "fh-room");
   room.append(painted(HOUSE_ART + "room.webp", "fh-room-paint"), roomPerson("ba", 0, myVisit));
-  const family = [...met].filter(id => id !== "ba");
   const christmas = christmasActive(settings.get());
-  if (christmas && !family.includes("hiralba")) family.unshift("hiralba");
-  for (const [index, guestId] of family.entries()) room.append(roomPerson(guestId, index, myVisit));
+  const family = [...new Set([...met, ...(christmas ? ["hiralba"] : []), "dada"])].filter(id => id !== "ba");
+  const waiting = family.slice(2);
+  function atSeat(id, index) {
+    return roomPerson(id, index, myVisit, button => {
+      if (!waiting.length || button.disabled) return;
+      button.disabled = true;
+      setTimeout(() => {
+        if (visit !== myVisit || !button.isConnected) return;
+        const next = waiting.shift();
+        waiting.push(id);
+        button.replaceWith(atSeat(next, index));
+      }, 850);
+    });
+  }
+  family.slice(0, 2).forEach((id,index) => room.append(atSeat(id,index)));
   const destinations = roomDestinations(id => settings.isActivityEnabled(id), params.sessionEnd);
   addRoomChoices(destinations, params.sessionEnd, myVisit);
   if (christmas) addChristmasRoom(room, params.sessionEnd);
@@ -317,7 +343,7 @@ async function mountRoom(el, params = {}) {
 
   const day = session.today();
   const [drawings, storyResult, discoveryResult] = await Promise.all([
-    gallery.list(day).catch(() => []),
+    gallery.list().catch(() => []),
     storyState.load().catch(() => ({ book: [] })),
     discoveryState.load().catch(() => ({ visits: [] })),
   ]);
@@ -325,6 +351,10 @@ async function mountRoom(el, params = {}) {
   const completed = todaysCompletions(day, { drawings, book: storyResult?.book, visits: discoveryResult?.visits });
   const cards = [...completed.drawings.map(drawingKeepsake), storyKeepsake(completed.story),
     discoveryKeepsake(completed.discovery), rewardStrip(scrapbook.todaySummary(day))].filter(Boolean);
+  if (!completed.drawings.length) {
+    const lastDrawing = drawings.find(row => row?.png);
+    if (lastDrawing) cards.unshift(drawingKeepsake(lastDrawing));
+  }
   placeKeepsakes(cards);
   room.dataset.hasKeepsakes = String(cards.length > 0);
   if (halloweenActive(settings.get())) {
@@ -503,7 +533,7 @@ function playWindow(where, surface, stage) {
   face.append(image);
   where.append(face);
   windowFace = face;
-  sfx.play("giggle");
+  sfx.play(sfx.familyCue(guest.id));
   wiggle(surface);
   hop(stage.querySelector(".fh-rayna"));
   if (person) met.add(guest.id);
@@ -581,7 +611,7 @@ function playDoor(house, building, where, target, label, stage) {
     out.append(image);
     stage.append(out);
     hop(image);
-    sfx.play("cheer");
+    sfx.play(sfx.familyCue(guestId, "cheer"));
     stay();
   }
 
@@ -684,7 +714,7 @@ function addCousins(stage, seasonal = false) {
   }
   function happyVeer() {
     setVeer("happy");
-    sfx.play("cheer");
+    sfx.play(sfx.familyCue("veer"));
     hop(veer);
     growSleepy();
   }
@@ -705,7 +735,7 @@ function addCousins(stage, seasonal = false) {
     veerTimer = after(530, () => {
       if (pose !== "idle") return;
       setVeer("cheer");
-      sfx.play("cheer");
+      sfx.play(sfx.familyCue("veer"));
       growSleepy();
     });
   });
@@ -743,7 +773,8 @@ function showStreet() {
     painted(ART + "bg/meadow/layer2.webp", "fh-verge"),
   );
   const christmas = christmasActive(settings.get());
-  if (christmas) stage.replaceChildren(painted(christmasArt("hide/meadow"), "fh-xmas-landscape"));
+  const landscape = snowySeason() ? ART + "winter/orchard.webp" : valleyLandscape("garden", settings.get());
+  if (landscape) stage.replaceChildren(painted(landscape, "fh-xmas-landscape"));
   for (const house of HOUSES) {
     const building = node("section", `fh-house fh-house--${house.id}`);
     building.append(painted(`${HOUSE_ART}${house.id}-home.webp`, "fh-house-paint"));
