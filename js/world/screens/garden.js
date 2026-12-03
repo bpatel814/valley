@@ -10,12 +10,12 @@ import bus from "../bus.js";
 import { P } from "../palette.js";
 import { addScenery, picture } from "../scene.js";
 import { gardenSprite, playMarkMagic, playScribbleWind } from "../mark-magic.js";
-import { GARDEN_PATHS, nextGardenPath, nextGardenCircuit } from "../../data/garden-paths.js";
+import { GARDEN_PATHS, GARDEN_SUBJECTS } from "../../data/garden-paths.js";
 import { gardenBedButton, openGardenBench } from "../garden-bench.js";
 import { GLYPHS } from "../../data/letters.js";
 import {
   PREWRITING_SEQUENCE, getPrewritingGlyph, GARDEN_NAME_LETTERS, gardenFlagProgress,
-  gardenNameSlot, nextExploreMark, nextGardenNameSlot,
+  gardenNameSlot, nextGardenNameSlot,
 } from "../../data/prewriting.js";
 import { pickNext } from "../../engine/adaptive.js";
 import settings from "../../state/settings.js";
@@ -93,7 +93,15 @@ function gardenAction(item) {
   context.dataset.action = item;
   context.setAttribute("aria-label", "Your little garden path");
   if (GARDEN_PATHS[item]) {
-    context.setAttribute("aria-label", GARDEN_PATHS[item].name);
+    const plot = GARDEN_PATHS[item];
+    const subject = GARDEN_SUBJECTS.find(subject => subject.id === plot.subject);
+    context.setAttribute("aria-label", plot.name);
+    const friend = document.createElement("img");
+    friend.className = "garden-trail-friend";
+    friend.src = "assets/art/final/" + subject.art + ".webp";
+    friend.alt = "";
+    friend.draggable = false;
+    context.appendChild(friend);
     return context;
   }
 
@@ -286,16 +294,21 @@ export const garden = {
 
   _pick(last) {
     if (this.mode === "explore") {
-      if (this._includeName && (GARDEN_PATHS[last] || GARDEN_NAME_LETTERS.includes(last))) {
-        const history = this._nameHistory();
-        const turns = new Set(history.filter(id => gardenNameSlot(id) >= 0)).size;
-        return nextGardenCircuit(last,turns,GARDEN_NAME_LETTERS[nextGardenNameSlot(history)],this._plots);
+      // Each half starts with a picture. Keep both kinds of paper in the
+      // everyday walk and leave saved drafts on their original guide.
+      const walk = ["slide","rain","waves","path","mountains","hill","loops",
+        "name","spiral","rainbow","window","bubble","tent","rocketTrail","balloon","cross","beartrail","name"];
+      const history = this._includeName ? this._nameHistory() : [];
+      const turns = new Set(history.filter(id => gardenNameSlot(id) >= 0)).size;
+      let at = walk.indexOf(GARDEN_PATHS[last]?.subject || last);
+      if (this._includeName && GARDEN_NAME_LETTERS.includes(last)) at = turns % 2 ? walk.indexOf("name") : -1;
+      let next = walk[(at + 1) % walk.length];
+      if (next === "name") {
+        if (this._includeName) return GARDEN_NAME_LETTERS[nextGardenNameSlot(history)];
+        next = walk[(at + 2) % walk.length];
       }
-      if (GARDEN_PATHS[last]) return nextGardenPath(last,this._plots);
-      if (this._includeName) return nextExploreMark(last, this._nameHistory());
-      const plays = ((progress.get().journey || {}).plays || 0);
-      const at = Math.max(0, PREWRITING_SEQUENCE.indexOf(last));
-      return PREWRITING_SEQUENCE[last ? (at + 1) % PREWRITING_SEQUENCE.length : plays % PREWRITING_SEQUENCE.length];
+      const subject = GARDEN_SUBJECTS.find(subject => subject.id === next);
+      return subject ? (subject.levels.find(level => !this._plots?.[level.id]) || subject.levels[2]).id : next;
     }
     const st = progress.get() || {};
     const ordered = [...new Set([...NAME_LETTERS, ...this.pool])];

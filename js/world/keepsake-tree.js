@@ -5,6 +5,7 @@ import settings from '../state/settings.js';
 import session from '../state/session.js';
 import sfx from '../audio/sfx.js';
 import { iconSVG } from './router.js';
+import { VALLEY_THINGS } from './valley-places.js';
 
 const artRoot = 'assets/art/final/';
 const ornaments = ['ornament-red', 'ornament-blue', 'ornament-gold', 'ornament-heart'];
@@ -64,11 +65,18 @@ export function keepsakeGarden({ root, field, items, doors = [], dailyVisit }) {
   tree.append(image(baseArt, 'keepsake-base'));
   const baubles = node('span', 'keepsake-miniatures');
   tree.append(baubles);
-  const person = button(visitor.name + ' has something for me', 'valley-family-visitor');
+  const person = button(door ? 'Follow ' + visitor.name + ': ' + door.getAttribute('aria-label') : visitor.name + ' has something for me', 'valley-family-visitor');
   person.append(image(personPose(visitor.id, winter ? 'christmas-wave' : 'standing')));
   const offering = image(winter ? christmasArt(shape) : flower, 'visitor-offering');
   person.append(offering);
-  if (door) person.dataset.visitorDoor = door.dataset.destination;
+  if (door) {
+    const route = door.dataset.destination;
+    person.dataset.visitorDoor = route;
+    const invitation = node('span', 'valley-play-invite');
+    const art = VALLEY_THINGS[route];
+    invitation.append(image(art.layers?.at(-1) || art.art || artRoot + 'characters/' + art.friend + '_idle.webp'));
+    person.append(invitation);
+  }
   field.append(tree, person);
   items.push({ id: 'keepsake-tree', el: tree }, { id: 'family-visitor', el: person, near:door?.dataset.destination });
   let dialog = null;
@@ -126,7 +134,7 @@ export function keepsakeGarden({ root, field, items, doors = [], dailyVisit }) {
     giftScene = null;
     if (alive) tree.focus({preventScroll:true});
   };
-  async function open(gift = false, invited = false) {
+  async function open(gift = false) {
     if (dialog || !alive) return;
     const view = node('dialog', 'keepsake-workshop ' + (winter ? 'winter' : 'summer'));
     dialog = view;
@@ -147,17 +155,6 @@ export function keepsakeGarden({ root, field, items, doors = [], dailyVisit }) {
     const tray = button(winter ? 'Choose the next ornament' : 'Choose the next flower', 'keepsake-tray');
     const helper = image(personPose(visitor.id, 'cheer'), 'keepsake-helper');
     view.append(board, helper, tray);
-    if (invited && door) {
-      const invite = button(visitor.name + ': ' + door.getAttribute('aria-label'), 'keepsake-invited-door');
-      invite.dataset.target = door.dataset.destination;
-      const inside = door.querySelector('img');
-      if (inside) invite.append(image(inside.currentSrc || inside.src));
-      else invite.innerHTML = iconSVG('play');
-      const arrow = node('span','keepsake-invited-arrow'); arrow.innerHTML = iconSVG('next');
-      invite.append(arrow);
-      invite.addEventListener('click', () => { close(); door.click(); });
-      view.append(invite);
-    }
     const starId = 'star-' + (date.getFullYear() - (date.getMonth() === 0 ? 1 : 0));
     if (starDay && !onTree().some(row => row.kind === 'tree-star' && row.key === starId)) {
       await progress.recordPlay('tree-star', starId, starId);
@@ -305,10 +302,22 @@ export function keepsakeGarden({ root, field, items, doors = [], dailyVisit }) {
     try {
       if (!hasVisited()) await progress.recordPlay('visitor', winter ? visitor.id + '/' + shape : visitor.id, 'visitor-' + day);
       if (!alive) return;
-      person.firstElementChild.src = personPose(visitor.id, 'cheer');
       sfx.play(winter ? 'jingle' : 'kiss');
       updateHome();
-      await open(false, true);
+      if (!door) { await open(); return; }
+      if (!settings.get().reducedMotion && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const from = person.getBoundingClientRect(), to = door.getBoundingClientRect();
+        const dx = (to.left + to.width / 2) - (from.left + from.width / 2);
+        const dy = to.bottom - from.bottom;
+        const walk = person.animate([
+          {transform:'translate(0,0)'},
+          {transform:`translate(${dx*.45}px,${dy*.45-12}px) rotate(-3deg)`},
+          {transform:`translate(${dx}px,${dy}px) scale(.85)`},
+        ], {duration:820,easing:'ease-in-out',fill:'forwards'});
+        await walk.finished.catch(() => {});
+        walk.cancel();
+      }
+      if (alive && !dialog && door.isConnected) door.click();
     } finally { writing = false; }
   });
   if (winter) dailyVisit?.then(record => {

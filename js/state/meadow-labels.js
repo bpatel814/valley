@@ -37,7 +37,7 @@ export function normaliseMeadowSnapshot(raw, glyph) {
   return { version: 1, coordinateSpace: "glyph", glyph, strokes };
 }
 
-export function normaliseMeadowLabel(raw) {
+function cleanTag(raw) {
   const word = String(raw && raw.word || "").trim().toUpperCase();
   if (!CATALOG.has(word) || !Array.isArray(raw.snapshots) || raw.snapshots.length !== word.length) return null;
   const snapshots = raw.snapshots.map((snapshot, index) => normaliseMeadowSnapshot(snapshot, word[index]));
@@ -46,8 +46,25 @@ export function normaliseMeadowLabel(raw) {
     v: MEADOW_LABELS_VERSION,
     word,
     snapshots,
+    ...(Number.isSafeInteger(raw.giftEdition) && raw.giftEdition >= 0 ? {giftEdition:raw.giftEdition} : {}),
+    ...(typeof raw.attemptId === 'string' ? {attemptId:raw.attemptId.slice(0,160)} : {}),
+    ...(Array.isArray(raw.inkColors) && raw.inkColors.length === word.length &&
+      raw.inkColors.every(color => typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color))
+      ? {inkColors: raw.inkColors.slice()} : {}),
     updatedAt: Math.max(0, Math.round(Number(raw.updatedAt) || Date.now())),
   };
+}
+
+export function normaliseMeadowLabel(raw) {
+  const label = cleanTag(raw);
+  if (!label || raw.pastTags === undefined) return label;
+  if (!Array.isArray(raw.pastTags)) throw Object.assign(new Error('Earlier name tags could not be opened.'), {code:'meadow-label-invalid'});
+  label.pastTags = raw.pastTags.map(tag => {
+    const earlier = cleanTag(tag);
+    if (earlier?.word !== label.word) throw Object.assign(new Error('An earlier tag needs repair.'), {code:'meadow-label-invalid'});
+    return earlier;
+  });
+  return label;
 }
 
 export function normaliseMeadowLabels(raw) {
@@ -96,6 +113,12 @@ export function saveMeadowLabel(value, { io = db } = {}) {
   if (!label) return Promise.resolve(null);
   return enqueue(async () => {
     const stored = await readLabels(io);
+    const prior = stored.labels[label.word];
+    if (prior && (Number.isSafeInteger(label.giftEdition) || prior.pastTags)) {
+      const {pastTags = [], ...lastTag} = prior;
+      label.pastTags = label.attemptId && lastTag.attemptId === label.attemptId
+        ? pastTags : [{...lastTag, giftEdition:lastTag.giftEdition ?? Math.max(0,(label.giftEdition || 1)-1)}, ...pastTags];
+    }
     stored.labels[label.word] = label;
     await io.put("kv", MEADOW_LABELS_KEY, normaliseMeadowLabels(stored));
     return label;

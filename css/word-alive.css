@@ -198,10 +198,10 @@
 }
 .meadow.learning-screen[data-parcel]:not([data-parcel=""]):not(.is-word-result) .meadow-subject-cue::after {
   content: ""; position: absolute; pointer-events: none; width: 57%; height: 57%; bottom: 0; right: 0;
-  background: url("../assets/art/final/christmas/gift-closed.webp") center/contain no-repeat;
+  background: url("../assets/art/final/stories/basket.webp") center/contain no-repeat;
 }
-.meadow.learning-screen[data-parcel="garden"]:not(.is-word-result) .meadow-subject-cue::after {
-  background-image: url("../assets/art/final/stories/basket.webp");
+.meadow.learning-screen[data-parcel="christmas"]:not([data-parcel=""]):not(.is-word-result) .meadow-subject-cue::after {
+  background-image: url("../assets/art/final/christmas/gift-closed.webp");
 }
 .meadow[data-word="HIRALBA"] .wbox:nth-child(6),
 .meadow [data-word="HIRALBA"] canvas:nth-child(6),
@@ -254,3 +254,153 @@
 }
 @media (prefers-reduced-motion:reduce) { .meadow-stroke-friend,.toy-picnic .word-alive__visitor {transition:none;} }
 .reduced-motion .meadow-stroke-friend,.reduced-motion .toy-picnic .word-alive__visitor {transition:none;}
+
+.meadow.is-word-result:has(.parcel-scene) .meadow-unicorn { visibility:hidden; }
+.meadow-stroke-friend { width:clamp(28px,5vh,48px); height:clamp(28px,5vh,48px); }
+.parcel-scene .word-alive__visitor { left:24%; bottom:17%; width:41%; height:59%; }
+.parcel-scene .parcel-box { left:59%; bottom:21%; width:18%; height:25%; }
+.parcel-scene[data-phase="open"] .parcel-box { visibility:hidden; }
+.parcel-scene .parcel-toy { left:58%; bottom:29%; width:20%; height:24%; }
+.parcel-scene:is([data-phase="unwrap"],[data-phase="open"]) .parcel-toy { visibility:visible; }
+.parcel-scene .parcel-tag {
+  position:absolute; left:13%; top:11%; width:62%; height:13%; padding:6px 16px 7px 25px;
+  background:#fff5d6; border:3px solid #bc9054; border-radius:30px 16px 16px 30px;
+  box-shadow:0 4px 0 #79502b3d; transform:rotate(-2deg);
+}
+.parcel-tag::before {
+  content:""; position:absolute; left:1.5%; top:43%; width:9px; height:9px;
+  border-radius:50%; background:#c59d68; box-shadow:inset 0 2px 2px #66472661;
+}
+.meadow .parcel-scene[data-word] .parcel-tag .word-alive__ink {
+  position:static; display:flex; width:100%; height:100%; max-width:none; min-height:0;
+  padding:0; gap:0; background:none; border:none; box-shadow:none; animation:none;
+}
+.parcel-tag .word-alive__ink canvas { max-width:11vh; }
+.parcel-guests {
+  position:absolute; left:2%; right:21%; bottom:1%; height:15%;
+  display:flex; justify-content:safe center; align-items:flex-end; gap:clamp(6px,1vw,14px);
+  overflow-x:auto; overflow-y:hidden; pointer-events:auto; touch-action:pan-x;
+}
+.parcel-scene .parcel-guest {
+  flex:0 0 clamp(70px,9vw,120px); min-width:0; height:100%; position:relative;
+  touch-action:pan-x; border-bottom:3px solid transparent; border-radius:13px;
+}
+.parcel-guest[aria-pressed="true"] { background:linear-gradient(transparent 60%,#fff3c26b); border-bottom-color:#87583f; }
+.parcel-guest__person { position:absolute; inset:0; width:100%; height:84%; object-fit:contain; }
+.parcel-guest__gift { position:absolute; bottom:23%; right:0; width:38%; height:36%; object-fit:contain; }
+.meadow .parcel-guest .parcel-guest__tag {
+  position:absolute; bottom:0; left:0; width:100%; height:27%; min-height:0; max-width:none;
+  display:flex; padding:1px 4px; gap:0; border:1px solid #b98f51; background:#fff3cc; border-radius:7px;
+}
+.parcel-guest__tag canvas { width:0; min-width:0; flex:1; height:100%; }
+.parcel-scene .parcel-cat { position:absolute; left:5%; bottom:20%; width:14%; height:17%; transition:transform .65s ease; }
+.parcel-cat img { width:100%; height:100%; object-fit:contain; }
+.parcel-scene.cat-visiting .parcel-cat { transform:translateX(95%) rotate(7deg); }
+.parcel-scene.is-playing .word-alive__visitor { animation:var(--gesture) .95s ease-in-out; }
+.parcel-scene.is-playing .parcel-toy img { animation:var(--trick) 1.12s ease-in-out; }
+[data-gesture="hop"] { --gesture:parcel-hop; }
+[data-gesture="catch"] { --gesture:parcel-catch; }
+[data-gesture="wiggle"] { --gesture:parcel-wiggle; }
+[data-gesture="peek"] { --gesture:parcel-peek; }
+[data-gesture="dance"] { --gesture:parcel-dance; }
+[data-gesture="chase"] { --gesture:parcel-chase; }
+[data-gesture="bounce"] { --gesture:parcel-bounce; }
+[data-gesture="twirl"] { --gesture:parcel-twirl; }
+[data-trick="toot"] { --trick:parcel-toot; }
+[data-trick="swing"] { --trick:parcel-wiggle; }
+[data-trick="scurry"] { --trick:parcel-run; }
+[data-trick="steam"] { --trick:parcel-steam; }
+[data-trick="squash"] { --trick:parcel-squash; }
+[data-trick="spin"],[data-trick="flip"] { --trick:parcel-twirl; }
+[data-trick="pop"] { --trick:parcel-hop; }
+[data-trick="peek"] { --trick:parcel-peek; }
+[data-trick="squeeze"] { --trick:parcel-squeeze; }
+[data-trick="beat"] { --trick:parcel-beat; }
+@keyframes parcel-hop { 40% {transform:translateY(-12%) rotate(-6deg);} 75% {transform:scale(1.03,.96);} }
+@keyframes parcel-catch { 45% {transform:translate(10%,-3%) rotate(7deg);} }
+@keyframes parcel-wiggle { 22%,67% {transform:rotate(-9deg);} 43%,85% {transform:rotate(8deg);} }
+@keyframes parcel-peek { 35% {transform:translateY(5%) rotate(9deg);} 75% {transform:rotate(-4deg);} }
+@keyframes parcel-dance { 26% {transform:translate(-4%,-3%) rotate(-8deg);} 70% {transform:translate(5%,-3%) rotate(8deg);} }
+@keyframes parcel-chase { 60% {transform:translate(26%,-4%) rotate(5deg);} }
+@keyframes parcel-bounce { 25%,70% {transform:translateY(-8%) scale(.98,1.03);} 48% {transform:scale(1.06,.94);} }
+@keyframes parcel-twirl { 50% {transform:rotateY(180deg) rotate(8deg);} to {transform:rotateY(360deg);} }
+@keyframes parcel-toot { 25%,65% {transform:rotate(-13deg) scale(1.12);} }
+@keyframes parcel-run { 38% {transform:translate(-38%,28%);} 68% {transform:translate(43%,18%) rotate(6deg);} }
+@keyframes parcel-steam { 45% {transform:translate(-7%,-13%) rotate(-7deg);} }
+@keyframes parcel-squash { 28%,75% {transform:scale(1.2,.7);} 52% {transform:translateY(-9%) scale(.9,1.12);} }
+@keyframes parcel-squeeze { 33%,76% {transform:scaleX(.57);} 51% {transform:scaleX(1.12);} }
+@keyframes parcel-beat { 18%,52%,82% {transform:translateY(7%) scale(1.05,.9);} }
+.meadow.is-word-result .meadow-rewrite-choice { left:8%; width:74px; height:74px; padding:5px; }
+.meadow.is-word-result .meadow-rewrite-choice .meadow-word-choice__picture { display:block; }
+.meadow.is-word-result .meadow-rewrite-choice__mark { position:absolute; bottom:0; right:0; width:27px; height:27px; border-radius:50%; background:#ffe1a2; }
+@media (orientation:portrait) {
+  .parcel-scene .parcel-tag { top:15%; left:6%; width:86%; height:11%; }
+  .parcel-scene .word-alive__visitor { left:7%; width:62%; height:37%; bottom:34%; }
+  .parcel-scene .parcel-toy,.parcel-scene .parcel-box { left:63%; width:29%; height:18%; bottom:35%; }
+  .parcel-guests { bottom:20%; height:12%; left:2%; right:2%; }
+  .parcel-scene .parcel-cat { bottom:33%; left:2%; }
+}
+@media (prefers-reduced-motion:reduce) { .parcel-cat { transition:none !important; } }
+.reduced-motion .parcel-cat { transition:none; }
+.toy-picnic { --den-x:15%; }
+.toy-picnic[data-hiding="1"] { --den-x:40%; }
+.toy-picnic[data-hiding="2"] { --den-x:64%; }
+.toy-picnic .toy-picnic__den { bottom:6%; width:20%; height:28%; }
+.toy-picnic .toy-picnic__den[data-den="1"] { left:40%; }
+.toy-picnic .toy-picnic__den[data-den="2"] { left:64%; }
+.toy-picnic[data-word] .word-alive__visitor {
+  left:32%; bottom:30%; width:34%; height:43%; transition: left .5s ease;
+}
+.toy-picnic[data-phase="found"] .word-alive__visitor { left:calc(var(--den-x) - 8%); }
+.toy-picnic__mouse {
+  position:absolute; pointer-events:none; object-fit:contain; width:10%; height:13%;
+  left:calc(var(--den-x) + 8%); bottom:18%; z-index:1; transition:left .65s ease, opacity .4s;
+}
+.toy-picnic[data-phase="hunt"] .toy-picnic__mouse { opacity:0; }
+.toy-picnic[data-phase="hint"] .toy-picnic__mouse { opacity:.54; }
+@media (prefers-reduced-motion:reduce) { .toy-picnic__mouse {transition:none;} }
+.reduced-motion .toy-picnic__mouse {transition:none;}
+
+/* Resting places are relative to the same square as the person. A toy she
+   has handed over stays on an ear, hand or foot after the animation ends. */
+.parcel-scene[data-phase="open"] .parcel-toy {
+  left:calc(24% + 41% * var(--prop-x,.76)); bottom:calc(17% + 59% * var(--prop-y,.30));
+  width:calc(41% * var(--prop-size,.32)); height:calc(59% * var(--prop-size,.32));
+  transform:translate(-50%,50%) rotate(var(--prop-turn,0deg));
+}
+.parcel-scene[data-placement="ear"] { --prop-x:.65; --prop-y:.71; --prop-size:.21; --prop-turn:-24deg; }
+.parcel-scene[data-placement="foot"] { --prop-x:.60; --prop-y:.09; --prop-size:.22; --prop-turn:9deg; }
+.parcel-scene[data-placement="mouth"] { --prop-x:.68; --prop-y:.64; --prop-size:.38; }
+.parcel-scene[data-placement="hat"] { --prop-x:.51; --prop-y:.90; --prop-size:.29; --prop-turn:-13deg; }
+.parcel-scene[data-placement="eyes"] { --prop-x:.50; --prop-y:.78; --prop-size:.32; }
+.parcel-scene[data-placement="collar"] { --prop-x:.50; --prop-y:.55; --prop-size:.26; }
+.parcel-scene[data-placement="hand"] { --prop-x:.68; --prop-y:.41; --prop-size:.31; }
+.parcel-scene[data-placement="floor"] { --prop-x:.94; --prop-y:.12; --prop-size:.32; }
+.parcel-scene[data-placement="basket"] { --prop-x:1.04; --prop-y:.12; --prop-size:.23; }
+.parcel-scene[data-placement="basket"] .parcel-box { visibility:visible; left:60%; bottom:16%; width:13%; height:19%; }
+.parcel-scene[data-placement="basket"] .parcel-toy { z-index:1; }
+.parcel-tag-shelf {
+  position:absolute; left:2%; width:17%; top:32%; max-height:44%; overflow:auto; pointer-events:auto;
+  display:flex; flex-direction:column; gap:7px; padding:3px 5px 7px 3px; touch-action:pan-y;
+}
+.parcel-scene .parcel-history-tag {
+  position:relative; flex:0 0 clamp(48px,7vh,66px); width:100%; display:flex; align-items:center; gap:2px;
+  padding:1px 4px; border:2px solid #c49e68; border-radius:13px 7px 7px 13px; background:#fff3cf; touch-action:pan-y;
+}
+.parcel-scene .parcel-history-tag[aria-pressed="true"] { border-color:#8e6650; box-shadow:0 2px 0 #84533877; }
+.parcel-history-tag img { width:26%; height:88%; object-fit:contain; }
+.meadow .parcel-history-tag .parcel-history-ink {
+  display:flex; position:static; width:73%; max-width:none; height:90%; min-height:0;
+  gap:0; padding:0; border:none; box-shadow:none; background:none;
+}
+.parcel-history-ink canvas { flex:1; min-width:0; width:0; height:100%; }
+.parcel-history-more { justify-content:center; font:bold 32px/1 system-ui; color:#71563d; }
+@media (orientation:portrait) {
+  .parcel-tag-shelf { top:26%; left:2%; width:96%; height:7%; flex-direction:row; touch-action:pan-x; }
+  .parcel-scene .parcel-history-tag { flex:0 0 30%; height:100%; touch-action:pan-x; }
+  .parcel-scene[data-phase="open"] .parcel-toy {
+    left:calc(7% + 62% * var(--prop-x,.76)); bottom:calc(34% + 37% * var(--prop-y,.30));
+    width:calc(62% * var(--prop-size,.32)); height:calc(37% * var(--prop-size,.32));
+  }
+  .parcel-scene[data-placement="basket"] .parcel-box { left:68%; bottom:32%; width:16%; height:13%; }
+}

@@ -170,3 +170,12 @@
   .garden-bench-grown { height:18%; }
 }
 
+.garden-trail-friend {
+  position: absolute;
+  right: 1%;
+  top: 1%;
+  width: 20%;
+  height: 20%;
+  object-fit: contain;
+  pointer-events: none;
+}

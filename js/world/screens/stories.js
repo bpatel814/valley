@@ -176,7 +176,7 @@ export const stories = {
     root.appendChild(homeButton());
     this.mute = muteButton();
     root.appendChild(this.mute);
-    const browse = this._button("choose a story", iconSVG("next"), "story-browse", () => {
+    const browse = this._button("choose a story", '<img src="assets/art/final/home/storybook-door.webp" alt="">', "story-browse", () => {
       sfx.play("tap");
       this._showLibrary();
     }, { page: false });
@@ -244,6 +244,7 @@ export const stories = {
   },
 
   _stopNarration() {
+    clearTimeout(this._pageTurn);
     this._idleCueStop?.(); this._idleCueStop = null;
     this._narrationToken++;
     // A new page also retires pending saves/reactions from the previous page.
@@ -550,14 +551,19 @@ export const stories = {
 
     const tools = document.createElement("div");
     tools.className = "story-library__tools";
-    tools.append(
-      this._button(this._libraryPage === pages-1 ? "first story pictures" : "more story pictures", iconSVG(this._libraryPage === pages-1 ? "replay" : "next"), "story-page", () => {
+    const following = (this._libraryPage + 1) % pages;
+    const more = this._button(following === 0 ? "first story pictures" : "more story pictures", iconSVG("next"), "story-page", () => {
         sfx.play("tap");
-        this._libraryPage = (this._libraryPage + 1) % pages;
+        this._libraryPage = following;
         this._showLibrary();
-      }),
+      });
+    const nextCover = this._titles[following * PAGE_SIZE];
+    const preview = pictureNode(nextCover.cover[0], nextCover.label, "story-following-cover");
+    more.appendChild(preview);
+    tools.append(
       this._bookButton(),
       this._repeatButton(),
+      more,
     );
     shell.appendChild(tools);
     this.main.appendChild(shell);
@@ -751,6 +757,21 @@ export const stories = {
     const next = this._button(index + 1 >= this.story.encounters.length ? "save my story" : "turn the page", iconSVG(index + 1 >= this.story.encounters.length ? "heart" : "next"), "story-next glow", () => this._next());
     this.main.querySelector(".story-stage")?.appendChild(next);
     this._markIdle("choice-settled");
+    this._turnAfterBeat(next);
+  },
+
+  _turnAfterBeat(next) {
+    clearTimeout(this._pageTurn);
+    const visit = this._visit;
+    const turn = () => {
+      if (!this._alive || visit !== this._visit || !next.isConnected) return;
+      if (document.hidden || this._busy || this._heldPointers?.size || session.isBreakLocked() || speech.isSpeaking()) {
+        this._pageTurn = setTimeout(turn, 500);
+        return;
+      }
+      void this._next();
+    };
+    this._pageTurn = setTimeout(turn, 2000);
   },
 
   async _next() {
@@ -1038,6 +1059,7 @@ export const stories = {
   beforeBreak() { return this.beforeLeave(); },
 
   unmount() {
+    clearTimeout(this._pageTurn);
     this._idleHelp?.(); this._idleHelp = null;
     this._alive = false;
     this._narrationToken++;

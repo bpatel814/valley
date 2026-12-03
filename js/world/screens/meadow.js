@@ -30,6 +30,11 @@ import pip from "../pip.js";
 import { isPreviewRouteEnabled } from "../../data/preview-access.js";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const meadowInks = [
+  {kind:'crayon', color:'#873860', width:11}, {kind:'marker', color:'#146d71', width:8},
+  {kind:'crayon', color:'#aa541c', width:11}, {kind:'marker', color:'#494da2', width:8},
+  {kind:'crayon', color:'#287845', width:11}, {kind:'marker', color:'#a33d47', width:8},
+];
 
 function reduced() {
   return document.documentElement.classList.contains("reduced-motion") ||
@@ -113,7 +118,11 @@ export function meadowStart(store, params, mode, fallback) {
   return explicit ? { ...params, word } : { word };
 }
 
-function drawInk(canvas, snapshot) {
+function letterInk(word, index, plays) {
+  return meadowInks[(plays + word.charCodeAt(0) + index) % meadowInks.length];
+}
+
+function drawInk(canvas, snapshot, inkColor) {
   const strokes = snapshot && snapshot.strokes;
   const ctx = canvas.getContext("2d");
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -142,7 +151,7 @@ function drawInk(canvas, snapshot) {
     ctx.strokeStyle = "rgba(74, 59, 52, 0.34)";
     drawPath();
     ctx.lineWidth = Math.max(2, 8 * k);
-    ctx.strokeStyle = RAINBOW[color++ % RAINBOW.length];
+    ctx.strokeStyle = inkColor || RAINBOW[color++ % RAINBOW.length];
     drawPath();
   }
 }
@@ -172,17 +181,17 @@ function subjectPicture(word, className) {
   return fallback;
 }
 
-function inkLabel(word, snapshots, className = "") {
+function inkLabel(word, snapshots, className = "", colors = []) {
   const label = document.createElement("div");
   label.className = "meadow-ink-label" + (className ? " " + className : "");
   label.dataset.word = word;
   label.setAttribute("aria-label", displayWord(word).toLowerCase() + " written by the child");
-  for (const snapshot of snapshots || []) {
+  for (const [index,snapshot] of (snapshots || []).entries()) {
     const canvas = document.createElement("canvas");
     canvas.setAttribute("aria-hidden", "true");
     label.appendChild(canvas);
     requestAnimationFrame(() => {
-      if (canvas.isConnected) drawInk(canvas, snapshot);
+      if (canvas.isConnected) drawInk(canvas, snapshot, colors[index]);
     });
   }
   return label;
@@ -289,7 +298,7 @@ export const meadow = {
     tapify(this.saveRetry, () => { if (!this._blocked() && this.saveRetry.isConnected) return this._saveResume(this._completed()); });
     tapify(this.subjectCue, () => { if (this.savedLabel && !this._viewingSaved && !this._blocked()) this._openSavedLabel(this.word, { allowCurrent: true }); });
     root.addEventListener('pointerdown', event => {
-      if (event.target.closest?.('.word-alive__visitor') && !this._moving && !this._checkpointing) return;
+      if (event.target.closest?.('.word-alive button') && !this._moving && !this._checkpointing) return;
       if (this._moving || this._checkpointing || this._celebrating) { event.preventDefault(); event.stopImmediatePropagation(); }
     }, true);
     this._layout = () => this._layoutPaper();
@@ -400,6 +409,7 @@ export const meadow = {
     friend.hidden = !path || tracer.level > 2;
     if (friend.hidden) return;
     const tip = path[path.length - 1], box = tracer.box;
+    friend.dataset.stroke = String(tracer.strokeIndex);
     friend.style.left = (box.x + tip.x * box.w / 100) + 'px';
     friend.style.top = (box.y + tip.y * box.h / 100) + 'px';
   },
@@ -477,7 +487,7 @@ export const meadow = {
     this.subjectCue.disabled = !this.savedLabel;
     this.subjectCue.appendChild(subjectPicture(this.word, "meadow-subject-picture"));
     if (this.savedLabel) {
-      this.subjectCue.appendChild(inkLabel(this.word, this.savedLabel.snapshots, "meadow-ink-label--mini"));
+      this.subjectCue.appendChild(inkLabel(this.word, this.savedLabel.snapshots, "meadow-ink-label--mini", this.savedLabel.inkColors));
       this.subjectCue.classList.add("has-saved-label");
       this.subjectCue.setAttribute('aria-label', 'See your completed ' + displayWord(this.word).toLowerCase() + ' label');
     } else {
@@ -513,7 +523,7 @@ export const meadow = {
       if (saved) {
         button.setAttribute("aria-label", "see your " + displayWord(candidate.word).toLowerCase() + " " + (candidate.kind === "name" ? "name" : "word"));
         button.classList.add("has-saved-label");
-        button.appendChild(inkLabel(candidate.word, saved.snapshots, "meadow-entry-choice__saved-ink"));
+        button.appendChild(inkLabel(candidate.word, saved.snapshots, "meadow-entry-choice__saved-ink", saved.inkColors));
         picturePress(button, () => { if (button.isConnected && this._visit === visit) this._advance(candidate.word, { viewSaved: true }); });
       } else {
         button.setAttribute("aria-label", "write " + displayWord(candidate.word).toLowerCase());
@@ -549,10 +559,13 @@ export const meadow = {
     this.root.classList.add('is-word-result');
     this.uni?.set?.('cheer');
     void speech.word(RETIRED_FAMILY_WORDS[word] || word);
+    const plays = progress.get()?.words || {};
+    const colors = fresh ? this.letters.map((_,i) => letterInk(word, i, plays[word]?.plays || 0).color) : this.savedLabel?.inkColors;
+    const makeLabel = (key, strokes, className, overrideColors) => inkLabel(key, strokes, className, overrideColors ?? (key === word ? colors : this.savedLabels[key]?.inkColors));
     this._wordFriend = mountArrival({ word, picture: subjectPicture(word, ''),
-      ink: inkLabel(word, snapshots, 'meadow-ink-label--result'), active, reduced,
-      winter: christmasActive(settings.get()), edition: Math.max(0, (progress.get()?.words?.[word]?.plays || 0) - (fresh ? 0 : 1)),
-      snapshots, labels: this.savedLabels || {}, inkLabel, speak: key => speech.word(key),
+      ink: makeLabel(word, snapshots, 'meadow-ink-label--result'), active, reduced,
+      winter: christmasActive(settings.get()), edition: Math.max(0, (plays[word]?.plays || 0) - (fresh ? 0 : 1)),
+      snapshots, labels: this.savedLabels || {}, inkLabel: makeLabel, fresh, plays, speak: key => speech.word(key),
       sound: name => sfx.play(name) });
     this.stage.appendChild(this._wordFriend.element);
     this._wordFriend.enter();
@@ -570,7 +583,8 @@ export const meadow = {
           canvas = document.createElement("canvas");
           box.appendChild(canvas);
         }
-        requestAnimationFrame(() => { if (this._alive) drawInk(canvas, this.inkSnapshots[i]); });
+        const color = letterInk(this.word,i,progress.get()?.words?.[this.word]?.plays || 0).color;
+        requestAnimationFrame(() => { if (this._alive) drawInk(canvas, this.inkSnapshots[i], color); });
       } else if (!done && box.querySelector('canvas')) {
         box.innerHTML = glyphSVG(this.letters[i], P.lilac);
       }
@@ -601,11 +615,8 @@ export const meadow = {
     const letterAttemptId = this._wordAttemptId + ":" + this.index;
     const visit = this._visit;
     this._layoutPaper();
-    const inks = [
-      {kind:'rainbow', hueOffset:.14}, {kind:'crayon', color:'#216b75', width:11},
-      {kind:'crayon', color:'#a13e71', width:11}, {kind:'rainbow', hueOffset:.64},
-    ];
     const edition = (progress.get()?.words?.[this.word]?.plays || 0) + this.word.charCodeAt(0);
+    const ink = letterInk(this.word,i,progress.get()?.words?.[this.word]?.plays || 0);
     const tracer = this.tracer = new Tracer(this.box, {
       glyph,
       toolHost: this.toolHost,
@@ -613,13 +624,14 @@ export const meadow = {
       handedness: settings.get().handedness,
       allowFinger: !settings.get().penOnly,
       detectScribble: true,
-      style: inks[edition % inks.length],
+      style: ink,
       onProgress: () => this._positionFriend(),
       onResult: (result) => { if (this._visit === visit && this.tracer === tracer) this._result(result, letterAttemptId); },
       onStrokeEnd: () => { if (this._visit === visit && this.tracer === tracer) this._afterStrokeEdit(letterAttemptId); },
     });
     const friend = this._strokeFriend = document.createElement('img');
-    Object.assign(friend, {className: 'meadow-stroke-friend', src: TOYS.find(toy => toy.id === 'pip').art, alt:'', draggable:false});
+    const guide = ['pip','chellar','unicorn-kitty','bear'][(edition + i) % 4];
+    Object.assign(friend, {className: 'meadow-stroke-friend', src: TOYS.find(toy => toy.id === guide).art, alt:'', draggable:false});
     tracer.el.append(friend); this._positionFriend();
     this._guardSceneTools();
     requestAnimationFrame(this._layout);
@@ -845,6 +857,8 @@ export const meadow = {
     this._celebrating = true;
     this._viewingSaved = false;
     this.box.hidden = true;
+    const edition = progress.get()?.words?.[word]?.plays || 0;
+    const inkColors = this.letters.map((_,i) => letterInk(word,i,edition).color);
     this._showWordResult(this.inkSnapshots, true);
     const before = (progress.get().unicorn || {}).stripes || 0;
     const modern = WORDS.some(entry => entry.word === word);
@@ -856,7 +870,8 @@ export const meadow = {
     await this._saveResume(true);
     if (!active()) return;
     let savedLabel = null;
-    try { savedLabel = await saveMeadowLabel({ word, snapshots: this.inkSnapshots }); }
+    try { savedLabel = await saveMeadowLabel({ word, snapshots: this.inkSnapshots, inkColors,
+      ...(parcelPerson(word) ? {giftEdition:edition, attemptId:this._wordAttemptId} : {}) }); }
     catch (error) { if (active()) { this._draftIssue = error.code || 'write'; this._paintSaveStatus(); } }
     if (!active()) return;
     if (savedLabel) {

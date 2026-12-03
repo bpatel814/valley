@@ -296,11 +296,17 @@ export const bridge = {
       if (index === model.page) dot.className = "is-current";
       dots.appendChild(dot);
     }
-    pages.append(dots, iconButton("next", "more drawing pictures", "bridge-page bridge-page-next", () => {
+    const more = iconButton("next", "more drawing pictures", "bridge-page bridge-page-next", () => {
       if (!this._alive || this._workView !== view) return;
       sfx.play("tap");
       this._showPicker(model.page + 1);
-    }));
+    });
+    const preview = document.createElement("span");
+    preview.className = "bridge-next-preview";
+    preview.setAttribute("aria-hidden", "true");
+    appendSubjectArt(preview, bridgeSubjectPage(model.page + 1, this._shelf).items[0], "bridge-choice-art");
+    more.prepend(preview);
+    pages.append(dots, more);
     picker.dataset.page = String(model.page + 1);
   },
 

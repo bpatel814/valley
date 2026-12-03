@@ -4,6 +4,7 @@ import sfx from '../../audio/sfx.js';
 import speech from '../../audio/speech.js';
 import settings from '../../state/settings.js';
 import progress from '../../state/progress.js';
+import { HIDE_ROOMS as scenes, roomSpots } from '../../data/hide-rooms.js';
 import { PEOPLE, TOYS, personPose } from '../../data/people.js';
 import { christmasActive, christmasArt } from '../../data/season.js';
 
@@ -23,7 +24,6 @@ export const CAT_PLACES = [
   place('can', 'the watering can', hideArt('watering-can')),
   place('flowers', 'the flowerpot', hideArt('nasturtiums')),
 ];
-const [leaf, basket, den, bed, curtain, chair, can, flowers] = CAT_PLACES;
 const toy = (id) => TOYS.find((item) => item.id === id);
 export const CAT_ART = { cat: toy('chellar').art, rest: hideArt('resting-cat') };
 export const PETS_TO_NAP = 3;
@@ -94,40 +94,8 @@ function friend(id, pose = 'standing') {
   const person = PEOPLE.find((p) => p.id === id);
   return { label: person.name, art: personPose(id, pose), sound: 'giggle' };
 }
-const scenes = ['hearth', 'garden', 'meadow', 'beach'];
 function sceneArt(room, winter) {
   return (winter ? winterArt : hideArt)(room);
-}
-function landmarks(room, winter) {
-  if (room === 'beach') return [
-    place('pail','the sand pail',hideArt('picnic-pail')),
-    place('castle','the sandcastle',hideArt('picnic-castle')),
-    place('tent','the sun tent',hideArt('picnic-tent')),
-    basket, den
-  ];
-  if (room === 'hearth')
-    return winter
-      ? [chair, curtain, place('gifts', 'the present', christmasArt('gift-closed')), basket, bed]
-      : [chair, curtain, basket, bed, den];
-  if (room === 'garden')
-    return winter
-      ? [
-          place('fort', 'the snow fort', winterArt('snow-fort')),
-          place('snowman', 'the snowman', winterArt('snowfriend')),
-          place('tree', 'the tree', christmasArt('tree')),
-          den,
-          basket,
-        ]
-      : [flowers, can, leaf, basket, den];
-  return winter
-    ? [
-        place('tree', 'the tree', christmasArt('tree')),
-        place('gifts', 'the present', christmasArt('gift-closed')),
-        place('fort', 'the snow fort', winterArt('snow-fort')),
-        basket,
-        den,
-      ]
-    : [leaf, basket, den, flowers, bed];
 }
 const image = (src, cls = '') => {
   const el = document.createElement('img');
@@ -146,541 +114,627 @@ function button(cls, label, action) {
   return b;
 }
 function say(key) {
-  if (!settings.get().muted && speech.isUnlocked?.()) void Promise.resolve(speech.say(key)).catch(() => {});
+  if (!settings.get().muted && speech.isUnlocked?.())
+    void Promise.resolve(speech.say(key)).catch(() => {});
 }
 const calm = () =>
   settings.get().reducedMotion || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 export function createCatToy() {
-  let root, scene, stage, prompt, mode, change, seeker, trail, rest, home, mute, observer;
-  let picnicDoor, closePicnic;
+  let root,
+    stage,
+    backdrop,
+    scene,
+    trail,
+    prompt,
+    cast,
+    doors,
+    roomDoor,
+    picnicDoor,
+    tease,
+    tracks,
+    home,
+    mute;
   let places = [],
-    props = [],
     targets = [],
-    owned = new Set(),
-    foundTotal = 0,
-    seekTotal = 0,
-    seekerTotal = 0;
+    foundSlots = new Set(),
+    tucked = [],
+    played = [];
   let roomIndex = 0,
+    seekCount = 0,
+    tuckCount = 0,
+    completed = 0,
     surpriseTurn = 0,
-    lastSlot = -1,
+    lastSlot = -1;
+  let phase = '',
     selected = '',
-    phase = '',
     attempt = '',
     winter = false,
-    unlocked = 0;
-  let drawFriend,
-    drag = null,
-    turnTimer,
-    clueTimer,
-    clueLevel = 0,
-    credited = false,
-    played = [];
+    drawFriend;
+  let clueTimer, nextTimer, drag, closePicnic;
   const timers = new Set();
-  function later(fn, ms) {
-    const t = setTimeout(() => {
-      timers.delete(t);
+  function later(fn, delay) {
+    const timer = setTimeout(() => {
+      timers.delete(timer);
       if (root) fn();
-    }, ms);
-    timers.add(t);
-    return t;
+    }, delay);
+    timers.add(timer);
+    return timer;
   }
-  function cancel(t) {
-    clearTimeout(t);
-    timers.delete(t);
+  function cancel(timer) {
+    clearTimeout(timer);
+    timers.delete(timer);
   }
-  function halt() {
-    closePicnic?.(); closePicnic = null;
+  function setPhase(value) {
+    phase = root.dataset.phase = value;
+  }
+  function clearTurn() {
     timers.forEach(clearTimeout);
     timers.clear();
+    closePicnic?.();
+    closePicnic = null;
     drag?.ghost?.remove();
     drag = null;
-    root?.querySelectorAll('.hide-surprise,.hide-heart,.hide-step,.hide-spark').forEach((el) => el.remove());
-    seeker.hidden = true;
-    rest.hidden = true;
-  }
-  function setPhase(next) {
-    phase = next;
-    root.dataset.phase = next;
-  }
-  function changeRoom(index) {
-    roomIndex = (index + scenes.length) % scenes.length;
-    const room = scenes[roomIndex];
-    root.dataset.room = room;
-    if (picnicDoor) picnicDoor.hidden = room !== 'beach';
-    scene.src = sceneArt(room, winter);
-    change.firstElementChild.src = sceneArt(scenes[(roomIndex + 1) % scenes.length], winter);
-    change.setAttribute('aria-label', 'Play in the ' + scenes[(roomIndex + 1) % scenes.length]);
-  }
-  function clearNooks() {
-    for (const place of places) {
-      place.nook.querySelectorAll('.hide-peek,.hide-friend').forEach((el) => el.remove());
-      place.nook.classList.remove('is-hint', 'is-strong', 'is-searched', 'is-open');
-      place.button.disabled = false;
-    }
-  }
-  function layout() {
-    const candidates = landmarks(scenes[roomIndex], winter);
-    props = shuffle([...candidates]).slice(0, 3);
-    places.forEach(({ button, art }, i) => {
-      const prop = props[i];
-      art.src = prop.art;
-      button.dataset.place = prop.id;
-      button.setAttribute('aria-label', 'Look in ' + prop.label);
+    stage
+      .querySelectorAll('.hide-surprise,.hide-peek,.hide-heart,.hide-tucked,.hide-spark')
+      .forEach((n) => n.remove());
+    places.forEach((p) => {
+      p.nook.classList.remove('is-hint', 'is-searched');
+      p.button.disabled = false;
+      p.button.setAttribute('aria-label', 'Look in ' + p.label);
     });
-  }
-  function measureProp(p) {
-    if (!p.art.naturalWidth) return;
-    const height = Math.min(
-      p.nook.clientHeight,
-      (p.nook.clientWidth * p.art.naturalHeight) / p.art.naturalWidth,
-    );
-    p.nook.style.setProperty('--prop-height', height * 0.88 + 'px');
-  }
-  function peekingFace(id, extra = '') {
-    const head = document.createElement('span');
-    head.className = 'hide-peek ' + extra;
-    head.append(image(id === 'santa' ? christmasArt('santa-chimney') : friend(id).art));
-    return head;
-  }
-  function newRound() {
-    halt();
-    clearNooks();
-    prompt.replaceChildren();
     trail.replaceChildren();
-    targets = [];
-    owned = new Set();
+    prompt.replaceChildren();
+    tracks.replaceChildren();
+    cast.replaceChildren();
+    tease.hidden = true;
+    doors.hidden = true;
     selected = '';
-    credited = false;
-    clueLevel = 0;
-    mode.hidden = false;
+    tucked = [];
+    targets = [];
+    foundSlots = new Set();
     attempt =
       'hide-' +
       (globalThis.crypto?.randomUUID?.() ||
-        Date.now().toString(36) + '-' + Math.random().toString(36).slice(2));
-    layout();
+        Date.now().toString(36) + Math.random().toString(36).slice(2));
   }
   function credit(key) {
-    if (credited) return;
-    credited = true;
-    foundTotal++;
-    unlocked++;
+    completed++;
     void progress.recordPlay('hide', key, attempt).catch(() => {});
   }
-  function badge(id, action) {
-    const f = friend(id);
-    const node = button('hide-token', f.label, action);
-    node.dataset.who = id;
-    node.append(image(f.art));
-    return node;
+  function remember(id) {
+    played = [...played.filter((p) => p !== id), id];
   }
-  function showTargets() {
-    trail.replaceChildren();
-    for (const { id, slot } of targets) {
-      const child = badge(id, () => {
-        if (owned.has(slot)) {
-          places[slot].nook.querySelector('.hide-friend')?.click();
-          return;
-        }
-        sfx.play(friend(id).sound);
-        const person = PEOPLE.find((p) => p.id === id);
-        if (person && person.id !== 'hiralba') say('word_' + person.word);
-        peek(slot);
-      });
-      child.setAttribute('aria-label', 'A clue for ' + friend(id).label);
-      child.classList.toggle('is-found', owned.has(slot));
-      trail.append(child);
-    }
+  function badge(id, label, action, pose) {
+    const f = friend(id, pose);
+    const b = button('hide-token', label, action);
+    b.dataset.who = id;
+    b.append(image(f.art));
+    return b;
   }
-  function bounce(el) {
+  function jiggle(node) {
     if (!calm())
-      el.animate?.(
-        [{ transform: 'scale(1)' }, { transform: 'translateY(-5%) rotate(-4deg)' }, { transform: 'none' }],
-        { duration: 420 },
+      node?.animate?.(
+        [
+          { transform: 'rotate(0)' },
+          { transform: 'rotate(-5deg) scale(1.04)' },
+          { transform: 'rotate(4deg)' },
+          { transform: 'rotate(0)' },
+        ],
+        { duration: 450 },
       );
   }
-  function surprise(slot) {
-    const n = places[slot].nook;
-    n.querySelector('.hide-surprise')?.remove();
-    const s = surpriseFor(surpriseTurn++),
-      el = image(s.art, 'hide-surprise');
-    el.dataset.trick = ['flutter', 'bounce', 'wobble', 'roll'][surpriseTurn % 4];
-    n.append(el);
-    sfx.play(s.sound);
-    bounce(places[slot].art);
-    later(() => el.remove(), 1400);
+  function changeRoom(index) {
+    roomIndex = index;
+    const room = scenes[index],
+      src = sceneArt(room, winter);
+    root.dataset.room = room;
+    scene.src = backdrop.src = src;
+    roomDoor.firstChild.src = sceneArt(scenes[(index + 1) % scenes.length], winter);
+    picnicDoor.hidden = room !== 'beach';
+    places.forEach((p) => p.nook.remove());
+    places = roomSpots(room, winter).map((p, i) => {
+      const nook = document.createElement('div');
+      nook.className = 'hide-nook';
+      nook.dataset.slot = i;
+      Object.assign(nook.style, {
+        left: p.x + '%',
+        top: p.y + '%',
+        width: p.w + '%',
+        height: p.h + '%',
+      });
+      const b = button('cat-toy-place', 'Look in ' + p.label, () => tapPlace(i));
+      b.dataset.place = p.id;
+      let art;
+      if (p.prop) {
+        art = image(
+          p.prop.startsWith('winter/') ? winterArt(p.prop.slice(7)) : hideArt(p.prop),
+          'hide-prop',
+        );
+        b.append(art);
+      } else {
+        // A matching crop moves with the tap so the painted object itself stirs.
+        const crop = document.createElement('span');
+        crop.className = 'hide-crop';
+        art = image(src);
+        Object.assign(art.style, {
+          left: 50 - (p.x * 100) / p.w + '%',
+          top: 50 - (p.y * 100) / p.h + '%',
+          height: 10000 / p.h + '%',
+          width: 10000 / p.w + '%',
+        });
+        crop.append(art);
+        b.append(crop);
+        art = crop;
+      }
+      const mark = document.createElement('span');
+      mark.className = 'hide-mark';
+      mark.setAttribute('aria-hidden', 'true');
+      mark.append(paw());
+      b.append(mark);
+      nook.append(b);
+      stage.append(nook);
+      return { ...p, nook, button: b, art };
+    });
   }
-  function heart(nook) {
-    const el = image(sticker('heart'), 'hide-heart');
-    nook.append(el);
-    later(() => el.remove(), 1050);
+  function paw() {
+    const el = document.createElement('i');
+    el.className = 'hide-paw';
+    for (let n = 0; n < 4; n++) el.append(document.createElement('b'));
+    return el;
+  }
+  function surprise(i) {
+    const p = places[i],
+      s = surpriseFor(surpriseTurn++);
+    p.nook.querySelector('.hide-surprise')?.remove();
+    const el = image(s.art, 'hide-surprise');
+    p.nook.append(el);
+    p.nook.classList.add('is-searched');
+    sfx.play(s.sound);
+    jiggle(p.art);
+    later(() => el.remove(), 1500);
   }
   function peek(slot) {
     if (phase !== 'hidden') return;
-    const pending = targets.filter((t) => !owned.has(t.slot));
-    if (!pending.length) return;
-    const t = pending.find((target) => target.slot === slot) || pending[clueLevel % pending.length],
-      n = places[t.slot].nook;
-    n.querySelector('.hide-peek')?.remove();
-    const el = peekingFace(t.id);
-    n.prepend(el);
-    n.classList.add('is-hint');
-    n.classList.toggle('is-strong', clueLevel >= 2);
-    if (clueLevel % 3 === 1) {
-      const track = document.createElement('span');
-      track.className = 'hide-step';
-      track.setAttribute('aria-hidden', 'true');
-      // Painted footprints approach the actual occupied hiding place.
-      for (let i = 0; i < 3; i++) {
-        const paw = document.createElement('i');
-        paw.append(...Array.from({ length: 4 }, () => document.createElement('b')));
-        track.append(paw);
-      }
-      n.append(track);
-      later(() => track.remove(), 2300);
+    const target =
+      targets.find((t) => t.slot === slot && !foundSlots.has(slot)) ||
+      targets.find((t) => !foundSlots.has(t.slot));
+    if (!target) return;
+    for (const place of places) {
+      place.nook.querySelector('.hide-peek')?.remove();
+      place.nook.classList.remove('is-hint');
     }
-    bounce(places[t.slot].art);
-    later(
-      () => {
-        if (el.isConnected) {
-          el.remove();
-          n.classList.remove('is-hint', 'is-strong');
-        }
-      },
-      clueLevel >= 2 ? 2600 : 1400,
-    );
-    clueLevel++;
+    const place = places[target.slot];
+    const head = document.createElement('span');
+    head.className = 'hide-peek';
+    head.append(image(target.id === 'santa' ? christmasArt('santa-chimney') : friend(target.id).art));
+    place.nook.querySelector('.hide-peek')?.remove();
+    place.nook.append(head);
+    place.nook.classList.add('is-hint');
+    jiggle(place.art);
+    later(() => {
+      if (head.isConnected) {
+        head.remove();
+        place.nook.classList.remove('is-hint');
+      }
+    }, 2300);
     cancel(clueTimer);
-    clueTimer = later(peek, 4700);
+    clueTimer = later(peek, 5000);
   }
-  function planTargets() {
-    const first = nextHidingPlace(lastSlot, Math.random, 3);
-    lastSlot = first;
-    const slots = [first, ...shuffle([0, 1, 2].filter((i) => i !== first))];
-    const width = unlocked >= 8 && seekTotal % 3 === 2 ? 3 : unlocked >= 3 && seekTotal % 2 === 1 ? 2 : 1;
-    const relative = family[Math.floor(seekTotal / 4) % family.length].id;
-    let lead = drawFriend();
-    if (seekTotal % 4 === 1) lead = relative;
-    if (winter && seekTotal % 6 === 3) lead = 'santa';
-    if (winter && seekTotal % 8 === 6) lead = 'reindeer';
-    const extra = shuffle(
-      [relative, 'cat', 'bear', 'kitty', ...(winter ? ['reindeer'] : []), 'pip'].filter((id) => id !== lead),
-    );
-    const ids = [lead, ...new Set(extra)].slice(0, width);
-    return ids.map((id, i) => ({ id, slot: slots[i] }));
+  function showTargets() {
+    trail.replaceChildren();
+    targets.forEach(({ id, slot }) => {
+      const done = foundSlots.has(slot);
+      const b = badge(id, (done ? 'Greet ' : 'A clue for ') + friend(id).label, () => {
+        sfx.play(friend(id).sound);
+        if (done) jiggle(b);
+        else peek(slot);
+      });
+      b.classList.toggle('is-found', done);
+      trail.append(b);
+    });
+  }
+  function leaveTracks(slot, cookies) {
+    tracks.replaceChildren();
+    const p = places[slot],
+      startX = p.x < 50 ? 76 : 24;
+    const steps = 3;
+    for (let i = 0; i < steps; i++) {
+      const f = (i + 1) / (steps + 1),
+        b = button('hide-track', cookies ? 'Follow the cookie crumbs' : 'Follow the pawprints', () => {
+          sfx.play(cookies ? 'pop' : 'purr');
+          b.hidden = true;
+          if (b.nextElementSibling) {
+            b.nextElementSibling.hidden = false;
+            jiggle(b.nextElementSibling);
+          } else peek(slot);
+        });
+      if (cookies) b.append(image(christmasArt('cookie')));
+      else b.append(paw());
+      b.hidden = i !== 0;
+      b.style.left = startX + (p.x - startX) * f + '%';
+      b.style.top = 87 + (p.y - 87) * f + (i % 2 ? 2 : -1) + '%';
+      tracks.append(b);
+    }
   }
   function seek() {
-    newRound();
+    clearTurn();
     setPhase('hidden');
-    targets = planTargets();
-    seekTotal++;
-    showTargets();
-    say(
-      targets.length === 3
-        ? 'hide_three'
-        : targets.length === 2
-          ? 'hide_pair'
-          : targets[0].id === 'cat'
-            ? 'hide_chellar'
-            : 'hide_family',
+    const n = seekCount++,
+      first = nextHidingPlace(lastSlot, Math.random, places.length);
+    lastSlot = first;
+    const slots = [first, ...shuffle(places.map((_, i) => i).filter((i) => i !== first))];
+    let lead = drawFriend();
+    if (n % 3 === 1) lead = family[Math.floor(n / 3) % family.length].id;
+    if (winter && n % 8 === 3) lead = 'santa';
+    if (winter && n % 8 === 6) lead = 'reindeer';
+    const width = n % 6 === 5 ? 3 : n % 3 === 2 ? 2 : 1;
+    const extras = shuffle(
+      ['cat', 'kitty', 'bear', 'pip', family[(n + 1) % family.length].id].filter((id) => id !== lead),
     );
-    clueTimer = later(peek, 1300);
+    targets = [lead, ...extras].slice(0, width).map((id, i) => ({ id, slot: slots[i] }));
+    showTargets();
+    const tracking = lead === 'santa' || n % 4 === 2;
+    say(
+      tracking
+        ? lead === 'santa'
+          ? 'hide_crumbs'
+          : 'hide_tracks'
+        : width === 3
+          ? 'hide_three'
+          : width === 2
+            ? 'hide_pair'
+            : lead === 'cat'
+              ? 'hide_chellar'
+              : 'hide_family',
+    );
+    if (tracking) leaveTracks(first, lead === 'santa');
+    clueTimer = later(peek, tracking ? 6900 : 1600);
+  }
+  function showActor(id, slot, art) {
+    const p = places[slot],
+      f = friend(id),
+      person = family.some((v) => v.id === id);
+    const b = button('hide-friend cat-toy-cat', 'Pet ' + f.label, () => {
+      sfx.play(id === 'cat' ? 'purr' : f.sound);
+      jiggle(b.firstChild);
+      if (phase === 'found' || phase === 'family-found') {
+        cancel(nextTimer);
+        nextTimer = later(next, 7400);
+      }
+      const h = image(sticker('heart'), 'hide-heart');
+      b.append(h);
+      later(() => h.remove(), 950);
+      if (id === 'cat' && ++pets >= PETS_TO_NAP) {
+        b.firstChild.src = CAT_ART.rest;
+        if (pets === PETS_TO_NAP) say('living_animal_rest');
+      }
+    });
+    let pets = 0;
+    b.dataset.friend = id;
+    const poses = {
+      mama: 'clapping',
+      daddy: 'catching',
+      dada: 'laughing',
+      hiralba: 'wave',
+      ba: 'clapping',
+    };
+    b.append(image(art || friend(id, winter && person ? 'christmas-wave' : poses[id] || 'cheer').art));
+    b.style.setProperty('--origin-x', (p.x - 50) * 0.8 + 'vw');
+    b.style.setProperty('--origin-y', (p.y - 60) * 0.7 + 'vh');
+    cast.replaceChildren(b);
+    sfx.play(f.sound);
+    remember(id);
+    return b;
   }
   function next() {
-    if (foundTotal && foundTotal % 6 === 0 && phase !== 'rest') {
-      gather();
-      return;
-    }
-    if (foundTotal && foundTotal % 2 === 0) changeRoom(roomIndex + 1);
-    if (foundTotal % 3 === 2 && phase !== 'family-found') chooseToy();
-    else seek();
+    if (completed && completed % 6 === 0) return gather();
+    if (completed % 3 === 2 && phase !== 'family-found') return chooseToy();
+    seek();
   }
-  function pet(actor, id, nook) {
-    const f = friend(id);
-    sfx.play(id === 'cat' ? 'purr' : f.sound);
-    heart(nook);
-    bounce(actor);
-    const pets = Number(actor.dataset.pets || 0) + 1;
-    actor.dataset.pets = String(pets);
-    if (id === 'cat' && pets >= PETS_TO_NAP) {
-      actor.firstElementChild.src = CAT_ART.rest;
-      actor.classList.add('is-resting');
-      if (pets === PETS_TO_NAP) say('living_animal_rest');
-    }
-    if (phase === 'found' || phase === 'family-found') {
-      cancel(turnTimer);
-      turnTimer = later(next, pets >= PETS_TO_NAP ? 3500 : 5700);
-    }
+  function offerNext() {
+    const invitation = completed % 3 === 2 && phase !== 'family-found';
+    const resting = completed % 6 === 0;
+    const b = button(
+      'hide-next',
+      resting
+        ? 'Curl up with the friends you found'
+        : invitation
+          ? 'My turn to hide Bear'
+          : 'Find the next friend',
+      next,
+    );
+    b.append(
+      image(resting ? CAT_ART.rest : invitation ? friend('bear').art : friend('cat').art),
+      image(ART + 'ui/arrow_right.webp'),
+    );
+    prompt.replaceChildren(b);
+    nextTimer = later(next, 7400);
   }
-  function showFriend(slot, id) {
-    const p = places[slot];
-    const f = friend(id, winter && PEOPLE.some((person) => person.id === id) ? 'christmas-wave' : 'cheer');
-    p.nook.querySelector('.hide-peek')?.remove();
-    p.nook.classList.remove('is-hint', 'is-strong');
-    p.nook.classList.add('is-open');
-    if (props[slot].id === 'gifts') {
-      p.art.src = christmasArt('gift-open');
-      sfx.play('unwrap');
-    }
-    const actor = button('hide-friend cat-toy-cat is-out', 'Pet ' + f.label, () => pet(actor, id, p.nook));
-    actor.dataset.friend = id;
-    actor.append(image(f.art));
-    p.nook.append(actor);
-    heart(p.nook);
-    played = [...played.filter((w) => w !== id), id].slice(-5);
-    sfx.play(f.sound);
-    return actor;
-  }
-  function found(t) {
-    if (owned.has(t.slot)) return;
-    owned.add(t.slot);
-    showFriend(t.slot, t.id);
+  function found(target) {
+    foundSlots.add(target.slot);
+    places[target.slot].nook.querySelector('.hide-peek')?.remove();
+    places[target.slot].nook.classList.remove('is-hint');
+    places[target.slot].nook.classList.add('is-searched');
+    cancel(clueTimer);
+    tracks.replaceChildren();
+    const actor = showActor(target.id, target.slot);
     showTargets();
-    if (owned.size === targets.length) {
-      cancel(clueTimer);
+    if (foundSlots.size === targets.length) {
       setPhase('found');
       credit(scenes[roomIndex] + '-' + targets.map((t) => t.id).join('-'));
-      turnTimer = later(next, 6000);
+      offerNext();
     } else {
-      clueLevel = 0;
-      cancel(clueTimer);
-      clueTimer = later(peek, 1800);
+      later(() => actor.remove(), 1700);
+      clueTimer = later(peek, 1900);
     }
   }
-  function searchStep(slot, final) {
-    seeker.style.setProperty('--stop', String(slot));
-    seeker.dataset.stop = String(slot);
-    const p = places[slot];
-    p.nook.classList.add('is-searched');
-    bounce(p.art);
-    if (!final) {
-      surprise(slot);
-      return;
-    }
-    const toy = showFriend(slot, selected);
-    setPhase('family-found');
-    const who = seeker.dataset.who;
-    const bearPose = who === 'daddy' ? personPose('daddy', winter ? 'christmas-found-bear' : 'found-bear')
-      : who === 'mama' && winter ? christmasArt('mama-finds-bear') : null;
-    if (selected === 'bear' && bearPose) {
-      seeker.hidden = true;
-      toy.classList.add('is-cuddling');
-      toy.firstElementChild.src = bearPose;
-    } else {
-      seeker.src = personPose(who, winter ? 'christmas-wave' : 'cheer');
-    }
-    say('hide_there');
-    credit('tucked-' + selected + '-' + who);
-    turnTimer = later(next, 6400);
-  }
-  function tuck(slot) {
-    if (phase !== 'tuck') return;
-    setPhase('family-looking');
+  function chooseToy(another = false) {
+    if (!another) clearTurn();
+    setPhase('pick');
     prompt.replaceChildren();
     trail.replaceChildren();
-    const who = family[seekerTotal++ % family.length];
-    seeker.dataset.who = who.id;
-    seeker.style.setProperty('--stop', '1');
-    seeker.src = personPose(who.id, 'looking');
-    seeker.hidden = false;
-    say('hide_look');
-    const art = peekingFace(selected, 'hide-tucked');
-    places[slot].nook.prepend(art);
-    later(() => art.remove(), 750);
-    const wrong = shuffle([0, 1, 2].filter((i) => i !== slot));
-    later(() => searchStep(wrong[0], false), 1150);
-    later(() => searchStep(wrong[1], false), 2850);
-    later(() => searchStep(slot, true), 4800);
+    say(another ? 'hide_another' : 'hide_pick');
+    for (const id of ['bear', 'kitty', 'cat'].filter((id) => !tucked.some((t) => t.id === id))) {
+      const b = badge(id, 'Hide ' + friend(id).label, () => pick(id));
+      dragToy(b, id);
+      prompt.append(b);
+    }
   }
   function pick(id) {
     if (!['pick', 'tuck'].includes(phase)) return;
     const first = phase === 'pick';
     selected = id;
     setPhase('tuck');
-    for (const el of prompt.children) el.setAttribute('aria-pressed', String(el.dataset.who === id));
-    for (let i = 0; i < places.length; i++)
-      places[i].button.setAttribute('aria-label', 'Hide ' + friend(id).label + ' in ' + props[i].label);
+    for (const b of prompt.children) b.setAttribute('aria-pressed', String(b.dataset.who === id));
+    for (const [i, p] of places.entries()) {
+      p.button.disabled = tucked.some((t) => t.slot === i);
+      p.button.setAttribute('aria-label', 'Hide ' + friend(id).label + ' in ' + p.label);
+    }
     if (first) say('hide_tuck');
   }
-  function dragToy(el, id) {
-    el.addEventListener('pointerdown', (e) => {
+  function dragToy(b, id) {
+    b.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || drag) return;
-      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, ghost: null };
-      el.setPointerCapture?.(e.pointerId);
+      drag = { pointer: e.pointerId, x: e.clientX, y: e.clientY };
+      b.setPointerCapture?.(e.pointerId);
     });
-    el.addEventListener('pointermove', (e) => {
-      if (!drag || drag.id !== e.pointerId) return;
-      if (!drag.ghost && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 9) return;
+    b.addEventListener('pointermove', (e) => {
+      if (
+        drag?.pointer !== e.pointerId ||
+        (!drag.ghost && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 10)
+      )
+        return;
       if (!drag.ghost) {
         pick(id);
         drag.ghost = image(friend(id).art, 'hide-drag');
         root.append(drag.ghost);
       }
-      drag.ghost.style.left = e.clientX + 'px';
-      drag.ghost.style.top = e.clientY + 'px';
+      Object.assign(drag.ghost.style, { left: e.clientX + 'px', top: e.clientY + 'px' });
     });
-    el.addEventListener('pointerup', (e) => {
-      if (!drag || drag.id !== e.pointerId) return;
+    const release = (e) => {
+      if (drag?.pointer !== e.pointerId) return;
       const moving = !!drag.ghost;
       drag.ghost?.remove();
       drag = null;
-      if (moving) {
+      if (moving && e.type === 'pointerup') {
         const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest('.hide-nook');
         if (hit) tuck(Number(hit.dataset.slot));
       }
-    });
-    el.addEventListener('pointercancel', () => {
-      drag?.ghost?.remove();
-      drag = null;
-    });
+    };
+    b.addEventListener('pointerup', release);
+    b.addEventListener('pointercancel', release);
   }
-  function chooseToy() {
-    newRound();
-    setPhase('pick');
-    say('hide_pick');
-    for (const id of ['bear', 'kitty', 'cat']) {
-      const el = badge(id, () => pick(id));
-      el.setAttribute('aria-label', 'Hide ' + friend(id).label);
-      dragToy(el, id);
-      prompt.append(el);
+  function tuck(slot) {
+    if (phase !== 'tuck' || tucked.some((t) => t.slot === slot)) return;
+    tucked.push({ id: selected, slot });
+    sfx.play('pop');
+    const p = places[slot],
+      peek = image(friend(selected).art, 'hide-tucked');
+    p.button.append(peek);
+    later(() => peek.remove(), 850);
+    if (tucked.length === 1 && tuckCount % 3 === 2) return chooseToy(true);
+    setPhase('choose-seeker');
+    prompt.replaceChildren();
+    say('hide_choose_seeker');
+    const offset = (tuckCount * 2) % family.length;
+    for (let n = 0; n < 3; n++) {
+      const person = family[(offset + n) % family.length];
+      prompt.append(
+        badge(person.id, 'Ask ' + person.name + ' to look', () => startSearch(person.id), 'looking'),
+      );
     }
-    mode.hidden = true;
+  }
+  function startSearch(who) {
+    if (phase !== 'choose-seeker') return;
+    tuckCount++;
+    setPhase('family-looking');
+    prompt.replaceChildren();
+    say('hide_look');
+    const seeker = image(personPose(who, 'looking'), 'hide-seeker');
+    cast.replaceChildren(seeker);
+    const wrong = shuffle(places.map((_, i) => i).filter((i) => !tucked.some((t) => t.slot === i)));
+    const visit = (slot, miss) => {
+      const p = places[slot];
+      seeker.style.left = Math.max(17, Math.min(83, p.x)) + '%';
+      if (miss) surprise(slot);
+      else jiggle(p.art);
+    };
+    tease.hidden = false;
+    tease.replaceChildren(image(friend(tucked[0].id).art));
+    later(() => visit(wrong[0], true), 900);
+    later(() => visit(wrong[1], true), 2750);
+    tucked.forEach((t, i) =>
+      later(
+        () => {
+          visit(t.slot, false);
+          remember(t.id);
+          const pose =
+            t.id === 'bear' && who === 'daddy'
+              ? personPose('daddy', winter ? 'christmas-found-bear' : 'found-bear')
+              : t.id === 'bear' && who === 'mama' && winter
+                ? christmasArt('mama-finds-bear')
+                : '';
+          const actor = showActor(t.id, t.slot, pose);
+          if (!pose) {
+            actor.classList.add('hide-duet');
+            actor.prepend(image(personPose(who, winter ? 'christmas-wave' : 'cheer')));
+          }
+          if (i === tucked.length - 1) {
+            tease.hidden = true;
+            setPhase('family-found');
+            remember(who);
+            say('hide_there');
+            credit('tucked-' + tucked.map((t) => t.id).join('-') + '-' + who);
+            offerNext();
+          }
+        },
+        4950 + i * 2200,
+      ),
+    );
   }
   function tapPlace(i) {
-    const n = places[i].nook;
-    bounce(places[i].art);
-    if (phase === 'hidden') {
-      const t = targets.find((item) => item.slot === i);
-      if (t && !owned.has(i)) found(t);
-      else if (t) n.querySelector('.hide-friend')?.click();
-      else {
-        surprise(i);
-        cancel(clueTimer);
-        clueTimer = later(peek, 750);
-      }
-    } else if (phase === 'tuck') tuck(i);
-    else if (phase === 'pick') {
-      sfx.play('pop');
-      bounce(prompt.firstElementChild);
-    } else if (phase === 'family-looking') sfx.play('tap');
-    else if (n.querySelector('.hide-friend')) n.querySelector('.hide-friend').click();
-    else surprise(i);
+    if (phase === 'tuck') return tuck(i);
+    if (phase !== 'hidden') return;
+    const target = targets.find((t) => t.slot === i);
+    if (target && !foundSlots.has(i)) return found(target);
+    if (!target) {
+      surprise(i);
+      cancel(clueTimer);
+      clueTimer = later(peek, 900);
+    }
   }
   function gather() {
-    newRound();
+    const returnRoom = roomIndex;
+    clearTurn();
     changeRoom(0);
     setPhase('rest');
-    rest.hidden = false;
-    mode.hidden = true;
-    rest.replaceChildren();
-    for (const id of ['cat', ...played.filter((w) => w !== 'cat').slice(-4)]) {
-      const actor = button(
-        'hide-rest-friend',
+    const ids = [
+      'cat',
+      ...played.filter((id) => id !== 'cat' && (winter || !['santa', 'reindeer'].includes(id))),
+    ];
+    for (const id of ids) {
+      const b = badge(
+        id,
         id === 'cat' ? 'Wake Chellar and play again' : 'Greet ' + friend(id).label,
         () => {
           if (id === 'cat') {
-            sfx.play('purr');
+            changeRoom(returnRoom);
             seek();
           } else {
-            bounce(actor);
+            jiggle(b);
             sfx.play(friend(id).sound);
           }
         },
+        family.some((p) => p.id === id) ? (winter ? 'christmas-wave' : 'standing') : 'cheer',
       );
-      actor.append(image(id === 'cat' ? CAT_ART.rest : friend(id, 'cheer').art));
-      rest.append(actor);
+      if (id === 'cat') b.firstChild.src = CAT_ART.rest;
+      cast.append(b);
     }
     say('hide_nap');
   }
+  function openDoors() {
+    clearTurn();
+    setPhase('rooms');
+    doors.hidden = false;
+    doors.replaceChildren();
+    scenes.forEach((room, i) => {
+      const b = button('hide-destination', 'Play in the ' + room, () => {
+        changeRoom(i);
+        seek();
+      });
+      b.append(image(sceneArt(room, winter)));
+      doors.append(b);
+    });
+    const b = button('hide-destination hide-blanket', 'Visit the friends you found', gather);
+    b.append(image(hideArt('picnic-blanket')), image(CAT_ART.rest));
+    doors.append(b);
+  }
   return {
     id: 'animal-friends',
-    mount(host) {
+    mount(host, params = {}) {
       host.classList.add('cat-toy');
       root = document.createElement('div');
       root.className = 'cat-toy-scene';
       root.setAttribute('aria-label', 'Hide and seek with Chellar');
       winter = christmasActive(settings.get());
-      foundTotal = 0;
-      seekTotal = 0;
-      surpriseTurn = 0;
-      lastSlot = -1;
-      const past = (progress.get().journey?.keepsakes || []).filter((k) => k.kind === 'hide');
-      unlocked = past.length;
-      seekerTotal = past.filter((k) => k.key.startsWith('tucked-')).length;
-      roomIndex = past.length ? Math.floor(past.length / 2) % scenes.length : 0;
-      played = [];
-      drawFriend = friendRounds();
       root.dataset.season = winter ? 'christmas' : 'everyday';
-      scene = image(sceneArt(scenes[roomIndex], winter), 'hide-backdrop');
-      root.append(scene);
-      root.addEventListener('click', (event) => {
-        if (event.target.closest('button') || !Number.isFinite(event.clientX)) return;
-        const low = event.clientY > root.clientHeight * 0.62;
-        const detail = low
-          ? winter
-            ? christmasArt('snow')
-            : sticker('flower')
-          : scenes[roomIndex] === 'hearth'
-            ? sticker('star')
-            : sticker('butterfly');
-        const spark = image(detail, 'hide-spark');
-        spark.style.left = event.clientX + 'px';
-        spark.style.top = event.clientY + 'px';
-        root.append(spark);
-        sfx.play(low ? (winter ? 'snow' : 'drip') : 'twinkle');
-        later(() => spark.remove(), 950);
-      });
+      const past = (progress.get().journey?.keepsakes || []).filter((k) => k.kind === 'hide');
+      const valid = new Set([...Object.keys(toyIds), ...family.map((p) => p.id), 'santa', 'reindeer']);
+      played = [];
+      past.forEach((k) =>
+        String(k.key)
+          .split('-')
+          .slice(1)
+          .filter((id) => valid.has(id))
+          .forEach(remember),
+      );
+      tuckCount = past.filter((k) => k.key.startsWith('tucked-')).length;
+      seekCount = past.length - tuckCount;
+      completed = 0;
+      surpriseTurn = past.length * 2;
+      lastSlot = -1;
+      drawFriend = friendRounds();
+      backdrop = image(sceneArt('hearth', winter), 'hide-backdrop');
+      root.append(backdrop);
       stage = document.createElement('div');
       stage.className = 'cat-toy-stage';
       root.append(stage);
-      places = Array.from({ length: 3 }, (_, i) => {
-        const nook = document.createElement('div');
-        nook.className = 'hide-nook';
-        nook.dataset.slot = String(i);
-        nook.style.setProperty('--slot', String(i));
-        const b = button('cat-toy-place', 'Look here', () => tapPlace(i));
-        const art = image(hideArt('hiding-basket-v1'), 'cat-toy-place-art');
-        b.append(art);
-        nook.append(b);
-        stage.append(nook);
-        const p = { nook, button: b, art };
-        art.addEventListener('load', () => measureProp(p));
-        return p;
+      scene = image(sceneArt('hearth', winter), 'hide-painting');
+      stage.append(scene);
+      scene.addEventListener('click', (e) => {
+        if (phase !== 'hidden') return;
+        const box = stage.getBoundingClientRect();
+        const low = e.clientY - box.top > box.height * 0.62;
+        const spark = image(
+          low && winter ? christmasArt('snow') : sticker(low ? 'flower' : 'star'),
+          'hide-spark',
+        );
+        spark.style.left = e.clientX - box.left + 'px';
+        spark.style.top = e.clientY - box.top + 'px';
+        stage.append(spark);
+        sfx.play(low && winter ? 'snow' : 'twinkle');
+        later(() => spark.remove(), 950);
       });
-      observer = new ResizeObserver(() => places.forEach(measureProp));
-      observer.observe(root);
-      trail = document.createElement('div');
-      trail.className = 'hide-targets';
-      trail.setAttribute('aria-label', 'Friends to find');
-      prompt = document.createElement('div');
-      prompt.className = 'hide-picks';
-      prompt.setAttribute('aria-label', 'Choose a toy to hide');
-      seeker = image(personPose('mama', 'looking'), 'hide-seeker');
-      seeker.hidden = true;
-      rest = document.createElement('div');
-      rest.className = 'hide-rest';
-      rest.hidden = true;
-      mode = button('hide-turn', 'My turn to hide a toy', chooseToy);
-      mode.append(image(hideArt('hiding-basket-v1')), image(toy('bear').art));
-      change = button('hide-room', 'Play in another place', () => {
-        changeRoom(roomIndex + 1);
-        seek();
+      const group = (cls, label) => {
+        const g = document.createElement('div');
+        g.className = cls;
+        g.setAttribute('role', 'group');
+        g.setAttribute('aria-label', label);
+        return g;
+      };
+      tracks = group('hide-tracks', 'A trail to follow');
+      stage.append(tracks);
+      cast = group('hide-cast', 'Friends in the room');
+      trail = group('hide-targets', 'Friends to find');
+      prompt = group('hide-picks', 'Your turn');
+      doors = group('hide-doors', 'Choose where to play');
+      roomDoor = button('hide-room', 'Choose a room', openDoors);
+      roomDoor.append(image(sceneArt('garden', winter)));
+      const mode = button('hide-turn', 'My turn to hide a toy', () => chooseToy());
+      mode.append(image(hideArt('hiding-basket-v1')), image(friend('bear').art));
+      tease = button('hide-tease', 'Make the hidden toy giggle', () => {
+        for (const t of tucked) {
+          jiggle(places[t.slot].art);
+          const el = image(friend(t.id).art, 'hide-tucked');
+          places[t.slot].button.append(el);
+          later(() => el.remove(), 600);
+        }
+        sfx.play('giggle');
       });
-      change.append(image(sceneArt('garden', winter)), image(ART + 'ui/arrow_right.webp'));
-      picnicDoor = button('hide-picnic-door','Have a beach picnic with my toys', () => {
-        if (closePicnic) return;
-        halt();
+      picnicDoor = button('hide-picnic-door', 'Have a beach picnic with my toys', () => {
+        clearTurn();
         setPhase('picnic');
-        closePicnic = openPicnic(root,seek);
+        closePicnic = openPicnic(root, seek);
       });
-      picnicDoor.append(image(hideArt('picnic-blanket')),image(hideArt('hiding-basket-v1')));
+      picnicDoor.append(image(hideArt('picnic-blanket')), image(hideArt('hiding-basket-v1')));
       home = homeButton();
-      home.setAttribute('aria-label', 'Home: back to your valley');
       mute = muteButton();
-      root.append(seeker, trail, prompt, rest, mode, change, picnicDoor, home, mute);
+      root.append(cast, trail, prompt, mode, roomDoor, doors, tease, picnicDoor, home, mute);
       host.append(root);
-      changeRoom(roomIndex);
-      seek();
+      changeRoom(0);
+      if (params.hideTurn) chooseToy();
+      else seek();
     },
     busy() {
       return false;
@@ -696,8 +750,7 @@ export function createCatToy() {
     },
     unmount() {
       if (!root) return;
-      halt();
-      observer?.disconnect();
+      clearTurn();
       home?.destroy?.();
       mute?.destroy?.();
       root.parentElement?.classList.remove('cat-toy');

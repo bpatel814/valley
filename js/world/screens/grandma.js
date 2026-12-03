@@ -262,6 +262,7 @@ function addRoomChoices(destination, rest, myVisit) {
     mandir=openMandir(host,leaveMandir);
   });
   shrine.append(painted(HOUSE_ART + "mandir-room.webp","fh-mandir-thumbnail"));
+  shrine.append(painted(personPose("dada", "bell"), "fh-mandir-guide"));
   room.append(shrine);
   room.append(touchTarget("fh-room-window", "back outside through the window", backOutside),
     touchTarget("fh-room-door", "back outside through the door", backOutside));

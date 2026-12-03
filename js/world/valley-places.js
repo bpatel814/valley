@@ -30,7 +30,7 @@ export const VALLEY_THINGS = Object.freeze({
   'town-tracks': { art: 'assets/art/final/town-map.svg', label: 'Town' },
   treehouse: { art: 'assets/art/final/places/together.webp', label: 'Scrapbook' },
   'ice-cream-shop': {art:'assets/art/final/ice-cream-shop/door.webp', label:'Ice cream shop'},
-  doctor: { art: 'assets/art/final/doctor/door.webp', label: 'Doctor Rayna: care for toys and family' },
+  doctor: { art: 'assets/art/final/doctor/door.webp', layers: ['assets/art/final/doctor/rayna-welcome.webp'], label: 'Doctor Rayna: care for toys and family' },
   grandma: { art: 'assets/art/final/home/family-house.webp', label: 'Visit Ba' },
   'play-stage': { art: 'assets/art/final/play-stage/play_stage_booth_front.webp', label: 'Play stage',
     layers: ['assets/art/final/play-stage/play_stage_curtain_left.webp', 'assets/art/final/play-stage/play_stage_curtain_right.webp'] },
@@ -69,7 +69,7 @@ export function valleyLayout(isOpen) {
 export const BIG_ROUTES = Object.freeze(['grandma', 'piano', 'garden', 'studio', 'meadow', 'animal-friends']);
 export const HOME_ANCHORS = Object.freeze({
   'keepsake-tree': [.49,.59,.52,.54], 'family-visitor': [.63,.65,.68,.62],
-  'ice-cream-shop': [.68,.8,.77,.72],
+  'ice-cream-shop': [.68,.8,.73,.72], doctor: [.80,.74,.62,.64],
   grandma: [.105,.59,.14,.58], piano: [.89,.59,.83,.49],
   garden: [.085,.97,.115,.91], meadow: [.247,.95,.42,.73],
   studio: [.916,.98,.875,.89], 'animal-friends': [.752,.96,.62,.94],
@@ -108,12 +108,31 @@ export function placeInMeadow(items, width, height, controls = []) {
   const occupied = [...controls], positions = new Map();
   const tablet = height >= 600 && width >= 850;
   let extent = width;
+  // When parents reopen the older places, lay their doors in avenues first.
+  // This reserves an actual spot for each before the tree and saved art arrive.
+  const doors = items.filter(item => VALLEY_THINGS[item.id]);
+  if (tablet && doors.length > 10) {
+    const top = height * .39;
+    const columns = Math.ceil(Math.sqrt(doors.length * width / (height - top)));
+    const rows = Math.ceil(doors.length / columns);
+    const lane = width / columns, depth = (height - top - 8) / rows;
+    doors.forEach((item, index) => {
+      const scale = Math.min(1, (lane-12) / item.w, (depth-12) / item.h);
+      const w = Math.floor(item.w * scale), h = Math.floor(item.h * scale);
+      const x = Math.round((index % columns + .5) * lane - w / 2);
+      const y = Math.round(top + (Math.floor(index / columns) + 1) * depth - h);
+      const spot = {x, y, w, h};
+      positions.set(item.id, spot);
+      occupied.push(spot);
+    });
+  }
   // Place the day’s door and its guest together before scenery fills the spaces alongside it.
   const guest = items.find(item => item.near);
   const destination = guest && items.find(item => item.id === guest.near);
   const ordered = destination ? items.filter(item => item !== guest && item !== destination) : items;
   if (destination) ordered.splice(ordered.findIndex(item => item.id === 'keepsake-tree') + 1, 0, destination, guest);
   for (const item of ordered) {
+    if (positions.has(item.id)) continue;
     const anchor = HOME_ANCHORS[item.id] || HOME_ANCHORS[item.kind] || [.5,.65,.5,.62];
     const x = anchor[tablet ? 2 : 0], y = anchor[tablet ? 3 : 1];
     const desired = { ...item, left: width * x - item.w / 2, top: height * y - item.h };
@@ -136,14 +155,12 @@ export function placeInMeadow(items, width, height, controls = []) {
     if (VALLEY_THINGS[item.id]) desired.floor = Math.round(height * .51);
     if (item.kind === 'friends') desired.floor = Math.round(height * .59);
     if (item.id.startsWith('cloud-') || item.id === 'sun' || item.id === 'rainbow') desired.ceiling = Math.max(item.h + 3, height * .42);
-    // The little clinic stands on the next strip of meadow, leaving the eight
-    // original doorways and new shop cart on their own paths.
-    if (item.id === 'doctor') {
-      desired.left = extent + 20;
-      desired.top = height * 0.55 - item.h;
-      extent = desired.left + item.w + 28;
+    let spot = closestSpot(desired, occupied, width, height);
+    if (!spot && tablet && desired.floor) {
+      // The far bank is still part of the scene. Let the small visitors use
+      // that row before extending the meadow for a crowded saved game.
+      spot = closestSpot({...desired, floor:height * .43}, occupied, width, height);
     }
-    let spot = closestSpot(desired, occupied, item.id === 'doctor' ? extent : width, height);
     if (!spot) {
       // Extend in touch-sized steps only when all collision-free spots are occupied.
       desired.left = extent - item.w / 2;

@@ -1,7 +1,6 @@
 import speech from '../audio/speech.js';
 import sfx from '../audio/sfx.js';
 import { visitMandir } from '../state/mandir.js';
-import { iconSVG } from './router.js';
 
 const art = 'assets/art/final/';
 const prop = (id) => art + 'family-home/mandir-' + id + '.webp';
@@ -75,7 +74,7 @@ export function openMandir(host, onBack) {
   const dadaPicture = image(pose('dada', 'bell'), 'mandir-person');
   dada.append(dadaPicture);
   const back = button('mandir-back', "Return to Ba's room", onBack);
-  back.innerHTML = iconSVG('back');
+  back.append(image(art + 'home/family-house.webp', 'mandir-back-home'));
   const bell = button('mandir-bell', 'Ring the mandir bell', ring);
   bell.append(image(prop('bell'), ''));
   const diya = button('mandir-diya', 'Light the diya', light);

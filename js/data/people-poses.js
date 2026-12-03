@@ -10,7 +10,8 @@ export const paintedPoses = {
     "opening-gift",
     "ordering",
     "prasad",
-    "tasting"
+    "tasting",
+    "top"
   ],
   "dada": [
     "aarti",
@@ -22,12 +23,14 @@ export const paintedPoses = {
     "opening-gift",
     "ordering",
     "pulling",
+    "sock",
     "tasting"
   ],
   "daddy": [
     "catching",
     "christmas-found-bear",
     "christmas-wave",
+    "duck",
     "found-bear",
     "holding-gift",
     "looking",
@@ -39,6 +42,7 @@ export const paintedPoses = {
   "hiralba": [
     "cheer",
     "christmas-wave",
+    "cocoa",
     "holding-gift",
     "looking",
     "opening-gift",
@@ -53,6 +57,7 @@ export const paintedPoses = {
     "looking",
     "opening-gift",
     "ordering",
+    "rabbit",
     "tasting"
   ],
   "mama": [
@@ -63,13 +68,16 @@ export const paintedPoses = {
     "looking",
     "opening-gift",
     "ordering",
-    "tasting"
+    "tasting",
+    "trumpet"
   ],
   "rayna": [
     "christmas-wave",
-    "giggle"
+    "giggle",
+    "glasses"
   ],
   "veer": [
+    "chasing",
     "christmas-wave",
     "holding-gift",
     "looking",

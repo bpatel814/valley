@@ -414,9 +414,9 @@ export const map = {
     });
     // Reserve both corners even while the grown-up button is still mounting.
     controls.push({x:0,y:0,w:76,h:76},{x:width-76,y:0,w:76,h:76});
-    const priority = ['gallery','flowers',...BIG_ROUTES,'hero','friends','visitor','treehouse','stories','discovery','play-stage','bridge','perch','sun','cloud-west','cloud-east'];
-    priority.unshift('keepsake-tree');
-    priority.splice(priority.indexOf('hero') + 1, 0, 'family-visitor');
+    const doors = this._items.filter(item => item.el.dataset.destination);
+    const priority = ['keepsake-tree', ...BIG_ROUTES, 'doctor', 'family-visitor', ...doors.map(item => item.id),
+      'hero', 'gallery', 'flowers', 'friends', 'visitor', 'perch', 'sun', 'cloud-west', 'cloud-east'];
     const rank = id => priority.includes(id) ? priority.indexOf(id) : priority.length;
     const specs = this._items.map(item => {
       const {id} = item;
@@ -430,7 +430,7 @@ export const map = {
         h = christmasActive(settings.get()) ? (tablet ? Math.min(255, height * .32) : Math.min(140, height * .31)) : (tablet ? 85 : 62);
         w = christmasActive(settings.get()) ? Math.round(h * .76) : Math.round(h * 1.48);
       }
-      if (id === 'family-visitor') { h = tablet ? 122 : 78; w = Math.round(h*.78); }
+      if (id === 'family-visitor') { h = tablet ? 205 : 100; w = Math.round(h*.73); }
       if (['stories','bridge','ice-cream-shop'].includes(id)) w = h = tablet ? 125 : 86;
       if (id === 'perch') w = h = Math.max(64, Math.min(108, Math.min(width,height) * .10));
       if (id === 'sun' || id.startsWith('cloud-')) { w = tablet ? 105 : 64; h = tablet ? 78 : 64; }
@@ -446,8 +446,7 @@ export const map = {
       }
       return {...item, w, h};
     }).sort((a,b) => {
-      const order = item => item.id === 'doctor' ? Infinity : ['pond','sky'].includes(item.habitat) ? 1.5 : rank(item.kind || item.id);
-      return order(a)-order(b);
+      return rank(a.kind || a.id) - rank(b.kind || b.id);
     });
     let scene = placeInMeadow(specs,width,height,controls);
     this._pan.hidden = scene.extent <= width+1;

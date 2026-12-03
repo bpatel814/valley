@@ -1,4 +1,5 @@
-import { parcelPerson, mountParcel, mountWinterScene, mountToyPicnic, isWinterWord } from './word-parcels.js';
+import { parcelPerson, mountWinterScene, mountToyPicnic, isWinterWord } from './word-parcels.js';
+import { mountParcel } from './name-gifts.js';
 import { mountThing } from './word-friend.js';
 
 // Painted visitors live on the same grass as the unicorn. Keep the child's ink separate
@@ -30,7 +31,7 @@ export function loadWordAliveStyles() {
   document.head.append(link);
 }
 
-export function mountArrival({word, picture, ink, reduced, sound, active, winter, edition, snapshots, labels, inkLabel, speak}) {
+export function mountArrival({word, picture, ink, reduced, sound, active, winter, edition, snapshots, labels, inkLabel, speak, fresh, plays}) {
   const scene = document.createElement('div');
   scene.className = 'word-alive';
   scene.dataset.word = word;
@@ -43,10 +44,10 @@ export function mountArrival({word, picture, ink, reduced, sound, active, winter
   ink.classList.add('word-alive__ink');
   scene.append(visitor, ink);
   const person = parcelPerson(word);
-  if (person) return mountParcel({scene, visitor, picture, ink, person, winter, edition, sound, reduced, active,
+  if (person) return mountParcel({scene, visitor, picture, ink, person, winter, edition, sound, reduced, active, snapshots, labels, inkLabel, speak, fresh, plays,
     veerDad: picture.src?.includes('family_veer_dad_idle')});
   if (isWinterWord(word)) return mountWinterScene({scene, word, snapshots, labels, inkLabel, sound, speak, reduced});
-  if (word === 'CHELLAR') return mountToyPicnic({scene, visitor, picture, word, sound, reduced});
+  if (word === 'CHELLAR') return mountToyPicnic({scene, visitor, picture, word, sound, reduced, edition});
   if (!isFamilyVisitor(word)) {
     scene.classList.add('word-alive--thing');
     return mountThing({scene, visitor, picture, word, sound, active, reduced});

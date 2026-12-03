@@ -1,0 +1,208 @@
+import { PEOPLE, TOYS, personPose } from '../data/people.js';
+import { christmasArt } from '../data/season.js';
+import { today } from '../state/session.js';
+
+// Each recipient starts with their own illustrated gag. A full deck goes by
+// before an object repeats. Sharing keeps the object and changes the recipient.
+const gifts = [
+  ['trumpet', 'Toot the trumpet', 'beep', 'toot'],
+  ['sock', 'Wiggle the stripy sock', 'giggle', 'swing'],
+  ['mouse', 'Wind the little mouse', 'buzz', 'scurry'],
+  ['cocoa', 'Blow on the cocoa', 'whoosh', 'steam'],
+  ['duck', 'Squeeze the rubber duck', 'boing', 'squash'],
+  ['top', 'Spin the top', 'twinkle', 'spin'],
+  ['rabbit', 'Pop up the rabbit', 'hatch', 'pop'],
+  ['glasses', 'Try on the star glasses', 'sparkle', 'peek'],
+  ['bow', 'Flip the bow tie', 'giggle', 'flip'],
+  ['accordion', 'Squeeze the accordion', 'chime', 'squeeze'],
+  ['drum', 'Beat the little drum', 'knock', 'beat'],
+  ['pinwheel', 'Blow the pinwheel', 'whoosh', 'spin'],
+];
+const actors = {
+  mama: ['trumpet', 'clapping', 'hop'],
+  daddy: ['duck', 'catching', 'catch'],
+  dada: ['sock', 'laughing', 'wiggle'],
+  hiralba: ['cocoa', 'wave', 'peek'],
+  ba: ['top', 'clapping', 'dance'],
+  veer: ['mouse', 'chasing', 'chase'],
+  ishan: ['rabbit', 'cheer', 'bounce'],
+  rayna: ['glasses', 'giggle', 'twirl'],
+};
+
+export function nameGift(person, edition) {
+  const start = gifts.findIndex(row => row[0] === actors[person.id][0]);
+  return gifts[(start + Math.max(0, Math.floor(edition || 0))) % gifts.length];
+}
+
+const art = key => './assets/art/final/' + key + '.webp';
+const giftArt = key => art('meadow-gifts/' + key);
+function img(src, className = '') {
+  return Object.assign(document.createElement('img'), {src, className, alt:'', draggable:false});
+}
+function control(className, name, action) {
+  const node = document.createElement('button');
+  node.type = 'button'; node.className = className;
+  node.setAttribute('aria-label', name);
+  node.addEventListener('click', action);
+  return node;
+}
+
+export function mountParcel({scene, visitor, picture, ink, person, winter, edition, sound, reduced,
+  active, veerDad, labels, inkLabel, snapshots, speak, fresh, plays}) {
+  const currentEdition = !fresh && labels[person.word]?.giftEdition !== undefined ? labels[person.word].giftEdition : edition;
+  let [key, action, effect, trick] = nameGift(person, currentEdition);
+  scene.classList.add('parcel-scene');
+  scene.dataset.season = winter ? 'christmas' : 'garden';
+  scene.dataset.surprise = key;
+  const pose = (who, name) => veerDad && who.id === 'daddy'
+    ? art('characters/family_veer_dad_idle') : personPose(who.id, name);
+  let guest = person, opened = false, take = 0, timer = 0;
+  function after(fn, ms) {
+    clearTimeout(timer);
+    timer = setTimeout(() => { if (active()) fn(); }, ms);
+  }
+  const toy = control('parcel-toy', action, perform);
+  const prop = img(giftArt(key)); toy.append(prop);
+  const box = control('parcel-box', 'Open the parcel for ' + person.name, open);
+  const wrap = img(winter ? christmasArt('gift-closed') : art('stories/basket'), 'parcel-wrapping');
+  box.append(wrap);
+  if (!winter) box.append(img(art('stories/ribbon'), 'parcel-ribbon'));
+  const tag = control('parcel-tag', 'Hear your ' + person.name + ' tag', () => speak(person.word));
+  tag.append(ink);
+  visitor.setAttribute('aria-label', action + ' with ' + guest.name);
+  visitor.addEventListener('click', () => opened ? perform() : open());
+  const gathering = document.createElement('div');
+  gathering.className = 'parcel-guests';
+  gathering.setAttribute('role', 'group');
+  gathering.setAttribute('aria-label', 'Share the gift with a friend');
+  const sorted = PEOPLE.filter(who => who !== person && labels[who.word])
+    .sort((a,b) => labels[b.word].updatedAt - labels[a.word].updatedAt);
+  const newFriend = PEOPLE.find(who => who !== person && !labels[who.word] && who.id === (person.id === 'mama' ? 'dada' : 'mama'))
+    || PEOPLE.find(who => who !== person && !labels[who.word]);
+  const friends = [person, ...sorted, ...(newFriend ? [newFriend] : [])];
+  for (const who of friends) {
+    const node = control('parcel-guest', 'Give the ' + key + ' to ' + who.name, () => {
+      if (!active()) return;
+      if (!opened) open();
+      guest = who;
+      speak(who.word); perform();
+    });
+    node.dataset.person = who.id;
+    const label = labels[who.word];
+    const strokes = who === person ? snapshots : label?.snapshots;
+    node.append(img(pose(who,'standing'), 'parcel-guest__person'));
+    if (strokes) node.append(inkLabel(who.word, strokes, 'parcel-guest__tag'));
+    const hereToday = who === person && fresh || label && today(label.updatedAt) === today();
+    if (hereToday) {
+      const ownGift = who === person ? key : nameGift(who, Math.max(0, (plays[who.word]?.plays || 1) - 1))[0];
+      node.append(img(giftArt(ownGift), 'parcel-guest__gift'));
+    }
+    gathering.append(node);
+  }
+  scene.append(box, toy, tag, gathering);
+  const last = labels[person.word];
+  const earlier = last ? [...(fresh ? [last] : []), ...(last.pastTags || [])] : [];
+  if (earlier.length) {
+    const shelf = document.createElement('div');
+    shelf.className = 'parcel-tag-shelf'; shelf.setAttribute('role','group');
+    shelf.setAttribute('aria-label','Gifts you have written for ' + person.name);
+    const tags = [{snapshots, giftEdition:currentEdition}, ...earlier];
+    let selected=0;
+    function show(index) {
+      if (!active()) return;
+      selected=index;
+      const item = tags[index];
+      [key, action, effect, trick] = nameGift(person, item.giftEdition ?? Math.max(0,currentEdition-index));
+      scene.dataset.surprise = key;
+      prop.src = giftArt(key); toy.setAttribute('aria-label',action);
+      if (winter) wrap.src = christmasArt('gift-open');
+      tag.replaceChildren(index === 0 ? ink : inkLabel(person.word, item.snapshots, 'word-alive__ink', item.inkColors || []));
+      guest = person; opened = true; perform();
+      for (const button of shelf.querySelectorAll('[data-tag-index]')) button.setAttribute('aria-pressed',String(Number(button.dataset.tagIndex) === index));
+    }
+    function addHistoryTag(index) {
+      const item = tags[index];
+      const oldKey = nameGift(person, item.giftEdition ?? Math.max(0,currentEdition-index))[0];
+      const button = control('parcel-history-tag', 'Replay ' + person.name + ' gift ' + (tags.length-index) + ', ' + oldKey, () => show(index));
+      button.dataset.tagIndex = String(index);
+      button.setAttribute('aria-pressed',String(index===selected));
+      button.append(img(giftArt(oldKey)), inkLabel(person.word,item.snapshots,'parcel-history-ink',index===0 ? undefined : item.inkColors || []));
+      shelf.append(button);
+    }
+    function page(start) {
+      shelf.replaceChildren();
+      for (let i=start; i<Math.min(tags.length,start+8); i++) addHistoryTag(i);
+      if (tags.length>8) {
+        const next = start+8<tags.length ? start+8 : 0;
+        const more = control('parcel-history-tag parcel-history-more','More saved tags',()=>page(next));
+        more.append(img(giftArt(nameGift(person,tags[next].giftEdition ?? 0)[0])));
+        const arrow = document.createElement('span'); arrow.textContent='›'; arrow.setAttribute('aria-hidden','true'); more.append(arrow);
+        shelf.append(more);
+      }
+      shelf.scrollTop=0; shelf.scrollLeft=0;
+    }
+    page(0);
+    scene.append(shelf);
+  }
+  if (person.id === 'hiralba') {
+    // Her long name brings a second guest. The cat follows the gift's owner.
+    const cat = control('parcel-cat', 'Call Chellar to Hiral Ba’s party', () => {
+      sound('purr'); scene.classList.toggle('cat-visiting');
+    });
+    cat.append(img(TOYS.find(toy => toy.id === 'chellar').art)); scene.append(cat);
+  }
+  function perform() {
+    if (!active()) return;
+    if (!opened) { open(); return; }
+    clearTimeout(timer);
+    const [favorite, alternate, gesture] = actors[guest.id];
+    const favoritePose = key === 'mouse' ? 'chasing' : key;
+    picture.src = pose(guest, key === favorite ? favoritePose : alternate);
+    scene.dataset.guest = guest.id;
+    scene.dataset.signature = String(key === favorite);
+    scene.dataset.placement = key === favorite ? (guest.id === 'veer' ? 'floor' : 'basket') :
+      wearableSpot(key, guest.id);
+    scene.dataset.trick = trick;
+    scene.dataset.gesture = gesture;
+    scene.dataset.phase = 'open';
+    scene.dataset.take = String(++take);
+    visitor.setAttribute('aria-label', action + ' with ' + guest.name);
+    gathering.querySelectorAll('button').forEach(node =>
+      node.setAttribute('aria-pressed', String(node.dataset.person === guest.id)));
+    scene.classList.remove('is-playing');
+    if (!reduced()) {
+      void scene.offsetWidth;
+      scene.classList.add('is-playing');
+    }
+    sound(effect);
+  }
+  function open() {
+    if (!active()) return;
+    if (opened) { perform(); return; }
+    opened = true;
+    picture.src = pose(person, winter ? 'opening-gift' : 'looking');
+    if (winter) wrap.src = christmasArt('gift-open');
+    scene.dataset.phase = 'unwrap';
+    sound(winter ? 'unwrap' : 'pop');
+    after(perform, reduced() ? 150 : 480);
+  }
+  return {element: scene, enter() {
+    picture.src = pose(person, winter ? 'holding-gift' : 'standing');
+    scene.dataset.phase = 'delivery';
+    sound('whoosh');
+    after(open, reduced() ? 1000 : 2000);
+  }, destroy() { clearTimeout(timer); scene.remove(); }};
+}
+
+function wearableSpot(key, guest) {
+  switch (key) {
+    case 'sock': return ['mama','ba','rayna'].includes(guest) ? 'ear' : 'foot';
+    case 'trumpet': return guest === 'dada' || guest === 'ishan' ? 'hat' : 'mouth';
+    case 'glasses': return 'eyes';
+    case 'bow': return guest === 'dada' || guest === 'veer' ? 'ear' : 'collar';
+    case 'duck': return ['ishan','dada','rayna'].includes(guest) ? 'hat' : 'hand';
+    case 'cocoa': return 'hand';
+    case 'top': case 'mouse': case 'rabbit': return 'floor';
+    default: return 'hand';
+  }
+}

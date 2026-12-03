@@ -1,4 +1,4 @@
-import { PEOPLE, TOYS, personPose } from '../data/people.js';
+import { PEOPLE, TOYS } from '../data/people.js';
 import { christmasArt } from '../data/season.js';
 import { CHRISTMAS_WORDS } from '../data/words.js';
 
@@ -20,64 +20,6 @@ function button(label, action, className) {
   node.setAttribute('aria-label', label);
   node.addEventListener('click', action);
   return node;
-}
-
-const surprises = [
-  { key: 'bell', art: 'music-band/bell-v1', sound: 'chime', path: ['none', 'rotate(-24deg)', 'rotate(27deg)', 'rotate(-18deg)', 'none'] },
-  { key: 'butterfly', art: 'characters/butterfly_open', sound: 'twinkle', path: ['none', 'translate(1vw,-18vh) rotate(-20deg)', 'translate(-4vw,-25vh) rotate(10deg)', 'translate(-2vw,-9vh)', 'none'] },
-  { key: 'ball', art: 'stories/ball', sound: 'boing', path: ['none', 'translate(-13vw,-19vh) rotate(-75deg)', 'translate(-19vw,8vh) rotate(-160deg)', 'translate(-10vw,-9vh) rotate(-235deg)', 'rotate(-360deg)'] },
-  { key: 'bubble', art: 'marks/bubble', sound: 'pop', path: ['none', 'translate(-9vw,-10vh) scale(1.35)', 'translate(-3vw,-24vh) scale(1.65)', 'translate(-2vw,-25vh) scale(.02)', 'scale(.7)', 'none'] },
-];
-
-export function mountParcel({scene, visitor, picture, ink, person, winter, edition, sound, reduced, active, veerDad}) {
-  const surprise = surprises[(PEOPLE.indexOf(person) + Math.max(0, edition)) % surprises.length];
-  scene.classList.add('parcel-scene');
-  scene.dataset.season = winter ? 'christmas' : 'garden';
-  scene.dataset.surprise = surprise.key;
-  const outfit = pose => veerDad ? person.standing.replace('family_adult2_idle', 'family_veer_dad_idle') :
-    personPose(person.id, pose);
-  const toy = button('Play with the ' + surprise.key, play, 'parcel-toy');
-  toy.append(image(art(surprise.art)));
-  const box = button('Open the parcel for ' + person.name, open, 'parcel-box');
-  const wrapping = image(winter ? christmasArt('gift-closed') : art('stories/basket'), 'parcel-wrapping');
-  box.append(wrapping);
-  if (!winter) box.append(image(art('stories/ribbon'), 'parcel-ribbon'));
-  box.append(ink);
-  visitor.setAttribute('aria-label', 'Play with ' + person.name);
-  scene.append(box, toy);
-  const timers = [];
-  const later = (fn, ms) => timers.push(setTimeout(() => { if (active()) fn(); }, ms));
-  let opened = false, motion, reaction;
-  function play() {
-    if (!active()) return;
-    if (!opened) { open(); return; }
-    motion?.cancel(); reaction?.cancel();
-    sound(surprise.sound);
-    if (reduced()) return;
-    motion = toy.animate?.(surprise.path.map(transform => ({transform})), {duration: 1140, easing: 'ease-in-out'});
-    const gesture = surprise.key === 'ball' ? 'translateX(-6%) rotate(-5deg)' :
-      surprise.key === 'butterfly' ? 'rotate(-9deg)' : 'translateY(-3%) rotate(4deg)';
-    reaction = visitor.animate?.([{transform:'none'}, {transform:gesture}, {transform:'none'}], {duration: 880});
-  }
-  function open() {
-    if (!active()) return;
-    if (opened) { play(); return; }
-    opened = true;
-    picture.src = outfit(winter ? 'opening-gift' : 'standing');
-    if (winter) wrapping.src = christmasArt('gift-open');
-    scene.dataset.phase = 'open';
-    sound(winter ? 'unwrap' : 'pop');
-    later(play, 330);
-  }
-  visitor.addEventListener('click', open);
-  return {element:scene, enter() {
-    picture.src = outfit(winter ? 'holding-gift' : 'standing');
-    scene.dataset.phase = 'delivery';
-    sound('whoosh');
-    later(open, reduced() ? 600 : 1800);
-  }, destroy() {
-    timers.forEach(clearTimeout); motion?.cancel(); reaction?.cancel(); scene.remove();
-  }};
 }
 
 const winterMotion = {
@@ -118,26 +60,50 @@ export function mountWinterScene({scene, word, snapshots, labels, inkLabel, soun
     destroy() {motions.forEach(motion => motion?.cancel()); scene.remove();}};
 }
 
-// The long cat name earns a little game of peekaboo with the other two toys.
-export function mountToyPicnic({scene, visitor, picture, word, reduced, sound}) {
+// Follow a wind-up mouse to a plush friend, then help Chellar find it.
+export function mountToyPicnic({scene, visitor, picture, word, reduced, sound, edition = 0}) {
   if (word !== 'CHELLAR') return null;
   scene.classList.add('toy-picnic');
-  const friends = TOYS.slice(0, 2);
+  const friends = [TOYS[0], TOYS[1], TOYS.find(toy => toy.id === 'spider')];
+  const mouse = image(art('meadow-gifts/mouse'), 'toy-picnic__mouse');
+  scene.append(mouse);
+  let round = 0, side, timer, motion;
   const dens = friends.map((friend, i) => {
-    const den = button('Find Chellar beside ' + friend.name, () => choose(i), 'toy-picnic__den');
+    const den = button('Look for the mouse beside ' + friend.name, () => choose(i), 'toy-picnic__den');
     den.dataset.den = String(i); den.append(image(friend.art)); scene.append(den); return den;
   });
-  let side = -1, motion;
-  function choose(i) {
-    if (side === i) { sound('purr'); side = -1; }
-    else { sound(side < 0 ? 'meow' : 'giggle'); side = i; }
+  function hide() {
+    clearTimeout(timer);
+    side = (Math.max(0, edition) + round++) % friends.length;
     scene.dataset.hiding = String(side);
-    if (!reduced()) {
-      motion?.cancel(); motion = picture.animate?.([{transform:'translateY(8%)'}, {transform:'translateY(-6%)'}, {transform:'none'}], {duration:520});
-    }
-    dens.forEach((den, index) => den.setAttribute('aria-pressed', String(side === index)));
+    scene.dataset.phase = 'show-mouse';
+    scene.dataset.found = '';
+    visitor.setAttribute('aria-label', 'Ask Chellar where the mouse went');
+    dens.forEach(den => den.removeAttribute('aria-pressed'));
+    timer = setTimeout(() => { scene.dataset.phase = 'hunt'; }, reduced() ? 1500 : 1900);
+    sound('meow');
   }
-  let next = 0;
-  visitor.addEventListener('click', () => { choose(next); next = 1-next; });
-  return {element:scene, enter() {scene.dataset.hiding = '-1'; sound('meow');}, destroy() {motion?.cancel(); scene.remove();}};
+  function choose(i) {
+    if (scene.dataset.phase === 'found') { hide(); return; }
+    clearTimeout(timer);
+    const found = i === side;
+    scene.dataset.phase = found ? 'found' : 'hint';
+    scene.dataset.found = String(i);
+    sound(found ? 'purr' : 'giggle');
+    visitor.setAttribute('aria-label', found ? 'Let Chellar hide the mouse again' : 'Ask Chellar to point');
+    dens.forEach((den, index) => den.setAttribute('aria-pressed', String(found && i === index)));
+    if (!reduced()) {
+      motion?.cancel();
+      motion = dens[i].animate?.([{transform:'none'}, {transform:'translateY(-13%) rotate(5deg)'}, {transform:'none'}], {duration:480});
+    }
+    if (!found) timer = setTimeout(() => { scene.dataset.phase = 'hunt'; }, 1200);
+  }
+  visitor.addEventListener('click', () => {
+    if (scene.dataset.phase === 'found') hide();
+    else {
+      clearTimeout(timer); scene.dataset.phase = 'hint'; sound('meow');
+      timer = setTimeout(() => { scene.dataset.phase = 'hunt'; }, 1200);
+    }
+  });
+  return {element:scene, enter:hide, destroy() {clearTimeout(timer); motion?.cancel(); scene.remove();}};
 }
