@@ -3,7 +3,7 @@
 // Stable saved catalogue; each Meadow visit gets a varied, family-led choice deck.
 
 import { PEOPLE, TOYS } from "./people.js";
-import { christmasActive, halloweenActive } from "./season.js";
+import { christmasActive, halloweenActive, uttarayanActive } from "./season.js";
 import { GLYPHS } from "./letters.js";
 import settings from "../state/settings.js";
 
@@ -55,22 +55,29 @@ export const CHRISTMAS_WORDS = [
   ["TREE", "christmas/tree"], ["STAR", "christmas/star"], ["SANTA", "christmas/santa-sack"],
   ["GIFT", "christmas/gift-closed"], ["BELL", "music-band/bell-v1"], ["SNOW", "christmas/snow"],
 ].map(([word, art]) => ({ word, kind: "word", art }));
-export const WORDS = [...NAME_WORDS, ...SHORT_WORDS, ...HALLOWEEN_WORDS, hName, ...TOY_WORDS, ...CHRISTMAS_WORDS];
+export const KITE_WORDS = [
+  ['KITE','marks/kite'], ['WIND','stories/ribbon'], ['SKY','home/cloud-east'],
+].map(([word,art]) => ({word,kind:'word',art}));
+// These pictures stay in the winter meadow after the tree is packed away.
+export const JANUARY_WINTER_ART = {STAR:'stickers/draw_star', BELL:'music-band/bell-v1', SNOW:'winter/snowfriend'};
+const kiteWords = new Set(KITE_WORDS.map(entry => entry.word));
+export const WORDS = [...NAME_WORDS, ...SHORT_WORDS, ...HALLOWEEN_WORDS, hName, ...TOY_WORDS, ...CHRISTMAS_WORDS, ...KITE_WORDS];
 const relatives = PEOPLE.filter(person => person.id !== "rayna").map(person => person.word);
 const halloween = new Set(HALLOWEEN_WORDS.map(entry => entry.word));
 const christmas = new Set(CHRISTMAS_WORDS.map(entry => entry.word));
 
-function profileWord(entry, profile) {
+function profileWord(entry, profile, january = uttarayanActive(settings.get())) {
+  if (january && JANUARY_WINTER_ART[entry.word]) return {...entry, art:JANUARY_WINTER_ART[entry.word]};
   if (profile === "veer" && ["DADDY", "DAD"].includes(entry.word)) {
     return { ...entry, art: "characters/family_veer_dad_idle" };
   }
   return entry;
 }
 
-export function wordsForProfile(profile = settings.get().valleyProfile, inSeason = halloweenActive(settings.get()), winter = christmasActive(settings.get())) {
+export function wordsForProfile(profile = settings.get().valleyProfile, inSeason = halloweenActive(settings.get()), winter = christmasActive(settings.get()), january = uttarayanActive(settings.get())) {
   return WORDS.filter(entry => !entry.archivedOnly && (!entry.profileOnly || entry.profileOnly === profile)
-    && (inSeason || !halloween.has(entry.word)) && (winter || !christmas.has(entry.word)))
-    .map((entry) => profileWord(entry, profile));
+    && (january || !kiteWords.has(entry.word)) && (inSeason || !halloween.has(entry.word)) && (winter || !christmas.has(entry.word) || (january && JANUARY_WINTER_ART[entry.word])))
+    .map(entry => profileWord(entry, profile, january && !winter));
 }
 
 /** The catalogue stays fixed. Only the pictured invitations are reordered. */
@@ -89,7 +96,7 @@ export function wordsForLevel(level = "explore", random = Math.random, profile =
     .sort((a, b) => Number(writtenToday.has(a.word)) - Number(writtenToday.has(b.word)));
   const self = deck.find(entry => entry.word === "RAYNA");
   const winterChoice = CHRISTMAS_WORDS.find(entry => !writtenToday.has(entry.word)) || CHRISTMAS_WORDS[0];
-  const invitation = winter ? winterChoice : TOY_WORDS[0];
+  const invitation = winter ? winterChoice : uttarayanActive(settings.get()) ? KITE_WORDS.find(e => !writtenToday.has(e.word)) || KITE_WORDS[0] : TOY_WORDS[0];
   const opening = raynaPlays < 3 && !writtenToday.has("RAYNA")
     ? [self, family[0], invitation] : [family[0], self, invitation];
   const order = [...opening, family[1], ...TOY_WORDS, ...family, self, ...(winter ? CHRISTMAS_WORDS : []), ...deck];
@@ -106,7 +113,7 @@ export function nextWordChoices(deck, current, seen = new Set()) {
   const available = deck.filter((entry) => entry.word !== current);
   const fresh = available.filter((entry) => !seen.has(entry.word));
   const choices = [...fresh, ...available.filter((entry) => seen.has(entry.word))].slice(0, 2);
-  const group = christmas.has(current) ? CHRISTMAS_WORDS : TOY_WORDS.some(entry => entry.word === current) ? TOY_WORDS : null;
+  const group = kiteWords.has(current) ? KITE_WORDS : christmas.has(current) ? CHRISTMAS_WORDS : TOY_WORDS.some(entry => entry.word === current) ? TOY_WORDS : null;
   if (group) {
     const themed = available.find(entry => group.some(member => member.word === entry.word) && !seen.has(entry.word));
     const relative = [...fresh, ...available].find(isRelative);

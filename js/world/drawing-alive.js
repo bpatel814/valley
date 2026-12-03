@@ -4,6 +4,57 @@ const palette = ['#ea9490','#90c5ab','#f2ca76','#90bddb','#bf9dd5'];
 const motions = { star:'twirl', rainbow:'swing', heart:'dance', fish:'swim', butterfly:'fly', balloon:'fly', sun:'twirl', flower:'nod', cat:'nod', icecream:'swing', tree:'lights', house:'lights', caterpillar:'hop', unicorn:'hop', pumpkin:'lights', friendlyghost:'fly', spider:'swing', skeleton:'dance', witchhat:'fly' };
 export const drawingMotion = item => item.motion || motions[item.id] || 'dance';
 
+// These colors are applied to the child's detail strokes on the second visit.
+const familyInk = {
+  mamaportrait: ['#593b32','#503831','#503831','#ad575f'],
+  bearfriend: ['#503b31','#503b31','#67432e','#67432e','#67432e'],
+  chellarfriend: ['#62566a','#edce74','#edce74','#eeb0a8','#f0dcc9','#f0dcc9','#f0dcc9','#f0dcc9'],
+  papercraftkite: ['#9c6350','#9c6350','#977a54'],
+  rocketship: ['#d47d6e','#d47d6e','#75aab3','#f0aa57'],
+};
+
+// Dress the single outline just long enough to show what she made. The next
+// visit supplies its own eyes, hair, tail or window from her pen.
+function decorateFirstOutline(id,shape,add,svg,paper) {
+  const {loX:x,loY:y,w,h}=shape;
+  const group=add('g',{class:'bridge-first-details',transform:`translate(${x} ${y}) scale(${w/100} ${h/100})`},paper);
+  const path=(d,stroke,width=3,fill='none')=>add('path',{d,stroke,fill,'stroke-width':width,'stroke-linecap':'round','stroke-linejoin':'round'},group);
+  const oval=(cx,cy,rx,ry,fill)=>add('ellipse',{cx,cy,rx,ry,fill},group);
+  const eyes=(cy,color,pupils=false)=>{for(const cx of [34,66]) {
+    oval(cx,cy,4.1,5.3,color);
+    if(pupils) oval(cx,cy,1.8,4,'#483d41');
+    oval(cx-1.1,cy-1.8,1.2,1.5,'#fff9ef');
+  }};
+  if(id==='mamaportrait') {
+    const clipId='bridge-mama-hair';
+    const clip=add('clipPath',{id:clipId},svg);
+    add('path',{d:shape.path.getAttribute('d')},clip);
+    const hair=add('g',{'clip-path':'url(#'+clipId+')'},paper);
+    add('path',{d:'M-4 -6 H105 V55 Q69 49 49 19 Q33 46 -4 53 Z',fill:'#4d342f',
+      transform:group.getAttribute('transform')},hair);
+    eyes(54,'#51372f');
+    path('M36 70 Q50 84 64 69','#a95354',3.3);
+  } else if(id==='bearfriend') {
+    oval(50,68,18,13,'#efd1a4');eyes(50,'#503b31');
+    path('M44 63 Q50 58 56 63 Q53 70 50 70 Q47 69 44 63 Z','#67432e',1.7,'#67432e');
+    path('M50 69 Q46 77 41 72 M50 69 Q54 77 59 72','#67432e',2.5);
+  } else if(id==='chellarfriend') {
+    eyes(54,'#eacf79',true);
+    path('M45 67 Q50 71 55 67 Q51 75 50 75 Z','#efb7ae',1.7,'#efb7ae');
+    path('M28 65 L4 57 M28 72 L4 79 M72 65 L96 57 M72 72 L96 79','#f0dcc9',2.2);
+  } else if(id==='papercraftkite') {
+    path('M50 4 V97 M3 50 Q50 40 97 50','#a0634d',2.7);
+    path('M50 98 C34 114 66 119 55 135','#826852',2.5);
+    path('M49 110 l-9 -5 v9 Z M49 110 l10 -4 v8 Z','#b96965',1,'#e88d83');
+    return .35;
+  } else if(id==='rocketship') {
+    oval(50,48,17,12,'#527b89');oval(50,48,12,8,'#c3e9e6');
+    path('M31 101 Q34 117 49 130 Q64 116 68 101','#c97948',2,'#f2b15f');
+    return .30;
+  }
+  return 0;
+}
+
 // Old saves don't identify the coordinate system of their points. Their PNG
 // is authoritative. Move that exact picture even when no vector ink survives.
 export function showSavedDrawing(button,item,png,onPlay) {
@@ -48,7 +99,7 @@ export function showLivingDrawing(button,item,strokes,onPlay,{still=false}={}) {
     const a=stroke[0], b=stroke.at(-1);
     const closed=stroke.length>4 && Math.min(hiX-loX,hiY-loY)>5 && Math.hypot(a.x-b.x,a.y-b.y)<Math.max(5,Math.hypot(hiX-loX,hiY-loY)*.20);
     const bodyColor=item.id==='snowman' || item.id==='gingerbread';
-    const color=(i===0 || (bodyColor && i===1)) && item.color ? item.color : palette[i%palette.length];
+    const color=(i===0 || (bodyColor && i===1)) && item.color ? item.color : familyInk[item.id]?.[i-1] || palette[i%palette.length];
     const coords=stroke.map((p,j)=>(j?'L':'M')+p.x.toFixed(2)+' '+p.y.toFixed(2)).join(' ');
     path.setAttribute('d',coords+(stroke.length===1?' l.01 0':''));
     path.setAttribute('fill',closed?color:'none');
@@ -57,13 +108,16 @@ export function showLivingDrawing(button,item,strokes,onPlay,{still=false}={}) {
     path.setAttribute('stroke-linecap','round'); path.setAttribute('stroke-linejoin','round');
     path.setAttribute('class','bridge-child-mark'); path.style.setProperty('--paint-delay',i*65+'ms');
     // A snowman's arm is the child's actual open stroke, wherever it landed.
-    if (motion==='wave' && !closed) path.classList.add('bridge-waving-mark');
+    if (motion==='wave' && !closed && item.id!=='mamaportrait') path.classList.add('bridge-waving-mark');
     paper.appendChild(path);
     shapes.push({loX,loY,w:hiX-loX,h:hiY-loY,path,closed});
   }
   const shape=shapes.find(part=>part.closed);
   if (shape) {
     const {loX:x,loY:y,w,h}=shape, mid=x+w/2;
+    if(marks.length===1 && Object.hasOwn(familyInk,item.id)) {
+      maxY+=h*decorateFirstOutline(item.id,shape,add,svg,paper);
+    }
     const capped = item.id==='ornament';
     if (capped && marks.length===1) {
       add('ellipse',{cx:mid,cy:y-h*.09,rx:w*.064,ry:h*.083,fill:'none',stroke:'#a16e31','stroke-width':1.8});

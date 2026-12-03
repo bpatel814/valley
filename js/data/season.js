@@ -10,6 +10,11 @@ export function christmasActive(settings = {}, date = new Date()) {
   return date.getMonth() === 11 || (date.getMonth() === 0 && date.getDate() === 1);
 }
 
+// The rooftop opens after the Christmas tree is put away and stays through January.
+export function uttarayanActive(settings = {}, date = new Date()) {
+  return Number.isFinite(date?.getTime?.()) && date.getMonth() === 0 && date.getDate() >= 2;
+}
+
 export function christmasArt(key) {
   return 'assets/art/final/christmas/' + key + '.webp';
 }

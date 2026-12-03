@@ -1,0 +1,49 @@
+.valley-kite-sky,.kite-flight-sky,.kite-cord {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:hidden}
+.valley-kite-sky {z-index:1}
+.valley-keepsake-tree.valley-kite-launch .keepsake-base {position:absolute;width:55%;height:92%;top:-12%;right:0;transform:rotate(12deg)}
+.valley-kite-launch .kite-launch-dada {position:absolute;bottom:0;left:0;width:65%;height:93%;object-fit:contain}
+.kite-paper {position:relative;display:inline-block;width:100%;height:100%;pointer-events:none;filter:hue-rotate(var(--kite-hue,0deg))}
+.kite-paper>img {display:block;width:100%;height:100%;object-fit:contain}
+.kite-paper .kite-bow {position:absolute;left:38%;width:24%;height:14%;transform:rotate(-16deg)}
+.kite-paper.kite-distant {position:absolute;width:clamp(14px,2.3vw,34px);height:clamp(24px,5vw,65px);transform:rotate(var(--lean,8deg));opacity:.85}
+.kite-rooftop {position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;box-sizing:border-box;overflow:hidden;padding:0;border:0;margin:0;background:#b8dfeb url('../assets/art/final/january/roof.webp') center/cover no-repeat;touch-action:none;user-select:none;-webkit-user-select:none}
+.kite-rooftop [hidden] {display:none!important}
+.kite-rooftop img,.kite-memory img {pointer-events:none;object-fit:contain;-webkit-user-drag:none}
+.kite-rooftop button,.kite-memory button {padding:0;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.kite-cord path {stroke:#7d6656;stroke-width:1.7;fill:none;vector-effect:non-scaling-stroke}
+.kite-cord .kite-flight-thread {stroke:#fff6d9;stroke-width:3.2;stroke-dasharray:1 8;stroke-linecap:round}
+.kite-flight-sky .kite-memory-flight {position:absolute;transform:translate(-50%,-50%);width:clamp(52px,5vw,70px);height:clamp(68px,9vw,110px);border:0;background:none;pointer-events:auto}
+.kite-rooftop[data-phase=fly] .kite-memory-flight {display:none}
+.kite-echo {position:absolute;width:9%;height:14%;transform:translate(-50%,-38%);opacity:.85}
+.kite-dada {position:absolute;bottom:3%;left:4%;width:auto;max-width:24%;height:33%;filter:drop-shadow(0 4px 4px #743f293e)}
+.kite-family {position:absolute;bottom:3%;right:4%;height:22%;width:55%;display:flex;justify-content:flex-end;align-items:flex-end;pointer-events:none}
+.kite-relative {position:relative;height:100%;width:23%}.kite-relative>img {width:100%;height:100%;object-position:bottom;filter:drop-shadow(0 2px 2px #744f4355)}
+.kite-family:has(.kite-relative:nth-child(6)) .kite-relative {width:14%}
+.kite-player {position:absolute;width:13%;height:22%;transform:translate(-50%,-38%);pointer-events:none;filter:drop-shadow(1px 4px 2px #645d5833)}
+.kite-rooftop .kite-wind-friend {position:absolute;transform:translate(-50%,-50%);width:clamp(74px,9vw,126px);height:clamp(74px,9vw,126px);background:radial-gradient(ellipse,#fff7ce94,transparent 72%);border:0}
+.kite-wind-friend img {width:80%;height:80%}
+.kite-home,.kite-memory-close,.kite-album-open {position:absolute;left:max(14px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));z-index:3;display:grid;place-items:center;width:clamp(56px,6.5vw,78px);aspect-ratio:1;background:#fff5db;border:3px solid #8b7357;border-radius:50%;box-shadow:0 3px 0 #8065524d;color:#6a5745}
+.kite-home svg,.kite-memory-close svg,.kite-album-open img {width:68%;height:68%}
+.kite-rooftop .kite-album-open {left:auto;right:2%;top:2%}
+.kite-workbench {position:absolute;bottom:4%;left:50%;transform:translateX(-50%);z-index:2}
+.kite-colors {display:flex;gap:clamp(10px,2vw,22px);padding:12px 20px 20px;background:#ffeccfef;border:3px solid #bb8962;border-radius:35px;box-shadow:0 6px 10px #91603b44}
+.kite-choice,.kite-again {width:clamp(60px,8vw,110px);height:clamp(78px,14vh,135px);background:none;border:0}
+.kite-rooftop[data-phase=land] .kite-workbench {left:32%;bottom:3%}.kite-again {background:#fff5dc;border:3px solid #92755a;border-radius:26px;padding:6px 12px!important;box-shadow:0 3px 0 #a58059}
+.kite-family .kite-treat {position:absolute;right:-8%;bottom:22%;width:clamp(48px,5.3vw,75px);height:36%;pointer-events:auto;border:0;background:none}
+.kite-treat img {width:100%;height:100%}
+.kite-memory {position:fixed;inset:0;width:min(83vw,700px);height:min(80dvh,680px);margin:auto;padding:0;border:12px solid #faefcf;border-radius:20px;overflow:hidden;background:linear-gradient(#bccfdf 0%,#fbe6dc 76%,#fbf8ef 77%);box-shadow:0 7px 22px #392c28aa}
+.kite-memory::backdrop {background:#30384485}
+.kite-memory-board {position:absolute;inset:3% 15%;background:url('../assets/art/final/home/tree-snapshot.webp') center/100% 100% no-repeat}
+.kite-memory-board i {position:absolute;width:13%;aspect-ratio:1;transform:translate(-50%,-50%);background:url('../assets/art/final/home/ornament-snapshot.webp') no-repeat;background-size:400% 200%}
+@media (prefers-reduced-motion:no-preference) {
+  html:not(.reduced-motion) .kite-wind-friend img {animation:kite-beckon 2s ease-in-out infinite alternate}
+  html:not(.reduced-motion) .kite-distant img:first-child {animation:kite-sail 4s ease-in-out infinite alternate}
+  html:not(.reduced-motion) .kite-distant:nth-child(2n) img:first-child {animation-delay:-2.4s}
+}
+@keyframes kite-sail {to {transform:translate(12%,-8%) rotate(9deg)}}
+@keyframes kite-beckon {to {transform:translateY(-6%) rotate(-6deg)}}
+.kite-family .kite-letter {position:absolute;left:0;bottom:19%;width:65%;height:46%;min-width:48px;min-height:48px;pointer-events:auto;border:2px solid #c38a53;border-radius:50%;background:#fff1ce}
+.kite-rooftop[data-phase=letter] .kite-letter {box-shadow:0 0 0 5px #ffdc78}
+.kite-rooftop[data-phase=letter] .kite-memory-flight {display:none}
+.kite-memory-flight .kite-memory-face {position:absolute;bottom:0;right:0;width:52%;height:52%}
+.kite-rooftop[data-phase=choose] .kite-workbench,.kite-rooftop[data-phase=tail] .kite-workbench {bottom:26%}

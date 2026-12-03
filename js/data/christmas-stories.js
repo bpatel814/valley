@@ -1,3 +1,4 @@
+import { EVERYDAY_TALES } from './everyday-tales.js';
 import { PEOPLE, TOYS, personPose } from './people.js';
 import { christmasArt } from './season.js';
 
@@ -33,15 +34,32 @@ winter('scarf','scarf','scarf','wave','snow');
 winter('hat','hat','hat','bob','snow');
 winter('snow','snow','snow','float','snow');
 
+const ordinary = (id,label,key,motion,sound) => prop(id,label,'assets/art/final/'+key+'.webp',motion,sound);
+ordinary('box','open box','stories/everyday/box','bob','tap');
+ordinary('glasses','glasses','stories/everyday/glasses','bob','tap');
+ordinary('cake','birthday cake','stories/everyday/cake','bob','twinkle');
+ordinary('boots-rain','rain boots','stories/everyday/boots','hop','splash');
+ordinary('ribbon','ribbon','stories/ribbon','wave','whoosh');
+ordinary('ball','ball','stories/ball','roll','boing');
+ordinary('sunhat','sun hat','stories/hat','bob','tap');
+ordinary('book','book','family-home/room-book','bob','tap');
+ordinary('butterfly','butterfly','characters/butterfly_open','float','twinkle');
+ordinary('balloon','balloon','stickers/draw_balloon','float','pop');
+ordinary('raindrop','raindrop','stories/raindrop','float','splash');
+ordinary('umbrella','umbrella','props/rain_umbrella','sway','whoosh');
+ordinary('boat','boat','stories/boat','roll','splash');
+ordinary('flower','flower','props/counting-flower','sway','twinkle');
+family('veer','standing');
+prop('hiral-wave','Hiral Ba',personPose('hiralba','wave'),'bob','giggle');
 const phrases = {};
-function script(key, text) {
-  phrases[key] = {text,speaker:'guide',note:'Christmas Storybook, child-authored picture path'};
+function script(key, text, winter) {
+  phrases[key] = {text,speaker:'guide',note:winter ? 'Christmas Storybook, child-authored picture path' : 'Everyday family story'};
   return key;
 }
 
-function tale({id,label,cast,cover,intro,beats,second,endings}) {
-  const prefix = 'story_winter_' + id.replaceAll('-','_');
-  const say = (key, text) => script(prefix + '_' + key.replaceAll('-','_'),text);
+function tale({id,label,cast,cover,intro,beats,second,endings}, winter = true) {
+  const prefix = (winter ? 'story_winter_' : 'story_family_') + id.replaceAll('-','_');
+  const say = (key, text) => script(prefix + '_' + key.replaceAll('-','_'),text,winter);
   const encounters = beats.map(([prompt, pair], i) => {
     const choices = pair.map(([piece,text]) => ({...pieces[piece], reactionKey:say('choose_'+piece,text), ...(i === 0 ? {path:piece} : {})}));
     const beat = {id:'picture-'+(i+1),focus:'story-meaning',promptKey:say('prompt_'+i,prompt),choices};
@@ -58,7 +76,7 @@ function tale({id,label,cast,cover,intro,beats,second,endings}) {
       for (const middle of encounters[1].choices) endingByChoices[[first.id,middle.id,last.id].join('|')] = key;
     });
   });
-  return {id,label,winter:true,actors:cast.map(key => pieces[key]),cover:cover.map(key => pieces[key].picture),
+  return {id,label,winter,familyTale:!winter,actors:cast.map(key => pieces[key]),cover:cover.map(key => pieces[key].picture),
     host:'family_child1',introKey:say('intro',intro),encounters,endingByPath,endingByChoices};
 }
 
@@ -96,4 +114,5 @@ export const WINTER_STORIES = [
     ],second:['The hat fits. Who is coming through the snow?','The scarf is snug. Who is coming through the snow?'],
     endings:[['Snow settles on the new hat. Bear catches one more flake.','Bear shares a cookie beside the snowman in the hat.'],['Bear catches a snowflake beside the scarf-wrapped snowman.','The scarf stays snug while Bear enjoys his cookie.']]})
 ];
+export const FAMILY_STORIES = EVERYDAY_TALES.map(t => tale(t,false));
 export const WINTER_PHRASES = Object.freeze(phrases);

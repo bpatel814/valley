@@ -194,6 +194,8 @@ function open(host) {
       btn.disabled = false;
     }
     updateWaiting();
+    const arrival = sfx.familyCue(person.id, null);
+    if (arrival) sfx.play(arrival);
     sayStatus(person.name + ' is ready for a check-up.');
     say('doctor_' + person.id);
     prompt();

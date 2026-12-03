@@ -163,7 +163,7 @@ export const stories = {
     this._narrationToken = 0;
     this._idleVoiceUsed = false;
     const winter = christmasActive(settings.get());
-    this._titles = winter ? [...STORIES.filter(item => item.winter), ...STORIES.filter(item => !item.winter)] : STORIES.filter(item => !item.winter);
+    this._titles = winter ? [...STORIES.filter(item => item.winter), ...STORIES.filter(item => !item.winter && !item.familyTale)] : [...STORIES.filter(item => item.familyTale), ...STORIES.filter(item => !item.winter && !item.familyTale)];
     this._libraryPage = Math.max(0, Math.min(Math.ceil(this._titles.length / PAGE_SIZE)-1, Number(params.page) | 0));
     this._bookPage = Math.max(0, Number(params.bookPage) | 0);
     this.host = host;
@@ -355,7 +355,14 @@ export const stories = {
     if (causal) {
       container.dataset.storyBeat = String(causal.beat);
       container.dataset.storyPhase = causal.phase;
-      if (item.winter) {
+      if (item.familyTale) {
+        container.dataset.familyTale = item.id;
+        container.dataset.opening = choices[0] || '';
+        if (item.id === 'daddys-glasses') {
+          const face = container.querySelector('[data-actor-id="daddy"] img');
+          if (face) face.src = 'assets/art/final/people/daddy/' + (choices.length < 2 ? 'missing-glasses' : 'found-glasses') + '.webp';
+        }
+      } else if (item.winter) {
         container.dataset.winterStory = item.id;
         container.dataset.opening = choices[0] || '';
         if (item.id === 'chellars-tree') {

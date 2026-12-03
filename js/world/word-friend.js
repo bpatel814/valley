@@ -1,6 +1,12 @@
 // Each picture has its own entrance and replay. Motions end exactly on the
 // resting target so a finger can find the same friend after every trick.
 const tricks = {
+  KITE: ['whoosh', 1560, ['translate(-25vw,17vh) rotate(-20deg)', 'translate(0,-12vh) rotate(20deg)', 'translate(13vw,-8vh) rotate(-12deg)', 'none']],
+  WIND: ['whoosh', 1420, ['translate(-30vw,4vh) rotate(-24deg)', 'translate(-12vw,-5vh) rotate(22deg)', 'translate(8vw,3vh) rotate(-18deg)', 'none']],
+  SKY: ['chime', 1750, ['translateX(-25vw) scale(.7)', 'translate(-8vw,-9vh) scale(1.05)', 'none']],
+  STAR: ['twinkle', 1250, ['scale(.55) rotate(-28deg)', 'scale(1.13) rotate(16deg)', 'none']],
+  SNOW: ['pop', 1200, ['translate(-9vw,-23vh) rotate(-12deg)', 'translate(4vw,-12vh) rotate(12deg)', 'scale(1.05,.9)', 'none']],
+  BELL: ['ding', 1100, ['rotate(-25deg)', 'rotate(22deg)', 'rotate(-16deg)', 'rotate(9deg)', 'none']],
   BEAR: ['boing', 1400, ['translate(-45vw,0)', 'translate(-15vw,-12%) rotate(-8deg)', 'translateY(2%) scale(1.1,.9)', 'none']],
   UNICORNKITTY: ['twinkle', 1600, ['translate(-29vw,10vh) scale(.65)', 'translate(-7vw,-18vh) rotate(-8deg)', 'translate(5vw,-10vh) rotate(8deg)', 'none']],
   DOG: ['woof', 1500, ['translateX(-65vw)', 'translate(7vw,-4%)', 'translateX(28vw)', 'translateX(28vw) scaleX(-1)', 'translate(8vw,-5%) scaleX(-1)', 'scaleX(-1)', 'scale(1,.94)', 'none']],

@@ -1,6 +1,7 @@
 // Rainbow Bridge teaching paths use the same 0..100 space as letters. Colored
 // models are separate illustrations so the finished activity does not look like
 // a worksheet.
+import { FAMILY_DRAWINGS } from './family-drawings.js';
 import { WINTER_DRAWINGS } from './winter-drawings.js';
 import { christmasActive, halloweenActive } from './season.js';
 const S = (id, label, intro, strokes, model) => ({ id, label, intro, strokes, model });
@@ -140,7 +141,7 @@ const LEGACY_GUIDES = {
   ] },
 };
 
-export const DRAWINGS = [...SUBJECTS, ...WINTER_DRAWINGS].map((subject) => Object.freeze({
+export const DRAWINGS = [...SUBJECTS, ...WINTER_DRAWINGS, ...FAMILY_DRAWINGS].map((subject) => Object.freeze({
   ...subject,
   guideDescription: subject.guideDescription || GUIDE_DESCRIPTIONS[subject.id],
   guideRevision: LEGACY_GUIDES[subject.id] ? 2 : 1,
@@ -162,7 +163,8 @@ export function drawingShelf(preferences = {}, date = new Date()) {
     return [...winter, ...everyday.filter(item => item.id !== 'star')];
   }
   if (halloweenActive(preferences,date)) return [...DRAWINGS.filter(item => halloweenIds.has(item.id)), ...everyday];
-  return everyday;
+  const family = FAMILY_DRAWINGS.map(item => DRAWING_BY_ID[item.id]);
+  return [...family.slice(0,3), DRAWING_BY_ID.icecream, ...family.slice(3), ...everyday.filter(item => item.id !== 'icecream')];
 }
 
 export function drawingById(id) {

@@ -1,5 +1,6 @@
 import { parcelPerson, mountWinterScene, mountToyPicnic, isWinterWord } from './word-parcels.js';
 import { mountParcel } from './name-gifts.js';
+import { JANUARY_WINTER_ART } from '../data/words.js';
 import { mountThing } from './word-friend.js';
 
 // Painted visitors live on the same grass as the unicorn. Keep the child's ink separate
@@ -46,7 +47,7 @@ export function mountArrival({word, picture, ink, reduced, sound, active, winter
   const person = parcelPerson(word);
   if (person) return mountParcel({scene, visitor, picture, ink, person, winter, edition, sound, reduced, active, snapshots, labels, inkLabel, speak, fresh, plays,
     veerDad: picture.src?.includes('family_veer_dad_idle')});
-  if (isWinterWord(word)) return mountWinterScene({scene, word, snapshots, labels, inkLabel, sound, speak, reduced});
+  if (isWinterWord(word) && (winter || !JANUARY_WINTER_ART[word])) return mountWinterScene({scene, word, snapshots, labels, inkLabel, sound, speak, reduced});
   if (word === 'CHELLAR') return mountToyPicnic({scene, visitor, picture, word, sound, reduced, edition});
   if (!isFamilyVisitor(word)) {
     scene.classList.add('word-alive--thing');

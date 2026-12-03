@@ -18,7 +18,7 @@ import { applyResult } from "../engine/adaptive.js";
 import { UPPER, LOWER, DIGITS } from "../data/letters.js";
 import { today } from "./session.js";
 import settings from "./settings.js";
-import { christmasActive } from "../data/season.js";
+import { christmasActive, uttarayanActive } from "../data/season.js";
 import { RETIRED_FAMILY_WORDS, WORDS as WORD_CATALOG } from "../data/words.js";
 
 export const SCHEMA_VERSION = 2;
@@ -291,7 +291,7 @@ async function recordPlayNow(kind, key, attemptId) {
   state.journey.plays = count(state.journey.plays + 1);
   const keepsakes = Array.isArray(state.journey.keepsakes) ? state.journey.keepsakes : [];
   keepsakes.push({ id: state.journey.plays, kind: knd, key: item, day: today(),
-    season: christmasActive(settings.get()) ? "christmas" : "garden" });
+    season: christmasActive(settings.get()) ? "christmas" : uttarayanActive(settings.get()) ? "uttarayan" : "garden" });
   state.journey.keepsakes = keepsakes;
   state.journey.petals += 1;
 
@@ -315,6 +315,19 @@ async function recordPlayNow(kind, key, attemptId) {
 }
 
 /** Store the child's chosen coordinates in the same write queue as completed play. */
+export function decorateKite(id, color, tail, track = [], recipient) {
+  return enqueueWrite(async () => {
+    const row = state.journey.keepsakes?.find(entry => entry?.id === id && entry.season === "uttarayan");
+    if (!row || !Number.isInteger(color) || color < 0 || color > 2 || !Number.isInteger(tail) || tail < 1 || tail > 3) return false;
+    row.kiteColor = color;
+    row.kiteTail = tail;
+    if (typeof recipient === 'string' && ['mama','daddy','dada','hiralba','ba','veer','ishan','rayna'].includes(recipient)) row.kiteFor = recipient;
+    row.kiteTrack = track.slice(0,100).filter(p => Array.isArray(p) && p.length === 2 && p.every(n => Number.isInteger(n) && n >= 0 && n <= 100));
+    await changed("keepsake", { id });
+    return true;
+  });
+}
+
 export function placeKeepsake(id, x, y) {
   return enqueueWrite(async () => {
     const rows = state.journey.keepsakes;
@@ -521,7 +534,7 @@ export async function importJSON(obj) {
 export function normaliseImportedProgress(raw) { return normalise(migrate(raw)); }
 
 export const progress = {
-  load, get, isLoaded, recordPlay, placeKeepsake, recordTrace, recordWord, recordDrawing, awardSticker, stickers,
+  load, get, isLoaded, recordPlay, decorateKite, placeKeepsake, recordTrace, recordWord, recordDrawing, awardSticker, stickers,
   markFirstRun, resetToday, resetAll, exportJSON, importJSON,
   normaliseImportedProgress, WORDS, DRAWINGS, ALL_GLYPHS, MILESTONES, SCHEMA_VERSION,
 };
