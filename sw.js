@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "c5bbb1a4b44f";
+const CACHE_VERSION = "15c21ed575d3";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -3422,7 +3422,7 @@ const PRECACHE_REVISIONS = {
   "./css/learning.css": "444033c591a9",
   "./css/listening-room.css": "df75233903a9",
   "./css/mama-break.css": "0cebb2c5e6c1",
-  "./css/mandir.css": "e2eb3f71cfbe",
+  "./css/mandir.css": "fa6dbdc65e80",
   "./css/map.css": "e21bfd0b5fc9",
   "./css/mark-magic.css": "5b458669d032",
   "./css/music-band.css": "403e79e386f1",
@@ -3446,8 +3446,8 @@ const PRECACHE_REVISIONS = {
   "./css/valley.css": "652c7dd8e787",
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/word-alive.css": "bebabd7ffa56",
-  "./demo.html": "c0b14e3b8888",
-  "./index.html": "e29916f75818",
+  "./demo.html": "404a5940b873",
+  "./index.html": "63015d564adc",
   "./js/app.js": "44b759f0e53c",
   "./js/audio/music.js": "1cf866c053b9",
   "./js/audio/recorder.js": "772f7771a61d",
@@ -3591,7 +3591,7 @@ const PRECACHE_REVISIONS = {
   "./js/world/kite-rooftop.js": "f5905b6412b4",
   "./js/world/lazy-screen.js": "8647303991a8",
   "./js/world/living-guidance.js": "969ea229f963",
-  "./js/world/mandir.js": "e4f4753a8aaa",
+  "./js/world/mandir.js": "607e32ada5f4",
   "./js/world/mark-magic.js": "b4df884e2ac0",
   "./js/world/name-gifts.js": "623a8b12f368",
   "./js/world/palette.js": "face2cb20a96",

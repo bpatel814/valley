@@ -68,6 +68,8 @@ export function openMandir(host, onBack) {
   garland.setAttribute('aria-label', 'Visit-day flower garland');
   const offerings = document.createElement('div');
   offerings.className = 'mandir-offerings';
+  // The murtis are the first thing a small finger reaches for, so they answer too.
+  const murtis = button('mandir-murtis', 'Bow to Ganpati Bappa and Hanuman', darshan);
   const ba = button('mandir-ba', 'Fold hands with Ba', fold);
   const baPicture = image(pose('ba', 'namaste'), 'mandir-person');
   ba.append(baPicture);
@@ -99,6 +101,7 @@ export function openMandir(host, onBack) {
     background,
     garland,
     offerings,
+    murtis,
     ba,
     dada,
     cue,
@@ -172,15 +175,42 @@ export function openMandir(host, onBack) {
       650,
     );
   }
+  const opened = performance.now();
+  function darshan(e) {
+    // The tap that opened the room can land here as its click; that one is not a bow.
+    if (performance.now() - opened < 700) return;
+    const r = murtis.getBoundingClientRect();
+    const right = e?.clientX ? e.clientX > r.left + r.width / 2 : (state.side = !state.side);
+    murtis.style.setProperty('--glow-x', right ? '75%' : '25%');
+    murtis.classList.remove('mandir-darshan');
+    void murtis.offsetWidth;
+    murtis.classList.add('mandir-darshan');
+    answer('namaste', 'mandir_bell', right ? 'Jai Hanuman.' : 'Jai Ganpati Bappa.');
+    stage.dataset.darshan = right ? 'hanuman' : 'ganpati';
+    blossom();
+    if (state.baPhase !== 'ready') return;
+    stage.classList.add('mandir-hands-folded');
+    animate(
+      baPicture,
+      [{ transform: 'none' }, { transform: 'translateY(2%) rotate(1.5deg)' }, { transform: 'none' }],
+      780,
+    );
+    later(() => {
+      if (state.baPhase === 'ready') stage.classList.remove('mandir-hands-folded');
+    }, 1500);
+  }
   function offer() {
     answer('flower', 'mandir_petals', 'A marigold rests in front of the murtis.');
+    blossom();
+  }
+  function blossom() {
     state.offered++;
     if (offerings.children.length >= 5) offerings.firstElementChild.remove();
-    const blossom = image(prop('flower'), 'mandir-offered');
-    blossom.style.setProperty('--tilt', [-12, 8, -4, 16, 0][(state.offered - 1) % 5] + 'deg');
-    offerings.append(blossom);
+    const bloom = image(prop('flower'), 'mandir-offered');
+    bloom.style.setProperty('--tilt', [-12, 8, -4, 16, 0][(state.offered - 1) % 5] + 'deg');
+    offerings.append(bloom);
     animate(
-      blossom,
+      bloom,
       [
         { opacity: 0.3, transform: 'translateY(85%) scale(.7)' },
         { opacity: 1, transform: 'none' },

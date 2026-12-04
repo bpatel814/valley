@@ -110,6 +110,32 @@
   pointer-events: none;
   background: radial-gradient(ellipse, #ffef9a66, transparent 68%);
 }
+.mandir-murtis {
+  left: 31%;
+  top: 21%;
+  width: 38%;
+  height: 34%;
+  z-index: 1;
+  --glow-x: 25%;
+}
+.mandir-murtis::after {
+  content: '';
+  position: absolute;
+  inset: -8% -4%;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(ellipse 34% 52% at var(--glow-x) 50%, #fff3a8cc, #ffd86a66 45%, transparent 72%);
+  mix-blend-mode: screen;
+}
+.mandir-murtis.mandir-darshan::after {
+  animation: mandir-darshan 1.5s ease-out both;
+}
+@keyframes mandir-darshan {
+  0% { opacity: 0; transform: scale(0.82); }
+  22% { opacity: 1; transform: scale(1.04); }
+  60% { opacity: 0.85; transform: none; }
+  100% { opacity: 0; transform: none; }
+}
 .mandir-back {
   z-index: 6;
   left: calc(var(--gutter, 16px) + var(--btn, 68px) + 12px);
@@ -254,6 +280,10 @@
   }
   .mandir-offerings {
     bottom: 38%;
+  }
+  .mandir-murtis {
+    top: 16%;
+    height: 47%;
   }
   .mandir-garland {
     top: 74%;
