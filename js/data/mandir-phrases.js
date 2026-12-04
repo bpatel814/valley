@@ -43,17 +43,4 @@ export const MANDIR_LINES = {
     reading: 'Le, prasad.',
     meaning: 'Here is prasad.',
   },
-  // Little Kanha (Dec 3 2026). Wording for Balk to check before a family recording.
-  mandir_makhan: {
-    speaker: 'grandma',
-    text: 'કાનાને માખણ આપીએ.',
-    reading: 'Kaana ne maakhan aapiye.',
-    meaning: "Let's give Kanha some butter.",
-  },
-  mandir_natkhat: {
-    speaker: 'grandpa',
-    text: 'નટખટ કાનો!',
-    reading: 'Natkhat Kaano!',
-    meaning: 'Naughty little Kanha!',
-  },
 };

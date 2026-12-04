@@ -514,59 +514,7 @@ Object.assign(SOUNDS, {
     noiseBurst({t0:t,dur:.20,center:2100,sweepTo:980,q:.75,peak:.22,out});
     tone({f0:173,f1:108,t0:t+.23,dur:.095,peak:.12,attack:.012,out});
   },
-  // Little Kanha's bansuri: a short breathy phrase, one of three, never the same twice running.
-  krishna_flute(t,out) {
-    const phrases = [
-      [[880,.16],[988,.16],[880,.16],[740,.42]],
-      [[587,.14],[740,.14],[880,.14],[988,.18],[880,.38]],
-      [[988,.15],[880,.15],[740,.15],[659,.15],[587,.4]],
-    ];
-    let pick = Math.floor(Math.random() * phrases.length);
-    if (pick === lastFlute) pick = (pick + 1) % phrases.length;
-    lastFlute = pick;
-    let at = t;
-    for (const [f, dur] of phrases[pick]) { flute(at, f, dur, out); at += dur * .92; }
-  },
-  // A toddler's giggle, higher and quicker than the grown-up one.
-  krishna_giggle(t,out) {
-    const lift = .94 + Math.random() * .14;
-    [0,.1,.19,.29].forEach((delay,i) => {
-      const f = (420 + i * 38) * lift;
-      voiced(t + delay, out, { pitch:[f, f * 1.3, f * .95], vowel:[1000, 1750], dur:.085, attack:.014 });
-    });
-  },
-  // A soft breathy "shh" before the mischief.
-  shh(t,out) {
-    noiseBurst({t0:t,dur:.42,center:3600,sweepTo:2900,q:.7,peak:.07,buffer:pink(),out});
-  },
-  makhan(t,out) {
-    noiseBurst({t0:t,dur:.22,center:520,sweepTo:950,q:.9,peak:.16,type:'lowpass',buffer:pink(),out});
-    tone({f0:300,f1:430,t0:t+.08,dur:.12,peak:.08,attack:.02,out});
-  },
-  bubbles(t,out) {
-    [0,.11,.19,.31,.4,.52].forEach((d,i) => tone({f0:420 + i * 55,f1:1100 + i * 90,t0:t + d,dur:.07,peak:.09,attack:.006,out}));
-  },
 });
-
-let lastFlute = -1;
-// One flute note: a soft sine with a breath at the start and a slow vibrato.
-function flute(t0, f, dur, out) {
-  const o = ctx.createOscillator(), g = ctx.createGain();
-  const lfo = ctx.createOscillator(), depth = ctx.createGain();
-  o.type = 'sine';
-  o.frequency.setValueAtTime(f * .985, t0);
-  o.frequency.linearRampToValueAtTime(f, t0 + .05);
-  lfo.frequency.value = 5.4;
-  depth.gain.setValueAtTime(0, t0);
-  depth.gain.linearRampToValueAtTime(f * .011, t0 + dur * .7);
-  lfo.connect(depth).connect(o.frequency);
-  env(g, t0, .12, .045, dur + .12);
-  o.connect(g).connect(out || master);
-  o.start(t0); lfo.start(t0);
-  o.stop(t0 + dur + .25); lfo.stop(t0 + dur + .25);
-  tone({ f0:f * 2, t0, dur:dur * .9, peak:.012, attack:.05, out });
-  noiseBurst({ t0, dur:Math.min(.1, dur), center:f * 2.4, q:.8, peak:.025, buffer:pink(), out });
-}
 
 
 // Per-sound trim, measured by rendering each sound through an OfflineAudioContext.
@@ -577,7 +525,6 @@ function flute(t0, f, dur, out) {
 const TRIM = {
   ...Object.fromEntries(Object.keys(FAMILY_NOTES).map(id => [familyCue(id), 5])),
   mandir_bell: 3.0, mandir_wick: 10, mandir_aarti: 4.5, mandir_petals: 21, shop_scoop: 7, shop_bell: 4, doctor_plaster: 4.5,
-  krishna_flute: 4, krishna_giggle: 4, makhan: 6, bubbles: 5, shh: 8,
   doctor_heartbeat: 4, jingle: 4, ding: 4, snow: 17, unwrap: 6, crunch: 7, munch: 5, sleigh: 4, hoho: 4,
   knock: 8, door: 4, giggle: 4, cheer: 5, boing: 5, kiss: 7, snore: 5, meow: 4, purr: 5,
   woof: 4, moo: 4, oink: 5, beep: 5, buzz: 5, splash: 5, drip: 6, bubble: 6, rocket: 6, twinkle: 7,

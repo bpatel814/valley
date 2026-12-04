@@ -217,8 +217,6 @@ export function mountListeningRoom(catalog, { assetRoot, recording }) {
     'effect/mandir_wick',
     'effect/mandir_petals',
     'effect/mandir_aarti',
-    'effect/krishna_flute',
-    'effect/krishna_giggle',
     'line/prewrite_bed',
     'effect/scratch',
     'line/story_ui_choose',
