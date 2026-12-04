@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "c5bbb1a4b44f";
+const CACHE_VERSION = "d6efd2ff0c91";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -1466,6 +1466,7 @@ const PRECACHE = [
   "./js/world/idle-help.js",
   "./js/world/keepsake-tree.js",
   "./js/world/kite-rooftop.js",
+  "./js/world/krishna.js",
   "./js/world/lazy-screen.js",
   "./js/world/living-guidance.js",
   "./js/world/mandir.js",
@@ -3422,7 +3423,7 @@ const PRECACHE_REVISIONS = {
   "./css/learning.css": "444033c591a9",
   "./css/listening-room.css": "df75233903a9",
   "./css/mama-break.css": "0cebb2c5e6c1",
-  "./css/mandir.css": "e2eb3f71cfbe",
+  "./css/mandir.css": "f91373124806",
   "./css/map.css": "e21bfd0b5fc9",
   "./css/mark-magic.css": "5b458669d032",
   "./css/music-band.css": "403e79e386f1",
@@ -3446,12 +3447,12 @@ const PRECACHE_REVISIONS = {
   "./css/valley.css": "652c7dd8e787",
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/word-alive.css": "bebabd7ffa56",
-  "./demo.html": "c0b14e3b8888",
-  "./index.html": "e29916f75818",
+  "./demo.html": "e4779dad49fb",
+  "./index.html": "e0aad1ab9ef7",
   "./js/app.js": "44b759f0e53c",
   "./js/audio/music.js": "1cf866c053b9",
   "./js/audio/recorder.js": "772f7771a61d",
-  "./js/audio/sfx.js": "2e57fb4ed9e7",
+  "./js/audio/sfx.js": "2416134268d8",
   "./js/audio/speech.js": "33216c09abe9",
   "./js/data/animal-friends.js": "eb7d8d366f87",
   "./js/data/boo-hollow.js": "5d060d1f71e5",
@@ -3478,7 +3479,7 @@ const PRECACHE_REVISIONS = {
   "./js/data/ice-cream-shop.js": "7c6bf1e0529b",
   "./js/data/letters.js": "3468d49e7108",
   "./js/data/living-play-phrases.js": "d52ef6fc1aa8",
-  "./js/data/mandir-phrases.js": "59f2e536c99e",
+  "./js/data/mandir-phrases.js": "842d78cff149",
   "./js/data/message-day-phrases.js": "4a87c59a8753",
   "./js/data/message-day.js": "6663909868c3",
   "./js/data/music-band.js": "da150cc7ef67",
@@ -3530,9 +3531,9 @@ const PRECACHE_REVISIONS = {
   "./js/parent/corner.js": "52525ee7838d",
   "./js/parent/gallery.js": "1955737d133b",
   "./js/parent/gate.js": "37472fc5669b",
-  "./js/parent/listening-catalog.js": "635f591c7108",
+  "./js/parent/listening-catalog.js": "60e8e7106fd6",
   "./js/parent/listening-room.js": "73f14de6cbba",
-  "./js/parent/listening-ui.js": "8c0ace9d4b78",
+  "./js/parent/listening-ui.js": "2e73e4021a32",
   "./js/parent/narration-review.js": "92f65e54ce78",
   "./js/parent/play-start.js": "8cd159ec6d93",
   "./js/parent/recording-hold.js": "c5d2e222d47c",
@@ -3589,9 +3590,10 @@ const PRECACHE_REVISIONS = {
   "./js/world/idle-help.js": "21de222bd116",
   "./js/world/keepsake-tree.js": "f109e363ec83",
   "./js/world/kite-rooftop.js": "f5905b6412b4",
+  "./js/world/krishna.js": "794cfb67c928",
   "./js/world/lazy-screen.js": "8647303991a8",
   "./js/world/living-guidance.js": "969ea229f963",
-  "./js/world/mandir.js": "e4f4753a8aaa",
+  "./js/world/mandir.js": "0ab7ba0ec04b",
   "./js/world/mark-magic.js": "b4df884e2ac0",
   "./js/world/name-gifts.js": "623a8b12f368",
   "./js/world/palette.js": "face2cb20a96",

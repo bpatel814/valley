@@ -44,6 +44,8 @@ const featureLabels = {
   mandir_wick: 'Diya catching',
   mandir_petals: 'Marigold petals',
   mandir_aarti: 'Aarti melody',
+  krishna_flute: "Little Kanha's flute",
+  krishna_giggle: "Little Kanha's giggle",
   shop_bell: 'Counter bell',
   shop_scoop: 'Metal scoop through ice cream',
   doctor_heartbeat: 'Stethoscope heartbeat',

@@ -2,6 +2,44 @@ import music from '../audio/music.js';
 import speech from '../audio/speech.js';
 import sfx from '../audio/sfx.js';
 import { visitMandir } from '../state/mandir.js';
+import { krishnaSVG, makhanPotSVG, BUTTER_SPOTS } from './krishna.js';
+
+// Little Kanha sits on the front of the shrine between Ganpati and Hanuman.
+// Painting coordinates (mandir-room.webp is 1536 x 1024): centre and seat.
+const KANHA = { x: 775, y: 592, h: 268, w: 1536, hImg: 1024 };
+const TEASES = ['tease', 'wink', 'peek', 'bubbles'];
+
+/** Where a point of the painting lands on the stage, for cover or fill. */
+export function paintingBox(stageW, stageH, fit, position, spot = KANHA) {
+  let sx, sy, ox = 0, oy = 0;
+  if (fit === 'fill') { sx = stageW / spot.w; sy = stageH / spot.hImg; }
+  else {
+    const s = Math.max(stageW / spot.w, stageH / spot.hImg);
+    const [px, py] = String(position || '50% 50%').split(' ').map(v => parseFloat(v) / 100);
+    sx = sy = s;
+    ox = (stageW - spot.w * s) * (Number.isFinite(px) ? px : .5);
+    oy = (stageH - spot.hImg * s) * (Number.isFinite(py) ? py : .5);
+  }
+  const h = spot.h * Math.min(sx, sy), width = h * .8;
+  return { left: ox + spot.x * sx - width / 2, top: oy + spot.y * sy - h, width, height: h };
+}
+
+/** A different tease from the last one, so the tenth time is still a surprise. */
+export function nextTease(last, random = Math.random) {
+  const pool = TEASES.filter(v => v !== last);
+  return pool[Math.floor(random() * pool.length)];
+}
+
+/** One or two new butter spots; a full face (three) is licked clean first. */
+export function moreButter(current, random = Math.random) {
+  let next = current.length >= 3 ? [] : [...current];
+  const count = random() < .4 ? 2 : 1;
+  for (let i = 0; i < count; i++) {
+    const free = BUTTER_SPOTS.filter(s => !next.includes(s));
+    next.push(free[Math.floor(random() * free.length)]);
+  }
+  return next;
+}
 
 const art = 'assets/art/final/';
 const prop = (id) => art + 'family-home/mandir-' + id + '.webp';
@@ -89,6 +127,12 @@ export function openMandir(host, onBack) {
   const prasad = button('mandir-prasad', 'Take prasad from Ba', takePrasad);
   prasad.append(image(prop('prasad'), ''));
   prasad.hidden = true;
+  const kanha = button('mandir-kanha', 'Little Kanha', () => teaseNow());
+  const kanhaArt = document.createElement('span');
+  kanhaArt.className = 'mandir-kanha-art';
+  kanha.append(kanhaArt);
+  const makhan = button('mandir-makhan', 'Give little Kanha butter', () => offerMakhan());
+  makhan.innerHTML = makhanPotSVG();
   const cue = document.createElement('span');
   cue.className = 'mandir-circle-guide';
   cue.setAttribute('aria-hidden', 'true');
@@ -97,6 +141,7 @@ export function openMandir(host, onBack) {
   status.setAttribute('aria-live', 'polite');
   stage.append(
     background,
+    kanha,
     garland,
     offerings,
     ba,
@@ -105,6 +150,7 @@ export function openMandir(host, onBack) {
     bell,
     diya,
     flower,
+    makhan,
     thali,
     prasad,
     back,
@@ -113,6 +159,8 @@ export function openMandir(host, onBack) {
   const previousLayer = music.currentLayer();
   music.layer('mandir');
   host.prepend(stage);
+  const kanhaFit = typeof ResizeObserver === 'function' ? new ResizeObserver(() => placeKanha()) : null;
+  kanhaFit?.observe(stage);
   stage.tabIndex = -1;
   stage.focus({ preventScroll: true });
   let disposed = false;
@@ -224,6 +272,80 @@ export function openMandir(host, onBack) {
       ba.setAttribute('aria-label', 'Fold hands with Ba');
     }, 1200);
   }
+  // ---- Little Kanha: butter, a sly "shh", and the funny face ----------------
+  let kanhaBusy = false, butter = [], lastTease = '';
+  function draw(pose) {
+    kanha.dataset.pose = pose;
+    kanhaArt.innerHTML = krishnaSVG({ pose, butter });
+  }
+  function placeKanha() {
+    const w = stage.clientWidth, h = stage.clientHeight;
+    if (!w || !h) return;
+    const cs = getComputedStyle(background);
+    const box = paintingBox(w, h, cs.objectFit, cs.objectPosition);
+    Object.assign(kanha.style, {
+      left: box.left + 'px', top: box.top + 'px', width: box.width + 'px', height: box.height + 'px',
+    });
+  }
+  function blowBubbles() {
+    for (let i = 0; i < 8; i++) {
+      const b = document.createElement('span');
+      b.className = 'mandir-bubble';
+      b.style.setProperty('--x', (8 + Math.random() * 84).toFixed(1) + '%');
+      b.style.setProperty('--s', (9 + Math.random() * 10).toFixed(1) + '%');
+      b.style.setProperty('--d', (i * 90) + 'ms');
+      kanha.append(b);
+      later(() => b.remove(), 1900);
+    }
+  }
+  function tease(variant, afterButter) {
+    lastTease = variant;
+    const peek = variant === 'peek';
+    if (peek) { draw('peek'); sfx.play('pop'); }
+    later(() => {
+      draw(variant === 'wink' ? 'wink' : 'tease');
+      kanha.classList.add('is-teasing');
+      stage.dataset.lastAction = 'tease';
+      stage.dataset.tease = variant;
+      status.textContent = 'Little Kanha makes his funny face at you!';
+      sfx.play('krishna_giggle');
+      later(() => sfx.play('krishna_flute'), 380);
+      if (variant === 'bubbles') { blowBubbles(); sfx.play('bubbles'); }
+      animate(kanhaArt, [
+        { transform: 'translateY(0) scale(1)' },
+        { transform: 'translateY(-6%) scale(1.5) rotate(-4deg)', offset: .2 },
+        { transform: 'translateY(-6%) scale(1.5) rotate(4deg)', offset: .45 },
+        { transform: 'translateY(-6%) scale(1.5) rotate(-3deg)', offset: .7 },
+        { transform: 'translateY(0) scale(1)' },
+      ], 1800);
+      if (afterButter) later(() => { if (!speech.isSpeaking?.()) void speech.say('mandir_natkhat'); }, 700);
+      later(() => { kanha.classList.remove('is-teasing'); draw('sit'); kanhaBusy = false; }, 1850);
+    }, peek ? 700 : 0);
+  }
+  function offerMakhan() {
+    if (kanhaBusy) return;
+    kanhaBusy = true;
+    stage.dataset.lastAction = 'makhan';
+    status.textContent = 'Butter for little Kanha.';
+    sfx.play('makhan');
+    say('makhan');
+    animate(makhan.firstElementChild, [
+      { transform: 'none' }, { transform: 'translateY(-18%) scale(1.08)' }, { transform: 'none' },
+    ], 420);
+    draw('shh');
+    later(() => sfx.play('shh'), 260);
+    later(() => { draw('scoop'); sfx.play('nibble'); }, 850);
+    later(() => { butter = moreButter(butter); draw('yum'); sfx.play('munch'); }, 1500);
+    later(() => tease(nextTease(lastTease), true), 2150);
+  }
+  function teaseNow() {
+    if (kanhaBusy) return;
+    kanhaBusy = true;
+    tease(nextTease(lastTease), false);
+  }
+  draw('sit');
+  placeKanha();
+
   let path = [],
     origin = null;
   function start(e) {
@@ -311,6 +433,7 @@ export function openMandir(host, onBack) {
     close() {
       if (music.currentLayer() === 'mandir') music.layer(previousLayer);
       disposed = true;
+      kanhaFit?.disconnect();
       state.pointer = null;
       for (const t of timers) clearTimeout(t);
       stage.remove();
