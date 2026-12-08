@@ -331,9 +331,9 @@
   },
   "shop_bell": {
     "file": "shop_bell.mp3",
-    "peak": -21.28,
-    "rms": -35.61,
-    "ms": 670
+    "peak": -20.22,
+    "rms": -36.42,
+    "ms": 1131
   },
   "doctor_plaster": {
     "file": "doctor_plaster.mp3",

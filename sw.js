@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "15c21ed575d3";
+const CACHE_VERSION = "8925e5151531";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -2388,7 +2388,7 @@ const PRECACHE_REVISIONS = {
   "./assets/audio-review/boing.mp3": "8c8f8b8a713b",
   "./assets/audio-review/bubble.mp3": "cf921829a636",
   "./assets/audio-review/buzz.mp3": "a203958a68a7",
-  "./assets/audio-review/catalog.json": "69a810e419dc",
+  "./assets/audio-review/catalog.json": "605e1acd0ba4",
   "./assets/audio-review/cheer.mp3": "c146ac70048f",
   "./assets/audio-review/chime.mp3": "28a6a9777f0c",
   "./assets/audio-review/crack.mp3": "44c35e9563be",
@@ -2435,7 +2435,7 @@ const PRECACHE_REVISIONS = {
   "./assets/audio-review/purr.mp3": "74d7cc1ccb00",
   "./assets/audio-review/rocket.mp3": "8c07f2f7b88f",
   "./assets/audio-review/scratch.mp3": "9d0e1c119ccd",
-  "./assets/audio-review/shop_bell.mp3": "082dddf0aa72",
+  "./assets/audio-review/shop_bell.mp3": "8ce986b4594b",
   "./assets/audio-review/shop_scoop.mp3": "91ae8d75ec8c",
   "./assets/audio-review/sleigh.mp3": "34d50190d290",
   "./assets/audio-review/snore.mp3": "7a3c3e725e04",
@@ -3417,7 +3417,7 @@ const PRECACHE_REVISIONS = {
   "./css/family-home.css": "104c2a4cc358",
   "./css/family.css": "fa8d28f7726c",
   "./css/garden-cafe.css": "2b894647a81d",
-  "./css/ice-cream-shop.css": "94be057992f3",
+  "./css/ice-cream-shop.css": "b8b25455defa",
   "./css/kite-rooftop.css": "558c228462cd",
   "./css/learning.css": "444033c591a9",
   "./css/listening-room.css": "df75233903a9",
@@ -3446,12 +3446,12 @@ const PRECACHE_REVISIONS = {
   "./css/valley.css": "652c7dd8e787",
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/word-alive.css": "bebabd7ffa56",
-  "./demo.html": "404a5940b873",
-  "./index.html": "63015d564adc",
+  "./demo.html": "24748179e75e",
+  "./index.html": "ac3d8f0f63ec",
   "./js/app.js": "44b759f0e53c",
   "./js/audio/music.js": "1cf866c053b9",
   "./js/audio/recorder.js": "772f7771a61d",
-  "./js/audio/sfx.js": "2e57fb4ed9e7",
+  "./js/audio/sfx.js": "8c0fa30d6127",
   "./js/audio/speech.js": "33216c09abe9",
   "./js/data/animal-friends.js": "eb7d8d366f87",
   "./js/data/boo-hollow.js": "5d060d1f71e5",
@@ -3475,7 +3475,7 @@ const PRECACHE_REVISIONS = {
   "./js/data/halloween-phrases.js": "a90e641b2327",
   "./js/data/hide-phrases.js": "38917c73cff4",
   "./js/data/hide-rooms.js": "ccc2299aba12",
-  "./js/data/ice-cream-shop.js": "7c6bf1e0529b",
+  "./js/data/ice-cream-shop.js": "7edb206c5982",
   "./js/data/letters.js": "3468d49e7108",
   "./js/data/living-play-phrases.js": "d52ef6fc1aa8",
   "./js/data/mandir-phrases.js": "59f2e536c99e",
@@ -3610,7 +3610,7 @@ const PRECACHE_REVISIONS = {
   "./js/world/screens/doctor.js": "7c144745c2cc",
   "./js/world/screens/garden.js": "fde4c5088427",
   "./js/world/screens/grandma.js": "7193ae66d7c6",
-  "./js/world/screens/ice-cream-shop.js": "feeee4ab2e40",
+  "./js/world/screens/ice-cream-shop.js": "067fbdabd458",
   "./js/world/screens/mama-break.js": "40effaa08f25",
   "./js/world/screens/map.js": "9f3c1de28cd1",
   "./js/world/screens/meadow.js": "a94f0ee171b8",

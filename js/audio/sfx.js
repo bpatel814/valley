@@ -508,7 +508,11 @@ Object.assign(SOUNDS, {
     tone({f0:375,f1:510,t0:t+.21,dur:.12,attack:.018,peak:.10,out});
   },
   shop_bell(t,out) {
-    [988,1978,2950].forEach((f0,i)=>tone({f0,t0:t,dur:[.68,.27,.16][i],peak:[.16,.04,.012][i],attack:.012,out}));
+    // The plunger bottoms out first, followed by a single brass ring.
+    tone({type:'triangle',f0:255,f1:145,t0:t,dur:.052,peak:.07,attack:.004,out});
+    for (const [f0, dur, peak] of [[814,1.22,.135],[824,.78,.04],[1968,.46,.053],[3050,.22,.018]]) {
+      tone({f0,t0:t+.012,dur,peak,attack:.007,out});
+    }
   },
   doctor_plaster(t,out) {
     noiseBurst({t0:t,dur:.20,center:2100,sweepTo:980,q:.75,peak:.22,out});

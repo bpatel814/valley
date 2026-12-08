@@ -51,7 +51,7 @@ export function orderFor(served, winter) {
     scoops: cocoa ? [] : scoops,
     topping,
     limit,
-    memory: served >= 7,
+    memory: served > 0,
   };
 }
 export const freshDish = () => ({ base: '', scoops: [], topping: '' });
