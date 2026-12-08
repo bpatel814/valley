@@ -53,19 +53,89 @@ function dishPicture(dish) {
   if (!dish.base) return stack;
   const base = image(shopArt(dish.base));
   base.className = 'scoop-base';
+  base.dataset.part = dish.base;
   stack.append(base);
   dish.scoops.forEach((id, i) => {
     const img = image(shopArt(id));
     img.className = 'scoop-ball';
+    img.dataset.part = id;
     img.style.setProperty('--level', i);
     stack.append(img);
   });
   if (dish.topping) {
     const img = image(shopArt(dish.topping));
     img.className = 'scoop-top';
+    img.dataset.part = dish.topping;
     stack.append(img);
   }
   return stack;
+}
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const calmMotion = () =>
+  document.documentElement.classList.contains('reduced-motion') ||
+  !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+/**
+ * The order gets its own moment before anything else can be touched: big on the
+ * counter, built one part at a time (base, scoops from the bottom up, topping),
+ * each with a small bounce, its own sound and its name; a short hold, then it
+ * floats up into the customer's bubble and only then does the cabinet open.
+ * A tap during the hold (after every part has landed) skips the rest of the hold.
+ */
+async function present(game, replay = false) {
+  if (game.presenting || current !== game || game.state.last) return;
+  const { scene } = game, order = orderNow(game), run = (game.presentRun = (game.presentRun || 0) + 1);
+  const alive = () => current === game && game.presentRun === run;
+  const calm = calmMotion();
+  game.presenting = true;
+  scene.dataset.presenting = 'true';
+  const dim = node('div', 'scoop-present-dim');
+  const card = node('div', 'scoop-present');
+  const stack = fitInBubble(dishPicture(order), order);
+  const parts = [...stack.children];
+  for (const part of parts) part.classList.add('is-waiting');
+  card.append(stack);
+  scene.append(dim, card);
+  let landed = false, skip = () => {};
+  const tapped = (e) => {
+    e.preventDefault();
+    if (landed) skip();
+  };
+  scene.addEventListener('pointerdown', tapped, true);
+  try {
+    await wait(replay ? 120 : 300);
+    let named = Promise.resolve();
+    for (const [i, part] of parts.entries()) {
+      if (!alive()) return;
+      part.classList.replace('is-waiting', 'is-landing');
+      sfx.play(i === 0 ? 'place' : part.classList.contains('scoop-top') ? 'crunch' : 'shop_scoop');
+      // Each flavour and topping is named as it lands (a cone or cup is plain to see;
+      // Santa's cocoa is named). The next part lands as the name finishes: 0.62 to 0.95 s.
+      const quiet = i === 0 && part.dataset.part !== 'cocoa';
+      named = quiet ? Promise.resolve() : say('name_' + part.dataset.part);
+      if (i < parts.length - 1) await Promise.all([wait(calm ? 450 : quiet ? 550 : 620), Promise.race([named, wait(950)])]);
+    }
+    await Promise.all([named, wait(450)]);
+    landed = true;
+    await Promise.race([wait(150), new Promise((resolve) => (skip = resolve))]);
+    if (!alive()) return;
+    const ticket = scene.querySelector('.scoop-ticket');
+    if (ticket && !calm) {
+      const from = card.getBoundingClientRect(), to = ticket.getBoundingClientRect();
+      card.classList.add('is-leaving');
+      dim.classList.add('is-leaving');
+      const dx = to.left + to.width / 2 - (from.left + from.width / 2), dy = to.top + to.height / 2 - (from.top + from.height / 2);
+      card.style.transform = `translate(${dx}px, ${dy}px) scale(${to.width / from.width}, ${to.height / from.height})`;
+      await wait(470);
+    }
+  } finally {
+    scene.removeEventListener('pointerdown', tapped, true);
+    card.remove();
+    dim.remove();
+    if (game.presentRun === run) {
+      game.presenting = false;
+      delete scene.dataset.presenting;
+    }
+  }
 }
 let current = null,
   writes = Promise.resolve();
@@ -135,16 +205,21 @@ function fitInBubble(stack, order) {
   stack.style.setProperty('--zoom', Math.min(1.3, 0.84 / fill).toFixed(3));
   return stack;
 }
-function showOrder(game, look = false, tap = look) {
+function showOrder(game, look = false, tap = look, replay = false) {
   const ticket = game.scene.querySelector('.scoop-ticket');
-  if (!ticket) return;
+  if (!ticket || game.presenting) return;
+  const reveal = () => {
+    ticket.classList.remove('is-hidden-order');
+    ticket.setAttribute('aria-label', 'Picture of the order');
+  };
   if (look && ticket.classList.contains('is-hidden-order')) {
     game.peeks++;
     noteOrder(game, { peeks: Math.min(2, game.peeks) });
     if (tap) sfx.play('tap');
+    // Tapping the ghost plays the whole order again, big, then leaves it up.
+    if (replay) return void present(game, true).then(() => current === game && reveal());
   }
-  ticket.classList.remove('is-hidden-order');
-  ticket.setAttribute('aria-label', 'Picture of the order');
+  reveal();
 }
 function guide(game, key) {
   if (current !== game) return;
@@ -197,7 +272,7 @@ function paintCabinet(game, order) {
   return cabinet;
 }
 function select(game, id) {
-  if (current !== game || game.busy || game.state.last) return;
+  if (current !== game || game.busy || game.presenting || game.state.last) return;
   const { dish, served } = game.state;
   const order = orderNow(game);
   const next = changeDish(dish, id, order, served, game.winter);
@@ -266,7 +341,7 @@ function retrySave(game, action) {
 function ringBell(game, bell, touch) {
   const now = performance.now();
   if (!touch && now - (game.rangAt || 0) < 700) return;
-  if (bell.disabled || current !== game || game.busy) return;
+  if (bell.disabled || current !== game || game.busy || game.presenting) return;
   if (touch) game.rangAt = now;
   if (game.state.last) {
     bell.classList.add('is-pressed');
@@ -337,7 +412,7 @@ async function nextCustomer(game) {
     if (current !== game) return;
     sfx.play(sfx.familyCue(orderNow(game).guest, 'door'));
     render(game);
-    guide(game, nextStep(game)[0]);
+    void present(game).then(() => guide(game, nextStep(game)[0]));
   } catch {
     game.state.last = last;
     retrySave(game, () => nextCustomer(game));
@@ -372,7 +447,7 @@ function render(game, editing = false) {
     guestName(customer) + (last ? ' tasting' : ' - see the order'),
     () => {
       if (last) guide(game, customer.replaceAll('-', '_'));
-      else showOrder(game, true);
+      else showOrder(game, true, true, true);
     },
   );
   character.dataset.compact = String(
@@ -387,16 +462,20 @@ function render(game, editing = false) {
     delivery.addEventListener('animationend', () => delivery.remove(), { once: true });
   }
   if (!last) {
-    const ticket = button('scoop-ticket', 'Picture of the order', () => showOrder(game, true));
+    const ticket = button('scoop-ticket', 'Picture of the order', () => showOrder(game, true, true, true));
     // The dish picture is the whole order, as large as the bubble allows.
     ticket.append(fitInBubble(dishPicture(order), order));
     // A customer waits for her to start. When it hides, a pale ghost of the same
     // dish stays in the bubble; a tap brings it back. After a second look the
     // picture stays beside her for the rest of this order.
-    if (editing && order.memory && state.dish.base && game.peeks < 2) {
-      ticket.classList.add('is-hidden-order');
+    const ghost = editing && order.memory && state.dish.base && game.peeks < 2;
+    if (ghost) {
       ticket.setAttribute('aria-label', 'See the order again');
+      // The moment it hides, the picture fades to its ghost rather than vanishing.
+      if (game.ghosted) ticket.classList.add('is-hidden-order');
+      else requestAnimationFrame(() => requestAnimationFrame(() => ticket.isConnected && ticket.classList.add('is-hidden-order')));
     }
+    game.ghosted = ghost;
     scene.append(ticket);
   }
   const plate = node('div', 'scoop-plate');
@@ -542,11 +621,13 @@ export async function mount(host) {
   dragInteractions(game);
   render(game);
   game.stopHelp = installIdleHelp(host, {
-    active: () => current === game && !game.state.last && !game.busy && !game.hinted && !session.isBreakLocked() &&
+    active: () => current === game && !game.state.last && !game.busy && !game.presenting && !game.hinted && !session.isBreakLocked() &&
       !game.host.closest('[inert]') && !document.querySelector('[aria-modal="true"]'),
     demonstrate: () => idleInvitation(game),
   });
-  guide(game, game.state.last ? 'next' : nextStep(game)[0]);
+  if (game.state.last) guide(game, 'next');
+  // An order she comes back to plays again, big, the same as a new one.
+  else void present(game, !!game.state.dish.base).then(() => guide(game, nextStep(game)[0]));
 }
 export function unmount() {
   if (!current) return;

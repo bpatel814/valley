@@ -23,6 +23,19 @@ const lines = {
   cocoa: 'Cocoa for Santa.',
   fish: 'A fish cookie for Chellar.',
   next: 'Who’s next?',
+  // Said as each part of the order lands in the big order picture.
+  name_cocoa: 'Cocoa.',
+  name_vanilla: 'Vanilla.',
+  name_strawberry: 'Strawberry.',
+  name_chocolate: 'Chocolate.',
+  name_mint: 'Mint chip.',
+  name_blueberry: 'Blueberry.',
+  name_honey: 'Honey ripple.',
+  name_salmon: 'Salmon swirl.',
+  name_cherry: 'A cherry.',
+  name_sprinkles: 'Sprinkles.',
+  name_star: 'A star cookie.',
+  name_fish: 'A fish cookie.',
 };
 export const SHOP_PHRASES = Object.fromEntries(
   Object.entries(lines).map(([id, text]) => [
