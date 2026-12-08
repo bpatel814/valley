@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "2cd5a00a14f4";
+const CACHE_VERSION = "949a3ef0f52e";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -3487,8 +3487,8 @@ const PRECACHE_REVISIONS = {
   "./css/valley.css": "652c7dd8e787",
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/word-alive.css": "7c6ac0e33d04",
-  "./demo.html": "6751e82559eb",
-  "./index.html": "9b54c94320b8",
+  "./demo.html": "96759a1def96",
+  "./index.html": "aab2442e5081",
   "./js/app.js": "b9eeed5f9527",
   "./js/audio/music.js": "1cf866c053b9",
   "./js/audio/recorder.js": "772f7771a61d",
@@ -3507,7 +3507,7 @@ const PRECACHE_REVISIONS = {
   "./js/data/discovery.js": "605d227ff6f3",
   "./js/data/doctor.js": "e13cc87083e5",
   "./js/data/drawings.js": "dc3d101da986",
-  "./js/data/dressed/balloon.js": "1983f6cc8de4",
+  "./js/data/dressed/balloon.js": "e63e93804362",
   "./js/data/dressed/bearfriend.js": "1983f6cc8de4",
   "./js/data/dressed/bell.js": "7097251e12c8",
   "./js/data/dressed/butterfly.js": "5972b71e9527",
@@ -3520,9 +3520,9 @@ const PRECACHE_REVISIONS = {
   "./js/data/dressed/flower.js": "e7254141c7a4",
   "./js/data/dressed/friendlyghost.js": "1983f6cc8de4",
   "./js/data/dressed/gingerbread.js": "f5a62652ca98",
-  "./js/data/dressed/heart.js": "1983f6cc8de4",
+  "./js/data/dressed/heart.js": "a5331b4f7ec9",
   "./js/data/dressed/house.js": "0594e21be283",
-  "./js/data/dressed/icecream.js": "1983f6cc8de4",
+  "./js/data/dressed/icecream.js": "b46869abca7f",
   "./js/data/dressed/index.js": "bf81193a2336",
   "./js/data/dressed/mamaportrait.js": "1983f6cc8de4",
   "./js/data/dressed/ornament.js": "5d75f7cce669",
@@ -3541,7 +3541,7 @@ const PRECACHE_REVISIONS = {
   "./js/data/dressed/spider.js": "1983f6cc8de4",
   "./js/data/dressed/star.js": "af9bbd36da1f",
   "./js/data/dressed/stocking.js": "a9c723c8cb68",
-  "./js/data/dressed/sun.js": "1983f6cc8de4",
+  "./js/data/dressed/sun.js": "b366c7d34dc7",
   "./js/data/dressed/tree.js": "1983f6cc8de4",
   "./js/data/dressed/unicorn.js": "1983f6cc8de4",
   "./js/data/dressed/veer.js": "1983f6cc8de4",
