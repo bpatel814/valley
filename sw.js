@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "69d466d18c97";
+const CACHE_VERSION = "fc996d195ee4";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -3489,8 +3489,8 @@ const PRECACHE_REVISIONS = {
   "./css/valley.css": "652c7dd8e787",
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/word-alive.css": "7c6ac0e33d04",
-  "./demo.html": "d90da077f6f8",
-  "./index.html": "7ce16babcb0b",
+  "./demo.html": "a9cae161537d",
+  "./index.html": "350040d1731b",
   "./js/app.js": "b9eeed5f9527",
   "./js/audio/music.js": "1cf866c053b9",
   "./js/audio/recorder.js": "772f7771a61d",
@@ -3665,7 +3665,7 @@ const PRECACHE_REVISIONS = {
   "./js/world/drawing-pictures.js": "74806cb9048d",
   "./js/world/family-christmas.js": "f306d2602383",
   "./js/world/family-mural.js": "354d41dac727",
-  "./js/world/fullscreen-control.js": "5983fe0f2772",
+  "./js/world/fullscreen-control.js": "011b05b473e0",
   "./js/world/fx.js": "e74251884a76",
   "./js/world/garden-bench.js": "99d888340e26",
   "./js/world/garden-cafe.js": "6f8c6c1c6c8d",

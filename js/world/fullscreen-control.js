@@ -6,7 +6,7 @@
 import bus from './bus.js';
 import sfx from '../audio/sfx.js';
 import { iconSVG, tapify, current } from './router.js';
-import { enterFullscreen, exitFullscreen, fullscreenElement, isStandalone } from '../engine/immersive.js';
+import { enterFullscreen, fullscreenElement, isStandalone } from '../engine/immersive.js';
 
 // The grown-up corner and Mama's break keep their own worded full-screen controls.
 const OWN_CONTROL = new Set(['parent', 'mama-break']);
@@ -48,17 +48,19 @@ export function mountFullscreenControl({ doc = globalThis.document, win = global
   button.className = 'btn btn--sky fullscreen-toggle';
   tapify(button);
   const paint = () => {
-    const on = !!fullscreenElement(doc);
-    button.innerHTML = iconSVG(on ? 'windowed' : 'fullscreen');
-    button.setAttribute('aria-label', on ? 'Leave full screen' : 'Full screen');
-    button.setAttribute('aria-pressed', String(on));
-    button.title = on ? 'Leave full screen' : 'Full screen';
+    button.innerHTML = iconSVG('fullscreen');
+    button.setAttribute('aria-label', 'Full screen');
+    button.title = 'Full screen';
   };
   const place = () => {
     queued = 0;
     const app = doc.getElementById('app');
     const screen = current();
-    const blocked = !screen || OWN_CONTROL.has(screen) || app?.hasAttribute('inert');
+    // It only ever offers the way in. Once she is in full screen it steps away,
+    // so a stray finger beside the sound button cannot drop her out (Balk, Dec 8:
+    // "a lot of other actions are taking us out of full screen mode. Mainly on
+    // the right."). The way out stays with the iPad's own X and the grown-up corner.
+    const blocked = !screen || OWN_CONTROL.has(screen) || app?.hasAttribute('inert') || !!fullscreenElement(doc);
     const mutes = blocked ? [] : [...(app?.querySelectorAll('.screen:not(.is-leaving) .mute') || [])];
     const muteEl = mutes.find(el => { const r = el.getBoundingClientRect(); return r.width > 1 && r.height > 1 && r.bottom > 0 && r.top < win.innerHeight; });
     const mute = muteEl?.getBoundingClientRect();
@@ -78,7 +80,7 @@ export function mountFullscreenControl({ doc = globalThis.document, win = global
   const later = () => { if (!queued) queued = win.requestAnimationFrame(place); };
   button.addEventListener('click', async () => {
     try { sfx.play('tap'); } catch (_) {}
-    if (fullscreenElement(doc)) await exitFullscreen(doc); else await enterFullscreen(doc);
+    if (!fullscreenElement(doc)) await enterFullscreen(doc);
     paint(); later();
   });
   const onChange = () => { paint(); later(); };
