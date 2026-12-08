@@ -251,7 +251,9 @@ function paintCabinet(game, order) {
   const bases = game.winter ? [...BASES, 'cocoa'] : BASES;
   const choices = dish.base ? (dish.base === 'cocoa' ? [] : flavorsFor(served)) : bases;
   if (dish.base && dish.base !== 'cocoa' && order.guest === 'chellar') choices.push('salmon');
-  const topChoices = toppingsOpen(dish, order) ? TOPPINGS : [];
+  // On a topping order the topping row is there from the cone or cup on (waiting
+  // until a scoop is in), so the flavours never jump up under her finger.
+  const topChoices = dish.base && (order.topping || dish.base === 'cocoa') ? TOPPINGS : [];
   function shelf(ids, toppings) {
     if (!ids.length) return;
     const group = node('div', toppings ? 'scoop-toppings' : 'scoop-options');
@@ -262,6 +264,7 @@ function paintCabinet(game, order) {
       b.dataset.ingredient = id;
       b.append(image(shopArt(id)));
       if (!toppings && dish.base && dish.scoops.length >= order.limit) b.disabled = true;
+      if (toppings && !toppingsOpen(dish, order)) b.disabled = true;
       if (id === dish.topping) b.classList.add('chosen');
       group.append(b);
     });
@@ -430,6 +433,7 @@ function render(game, editing = false) {
   delete scene.dataset.ringing;
   scene.replaceChildren();
   scene.dataset.edit = String(editing);
+  const arriving = scene.dataset.customer !== customer;
   scene.dataset.customer = customer;
   scene.dataset.phase = last ? 'tasting' : 'ordering';
   scene.dataset.served = state.served;
@@ -453,6 +457,10 @@ function render(game, editing = false) {
   character.dataset.compact = String(
     ['bear', 'unicorn-kitty', 'chellar', 'ishan', 'santa'].includes(customer),
   );
+  // Only a new customer walks in; the one tasting stays where she is.
+  if (!arriving) character.classList.add('is-staying');
+  // Dada's laughing picture is a full-length drawing: draw it at the same size as his others.
+  character.dataset.tall = String(customer === 'dada' && !!last);
   character.append(image(guestArt(customer, last ? 'tasting' : 'ordering')));
   scene.append(character);
   if (last && previousPhase === 'ordering') {

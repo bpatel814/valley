@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "6bcbde0e04da";
+const CACHE_VERSION = "882578462686";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -3485,7 +3485,7 @@ const PRECACHE_REVISIONS = {
   "./css/family-home.css": "104c2a4cc358",
   "./css/family.css": "fa8d28f7726c",
   "./css/garden-cafe.css": "2b894647a81d",
-  "./css/ice-cream-shop.css": "6544184b2eea",
+  "./css/ice-cream-shop.css": "2d0c71c41ac6",
   "./css/kite-rooftop.css": "558c228462cd",
   "./css/learning.css": "444033c591a9",
   "./css/listening-room.css": "df75233903a9",
@@ -3514,8 +3514,8 @@ const PRECACHE_REVISIONS = {
   "./css/valley.css": "652c7dd8e787",
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/word-alive.css": "7c6ac0e33d04",
-  "./demo.html": "f565d9ccc743",
-  "./index.html": "afa7084fdbaf",
+  "./demo.html": "2b195ebdc95d",
+  "./index.html": "676cf86cba8e",
   "./js/app.js": "b9eeed5f9527",
   "./js/audio/music.js": "1cf866c053b9",
   "./js/audio/recorder.js": "772f7771a61d",
@@ -3720,7 +3720,7 @@ const PRECACHE_REVISIONS = {
   "./js/world/screens/doctor.js": "7c144745c2cc",
   "./js/world/screens/garden.js": "fde4c5088427",
   "./js/world/screens/grandma.js": "7193ae66d7c6",
-  "./js/world/screens/ice-cream-shop.js": "7c3c76be343c",
+  "./js/world/screens/ice-cream-shop.js": "d7816705d04d",
   "./js/world/screens/mama-break.js": "40effaa08f25",
   "./js/world/screens/map.js": "374a4a31a0b4",
   "./js/world/screens/meadow.js": "af030231a900",

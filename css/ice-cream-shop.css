@@ -58,6 +58,12 @@
 .scoop-guest[data-compact='true'] img {
   height: 112%;
 }
+.scoop-guest.is-staying {
+  animation: none;
+}
+.scoop-guest[data-tall='true'] img {
+  height: 177%;
+}
 .scoop-scene[data-phase='tasting'] .scoop-guest img {
   animation: scoop-taste 0.8s ease-out;
 }
@@ -239,6 +245,9 @@
 .scoop-pot:disabled {
   opacity: 0.77;
 }
+.scoop-toppings .scoop-pot:disabled {
+  opacity: 0.45;
+}
 .scoop-toppings {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   background: #cce3db;
@@ -287,8 +296,9 @@
 .scoop-bell:active > img,
 .scoop-bell.is-pressed > img,
 .scoop-scene[data-ringing] .scoop-bell > img {
-  transform: translateY(4%) scaleY(0.94);
+  transform: translateY(7%) scaleY(0.9);
   transform-origin: bottom;
+  filter: drop-shadow(0 1px 1px #6e4c3b55) brightness(0.96);
 }
 .scoop-bell.scoop-just-rang {
   opacity: 1;
@@ -370,7 +380,7 @@
   }
 }
 @keyframes scoop-ring {
-  0% { transform: translateY(4%) scaleY(0.94); }
+  0% { transform: translateY(7%) scaleY(0.9); }
   26% { transform: rotate(-3deg); }
   54% { transform: rotate(2deg); }
   79% { transform: rotate(-1deg); }
