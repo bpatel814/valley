@@ -123,13 +123,15 @@ function beginOrder(game, returning = false) {
     game.memory.current = { ...pin, returned: true };
   game.peeks = game.memory.current.peeks;
 }
-function showOrder(game, requested = false) {
+// A look is anything that brings the hidden picture back: a tap on the eye or
+// the guest, or the pause hint. Two looks in one order keep the picture up.
+function showOrder(game, look = false, tap = look) {
   const ticket = game.scene.querySelector('.scoop-ticket');
   if (!ticket) return;
-  if (requested && ticket.classList.contains('is-hidden-order')) {
+  if (look && ticket.classList.contains('is-hidden-order')) {
     game.peeks++;
     noteOrder(game, { peeks: Math.min(2, game.peeks) });
-    sfx.play('tap');
+    if (tap) sfx.play('tap');
   }
   ticket.classList.remove('is-hidden-order');
   ticket.setAttribute('aria-label', 'Picture of the order');
@@ -147,10 +149,10 @@ function nextStep(game) {
 }
 function idleInvitation(game) {
   game.hinted = true;
-  // A long pause after the picture has gone counts as needing help.
-  if (game.state.dish.base && orderNow(game).memory) noteOrder(game, { paused: true });
   const [key, selector] = nextStep(game);
-  showOrder(game);
+  // The hint puts a hidden picture back, the same help as a peek. Before she
+  // has picked a cone or cup the picture is still up, so nothing is counted.
+  showOrder(game, true, false);
   const target = game.scene.querySelector(selector);
   target?.classList.add('scoop-hint');
   guide(game, key);

@@ -252,7 +252,8 @@ export function planOrder(memory, served, winter, day, at, dish) {
 }
 /**
  * Judged when she rings the bell. Two clean orders in a row move up one level;
- * one struggled order moves down one at once (never below 1). A copy order
+ * one struggled order (two looks or a surprise dish) moves down one at once
+ * (never below 1). One look and the right dish holds. A copy order
  * (level 0) or an Easy tonight order leaves the level where it is.
  */
 export function judgeOrder(memory, dish, day, at) {
@@ -260,9 +261,11 @@ export function judgeOrder(memory, dish, day, at) {
   const c = memory.current;
   if (!c || !c.order.memory || c.order.easy || easyTonight(memory, day)) return m;
   const matched = exactDish(dish, c.order);
-  const looks = c.peeks + (c.returned ? 1 : 0);
-  const clean = matched && looks === 0 && !c.paused;
-  const struggled = !matched || looks >= 2 || c.paused;
+  // A look is a peek, a pause hint or coming back mid-order. One holds; two is a struggle.
+  // (`paused` is only on orders pinned by the first release, where it meant one hint.)
+  const looks = c.peeks + (c.returned ? 1 : 0) + (c.paused ? 1 : 0);
+  const clean = matched && looks === 0;
+  const struggled = !matched || looks >= 2;
   m.results = [...m.results, !matched ? 'surprise' : clean ? 'remembered' : 'peeked'].slice(-5);
   if (struggled) {
     m.level = Math.max(1, m.level - 1);
