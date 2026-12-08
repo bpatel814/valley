@@ -9,6 +9,10 @@
 // Measured (OfflineAudioContext render, see the lane report): one sound -14.3 to -17.1
 // dBFS, pen scratch at full speed -21.0, a three-sound celebration -12.6, all eight at
 // once -12.4. Music sits at -20 and voice above both.
+//
+// One exception, on its own identical soft-clip chain: the ice cream counter bell. It is
+// the one sound she makes on purpose to call the customer, so it rings at the voice's
+// level (about -10 dBFS at the default sliders) instead of 10 dB under it.
 
 import bus from "../world/bus.js";
 import * as settingsMod from "../state/settings.js";
@@ -34,6 +38,8 @@ export function effectsGain(s) {
 }
 
 const MASTER_GAIN = 0.25; // -12 dBFS peak at full (1.0) effects gain
+const BELL_GAIN = 0.62;   // the counter bell's own ceiling: -4 dBFS at full effects gain
+const BELLS = new Set(["shop_bell"]);
 const AC = typeof window !== "undefined"
   ? (window.AudioContext || window.webkitAudioContext)
   : null;
@@ -53,6 +59,7 @@ let ctx = null;
 let master = null;   // sum -> soft clip -> ceiling -> destination
 let limiter = null;
 let ceiling = null;
+let bellMaster = null, bellCeiling = null;
 let muted = false;
 let noiseBuf = null;
 let pinkBuf = null;
@@ -82,6 +89,18 @@ export function unlock() {
     master = ctx.createGain();
     master.gain.value = 0.5;   // the shaper's input range is [-1, 1] = [-2, 2] of signal
     master.connect(limiter);
+
+    // The counter bell: the same sum -> soft clip -> ceiling, with a higher ceiling.
+    bellCeiling = ctx.createGain();
+    bellCeiling.connect(ctx.destination);
+    const bellLimiter = ctx.createWaveShaper();
+    bellLimiter.curve = tanhCurve();
+    bellLimiter.oversample = "2x";
+    bellLimiter.connect(bellCeiling);
+    bellMaster = ctx.createGain();
+    bellMaster.gain.value = 0.5;
+    bellMaster.connect(bellLimiter);
+    applyCeiling(0);
   }
   if (ctx.state === "suspended") ctx.resume().catch(() => {});
   syncMuteFromSettings();
@@ -117,12 +136,15 @@ if (typeof document !== "undefined") {
 /** Ramp the ceiling to the current mute/volume state. seconds=0 jumps immediately. */
 function applyCeiling(seconds) {
   if (!ceiling || !ctx) return;
-  const target = muted ? 0 : MASTER_GAIN * effectsGain();
   const t = ctx.currentTime;
-  ceiling.gain.cancelScheduledValues(t);
-  ceiling.gain.setValueAtTime(ceiling.gain.value, t);
-  if (seconds > 0) ceiling.gain.linearRampToValueAtTime(target, t + seconds);
-  else ceiling.gain.setValueAtTime(target, t);
+  for (const [node, gain] of [[ceiling, MASTER_GAIN], [bellCeiling, BELL_GAIN]]) {
+    if (!node) continue;
+    const target = muted ? 0 : gain * effectsGain();
+    node.gain.cancelScheduledValues(t);
+    node.gain.setValueAtTime(node.gain.value, t);
+    if (seconds > 0) node.gain.linearRampToValueAtTime(target, t + seconds);
+    else node.gain.setValueAtTime(target, t);
+  }
 }
 
 export function setMuted(v) {
@@ -508,10 +530,13 @@ Object.assign(SOUNDS, {
     tone({f0:375,f1:510,t0:t+.21,dur:.12,attack:.018,peak:.10,out});
   },
   shop_bell(t,out) {
-    // The plunger bottoms out first, followed by a single brass ring.
-    tone({type:'triangle',f0:255,f1:145,t0:t,dur:.052,peak:.07,attack:.004,out});
-    for (const [f0, dur, peak] of [[814,1.22,.135],[824,.78,.04],[1968,.46,.053],[3050,.22,.018]]) {
-      tone({f0,t0:t+.012,dur,peak,attack:.007,out});
+    // A brass desk bell (measured in the Dec 8 bell choices, letter A): the plunger's
+    // bright strike, then two close modes near 2.35 kHz that shimmer against each other
+    // and three quicker inharmonic overtones. 3 ms attack, about 1.4 s to -50 dB.
+    noiseBurst({t0:t,dur:.016,center:5200,q:.9,peak:.5,out});
+    tone({type:'triangle',f0:900,f1:520,t0:t,dur:.03,peak:.12,attack:.001,out});
+    for (const [f0, dur, peak] of [[2349,2.0,.16],[2355,1.5,.11],[5422,.75,.08],[6930,.4,.045],[9010,.18,.02]]) {
+      tone({f0,t0:t+.002,dur,peak,attack:.002,out});
     }
   },
   doctor_plaster(t,out) {
@@ -528,7 +553,7 @@ Object.assign(SOUNDS, {
 // click, the nibble and the whoosh at the quiet end. The soft clipper holds the ceiling.
 const TRIM = {
   ...Object.fromEntries(Object.keys(FAMILY_NOTES).map(id => [familyCue(id), 5])),
-  mandir_bell: 3.0, mandir_wick: 10, mandir_aarti: 4.5, mandir_petals: 21, shop_scoop: 7, shop_bell: 4, doctor_plaster: 4.5,
+  mandir_bell: 3.0, mandir_wick: 10, mandir_aarti: 4.5, mandir_petals: 21, shop_scoop: 7, shop_bell: 2.2, doctor_plaster: 4.5,
   doctor_heartbeat: 4, jingle: 4, ding: 4, snow: 17, unwrap: 6, crunch: 7, munch: 5, sleigh: 4, hoho: 4,
   knock: 8, door: 4, giggle: 4, cheer: 5, boing: 5, kiss: 7, snore: 5, meow: 4, purr: 5,
   woof: 4, moo: 4, oink: 5, beep: 5, buzz: 5, splash: 5, drip: 6, bubble: 6, rocket: 6, twinkle: 7,
@@ -558,7 +583,7 @@ export function play(name) {
   if (!fn) return;
   const trim = ctx.createGain();
   trim.gain.value = TRIM[name] || 1;
-  trim.connect(master);
+  trim.connect(BELLS.has(name) && bellMaster ? bellMaster : master);
   try { fn(ctx.currentTime + 0.001, trim); } catch { /* never let a sound break a frame */ }
   setTimeout(() => { try { trim.disconnect(); } catch { /* already gone */ } }, 4000);
 }

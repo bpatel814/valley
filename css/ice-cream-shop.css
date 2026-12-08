@@ -299,6 +299,7 @@
   opacity: 0.55;
 }
 .scoop-bell:active > img,
+.scoop-bell.is-pressed > img,
 .scoop-scene[data-ringing] .scoop-bell > img {
   transform: translateY(4%) scaleY(0.94);
   transform-origin: bottom;

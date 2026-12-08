@@ -248,7 +248,27 @@ function retrySave(game, action) {
   retry.innerHTML = iconSVG('replay');
   game.scene.append(retry);
 }
-async function serve(game) {
+/**
+ * The bell answers the moment her finger lands (pointerdown), not when it lifts
+ * (click, about a tenth of a second later on a tablet). A click with no touch
+ * before it (keyboard, switch access) still rings it.
+ */
+function ringBell(game, bell, touch) {
+  const now = performance.now();
+  if (!touch && now - (game.rangAt || 0) < 700) return;
+  if (bell.disabled || current !== game || game.busy) return;
+  if (touch) game.rangAt = now;
+  if (game.state.last) {
+    bell.classList.add('is-pressed');
+    void nextCustomer(game);
+    return;
+  }
+  if (!readyDish(game.state.dish)) return;
+  sfx.play('shop_bell');
+  bell.classList.add('is-pressed');
+  void serve(game, true);
+}
+async function serve(game, rung = false) {
   if (game.busy || game.state.last || current !== game || !readyDish(game.state.dish)) return;
   const { state } = game,
     order = orderNow(game);
@@ -264,7 +284,7 @@ async function serve(game) {
   state.recent = [...state.recent, order.guest].slice(-10);
   state.last = last;
   state.dish = freshDish();
-  sfx.play('shop_bell');
+  if (!rung) sfx.play('shop_bell');
   game.scene.dataset.ringing = 'true';
   await finishOrder(game);
 }
@@ -279,7 +299,8 @@ async function finishOrder(game) {
     if (current !== game) return;
     render(game);
     void (async () => {
-      await new Promise(resolve => setTimeout(resolve, 300));
+      // Let the bell's strike and bloom be heard before the customer speaks.
+      await new Promise(resolve => setTimeout(resolve, 650));
       if (current !== game || state.last !== last) return;
       if (!last.matched) {
         await say('surprise');
@@ -392,8 +413,11 @@ function render(game, editing = false) {
   const bell = button(
     'scoop-bell',
     last ? 'Next customer' : 'Give your ice cream to ' + guestName(customer),
-    () => (last ? void nextCustomer(game) : void serve(game)),
+    () => ringBell(game, bell, false),
   );
+  bell.addEventListener('pointerdown', (e) => {
+    if (e.isPrimary && e.button === 0) ringBell(game, bell, true);
+  });
   bell.dataset.action = last ? 'next' : 'serve';
   bell.disabled = !last && !readyDish(state.dish);
   bell.append(image(shopArt('bell')));
