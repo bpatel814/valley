@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "c85e6439d0f1";
+const CACHE_VERSION = "513bcadf847e";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -3487,8 +3487,8 @@ const PRECACHE_REVISIONS = {
   "./css/valley.css": "652c7dd8e787",
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/word-alive.css": "7c6ac0e33d04",
-  "./demo.html": "b178e77287ac",
-  "./index.html": "bfc6bf748036",
+  "./demo.html": "80b0f0c669db",
+  "./index.html": "d98273439353",
   "./js/app.js": "b9eeed5f9527",
   "./js/audio/music.js": "1cf866c053b9",
   "./js/audio/recorder.js": "772f7771a61d",
@@ -3512,7 +3512,7 @@ const PRECACHE_REVISIONS = {
   "./js/data/dressed/bell.js": "7097251e12c8",
   "./js/data/dressed/butterfly.js": "5972b71e9527",
   "./js/data/dressed/candycane.js": "936ddc2501ca",
-  "./js/data/dressed/cat.js": "1983f6cc8de4",
+  "./js/data/dressed/cat.js": "28b86795d95a",
   "./js/data/dressed/caterpillar.js": "78e6c50f4d34",
   "./js/data/dressed/chellarfriend.js": "1983f6cc8de4",
   "./js/data/dressed/evergreen.js": "1c93240eb4b2",
@@ -3543,7 +3543,7 @@ const PRECACHE_REVISIONS = {
   "./js/data/dressed/stocking.js": "a9c723c8cb68",
   "./js/data/dressed/sun.js": "b366c7d34dc7",
   "./js/data/dressed/tree.js": "35075843ed1d",
-  "./js/data/dressed/unicorn.js": "1983f6cc8de4",
+  "./js/data/dressed/unicorn.js": "fa7209a149a8",
   "./js/data/dressed/veer.js": "1983f6cc8de4",
   "./js/data/dressed/witchhat.js": "1983f6cc8de4",
   "./js/data/everyday-tales.js": "f6c84f2d60d1",
@@ -3658,7 +3658,7 @@ const PRECACHE_REVISIONS = {
   "./js/world/creation-frame.js": "d220fd36dff6",
   "./js/world/discovery-quantity-scene.js": "5e968b7e3698",
   "./js/world/discovery-size-scene.js": "21d84b981a1b",
-  "./js/world/drawing-alive.js": "78a6a85f6791",
+  "./js/world/drawing-alive.js": "8d9bbfd5d68c",
   "./js/world/drawing-dress.js": "463a9500f64f",
   "./js/world/drawing-pictures.js": "74806cb9048d",
   "./js/world/family-christmas.js": "f306d2602383",

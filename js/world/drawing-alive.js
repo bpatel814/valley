@@ -211,6 +211,12 @@ export async function livingDrawingPng(item,strokes) {
     showLivingDrawing(holder,item,strokes,()=>{},{still:true});
     const svg=holder.querySelector('svg'); if (!svg) return null;
     await inlineDressArt(svg);
+    // WebKit says an SVG picture has loaded before the paintings inside it are
+    // decoded, so the first save of a session kept only the plain fill. Decode
+    // each painting first, and draw once more a moment later.
+    const paints=[...new Set([...svg.querySelectorAll('image[data-art]')].map(image=>image.getAttribute('href')))]
+      .map(src=>{const paint=new Image(); paint.src=src; return paint;});
+    await Promise.all(paints.map(paint=>paint.decode?.().catch(()=>{})));
     svg.setAttribute('width','512'); svg.setAttribute('height','512');
     const pic=new Image();
     const loaded=new Promise((ok,fail)=>{pic.onload=ok;pic.onerror=fail;});
@@ -219,6 +225,10 @@ export async function livingDrawingPng(item,strokes) {
     const canvas=document.createElement('canvas'); canvas.width=canvas.height=512;
     const ctx=canvas.getContext('2d'); if (!ctx) return null;
     ctx.drawImage(pic,0,0,512,512);
+    if (paints.length) {
+      await new Promise(done=>setTimeout(done,150));
+      ctx.clearRect(0,0,512,512); ctx.drawImage(pic,0,0,512,512);
+    }
     return canvas.toDataURL('image/png');
   } catch { return null; }
 }
