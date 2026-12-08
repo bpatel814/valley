@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "513bcadf847e";
+const CACHE_VERSION = "50e7996139d2";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -3487,8 +3487,8 @@ const PRECACHE_REVISIONS = {
   "./css/valley.css": "652c7dd8e787",
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/word-alive.css": "7c6ac0e33d04",
-  "./demo.html": "80b0f0c669db",
-  "./index.html": "d98273439353",
+  "./demo.html": "a8a1152dcdf9",
+  "./index.html": "f2af9dfb2330",
   "./js/app.js": "b9eeed5f9527",
   "./js/audio/music.js": "1cf866c053b9",
   "./js/audio/recorder.js": "772f7771a61d",
@@ -3544,7 +3544,7 @@ const PRECACHE_REVISIONS = {
   "./js/data/dressed/sun.js": "b366c7d34dc7",
   "./js/data/dressed/tree.js": "35075843ed1d",
   "./js/data/dressed/unicorn.js": "fa7209a149a8",
-  "./js/data/dressed/veer.js": "1983f6cc8de4",
+  "./js/data/dressed/veer.js": "c1f09c5797fb",
   "./js/data/dressed/witchhat.js": "1983f6cc8de4",
   "./js/data/everyday-tales.js": "f6c84f2d60d1",
   "./js/data/family-drawings.js": "9e8b9890fcc9",
