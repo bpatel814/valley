@@ -1,6 +1,6 @@
 // Geometry here comes only from the child's saved pen samples. Closed strokes
 // accept paint; open strokes retain their own outline and end positions.
-import { planDressing, renderDressing, inlineDressArt } from './drawing-dress.js';
+import { planDressing, renderDressing, inlineDressArt, sitsFor, stackStrokes } from './drawing-dress.js';
 const palette = ['#ea9490','#90c5ab','#f2ca76','#90bddb','#bf9dd5'];
 const motions = { star:'twirl', rainbow:'swing', heart:'dance', fish:'swim', butterfly:'fly', balloon:'fly', sun:'twirl', flower:'nod', cat:'nod', icecream:'swing', tree:'lights', house:'lights', caterpillar:'hop', unicorn:'hop', pumpkin:'lights', friendlyghost:'fly', spider:'swing', skeleton:'dance', witchhat:'fly' };
 export const drawingMotion = item => item.motion || motions[item.id] || 'dance';
@@ -118,6 +118,8 @@ export function showLivingDrawing(button,item,strokes,onPlay,{still=false,plain=
     shapes.push({loX,loY,w:hiX-loX,h:hiY-loY,path,closed});
   }
   const shape=shapes.find(part=>part.closed);
+  // Eyes or a nose she drew before the face stay on top of the face's fill.
+  if (!plan) stackStrokes(paper,strokePaths.map(path=>[path]),sitsFor(item,marks,shapes.map(part=>part.closed)));
   if (plan) {
     // Painted pieces that stick out (a hat, a cap) widen the frame.
     const reach=renderDressing({plan,svg,paper,add,strokePaths});
@@ -188,8 +190,12 @@ export function showLivingDrawing(button,item,strokes,onPlay,{still=false,plain=
     }
     if(plan) strokePaths[plan.roles.get(5)]?.classList.add('bridge-reindeer-nose');
   }
-  if (motion==='lights' && marks[0].length>8) {
-    const edge=marks[0];
+  // The lights go round her first stroke, unless that is a line (a tree's
+  // trunk) and she drew a bigger shape: then round the biggest shape.
+  const lit=!shapes[0].closed && shapes.filter(part=>part.closed && part.w*part.h>shapes[0].w*shapes[0].h)
+    .sort((a,b)=>b.w*b.h-a.w*a.h)[0];
+  const edge=lit ? marks[shapes.indexOf(lit)] : marks[0];
+  if (motion==='lights' && edge.length>8) {
     for (const t of [.21,.36,.52,.7,.84]) {
       const p=edge[Math.floor(t*(edge.length-1))]; const bulb=document.createElementNS(ns,'circle');
       bulb.setAttribute('cx',p.x);bulb.setAttribute('cy',p.y);bulb.setAttribute('r','2.4');

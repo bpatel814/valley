@@ -5,6 +5,7 @@
 // Nothing here draws an object. With no entry, or nothing she drew that fits,
 // the drawing keeps its plain fill.
 import { DRESSINGS } from '../data/dressed/index.js';
+import { ART_SIZES } from '../data/dressed/sizes.js';
 
 export const dressArtUrl = key => 'assets/art/final/' + key + '.webp';
 export const dressingFor = id => DRESSINGS[id] || null;
@@ -30,6 +31,7 @@ export function guideShape(d) {
   }
   const shape = describe(points);
   if (/z\s*$/i.test(String(d))) shape.closed = true;
+  shape.points = points;
   return shape;
 }
 
@@ -161,20 +163,31 @@ export function planDressing(item, marks) {
   const painted = new Set([...roles].filter(([g, h]) => parts[g]?.from && guide[g].closed && hers[h].loose
     && (!hers[h].closable || parts[g].close)).map(([, h]) => h));
   if (![...roles].some(([g]) => parts[g]?.from)) return null;
-  return { entry, guide, hers, roles, roleOf, painted };
+  return { entry, guide, hers, roles, roleOf, painted, marks };
 }
 
+// Height over width of a painting in its own pixels (1 when not listed).
+const aspectOf = art => { const size = ART_SIZES[art]; return size ? size[1] / size[0] : 1; };
+
 // Her shape's box, grown about its centre so the painting's own outline falls
-// just outside her line, then held to a sane stretch. A `from` whose x runs
-// right to left (x0 > x1) lays the painting mirrored (a boot whose toe points
-// the other way).
-function targetBox(shape, part) {
+// just outside her line, then held to a sane stretch, counted in the
+// painting's own pixels (a tall candy cane is not a square). A `from` whose x
+// runs right to left (x0 > x1) lays the painting mirrored (a boot whose toe
+// points the other way). A line she drew (an open stroke carrying a piece: a
+// ribbon, a body) has almost no width, so when it is out of proportion the
+// piece is laid evenly, sized by her line's long side, never squashed thin.
+function targetBox(shape, part, art, line = false) {
   const grow = part.grow ?? 1.06, keep = part.keep ?? 1.5;
-  const [u0, v0, u1, v1] = part.from, du = Math.abs(u1 - u0);
+  const [u0, v0, u1, v1] = part.from;
+  // The `from` box in painting pixels, counted in units of the painting's width.
+  const pw = Math.abs(u1 - u0), ph = (v1 - v0) * aspectOf(art);
   let w = Math.max(shape.w, 2) * grow, h = Math.max(shape.h, 2) * grow;
-  const sx = w / du, sy = h / (v1 - v0);
-  if (sx / sy > keep) w = h / (v1 - v0) * du * keep;
-  else if (sy / sx > keep) h = w / du * (v1 - v0) * keep;
+  const kx = w / pw, ky = h / ph;
+  if (line && Math.max(kx / ky, ky / kx) > keep) {
+    const k = shape.h >= shape.w ? ky : kx;
+    w = k * pw; h = k * ph;
+  } else if (kx / ky > keep) w = ky * keep * pw;
+  else if (ky / kx > keep) h = kx * keep * ph;
   return { x: shape.cx - w / 2, y: shape.cy - h / 2, w, h };
 }
 
@@ -191,17 +204,86 @@ function regionPoints(region) {
   return [[0, 0], [1, 0], [1, 1], [0, 1]];
 }
 
+// Is point p inside the shape her stroke `poly` makes (closed end to start)?
+function inShape(p, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i], b = poly[j];
+    if ((a.y > p.y) !== (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) inside = !inside;
+  }
+  return inside;
+}
+
+/** Which of her filled shapes each stroke sits on: a smaller stroke with most
+ * of its points inside the shape (eyes on a head, a ribbon on a box). */
+export function sitsOn(marks, filled) {
+  const box = marks.map(describe), area = b => Math.max(b.w, .5) * Math.max(b.h, .5);
+  return marks.map((points, i) => marks.flatMap((shape, j) => {
+    if (j === i || !filled[j] || area(box[j]) <= area(box[i])) return [];
+    const b = box[i], s = box[j];
+    if (b.hiX < s.loX || b.loX > s.hiX || b.hiY < s.loY || b.loY > s.hiY) return [];
+    // Measured along the stroke (a guide's straight line is only its two ends).
+    let n = 0, all = 0;
+    for (const [k, p] of points.entries()) {
+      const q = points[k - 1] || p, steps = Math.max(1, Math.ceil(Math.hypot(p.x - q.x, p.y - q.y) / 2));
+      for (let t = k ? 1 : steps; t <= steps; t++) {
+        all++;
+        if (inShape({ x: q.x + (p.x - q.x) * t / steps, y: q.y + (p.y - q.y) * t / steps }, shape)) n++;
+      }
+    }
+    return n >= all * .6 ? [j] : [];
+  }));
+}
+
+/** Which of her filled shapes each of her strokes sits on, judged by the
+ * guide where it can be: a stroke playing the eyes sits on the stroke playing
+ * the head however far off she drew them, and a mane she drew over the face
+ * still does not sit on it. Her own extra marks (a face on the sun) and
+ * drawings the guide cannot place are judged by where she drew them. */
+export function sitsFor(item, marks, filled, plan = null) {
+  const mine = sitsOn(marks, filled);
+  const guide = plan?.guide || item?.glyph?.strokes?.map(guideShape);
+  const roles = plan?.roles || (guide?.length ? matchStrokes(guide, marks.map(describe)) : null);
+  if (!roles) return mine;
+  const roleOf = new Map([...roles].map(([g, h]) => [h, g]));
+  const onGuide = sitsOn(guide.map(g => g.points), guide.map(g => !!g.closed));
+  return mine.map((on, i) => {
+    const gi = roleOf.get(i);
+    if (gi === undefined) return on;
+    return marks.flatMap((_, j) => {
+      if (j === i || !filled[j]) return [];
+      const gj = roleOf.get(j);
+      return (gj === undefined ? on.includes(j) : onGuide[gi].includes(gj)) ? [j] : [];
+    });
+  });
+}
+
+/** Lay her strokes into `paper` in the order she drew them, except that a
+ * stroke sitting on a shape goes above that shape however early she drew it,
+ * so the shape's fill or painting never covers her eyes, nose or ribbon.
+ * `layers[i]` is everything belonging to stroke i, bottom first (its fill,
+ * its painting, her line, pieces kept with it). */
+export function stackStrokes(paper, layers, sits) {
+  const key = layers.map((_, i) => i);
+  for (let pass = 0; pass <= layers.length; pass++) {
+    let lifted = false;
+    for (const [i, on] of sits.entries()) for (const j of on) if (key[i] <= key[j]) { key[i] = key[j] + .5; lifted = true; }
+    if (!lifted) break;
+  }
+  const order = layers.map((_, i) => i).sort((a, b) => key[a] - key[b] || a - b);
+  for (const i of order) for (const node of layers[i]) paper.appendChild(node);
+}
+
 let uid = 0;
 
 /** Build the dressing into her drawing. `strokePaths[i]` is the SVG path of her
  * stroke i. Returns the extent of anything that sticks out of her shapes. */
 export function renderDressing({ plan, svg, paper, add, strokePaths }) {
-  const { entry, hers, roles } = plan;
+  const { entry, hers, roles, marks } = plan;
   const tag = 'dz' + (++uid) + '-';
   const defs = add('defs', {}, svg);
   svg.insertBefore(defs, svg.firstChild);
   const ext = { loX: Infinity, loY: Infinity, hiX: -Infinity, hiY: -Infinity };
-  const overs = [];
   const image = (parent, art, m, region, name) => {
     const placed = add('g', { transform: `matrix(${m.a} 0 0 ${m.d} ${m.e} ${m.f})` }, parent);
     let holder = placed;
@@ -222,49 +304,72 @@ export function renderDressing({ plan, svg, paper, add, strokePaths }) {
       add('rect', { x: -1, y: -1, width: 3, height: 3, fill: `url(#${id}g)` }, mask);
       holder = add('g', { mask: `url(#${id})` }, holder);
     }
-    add('image', { href: dressArtUrl(art), 'data-art': art, x: 0, y: 0, width: 1, height: 1, preserveAspectRatio: 'none' }, holder);
+    // `shift` fills the region from the painting that far away (the box's
+    // own red laid where its painted ribbon was).
+    const [sx, sy] = region?.shift || [0, 0];
+    add('image', { href: dressArtUrl(art), 'data-art': art, x: -sx, y: -sy, width: 1, height: 1, preserveAspectRatio: 'none' }, holder);
     return placed;
   };
+  // Everything belonging to each of her strokes, bottom first; stacked at the end.
+  const layers = strokePaths.map(path => [path]);
+  const filled = strokePaths.map(path => path.getAttribute('fill') !== 'none');
+  const sits = sitsFor(null, marks, filled, plan);
+  // Her own marks that no guide stroke asked for, sitting on shape h (a face
+  // she gave the sun), judged by where she drew them: `unless: ['marks']`
+  // steps a painted part aside for them.
+  const loose = sitsOn(marks, filled);
+  const ownMarks = h => loose.some((on, i) => !plan.roleOf.has(i) && on.includes(h));
+  const tops = [];
   for (const [g, h] of roles) {
     const part = entry.parts?.[g], path = strokePaths[h], shape = hers[h];
     if (!part?.from || !path) continue;
     const art = part.art || entry.art;
-    const m = placement(part, targetBox(shape, part));
-    // `under` keeps a piece just above this shape's line, below the strokes
-    // she drew after it (a reindeer's ears stay behind her antlers).
-    const pieces = after => {
-      for (const [k, over] of (part.over || []).entries()) {
-        if ((over.unless || []).some(other => roles.has(other))) continue;
-        overs.push({ art: over.art || art, m, over, name: `o${h}-${k}`, after: over.under ? after : null });
+    // An open stroke (a rainbow arc, a ribbon) only carries pieces; it takes no paint.
+    const line = !plan.painted.has(h);
+    const m = placement(part, targetBox(shape, part, art, line));
+    let mine = path, id = null;
+    if (!line) {
+      id = tag + 'in' + h;
+      const clip = add('clipPath', { id }, defs);
+      add('path', { d: path.getAttribute('d') }, clip);
+      const inside = add('g', { 'clip-path': `url(#${id})`, class: 'bridge-dress', 'data-role': String(g) });
+      image(inside, art, m, part.inside, 'r' + h);
+      // Her own line goes back over the paint.
+      mine = path.cloneNode();
+      mine.setAttribute('fill', 'none'); mine.removeAttribute('style');
+      mine.setAttribute('class', 'bridge-child-line');
+      layers[h].push(inside, mine);
+    }
+    for (const [k, over] of (part.over || []).entries()) {
+      if ((over.unless || []).some(other => other === 'marks' ? ownMarks(h) : roles.has(other))) continue;
+      const piece = { art: over.art || art, m, over, name: `o${h}-${k}` };
+      // `clip` keeps a piece inside her line like the paint (a face that steps
+      // aside for hers); it never sticks out, so it does not widen the frame.
+      if (over.clip && id) {
+        const holder = add('g', { 'clip-path': `url(#${id})`, class: 'bridge-dress' });
+        image(holder, piece.art, m, over, piece.name);
+        layers[h].splice(layers[h].indexOf(mine), 0, holder);
+        continue;
       }
-    };
-    // An open stroke (a rainbow arc) only carries pieces; it takes no paint.
-    if (!plan.painted.has(h)) { pieces(null); continue; }
-    const id = tag + 'in' + h;
-    const clip = add('clipPath', { id }, defs);
-    add('path', { d: path.getAttribute('d') }, clip);
-    const inside = add('g', { 'clip-path': `url(#${id})`, class: 'bridge-dress', 'data-role': String(g) });
-    paper.insertBefore(inside, path.nextSibling);
-    image(inside, art, m, part.inside, 'r' + h);
-    // Her own line goes back over the paint.
-    const line = path.cloneNode();
-    line.setAttribute('fill', 'none'); line.removeAttribute('style');
-    line.setAttribute('class', 'bridge-child-line');
-    paper.insertBefore(line, inside.nextSibling);
-    pieces(line);
-  }
-  if (overs.length) {
-    const top = add('g', { class: 'bridge-dress-over' });
-    for (const { art, m, over, name, after } of overs) {
-      let holder = top;
-      if (after) { holder = add('g', { class: 'bridge-dress-over' }); paper.insertBefore(holder, after.nextSibling); }
-      image(holder, art, m, over, name);
       for (const [u, v] of regionPoints(over)) {
         const x = m.a * u + m.e, y = m.d * v + m.f;
         ext.loX = Math.min(ext.loX, x); ext.hiX = Math.max(ext.hiX, x);
         ext.loY = Math.min(ext.loY, y); ext.hiY = Math.max(ext.hiY, y);
       }
+      // `under` keeps a piece just above this shape's line, below the strokes
+      // she drew after it (a reindeer's ears stay behind her antlers); `behind`
+      // lays it just under her own line (the painted ribbon under hers).
+      if (!over.under && !over.behind) { tops.push(piece); continue; }
+      const holder = add('g', { class: 'bridge-dress-over' });
+      image(holder, piece.art, m, over, piece.name);
+      const at = layers[h].indexOf(mine);
+      layers[h].splice(over.behind ? at : layers[h].length, 0, holder);
     }
+  }
+  stackStrokes(paper, layers, sits);
+  if (tops.length) {
+    const top = add('g', { class: 'bridge-dress-over' });
+    for (const { art, m, over, name } of tops) image(top, art, m, over, name);
   }
   return ext;
 }

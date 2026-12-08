@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "3010c7aff4c3";
+const CACHE_VERSION = "6bcbde0e04da";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -1384,6 +1384,7 @@ const PRECACHE = [
   "./js/data/dressed/rainshade.js",
   "./js/data/dressed/reindeer.js",
   "./js/data/dressed/rocketship.js",
+  "./js/data/dressed/sizes.js",
   "./js/data/dressed/skeleton.js",
   "./js/data/dressed/snowman.js",
   "./js/data/dressed/spider.js",
@@ -3513,8 +3514,8 @@ const PRECACHE_REVISIONS = {
   "./css/valley.css": "652c7dd8e787",
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/word-alive.css": "7c6ac0e33d04",
-  "./demo.html": "335c2731c336",
-  "./index.html": "63326af6c2df",
+  "./demo.html": "f565d9ccc743",
+  "./index.html": "afa7084fdbaf",
   "./js/app.js": "b9eeed5f9527",
   "./js/audio/music.js": "1cf866c053b9",
   "./js/audio/recorder.js": "772f7771a61d",
@@ -3537,7 +3538,7 @@ const PRECACHE_REVISIONS = {
   "./js/data/dressed/bearfriend.js": "442846fde510",
   "./js/data/dressed/bell.js": "7097251e12c8",
   "./js/data/dressed/butterfly.js": "5972b71e9527",
-  "./js/data/dressed/candycane.js": "343c23b9324a",
+  "./js/data/dressed/candycane.js": "17e677437faf",
   "./js/data/dressed/cat.js": "28b86795d95a",
   "./js/data/dressed/caterpillar.js": "78e6c50f4d34",
   "./js/data/dressed/chellarfriend.js": "8f455a9d2632",
@@ -3555,19 +3556,20 @@ const PRECACHE_REVISIONS = {
   "./js/data/dressed/paperboat.js": "ae665f8cf642",
   "./js/data/dressed/papercraftkite.js": "c9634e056ad1",
   "./js/data/dressed/partycake.js": "82eda877a7cd",
-  "./js/data/dressed/present.js": "644667fcee96",
+  "./js/data/dressed/present.js": "09471c3cc66c",
   "./js/data/dressed/pumpkin.js": "cd38be62ea34",
   "./js/data/dressed/rainboots.js": "b796b17bc0b2",
   "./js/data/dressed/rainbow.js": "dacbeb95beee",
   "./js/data/dressed/rainshade.js": "7c507b6125d9",
   "./js/data/dressed/reindeer.js": "b8cae0124fd8",
   "./js/data/dressed/rocketship.js": "142abe37c63b",
+  "./js/data/dressed/sizes.js": "eed612896fd4",
   "./js/data/dressed/skeleton.js": "8965de7a2732",
   "./js/data/dressed/snowman.js": "21f0789cb836",
   "./js/data/dressed/spider.js": "d60146da184a",
-  "./js/data/dressed/star.js": "af9bbd36da1f",
+  "./js/data/dressed/star.js": "ced6245c5f37",
   "./js/data/dressed/stocking.js": "a9c723c8cb68",
-  "./js/data/dressed/sun.js": "b366c7d34dc7",
+  "./js/data/dressed/sun.js": "31ff61fc9ec1",
   "./js/data/dressed/tree.js": "35075843ed1d",
   "./js/data/dressed/unicorn.js": "fa7209a149a8",
   "./js/data/dressed/veer.js": "c1f09c5797fb",
@@ -3684,8 +3686,8 @@ const PRECACHE_REVISIONS = {
   "./js/world/creation-frame.js": "d220fd36dff6",
   "./js/world/discovery-quantity-scene.js": "5e968b7e3698",
   "./js/world/discovery-size-scene.js": "21d84b981a1b",
-  "./js/world/drawing-alive.js": "de2b8a28ed4d",
-  "./js/world/drawing-dress.js": "25d2da0beff9",
+  "./js/world/drawing-alive.js": "e51674859079",
+  "./js/world/drawing-dress.js": "da8d763fb079",
   "./js/world/drawing-pictures.js": "74806cb9048d",
   "./js/world/family-christmas.js": "f306d2602383",
   "./js/world/family-mural.js": "354d41dac727",

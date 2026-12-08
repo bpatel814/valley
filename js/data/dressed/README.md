@@ -23,13 +23,17 @@ export default {
       from: [x0, y0, x1, y1],        // this box of the painting lands on her shape's box
                                      //   (x0 > x1 lays it mirrored: rainboots.js)
       grow: 1.08,                    // her box grown first, so the painted outline falls outside her line
-      keep: 1.5,                     // optional: most the painting may be stretched one way (default 1.5)
+      keep: 1.5,                     // optional: most the painting may be stretched one way, in its own pixels (default 1.5)
       fill: '#f8f6f3',               // flat colour under the painting (shows in gaps; the "before" of the transition)
       inside: { fade: [.625, .69] }, // optional: only part of the painting inside her shape
                                      //   { rect: [x0,y0,x1,y1] } | { poly: [[x,y],...] } | { fade: [hiddenAbove, wholeBelow] }
       over: [                        // optional: painted pieces drawn above her line, unclipped
         { poly: [[x,y], ...] },      //   placed by this part's mapping
         { poly: [...], unless: [2] },//   left out once she has drawn guide stroke 2 herself
+        { poly: [...], unless: ['marks'] }, // left out once she has drawn marks of her own on this shape (a face on the sun)
+        { poly: [...], clip: true }, //   kept inside her line like the paint (sun.js: the face that steps aside)
+        { poly: [...], clip: true, shift: [dx, dy] }, // filled from the painting that far away (present.js:
+                                     //   the box's own red over its painted ribbon)
         { poly: [...], under: true },//   kept just above this shape's line, below strokes she drew after it
       ],
       art: 'other/key',              // optional: a different painting for this part
@@ -37,13 +41,21 @@ export default {
     2: { ink: '#7a4f33' },           // an open stroke (arm, stem, ribbon): colour of her line
     3: { close: true, from: [...] }, // an open stroke that is really a shape (a roof, a hat, a sail):
                                      //   the line between her two ends closes it, then it takes paint
-    4: { from: [...], over: [...] }, // an open stroke without `close` (a rainbow arch) carries pieces only
+    4: { from: [...], over: [...] }, // an open stroke without `close` (a rainbow arch) carries pieces only;
+                                     //   a line far out of proportion lays its piece evenly, sized by
+                                     //   the line's length (present.js: the ribbon on her ribbon line)
+    5: { from: [...], over: [{ poly: [...], behind: true }] }, // `behind`: just under her own line
   },
 };
 ```
 
 A subject whose guide has no closed shape at all (the rainbow) is matched as a
 whole drawing. `house.js` and `rainbow.js` show both open-stroke forms.
+
+Every painting an entry names needs its pixel size in `sizes.js` (the test
+prints the exact line). Her strokes stack in the order she drew them, except
+that a stroke sitting on one of her shapes (eyes on a head, a ribbon on a box)
+always goes above that shape, so drawing the eyes first never loses them.
 
 ## Workflow (about 5 to 10 minutes a subject)
 
