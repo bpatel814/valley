@@ -72,12 +72,14 @@ function fitPairs(pairs) {
  * the guide after one stretch and shift (so a snowman drawn tiny in a corner,
  * out of order, or beside a scribble still finds his head). Open strokes then
  * take the nearest open guide stroke at its predicted place.
+ * A guide with no closed shape at all (a rainbow) is matched as a whole.
  * Returns Map(guideIndex -> herIndex), or null when nothing closed fits. */
 export function matchStrokes(guide, hers) {
   const G = guide.map((g, i) => ({ ...g, i })).filter(g => g.closed);
   const H = hers.map((h, i) => ({ ...h, i })).filter(h => h.loose)
     .sort((a, b) => b.w * b.h - a.w * a.h).slice(0, 6);
-  if (!G.length || !H.length) return null;
+  if (!G.length) return matchOpen(guide, hers, null);
+  if (!H.length) return null;
   let best = null;
   const used = new Set(), pick = [];
   const score = () => {
@@ -103,7 +105,22 @@ export function matchStrokes(guide, hers) {
     }
   };
   walk(0);
-  if (!best) return null;
+  return best ? matchOpen(guide, hers, best) : null;
+}
+
+const union = shapes => {
+  let loX = Infinity, loY = Infinity, hiX = -Infinity, hiY = -Infinity;
+  for (const s of shapes) { loX = Math.min(loX, s.loX); loY = Math.min(loY, s.loY); hiX = Math.max(hiX, s.hiX); hiY = Math.max(hiY, s.hiY); }
+  return { loX, loY, hiX, hiY, w: hiX - loX, h: hiY - loY };
+};
+
+// Open strokes take the nearest open guide stroke at its predicted place.
+function matchOpen(guide, hers, best) {
+  if (!best) {
+    const g = union(guide), h = union(hers.filter(s => Number.isFinite(s.loX)));
+    if (!(h.w + h.h > 4) || !(g.w > 1 && g.h > 1)) return null;
+    best = { pairs: [], frame: Math.max(8, h.w, h.h), fit: fitPairs([[g, h]]) };
+  }
   const roles = new Map(best.pairs);
   const taken = new Set(roles.values());
   const { x, y } = best.fit;
@@ -122,21 +139,29 @@ export function matchStrokes(guide, hers) {
     if (roles.has(o.i) || taken.has(o.j)) continue;
     roles.set(o.i, o.j); taken.add(o.j);
   }
-  return roles;
+  return roles.size ? roles : null;
 }
 
 /** Everything needed to dress one drawing, or null to keep the plain fill. */
 export function planDressing(item, marks) {
   const entry = dressingFor(item?.id);
   if (!entry || !item.glyph?.strokes?.length || !marks?.length) return null;
+  const parts = entry.parts || {};
+  // `close: true` makes an open guide stroke (a roof, a hat, a sail) a shape:
+  // the straight line between her two ends closes it.
+  const closing = Object.keys(parts).filter(g => parts[g].close).map(Number);
   const guide = item.glyph.strokes.map(guideShape);
+  for (const g of closing) if (guide[g]) guide[g] = { ...guide[g], closed: true };
   const hers = marks.map(describe);
+  if (closing.length) for (const h of hers) if (!h.loose && Math.max(h.w, h.h) > 4 && h.length > 4) h.loose = h.closable = true;
   const roles = matchStrokes(guide, hers);
   if (!roles) return null;
   const roleOf = new Map([...roles].map(([g, h]) => [h, g]));
-  const painted = [...roles].some(([g]) => entry.parts?.[g]?.from && guide[g].closed);
-  if (!painted) return null;
-  return { entry, guide, hers, roles, roleOf };
+  // Her strokes that take paint; a matched open stroke can still carry pieces.
+  const painted = new Set([...roles].filter(([g, h]) => parts[g]?.from && guide[g].closed && hers[h].loose
+    && (!hers[h].closable || parts[g].close)).map(([, h]) => h));
+  if (![...roles].some(([g]) => parts[g]?.from)) return null;
+  return { entry, guide, hers, roles, roleOf, painted };
 }
 
 // Her shape's box, grown about its centre so the painting's own outline falls
@@ -200,9 +225,17 @@ export function renderDressing({ plan, svg, paper, add, strokePaths }) {
   };
   for (const [g, h] of roles) {
     const part = entry.parts?.[g], path = strokePaths[h], shape = hers[h];
-    if (!part?.from || !path || !shape.loose) continue;
+    if (!part?.from || !path) continue;
     const art = part.art || entry.art;
     const m = placement(part, targetBox(shape, part));
+    const pieces = () => {
+      for (const [k, over] of (part.over || []).entries()) {
+        if ((over.unless || []).some(other => roles.has(other))) continue;
+        overs.push({ art: over.art || art, m, over, name: `o${h}-${k}` });
+      }
+    };
+    // An open stroke (a rainbow arc) only carries pieces; it takes no paint.
+    if (!plan.painted.has(h)) { pieces(); continue; }
     const id = tag + 'in' + h;
     const clip = add('clipPath', { id }, defs);
     add('path', { d: path.getAttribute('d') }, clip);
@@ -214,10 +247,7 @@ export function renderDressing({ plan, svg, paper, add, strokePaths }) {
     line.setAttribute('fill', 'none'); line.removeAttribute('style');
     line.setAttribute('class', 'bridge-child-line');
     paper.insertBefore(line, inside.nextSibling);
-    for (const [k, over] of (part.over || []).entries()) {
-      if ((over.unless || []).some(other => roles.has(other))) continue;
-      overs.push({ art: over.art || art, m, over, name: `o${h}-${k}` });
-    }
+    pieces();
   }
   if (overs.length) {
     const top = add('g', { class: 'bridge-dress-over' });

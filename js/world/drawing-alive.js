@@ -102,7 +102,7 @@ export function showLivingDrawing(button,item,strokes,onPlay,{still=false,plain=
     const a=stroke[0], b=stroke.at(-1);
     const role=plan?.roleOf.get(i), part=role===undefined ? null : plan.entry.parts?.[role];
     const closed=(stroke.length>4 && Math.min(hiX-loX,hiY-loY)>5 && Math.hypot(a.x-b.x,a.y-b.y)<Math.max(5,Math.hypot(hiX-loX,hiY-loY)*.20))
-      || !!(part?.from && plan.hers[i].loose);
+      || !!plan?.painted.has(i);
     const bodyColor=item.id==='snowman' || item.id==='gingerbread';
     const color=part?.fill || ((i===0 || (bodyColor && i===1)) && item.color ? item.color : familyInk[item.id]?.[i-1] || palette[i%palette.length]);
     const coords=stroke.map((p,j)=>(j?'L':'M')+p.x.toFixed(2)+' '+p.y.toFixed(2)).join(' ');
@@ -122,7 +122,8 @@ export function showLivingDrawing(button,item,strokes,onPlay,{still=false,plain=
     // Painted pieces that stick out (a hat, a cap) widen the frame.
     const reach=renderDressing({plan,svg,paper,add,strokePaths});
     minX=Math.min(minX,reach.loX); minY=Math.min(minY,reach.loY); maxX=Math.max(maxX,reach.hiX); maxY=Math.max(maxY,reach.hiY);
-  } else if (shape) {
+  }
+  if (!plan && shape) {
     const {loX:x,loY:y,w,h}=shape, mid=x+w/2;
     if(marks.length===1 && Object.hasOwn(familyInk,item.id)) {
       maxY+=h*decorateFirstOutline(item.id,shape,add,svg,paper);
@@ -176,7 +177,7 @@ export function showLivingDrawing(button,item,strokes,onPlay,{still=false,plain=
         paper.appendChild(other); maxX=Math.max(maxX,mid*2-shapes[1].loX);
       }
     }
-  } else if(item.id==='rainbow' && marks.length===1) {
+  } else if(!shape && item.id==='rainbow' && marks.length===1) {
     for (const [dy,color] of [[3.4,'#e9bf61'],[6.8,'#78b7b0']]) {
       add('path',{d:shapes[0].path.getAttribute('d'),transform:`translate(0 ${dy})`,fill:'none',stroke:color,'stroke-width':3.4,'stroke-linecap':'round'});
     }

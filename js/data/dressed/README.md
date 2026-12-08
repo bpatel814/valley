@@ -33,15 +33,23 @@ export default {
       art: 'other/key',              // optional: a different painting for this part
     },
     2: { ink: '#7a4f33' },           // an open stroke (arm, stem, ribbon): colour of her line
+    3: { close: true, from: [...] }, // an open stroke that is really a shape (a roof, a hat, a sail):
+                                     //   the line between her two ends closes it, then it takes paint
+    4: { from: [...], over: [...] }, // an open stroke without `close` (a rainbow arch) carries pieces only
   },
 };
 ```
+
+A subject whose guide has no closed shape at all (the rainbow) is matched as a
+whole drawing. `house.js` and `rainbow.js` show both open-stroke forms.
 
 ## Workflow (about 5 to 10 minutes a subject)
 
 1. Measure the painting: draw a 2.5% grid over it (any image tool) and read off
    the box of the part that matches her shape and polygons for pieces that
-   stick out. Sample its colours for `fill`.
+   stick out. Sample its colours for `fill`. For a roundish piece (a cloud, a
+   bow, a hat) `python tools/dress_region.py <image> <x> <y> --show out.png`
+   traces the polygon from one point inside it.
 2. Write the entry. Serve the repo root with any static server and open
    `/tools/dress-lab.html?ids=<id>&v=clean,first,corner,messy,open&size=260&png=1`.
    It shows today's plain fill beside the dressed drawing from a clean trace and
