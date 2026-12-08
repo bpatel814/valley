@@ -65,21 +65,31 @@ const isDotMark = (ink, target) => target.length > 0 && ink.length > 0 &&
   pathLen(target) <= 8 && pathLen(ink) <= 8 &&
   pointToPolylineDistance(target[Math.floor(target.length / 2)], ink) <= 6;
 
-/** Actual drawn parts in glyph space. No order, direction or pen-lift requirement. */
-export function traceParts(strokes, glyph, { freshStart = false, copyModel = false } = {}) {
+/** Actual drawn parts in glyph space. No order, direction or pen-lift requirement.
+ * `guided`: the guide is on her paper, so it already says which letter is wanted.
+ * There, lines that run on past the ends, a leaning stem, retracing and a second
+ * try over the first are all that letter; only ink that is mostly elsewhere is not.
+ * On empty copy paper (not guided) a whole extra bar still makes another letter. */
+export function traceParts(strokes, glyph, { freshStart = false, copyModel = false, guided = false } = {}) {
   const clean = toGlyphSpace(strokes, { x: 0, y: 0, w: 100, h: 100 });
+  const letter = letterGlyphs.has(glyph);
+  const inkFits = (placement, form) => !letter || (guided ? mostlyLetterInk(placement, form) : hasOnlyLetterInk(placement, form));
   let best = tracePlacement(clean, glyph);
-  if (best.count === glyph?.strokes?.length && (!letterGlyphs.has(glyph) || hasOnlyLetterInk(clean, glyph))) return best;
+  if (best.count === glyph?.strokes?.length && inkFits(clean, glyph)) return best;
   if (best.count === glyph?.strokes?.length) best = { matched: new Set(), count: 0, next: 0 };
   for (const form of recognitionGlyphs(glyph)) {
-    for (const placement of recognitionPlacements(clean, form, copyModel)) {
+    const placements = recognitionPlacements(clean, form, copyModel);
+    // A preschool stem leans and her whole letter can sit a little off the road.
+    // Read one gently straightened copy too; every part is still checked in it.
+    if (letter) for (const base of [...placements]) placements.push(...leanPlacements(base, form));
+    for (const placement of placements) {
       if (form === glyph && placement === clean) continue;
       const result = tracePlacement(placement, form);
       // Whole-shape fitting has no authority to move an unfinished part cue.
       // Otherwise a missing outer feature could stretch its neighbor into that
       // feature while losing a different part. All parts must pass together.
       if (result.count !== form.strokes.length) continue;
-      if (letterGlyphs.has(glyph) && !hasOnlyLetterInk(placement, form)) continue;
+      if (!inkFits(placement, form)) continue;
       const mapped = form === glyph ? result.matched : new Set([...result.matched].flatMap(index => form.parts?.[index] || []));
       if (mapped.size > best.count) {
         const next = glyph.strokes.findIndex((_path, index) => !mapped.has(index));
@@ -92,13 +102,102 @@ export function traceParts(strokes, glyph, { freshStart = false, copyModel = fal
   // on its own. Never subtract an extra bar from the end of a different letter.
   if (freshStart && best.count < glyph.strokes.length && clean.length > 1) {
     let first = clean.length;
-    while (first > 0 && hasOnlyLetterInk([clean[first - 1]], glyph)) first--;
+    while (first > 0 && inkFits([clean[first - 1]], glyph)) first--;
     if (first > 0 && first < clean.length) {
-      const fresh = tracePlacement(clean.slice(first), glyph);
+      const fresh = traceParts(clean.slice(first), glyph, { copyModel, guided });
       if (fresh.count === glyph.strokes.length) return { ...fresh, recognizedFrom: first };
     }
   }
   return best;
+}
+
+/** Guided paper: most of her ink lies on the letter's road and most of it runs
+ * along the letter rather than across it. Run-on ends, a lean, retraced lines and
+ * a second attempt all keep to the letter; back-and-forth or round-and-round
+ * scribbling either spreads off the road or crosses the letter's lines. */
+export function guidedInk(strokes, glyph) {
+  const targets = targetStrokes(glyph);
+  let all = 0, near = 0, along = 0;
+  for (const path of strokes) {
+    const samples = path.length > 1 ? resample(path, THRESHOLDS.sampleStep) : path;
+    for (let at = 0; at < samples.length; at++) {
+      const point = samples[at];
+      all++;
+      let distance = Infinity, part = null;
+      for (const target of targets) {
+        const d = pointToPolylineDistance(point, target);
+        if (d < distance) { distance = d; part = target; }
+      }
+      if (distance <= GUIDED_NEAR) near++;
+      if (distance > THRESHOLDS.tolerance || samples.length < 3) continue;
+      const before = samples[Math.max(0, at - 3)], after = samples[Math.min(samples.length - 1, at + 3)];
+      if (runsAlong(point, before, after, part)) along++;
+    }
+  }
+  return { near: all ? near / all : 0, along: all ? along / all : 0 };
+}
+function runsAlong(point, before, after, part) {
+  let nearest = 0, best = Infinity;
+  for (let i = 0; i < part.length; i++) {
+    const d = Math.hypot(part[i].x - point.x, part[i].y - point.y);
+    if (d < best) { best = d; nearest = i; }
+  }
+  const a = part[Math.max(0, nearest - 3)], b = part[Math.min(part.length - 1, nearest + 3)];
+  const ux = after.x - before.x, uy = after.y - before.y, vx = b.x - a.x, vy = b.y - a.y;
+  const size = Math.hypot(ux, uy) * Math.hypot(vx, vy);
+  return size > 0 && Math.abs(ux * vx + uy * vy) / size >= GUIDED_ALONG_COS;
+}
+function mostlyLetterInk(strokes, glyph) {
+  const { near, along } = guidedInk(strokes, glyph);
+  return near >= GUIDED_NEAR_SHARE && along >= GUIDED_ALONG_SHARE;
+}
+const GUIDED_NEAR = 7, GUIDED_NEAR_SHARE = 0.62, GUIDED_ALONG_COS = 0.85, GUIDED_ALONG_SHARE = 0.55;
+
+// Distance from every second unit of the paper (with a 20-unit margin) to the letter,
+// so many small lean and shift candidates can be compared without re-measuring paths.
+const FIELD_MIN = -20, FIELD_STEP = 2, FIELD_SIZE = 71;
+const fieldCache = new WeakMap();
+function guideField(glyph) {
+  let field = fieldCache.get(glyph);
+  if (field) return field;
+  const targets = targetStrokes(glyph);
+  field = new Float32Array(FIELD_SIZE * FIELD_SIZE);
+  for (let gy = 0; gy < FIELD_SIZE; gy++) for (let gx = 0; gx < FIELD_SIZE; gx++) {
+    field[gy * FIELD_SIZE + gx] = nearestPath({ x: gx * FIELD_STEP + FIELD_MIN, y: gy * FIELD_STEP + FIELD_MIN }, targets);
+  }
+  fieldCache.set(glyph, field);
+  return field;
+}
+const fieldAt = (field, x, y) => {
+  const gx = Math.round((x - FIELD_MIN) / FIELD_STEP), gy = Math.round((y - FIELD_MIN) / FIELD_STEP);
+  return gx < 0 || gy < 0 || gx >= FIELD_SIZE || gy >= FIELD_SIZE ? Infinity : field[gy * FIELD_SIZE + gx];
+};
+const LEAN_MAX = 0.24, LEAN_STEP = 0.03, SHIFT_X = 8, SHIFT_Y = 6;
+
+/** The best gently straightened and shifted copy of her ink (lean up to about 13
+ * degrees, shift up to 8 units), or nothing when the ink already sits best as drawn.
+ * The top of the letter stays put, because that is where the start dot is. */
+export function leanPlacements(strokes, glyph) {
+  const field = guideField(glyph);
+  const samples = strokes.flatMap(path => path.length > 1 ? resample(path, 3) : path);
+  if (samples.length < 4) return [];
+  const score = (k, dx, dy) => {
+    let total = 0;
+    for (const p of samples) {
+      const d = fieldAt(field, p.x - k * (p.y - 12) + dx, p.y + dy);
+      if (d < 7) total += 1 - d / 7;
+    }
+    return total;
+  };
+  let best = { total: score(0, 0, 0), k: 0, dx: 0, dy: 0 };
+  for (let k = -LEAN_MAX; k <= LEAN_MAX + 1e-9; k += LEAN_STEP) {
+    for (let dx = -SHIFT_X; dx <= SHIFT_X; dx += 2) for (let dy = -SHIFT_Y; dy <= SHIFT_Y; dy += 3) {
+      const total = score(k, dx, dy);
+      if (total > best.total + 1e-9) best = { total, k, dx, dy };
+    }
+  }
+  if (!best.k && !best.dx && !best.dy) return [];
+  return [strokes.map(path => path.map(point => ({ ...point, x: point.x - best.k * (point.y - 12) + best.dx, y: point.y + best.dy })))];
 }
 
 function hasOnlyLetterInk(strokes, glyph) {
@@ -488,6 +587,7 @@ export class Tracer {
     const refused = this.detectScribble && scoreTrace(marks, this.glyph).scribble;
     const progress = refused ? { matched: new Set(), next: 0, count: 0 } : traceParts(marks, this.glyph, {
       freshStart: this.wordPaper && this.level < 3, copyModel: this.wordPaper && this.level === 3,
+      guided: this.level < 3,
     });
     this._recognizedFrom = progress.recognizedFrom || 0;
     this._matchedStrokes = progress.matched;
