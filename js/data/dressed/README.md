@@ -21,6 +21,7 @@ export default {
   parts: {
     1: {                             // guide stroke 1 (must be a closed guide shape)
       from: [x0, y0, x1, y1],        // this box of the painting lands on her shape's box
+                                     //   (x0 > x1 lays it mirrored: rainboots.js)
       grow: 1.08,                    // her box grown first, so the painted outline falls outside her line
       keep: 1.5,                     // optional: most the painting may be stretched one way (default 1.5)
       fill: '#f8f6f3',               // flat colour under the painting (shows in gaps; the "before" of the transition)

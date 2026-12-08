@@ -165,14 +165,16 @@ export function planDressing(item, marks) {
 }
 
 // Her shape's box, grown about its centre so the painting's own outline falls
-// just outside her line, then held to a sane stretch.
+// just outside her line, then held to a sane stretch. A `from` whose x runs
+// right to left (x0 > x1) lays the painting mirrored (a boot whose toe points
+// the other way).
 function targetBox(shape, part) {
   const grow = part.grow ?? 1.06, keep = part.keep ?? 1.5;
-  const [u0, v0, u1, v1] = part.from;
+  const [u0, v0, u1, v1] = part.from, du = Math.abs(u1 - u0);
   let w = Math.max(shape.w, 2) * grow, h = Math.max(shape.h, 2) * grow;
-  const sx = w / (u1 - u0), sy = h / (v1 - v0);
-  if (sx / sy > keep) w = h / (v1 - v0) * (u1 - u0) * keep;
-  else if (sy / sx > keep) h = w / (u1 - u0) * (v1 - v0) * keep;
+  const sx = w / du, sy = h / (v1 - v0);
+  if (sx / sy > keep) w = h / (v1 - v0) * du * keep;
+  else if (sy / sx > keep) h = w / du * (v1 - v0) * keep;
   return { x: shape.cx - w / 2, y: shape.cy - h / 2, w, h };
 }
 

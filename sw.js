@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "863f9a83630d";
+const CACHE_VERSION = "23d01ad753ee";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -3487,8 +3487,8 @@ const PRECACHE_REVISIONS = {
   "./css/valley.css": "652c7dd8e787",
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/word-alive.css": "7c6ac0e33d04",
-  "./demo.html": "2f44f87fb427",
-  "./index.html": "8359a154bbe4",
+  "./demo.html": "d886ac587c3a",
+  "./index.html": "2474ce53382a",
   "./js/app.js": "b9eeed5f9527",
   "./js/audio/music.js": "1cf866c053b9",
   "./js/audio/recorder.js": "772f7771a61d",
@@ -3526,16 +3526,16 @@ const PRECACHE_REVISIONS = {
   "./js/data/dressed/index.js": "bf81193a2336",
   "./js/data/dressed/mamaportrait.js": "1983f6cc8de4",
   "./js/data/dressed/ornament.js": "5d75f7cce669",
-  "./js/data/dressed/paperboat.js": "1983f6cc8de4",
-  "./js/data/dressed/papercraftkite.js": "1983f6cc8de4",
-  "./js/data/dressed/partycake.js": "1983f6cc8de4",
+  "./js/data/dressed/paperboat.js": "ae665f8cf642",
+  "./js/data/dressed/papercraftkite.js": "c9634e056ad1",
+  "./js/data/dressed/partycake.js": "82eda877a7cd",
   "./js/data/dressed/present.js": "644667fcee96",
   "./js/data/dressed/pumpkin.js": "1983f6cc8de4",
-  "./js/data/dressed/rainboots.js": "1983f6cc8de4",
+  "./js/data/dressed/rainboots.js": "b796b17bc0b2",
   "./js/data/dressed/rainbow.js": "dacbeb95beee",
-  "./js/data/dressed/rainshade.js": "1983f6cc8de4",
+  "./js/data/dressed/rainshade.js": "7c507b6125d9",
   "./js/data/dressed/reindeer.js": "1983f6cc8de4",
-  "./js/data/dressed/rocketship.js": "1983f6cc8de4",
+  "./js/data/dressed/rocketship.js": "142abe37c63b",
   "./js/data/dressed/skeleton.js": "1983f6cc8de4",
   "./js/data/dressed/snowman.js": "21f0789cb836",
   "./js/data/dressed/spider.js": "1983f6cc8de4",
@@ -3659,7 +3659,7 @@ const PRECACHE_REVISIONS = {
   "./js/world/discovery-quantity-scene.js": "5e968b7e3698",
   "./js/world/discovery-size-scene.js": "21d84b981a1b",
   "./js/world/drawing-alive.js": "8d9bbfd5d68c",
-  "./js/world/drawing-dress.js": "463a9500f64f",
+  "./js/world/drawing-dress.js": "996f9732f5ba",
   "./js/world/drawing-pictures.js": "74806cb9048d",
   "./js/world/family-christmas.js": "f306d2602383",
   "./js/world/family-mural.js": "354d41dac727",
