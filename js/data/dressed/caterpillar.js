@@ -1,2 +1,21 @@
-// Not dressed yet: her drawing keeps its plain fill. See README.md here.
-export default null;
+// Caterpillar card picture: stickers/draw_caterpillar (480x480). Numbers are fractions of it.
+// Guide strokes: 0 body, 1 head, 2 and 3 antennae.
+export default {
+  art: 'stickers/draw_caterpillar',
+  parts: {
+    // The painted head sits over the body's top; only the body below it shows.
+    0: { from: [.19, .62, .75, .92], fill: '#badfa1', grow: 1.06, inside: { fade: [.665, .695] } },
+    1: {
+      from: [.30, .235, .80, .665], fill: '#fbcbbe', grow: 1.06,
+      // Painted antennae until she draws her own.
+      over: [
+        { unless: [2], poly: [[.422,.18],[.418,.203],[.406,.224],[.388,.239],[.366,.247],[.342,.247],[.32,.239],[.302,.224],[.29,.203],[.286,.18],[.29,.157],[.302,.136],[.32,.121],[.342,.113],[.366,.113],[.388,.121],[.406,.136],[.418,.157]] },
+        { unless: [2], poly: [[.398,.195],[.439,.214],[.458,.227],[.473,.252],[.479,.268],[.511,.256],[.503,.236],[.484,.205],[.455,.184],[.412,.165]] },
+        { unless: [3], poly: [[.77,.132],[.766,.155],[.754,.176],[.736,.191],[.714,.199],[.69,.199],[.668,.191],[.65,.176],[.638,.155],[.634,.132],[.638,.109],[.65,.088],[.668,.073],[.69,.065],[.714,.065],[.736,.073],[.754,.088],[.766,.109]] },
+        { unless: [3], poly: [[.642,.144],[.612,.179],[.597,.206],[.587,.233],[.584,.26],[.618,.264],[.621,.241],[.627,.22],[.64,.199],[.668,.166]] },
+      ],
+    },
+    2: { ink: '#5a3d30' },
+    3: { ink: '#5a3d30' },
+  },
+};
