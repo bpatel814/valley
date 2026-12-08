@@ -175,6 +175,8 @@ const ICONS = {
   heart: '<path d="M32 53 10 32C-1 15 20 3 32 19 44 3 65 15 54 32Z" fill="currentColor"/>',
   book: '<path d="M32 15C22 8 10 9 6 11v41c9-3 18-2 26 3 8-5 17-6 26-3V11c-8-2-18-3-26 4Zm0 0v40"/>',
   replay: '<path d="M14 19a23 23 0 1 1-5 26M14 6v17H2"/>',
+  fullscreen: '<path d="M10 24V10h14M40 10h14v14M54 40v14H40M24 54H10V40"/>',
+  windowed: '<path d="M24 10v14H10M40 10v14h14M54 40H40v14M24 54V40H10"/>',
   parent: '<circle cx="23" cy="19" r="10"/><circle cx="45" cy="32" r="8"/><path d="M6 54V42c0-15 31-15 31 0v12m0 0V45c0-11 21-11 21 0v9"/>',
 };
 export function iconSVG(name) {

@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "c80ea2bf5104";
+const CACHE_VERSION = "96f04740cb35";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -1459,6 +1459,7 @@ const PRECACHE = [
   "./js/world/drawing-pictures.js",
   "./js/world/family-christmas.js",
   "./js/world/family-mural.js",
+  "./js/world/fullscreen-control.js",
   "./js/world/fx.js",
   "./js/world/garden-bench.js",
   "./js/world/garden-cafe.js",
@@ -3410,7 +3411,7 @@ const PRECACHE_REVISIONS = {
   "./css/build-lab.css": "6450c79ca992",
   "./css/cat-toy.css": "4a4ee351f500",
   "./css/characters-art.css": "790280a93b49",
-  "./css/child-targets.css": "22976b4ee42f",
+  "./css/child-targets.css": "02780ae1dd52",
   "./css/creation-frame.css": "62fbc224412a",
   "./css/discovery.css": "c09c3eddf033",
   "./css/doctor.css": "5b6d0e9d2ba0",
@@ -3446,9 +3447,9 @@ const PRECACHE_REVISIONS = {
   "./css/valley.css": "652c7dd8e787",
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/word-alive.css": "7c6ac0e33d04",
-  "./demo.html": "7c9d67d58ca5",
-  "./index.html": "67e12ed2620c",
-  "./js/app.js": "44b759f0e53c",
+  "./demo.html": "db573a05bd21",
+  "./index.html": "269dbf0f81dc",
+  "./js/app.js": "b9eeed5f9527",
   "./js/audio/music.js": "1cf866c053b9",
   "./js/audio/recorder.js": "772f7771a61d",
   "./js/audio/sfx.js": "8c0fa30d6127",
@@ -3582,6 +3583,7 @@ const PRECACHE_REVISIONS = {
   "./js/world/drawing-pictures.js": "74806cb9048d",
   "./js/world/family-christmas.js": "f306d2602383",
   "./js/world/family-mural.js": "354d41dac727",
+  "./js/world/fullscreen-control.js": "5983fe0f2772",
   "./js/world/fx.js": "e74251884a76",
   "./js/world/garden-bench.js": "99d888340e26",
   "./js/world/garden-cafe.js": "6f8c6c1c6c8d",
@@ -3598,7 +3600,7 @@ const PRECACHE_REVISIONS = {
   "./js/world/picture-view.js": "60448bd37230",
   "./js/world/pip.js": "38e1da458490",
   "./js/world/play-invitation.js": "8c1f1bd8a634",
-  "./js/world/router.js": "0dde19110930",
+  "./js/world/router.js": "2ac7d7960e9a",
   "./js/world/scene.js": "e860c40c49b7",
   "./js/world/scrapbook.js": "163ec81bac10",
   "./js/world/screens/animal-friends.js": "1f0186caeb03",
