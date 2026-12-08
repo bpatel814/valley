@@ -11,7 +11,7 @@ const lines = {
   topping: 'Pick a topping.',
   mama: 'Mmm, says Mama!',
   daddy: 'Daddy winks!',
-  dada: 'Brrr, says Dada!',
+  dada: 'Yum, says Dada!',
   hiralba: 'Hiral Ba giggles!',
   ba: 'Ba smiles.',
   ishan: 'On his nose!',

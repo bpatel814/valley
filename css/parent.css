@@ -508,3 +508,7 @@
 .rv-shop-mark.is-peeked { border-color: var(--sky-deep); background: linear-gradient(90deg, var(--sky-deep) 50%, transparent 50%); }
 .rv-shop-mark.is-surprise { border-color: var(--lilac-deep); background: transparent; }
 .rv-shop-recent[hidden] { display: none; }
+.rv-shop-trace { margin-top: 8px; font-size: 15px; }
+.rv-shop-trace summary { cursor: pointer; min-height: 32px; }
+.rv-shop-orders { margin: 6px 0 0; padding-left: 22px; }
+.rv-shop-orders li { margin: 3px 0; }

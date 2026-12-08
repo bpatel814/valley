@@ -27,7 +27,10 @@ export const FLAVORS = ['vanilla', 'strawberry', 'chocolate', 'mint', 'blueberry
 export const TOPPINGS = ['cherry', 'star', 'sprinkles', 'fish'];
 export const guestName = (id) => names[id] || 'Santa';
 export const shopArt = (id) => (id === 'cocoa' ? christmasArt('shop-cocoa') : ROOT + id + '.webp');
+// Dada's own tasting picture is a brain freeze, which reads as not liking it.
+const HAPPY_TASTING = { dada: 'laughing' };
 export function guestArt(id, pose) {
+  if (pose === 'tasting' && HAPPY_TASTING[id]) pose = HAPPY_TASTING[id];
   if (family.has(id)) return personPose(id, pose);
   if (id === 'santa') return christmasArt('shop-santa-' + pose);
   return shopArt(id + '-' + pose);
@@ -201,6 +204,14 @@ function cleanCurrent(raw) {
   const peeks = Number.isSafeInteger(raw.peeks) ? Math.max(0, Math.min(2, raw.peeks)) : 0;
   return { served: raw.served, order, peeks, paused: raw.paused === true, returned: raw.returned === true };
 }
+const dishOf = (d) => ({ base: d.base, scoops: [...d.scoops], topping: d.topping });
+function cleanLog(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((row) => row && typeof row === 'object' && known(row.guest) && Number.isFinite(row.at))
+    .map((row) => ({ guest: row.guest, asked: cleanDish(row.asked, true), made: cleanDish(row.made, true), matched: row.matched === true, at: row.at }))
+    .slice(-5);
+}
 /** Types only. A record the grown-up switch wrote before any order has no level yet. */
 export function cleanMemory(raw) {
   const r = raw && typeof raw === 'object' ? raw : {};
@@ -213,6 +224,7 @@ export function cleanMemory(raw) {
     results: Array.isArray(r.results) ? r.results.filter((mark) => MARKS.includes(mark)).slice(-5) : [],
     easy: DAY.test(r.easy) ? r.easy : '',
     current: cleanCurrent(r.current),
+    log: cleanLog(r.log),
   };
 }
 /** Every save from before this key starts at 2 (1 for a beginner) with no new-day drop today. */
@@ -257,10 +269,13 @@ export function planOrder(memory, served, winter, day, at, dish) {
  * (level 0) or an Easy tonight order leaves the level where it is.
  */
 export function judgeOrder(memory, dish, day, at) {
-  const m = { ...memory, results: [...memory.results], current: null, day, at };
+  const m = { ...memory, results: [...memory.results], log: [...(memory.log || [])], current: null, day, at };
   const c = memory.current;
-  if (!c || !c.order.memory || c.order.easy || easyTonight(memory, day)) return m;
+  if (!c) return m;
   const matched = exactDish(dish, c.order);
+  // What was asked and what was made, for a grown-up to read back (every order).
+  m.log = [...m.log, { guest: c.order.guest, asked: dishOf(c.order), made: dishOf(dish), matched, at }].slice(-5);
+  if (!c.order.memory || c.order.easy || easyTonight(memory, day)) return m;
   // A look is a peek, a pause hint or coming back mid-order. One holds; two is a struggle.
   // (`paused` is only on orders pinned by the first release, where it meant one hint.)
   const looks = c.peeks + (c.returned ? 1 : 0) + (c.paused ? 1 : 0);

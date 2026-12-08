@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "fc996d195ee4";
+const CACHE_VERSION = "2db106a3ff51";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -2497,7 +2497,7 @@ const PRECACHE_REVISIONS = {
   "./assets/icons/icon-192.png": "6a0a5942f409",
   "./assets/icons/icon-512.png": "a396ecaccbd3",
   "./assets/icons/icon-maskable-512.png": "223684b4d051",
-  "./assets/voices/neural/manifest.json": "ff8bbaddea5e",
+  "./assets/voices/neural/manifest.json": "3ea447d0e760",
   "./assets/voices/neural/pack/art_lift_to_continue.mp3": "b08fe43794d8",
   "./assets/voices/neural/pack/beach_picnic_choose.mp3": "01498feef1f3",
   "./assets/voices/neural/pack/beach_picnic_shell.mp3": "ffdb733b7ef6",
@@ -3004,7 +3004,7 @@ const PRECACHE_REVISIONS = {
   "./assets/voices/neural/pack/shop_blueberry.mp3": "7a7354143d98",
   "./assets/voices/neural/pack/shop_chellar.mp3": "a31d1e6f6f97",
   "./assets/voices/neural/pack/shop_cocoa.mp3": "165d8e08fe78",
-  "./assets/voices/neural/pack/shop_dada.mp3": "98eac527e0d1",
+  "./assets/voices/neural/pack/shop_dada.mp3": "b6352f70f0b8",
   "./assets/voices/neural/pack/shop_daddy.mp3": "d2d4b43fe6e6",
   "./assets/voices/neural/pack/shop_fish.mp3": "44f9478a5461",
   "./assets/voices/neural/pack/shop_hiralba.mp3": "6506a282ea89",
@@ -3469,7 +3469,7 @@ const PRECACHE_REVISIONS = {
   "./css/map.css": "e21bfd0b5fc9",
   "./css/mark-magic.css": "5b458669d032",
   "./css/music-band.css": "403e79e386f1",
-  "./css/parent.css": "cdf82de26298",
+  "./css/parent.css": "bae9698ad22e",
   "./css/picnic.css": "5a5f6dd9f06d",
   "./css/picture-post.css": "f6c30cb69577",
   "./css/play-stage.css": "4c87b9591165",
@@ -3489,8 +3489,8 @@ const PRECACHE_REVISIONS = {
   "./css/valley.css": "652c7dd8e787",
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/word-alive.css": "7c6ac0e33d04",
-  "./demo.html": "a9cae161537d",
-  "./index.html": "350040d1731b",
+  "./demo.html": "e587cd412717",
+  "./index.html": "d1dd50c80405",
   "./js/app.js": "b9eeed5f9527",
   "./js/audio/music.js": "1cf866c053b9",
   "./js/audio/recorder.js": "772f7771a61d",
@@ -3557,7 +3557,7 @@ const PRECACHE_REVISIONS = {
   "./js/data/halloween-phrases.js": "a90e641b2327",
   "./js/data/hide-phrases.js": "38917c73cff4",
   "./js/data/hide-rooms.js": "ccc2299aba12",
-  "./js/data/ice-cream-shop.js": "f5fb45ae0120",
+  "./js/data/ice-cream-shop.js": "b07bcbc8788f",
   "./js/data/letters.js": "3468d49e7108",
   "./js/data/living-play-phrases.js": "d52ef6fc1aa8",
   "./js/data/mandir-phrases.js": "59f2e536c99e",
@@ -3582,7 +3582,7 @@ const PRECACHE_REVISIONS = {
   "./js/data/rolling-day.js": "cae10a82dd09",
   "./js/data/rolling-run.js": "10599d37c564",
   "./js/data/season.js": "492c3b46d02e",
-  "./js/data/shop-phrases.js": "2013d00215fc",
+  "./js/data/shop-phrases.js": "7927624c04ea",
   "./js/data/show-and-tell-phrases.js": "ed90fb7dea15",
   "./js/data/show-and-tell.js": "1cab1ac26822",
   "./js/data/stage-story-day.js": "c7fdc169cfdd",
@@ -3609,7 +3609,7 @@ const PRECACHE_REVISIONS = {
   "./js/engine/scorer.js": "fe161f35af41",
   "./js/engine/tracer.js": "0217f69b95c5",
   "./js/engine/viewport.js": "4b130b3aff52",
-  "./js/parent/corner.js": "17005501d636",
+  "./js/parent/corner.js": "94e4bf41d29f",
   "./js/parent/gallery.js": "1955737d133b",
   "./js/parent/gate.js": "37472fc5669b",
   "./js/parent/listening-catalog.js": "635f591c7108",

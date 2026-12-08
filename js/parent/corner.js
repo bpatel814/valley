@@ -30,7 +30,7 @@ import {
 } from "../state/meadow-labels.js";
 import { normalizeDiscoveryState, flushDiscoveryWrites, load as loadDiscovery } from "../state/discovery.js";
 import { enterFullscreen, exitFullscreen, fullscreenElement, isStandalone } from "../engine/immersive.js";
-import { SHOP_KEY, MEMORY_KEY as SHOP_MEMORY_KEY, restoredShop, cleanMemory, easyTonight, memoryWords } from "../data/ice-cream-shop.js";
+import { SHOP_KEY, MEMORY_KEY as SHOP_MEMORY_KEY, restoredShop, cleanMemory, easyTonight, memoryWords, LABELS as SHOP_LABELS, guestName as shopGuestName } from "../data/ice-cream-shop.js";
 import picnicState, { PICNIC_KEY, normalizePicnicStore } from "../state/picnic.js";
 import buildLabState, { BUILD_LAB_KEY, normalizeBuildLabState, buildLabGalleryKey, buildLabGalleryRow } from "../state/build-lab.js";
 import { WATER_GARDEN_KEY, normalizeWaterGardenStore, flushWaterGarden } from "../state/water-garden.js";
@@ -626,6 +626,11 @@ function shopMemoryLine(refreshers) {
   const marks = h("span", { class: "rv-shop-marks", attrs: { role: "img" } });
   const legend = h("span", { class: "rv-shop-legend" }, Object.keys(SHOP_MARKS).flatMap((mark) => [shopMark(mark), document.createTextNode(SHOP_MARKS[mark])]));
   const recent = h("p", { class: "rv-note rv-shop-recent" }, [document.createTextNode("Last orders "), marks, legend]);
+  // What each of the last five customers asked for and what she made, newest first.
+  const orders = h("ol", { class: "rv-shop-orders" });
+  const trace = h("details", { class: "rv-shop-trace" }, [h("summary", { text: "What they asked for and what she made" }), orders]);
+  const dishWords = (d) => [d.base === "cone" ? "cone" : d.base, ...d.scoops, d.topping]
+    .filter(Boolean).map((id) => id === "cone" ? "cone" : String(SHOP_LABELS[id] || id).toLowerCase()).join(", ") || "nothing";
   let read = 0;
   const paint = async () => {
     const ticket = ++read;
@@ -642,10 +647,16 @@ function shopMemoryLine(refreshers) {
     recent.hidden = !m.results.length;
     marks.setAttribute("aria-label", m.results.map((mark) => SHOP_MARKS[mark]).join(", ") + ", newest last");
     for (const mark of m.results) marks.append(shopMark(mark));
+    orders.textContent = "";
+    trace.hidden = !m.log.length;
+    for (const row of [...m.log].reverse()) {
+      orders.append(h("li", { text: shopGuestName(row.guest) + " asked for " + dishWords(row.asked) + ". She made " +
+        dishWords(row.made) + (row.matched ? ". Right." : ". A surprise.") }));
+    }
   };
   refreshers.push(() => { void paint(); });
   void paint();
-  return h("div", { class: "rv-shop-memory" }, [words, recent]);
+  return h("div", { class: "rv-shop-memory" }, [words, recent, trace]);
 }
 
 /** Ice cream orders stay small and on screen for tonight only. */

@@ -16358,19 +16358,19 @@
     },
     "shop_dada": {
       "file": "pack/shop_dada.mp3",
-      "text": "Brrr, says Dada!",
-      "textHash": "f1361fc7ce86ddf32d66ff67f262340e6fdd681d48315720ffc3e425a6d521d0",
-      "synthesisText": "Brrr, says Dada!",
-      "synthesisTextHash": "f1361fc7ce86ddf32d66ff67f262340e6fdd681d48315720ffc3e425a6d521d0",
+      "text": "Yum, says Dada!",
+      "textHash": "5f1c9e04a0a7a9e3aeb2b58e0f2212832dc6da686322b1aac950b4832106ff93",
+      "synthesisText": "Yum, says Dada!",
+      "synthesisTextHash": "5f1c9e04a0a7a9e3aeb2b58e0f2212832dc6da686322b1aac950b4832106ff93",
       "pronunciationOverride": null,
       "phonemeOverride": null,
-      "audioHash": "98eac527e0d143cb7b6d53e8dcb4e9089219c2f8f707424c668ad02e807d34c7",
-      "masterWavHash": "aa8d886e0021a74c68b480969e07dc7aef7ab7aa394e7d7eeb1cbef7dc78dbe7",
-      "durationMs": 1951,
+      "audioHash": "b6352f70f0b872ea6c207a7602219483f2b82aeaef00e7a38bd7da918f94c824",
+      "masterWavHash": "5289a571376591c698dc421289e2524930535da6466d207e2bbcedc9a59e2614",
+      "durationMs": 1598,
       "sampleRate": 24000,
       "channels": 1,
-      "peakDbfs": -10.47,
-      "rmsDbfs": -24.87,
+      "peakDbfs": -8.52,
+      "rmsDbfs": -24.54,
       "tailSilenceMs": 80,
       "masterCache": "generated"
     },
@@ -18420,6 +18420,13 @@
       "at": "2026-10-26T05:56:55.499635+00:00",
       "reason": "Additive Halloween first-slice exact-text Heart cues; 705 earlier entries and clips preserved.",
       "candidateManifestHash": "412ac3193162c78636e7482616dd89c546fb099d420a9063fac9a9fc4e08d195"
+    },
+    {
+      "keys": [
+        "shop_dada"
+      ],
+      "at": "2026-12-08T23:13:43.002465+00:00",
+      "reason": "Dada's ice cream reaction sounded like a complaint (Brrr); exact-text Heart clip for a clearly happy line; all other clips preserved."
     }
   ]
 }
