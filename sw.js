@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "54e8e1f8f774";
+const CACHE_VERSION = "cb9ae100717e";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -3489,8 +3489,8 @@ const PRECACHE_REVISIONS = {
   "./css/valley.css": "652c7dd8e787",
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/word-alive.css": "7c6ac0e33d04",
-  "./demo.html": "370f86e177fa",
-  "./index.html": "03411baa525f",
+  "./demo.html": "c669d74d2755",
+  "./index.html": "7066136a7fcb",
   "./js/app.js": "b9eeed5f9527",
   "./js/audio/music.js": "1cf866c053b9",
   "./js/audio/recorder.js": "772f7771a61d",
@@ -3510,13 +3510,13 @@ const PRECACHE_REVISIONS = {
   "./js/data/doctor.js": "e13cc87083e5",
   "./js/data/drawings.js": "dc3d101da986",
   "./js/data/dressed/balloon.js": "e63e93804362",
-  "./js/data/dressed/bearfriend.js": "1983f6cc8de4",
+  "./js/data/dressed/bearfriend.js": "442846fde510",
   "./js/data/dressed/bell.js": "7097251e12c8",
   "./js/data/dressed/butterfly.js": "5972b71e9527",
   "./js/data/dressed/candycane.js": "343c23b9324a",
   "./js/data/dressed/cat.js": "28b86795d95a",
   "./js/data/dressed/caterpillar.js": "78e6c50f4d34",
-  "./js/data/dressed/chellarfriend.js": "1983f6cc8de4",
+  "./js/data/dressed/chellarfriend.js": "8f455a9d2632",
   "./js/data/dressed/evergreen.js": "1c93240eb4b2",
   "./js/data/dressed/fish.js": "2ec5461df583",
   "./js/data/dressed/flower.js": "e7254141c7a4",
