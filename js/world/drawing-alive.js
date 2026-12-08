@@ -172,16 +172,21 @@ export function showLivingDrawing(button,item,strokes,onPlay,{still=false,plain=
       const nose=shapes.length>=6 && shapes.at(-1).closed ? shapes.at(-1) : null;
       add('ellipse',{cx:nose ? nose.loX+nose.w/2 : mid,cy:nose ? nose.loY+nose.h/2 : y+h*.74,
         rx:w*.112,ry:h*.102,fill:'#e75742',class:'bridge-reindeer-nose'});
-      if(shapes.length===2 && !shapes[1].closed) {
-        const other=shapes[1].path.cloneNode(); other.setAttribute('transform',`translate(${mid*2} 0) scale(-1 1)`);
-        paper.appendChild(other); maxX=Math.max(maxX,mid*2-shapes[1].loX);
-      }
     }
   } else if(!shape && item.id==='rainbow' && marks.length===1) {
     for (const [dy,color] of [[3.4,'#e9bf61'],[6.8,'#78b7b0']]) {
       add('path',{d:shapes[0].path.getAttribute('d'),transform:`translate(0 ${dy})`,fill:'none',stroke:color,'stroke-width':3.4,'stroke-linecap':'round'});
     }
     maxY+=7;
+  }
+  if(item.id==='reindeer' && shape) {
+    // Her one antler (the first step) gets its twin, plain or dressed, and
+    // her own nose glows when the painted face has no code-drawn one.
+    if(shapes.length===2 && !shapes[1].closed) {
+      const mid=shape.loX+shape.w/2, other=shapes[1].path.cloneNode(); other.setAttribute('transform',`translate(${mid*2} 0) scale(-1 1)`);
+      paper.appendChild(other); maxX=Math.max(maxX,mid*2-shapes[1].loX);
+    }
+    if(plan) strokePaths[plan.roles.get(5)]?.classList.add('bridge-reindeer-nose');
   }
   if (motion==='lights' && marks[0].length>8) {
     const edge=marks[0];

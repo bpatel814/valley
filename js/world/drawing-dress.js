@@ -230,14 +230,16 @@ export function renderDressing({ plan, svg, paper, add, strokePaths }) {
     if (!part?.from || !path) continue;
     const art = part.art || entry.art;
     const m = placement(part, targetBox(shape, part));
-    const pieces = () => {
+    // `under` keeps a piece just above this shape's line, below the strokes
+    // she drew after it (a reindeer's ears stay behind her antlers).
+    const pieces = after => {
       for (const [k, over] of (part.over || []).entries()) {
         if ((over.unless || []).some(other => roles.has(other))) continue;
-        overs.push({ art: over.art || art, m, over, name: `o${h}-${k}` });
+        overs.push({ art: over.art || art, m, over, name: `o${h}-${k}`, after: over.under ? after : null });
       }
     };
     // An open stroke (a rainbow arc) only carries pieces; it takes no paint.
-    if (!plan.painted.has(h)) { pieces(); continue; }
+    if (!plan.painted.has(h)) { pieces(null); continue; }
     const id = tag + 'in' + h;
     const clip = add('clipPath', { id }, defs);
     add('path', { d: path.getAttribute('d') }, clip);
@@ -249,12 +251,14 @@ export function renderDressing({ plan, svg, paper, add, strokePaths }) {
     line.setAttribute('fill', 'none'); line.removeAttribute('style');
     line.setAttribute('class', 'bridge-child-line');
     paper.insertBefore(line, inside.nextSibling);
-    pieces();
+    pieces(line);
   }
   if (overs.length) {
     const top = add('g', { class: 'bridge-dress-over' });
-    for (const { art, m, over, name } of overs) {
-      image(top, art, m, over, name);
+    for (const { art, m, over, name, after } of overs) {
+      let holder = top;
+      if (after) { holder = add('g', { class: 'bridge-dress-over' }); paper.insertBefore(holder, after.nextSibling); }
+      image(holder, art, m, over, name);
       for (const [u, v] of regionPoints(over)) {
         const x = m.a * u + m.e, y = m.d * v + m.f;
         ext.loX = Math.min(ext.loX, x); ext.hiX = Math.max(ext.hiX, x);

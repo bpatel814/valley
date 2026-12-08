@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "23d01ad753ee";
+const CACHE_VERSION = "54e8e1f8f774";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -1624,6 +1624,7 @@ const CHRISTMAS_PRECACHE = [
   "./assets/art/final/christmas/ornament-gold.webp",
   "./assets/art/final/christmas/ornament-heart.webp",
   "./assets/art/final/christmas/ornament-red.webp",
+  "./assets/art/final/christmas/reindeer-face.webp",
   "./assets/art/final/christmas/reindeer.webp",
   "./assets/art/final/christmas/santa-chimney.webp",
   "./assets/art/final/christmas/santa-laugh.webp",
@@ -1960,6 +1961,7 @@ const PRECACHE_REVISIONS = {
   "./assets/art/final/christmas/ornament-gold.webp": "be25d3223318",
   "./assets/art/final/christmas/ornament-heart.webp": "6553bfbbcfea",
   "./assets/art/final/christmas/ornament-red.webp": "0fcaa6807c1e",
+  "./assets/art/final/christmas/reindeer-face.webp": "c57ecf4e1282",
   "./assets/art/final/christmas/reindeer.webp": "9e0fa70650da",
   "./assets/art/final/christmas/santa-chimney.webp": "3a5799780a53",
   "./assets/art/final/christmas/santa-laugh.webp": "574afe16110a",
@@ -3487,8 +3489,8 @@ const PRECACHE_REVISIONS = {
   "./css/valley.css": "652c7dd8e787",
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/word-alive.css": "7c6ac0e33d04",
-  "./demo.html": "d886ac587c3a",
-  "./index.html": "2474ce53382a",
+  "./demo.html": "370f86e177fa",
+  "./index.html": "03411baa525f",
   "./js/app.js": "b9eeed5f9527",
   "./js/audio/music.js": "1cf866c053b9",
   "./js/audio/recorder.js": "772f7771a61d",
@@ -3534,7 +3536,7 @@ const PRECACHE_REVISIONS = {
   "./js/data/dressed/rainboots.js": "b796b17bc0b2",
   "./js/data/dressed/rainbow.js": "dacbeb95beee",
   "./js/data/dressed/rainshade.js": "7c507b6125d9",
-  "./js/data/dressed/reindeer.js": "1983f6cc8de4",
+  "./js/data/dressed/reindeer.js": "b8cae0124fd8",
   "./js/data/dressed/rocketship.js": "142abe37c63b",
   "./js/data/dressed/skeleton.js": "1983f6cc8de4",
   "./js/data/dressed/snowman.js": "21f0789cb836",
@@ -3658,8 +3660,8 @@ const PRECACHE_REVISIONS = {
   "./js/world/creation-frame.js": "d220fd36dff6",
   "./js/world/discovery-quantity-scene.js": "5e968b7e3698",
   "./js/world/discovery-size-scene.js": "21d84b981a1b",
-  "./js/world/drawing-alive.js": "8d9bbfd5d68c",
-  "./js/world/drawing-dress.js": "996f9732f5ba",
+  "./js/world/drawing-alive.js": "de2b8a28ed4d",
+  "./js/world/drawing-dress.js": "25d2da0beff9",
   "./js/world/drawing-pictures.js": "74806cb9048d",
   "./js/world/family-christmas.js": "f306d2602383",
   "./js/world/family-mural.js": "354d41dac727",

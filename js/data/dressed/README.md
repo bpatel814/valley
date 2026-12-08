@@ -30,6 +30,7 @@ export default {
       over: [                        // optional: painted pieces drawn above her line, unclipped
         { poly: [[x,y], ...] },      //   placed by this part's mapping
         { poly: [...], unless: [2] },//   left out once she has drawn guide stroke 2 herself
+        { poly: [...], under: true },//   kept just above this shape's line, below strokes she drew after it
       ],
       art: 'other/key',              // optional: a different painting for this part
     },
