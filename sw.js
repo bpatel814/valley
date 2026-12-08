@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "cb9ae100717e";
+const CACHE_VERSION = "69d466d18c97";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -3489,8 +3489,8 @@ const PRECACHE_REVISIONS = {
   "./css/valley.css": "652c7dd8e787",
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/word-alive.css": "7c6ac0e33d04",
-  "./demo.html": "c669d74d2755",
-  "./index.html": "7066136a7fcb",
+  "./demo.html": "d90da077f6f8",
+  "./index.html": "7ce16babcb0b",
   "./js/app.js": "b9eeed5f9527",
   "./js/audio/music.js": "1cf866c053b9",
   "./js/audio/recorder.js": "772f7771a61d",
@@ -3520,7 +3520,7 @@ const PRECACHE_REVISIONS = {
   "./js/data/dressed/evergreen.js": "1c93240eb4b2",
   "./js/data/dressed/fish.js": "2ec5461df583",
   "./js/data/dressed/flower.js": "e7254141c7a4",
-  "./js/data/dressed/friendlyghost.js": "1983f6cc8de4",
+  "./js/data/dressed/friendlyghost.js": "d35124c48db3",
   "./js/data/dressed/gingerbread.js": "f5a62652ca98",
   "./js/data/dressed/heart.js": "a5331b4f7ec9",
   "./js/data/dressed/house.js": "0594e21be283",
@@ -3532,22 +3532,22 @@ const PRECACHE_REVISIONS = {
   "./js/data/dressed/papercraftkite.js": "c9634e056ad1",
   "./js/data/dressed/partycake.js": "82eda877a7cd",
   "./js/data/dressed/present.js": "644667fcee96",
-  "./js/data/dressed/pumpkin.js": "1983f6cc8de4",
+  "./js/data/dressed/pumpkin.js": "cd38be62ea34",
   "./js/data/dressed/rainboots.js": "b796b17bc0b2",
   "./js/data/dressed/rainbow.js": "dacbeb95beee",
   "./js/data/dressed/rainshade.js": "7c507b6125d9",
   "./js/data/dressed/reindeer.js": "b8cae0124fd8",
   "./js/data/dressed/rocketship.js": "142abe37c63b",
-  "./js/data/dressed/skeleton.js": "1983f6cc8de4",
+  "./js/data/dressed/skeleton.js": "8965de7a2732",
   "./js/data/dressed/snowman.js": "21f0789cb836",
-  "./js/data/dressed/spider.js": "1983f6cc8de4",
+  "./js/data/dressed/spider.js": "d60146da184a",
   "./js/data/dressed/star.js": "af9bbd36da1f",
   "./js/data/dressed/stocking.js": "a9c723c8cb68",
   "./js/data/dressed/sun.js": "b366c7d34dc7",
   "./js/data/dressed/tree.js": "35075843ed1d",
   "./js/data/dressed/unicorn.js": "fa7209a149a8",
   "./js/data/dressed/veer.js": "c1f09c5797fb",
-  "./js/data/dressed/witchhat.js": "1983f6cc8de4",
+  "./js/data/dressed/witchhat.js": "521d24f7610d",
   "./js/data/everyday-tales.js": "f6c84f2d60d1",
   "./js/data/family-drawings.js": "9e8b9890fcc9",
   "./js/data/garden-cafe-phrases.js": "e4b5ab0aa6ea",
