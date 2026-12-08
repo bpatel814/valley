@@ -713,3 +713,11 @@ html.reduced-motion .bridge-preview.is-playing * { animation:none!important; }
   .bridge-picker:has(.bridge-picture-line) .bridge-subjects { margin-top:0; }
   .bridge-picker .bridge-picture-line { top:-4vh; height:6vh; }
 }
+/* Her lines, dressed: the painting arrives inside her own shapes, then the
+   pieces that stick out (a hat, a cap) settle on. One fade, one small drop. */
+.bridge-preview .bridge-dress { animation:bridge-dress-in 1.1s ease-out .45s both; }
+.bridge-preview .bridge-dress-over { animation:bridge-dress-settle .7s ease-out 1.05s both; }
+@keyframes bridge-dress-in { from { opacity:0; } to { opacity:1; } }
+@keyframes bridge-dress-settle { from { opacity:0; transform:translateY(-3px); } to { opacity:1; transform:none; } }
+@media (prefers-reduced-motion:reduce) { .bridge-preview :is(.bridge-dress,.bridge-dress-over) { animation:none; } }
+html.reduced-motion .bridge-preview :is(.bridge-dress,.bridge-dress-over) { animation:none; }

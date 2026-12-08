@@ -1,5 +1,6 @@
 // Geometry here comes only from the child's saved pen samples. Closed strokes
 // accept paint; open strokes retain their own outline and end positions.
+import { planDressing, renderDressing, inlineDressArt } from './drawing-dress.js';
 const palette = ['#ea9490','#90c5ab','#f2ca76','#90bddb','#bf9dd5'];
 const motions = { star:'twirl', rainbow:'swing', heart:'dance', fish:'swim', butterfly:'fly', balloon:'fly', sun:'twirl', flower:'nod', cat:'nod', icecream:'swing', tree:'lights', house:'lights', caterpillar:'hop', unicorn:'hop', pumpkin:'lights', friendlyghost:'fly', spider:'swing', skeleton:'dance', witchhat:'fly' };
 export const drawingMotion = item => item.motion || motions[item.id] || 'dance';
@@ -74,7 +75,7 @@ export function showSavedDrawing(button,item,png,onPlay) {
     bounds:{x:18,y:18,w:64,h:64},add,onPlay});
 }
 
-export function showLivingDrawing(button,item,strokes,onPlay,{still=false}={}) {
+export function showLivingDrawing(button,item,strokes,onPlay,{still=false,plain=false}={}) {
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns,'svg');
   const paper = document.createElementNS(ns,'g');
@@ -89,6 +90,8 @@ export function showLivingDrawing(button,item,strokes,onPlay,{still=false}={}) {
   };
   let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
   const motion=drawingMotion(item);
+  // A dressed subject lays its painted picture inside her own shapes.
+  const plan=plain ? null : planDressing(item,marks), strokePaths=[];
   for (const [i,stroke] of marks.entries()) {
     let loX=Infinity,loY=Infinity,hiX=-Infinity,hiY=-Infinity;
     for (const p of stroke) {
@@ -97,23 +100,29 @@ export function showLivingDrawing(button,item,strokes,onPlay,{still=false}={}) {
     minX=Math.min(minX,loX); minY=Math.min(minY,loY); maxX=Math.max(maxX,hiX); maxY=Math.max(maxY,hiY);
     const path=document.createElementNS(ns,'path');
     const a=stroke[0], b=stroke.at(-1);
-    const closed=stroke.length>4 && Math.min(hiX-loX,hiY-loY)>5 && Math.hypot(a.x-b.x,a.y-b.y)<Math.max(5,Math.hypot(hiX-loX,hiY-loY)*.20);
+    const role=plan?.roleOf.get(i), part=role===undefined ? null : plan.entry.parts?.[role];
+    const closed=(stroke.length>4 && Math.min(hiX-loX,hiY-loY)>5 && Math.hypot(a.x-b.x,a.y-b.y)<Math.max(5,Math.hypot(hiX-loX,hiY-loY)*.20))
+      || !!(part?.from && plan.hers[i].loose);
     const bodyColor=item.id==='snowman' || item.id==='gingerbread';
-    const color=(i===0 || (bodyColor && i===1)) && item.color ? item.color : familyInk[item.id]?.[i-1] || palette[i%palette.length];
+    const color=part?.fill || ((i===0 || (bodyColor && i===1)) && item.color ? item.color : familyInk[item.id]?.[i-1] || palette[i%palette.length]);
     const coords=stroke.map((p,j)=>(j?'L':'M')+p.x.toFixed(2)+' '+p.y.toFixed(2)).join(' ');
     path.setAttribute('d',coords+(stroke.length===1?' l.01 0':''));
     path.setAttribute('fill',closed?color:'none');
-    path.setAttribute('stroke',closed?'#695049':color);
+    path.setAttribute('stroke',closed?'#695049':part?.ink || color);
     path.setAttribute('stroke-width',closed?'2.1':'3.4');
     path.setAttribute('stroke-linecap','round'); path.setAttribute('stroke-linejoin','round');
     path.setAttribute('class','bridge-child-mark'); path.style.setProperty('--paint-delay',i*65+'ms');
     // A snowman's arm is the child's actual open stroke, wherever it landed.
     if (motion==='wave' && !closed && item.id!=='mamaportrait') path.classList.add('bridge-waving-mark');
-    paper.appendChild(path);
+    paper.appendChild(path); strokePaths.push(path);
     shapes.push({loX,loY,w:hiX-loX,h:hiY-loY,path,closed});
   }
   const shape=shapes.find(part=>part.closed);
-  if (shape) {
+  if (plan) {
+    // Painted pieces that stick out (a hat, a cap) widen the frame.
+    const reach=renderDressing({plan,svg,paper,add,strokePaths});
+    minX=Math.min(minX,reach.loX); minY=Math.min(minY,reach.loY); maxX=Math.max(maxX,reach.hiX); maxY=Math.max(maxY,reach.hiY);
+  } else if (shape) {
     const {loX:x,loY:y,w,h}=shape, mid=x+w/2;
     if(marks.length===1 && Object.hasOwn(familyInk,item.id)) {
       maxY+=h*decorateFirstOutline(item.id,shape,add,svg,paper);
@@ -187,8 +196,9 @@ export function showLivingDrawing(button,item,strokes,onPlay,{still=false}={}) {
   svg.appendChild(paper); button.appendChild(svg);
   button.dataset.motion=motion; button.dataset.strokes=String(marks.length);
   button.dataset.subject=item.id;
+  if (plan) button.dataset.dressed='true';
   if (still) return;
-  return animateDrawing({button,item,motion,svg,paper,shapes,bounds,add,onPlay});
+  return animateDrawing({button,item,motion,svg,paper,shapes,bounds,add,onPlay,dressed:!!plan});
 }
 
 // Keep the same painted ink for the gallery and the home ornament. The
@@ -199,6 +209,7 @@ export async function livingDrawingPng(item,strokes) {
     const holder=document.createElement('button');
     showLivingDrawing(holder,item,strokes,()=>{},{still:true});
     const svg=holder.querySelector('svg'); if (!svg) return null;
+    await inlineDressArt(svg);
     svg.setAttribute('width','512'); svg.setAttribute('height','512');
     const pic=new Image();
     const loaded=new Promise((ok,fail)=>{pic.onload=ok;pic.onerror=fail;});
@@ -211,7 +222,7 @@ export async function livingDrawingPng(item,strokes) {
   } catch { return null; }
 }
 
-function animateDrawing({button,item,motion,paper,svg,shapes,bounds,add,onPlay}) {
+function animateDrawing({button,item,motion,paper,svg,shapes,bounds,add,onPlay,dressed=false}) {
   const {x,y,w,h}=bounds, cx=x+w/2, cy=y+h/2;
   const dots=[], limbs=[...paper.querySelectorAll('.bridge-waving-mark')];
   const over=add('g',{'aria-hidden':'true'},svg);
@@ -235,13 +246,13 @@ function animateDrawing({button,item,motion,paper,svg,shapes,bounds,add,onPlay})
     add('rect',{x:-toySize/2,y:-toySize,width:toySize,height:toySize,rx:2,fill:'#68b7a8',stroke:'#705040','stroke-width':1.4},moving);
     add('path',{d:'M0 '+(-toySize)+'V0',stroke:'#f4c15f','stroke-width':toySize*.22},moving);
     svg.insertBefore(moving,paper);
-  } else if(subject==='bell') {
+  } else if(subject==='bell' && !dressed) {
     moving=add('g',{},paper);
     add('line',{x1:cx,y1:y+h*.77,x2:cx,y2:y+h*1.04,stroke:'#815e3b','stroke-width':2},moving);
     add('circle',{cx,cy:y+h*1.04,r:w*.07,fill:'#b67b36',stroke:'#654936','stroke-width':1.3},moving);
   }
-  if(subject==='ornament') anchored=add('line',{x1:cx,y1:y-h*.23,x2:cx,y2:y,stroke:'#9b6a36','stroke-width':1.5},svg);
-  if (subject==='gingerbread' && shapes[0]?.closed) {
+  if(subject==='ornament') anchored=add('line',{x1:cx,y1:y-h*.23,x2:cx,y2:y,stroke:'#9b6a36','stroke-width':1.5,...(dressed?{class:'bridge-dress-over'}:{})},svg);
+  if (subject==='gingerbread' && shapes[0]?.closed && !dressed) {
     const head=shapes[0]; for(const dx of [.33,.66]) add('circle',{cx:head.loX+head.w*dx,cy:head.loY+head.h*.42,r:head.w*.043,fill:'#5a3933'},paper);
   }
   const bulbs=[...paper.querySelectorAll('.bridge-ink-light')];
@@ -303,6 +314,9 @@ function animateDrawing({button,item,motion,paper,svg,shapes,bounds,add,onPlay})
     frame=requestAnimationFrame(tick);
   }
   const activate=()=>play(0,true);
-  button.addEventListener('click',activate); play();
+  // A dressed drawing first turns from her flat lines into the painted
+  // picture (CSS, about 1.6s); its own motion follows.
+  button.addEventListener('click',activate);
+  if(dressed) wake=setTimeout(()=>{if(button.isConnected) play();},1700); else play();
   return ()=>{cancelAnimationFrame(frame);clearTimeout(wake);button.removeEventListener('click',activate);};
 }
