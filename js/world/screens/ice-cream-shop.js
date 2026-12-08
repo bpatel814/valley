@@ -125,6 +125,16 @@ function beginOrder(game, returning = false) {
 }
 // A look is anything that brings the hidden picture back: a tap on the eye or
 // the guest, or the pause hint. Two looks in one order keep the picture up.
+/** Centre the dish in the bubble and grow a small order to fill it. */
+function fitInBubble(stack, order) {
+  const layers = order.scoops.length;
+  const first = { cup: 0.21, cocoa: 0.36 }[order.base] ?? 0.33;
+  const baseH = { cup: 0.29, cocoa: 0.44 }[order.base] ?? 0.42;
+  const fill = Math.max(baseH, layers ? first + (layers - 1) * 0.13 + 0.24 : 0, order.topping ? first + layers * 0.13 + 0.23 : 0);
+  stack.style.setProperty('--fill', fill.toFixed(3));
+  stack.style.setProperty('--zoom', Math.min(1.3, 0.84 / fill).toFixed(3));
+  return stack;
+}
 function showOrder(game, look = false, tap = look) {
   const ticket = game.scene.querySelector('.scoop-ticket');
   if (!ticket) return;
@@ -378,16 +388,11 @@ function render(game, editing = false) {
   }
   if (!last) {
     const ticket = button('scoop-ticket', 'Picture of the order', () => showOrder(game, true));
-    const peek = node('span', 'scoop-peek');
-    peek.innerHTML = '<svg aria-hidden="true" viewBox="0 0 64 44" fill="none" stroke="currentColor" stroke-width="4"><path d="M4 22Q32 -12 60 22Q32 56 4 22Z"/><circle cx="32" cy="22" r="8" fill="currentColor"/></svg>';
-    ticket.append(dishPicture(order), peek);
-    if (order.scoops.length > 1) {
-      const strip = node('span', 'scoop-recipe');
-      for (const id of [...order.scoops, order.topping].filter(Boolean)) strip.append(image(shopArt(id)));
-      ticket.append(strip);
-    }
-    // A customer waits for her to start. After a second peek the picture
-    // stays beside her for the rest of this order.
+    // The dish picture is the whole order, as large as the bubble allows.
+    ticket.append(fitInBubble(dishPicture(order), order));
+    // A customer waits for her to start. When it hides, a pale ghost of the same
+    // dish stays in the bubble; a tap brings it back. After a second look the
+    // picture stays beside her for the rest of this order.
     if (editing && order.memory && state.dish.base && game.peeks < 2) {
       ticket.classList.add('is-hidden-order');
       ticket.setAttribute('aria-label', 'See the order again');
