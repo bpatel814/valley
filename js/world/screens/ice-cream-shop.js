@@ -9,6 +9,7 @@ import { installIdleHelp } from '../idle-help.js';
 import { christmasActive, christmasArt, snowySeason } from '../../data/season.js';
 import {
   SHOP_KEY,
+  MEMORY_KEY,
   BASES,
   TOPPINGS,
   LABELS,
@@ -21,7 +22,13 @@ import {
   readyDish,
   exactDish,
   changeDish,
+  dishFits,
+  toppingsOpen,
   restoredShop,
+  restoredMemory,
+  easyTonight,
+  planOrder,
+  judgeOrder,
 } from '../../data/ice-cream-shop.js';
 
 const node = (tag, cls) => Object.assign(document.createElement(tag), { className: cls });
@@ -62,9 +69,14 @@ function dishPicture(dish) {
 }
 let current = null,
   writes = Promise.resolve();
-function persist(state) {
-  const copy = structuredClone(state);
-  writes = writes.catch(() => {}).then(() => db.put('kv', SHOP_KEY, copy));
+// The shop save keeps exactly the shape the earlier build reads; the memory
+// level lives in its own key beside it and is written second.
+function persist(game) {
+  const copy = structuredClone(game.state), memory = structuredClone(game.memory);
+  writes = writes
+    .catch(() => {})
+    .then(() => db.put('kv', SHOP_KEY, copy))
+    .then(() => db.put('kv', MEMORY_KEY, memory));
   return writes;
 }
 function loadStyles() {
@@ -84,13 +96,39 @@ function mountControls(game) {
   game.host.append(game.home, game.mute);
 }
 function orderNow(game) {
-  return orderFor(game.state.served, game.winter);
+  const { served } = game.state, memory = game.memory, pin = memory.current;
+  const easy = easyTonight(memory, session.today());
+  const order = pin?.served === served ? pin.order : orderFor(served, game.winter, memory.level, easy);
+  // Easy tonight keeps the picture up, even for an order she had already started.
+  return easy && order.memory ? { ...order, memory: false } : order;
+}
+function noteOrder(game, change) {
+  const pin = game.memory.current;
+  if (!pin || pin.served !== game.state.served) return;
+  game.memory.current = { ...pin, ...change };
+  void persist(game).catch(() => retrySave(game, () => persist(game)));
+}
+/** Pin the order for the customer at the counter (or keep the one she started). */
+function beginOrder(game, returning = false) {
+  const { served, dish } = game.state;
+  game.memory = planOrder(game.memory, served, game.winter, session.today(), Date.now(), dish);
+  const pin = game.memory.current, order = orderNow(game);
+  if (!dishFits(dish, pin.order, served, game.winter))
+    game.state.dish = [dish.base, ...dish.scoops, dish.topping].reduce(
+      (next, id) => (id ? changeDish(next, id, pin.order, served, game.winter) : next),
+      freshDish(),
+    );
+  // Coming back mid-order shows her the whole picture again, like a peek.
+  if (returning && game.state.dish.base && order.memory && pin.peeks < 2)
+    game.memory.current = { ...pin, returned: true };
+  game.peeks = game.memory.current.peeks;
 }
 function showOrder(game, requested = false) {
   const ticket = game.scene.querySelector('.scoop-ticket');
   if (!ticket) return;
   if (requested && ticket.classList.contains('is-hidden-order')) {
     game.peeks++;
+    noteOrder(game, { peeks: Math.min(2, game.peeks) });
     sfx.play('tap');
   }
   ticket.classList.remove('is-hidden-order');
@@ -109,6 +147,8 @@ function nextStep(game) {
 }
 function idleInvitation(game) {
   game.hinted = true;
+  // A long pause after the picture has gone counts as needing help.
+  if (game.state.dish.base && orderNow(game).memory) noteOrder(game, { paused: true });
   const [key, selector] = nextStep(game);
   showOrder(game);
   const target = game.scene.querySelector(selector);
@@ -124,7 +164,7 @@ function paintCabinet(game, order) {
   const bases = game.winter ? [...BASES, 'cocoa'] : BASES;
   const choices = dish.base ? (dish.base === 'cocoa' ? [] : flavorsFor(served)) : bases;
   if (dish.base && dish.base !== 'cocoa' && order.guest === 'chellar') choices.push('salmon');
-  const topChoices = dish.base && readyDish(dish) && (served >= 3 || dish.base === 'cocoa') ? TOPPINGS : [];
+  const topChoices = toppingsOpen(dish, order) ? TOPPINGS : [];
   function shelf(ids, toppings) {
     if (!ids.length) return;
     const group = node('div', toppings ? 'scoop-toppings' : 'scoop-options');
@@ -147,27 +187,49 @@ function paintCabinet(game, order) {
 function select(game, id) {
   if (current !== game || game.busy || game.state.last) return;
   const { dish, served } = game.state;
-  const next = changeDish(dish, id, served, game.winter);
+  const order = orderNow(game);
+  const next = changeDish(dish, id, order, served, game.winter);
   if (JSON.stringify(next) === JSON.stringify(dish)) return;
   game.state.dish = next;
-  void persist(game.state).catch(() => retrySave(game, () => persist(game.state)));
+  void persist(game).catch(() => retrySave(game, () => persist(game)));
   sfx.play(id === 'undo' ? 'tap' : !dish.base ? 'place' : next.scoops.length > dish.scoops.length ? 'shop_scoop' : 'crunch');
   render(game, true);
   if (id === 'undo') return;
   if (served === 0) guide(game, nextStep(game)[0]);
-  else if (!dish.base && served === 1) guide(game, 'memory');
-  else if (!dish.base && served === 2) guide(game, 'two');
-  else if (served === 3 && !next.topping && next.scoops.length === orderNow(game).limit) guide(game, 'fish');
-  else if (!dish.base && served === 5) guide(game, 'blueberry');
-  else if (!dish.base && served === 6) guide(game, 'three');
-  else if (!dish.base && served === 8) guide(game, 'honey');
+  else introduce(game, dish, next, order);
+}
+/**
+ * The lines that introduce a step are said the first time she meets that step
+ * in a visit, and at most once a visit. A smaller order says nothing new, so
+ * nothing ever announces that it got easier. New flavours keep their once-ever line.
+ */
+function introduce(game, dish, next, order) {
+  const { served } = game.state, said = game.introduced;
+  const once = (key) => {
+    if (said.has(key)) return;
+    said.add(key);
+    guide(game, key);
+  };
+  if (!dish.base) {
+    if (served === 5) return guide(game, 'blueberry');
+    if (served === 8) return guide(game, 'honey');
+    if (!order.memory) return;
+    const count = order.scoops.length, bigger = count > game.biggest;
+    game.biggest = Math.max(game.biggest, count);
+    if (!said.has('memory')) return once('memory');
+    if (bigger && count === 2) return once('two');
+    if (bigger && count === 3) return once('three');
+    return;
+  }
+  if (next.scoops.length > dish.scoops.length && next.scoops.length === order.limit && order.topping && !next.topping)
+    once(order.guest === 'chellar' ? 'fish' : 'topping');
 }
 async function credit(game) {
   const last = game.state.last;
   if (!last || last.credited) return;
   await progress.recordPlay('shop', last.guest, last.id);
   last.credited = true;
-  await persist(game.state);
+  await persist(game);
 }
 function retrySave(game, action) {
   if (current !== game) return;
@@ -195,6 +257,7 @@ async function serve(game) {
     credited: false,
     dish: structuredClone(state.dish),
   };
+  game.memory = judgeOrder(game.memory, state.dish, session.today(), Date.now());
   state.served++;
   state.recent = [...state.recent, order.guest].slice(-10);
   state.last = last;
@@ -209,7 +272,7 @@ async function finishOrder(game) {
   if (!last || game.busy || current !== game) return;
   game.busy = true;
   try {
-    await persist(state);
+    await persist(game);
     await credit(game);
     if (current !== game) return;
     render(game);
@@ -236,10 +299,10 @@ async function nextCustomer(game) {
     await credit(game);
     if (current !== game) return;
     game.state.last = null;
-    await persist(game.state);
+    beginOrder(game);
+    await persist(game);
     if (current !== game) return;
     sfx.play(sfx.familyCue(orderNow(game).guest, 'door'));
-    game.peeks = 0;
     render(game);
     guide(game, nextStep(game)[0]);
   } catch {
@@ -416,6 +479,8 @@ export async function mount(host) {
     winter: christmasActive(settings.get()),
     busy: false,
     peeks: 0,
+    introduced: new Set(),
+    biggest: 0,
   };
   current = game;
   host.classList.add('ice-cream-shop');
@@ -425,17 +490,23 @@ export async function mount(host) {
     'url("' + (game.winter ? christmasArt('shop-counter') : snowySeason() ? 'assets/art/final/winter/shop.webp' : shopArt('counter')) + '")';
   await writes.catch(() => {});
   const raw = await db.getStrict('kv', SHOP_KEY);
+  const rawMemory = await db.getStrict('kv', MEMORY_KEY);
   if (current !== game) return;
   game.state = restoredShop(raw, game.winter);
+  game.memory = restoredMemory(rawMemory, game.state.served, session.today(), Date.now());
   if (game.state.last) {
     await credit(game);
     if (current !== game) return;
     if (raw.winter !== game.winter) {
       game.state.last = null;
-      await persist(game.state);
+      await persist(game);
     }
   }
   if (current !== game) return;
+  if (!game.state.last) {
+    beginOrder(game, true);
+    void persist(game).catch(() => retrySave(game, () => persist(game)));
+  }
   if (!game.state.last) sfx.play(sfx.familyCue(orderNow(game).guest,'door'));
   dragInteractions(game);
   render(game);
@@ -463,9 +534,9 @@ async function checkpoint() {
     await writes;
   } catch {
     try {
-      await persist(game.state);
+      await persist(game);
     } catch {
-      retrySave(game, () => persist(game.state));
+      retrySave(game, () => persist(game));
       return false;
     }
   }

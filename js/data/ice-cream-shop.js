@@ -35,10 +35,53 @@ export function guestArt(id, pose) {
 export function flavorsFor(served) {
   return FLAVORS.slice(0, 3 + Number(served >= 2) + Number(served >= 5) + Number(served >= 8));
 }
-export function orderFor(served, winter) {
+export function guestFor(served, winter) {
   const visitors = [...queue];
   if (winter) visitors.splice(4, 0, 'santa');
-  const guest = visitors[served % visitors.length];
+  return visitors[served % visitors.length];
+}
+
+// How much she holds in memory. `served` still picks the customer, the unlocked
+// flavours and the receipts; the level alone picks the size of the order.
+export const LEVELS = [
+  { scoops: 1, topping: false, hides: false },
+  { scoops: 1, topping: false, hides: true },
+  { scoops: 2, topping: false, hides: true },
+  { scoops: 2, topping: true, hides: true },
+  { scoops: 3, topping: false, hides: true },
+  { scoops: 3, topping: true, hides: true },
+];
+export const TOP_LEVEL = LEVELS.length - 1;
+const FAMILIAR = FLAVORS.slice(0, 3);
+const clampLevel = (level) => Math.max(0, Math.min(TOP_LEVEL, Number.isSafeInteger(level) ? level : 1));
+
+/** An order for one customer. `easy` is the grown-up "Easy tonight" night. */
+export function orderFor(served, winter, level = 1, easy = false) {
+  const guest = guestFor(served, winter);
+  const step = clampLevel(level);
+  const shape = easy
+    ? { scoops: step >= 3 ? 2 : 1, topping: false, hides: false }
+    : LEVELS[step];
+  const flavors = easy || step <= 2 ? FAMILIAR : flavorsFor(served);
+  const limit = shape.scoops;
+  const scoops = Array.from({ length: limit }, (_, i) => flavors[(served + i * 2 + 1) % flavors.length]);
+  if (guest === 'chellar') scoops[scoops.length - 1] = 'salmon';
+  const cocoa = guest === 'santa';
+  const topping = cocoa ? 'star' : guest === 'chellar' ? 'fish' : shape.topping ? TOPPINGS[served % 3] : '';
+  return {
+    guest,
+    base: cocoa ? 'cocoa' : BASES[served % 2],
+    scoops: cocoa ? [] : scoops,
+    topping,
+    limit,
+    memory: shape.hides,
+    level: step,
+    easy: !!easy,
+  };
+}
+/** Exactly what the build before the memory level asked for (lifetime count). */
+export function legacyOrder(served, winter) {
+  const guest = guestFor(served, winter);
   const limit = served < 2 ? 1 : served < 6 ? 2 : 3;
   const flavors = flavorsFor(served);
   const scoops = Array.from({ length: limit }, (_, i) => flavors[(served + i * 2 + 1) % flavors.length]);
@@ -52,14 +95,17 @@ export function orderFor(served, winter) {
     topping,
     limit,
     memory: served > 0,
+    level: served < 1 ? 0 : served < 2 ? 1 : served < 3 ? 2 : served < 6 ? 3 : 5,
+    easy: false,
   };
 }
 export const freshDish = () => ({ base: '', scoops: [], topping: '' });
 export const readyDish = (dish) => dish.base === 'cocoa' || dish.scoops.length > 0;
 export const exactDish = (dish, order) =>
   dish.base === order.base && dish.topping === order.topping && dish.scoops.join() === order.scoops.join();
-export function changeDish(dish, id, served, winter) {
-  const order = orderFor(served, winter);
+/** The topping shelf is out only when this customer wants a topping. */
+export const toppingsOpen = (dish, order) => readyDish(dish) && (!!order.topping || dish.base === 'cocoa');
+export function changeDish(dish, id, order, served, winter) {
   if (id === 'undo') {
     if (dish.topping) return { ...dish, topping: '' };
     if (dish.scoops.length) return { ...dish, scoops: dish.scoops.slice(0, -1) };
@@ -73,18 +119,32 @@ export function changeDish(dish, id, served, winter) {
     dish.scoops.length < order.limit
   )
     return { ...dish, scoops: [...dish.scoops, id] };
-  if (TOPPINGS.includes(id) && readyDish(dish) && (served >= 3 || dish.base === 'cocoa'))
-    return { ...dish, topping: id };
+  if (TOPPINGS.includes(id) && toppingsOpen(dish, order)) return { ...dish, topping: id };
+  return dish;
+}
+/** Does this saved dish belong to this order without losing a single piece? */
+export function dishFits(dish, order, served, winter) {
+  const rebuilt = [dish.base, ...dish.scoops, dish.topping].reduce(
+    (next, id) => (id ? changeDish(next, id, order, served, winter) : next),
+    freshDish(),
+  );
+  return JSON.stringify(rebuilt) === JSON.stringify(dish);
+}
+/** Keep any dish made of real ingredients; the order it was made for checks the limits later. */
+function cleanDish(raw, winter) {
+  const dish = freshDish();
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.scoops)) return dish;
+  if (!(BASES.includes(raw.base) || (raw.base === 'cocoa' && winter))) return dish;
+  dish.base = raw.base;
+  if (raw.base !== 'cocoa')
+    dish.scoops = raw.scoops.filter((id) => FLAVORS.includes(id) || id === 'salmon').slice(0, 3);
+  if (TOPPINGS.includes(raw.topping) && readyDish(dish)) dish.topping = raw.topping;
   return dish;
 }
 export function restoredShop(raw, winter) {
   const served = Number.isSafeInteger(raw?.served) && raw.served >= 0 ? raw.served : 0;
   const known = (id) => queue.includes(id) || id === 'santa';
-  let dish = freshDish();
-  if (raw?.winter === winter && raw.dish && Array.isArray(raw.dish.scoops)) {
-    for (const id of [raw.dish.base, ...raw.dish.scoops.slice(0, 3), raw.dish.topping])
-      dish = changeDish(dish, id, served, winter);
-  }
+  const dish = raw?.winter === winter ? cleanDish(raw.dish, winter) : freshDish();
   const recent = Array.isArray(raw?.recent) ? raw.recent.filter(known).slice(-10) : [];
   let last = null;
   const previous = raw?.last;
@@ -96,11 +156,7 @@ export function restoredShop(raw, winter) {
     /^shop-[a-z0-9.-]{1,100}$/i.test(previous.id) &&
     previous.dish
   ) {
-    const originalWinter = raw.winter === true;
-    let servedDish = freshDish();
-    const layers = Array.isArray(previous.dish.scoops) ? previous.dish.scoops.slice(0, 3) : [];
-    for (const id of [previous.dish.base, ...layers, previous.dish.topping])
-      servedDish = changeDish(servedDish, id, served - 1, originalWinter);
+    const servedDish = cleanDish(previous.dish, raw.winter === true);
     if (readyDish(servedDish))
       last = {
         guest: previous.guest,
@@ -111,4 +167,120 @@ export function restoredShop(raw, winter) {
       };
   }
   return { served, winter, dish, recent, last };
+}
+
+// ---- Memory level: a key beside the shop save, so the older build keeps loading.
+export const MEMORY_KEY = 'ice-cream-shop:memory:v1';
+/** A new visit (one level gentler) is a new local day, or a long gap on the same day. */
+export const VISIT_GAP_MS = 3 * 60 * 60 * 1000;
+export const MARKS = ['remembered', 'peeked', 'surprise'];
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const known = (id) => queue.includes(id) || id === 'santa';
+function cleanOrder(raw) {
+  if (!raw || typeof raw !== 'object' || !known(raw.guest)) return null;
+  if (!(BASES.includes(raw.base) || raw.base === 'cocoa')) return null;
+  if (!Array.isArray(raw.scoops) || raw.scoops.length > 3) return null;
+  if (!raw.scoops.every((id) => FLAVORS.includes(id) || id === 'salmon')) return null;
+  if (!(raw.topping === '' || TOPPINGS.includes(raw.topping))) return null;
+  if (!Number.isSafeInteger(raw.limit) || raw.limit < 1 || raw.limit > 3 || raw.limit < raw.scoops.length) return null;
+  return {
+    guest: raw.guest,
+    base: raw.base,
+    scoops: [...raw.scoops],
+    topping: raw.topping,
+    limit: raw.limit,
+    memory: raw.memory === true,
+    level: clampLevel(raw.level),
+    easy: raw.easy === true,
+  };
+}
+function cleanCurrent(raw) {
+  if (!raw || typeof raw !== 'object' || !Number.isSafeInteger(raw.served) || raw.served < 0) return null;
+  const order = cleanOrder(raw.order);
+  if (!order) return null;
+  const peeks = Number.isSafeInteger(raw.peeks) ? Math.max(0, Math.min(2, raw.peeks)) : 0;
+  return { served: raw.served, order, peeks, paused: raw.paused === true, returned: raw.returned === true };
+}
+/** Types only. A record the grown-up switch wrote before any order has no level yet. */
+export function cleanMemory(raw) {
+  const r = raw && typeof raw === 'object' ? raw : {};
+  return {
+    v: 1,
+    level: Number.isSafeInteger(r.level) && r.level >= 1 && r.level <= TOP_LEVEL ? r.level : null,
+    run: r.run === 1 ? 1 : 0,
+    day: DAY.test(r.day) ? r.day : '',
+    at: Number.isFinite(r.at) ? r.at : 0,
+    results: Array.isArray(r.results) ? r.results.filter((mark) => MARKS.includes(mark)).slice(-5) : [],
+    easy: DAY.test(r.easy) ? r.easy : '',
+    current: cleanCurrent(r.current),
+  };
+}
+/** Every save from before this key starts at 2 (1 for a beginner) with no new-day drop today. */
+export function restoredMemory(raw, served, day, at) {
+  const memory = cleanMemory(raw);
+  if (memory.level == null) Object.assign(memory, { level: served >= 2 ? 2 : 1, run: 0, day, at });
+  return memory;
+}
+export const easyTonight = (memory, day) => memory.easy === day;
+/**
+ * The order for the customer at the counter. An order she has started never
+ * changes under her: it stays pinned, and a dish from the build before the
+ * memory level keeps the order that build showed her.
+ */
+export function planOrder(memory, served, winter, day, at, dish) {
+  const m = { ...memory, results: [...memory.results] };
+  const pinned = m.current?.served === served && m.current.order.guest === guestFor(served, winter) ? m.current : null;
+  if (dish.base) {
+    if (pinned && dishFits(dish, pinned.order, served, winter)) return m;
+    const before = legacyOrder(served, winter);
+    if (dishFits(dish, before, served, winter)) {
+      m.current = { served, order: before, peeks: 0, paused: false, returned: false };
+      return m;
+    }
+  }
+  const easy = easyTonight(m, day);
+  // Easy tonight holds the level still, so a run of easy nights never wears it down.
+  if (served > 0 && !easy && (m.day !== day || !(at - m.at < VISIT_GAP_MS))) {
+    m.level = Math.max(1, m.level - 1);
+    m.run = 0;
+  }
+  m.day = day;
+  m.at = at;
+  const order = served === 0 ? orderFor(0, winter, 0) : orderFor(served, winter, m.level, easy);
+  m.current = { served, order, peeks: 0, paused: false, returned: false };
+  return m;
+}
+/**
+ * Judged when she rings the bell. Two clean orders in a row move up one level;
+ * one struggled order moves down one at once (never below 1). A copy order
+ * (level 0) or an Easy tonight order leaves the level where it is.
+ */
+export function judgeOrder(memory, dish, day, at) {
+  const m = { ...memory, results: [...memory.results], current: null, day, at };
+  const c = memory.current;
+  if (!c || !c.order.memory || c.order.easy || easyTonight(memory, day)) return m;
+  const matched = exactDish(dish, c.order);
+  const looks = c.peeks + (c.returned ? 1 : 0);
+  const clean = matched && looks === 0 && !c.paused;
+  const struggled = !matched || looks >= 2 || c.paused;
+  m.results = [...m.results, !matched ? 'surprise' : clean ? 'remembered' : 'peeked'].slice(-5);
+  if (struggled) {
+    m.level = Math.max(1, m.level - 1);
+    m.run = 0;
+  } else if (clean && m.run + 1 >= 2) {
+    m.level = Math.min(TOP_LEVEL, m.level + 1);
+    m.run = 0;
+  } else m.run = clean ? m.run + 1 : 0;
+  return m;
+}
+/** One plain line for her dad. */
+export function memoryWords(level) {
+  return [
+    'Copies the order from the picture',
+    'Remembers 1 scoop',
+    'Remembers 2 scoops',
+    'Remembers 2 scoops and a topping',
+    'Remembers 3 scoops',
+    'Remembers 3 scoops and a topping',
+  ][clampLevel(level)];
 }

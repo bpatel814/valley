@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "96f04740cb35";
+const CACHE_VERSION = "905561c52e94";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -3427,7 +3427,7 @@ const PRECACHE_REVISIONS = {
   "./css/map.css": "e21bfd0b5fc9",
   "./css/mark-magic.css": "5b458669d032",
   "./css/music-band.css": "403e79e386f1",
-  "./css/parent.css": "a96f501a1d28",
+  "./css/parent.css": "cdf82de26298",
   "./css/picnic.css": "5a5f6dd9f06d",
   "./css/picture-post.css": "f6c30cb69577",
   "./css/play-stage.css": "4c87b9591165",
@@ -3447,8 +3447,8 @@ const PRECACHE_REVISIONS = {
   "./css/valley.css": "652c7dd8e787",
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/word-alive.css": "7c6ac0e33d04",
-  "./demo.html": "db573a05bd21",
-  "./index.html": "269dbf0f81dc",
+  "./demo.html": "be41eb272197",
+  "./index.html": "3358001035c2",
   "./js/app.js": "b9eeed5f9527",
   "./js/audio/music.js": "1cf866c053b9",
   "./js/audio/recorder.js": "772f7771a61d",
@@ -3476,7 +3476,7 @@ const PRECACHE_REVISIONS = {
   "./js/data/halloween-phrases.js": "a90e641b2327",
   "./js/data/hide-phrases.js": "38917c73cff4",
   "./js/data/hide-rooms.js": "ccc2299aba12",
-  "./js/data/ice-cream-shop.js": "7edb206c5982",
+  "./js/data/ice-cream-shop.js": "00e43b6f0a08",
   "./js/data/letters.js": "3468d49e7108",
   "./js/data/living-play-phrases.js": "d52ef6fc1aa8",
   "./js/data/mandir-phrases.js": "59f2e536c99e",
@@ -3528,7 +3528,7 @@ const PRECACHE_REVISIONS = {
   "./js/engine/scorer.js": "fe161f35af41",
   "./js/engine/tracer.js": "0217f69b95c5",
   "./js/engine/viewport.js": "4b130b3aff52",
-  "./js/parent/corner.js": "01a99cba51d8",
+  "./js/parent/corner.js": "17005501d636",
   "./js/parent/gallery.js": "1955737d133b",
   "./js/parent/gate.js": "37472fc5669b",
   "./js/parent/listening-catalog.js": "635f591c7108",
@@ -3612,7 +3612,7 @@ const PRECACHE_REVISIONS = {
   "./js/world/screens/doctor.js": "7c144745c2cc",
   "./js/world/screens/garden.js": "fde4c5088427",
   "./js/world/screens/grandma.js": "7193ae66d7c6",
-  "./js/world/screens/ice-cream-shop.js": "067fbdabd458",
+  "./js/world/screens/ice-cream-shop.js": "3def358a8e8c",
   "./js/world/screens/mama-break.js": "40effaa08f25",
   "./js/world/screens/map.js": "374a4a31a0b4",
   "./js/world/screens/meadow.js": "af030231a900",

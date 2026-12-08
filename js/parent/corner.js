@@ -30,7 +30,7 @@ import {
 } from "../state/meadow-labels.js";
 import { normalizeDiscoveryState, flushDiscoveryWrites, load as loadDiscovery } from "../state/discovery.js";
 import { enterFullscreen, exitFullscreen, fullscreenElement, isStandalone } from "../engine/immersive.js";
-import { SHOP_KEY, restoredShop } from "../data/ice-cream-shop.js";
+import { SHOP_KEY, MEMORY_KEY as SHOP_MEMORY_KEY, restoredShop, cleanMemory, easyTonight, memoryWords } from "../data/ice-cream-shop.js";
 import picnicState, { PICNIC_KEY, normalizePicnicStore } from "../state/picnic.js";
 import buildLabState, { BUILD_LAB_KEY, normalizeBuildLabState, buildLabGalleryKey, buildLabGalleryRow } from "../state/build-lab.js";
 import { WATER_GARDEN_KEY, normalizeWaterGardenStore, flushWaterGarden } from "../state/water-garden.js";
@@ -121,7 +121,7 @@ export const BACKUP_KV_KEYS = [
   MANDIR_KEY,
   "scrapbook", "family_mural_draft", "studio:draft:v1", "discovery", "stories.v1",
   "valley:display:v1", "valley-home:v1", MEADOW_LABELS_KEY, PLAY_STAGE_CURRENT_KEY,
-  SHOP_KEY, PICNIC_KEY, BUILD_LAB_KEY, WATER_GARDEN_KEY, PICTURE_POST_KEY, BRIDGE_DRAFTS_KEY, TOY_WORKSHOP_KEY, ROLLING_RUN_KEY, MUSIC_BAND_KEY, ANIMAL_FRIENDS_KEY, MEADOW_DRAFTS_KEY, RIVER_RUN_KEY, GARDEN_DRAFTS_KEY,
+  SHOP_KEY, SHOP_MEMORY_KEY, PICNIC_KEY, BUILD_LAB_KEY, WATER_GARDEN_KEY, PICTURE_POST_KEY, BRIDGE_DRAFTS_KEY, TOY_WORKSHOP_KEY, ROLLING_RUN_KEY, MUSIC_BAND_KEY, ANIMAL_FRIENDS_KEY, MEADOW_DRAFTS_KEY, RIVER_RUN_KEY, GARDEN_DRAFTS_KEY,
 ];
 
 /** Read completely before touching saved play; file access is not format validity. */
@@ -210,6 +210,7 @@ function checkedBackupEnvelope(obj) {
 
 function normaliseBackupKv(key, value) {
   if (key === SHOP_KEY) return restoredShop(value,value?.winter===true);
+  if (key === SHOP_MEMORY_KEY) return cleanMemory(value);
   if (key === MANDIR_KEY) return mandirDays(value);
   if (key === GARDEN_DRAFTS_KEY) return normaliseGardenDrafts(value);
   if (key === STORIES_KEY) return normaliseStoryState(value);
@@ -606,6 +607,7 @@ function progressSection(refreshers) {
   paint();
   return card("Progress", [
     summary,
+    shopMemoryLine(refreshers),
     namePractice,
     grid,
     note("The ring is how much help she still gets (empty ring = thick guide, full ring = from memory). The green centre is how close that caterpillar is to hatching."),
@@ -614,6 +616,56 @@ function progressSection(refreshers) {
     words,
     note("A coloured word is a unicorn stripe she has won back."),
   ]);
+}
+
+// What she holds in memory at the ice cream counter, and her last five orders.
+const SHOP_MARKS = { remembered: "remembered", peeked: "peeked", surprise: "surprise" };
+const shopMark = (mark) => h("span", { class: "rv-shop-mark is-" + mark, attrs: { "aria-hidden": "true" } });
+function shopMemoryLine(refreshers) {
+  const words = h("p", { class: "rv-note" });
+  const marks = h("span", { class: "rv-shop-marks", attrs: { role: "img" } });
+  const legend = h("span", { class: "rv-shop-legend" }, Object.keys(SHOP_MARKS).flatMap((mark) => [shopMark(mark), document.createTextNode(SHOP_MARKS[mark])]));
+  const recent = h("p", { class: "rv-note rv-shop-recent" }, [document.createTextNode("Last orders "), marks, legend]);
+  let read = 0;
+  const paint = async () => {
+    const ticket = ++read;
+    let memory = null, shop = null;
+    try {
+      [memory, shop] = await Promise.all([db.get("kv", SHOP_MEMORY_KEY), db.get("kv", SHOP_KEY)]);
+    } catch (_) {}
+    if (ticket !== read) return;
+    const m = cleanMemory(memory), served = Number(shop?.served) || 0;
+    const level = m.level ?? (served >= 2 ? 2 : served >= 1 ? 1 : 0);
+    words.textContent = "Ice cream shop: " + memoryWords(level).toLowerCase() +
+      (easyTonight(m, session.today()) ? ". Easy tonight is on." : ".");
+    marks.textContent = "";
+    recent.hidden = !m.results.length;
+    marks.setAttribute("aria-label", m.results.map((mark) => SHOP_MARKS[mark]).join(", ") + ", newest last");
+    for (const mark of m.results) marks.append(shopMark(mark));
+  };
+  refreshers.push(() => { void paint(); });
+  void paint();
+  return h("div", { class: "rv-shop-memory" }, [words, recent]);
+}
+
+/** Ice cream orders stay small and on screen for tonight only. */
+function easyTonightRow() {
+  const row = toggle("Easy tonight", false, async (on) => {
+    try {
+      const m = cleanMemory(await db.get("kv", SHOP_MEMORY_KEY));
+      m.easy = on ? session.today() : "";
+      await db.put("kv", SHOP_MEMORY_KEY, m);
+      refreshers.forEach((f) => { try { f(); } catch (_) {} });
+    } catch (_) {
+      row.paint(!on);
+      status.textContent = "Easy tonight could not be saved on this device. Try again.";
+    }
+  });
+  const status = note("Ice cream orders stay small and stay on screen. Turns itself off tomorrow.");
+  (async () => {
+    try { row.paint(easyTonight(cleanMemory(await db.get("kv", SHOP_MEMORY_KEY)), session.today())); } catch (_) {}
+  })();
+  return [row, status];
 }
 
 export function toyPhotoSection(refreshers = []) {
@@ -894,6 +946,7 @@ function playSection() {
       { value: "challenge", label: "challenge" },
     ], s.learningLevel, (v) => settings.set({ learningLevel: v })),
     note("Explore gives the most modeling. Grow fades help gradually. Challenge offers less help, while the guide still stays warm and available."),
+    ...easyTonightRow(),
     h("h3", { class: "rv-h3", text: "Places to visit" }),
   ].concat(regions).concat([
     h("h3", { class: "rv-h3", text: "Activities" }),
