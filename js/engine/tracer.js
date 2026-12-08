@@ -66,13 +66,13 @@ const isDotMark = (ink, target) => target.length > 0 && ink.length > 0 &&
   pointToPolylineDistance(target[Math.floor(target.length / 2)], ink) <= 6;
 
 /** Actual drawn parts in glyph space. No order, direction or pen-lift requirement. */
-export function traceParts(strokes, glyph) {
+export function traceParts(strokes, glyph, { freshStart = false, copyModel = false } = {}) {
   const clean = toGlyphSpace(strokes, { x: 0, y: 0, w: 100, h: 100 });
   let best = tracePlacement(clean, glyph);
   if (best.count === glyph?.strokes?.length && (!letterGlyphs.has(glyph) || hasOnlyLetterInk(clean, glyph))) return best;
   if (best.count === glyph?.strokes?.length) best = { matched: new Set(), count: 0, next: 0 };
   for (const form of recognitionGlyphs(glyph)) {
-    for (const placement of recognitionPlacements(clean, form)) {
+    for (const placement of recognitionPlacements(clean, form, copyModel)) {
       if (form === glyph && placement === clean) continue;
       const result = tracePlacement(placement, form);
       // Whole-shape fitting has no authority to move an unfinished part cue.
@@ -85,6 +85,17 @@ export function traceParts(strokes, glyph) {
         const next = glyph.strokes.findIndex((_path, index) => !mapped.has(index));
         best = { matched: mapped, count: mapped.size, next: next < 0 ? glyph.strokes.length : next };
       }
+    }
+  }
+  // On guided Meadow paper she can lift her finger and write the whole letter
+  // again after a false start. The new run must pass every original part test
+  // on its own. Never subtract an extra bar from the end of a different letter.
+  if (freshStart && best.count < glyph.strokes.length && clean.length > 1) {
+    let first = clean.length;
+    while (first > 0 && hasOnlyLetterInk([clean[first - 1]], glyph)) first--;
+    if (first > 0 && first < clean.length) {
+      const fresh = tracePlacement(clean.slice(first), glyph);
+      if (fresh.count === glyph.strokes.length) return { ...fresh, recognizedFrom: first };
     }
   }
   return best;
@@ -214,6 +225,8 @@ export class Tracer {
     this.onStrokeEnd = onStrokeEnd || (() => {});
     this.detectScribble = !!detectScribble;
     this.autoEvaluate = !!autoEvaluate;
+    this.wordPaper = !!opts.wordPaper;
+    this.onQuiet = opts.onQuiet;
 
     this.strokeIndex = 0;
     this.done = false;
@@ -452,7 +465,8 @@ export class Tracer {
     const enough = this.strokeIndex >= targets.length;
     if (!enough && !force) return;
 
-    const r = scoreTrace(toGlyphSpace(strokes, this.box), this.glyph);
+    const r = scoreTrace(toGlyphSpace(strokes.slice(this._recognizedFrom || 0), this.box), this.glyph,
+      { copyModel: this.wordPaper && this.level === 3 });
     if (force && !strokes.length) return;
     // Loading saved ink and the idle safety net use this path too. They must
     // retain the same explicit refusal as lifting the pen, without changing ink.
@@ -472,7 +486,10 @@ export class Tracer {
     // A dense refused scribble can cross every part. Saved return and Undo must
     // preserve that ink without presenting it as a green, completed letter.
     const refused = this.detectScribble && scoreTrace(marks, this.glyph).scribble;
-    const progress = refused ? { matched: new Set(), next: 0, count: 0 } : traceParts(marks, this.glyph);
+    const progress = refused ? { matched: new Set(), next: 0, count: 0 } : traceParts(marks, this.glyph, {
+      freshStart: this.wordPaper && this.level < 3, copyModel: this.wordPaper && this.level === 3,
+    });
+    this._recognizedFrom = progress.recognizedFrom || 0;
     this._matchedStrokes = progress.matched;
     this.strokeIndex = progress.next;
     this._traceRevision = (this._traceRevision || 0) + 1;
@@ -576,6 +593,7 @@ export class Tracer {
       this._idleChecked = true;
       const strokes = this.ink.strokes();
       if (strokes.length) this._maybeFinish(strokes, targetStrokes(this.glyph), true);
+      if (!this.done) this.onQuiet?.();
     }
 
     if (this._hand) return;                 // the hand animation owns the canvas while it runs

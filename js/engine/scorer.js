@@ -86,18 +86,21 @@ export function recognitionGlyphs(glyph) {
  * limited: a tiny mark, a far-away crossing or a missing half cannot become a letter.
  * Every part is subsequently checked in this SAME placement. No rotation or mirror.
  */
-export function recognitionPlacements(strokes, glyph) {
+export function recognitionPlacements(strokes, glyph, copyModel = false) {
   const placements = [strokes];
   const target = targetStrokes(glyph);
   if (!strokes.length || !target.length) return placements;
   const drawn = bounds(strokes.flat()), guide = bounds(target.flat());
   const dx = guide.x + guide.w / 2 - drawn.x - drawn.w / 2;
   const dy = guide.y + guide.h / 2 - drawn.y - drawn.h / 2;
-  if (Math.hypot(dx, dy) > 25) return placements;
+  // With no road on the paper, the child chooses the position and size.
+  // Require a visible mark and preserve the same proportions and part checks.
+  if (copyModel ? Math.max(drawn.w, drawn.h) < 10 : Math.hypot(dx, dy) > 25) return placements;
   const widthRatio = guide.w > 1 ? drawn.w / guide.w : null;
   const heightRatio = guide.h > 1 ? drawn.h / guide.h : null;
   const ratios = [widthRatio, heightRatio].filter(value => value !== null);
-  if (!ratios.length || ratios.some(value => value < .6 || value > 1.45)) return placements;
+  if (!ratios.length || ratios.some(value => value <= 0)) return placements;
+  if (!copyModel && ratios.some(value => value < .6 || value > 1.45)) return placements;
   if (widthRatio !== null && heightRatio !== null &&
       (widthRatio / heightRatio < .7 || widthRatio / heightRatio > 1.4)) return placements;
   const sx = widthRatio === null ? 1 : 1 / widthRatio;
@@ -123,7 +126,7 @@ export function scoreTrace(userStrokes, glyph, opts = {}) {
   if (original.scribble || !strokes.length) return original;
   let best = original;
   for (const form of recognitionGlyphs(glyph)) {
-    for (const placement of recognitionPlacements(strokes, form)) {
+    for (const placement of recognitionPlacements(strokes, form, opts.copyModel)) {
       if (form === glyph && placement === strokes) continue;
       const result = scoreTracePlacement(placement, form, opts);
       if (result.tier > best.tier || (result.tier === best.tier && result.score > best.score)) best = result;

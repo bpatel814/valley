@@ -514,6 +514,14 @@ export const map = {
         stripes: state.unicorn?.stripes || 0,
       });
       this._chars.push(character);
+      if (route === 'meadow') {
+        const tag = document.createElement('span');
+        tag.className = 'valley-name-tag';
+        tag.setAttribute('aria-hidden', 'true');
+        tag.textContent = settings.get().valleyProfile === 'veer' ? 'VEER' : 'RAYNA';
+        tag.insertAdjacentHTML('afterbegin', cue('brush'));
+        body.append(tag);
+      }
     } else {
       const img = document.createElement('img');
       img.src = spec.art; img.alt = ''; img.draggable = false;

@@ -138,6 +138,13 @@
   display: grid; place-items: center; padding: 12px; border-radius: 50%;
   border: 3px solid var(--ink); background: var(--paper); color: var(--ink);
 }
+.meadow-copy-model {
+  position:absolute; left:2%; top:2%; width:16%; aspect-ratio:1;
+  display:grid; place-items:center; z-index:3; pointer-events:auto; touch-action:none;
+  border:2px solid #c5a47b; border-radius:12%; background:#fff3cf;
+}
+.meadow-copy-model svg { width:94%; height:94%; }
+.meadow.learning-screen.is-word-result .meadow-storybook { left:auto; right:84px; }
 .meadow-entry-page svg { width: 100%; height: 100%; }
 @media (orientation: landscape) {
   .meadow.learning-screen {

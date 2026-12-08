@@ -571,12 +571,20 @@ function wordChip(word, st, i) {
 
 function progressSection(refreshers) {
   const grid = h("div", { class: "rv-chips" });
+  const namePractice = h("p", { class: "rv-note" });
   const words = h("div", { class: "rv-words" });
   const summary = h("p", { class: "rv-note" });
   let showAll = false;
 
   const paint = () => {
     const s = progress.get();
+    const name = settings.get().valleyProfile === 'veer' ? 'VEER' : 'RAYNA';
+    const record = s.words[name];
+    const labels = ['full line', 'thin line', 'dots', 'copied a model'];
+    namePractice.textContent = record?.lastGuides
+      ? 'Latest ' + name + ' · ' + record.lastGuides.map((level, i) => name[i] + ' (' +
+        (level === -1 ? 'shown how' : labels[level] || 'unrecorded') + ')').join(' · ')
+      : 'Finish ' + name + ' with the unicorn to see the guide used for each letter.';
     const pool = showAll ? [...UPPER, ...LOWER, ...DIGITS] : UPPER;
     grid.textContent = "";
     for (const ch of pool) grid.appendChild(letterChip(ch, s.letters[ch]));
@@ -598,6 +606,7 @@ function progressSection(refreshers) {
   paint();
   return card("Progress", [
     summary,
+    namePractice,
     grid,
     note("The ring is how much help she still gets (empty ring = thick guide, full ring = from memory). The green centre is how close that caterpillar is to hatching."),
     more,

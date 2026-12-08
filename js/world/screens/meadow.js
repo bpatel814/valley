@@ -268,6 +268,7 @@ export const meadow = {
     this._seenWords = new Set([this.word]);
     this.letters = this.word.split("");
     this.tiers = (restoredMode && validTiers(start.tiers, this.letters.length)) || Array(this.letters.length).fill(null);
+    this.guideLevels = (restoredMode && start.guideLevels?.slice()) || Array(this.letters.length).fill(null);
     this.inkSnapshots = restoredMode ? validSnapshots(start.inkSnapshots, this.letters.length) : Array(this.letters.length).fill(null);
     const firstOpen = this.tiers.findIndex((tier) => tier == null);
     const proposed = Number.isInteger(start.index) ? start.index : firstOpen;
@@ -431,6 +432,7 @@ export const meadow = {
     for (const button of tracer.tools.querySelectorAll('.rv-btn')) {
       const guard = event => {
         if (this._blocked() || this.tracer !== tracer || this.root?.classList.contains('is-word-result')) { event.preventDefault(); event.stopImmediatePropagation(); return; }
+        if (button.classList.contains('rv-btn--show')) this._giveGuide();
         if (button.classList.contains('rv-btn--undo') && !tracer.strokes().length && this._resetRecovery?.index === this.index) {
           event.preventDefault(); event.stopImmediatePropagation(); this._restoreScribble(); return;
         }
@@ -439,6 +441,15 @@ export const meadow = {
       };
       button.addEventListener('click', guard, true); this._toolGuards.push([button, guard]);
     }
+  },
+
+  _giveGuide() {
+    this._hintShown = true;
+    this.guideLevels[this.index] = -1;
+    this.tracer.setLevel(0);
+    this.tracer.el.querySelector('.meadow-copy-model')?.remove();
+    this._positionFriend();
+    this._saveResume(false);
   },
 
   _paintSaveStatus() {
@@ -457,10 +468,14 @@ export const meadow = {
   },
 
   _level(char) {
-    if (this.mode === "explore") return 0;
-    const learned = letterState(char).level || 0;
-    if (this.mode === "grow") return Math.min(1, learned);
-    return Math.max(2, Math.min(3, learned));
+    const state = letterState(char);
+    const practice = [0, 1, 2, 3].includes(state.writingLevel) ? state.writingLevel : 0;
+    if (this.mode === "challenge") return Math.max(2, practice, Math.min(3, state.level || 0));
+    if (practice < 3) return Math.max(practice, this.mode === "grow" ? Math.min(1, state.level || 0) : 0);
+    // Leave one empty paper per word. Rotate the invitation across ready letters.
+    const ready = this.letters.map((letter, i) => letterState(letter).writingLevel === 3 ? i : -1).filter(i => i >= 0);
+    const plays = progress.get()?.words?.[this.word]?.plays || 0;
+    return this.index === ready[plays % ready.length] ? 3 : 2;
   },
 
   _buildRow() {
@@ -500,7 +515,8 @@ export const meadow = {
       .sort((a, b) => b.updatedAt - a.updatedAt)
       .map((label) => label.word);
     const suggested = this._nextCandidates().map((entry) => entry.word);
-    return [...new Set([...suggested, ...(this._draftWords || []), ...saved, ...this.wordList.map(entry => entry.word)])]
+    const ownName = settings.get().valleyProfile === 'veer' ? 'VEER' : 'RAYNA';
+    return [...new Set([ownName, ...suggested, ...(this._draftWords || []), ...saved, ...this.wordList.map(entry => entry.word)])]
       .filter((word) => word !== this.word)
       .map(retainedWordInfo)
       .filter((entry) => entry?.art && (!entry.archivedOnly || this.savedLabels?.[entry.word]));
@@ -617,10 +633,21 @@ export const meadow = {
     this._layoutPaper();
     const edition = (progress.get()?.words?.[this.word]?.plays || 0) + this.word.charCodeAt(0);
     const ink = letterInk(this.word,i,progress.get()?.words?.[this.word]?.plays || 0);
+    this.guideLevels ||= Array(this.letters.length).fill(null);
+    const level = this.guideLevels[i] ?? this._level(char);
+    this.guideLevels[i] = level;
+    this._hintShown = level === -1;
     const tracer = this.tracer = new Tracer(this.box, {
       glyph,
       toolHost: this.toolHost,
-      level: this._level(char),
+      level: Math.max(0, level),
+      wordPaper: true,
+      onQuiet: () => {
+        if (this.tracer !== tracer || this._blocked() || this._turnDone || this._hintShown) return;
+        this._giveGuide();
+        if (!reduced()) tracer.showMe();
+        void speech.say('ui_start_at_the_dot');
+      },
       handedness: settings.get().handedness,
       allowFinger: !settings.get().penOnly,
       detectScribble: true,
@@ -633,6 +660,12 @@ export const meadow = {
     const guide = ['pip','chellar','unicorn-kitty','bear'][(edition + i) % 4];
     Object.assign(friend, {className: 'meadow-stroke-friend', src: TOYS.find(toy => toy.id === guide).art, alt:'', draggable:false});
     tracer.el.append(friend); this._positionFriend();
+    if (level === 3) {
+      const model = document.createElement('span');
+      model.className = 'meadow-copy-model';
+      model.innerHTML = glyphSVG(char, P.lilacDeep);
+      tracer.el.append(model);
+    }
     this._guardSceneTools();
     requestAnimationFrame(this._layout);
     if (this.host) this.host._tracer = this.tracer;
@@ -648,6 +681,7 @@ export const meadow = {
     const draft = { mode: this.mode, word: this.word, index: this.index, tiers: this.tiers.slice(),
       inkSnapshots: this.inkSnapshots.slice(), traceSnapshot: this.tracer?.snapshot?.() || null,
       attemptId: this._wordAttemptId, completed: !!completed, viewingSaved: !!this._viewingSaved };
+    if (this.guideLevels) draft.guideLevels = this.guideLevels.slice();
     if (this._resetRecovery) draft.resetRecovery = structuredClone(this._resetRecovery);
     return draft;
   },
@@ -862,7 +896,7 @@ export const meadow = {
     this._showWordResult(this.inkSnapshots, true);
     const before = (progress.get().unicorn || {}).stripes || 0;
     const modern = WORDS.some(entry => entry.word === word);
-    const recorded = modern ? await progress.recordWord(word, this.tiers.slice()) : { earned: false };
+    const recorded = modern ? await progress.recordWord(word, this.tiers.slice(), this.guideLevels) : { earned: false };
     if (!active()) return;
     if (modern && this.tiers.every(tier => tier >= 1)) await progress.recordPlay("word", word, this._wordAttemptId);
     if (!active()) return;
@@ -960,6 +994,7 @@ export const meadow = {
       this._destroyTracer();
       this.word = next; this._seenWords.add(next); this.letters = next.split('');
       this.tiers = viewing ? Array(this.letters.length).fill(1) : restoring ? draft.tiers : Array(this.letters.length).fill(null);
+      this.guideLevels = (restoring && draft.guideLevels?.slice()) || Array(this.letters.length).fill(null);
       this.inkSnapshots = viewing ? saved.snapshots : restoring ? draft.inkSnapshots : Array(this.letters.length).fill(null);
       const first = this.tiers.findIndex(tier => tier == null);
       this.index = restoring ? draft.index : 0;

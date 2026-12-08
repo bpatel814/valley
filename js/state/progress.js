@@ -146,6 +146,11 @@ function normalise(raw) {
     word.stripe = word.stripe ? 1 : 0;
     word.best = Math.round(bounded(word.best, 0, 3) * 100) / 100;
     word.plays = count(word.plays);
+    if (word.lastGuides !== undefined) {
+      if (Array.isArray(word.lastGuides) && word.lastGuides.length === w.length) {
+        word.lastGuides = word.lastGuides.map(level => [-1, 0, 1, 2, 3].includes(level) ? level : null);
+      } else delete word.lastGuides;
+    }
     s.words[w] = word;
   }
   for (const item of DRAWING_CATALOG) {
@@ -394,7 +399,7 @@ async function recordTraceNow(char, tier, nowMs) {
  * restores one unicorn stripe; repeats only polish it.
  */
 export function recordWord(...args) { return enqueueWrite(() => recordWordNow(...args)); }
-async function recordWordNow(word, tiers) {
+async function recordWordNow(word, tiers, guideLevels) {
   const id = String(word || "").trim().toUpperCase();
   const validTiers = Array.isArray(tiers) && tiers.length === id.length && tiers.every((t) => typeof t === "number" && Number.isInteger(t) && t >= 0 && t <= 3);
   const list = validTiers ? tiers.map((t) => Math.max(0, Math.min(3, Math.round(Number(t))))) : [];
@@ -405,6 +410,15 @@ async function recordWordNow(word, tiers) {
   const mean = list.length ? list.reduce((a, b) => a + b, 0) / list.length : 0;
   const done = list.length > 0 && list.every((t) => t >= 1) && mean >= 1.5;
 
+  // One observation per letter in a completed word. A demonstration is -1.
+  // Two A's in a single name cannot skip a step. Old saves have no observations.
+  if (Array.isArray(guideLevels) && guideLevels.length === id.length && list.every(t => t >= 1)) {
+    w.lastGuides = guideLevels.map(level => [-1, 0, 1, 2, 3].includes(level) ? level : null);
+    for (const char of new Set(id)) {
+      const seen = w.lastGuides.filter((level, i) => id[i] === char && level != null);
+      if (seen.length) state.letters[char].writingLevel = Math.min(3, 1 + Math.min(...seen));
+    }
+  }
   w.plays += 1;
   if (mean > w.best) w.best = Math.round(mean * 100) / 100;
 

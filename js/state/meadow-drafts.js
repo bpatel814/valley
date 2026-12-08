@@ -45,6 +45,9 @@ export function normaliseMeadowDraft(raw) {
   const clean = { mode, word, index, tiers, inkSnapshots, traceSnapshot: snapshot(raw.traceSnapshot, word[index]),
     attemptId: typeof raw.attemptId === 'string' ? raw.attemptId.replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 160) : '',
     completed: !!raw.completed, viewingSaved: false };
+  if (Array.isArray(raw.guideLevels) && raw.guideLevels.length === length) {
+    clean.guideLevels = raw.guideLevels.map(value => [-1, 0, 1, 2, 3].includes(value) ? value : null);
+  }
   if (raw.resetRecovery != null) {
     const recovery = raw.resetRecovery;
     if (!recovery || recovery.version !== 1 || !Number.isInteger(recovery.index) || recovery.index < 0 || recovery.index >= length ||
