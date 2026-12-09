@@ -163,9 +163,13 @@
   .meadow.learning-screen .word-row-wrap { display: contents; }
   .meadow.learning-screen .meadow-current-word { display: contents; }
   .meadow.learning-screen .meadow-subject-cue { position: absolute; left: max(83px, calc(17% - 54px)); top: clamp(8px, 5vh, 50px); }
+  /* Her name's letters sit centred under the picture and as big as the column
+     allows (46 px for RAYNA on an iPad, 25 px for the twelve of Unicorn Kitty),
+     never taller than 6.2vh, so on a phone held sideways the unicorn stays clear. */
   .meadow.learning-screen .word-row {
-    position: absolute; left: max(120px, 15%); top: calc(clamp(8px, 5vh, 50px) + var(--subject-picture) + 10px);
-    --wbox: clamp(18px, 2.25vw, 30px); gap: 2px;
+    position: absolute; top: calc(clamp(8px, 5vh, 50px) + var(--subject-picture) + 10px);
+    left: calc(max(83px, calc(17% - 54px)) + var(--subject-picture) / 2); transform: translateX(-50%);
+    --wbox: clamp(18px, min(calc((var(--writing-column) - 40px) / var(--letters, 5) - 3px), 6.2vh), 46px); gap: 3px;
   }
   .meadow.learning-screen .meadow-entry-choices {
     position: absolute; left: 8px; bottom: 5px; height: calc(var(--entry-picture) + 12px);
@@ -272,7 +276,7 @@
 .reduced-motion .meadow-stroke-friend,.reduced-motion .toy-picnic .word-alive__visitor {transition:none;}
 
 .meadow.is-word-result:has(.parcel-scene) .meadow-unicorn { visibility:hidden; }
-.meadow-stroke-friend { width:clamp(28px,5vh,48px); height:clamp(28px,5vh,48px); }
+.meadow-stroke-friend { width:clamp(34px,6.4vh,60px); height:clamp(34px,6.4vh,60px); }
 .parcel-scene .word-alive__visitor { left:24%; bottom:17%; width:41%; height:59%; }
 .parcel-scene .parcel-box { left:59%; bottom:21%; width:18%; height:25%; }
 .parcel-scene[data-phase="open"] .parcel-box { visibility:hidden; }

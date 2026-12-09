@@ -677,6 +677,7 @@ export const meadow = {
     this.root.dataset.word = this.word;
     this.root.dataset.parcel = parcelPerson(this.word) ? (christmasActive(settings.get()) ? 'christmas' : 'garden') : '';
     this.row.setAttribute('aria-label', displayWord(this.word));
+    this.row.style?.setProperty?.('--letters', String(this.letters.length));
     this.boxes = this.letters.map((char, i) => {
       const box = document.createElement("div");
       box.className = "wbox";
