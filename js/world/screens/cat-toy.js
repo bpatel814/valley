@@ -730,7 +730,11 @@ export function createCatToy() {
     b.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || drag) return;
       drag = { pointer: e.pointerId, x: e.clientX, y: e.clientY };
-      b.setPointerCapture?.(e.pointerId);
+      try {
+        b.setPointerCapture?.(e.pointerId);
+      } catch {
+        /* a pointer the browser no longer tracks: the drag still follows moves on the button */
+      }
     });
     b.addEventListener('pointermove', (e) => {
       if (
@@ -751,8 +755,18 @@ export function createCatToy() {
       drag.ghost?.remove();
       drag = null;
       if (moving && e.type === 'pointerup') {
-        const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest('.hide-nook');
+        const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest('.hide-nook, .hide-part');
         if (hit) tuck(Number(hit.dataset.slot));
+        else {
+          // Let go between places: the toy hops back and the places glow to show where it can go.
+          sfx.play('boing');
+          jiggle(b);
+          places.forEach((p, i) => later(() => jiggle(p.art), i * 120));
+          if (now() - lastPickNudge > 5000) {
+            lastPickNudge = now();
+            say('hide_tuck');
+          }
+        }
       }
     };
     b.addEventListener('pointerup', release);
@@ -897,7 +911,24 @@ export function createCatToy() {
       }
       return;
     }
-    if (phase !== 'hidden') return;
+    if (phase === 'family-looking') {
+      // Her own toy's place: like the giggle, it gives the toy away. Anywhere else: a surprise.
+      if (tucked.some((t) => t.slot === i && !t.found)) return tease.click();
+      return surprise(i);
+    }
+    if (phase === 'choose-seeker') {
+      sfx.play('tap');
+      jiggle(places[i].art);
+      for (const b of prompt.children) jiggle(b);
+      return;
+    }
+    if (phase === 'ready') {
+      // They are still hiding: the place only stirs.
+      sfx.play('tap');
+      return jiggle(places[i].art);
+    }
+    // After a find (or anywhere else), every place still answers her with a surprise.
+    if (phase !== 'hidden') return surprise(i);
     const target = targets.find((t) => t.slot === i);
     if (target && !foundSlots.has(i)) return found(target);
     if (!target) {

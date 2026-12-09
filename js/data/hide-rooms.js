@@ -1,12 +1,14 @@
 // Coordinates refer to each painting framed at a 3:2 aspect ratio. Leave painted
 // landmarks in place. Some outdoor rooms get a toy placed on empty foreground.
 const spot = (id, label, x, y, w, h, prop = '') => ({ id, label, x, y, w, h, prop });
+// Each tap area covers the whole painted object (Dec 9: the edge of the armchair and
+// the ends of the rug answered nothing).
 const hearth = [
-  spot('curtain', 'the curtain', 32, 25, 12, 27),
+  spot('curtain', 'the curtain', 32, 28, 14, 48),
   spot('seat', 'the window cushion', 13, 47, 22, 17),
-  spot('books', 'the bookshelf', 56, 22, 16, 18),
-  spot('chair', 'the armchair', 57, 49, 24, 24),
-  spot('rug', 'the braided rug', 40, 72, 32, 13),
+  spot('books', 'the bookshelf', 56, 18, 18, 28),
+  spot('chair', 'the armchair', 57, 48, 26, 32),
+  spot('rug', 'the braided rug', 50, 72, 74, 14),
 ];
 const meadow = [
   spot('tree', 'the little tree', 13, 47, 16, 28),

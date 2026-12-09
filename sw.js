@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "9d370200b093";
+const CACHE_VERSION = "f2a71bc802c4";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -4168,8 +4168,8 @@ const PRECACHE_REVISIONS = {
   "./css/valley.css": "82ee5449becc",
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/word-alive.css": "7350f3223b80",
-  "./demo.html": "9974ed065432",
-  "./index.html": "b2fd7680cb27",
+  "./demo.html": "c71f05c411ba",
+  "./index.html": "cd293f06e9c2",
   "./js/app.js": "2f875da4497f",
   "./js/audio/music.js": "28ee46dc47a9",
   "./js/audio/recorder.js": "772f7771a61d",
@@ -4236,7 +4236,7 @@ const PRECACHE_REVISIONS = {
   "./js/data/garden-paths.js": "aabca299461f",
   "./js/data/halloween-phrases.js": "a90e641b2327",
   "./js/data/hide-phrases.js": "14fea1ca7537",
-  "./js/data/hide-rooms.js": "47669647fc96",
+  "./js/data/hide-rooms.js": "a6f1c03ef0d2",
   "./js/data/ice-cream-shop.js": "afceb5c2d8a9",
   "./js/data/kite-phrases.js": "28e19c3198ec",
   "./js/data/letters.js": "3468d49e7108",
@@ -4384,7 +4384,7 @@ const PRECACHE_REVISIONS = {
   "./js/world/screens/boo-hollow.js": "d7ebabcc6f94",
   "./js/world/screens/bridge.js": "60b4f7e83e52",
   "./js/world/screens/build-lab.js": "a8cdaee166cd",
-  "./js/world/screens/cat-toy.js": "a741fe73955d",
+  "./js/world/screens/cat-toy.js": "c489f6fbaf16",
   "./js/world/screens/discovery.js": "a26d50417f6b",
   "./js/world/screens/doctor.js": "2411dc268e59",
   "./js/world/screens/family-street.js": "8310363c362d",
