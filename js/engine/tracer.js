@@ -63,6 +63,7 @@ export function matchStroke(userStroke, targetStroke, opts = {}) {
 }
 
 const partEvidenceCache = new WeakMap();
+const drawingEvidenceCache = new WeakMap();
 const letterGlyphs = new Set(Object.values(GLYPHS));
 const nearestPath = (point, paths) => paths.reduce((best, path) =>
   Math.min(best, pointToPolylineDistance(point, path)), Infinity);
@@ -78,8 +79,16 @@ const isDotMark = (ink, target) => target.length > 0 && ink.length > 0 &&
 export function traceParts(strokes, glyph, { freshStart = false, copyModel = false, guided = false } = {}) {
   const clean = toGlyphSpace(strokes, { x: 0, y: 0, w: 100, h: 100 });
   const letter = letterGlyphs.has(glyph);
-  const inkFits = (placement, form) => !letter || (guided ? mostlyLetterInk(placement, form) : hasOnlyLetterInk(placement, form));
-  let best = tracePlacement(clean, glyph);
+  // Letters keep their own rules exactly. A drawing (or garden mark) on its guide
+  // must be mostly her lines along the picture: a dense zigzag or round-and-round
+  // colouring can cross every part without drawing any of them.
+  const inkFits = (placement, form) => letter
+    ? (guided ? mostlyLetterInk(placement, form) : hasOnlyLetterInk(placement, form))
+    : (!guided || mostlyDrawingInk(placement, form));
+  // The picture reading below is for a drawing on its guide; empty paper keeps
+  // the shared rules until it gets its own placement.
+  const drawingPaper = !letter && guided;
+  let best = tracePlacement(clean, glyph, drawingPaper);
   if (best.count === glyph?.strokes?.length && inkFits(clean, glyph)) return best;
   if (best.count === glyph?.strokes?.length) best = { matched: new Set(), count: 0, next: 0 };
   // While she is still writing on the guide, a leaning stem she has already drawn
@@ -87,18 +96,21 @@ export function traceParts(strokes, glyph, { freshStart = false, copyModel = fal
   // Only adds parts to what the ink as drawn already shows; never finishes a letter.
   if (guided && letter && best.count < glyph.strokes.length) {
     for (const leaned of leanPlacements(clean, glyph)) {
-      const partial = tracePlacement(leaned, glyph);
+      const partial = tracePlacement(leaned, glyph, drawingPaper);
       if (partial.count > best.count && partial.count < glyph.strokes.length && [...best.matched].every(index => partial.matched.has(index))) best = partial;
     }
   }
-  for (const form of recognitionGlyphs(glyph)) {
+  // On its guide a drawing is read where she drew it, part by part (above).
+  // Stretching her whole picture onto the guide's box would let a scribble that
+  // happens to fill the box, or half a line, stand in for the picture.
+  for (const form of !letter && guided ? [] : recognitionGlyphs(glyph)) {
     const placements = recognitionPlacements(clean, form, copyModel);
     // A preschool stem leans and her whole letter can sit a little off the road.
     // Read one gently straightened copy too; every part is still checked in it.
     if (letter) for (const base of [...placements]) placements.push(...leanPlacements(base, form));
     for (const placement of placements) {
       if (form === glyph && placement === clean) continue;
-      const result = tracePlacement(placement, form);
+      const result = tracePlacement(placement, form, drawingPaper);
       // Whole-shape fitting has no authority to move an unfinished part cue.
       // Otherwise a missing outer feature could stretch its neighbor into that
       // feature while losing a different part. All parts must pass together.
@@ -129,9 +141,9 @@ export function traceParts(strokes, glyph, { freshStart = false, copyModel = fal
  * along the letter rather than across it. Run-on ends, a lean, retraced lines and
  * a second attempt all keep to the letter; back-and-forth or round-and-round
  * scribbling either spreads off the road or crosses the letter's lines. */
-export function guidedInk(strokes, glyph) {
+export function guidedInk(strokes, glyph, nearDistance = GUIDED_NEAR) {
   const targets = targetStrokes(glyph);
-  let all = 0, near = 0, along = 0;
+  let all = 0, near = 0, along = 0, far = 0;
   for (const path of strokes) {
     const samples = path.length > 1 ? resample(path, THRESHOLDS.sampleStep) : path;
     for (let at = 0; at < samples.length; at++) {
@@ -142,13 +154,14 @@ export function guidedInk(strokes, glyph) {
         const d = pointToPolylineDistance(point, target);
         if (d < distance) { distance = d; part = target; }
       }
-      if (distance <= GUIDED_NEAR) near++;
+      if (distance <= nearDistance) near++;
+      if (distance > GUIDED_FAR) far++;
       if (distance > THRESHOLDS.tolerance || samples.length < 3) continue;
       const before = samples[Math.max(0, at - 3)], after = samples[Math.min(samples.length - 1, at + 3)];
       if (runsAlong(point, before, after, part)) along++;
     }
   }
-  return { near: all ? near / all : 0, along: all ? along / all : 0 };
+  return { near: all ? near / all : 0, along: all ? along / all : 0, far: all ? far / all : 0 };
 }
 function runsAlong(point, before, after, part) {
   let nearest = 0, best = Infinity;
@@ -166,6 +179,21 @@ function mostlyLetterInk(strokes, glyph) {
   return near >= GUIDED_NEAR_SHARE && along >= GUIDED_ALONG_SHARE;
 }
 const GUIDED_NEAR = 7, GUIDED_NEAR_SHARE = 0.62, GUIDED_ALONG_COS = 0.85, GUIDED_ALONG_SHARE = 0.55;
+
+/** Guided drawing paper: the same test with a little more room, because a picture's
+ * parts each land a few steps off on their own (see tests/helpers/child-drawing.js). */
+export function mostlyDrawingInk(strokes, glyph) {
+  const { near, along, far } = guidedInk(strokes, glyph, DRAWING_NEAR);
+  if (near < DRAWING_NEAR_SHARE || along < DRAWING_ALONG_SHARE || far > DRAWING_FAR_SHARE) return false;
+  // A grid of zigzags over a picture that fills the paper is near every line;
+  // it is also several pictures' worth of ink. Twice over, with run-on ends, is not.
+  const picture = targetStrokes(glyph).reduce((sum, path) => sum + pathLen(path), 0);
+  const ink = strokes.reduce((sum, path) => sum + pathLen(path), 0);
+  return !picture || ink <= picture * DRAWING_MAX_INK;
+}
+// Far ink is what colouring in or a zigzag leaves between the lines: a child's
+// picture, run-on ends and second tries included, keeps almost all ink on it.
+const DRAWING_MAX_INK = 5, GUIDED_FAR = 12, DRAWING_NEAR = 9, DRAWING_NEAR_SHARE = 0.5, DRAWING_ALONG_SHARE = 0.4, DRAWING_FAR_SHARE = 0.15;
 
 // Distance from every second unit of the paper (with a 20-unit margin) to the letter,
 // so many small lean and shift candidates can be compared without re-measuring paths.
@@ -214,6 +242,54 @@ export function leanPlacements(strokes, glyph) {
   return [strokes.map(path => path.map(point => ({ ...point, x: point.x - best.k * (point.y - 12) + best.dx, y: point.y + best.dy })))];
 }
 
+// Drawing parts: room around each part, ink near a joint may count for both parts
+// that meet there, and how far one part may sit from its guide and still be read.
+const DRAWING_MIN_TOLERANCE = 4.5, DRAWING_CLOSED_TOLERANCE = 8, DRAWING_OPEN_TOLERANCE = 10, DRAWING_SHARED_INK = 2;
+// A short whisker or ray may leave a small gap where it meets the face it grows from.
+const DRAWING_SEEK = 10, DRAWING_MAX_SHIFT = 6, DRAWING_OWN_LINE = 0.5, DRAWING_JOINT_GAP = 6, DRAWING_OWN_LENGTH = 0.5;
+
+/** Where she put this one part: the typical step from the guide part to her own
+ * line for it (median of the nearest-point offsets), at most a few units. A part
+ * she did not draw has no line of hers nearby, so nothing moves. */
+function partOffset(samples, paths) {
+  if (!paths.length) return null;
+  const xs = [], ys = [];
+  for (const { point } of samples) {
+    let best = null;
+    for (const path of paths) {
+      const hit = closestOnPolyline(point, path);
+      if (hit && (!best || hit.d < best.d)) best = hit;
+    }
+    if (best && best.d <= DRAWING_SEEK) { xs.push(best.x - point.x); ys.push(best.y - point.y); }
+  }
+  if (xs.length < samples.length * 0.5) return null;
+  // A small part (an eye, a knot) may only move a little, or it could be found in
+  // the ink of whatever sits beside it.
+  let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
+  for (const { point } of samples) {
+    left = Math.min(left, point.x); right = Math.max(right, point.x);
+    top = Math.min(top, point.y); bottom = Math.max(bottom, point.y);
+  }
+  const limit = Math.max(1.5, Math.min(DRAWING_MAX_SHIFT, Math.max(right - left, bottom - top) * 0.25));
+  const median = values => { const sorted = values.sort((a, b) => a - b); return sorted[Math.floor(sorted.length / 2)]; };
+  const clamp = value => Math.max(-limit, Math.min(limit, value));
+  return { x: clamp(median(xs)), y: clamp(median(ys)) };
+}
+
+function closestOnPolyline(p, poly) {
+  if (!poly.length) return null;
+  if (poly.length === 1) return { x: poly[0].x, y: poly[0].y, d: Math.hypot(p.x - poly[0].x, p.y - poly[0].y) };
+  let best = null;
+  for (let i = 1; i < poly.length; i++) {
+    const a = poly[i - 1], b = poly[i];
+    const vx = b.x - a.x, vy = b.y - a.y, len2 = vx * vx + vy * vy;
+    const t = len2 ? Math.max(0, Math.min(1, ((p.x - a.x) * vx + (p.y - a.y) * vy) / len2)) : 0;
+    const x = a.x + t * vx, y = a.y + t * vy, d = Math.hypot(p.x - x, p.y - y);
+    if (!best || d < best.d) best = { x, y, d };
+  }
+  return best;
+}
+
 function hasOnlyLetterInk(strokes, glyph) {
   const targets = targetStrokes(glyph);
   for (const path of strokes) {
@@ -231,11 +307,17 @@ function hasOnlyLetterInk(strokes, glyph) {
   return true;
 }
 
-function tracePlacement(strokes, glyph) {
+function tracePlacement(strokes, glyph, drawing = false) {
   const targets = targetStrokes(glyph);
   const matched = new Set();
   if (!targets.length) return { matched, next: 0, count: 0 };
-  let evidence = partEvidenceCache.get(glyph);
+  // Letters keep the tight part rules they were tuned with. A drawing's parts touch
+  // (a knot under a balloon, a string from the knot) and each lands a few steps off
+  // on its own, so a drawing part gets a little more room and is read where she put it.
+  // `drawing` comes from the paper she is on, never from a recognition variant:
+  // a letter's handwriting variants are not in GLYPHS but are still letters.
+  const cache = drawing ? drawingEvidenceCache : partEvidenceCache;
+  let evidence = cache.get(glyph);
   if (!evidence) {
     evidence = targets.map((path, index) => {
       const others = targets.filter((_path, i) => i !== index);
@@ -243,11 +325,14 @@ function tracePlacement(strokes, glyph) {
       return path.map((point, at) => {
         const before = path[closed ? (at - 4 + path.length - 1) % (path.length - 1) : Math.max(0, at - 4)];
         const after = path[closed ? (at + 4) % (path.length - 1) : Math.min(path.length - 1, at + 4)];
+        const room = nearestPath(point, others) * 0.7;
         return { point, tangent: { x: after.x - before.x, y: after.y - before.y },
-          tolerance: Math.min(closed ? 7 : THRESHOLDS.tolerance, Math.max(3, nearestPath(point, others) * 0.7)) };
+          tolerance: drawing
+            ? Math.min(closed ? DRAWING_CLOSED_TOLERANCE : DRAWING_OPEN_TOLERANCE, Math.max(DRAWING_MIN_TOLERANCE, room))
+            : Math.min(closed ? 7 : THRESHOLDS.tolerance, Math.max(3, room)) };
       });
     });
-    partEvidenceCache.set(glyph, evidence);
+    cache.set(glyph, evidence);
   }
   // Precision uses the whole shape, so one joined N remains valid. An unrelated
   // stroke merely crossing the letter is not evidence of a drawn part.
@@ -261,15 +346,22 @@ function tracePlacement(strokes, glyph) {
     // parts. Split a recognition copy at those ownership boundaries so filtering
     // never invents a connecting line across a gap in the child's real stroke.
     const owned = targets.map(() => []);
+    // A drawing also keeps the ink that is plainly this part's own (no sharing at a
+    // joint): only that ink may say where she put the part.
+    const own = targets.map(() => []);
+    const collect = (into, path, distances, index, slack) => {
+      let run = [];
+      for (let at = 0; at < path.length; at++) {
+        if (distances[at][index] <= Math.min(...distances[at]) + slack) run.push(path[at]);
+        else if (run.length) { into[index].push(run); run = []; }
+      }
+      if (run.length) into[index].push(run);
+    };
     for (const path of ink) {
       const distances = path.map(point => targets.map(target => pointToPolylineDistance(point, target)));
       for (let index = 0; index < targets.length; index++) {
-        let run = [];
-        for (let at = 0; at < path.length; at++) {
-          if (distances[at][index] <= Math.min(...distances[at]) + .5) run.push(path[at]);
-          else if (run.length) { owned[index].push(run); run = []; }
-        }
-        if (run.length) owned[index].push(run);
+        collect(owned, path, distances, index, drawing ? DRAWING_SHARED_INK : .5);
+        if (drawing) collect(own, path, distances, index, .5);
       }
     }
     if (ink.length) for (let index = 0; index < targets.length; index++) {
@@ -283,12 +375,19 @@ function tracePlacement(strokes, glyph) {
       // Only a real short dot/dash supplies a dotted glyph's mark. Stretching an
       // undotted stem across the guide must not create its missing dot.
       if (pathLen(targets[index]) <= 8) continue;
-      let covered = 0, distinct = 0, missingRun = 0, longestMissing = 0, leadingMissing = 0;
+      // A drawn part leaves a line of its own about as long as the part. The
+      // nearest scraps of a mouth or a face edge beside an undrawn eye do not.
+      if (drawing && own[index].reduce((sum, run) => sum + pathLen(run), 0) < DRAWING_OWN_LENGTH * pathLen(targets[index])) continue;
+      let covered = 0, distinct = 0, missingRun = 0, longestMissing = 0, leadingMissing = 0, ownLine = 0;
+      const offset = drawing ? partOffset(evidence[index], own[index]) : null;
       for (const sample of evidence[index]) {
-        const distance = nearestPath(sample.point, ink);
+        const point = offset ? { x: sample.point.x + offset.x, y: sample.point.y + offset.y } : sample.point;
+        const distance = nearestPath(point, ink);
         if (distance <= THRESHOLDS.tolerance) covered++;
         const following = distance <= sample.tolerance && owned[index].some(path =>
-          pointToPolylineDirectionDistance(sample.point, sample.tangent, path) <= sample.tolerance);
+          pointToPolylineDirectionDistance(point, sample.tangent, path) <= sample.tolerance);
+        if (following && drawing && own[index].some(path =>
+          pointToPolylineDirectionDistance(point, sample.tangent, path) <= sample.tolerance)) ownLine++;
         if (following) { distinct++; missingRun = 0; }
         else {
           missingRun++;
@@ -303,9 +402,12 @@ function tracePlacement(strokes, glyph) {
       if (path.length > 1 && Math.hypot(path[0].x - path.at(-1).x, path[0].y - path.at(-1).y) < 1e-6) {
         longestMissing = Math.max(longestMissing, Math.min(evidence[index].length, leadingMissing + missingRun));
       }
+      // A drawing part also needs a line that is plainly its own for most of its
+      // length: the edge of a petal beside a leaf is not the leaf.
+      if (drawing && ownLine / evidence[index].length < DRAWING_OWN_LINE) continue;
       if (covered / evidence[index].length >= THRESHOLDS.coverageTier2 &&
           distinct / evidence[index].length >= .74 &&
-          longestMissing / evidence[index].length <= 0.2 &&
+          (longestMissing / evidence[index].length <= 0.2 || (drawing && longestMissing * THRESHOLDS.sampleStep <= DRAWING_JOINT_GAP)) &&
           longestMissing * THRESHOLDS.sampleStep <= THRESHOLDS.tolerance) matches.add(index);
     }
     return matches;
