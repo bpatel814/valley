@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "e73b1ff8d57d";
+const CACHE_VERSION = "cda892fb0b63";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -1548,6 +1548,7 @@ const PRECACHE = [
   "./js/state/saved-world.js",
   "./js/state/session.js",
   "./js/state/settings.js",
+  "./js/state/storage-persist.js",
   "./js/state/stories.js",
   "./js/state/studio.js",
   "./js/state/town-tracks.js",
@@ -3626,9 +3627,9 @@ const PRECACHE_REVISIONS = {
   "./css/valley.css": "652c7dd8e787",
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/word-alive.css": "7c6ac0e33d04",
-  "./demo.html": "ec55d44c4570",
-  "./index.html": "9cfecb5e0bd4",
-  "./js/app.js": "b9eeed5f9527",
+  "./demo.html": "7aa887c64dca",
+  "./index.html": "1b68cac8ca00",
+  "./js/app.js": "10541474f6a0",
   "./js/audio/music.js": "1cf866c053b9",
   "./js/audio/recorder.js": "772f7771a61d",
   "./js/audio/sfx.js": "bcd63c7c444d",
@@ -3784,6 +3785,7 @@ const PRECACHE_REVISIONS = {
   "./js/state/saved-world.js": "77d3fb96fbf4",
   "./js/state/session.js": "6ac8bd9618f0",
   "./js/state/settings.js": "915e9a8fb2a9",
+  "./js/state/storage-persist.js": "07a38411a2c5",
   "./js/state/stories.js": "73ddde825030",
   "./js/state/studio.js": "97fa873ad765",
   "./js/state/town-tracks.js": "8c87372d3c92",

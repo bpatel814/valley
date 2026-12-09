@@ -27,6 +27,7 @@ import { watchIpadCorner } from './engine/immersive.js';
 import { mountFullscreenControl } from './world/fullscreen-control.js';
 import { watchWorldUnlock } from './world/world-unlock-watch.js';
 import { lazyScreen, preloadScreens } from './world/lazy-screen.js';
+import { startStoragePersist, STORAGE_PERSIST_KEY } from './state/storage-persist.js';
 // Activities load on first use (work order item 10, Nov 16 2026): the title and
 // home no longer wait for every activity's code. They are fetched in the
 // background once home is showing, and the offline cache still holds them all.
@@ -299,6 +300,12 @@ async function boot() {
   if (router.current() === 'welcome') art.warmRoute('map');
   if (!db.hasWriteAccess()) throw Object.assign(new Error('Saved-world ownership ended during startup'), { code: 'saved-world-busy' });
   window.dispatchEvent(new Event('valley:ready'));
+  // Ask Safari to keep her saves past its seven-day erase, now that her first
+  // scene is up (and again on her first tap). Silent on refusal or no API.
+  try {
+    startStoragePersist({ storage: navigator.storage, target: window,
+      save: record => db.put('kv', STORAGE_PERSIST_KEY, record) });
+  } catch { /* storage protection is best effort */ }
   const cover = document.getElementById('boot-cover');
   cover?.classList.add('is-ready');
   playInvitation = mountPlayInvitation({ screen: router.current(), onClose: () => {
