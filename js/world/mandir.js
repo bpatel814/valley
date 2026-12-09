@@ -412,8 +412,8 @@ export function openMandir(host, onBack, { from } = {}) {
     if (state.complete) {
       // After the puja everything still answers; the bell starts another one
       // (but not in the middle of a surprise, and in Dada's bell game it is hers).
+      if (surprises.claim(name)) return;
       if (name === 'bell') {
-        if (surprises.claim('bell')) return;
         if (surprises.running) return ringRugBell();
         return again();
       }
@@ -491,7 +491,7 @@ export function openMandir(host, onBack, { from } = {}) {
   }
   function murtiTap(id) {
     if (!state.ready) return;
-    if (kanha?.claim(id)) return;
+    if (kanha?.claim(id) || surprises.claim(id)) return;
     wake();
     if (state.complete || step() !== 'flowers' || state.offered.includes(id)) return murtiAnswer(id);
     // Ba only expects one by name once she has asked for him.
@@ -800,7 +800,7 @@ export function openMandir(host, onBack, { from } = {}) {
       state.helping = true;
       return markNext();
     }
-    if (state.complete) return void orbit();
+    if (state.complete) return void (surprises.claim('thali') || orbit());
     if (step() !== 'aarti') {
       if (PUJA_STEPS.indexOf('aarti') < state.index) return void orbit();
       return notYet(thali);
@@ -1067,6 +1067,8 @@ export function openMandir(host, onBack, { from } = {}) {
     cancel,
     current,
     bellButton: bell,
+    props: { bell, diya, flowers: flower, thali },
+    wobble,
     ringBell: ringRugBell,
     bless: blessVisual,
     getRecord: () => ({ finds: state.record.kanha.finds, surprises: state.record.surprises }),

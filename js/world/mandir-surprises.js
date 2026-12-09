@@ -9,10 +9,12 @@
 //   petals      Marigolds fall from the toran; she catches five, counting aloud.
 //   bell_echo   Dada rings the bell one, two or three times; she rings it back.
 //   kanha_cow   Kanha's flute calls a cow; each tap on Kanha brings it closer.
-//   mushak, ganpati_modak, hanuman_leap: wired by file name, on once their art is in.
+//   mushak      Ganpati's mouse runs and hides under a puja thing on the rug; twice.
+//   ganpati_modak  Ganpati Bappa asks for one, two or three modaks; she gives them.
+//   hanuman_leap   Hanuman leaves his seat and flies the room with the mountain; she taps him.
 
 import sfx from '../audio/sfx.js';
-import { SURPRISE_ART } from './mandir-scene.js';
+import { SURPRISE_ART, MANDIR_SCENE } from './mandir-scene.js';
 import { SURPRISES, pickSurprise, spend } from './mandir-puja.js';
 
 export { SURPRISES };
@@ -31,7 +33,23 @@ export function openSurprises(ctx) {
   let running = false;
   let token = 0;
   let claimBell = null;
+  let claimProp = null;
+  let claimMurti = null;
   const timers = new Set();
+  // Pictures a surprise put in the room: all gone when it ends or is stopped.
+  const leftovers = new Set();
+  const soon = (fn, ms) => {
+    const t = later(() => {
+      timers.delete(t);
+      fn();
+    }, ms);
+    timers.add(t);
+    return t;
+  };
+  const clearLeftovers = () => {
+    for (const el of leftovers) el.remove();
+    leftovers.clear();
+  };
   const wait = (ms) =>
     new Promise((resolve) => {
       const t = later(() => {
@@ -208,12 +226,327 @@ export function openSurprises(ctx) {
     });
   }
 
+  // ------------------------------------------------------------ shared helpers
+  function sprite(src, className) {
+    const img = document.createElement('img');
+    Object.assign(img, { src, alt: '', draggable: false, className });
+    return img;
+  }
+  function hitButton(src, className, label) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'mandir-target ' + className;
+    btn.setAttribute('aria-label', label);
+    btn.append(sprite(src, ''));
+    return btn;
+  }
+  /** Where an element sits, in the stage's own pixels. */
+  function centreOf(el) {
+    const r = el.getBoundingClientRect(),
+      s = stage.getBoundingClientRect();
+    return { x: r.left - s.left + r.width / 2, y: r.top - s.top + r.height / 2, w: r.width, h: r.height };
+  }
+  const roomWidth = () => parseFloat(scene.style.width) || stage.clientWidth;
+  const ms = (n) => (reduced() ? 1 : n);
+  function burst(x, y) {
+    // A few marigold petals fly out from where she touched.
+    for (let i = 0; i < 6; i++) {
+      const petal = sprite('assets/art/final/family-home/mandir-flower.webp', 'mandir-burst');
+      const size = Math.max(18, stage.clientHeight * 0.03);
+      Object.assign(petal.style, { width: size + 'px', height: size + 'px', left: x - size / 2 + 'px', top: y - size / 2 + 'px' });
+      stage.append(petal);
+      leftovers.add(petal);
+      const a = (i / 6) * Math.PI * 2,
+        d = size * 2.6;
+      petal.animate?.([{ transform: 'none', opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px, ${Math.sin(a) * d}px) rotate(90deg)`, opacity: 0 }], {
+        duration: ms(700),
+        easing: 'ease-out',
+        fill: 'forwards',
+      });
+      soon(() => {
+        petal.remove();
+        leftovers.delete(petal);
+      }, 760);
+    }
+  }
+
+  // ------------------------------------------------------------ Mushak hides
+  async function mushak(my) {
+    const art = SURPRISE_ART.mushak;
+    const size = Math.max(56, roomWidth() * 0.085);
+    const mouse = sprite(art.sit, 'mandir-mushak');
+    Object.assign(mouse.style, { width: size + 'px', height: size + 'px' });
+    const ledge = fromScene(MANDIR_SCENE.murtis.ganpati.centre);
+    const home = { x: ledge.x - size * 0.9, y: ledge.y };
+    let at = home,
+      face = 1;
+    const tf = (p, f) => `translate(${p.x - size / 2}px, ${p.y - size * 0.92}px) scaleX(${f})`;
+    const put = (p) => (mouse.style.transform = tf(p, face));
+    async function go(to, time) {
+      const from = at;
+      face = to.x < from.x ? -1 : 1;
+      at = to;
+      mouse.src = art.run;
+      mouse.animate?.([{ transform: tf(from, face) }, { transform: tf(to, face) }], { duration: ms(time), easing: 'ease-in-out' });
+      put(to);
+      await wait(time);
+    }
+    stage.append(mouse);
+    leftovers.add(mouse);
+    put(home);
+    mouse.animate?.([{ opacity: 0, scale: '0.5' }, { opacity: 1, scale: '1' }], { duration: ms(420), easing: 'ease-out' });
+    sfx.play('pop');
+    await ctx.say('mushak');
+    if (!live(my)) return;
+    await wait(300);
+    const places = ['bell', 'diya', 'flowers', 'thali'].filter((name) => ctx.props[name] && !ctx.props[name].hidden);
+    let last = null;
+    for (let round = 0; round < 2; round++) {
+      if (!live(my)) return;
+      const choices = places.filter((name) => name !== last);
+      const spot = choices[Math.floor(Math.random() * choices.length)];
+      last = spot;
+      stage.dataset.mushak = spot;
+      const prop = ctx.props[spot];
+      const c = centreOf(prop);
+      mouse.hidden = false;
+      mouse.style.opacity = '';
+      mouse.style.zIndex = '';
+      sfx.play('whoosh');
+      await go({ x: c.x, y: c.y + c.h * 0.3 }, round ? 1100 : 1800);
+      if (!live(my)) return;
+      // Under it he goes; it wiggles.
+      mouse.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: ms(240), fill: 'forwards' });
+      await wait(250);
+      mouse.hidden = true;
+      ctx.wobble(prop);
+      sfx.play('nibble');
+      void ctx.say('mushak_where');
+      await hunt(spot, my);
+      if (!live(my)) return;
+      // Out he pops beside it, in front of everything, holding his modak.
+      mouse.getAnimations?.().forEach((a) => a.cancel());
+      mouse.hidden = false;
+      mouse.src = art.sit;
+      mouse.style.zIndex = '9';
+      face = 1;
+      at = { x: c.x + (c.x > stage.clientWidth / 2 ? -1 : 1) * (c.w / 2 + size * 0.35), y: c.y + c.h * 0.35 };
+      put(at);
+      mouse.animate?.([{ opacity: 0, translate: '0 30%' }, { opacity: 1, translate: '0 -30%', offset: 0.6 }, { opacity: 1, translate: '0 0' }], {
+        duration: ms(500),
+        easing: 'ease-out',
+      });
+      sfx.play('pop');
+      sfx.play('giggle');
+      const p = centreOf(mouse);
+      burst(p.x, p.y);
+      await ctx.say('mushak_found');
+      await wait(500);
+    }
+    if (!live(my)) return;
+    await go(home, 1700);
+    if (!live(my)) return;
+    mouse.src = art.sit;
+    face = 1;
+    put(home);
+    sfx.play('nibble');
+    ctx.bless('ganpati');
+    await ctx.say('mushak_home');
+    await wait(600);
+    mouse.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: ms(400), fill: 'forwards' });
+    await wait(420);
+  }
+  /** Until she taps the thing he is under: a miss, or a long wait, and it wiggles. */
+  function hunt(spot, my) {
+    return new Promise((resolve) => {
+      const hint = () => {
+        if (!live(my)) return;
+        ctx.wobble(ctx.props[spot]);
+        sfx.play('nibble');
+      };
+      let nudge = soon(function again() {
+        hint();
+        nudge = soon(again, 7000);
+      }, 8000);
+      const cap = soon(finish, 30000);
+      function finish() {
+        cancel(nudge);
+        cancel(cap);
+        timers.delete(nudge);
+        timers.delete(cap);
+        claimProp = null;
+        resolve();
+      }
+      claimProp = (name) => {
+        if (!live(my) || name === spot) return finish();
+        ctx.wobble(ctx.props[name]);
+        sfx.play('tap');
+        soon(hint, 600);
+      };
+    });
+  }
+
+  // ------------------------------------------------------------ modaks for Ganpati Bappa
+  async function ganpatiModak(my) {
+    const art = SURPRISE_ART.ganpati_modak;
+    const want = 1 + Math.floor(Math.random() * 3);
+    stage.dataset.modaks = String(want);
+    const w = Math.max(130, roomWidth() * 0.16),
+      h = (w * 260) / 380;
+    // On the rangoli, in front of the mandir.
+    const spot = fromScene([50, 77]);
+    const plate = hitButton(art.plate, 'mandir-modak-plate', 'A plate of modaks for Ganpati Bappa');
+    Object.assign(plate.style, { left: spot.x - w / 2 + 'px', top: Math.min(spot.y, stage.clientHeight * 0.76) - h / 2 + 'px', width: w + 'px', height: h + 'px' });
+    stage.append(plate);
+    leftovers.add(plate);
+    plate.animate?.([{ opacity: 0, transform: 'translateY(25%) scale(.8)' }, { opacity: 1, transform: 'none' }], { duration: ms(420), easing: 'ease-out' });
+    sfx.play('pop');
+    const given = [];
+    let finished;
+    const done = new Promise((resolve) => (finished = resolve));
+    const feet = ctx.murtis.ganpati.feet;
+    plate.addEventListener('pointerdown', (e) => {
+      if (!live(my)) return;
+      if (given.length >= want) return void ctx.wobble(plate);
+      const n = given.length + 1;
+      const s = stage.getBoundingClientRect();
+      const f = feet.getBoundingClientRect();
+      const mw = Math.max(26, roomWidth() * 0.04),
+        mh = (mw * 180) / 160;
+      const to = { x: f.left - s.left + f.width * (n === 1 ? 0.5 : n === 2 ? 0.22 : 0.78), y: f.top - s.top + f.height * 0.55 };
+      const from = { x: e.clientX - s.left, y: e.clientY - s.top };
+      const modak = sprite(art.modak, 'mandir-modak');
+      Object.assign(modak.style, { width: mw + 'px', height: mh + 'px', left: to.x - mw / 2 + 'px', top: to.y - mh * 0.85 + 'px' });
+      stage.append(modak);
+      leftovers.add(modak);
+      given.push(modak);
+      const dx = from.x - to.x,
+        dy = from.y - to.y;
+      modak.animate?.(
+        [
+          { transform: `translate(${dx}px, ${dy}px) scale(1.3)` },
+          { transform: `translate(${dx * 0.5}px, ${dy * 0.5 - stage.clientHeight * 0.12}px) scale(1.15)`, offset: 0.5 },
+          { transform: 'none' },
+        ],
+        { duration: ms(650), easing: 'ease-in-out' },
+      );
+      sfx.play('pop');
+      soon(() => {
+        sfx.play('chime');
+        ctx.sayDigit(n);
+      }, 650);
+      if (n >= want) soon(finished, 1700);
+    });
+    void ctx.say('modak_' + want);
+    const again = soon(() => {
+      if (!given.length) void ctx.say('modak_' + want);
+    }, 12000);
+    const cap = soon(finished, 40000);
+    await done;
+    cancel(again);
+    cancel(cap);
+    if (!live(my)) return;
+    // He eats them up, very happy.
+    ctx.bless('ganpati');
+    sfx.play('mandir_ganpati');
+    await wait(600);
+    sfx.play('munch');
+    for (const m of given) m.animate?.([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.4)' }], { duration: ms(600), fill: 'forwards' });
+    await ctx.say('modak_yum');
+    plate.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: ms(400), fill: 'forwards' });
+    await wait(450);
+    delete stage.dataset.modaks;
+  }
+
+  // ------------------------------------------------------------ Hanuman's big leap
+  async function hanumanLeap(my) {
+    const art = SURPRISE_ART.hanuman_leap;
+    const seatLayer = ctx.murtis.hanuman.layer;
+    const [x0, y0, x1, y1] = MANDIR_SCENE.murtis.hanuman.hit;
+    const seat = fromScene([(x0 + x1) / 2, (y0 + y1) / 2]);
+    const W = stage.clientWidth,
+      H = stage.clientHeight;
+    const w = Math.max(220, roomWidth() * 0.3),
+      h = (w * 480) / 700;
+    const flyer = hitButton(art.fly, 'mandir-flyer', 'Hanuman flying');
+    Object.assign(flyer.style, { width: w + 'px', height: h + 'px' });
+    let taps = 0;
+    flyer.addEventListener('pointerdown', (e) => {
+      if (!live(my)) return;
+      taps++;
+      sfx.play('sparkle');
+      sfx.play('whoosh');
+      const s = stage.getBoundingClientRect();
+      burst(e.clientX - s.left, e.clientY - s.top);
+      flyer.firstChild.animate?.([{ rotate: '0deg' }, { rotate: '-360deg' }], { duration: ms(650), easing: 'ease-in-out' });
+    });
+    // He answers, then leaves his seat.
+    ctx.bless('hanuman');
+    sfx.play('mandir_hanuman');
+    await wait(900);
+    if (!live(my)) return;
+    claimMurti = (id) => id === 'hanuman';
+    seatLayer.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: ms(250), fill: 'forwards' });
+    stage.append(flyer);
+    leftovers.add(flyer);
+    let at = { x: seat.x, y: seat.y, s: 0.45, f: 1 };
+    const tf = (p) => `translate(${p.x - w / 2}px, ${p.y - h / 2}px) scale(${p.s * p.f}, ${p.s})`;
+    flyer.style.transform = tf(at);
+    async function fly(to, time, wave = 0) {
+      const from = at;
+      const f = to.x < from.x ? -1 : 1;
+      const frames = [];
+      for (let i = 0; i <= 8; i++) {
+        const k = i / 8;
+        frames.push({
+          transform: tf({
+            x: from.x + (to.x - from.x) * k,
+            y: from.y + (to.y - from.y) * k + Math.sin(k * Math.PI * 2) * wave,
+            s: from.s + (to.s - from.s) * k,
+            f,
+          }),
+        });
+      }
+      at = { ...to, f };
+      flyer.animate?.(frames, { duration: ms(time), easing: 'linear' });
+      flyer.style.transform = tf(at);
+      await wait(time);
+    }
+    void ctx.say('hanuman_fly');
+    const lane = (k) => H * k;
+    await fly({ x: W * 0.78, y: lane(0.17), s: 1 }, 1100);
+    for (const [x, y, time] of [
+      [W * 0.18, lane(0.24), 3600],
+      [W * 0.8, lane(0.36), 3200],
+      [W * 0.22, lane(0.2), 2800],
+      [W * 0.75, lane(0.3), 2600],
+    ]) {
+      if (!live(my)) return;
+      await fly({ x, y, s: 1 }, time, H * 0.04);
+    }
+    if (!live(my)) return;
+    // Home to his seat.
+    await fly({ x: seat.x, y: seat.y, s: 0.45 }, 1300);
+    flyer.remove();
+    leftovers.delete(flyer);
+    seatLayer.getAnimations?.().forEach((a) => a.cancel());
+    claimMurti = null;
+    ctx.bless('hanuman');
+    sfx.play('mandir_hanuman');
+    stage.dataset.hanumanTaps = String(taps);
+    await ctx.say('hanuman');
+    await wait(500);
+  }
+
   // ------------------------------------------------------------ the runner
   const RUN = {
     kanha_hide: () => ctx.kanha.playHide({ finds: ctx.getRecord().finds }),
     petals,
     bell_echo: bellEcho,
     kanha_cow: () => ctx.kanha.callCow(SURPRISE_ART.kanha_cow.cow),
+    mushak,
+    ganpati_modak: ganpatiModak,
+    hanuman_leap: hanumanLeap,
   };
 
   async function run({ returning = false } = {}) {
@@ -235,7 +568,12 @@ export function openSurprises(ctx) {
       } catch {
         // A broken surprise must never break the mandir.
       }
+      clearLeftovers();
+      ctx.murtis.hanuman.layer.getAnimations?.().forEach((a) => a.cancel());
+      claimProp = claimMurti = null;
       delete stage.dataset.surprise;
+      delete stage.dataset.mushak;
+      delete stage.dataset.modaks;
       if (!live(my)) break;
       await wait(1600);
     }
@@ -245,12 +583,18 @@ export function openSurprises(ctx) {
 
   return {
     run,
-    /** A tap on the rug bell while she is echoing Dada. True when it was hers. */
+    /** A tap on the rug bell while she is echoing Dada, on a puja thing while she
+     * looks for Mushak, or on Hanuman's empty seat. True when it was the surprise's. */
     claim(what) {
       if (what === 'bell' && claimBell) {
         claimBell();
         return true;
       }
+      if (claimProp && ['bell', 'diya', 'flowers', 'thali'].includes(what)) {
+        claimProp(what);
+        return true;
+      }
+      if (claimMurti?.(what)) return true;
       return false;
     },
     get running() {
@@ -259,9 +603,11 @@ export function openSurprises(ctx) {
     stop() {
       token++;
       running = false;
-      claimBell = null;
+      claimBell = claimProp = claimMurti = null;
       for (const t of timers) cancel(t);
       timers.clear();
+      clearLeftovers();
+      ctx.murtis.hanuman.layer.getAnimations?.().forEach((a) => a.cancel());
       ctx.kanha.stop();
       delete stage.dataset.surprise;
     },
