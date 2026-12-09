@@ -14,6 +14,22 @@ export function shouldInvitePlay(screen, doc = globalThis.document, win = global
     !doc?.hidden && !fullscreenElement(doc) && !isStandalone(win, nav);
 }
 
+// Her first tap through the cover also opens the map door she touched (Dec 9):
+// the cover still asks for full screen and steps away, then that door opens,
+// instead of "eating" the tap. Only the map's doors, the visitor and the tree
+// take a tap through; Play itself, the sound button and the gear never do.
+const THROUGH = ['[data-destination]', '.valley-family-visitor', '.valley-keepsake-tree']
+  .map(door => '.screen:not(.is-leaving) .valley-home ' + door).join(', ');
+export function doorUnderTap(doc, x, y) {
+  let best = null, area = Infinity;
+  for (const el of doc.querySelectorAll?.(THROUGH) || []) {
+    const r = el.getBoundingClientRect();
+    if (!(r.width > 1 && r.height > 1) || x < r.left || x > r.right || y < r.top || y > r.bottom) continue;
+    if (r.width * r.height < area) { best = el; area = r.width * r.height; }
+  }
+  return best;
+}
+
 export function mountPlayInvitation({ screen, doc = globalThis.document, win = globalThis.window,
   nav = globalThis.navigator, onClose = () => {}, chime = () => sfx.play('chime') } = {}) {
   if (!shouldInvitePlay(screen, doc, win, nav)) return null;
@@ -32,7 +48,7 @@ export function mountPlayInvitation({ screen, doc = globalThis.document, win = g
   const hint = doc.createElement('span'); hint.className = 'welcome-tap-cue'; hint.setAttribute('aria-hidden', 'true');
   hint.innerHTML = TAP_CUE;
   play.append(hint); cover.append(play);
-  let alive = true;
+  let alive = true, through = null;
   const close = (notify = true) => {
     if (!alive) return;
     alive = false; control.destroy();
@@ -47,7 +63,8 @@ export function mountPlayInvitation({ screen, doc = globalThis.document, win = g
     isActive: () => alive && !doc.hidden,
     // Requested inside the tap. A refusal is silent: play simply carries on in the window.
     requestFullscreen: () => enterFullscreen(doc),
-    enter: () => { try { chime(); } catch (_) {} close(); return true; },
+    // A tap that goes on through to a door answers with that door's own sound.
+    enter: () => { if (!through) { try { chime(); } catch (_) {} } close(); return true; },
     paint: state => { play.disabled = state === 'opening'; hint.hidden = state === 'opening'; },
   });
   const keydown = event => {
@@ -57,8 +74,17 @@ export function mountPlayInvitation({ screen, doc = globalThis.document, win = g
   const visibility = () => { if (doc.hidden) close(); };
   play.addEventListener('pointerdown', event => { if (event.button === 0) play.classList.add('is-down'); });
   for (const type of ['pointerup', 'pointercancel', 'pointerleave']) play.addEventListener(type, () => play.classList.remove('is-down'));
-  // A tap anywhere on the cover is the same as the Play button.
-  cover.addEventListener('click', () => { void control.play(); });
+  // A tap anywhere on the cover is the same as the Play button; on a map door
+  // it then goes on through and opens that door. The app under the cover is
+  // inert (no hit testing), so the door is found by its box.
+  cover.addEventListener('click', event => {
+    const onPlay = event.target === play || play.contains(event.target);
+    through = onPlay || !Number.isFinite(event.clientX) ? null : doorUnderTap(doc, event.clientX, event.clientY);
+    void control.play();
+    // control.play() closes the cover before its first await, so the door is live now.
+    if (through && !alive && through.isConnected) through.click();
+    through = null;
+  });
   doc.addEventListener('keydown', keydown);
   doc.addEventListener('visibilitychange', visibility);
   for (const { el } of targets) el.setAttribute('inert', '');

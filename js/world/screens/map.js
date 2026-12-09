@@ -95,6 +95,32 @@ export function mapEntryParams(route) {
   return {};
 }
 
+// The idle hint and the "suggested" door only ever point at places inside the
+// Valley. The Piano's house leaves for another game, so it never bounces for her.
+export const MAP_HINT_ROUTES = Object.freeze(BIG_ROUTES.filter(route => !VALLEY_THINGS[route]?.href));
+
+// Pip names the places with lines the narrator already recorded (Dec 9): a tap
+// on Pip flies it to the next door, the door hops, and Pip says what it is.
+// After the first idle "Where shall we play?", two more idle hints name theirs.
+export const MAP_DOOR_LINES = Object.freeze({
+  grandma: 'halloween_ba_knock', meadow: 'ui_write_your_name', garden: 'ui_lets_feed',
+  studio: 'family_mural_intro', 'animal-friends': 'object_cat',
+});
+const NAMED_IDLE_HINTS = 2;
+
+// Coming back to the map shows it whole (Dec 9): the router fades a screen in
+// only once its mount resolves, so the map waits, briefly, for its paintings to
+// decode instead of drawing a blank sky with a name tag and popping doors in.
+const MAP_REVEAL_WAIT_MS = 1500;
+function settledWithin(promise, ms) {
+  let timer;
+  return Promise.race([promise, new Promise(done => { timer = setTimeout(done, ms); })]).finally(() => clearTimeout(timer));
+}
+export function paintingsDecoded(root) {
+  const pictures = [...root.querySelectorAll('img')].filter(img => img.getAttribute('src') && !img.hidden);
+  return Promise.allSettled(pictures.map(img => typeof img.decode === 'function' ? img.decode() : Promise.resolve()));
+}
+
 export function mapIdleTarget(screen) {
   return screen._due || null;
 }
@@ -252,9 +278,10 @@ export const map = {
     const buttons = [...meadow.querySelectorAll('[data-destination]')];
     this._offs.push(keepsakeGarden({ root, field, items:this._items, doors:buttons, dailyVisit }));
     this._bigs = BIG_ROUTES.map(id => buttons.find(b => b.dataset.destination === id)).filter(Boolean);
+    this._hints = MAP_HINT_ROUTES.map(id => buttons.find(b => b.dataset.destination === id)).filter(Boolean);
     for (const el of buttons) this._items.push({id:el.dataset.destination, el});
     const journey = progress.get().journey || {};
-    const suggested = this._bigs[(journey.plays || 0) % Math.max(1, this._bigs.length)] || null;
+    const suggested = this._hints[(journey.plays || 0) % Math.max(1, this._hints.length)] || null;
     if (suggested) { suggested.classList.add('is-suggested'); this._due = suggested; }
 
     this._mute = muteButton();
@@ -300,43 +327,66 @@ export const map = {
     // The selected database belongs to this page's world. A late read must not
     // insert a visitor into the next mount after a fast exit and return.
     const visit = id => { if (root === this.root && this._alive) this.addVisitor(id); };
-    dailyVisit.then(row => visit(row.visitor), () => visit('rabbit'));
-    latestCreations().then(rows => { if (root === this.root && this._alive) this.hangPictures(rows); });
+    const visitorShown = dailyVisit.then(row => visit(row.visitor), () => visit('rabbit'));
+    const picturesHung = latestCreations().then(rows => { if (root === this.root && this._alive) this.hangPictures(rows); });
     this._offs.push(bus.on('settings:changed', () => { if (settings.get().reducedMotion) { this._idleMotion?.cancel?.(); this._idleMotion = null; } }));
     this._idleHelp = this.watchIdle();
+    await settledWithin(Promise.allSettled([visitorShown, picturesHung]), 400);
+    if (root === this.root && this._alive) await settledWithin(paintingsDecoded(root), MAP_REVEAL_WAIT_MS);
   },
   watchIdle() {
-    let timer, clearHint;
-    let cursor = Math.max(0,this._bigs.indexOf(this._due));
+    let timer, clearHint, named = 0;
+    let cursor = Math.max(0,this._hints.indexOf(this._due));
     const schedule = () => {
       clearTimeout(timer); clearHint?.(); clearHint = null;
       if (!this._alive || document.hidden) return;
       timer = setTimeout(invite,8000);
     };
+    const blocked = () => this._leaving || router.isMoving() || session.isBreakLocked() || this.root.querySelector('dialog[open]') || document.querySelector('.play-entry-cover, .rv-adult-gate');
+    const nextTarget = () => {
+      const shown = el => { const box = el.getBoundingClientRect(); return box.left >= 0 && box.right <= innerWidth+1; };
+      const order = this._hints.slice(cursor).concat(this._hints.slice(0,cursor));
+      const target = order.find(shown);
+      if (target) { cursor=(this._hints.indexOf(target)+1)%this._hints.length; this._due=target; }
+      return target || null;
+    };
+    const hop = (target, line) => {
+      clearTimeout(timer); clearHint?.();
+      // A warm glow that follows the painting's own edge, never a box over it
+      // (valley-home.css); with reduced motion the glow alone is the hint.
+      this.parkPip(target); target.classList.add('is-hinted');
+      const frames = [{translate:'0 0'},{translate:'0 -18%',offset:.32},{translate:'0 -18%',offset:.62},{translate:'0 0'}];
+      const motion = reducedMotion() ? null : target.querySelector('.valley-thing-body')?.animate(frames,{duration:1450,easing:'ease-in-out'});
+      this._idleMotion = motion;
+      if (line) void speech.say(line);
+      clearHint = () => { motion?.cancel(); target.classList.remove('is-hinted'); this._idleMotion=null; };
+      timer = setTimeout(() => { clearHint?.(); clearHint=null; timer=setTimeout(invite,6550); },1450);
+    };
     const invite = () => {
       if (!this._alive || document.hidden || router.current() !== 'map') return;
-      if (this._leaving || router.isMoving() || session.isBreakLocked() || this.root.querySelector('dialog[open]') || document.querySelector('.play-entry-cover, .rv-adult-gate')) {
-        timer = setTimeout(invite,8000); return;
+      if (blocked()) { timer = setTimeout(invite,8000); return; }
+      const target = nextTarget();
+      if (!target) { timer = setTimeout(invite,8000); return; }
+      let line = null;
+      if (!settings.get().muted && !speech.isSpeaking() && !pip.inviteOnce() && speech.isUnlocked?.() && named < NAMED_IDLE_HINTS) {
+        line = MAP_DOOR_LINES[target.dataset.destination] || null;
+        if (line) named++;
       }
-      const shown = el => { const box = el.getBoundingClientRect(); return box.left >= 0 && box.right <= innerWidth+1; };
-      const order = this._bigs.slice(cursor).concat(this._bigs.slice(0,cursor));
-      const target = order.find(shown);
-      if (target) {
-        cursor=(this._bigs.indexOf(target)+1)%this._bigs.length; this._due=target;
-        this.parkPip(target); target.classList.add('is-control-cued');
-        const frames = reducedMotion() ? [{filter:'brightness(1.15)'},{filter:'brightness(1.15)'}] :
-          [{translate:'0 0'},{translate:'0 -18%',offset:.32},{translate:'0 -18%',offset:.62},{translate:'0 0'}];
-        const motion = target.querySelector('.valley-thing-body')?.animate(frames,{duration:1450,easing:'ease-in-out'});
-        this._idleMotion = motion;
-        if (!settings.get().muted && !speech.isSpeaking()) pip.inviteOnce();
-        clearHint = () => { motion?.cancel(); target.classList.remove('is-control-cued'); this._idleMotion=null; };
-        timer = setTimeout(() => { clearHint?.(); clearHint=null; timer=setTimeout(invite,6550); },1450);
-      } else timer = setTimeout(invite,8000);
+      hop(target, line);
     };
+    // "Hear places to play": Pip goes to the next door and names it.
+    const offPip = bus.on('pip:describe', detail => {
+      if (!this._alive || blocked() || router.current() !== 'map') return;
+      const target = nextTarget();
+      const line = target && MAP_DOOR_LINES[target.dataset.destination];
+      if (!line) return;
+      detail.handled = true;
+      hop(target, line);
+    });
     for (const event of ['pointerdown','keydown','visibilitychange']) document.addEventListener(event,schedule,true);
     schedule();
     return () => {
-      clearTimeout(timer); clearHint?.();
+      clearTimeout(timer); clearHint?.(); offPip();
       for (const event of ['pointerdown','keydown','visibilitychange']) document.removeEventListener(event,schedule,true);
     };
   },
@@ -540,8 +590,9 @@ export const map = {
     const answer = () => {
       if (answered || !this._alive || this._leaving) return;
       answered = true;
-      // The existing sparkle is three soft sine notes (C, E, G).
-      sfx.play(route === 'piano' ? 'sparkle' : (place.sound || 'tap'));
+      // A door's own sound (the Piano's sparkle is three soft sine notes, C E G;
+      // the cat meows), else its place's sound.
+      sfx.play(spec.sound || place.sound || 'tap');
       character?.set('cheer');
       if (!reducedMotion()) {
         body.animate?.([
@@ -575,7 +626,7 @@ export const map = {
     this._chars?.forEach(character => character.destroy());
     this._urls?.forEach(url => URL.revokeObjectURL(url));
     this._mute?.destroy?.();
-    this._chars = []; this._offs = []; this._timers = []; this._urls = []; this._bigs = [];
+    this._chars = []; this._offs = []; this._timers = []; this._urls = []; this._bigs = []; this._hints = [];
     this._due = null; this.root = null; this._hero = null;
   },
 };

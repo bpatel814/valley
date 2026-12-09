@@ -30,12 +30,16 @@ export const VALLEY_THINGS = Object.freeze({
   'town-tracks': { art: 'assets/art/final/town-map.svg', label: 'Town' },
   treehouse: { art: 'assets/art/final/places/together.webp', label: 'Scrapbook' },
   'ice-cream-shop': {art:'assets/art/final/ice-cream-shop/door.webp', label:'Ice cream shop'},
-  doctor: { art: 'assets/art/final/doctor/door.webp', layers: ['assets/art/final/doctor/rayna-welcome.webp'], label: 'Doctor Rayna: care for toys and family' },
+  // `invite` is the picture in the family visitor's "follow me" bubble. The doctor's
+  // door reads at that size; the tall, narrow Rayna-as-doctor layer was a blank oval.
+  doctor: { art: 'assets/art/final/doctor/door.webp', layers: ['assets/art/final/doctor/rayna-welcome.webp'], label: 'Doctor Rayna: care for toys and family',
+    invite: 'assets/art/final/doctor/door.webp' },
   grandma: { art: 'assets/art/final/home/family-house.webp', label: 'Visit Ba' },
   'play-stage': { art: 'assets/art/final/play-stage/play_stage_booth_front.webp', label: 'Play stage',
     layers: ['assets/art/final/play-stage/play_stage_curtain_left.webp', 'assets/art/final/play-stage/play_stage_curtain_right.webp'] },
   'water-garden': { art: 'assets/art/final/props/counting-flower.webp', label: 'Water garden' },
-  'animal-friends': { art: 'assets/art/final/home/basket.webp', layers: ['assets/art/final/stories/black-cat.webp'], label: 'Cat friend' },
+  // The cat answers her touch with its own meow, not the garden caterpillar's nibble.
+  'animal-friends': { art: 'assets/art/final/home/basket.webp', layers: ['assets/art/final/stories/black-cat.webp'], label: 'Cat friend', sound: 'meow' },
   'boo-hollow': { art: 'assets/art/final/halloween/boo-path-v1-runtime.webp', label: 'Ghost friends' },
   'rolling-run': { art: 'assets/art/final/rolling-run/ramp-v1.webp', label: 'Rolling hill' },
   'river-run': { art: 'assets/art/final/river-run/dock-v1.webp', label: 'River' },
@@ -44,7 +48,7 @@ export const VALLEY_THINGS = Object.freeze({
   'build-lab': { art: 'assets/art/final/characters/discovery_idle.webp', label: 'Build a bridge' },
   'music-band': { art: 'assets/art/final/music-band/drum-v1.png', label: 'Music' },
   // A door out of the Valley to the Birthday Piano (work order item 9, Nov 16 2026).
-  piano: { art: 'assets/art/final/home/music-house.webp', label: 'Play the Birthday Piano', href: 'https://bpatel814.github.io/piano/' },
+  piano: { art: 'assets/art/final/home/music-house.webp', label: 'Play the Birthday Piano', href: 'https://bpatel814.github.io/piano/', sound: 'sparkle' },
   picnic: { art: 'assets/art/final/garden-cafe/table-v1.png', label: 'Café and picnic' },
 });
 

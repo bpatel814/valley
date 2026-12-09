@@ -125,7 +125,7 @@ export function keepsakeGarden({ root, field, items, doors = [], dailyVisit }) {
     person.dataset.visitorDoor = route;
     const invitation = node('span', 'valley-play-invite');
     const art = VALLEY_THINGS[route];
-    invitation.append(image(art.layers?.at(-1) || art.art || artRoot + 'characters/' + art.friend + '_idle.webp'));
+    invitation.append(image(art.invite || art.layers?.at(-1) || art.art || artRoot + 'characters/' + art.friend + '_idle.webp'));
     person.append(invitation);
   }
   field.append(tree, person);

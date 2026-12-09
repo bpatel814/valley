@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "d33bc4b8ba4a";
+const CACHE_VERSION = "657feba60874";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -4054,12 +4054,12 @@ const PRECACHE_REVISIONS = {
   "./css/title-cast.css": "f4217cbb0921",
   "./css/town-tracks.css": "9fb95b992db3",
   "./css/toy-workshop.css": "0dfa3247b909",
-  "./css/valley-home.css": "6aa2e5fa14b3",
+  "./css/valley-home.css": "f1a1a9c6ef78",
   "./css/valley.css": "8d14288d0fd3",
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/word-alive.css": "7350f3223b80",
-  "./demo.html": "b79396abbae6",
-  "./index.html": "789efd468bb7",
+  "./demo.html": "006df1d45a16",
+  "./index.html": "fa84ce72e179",
   "./js/app.js": "10541474f6a0",
   "./js/audio/music.js": "1cf866c053b9",
   "./js/audio/recorder.js": "772f7771a61d",
@@ -4249,7 +4249,7 @@ const PRECACHE_REVISIONS = {
   "./js/world/garden-cafe.js": "6f8c6c1c6c8d",
   "./js/world/growing-mark-magic.js": "be578f63037d",
   "./js/world/idle-help.js": "21de222bd116",
-  "./js/world/keepsake-tree.js": "268bcccfcf97",
+  "./js/world/keepsake-tree.js": "4f78826e8035",
   "./js/world/kite-rooftop.js": "832784a049e3",
   "./js/world/kite-sounds.js": "14fcd43c644f",
   "./js/world/lazy-screen.js": "8647303991a8",
@@ -4259,9 +4259,9 @@ const PRECACHE_REVISIONS = {
   "./js/world/name-gifts.js": "623a8b12f368",
   "./js/world/palette.js": "face2cb20a96",
   "./js/world/picture-view.js": "60448bd37230",
-  "./js/world/pip.js": "66c41f5e99df",
-  "./js/world/play-invitation.js": "8c1f1bd8a634",
-  "./js/world/router.js": "2ac7d7960e9a",
+  "./js/world/pip.js": "ad027a8abd3b",
+  "./js/world/play-invitation.js": "25027078302b",
+  "./js/world/router.js": "29da04bb6b97",
   "./js/world/scene.js": "e860c40c49b7",
   "./js/world/scrapbook.js": "163ec81bac10",
   "./js/world/screens/animal-friends.js": "1f0186caeb03",
@@ -4276,7 +4276,7 @@ const PRECACHE_REVISIONS = {
   "./js/world/screens/grandma.js": "b076c0b9ae60",
   "./js/world/screens/ice-cream-shop.js": "48aab65b6ee7",
   "./js/world/screens/mama-break.js": "40effaa08f25",
-  "./js/world/screens/map.js": "6d6fa53eaac6",
+  "./js/world/screens/map.js": "6bcf3502d44a",
   "./js/world/screens/meadow.js": "e71db3c0e079",
   "./js/world/screens/music-band.js": "214e44c4bb65",
   "./js/world/screens/picnic.js": "a07903695658",
@@ -4292,7 +4292,7 @@ const PRECACHE_REVISIONS = {
   "./js/world/screens/water-garden.js": "e4946cc4977d",
   "./js/world/screens/welcome.js": "f54ac2265432",
   "./js/world/show-and-tell.js": "d8f05f1ff01e",
-  "./js/world/valley-places.js": "3fc0f262315f",
+  "./js/world/valley-places.js": "a686c0e31ee1",
   "./js/world/welcome-entry.js": "a460adeec00f",
   "./js/world/word-alive.js": "67651475a1bc",
   "./js/world/word-friend.js": "b28cbf40e001",

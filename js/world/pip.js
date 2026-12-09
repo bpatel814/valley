@@ -104,6 +104,19 @@ class Pip {
     this._flightDone = null; this._timers = new Set();
     this._introOffs = []; this._introVersion = 0;
     this.onboarding = false; this._firstStroke = false;
+    bus.on('route:waiting', detail => this._waitWith(detail));
+  }
+  // A slow first open from the map (router.js): Pip flies to the door she
+  // tapped and waits on it with her, instead of a worded "Opening…".
+  _waitWith(detail) {
+    if (!this.el || this.el.style.opacity !== '1' || !detail?.target?.isConnected) return;
+    const c = center(detail.target);
+    if (!c) return;
+    detail.handled = true;
+    const size = this.el.offsetWidth || 80;
+    const x = Math.min(window.innerWidth - size / 2, c.rect.right - size * .15);
+    const y = Math.max(size / 2, c.rect.top + size * .2);
+    void this.moveTo(x, y, 420).then(arrived => { if (arrived) void this.happy(); });
   }
   ensure() {
     if (this.el) return this.el;
@@ -115,7 +128,11 @@ class Pip {
     this.el.tabIndex = -1;
     const describe = () => {
       if (router.current() !== 'map') return;
-      loopPip(this.el); speech.say(mapPromptKey(!!document.querySelector('.map-group-panel')));
+      loopPip(this.el);
+      // The valley map flies Pip to a door and names it; elsewhere Pip asks.
+      const ask = { handled: false };
+      bus.emit('pip:describe', ask);
+      if (!ask.handled) speech.say(mapPromptKey(!!document.querySelector('.map-group-panel')));
     };
     onPaintedTouch(this.el, describe, 'Hear places to play');
     this.layer.append(this.el);

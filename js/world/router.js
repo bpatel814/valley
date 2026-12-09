@@ -20,7 +20,61 @@ function reduced() {
   return document.documentElement.classList.contains('reduced-motion') ||
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
-export function init(el) { root = el || document.getElementById('app'); return root; }
+// What she last pressed, so a slow first open can keep it pressed (Dec 9).
+let lastPress = null, pressWatch = false;
+function notePress(event) {
+  if (event.button !== 0) return;
+  lastPress = { el: event.target?.closest?.('button,[role="button"]') || null, at: performance.now() };
+}
+export function init(el) {
+  root = el || document.getElementById('app');
+  if (!pressWatch && typeof document !== 'undefined' && typeof document.addEventListener === 'function') { document.addEventListener('pointerdown', notePress, true); pressWatch = true; }
+  return root;
+}
+
+// A first open can take a few seconds. She cannot read, so instead of a worded
+// "Opening…" pill the thing she tapped stays pressed and Pip waits beside it:
+// the map's own Pip flies over (pip.js answers 'route:waiting'), elsewhere a
+// small Pip in a cream circle bobs beside her button. Shown 180 ms in, gone the
+// moment the next screen is ready to fade in.
+const WAITING_PIP = 'assets/art/final/characters/pip_idle.webp';
+function showWaiting(parent, from, to) {
+  const recent = lastPress && performance.now() - lastPress.at < 4000 && lastPress.el?.isConnected ? lastPress.el : null;
+  const detail = { from, to, target: recent, handled: false };
+  recent?.classList.add('is-down', 'is-waiting');
+  bus.emit('route:waiting', detail);
+  let cue = null, bob = null;
+  if (!detail.handled) {
+    const size = 84;
+    cue = document.createElement('div');
+    cue.className = 'route-loading';
+    cue.setAttribute('role', 'status');
+    cue.setAttribute('aria-label', 'Opening');
+    const pip = document.createElement('img');
+    pip.src = WAITING_PIP; pip.alt = ''; pip.draggable = false;
+    Object.assign(pip.style, { width: '80%', height: '80%', objectFit: 'contain' });
+    cue.append(pip);
+    let left = innerWidth / 2 - size / 2, top = innerHeight - size - Math.max(18, innerHeight * .04);
+    const box = recent?.getBoundingClientRect?.();
+    if (box?.width) {
+      left = box.right + 10 + size <= innerWidth ? box.right + 10 : Math.max(8, box.left - 10 - size);
+      top = Math.min(innerHeight - size - 8, Math.max(8, box.top + box.height / 2 - size / 2));
+    }
+    Object.assign(cue.style, {
+      position: 'fixed', left: left + 'px', top: top + 'px', zIndex: '80', width: size + 'px', height: size + 'px',
+      display: 'grid', placeItems: 'center', borderRadius: '50%', background: 'rgba(255,253,248,.94)',
+      boxShadow: '0 4px 18px rgba(76,55,48,.18)', pointerEvents: 'none',
+    });
+    parent.append(cue);
+    bob = reduced() ? null : cue.animate?.([{ translate: '0 0' }, { translate: '0 -8px' }, { translate: '0 0' }],
+      { duration: 1300, iterations: Infinity, easing: 'ease-in-out' });
+  }
+  return () => {
+    bob?.cancel(); cue?.remove();
+    recent?.classList.remove('is-down', 'is-waiting');
+    bus.emit('route:waited', detail);
+  };
+}
 export function register(screen) {
   if (screen && typeof screen.id === 'string' && typeof screen.mount === 'function') screens.set(screen.id, screen);
   return screen;
@@ -69,21 +123,9 @@ export async function go(id, params = {}, opts = {}) {
     moving = false;
     return false;
   }
-  let loading = null;
-  const loadingTimer = old ? setTimeout(() => {
-    loading = document.createElement('div');
-    loading.className = 'route-loading';
-    loading.setAttribute('role', 'status');
-    loading.setAttribute('aria-live', 'polite');
-    loading.textContent = 'Opening…';
-    Object.assign(loading.style, {
-      position: 'absolute', left: '50%', bottom: 'max(18px, 4vh)', zIndex: '80',
-      transform: 'translateX(-50%)', padding: '10px 18px', borderRadius: '999px',
-      background: 'rgba(255,253,248,.96)', color: '#654f48', fontWeight: '700',
-      boxShadow: '0 4px 18px rgba(76,55,48,.18)', pointerEvents: 'none',
-    });
-    parent.append(loading);
-  }, 180) : 0;
+  let stopWaiting = null;
+  const waitingTimer = old ? setTimeout(() => { stopWaiting = showWaiting(parent, old.id, id); }, 180) : 0;
+  const doneWaiting = () => { clearTimeout(waitingTimer); stopWaiting?.(); stopWaiting = null; };
   if (old) old.host.inert = true;
   try {
     await art.ensureRoute(id, params);
@@ -91,15 +133,14 @@ export async function go(id, params = {}, opts = {}) {
     // Published art has procedural fallbacks. A damaged optional image must not
     // strand navigation, and ensureRoute already retries PNG after WebP.
     console.info('[router] art fallback', id, error && (error.name || error.message));
-  } finally {
-    if (loadingTimer) clearTimeout(loadingTimer);
-    loading?.remove();
   }
   const el = document.createElement('section');
   el.className = 'screen is-entering';
   el.dataset.screen = id;
   el.setAttribute('aria-label', id === 'map' ? 'Rayna’s Valley' : id);
   el.style.opacity = '0';
+  // While a screen is still arriving (invisible), her taps must not reach it.
+  el.style.pointerEvents = 'none';
   if (old) {
     old.host.classList.add('is-leaving');
     bus.emit('screen:leave', { id: old.id, next: id });
@@ -117,16 +158,19 @@ export async function go(id, params = {}, opts = {}) {
     else await resume.enterRoute(id, params);
     await screen.mount(el, params || {});
     mounted = true;
+    doneWaiting();
     const dist = reduced() ? 0 : 16;
     const incoming = opts.dir === 'right' ? -dist : dist;
     const axis = opts.dir === 'up' ? 'Y' : 'X';
     const duration = reduced() ? 140 : 300;
     el.style.opacity = '';
+    el.style.pointerEvents = '';
     await Promise.all([
       animate(el, [{ opacity: 0, transform: `translate${axis}(${incoming}px)` }, { opacity: 1, transform: 'none' }], duration),
       old ? animate(old.host, [{ opacity: 1 }, { opacity: 0 }], duration) : Promise.resolve(),
     ]);
   } catch (error) {
+    doneWaiting();
     console.error('[router] mount', id, error);
     await resume.enterRoute('map');
     cleanup(entry);
@@ -140,7 +184,9 @@ export async function go(id, params = {}, opts = {}) {
     el.append(recovery);
     entry.screen = { id, onBack: () => go('map', {}, { force: true }) };
   } finally {
+    doneWaiting();
     old?.host.remove();
+    el.style.pointerEvents = '';
     el.classList.remove('is-entering');
     parent.removeAttribute('aria-busy');
     moving = false;
