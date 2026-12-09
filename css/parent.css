@@ -478,10 +478,8 @@ html.hand-left .rv-parent-entry-hint { right: auto; left: calc(100% + 8px); }
 
 .rv-adult-gate-card h2 { margin: 0 0 8px; font-size: 28px; }
 .rv-adult-gate-card p { margin: 0 0 18px; font-size: 22px; font-weight: 600; }
-/* Ten keys in two rows of five: the answer is typed one digit at a time. */
+/* Ten keys in two rows of five: one tap on the answer. */
 .rv-adult-choices { display: grid; grid-template-columns: repeat(5, minmax(56px, 72px)); justify-content: center; gap: 10px; }
-.rv-adult-gate-card .rv-adult-how { margin: -10px 0 6px; font-size: 16px; font-weight: 500; opacity: .8; }
-.rv-adult-gate-card .rv-adult-typed { margin: 0 0 12px; font-size: 30px; font-weight: 700; letter-spacing: 6px; }
 .rv-adult-gate-card { max-height: calc(100vh - 40px); overflow-y: auto; }
 .rv-adult-choices button,
 .rv-adult-cancel {

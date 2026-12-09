@@ -38,7 +38,7 @@ export function homeScreenMoveSteps({ world = savedWorld.id, standalone = launch
     steps: [
       "Tap save a backup above. When Safari asks, tap Download. Check Files → Downloads shows " + file + ".",
       "In Safari tap Share (the square with an arrow) → Add to Home Screen. If you see “Open as Web App”, leave it on. Tap Add.",
-      "Open the new icon, then open Grown-ups: hold the gear for a second, then tap the answer to the sum one digit at a time (7 + 5: tap 1, then 2). The top must say “Open now: Rayna’s saved world.” If it says Shared earlier play, tap Open Rayna’s saved world in the Play card.",
+      "Open the new icon, then open Grown-ups: hold the gear for a second, then tap the answer to the sum (3 + 4: tap 7). The top must say “Open now: Rayna’s saved world.” If it says Shared earlier play, tap Open Rayna’s saved world in the Play card.",
       "Tap load a backup, then choose the backup file → Browse → Downloads → " + file + ". Wait for “Loaded the backup”.",
       "Check her tree ornaments, Stories → her storybook, Progress and Gallery.",
       "Close the app from the app switcher and open it from the icon again. Her things must still be there.",

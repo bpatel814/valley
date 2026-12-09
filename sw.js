@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "7035fea389ba";
+const CACHE_VERSION = "ed4f53434f3b";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -4158,7 +4158,7 @@ const PRECACHE_REVISIONS = {
   "./css/map.css": "e21bfd0b5fc9",
   "./css/mark-magic.css": "5b458669d032",
   "./css/music-band.css": "403e79e386f1",
-  "./css/parent.css": "fdfb97a5b50c",
+  "./css/parent.css": "314f91f964a2",
   "./css/picnic.css": "5a5f6dd9f06d",
   "./css/picture-post.css": "f6c30cb69577",
   "./css/play-stage.css": "4c87b9591165",
@@ -4178,8 +4178,8 @@ const PRECACHE_REVISIONS = {
   "./css/valley.css": "82ee5449becc",
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/word-alive.css": "7350f3223b80",
-  "./demo.html": "920e24585cfb",
-  "./index.html": "ac7cad80478a",
+  "./demo.html": "a36fd47d4d57",
+  "./index.html": "3c59a6667c8b",
   "./js/app.js": "2f875da4497f",
   "./js/audio/music.js": "28ee46dc47a9",
   "./js/audio/recorder.js": "772f7771a61d",
@@ -4305,8 +4305,8 @@ const PRECACHE_REVISIONS = {
   "./js/engine/viewport.js": "4b130b3aff52",
   "./js/parent/corner.js": "515933e20ef4",
   "./js/parent/gallery.js": "1955737d133b",
-  "./js/parent/gate.js": "af6c74d64d3c",
-  "./js/parent/home-screen-move.js": "0dc01658d642",
+  "./js/parent/gate.js": "29fd9fd1cf92",
+  "./js/parent/home-screen-move.js": "05b243480924",
   "./js/parent/listening-catalog.js": "635f591c7108",
   "./js/parent/listening-room.js": "73f14de6cbba",
   "./js/parent/listening-ui.js": "8c0ace9d4b78",
