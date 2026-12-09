@@ -8,6 +8,7 @@ import { prepareToyPhoto, addToyPhoto, flushToyPhotos, withPhotoImportsPaused, p
 // Everything here is local: nothing is ever sent anywhere.
 
 import { parentShareLinks } from "./share-links.js";
+import { seasonSection } from "./season-preview.js";
 import * as progress from "../state/progress.js";
 import * as settings from "../state/settings.js";
 import * as session from "../state/session.js";
@@ -1555,6 +1556,7 @@ function build() {
   ]);
   const grid = h("div", { class: "rv-grid" }, [
     sessionSection(),
+    seasonSection({ flush: flushSavedPlayWrites }),
     progressSection(refreshers),
     gallerySection(refreshers),
     toyPhotoSection(refreshers),

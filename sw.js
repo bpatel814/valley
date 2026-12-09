@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "88d229fc397e";
+const CACHE_VERSION = "85881ceb537f";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -1520,6 +1520,7 @@ const PRECACHE = [
   "./js/parent/narration-review.js",
   "./js/parent/play-start.js",
   "./js/parent/recording-hold.js",
+  "./js/parent/season-preview.js",
   "./js/parent/share-links.js",
   "./js/pwa.js",
   "./js/state/animal-friends.js",
@@ -3625,8 +3626,8 @@ const PRECACHE_REVISIONS = {
   "./css/valley.css": "652c7dd8e787",
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/word-alive.css": "7c6ac0e33d04",
-  "./demo.html": "24c7e8e2a840",
-  "./index.html": "e38309ad8347",
+  "./demo.html": "28438915544f",
+  "./index.html": "d22bc0b29781",
   "./js/app.js": "b9eeed5f9527",
   "./js/audio/music.js": "1cf866c053b9",
   "./js/audio/recorder.js": "772f7771a61d",
@@ -3718,7 +3719,7 @@ const PRECACHE_REVISIONS = {
   "./js/data/river-run.js": "b262ad9bc89f",
   "./js/data/rolling-day.js": "cae10a82dd09",
   "./js/data/rolling-run.js": "10599d37c564",
-  "./js/data/season.js": "492c3b46d02e",
+  "./js/data/season.js": "366c7e844ee9",
   "./js/data/shop-phrases.js": "6a3d936c3c9f",
   "./js/data/show-and-tell-phrases.js": "ed90fb7dea15",
   "./js/data/show-and-tell.js": "1cab1ac26822",
@@ -3746,7 +3747,7 @@ const PRECACHE_REVISIONS = {
   "./js/engine/scorer.js": "fe161f35af41",
   "./js/engine/tracer.js": "50b144a4122d",
   "./js/engine/viewport.js": "4b130b3aff52",
-  "./js/parent/corner.js": "29b7d78d91b6",
+  "./js/parent/corner.js": "4408167714d3",
   "./js/parent/gallery.js": "1955737d133b",
   "./js/parent/gate.js": "37472fc5669b",
   "./js/parent/listening-catalog.js": "635f591c7108",
@@ -3755,6 +3756,7 @@ const PRECACHE_REVISIONS = {
   "./js/parent/narration-review.js": "92f65e54ce78",
   "./js/parent/play-start.js": "8cd159ec6d93",
   "./js/parent/recording-hold.js": "c5d2e222d47c",
+  "./js/parent/season-preview.js": "68c4ecdef688",
   "./js/parent/share-links.js": "906a73356d89",
   "./js/pwa.js": "3fee38b82534",
   "./js/state/animal-friends.js": "9bbe4dcfc25b",
@@ -3808,8 +3810,8 @@ const PRECACHE_REVISIONS = {
   "./js/world/garden-cafe.js": "6f8c6c1c6c8d",
   "./js/world/growing-mark-magic.js": "be578f63037d",
   "./js/world/idle-help.js": "21de222bd116",
-  "./js/world/keepsake-tree.js": "f109e363ec83",
-  "./js/world/kite-rooftop.js": "f5905b6412b4",
+  "./js/world/keepsake-tree.js": "b38074d5defd",
+  "./js/world/kite-rooftop.js": "1530dc348cc6",
   "./js/world/lazy-screen.js": "8647303991a8",
   "./js/world/living-guidance.js": "969ea229f963",
   "./js/world/mandir.js": "607e32ada5f4",

@@ -1,5 +1,5 @@
 import { kiteArt, openKiteRoof, paintJanuarySky } from './kite-rooftop.js';
-import { christmasActive, christmasArt, uttarayanActive, valleyLandscape } from '../data/season.js';
+import { christmasActive, christmasArt, seasonNow, uttarayanActive, valleyLandscape } from '../data/season.js';
 import { PEOPLE, personPose } from '../data/people.js';
 import progress from '../state/progress.js';
 import settings from '../state/settings.js';
@@ -50,7 +50,7 @@ function setPosition(el, x, y) {
 }
 
 export function keepsakeGarden({ root, field, items, doors = [], dailyVisit }) {
-  const date = new Date();
+  const date = seasonNow();
   const winter = christmasActive(settings.get(), date);
   const january = uttarayanActive(settings.get(), date);
   const season = winter ? 'christmas' : january ? 'uttarayan' : 'garden';

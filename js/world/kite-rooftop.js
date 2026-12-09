@@ -2,6 +2,7 @@ import { PEOPLE, personPose } from '../data/people.js';
 import { iconSVG } from './router.js';
 import progress from '../state/progress.js';
 import sfx from '../audio/sfx.js';
+import { seasonNow } from '../data/season.js';
 
 const art = 'assets/art/final/';
 export const kiteArt = art + 'marks/kite.webp';
@@ -55,7 +56,7 @@ function distantKites(host, date) {
     host.append(kite);
   }
 }
-export function paintJanuarySky(host, date = new Date()) {
+export function paintJanuarySky(host, date = seasonNow()) {
   const sky = node('div','valley-kite-sky');
   sky.setAttribute('aria-hidden','true');
   distantKites(sky,date);
@@ -64,7 +65,7 @@ export function paintJanuarySky(host, date = new Date()) {
 }
 
 // This is a visit to the family's roof, opened from the existing keepsake spot.
-export function openKiteRoof(root, { onClose, showAlbum, date = new Date() }) {
+export function openKiteRoof(root, { onClose, showAlbum, date = seasonNow() }) {
   const view = node('dialog','kite-rooftop');
   view.setAttribute('aria-label','Fly kites with Dada');
   const sky = node('div','kite-flight-sky');
