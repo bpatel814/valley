@@ -176,7 +176,8 @@ async function present(game, replay = false) {
       named = quiet ? Promise.resolve() : say('name_' + part.dataset.part);
       if (i < parts.length - 1) await Promise.all([wait(calm ? 450 : quiet ? 550 : 620), Promise.race([named, wait(950)])]);
     }
-    await Promise.all([named, wait(450)]);
+    // A clip that is slow to load never holds the order up: at most 1.5 s more.
+    await Promise.all([Promise.race([named, wait(1500)]), wait(450)]);
     landed = true;
     await Promise.race([wait(150), new Promise((resolve) => (skip = resolve))]);
     if (!alive()) return;
@@ -246,13 +247,32 @@ function inScene(game, point) {
   const r = game.scene.getBoundingClientRect();
   return { x: point.x - r.left, y: point.y - r.top };
 }
+/** The shop's stylesheet; resolves once it has loaded (or failed), so nothing is drawn unstyled. */
 function loadStyles() {
-  if (document.getElementById('ice-cream-styles')) return;
-  const link = node('link', '');
-  link.id = 'ice-cream-styles';
-  link.rel = 'stylesheet';
-  link.href = 'css/ice-cream-shop.css';
-  document.head.append(link);
+  let link = document.getElementById('ice-cream-styles');
+  if (!link) {
+    link = node('link', '');
+    link.id = 'ice-cream-styles';
+    link.rel = 'stylesheet';
+    link.href = 'css/ice-cream-shop.css';
+    link.addEventListener('load', () => (link.dataset.ready = 'true'), { once: true });
+    link.addEventListener('error', () => (link.dataset.ready = 'true'), { once: true });
+    document.head.append(link);
+  }
+  if (link.dataset.ready || link.sheet) return Promise.resolve();
+  return new Promise((done) => {
+    link.addEventListener('load', done, { once: true });
+    link.addEventListener('error', done, { once: true });
+  });
+}
+/** The paintings the counter opens with, fetched and decoded before it is shown. */
+function preload(paths) {
+  return Promise.all(paths.filter(Boolean).map((src) => new Promise((done) => {
+    const img = new Image();
+    img.onload = img.onerror = () => done();
+    img.src = src;
+    img.decode?.().then(done, done);
+  })));
 }
 function say(key) {
   return speech.say('shop_' + key);
@@ -296,7 +316,7 @@ function noteOrder(game, change) {
 function beginOrder(game, returning = false) {
   const { served, dish } = game.state;
   // Each order gets its own two "show me the way" taps and a fresh-sized catch.
-  Object.assign(game, { taps: 0, misses: 0, gap: null, sprinkles: null, machine: null });
+  Object.assign(game, { taps: 0, misses: 0, gap: null, sprinkles: null, machine: null, idleHints: 0, fixHints: 0 });
   game.memory = planOrder(game.memory, served, game.winter, session.today(), Date.now(), dish, shopNow(game));
   const pin = game.memory.current, order = orderNow(game);
   if (!dishFits(dish, pin.order, served, game.winter))
@@ -396,18 +416,45 @@ function idleInvitation(game) {
   }
   if (fixing(game) && !exactDish(game.state.dish, orderNow(game))) {
     // Putting it right: the wrong parts wobble again and the guide says it warmly.
-    if (wobbleWrong(game)) setTimeout(() => fixing(game) && !game.busy && guide(game, 'again'), 430);
-    else guide(game, nextStep(game)[0]);
+    // From the second time on, the undo arrow glows too: that is how a part comes off.
+    game.fixHints = (game.fixHints || 0) + 1;
+    if (wobbleWrong(game)) {
+      if (game.fixHints >= 2) game.scene.querySelector('.scoop-undo')?.classList.add('scoop-hint');
+      setTimeout(() => fixing(game) && !game.busy && guide(game, 'again'), 430);
+    } else guide(game, nextStep(game)[0]);
     return () => game.scene.querySelectorAll('.scoop-hint').forEach((el) => el.classList.remove('scoop-hint'));
   }
   const [key, selector] = nextStep(game);
-  // The hint puts a hidden picture back, the same help as a peek. Before she
-  // has picked a cone or cup the picture is still up, so nothing is counted.
-  showOrder(game, true, false);
+  // A hidden order is hers to remember. The first hint only points at the next
+  // step and says it; the second makes the faded picture in the bubble glow (a
+  // tap there is how she looks); only the third, about 50 s without a touch,
+  // brings the picture back itself, and that counts as one look at most, never
+  // as a struggle. Before she has picked a cone or cup the picture is up anyway.
+  const ghost = game.scene.querySelector('.scoop-ticket.is-hidden-order');
+  if (ghost) {
+    game.idleHints = (game.idleHints || 0) + 1;
+    // These hints keep coming (20 s apart) even if she does nothing in between.
+    game.hinted = game.idleHints >= 3;
+    if (game.idleHints === 2) {
+      ghost.classList.add('scoop-hint');
+      guide(game, 'memory');
+      return () => ghost.classList.remove('scoop-hint');
+    }
+    if (game.idleHints >= 3) revealForHelp(game);
+  }
   const target = game.scene.querySelector(selector);
   target?.classList.add('scoop-hint');
   guide(game, key);
   return () => target?.classList.remove('scoop-hint');
+}
+/** The game shows the order because she has been stuck a long while: one look, at most. */
+function revealForHelp(game) {
+  const ticket = game.scene.querySelector('.scoop-ticket');
+  if (!ticket || game.presenting) return;
+  noteOrder(game, { paused: true });
+  if (ticket.classList.contains('is-recall')) return void render(game, !!game.state.dish.base);
+  ticket.classList.remove('is-hidden-order');
+  ticket.setAttribute('aria-label', 'Picture of the order');
 }
 function paintCabinet(game, order) {
   const { dish, served } = game.state;
@@ -419,9 +466,10 @@ function paintCabinet(game, order) {
   // On a topping order the topping row is there from the cone or cup on (waiting
   // until a scoop is in), so the flavours never jump up under her finger.
   const topChoices = dish.base && (order.topping || dish.base === 'cocoa') ? TOPPINGS : [];
-  function shelf(ids, toppings) {
+  function shelf(ids, toppings, folded = false) {
     if (!ids.length) return;
     const group = node('div', toppings ? 'scoop-toppings' : 'scoop-options');
+    if (folded) fold(group);
     group.dataset.bases = String(!dish.base);
     group.dataset.count = ids.length;
     ids.forEach((id) => {
@@ -438,10 +486,13 @@ function paintCabinet(game, order) {
   }
   // Only what her next move can be: once soft serve is chosen, the scoop tubs fold away
   // (undo takes the cone back to choose again); once a scoop is in, the swirls do.
-  if (!(dish.base && (game.machine || dish.swirl))) shelf(choices, false);
+  // A folded row keeps its place, so nothing she can still use moves under her finger.
+  const machine = game.visit?.owned.includes('machine') && BASES.includes(dish.base);
+  shelf(choices, false, !!(dish.base && (game.machine || dish.swirl)));
   // With the machine in the shop, the three soft-serve flavours have their own row.
-  if (game.visit?.owned.includes('machine') && BASES.includes(dish.base) && !dish.scoops.length) {
+  if (machine) {
     const group = node('div', 'scoop-swirls');
+    if (dish.scoops.length) fold(group);
     for (const flavor of SWIRLS) {
       const b = button('scoop-pot scoop-soft', LABELS['swirl-' + flavor], () => openMachine(game, flavor));
       b.dataset.soft = flavor;
@@ -453,6 +504,12 @@ function paintCabinet(game, order) {
   }
   shelf(topChoices, true);
   return cabinet;
+}
+/** A row that is not for now: still there, keeping its space, not seen and not touchable. */
+function fold(group) {
+  group.classList.add('is-folded');
+  group.setAttribute('aria-hidden', 'true');
+  group.inert = true;
 }
 /** The cone and the cup; Santa's cocoa in winter; the kulfi once she has saved for it. */
 const basesNow = (game) => [...BASES, ...(game.winter ? ['cocoa'] : []), ...(game.visit?.owned.includes('kulfi') ? ['kulfi'] : [])];
@@ -533,18 +590,17 @@ function takeOff(game, part) {
 /**
  * The lines that introduce a step are said the first time she meets that step
  * in a visit, and at most once a visit. A smaller order says nothing new, so
- * nothing ever announces that it got easier. New flavours keep their once-ever line.
+ * nothing ever announces that it got easier. (A new flavour is named only as it
+ * lands in an order, never as the order hides.)
  */
 function introduce(game, dish, next, order) {
-  const { served } = game.state, said = game.introduced;
+  const said = game.introduced;
   const once = (key) => {
     if (said.has(key)) return;
     said.add(key);
     guide(game, key);
   };
   if (!dish.base) {
-    if (served === 5) return guide(game, 'blueberry');
-    if (served === 8) return guide(game, 'honey');
     if (!order.memory) return;
     const count = order.scoops.length, bigger = count > game.biggest;
     game.biggest = Math.max(game.biggest, count);
@@ -704,15 +760,32 @@ async function react(game, last, coin, fixed, remembered) {
     await wait(180);
   } else await wait(calmMotion() ? 450 : 1150);
   if (!alive()) return;
-  if (fixed) await say('fixed');
-  else if (remembered) await say('remembered');
-  else if (!last.matched) await say('surprise');
+  // Each line is waited for, but never longer than a slow clip deserves.
+  const spoken = (key) => Promise.race([say(key), wait(2600)]);
+  if (fixed) await spoken('fixed');
+  else if (remembered) {
+    // Their favourite, from memory: a heart rises from them and they thank her their own way.
+    heartRise(game);
+    await spoken('remembered');
+  } else if (!last.matched) await spoken('surprise');
   if (!alive()) return;
-  await say(last.guest.replaceAll('-', '_'));
+  await spoken((remembered ? 'fav_known_' : '') + last.guest.replaceAll('-', '_'));
   if (!alive() || !lineDone(game.visit, game.state.served)) return;
   // That was the last customer in the line: the shop closes for a moment.
   await wait(Math.max(600, 2800 - (performance.now() - started)));
   if (alive()) closeShop(game);
+}
+/** A heart floats up from the customer and fades (she made their favourite by heart). */
+function heartRise(game) {
+  const guest = game.scene.querySelector('.scoop-guest');
+  if (!guest || calmMotion()) return;
+  const g = inScene(game, centre(guest));
+  const heart = image('assets/art/final/stickers/draw_heart.webp');
+  heart.className = 'scoop-heart-rise';
+  heart.style.left = g.x + 'px';
+  heart.style.top = g.y - guest.getBoundingClientRect().height * 0.2 + 'px';
+  game.scene.append(heart);
+  heart.addEventListener('animationend', () => heart.remove(), { once: true });
 }
 /** The coin flies from the customer into the jar and lands with a clink. */
 function dropCoin(game) {
@@ -945,8 +1018,9 @@ function paintLine(game) {
   const closing = game.phase === 'closing';
   const arriving = game.lineArrives;
   game.lineArrives = false;
-  // While someone is tasting, the next customer is still in the line.
-  const from = state.served + (state.last || game.reopened ? 0 : 1);
+  // The one at the counter is not in the line; nor, while someone is tasting (or the
+  // shop has just opened again), is the next one: their face is on the bell.
+  const from = state.served + (state.last || game.reopened ? (lineDone(visit, state.served) ? 0 : 1) : 1);
   const want = closing || game.phase === 'delivery' ? [] : Array.from({ length: Math.max(0, visit.start + visit.size - from) }, (_, i) => from + i);
   const have = new Map([...lineEl.children].filter((el) => !el.classList.contains('is-leaving')).map((el) => [Number(el.dataset.n), el]));
   for (const [n, face] of have) {
@@ -968,6 +1042,14 @@ function paintLine(game) {
       lineEl.append(face);
     }
     face.style.order = String(i);
+    // A small heart on everyone whose favourite she knows by heart.
+    const known = !!game.favs?.known.includes(guestFor(n, game.winter));
+    let badge = face.querySelector('.scoop-face-heart');
+    if (known && !badge) {
+      badge = image('assets/art/final/stickers/draw_heart.webp');
+      badge.className = 'scoop-face-heart';
+      face.append(badge);
+    } else if (!known) badge?.remove();
   });
   lineEl.setAttribute('aria-label', want.length + ' customers waiting in line');
 }
@@ -1030,6 +1112,8 @@ function render(game, editing = false, coinIncoming = false) {
   paintShelf(game);
   if (closing) return;
   if (delivering) return void scene.append(paintDelivered(game));
+  // Open again after a new tub: it stays in sight with the others until she rings someone in.
+  if (game.reopened && justPlaced(game)) scene.append(waitingCabinet(game, game.visit.newest.id, true));
   if (customer) {
     const character = button(
       'scoop-guest',
@@ -1268,7 +1352,7 @@ function startDelivery(game) {
     if (!alive()) return;
     await wait(250);
     if (!alive()) return;
-    guide(game, where);
+    sayWhere(game);
     for (const gap of [9000, 11000, 30000, 30000, 30000, 30000]) {
       await wait(gap);
       if (!alive()) return;
@@ -1277,9 +1361,16 @@ function startDelivery(game) {
       box?.classList.remove('is-nudged');
       void box?.offsetWidth;
       box?.classList.add('is-nudged');
-      guide(game, where);
+      sayWhere(game);
     }
   })();
+}
+/** "Put it on the shelf!" / "Put it with the others!", never twice within a few seconds. */
+function sayWhere(game) {
+  const now = performance.now();
+  if (now - (game.whereSaidAt || -1e9) < 4500) return;
+  game.whereSaidAt = now;
+  guide(game, game.deliverLine || 'shelf');
 }
 function paintDelivered(game) {
   const item = nextItem(game.visit);
@@ -1296,12 +1387,16 @@ function paintDelivered(game) {
   box.addEventListener('keydown', (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), placeItem(game, box)));
   return box;
 }
-/** The cabinet as she will see it next, not to be touched yet, with one empty place glowing. */
-function waitingCabinet(game, id) {
+/**
+ * The cabinet as she will see it next, not to be touched yet: with one empty place
+ * glowing at the end of the row while the new tub (or the kulfi) waits, and with
+ * it standing there, glowing, once she has put it away (until she rings someone in).
+ */
+function waitingCabinet(game, id, placed = false) {
   const cabinet = node('div', 'scoop-cabinet is-waiting');
   cabinet.setAttribute('aria-hidden', 'true');
   const kulfi = !TUBS.includes(id);
-  const ids = kulfi ? basesNow(game).filter((b) => b !== 'kulfi') : flavorsFor(game.state.served, game.visit.owned);
+  const ids = (kulfi ? basesNow(game) : flavorsFor(game.state.served, game.visit.owned)).filter((one) => one !== id);
   const group = node('div', 'scoop-options');
   group.dataset.bases = String(kulfi);
   group.dataset.count = ids.length + 1;
@@ -1310,12 +1405,18 @@ function waitingCabinet(game, id) {
     pot.append(image(shopArt(one)));
     group.append(pot);
   }
-  const place = node('span', 'scoop-pot scoop-tub-place');
+  const place = node('span', placed ? 'scoop-pot is-placed' : 'scoop-pot scoop-tub-place');
   place.dataset.item = id;
+  if (placed) place.append(image(shopArt(ITEM_ART[id])));
   group.append(place);
   cabinet.append(group);
   return cabinet;
 }
+/** A tub or the kulfi put away just now, and nobody rung in since. */
+const justPlaced = (game) => {
+  const n = game.visit?.newest;
+  return !!n && isTub(n.id) && n.at === game.state.served && !game.state.last;
+};
 /** It glides up onto the shelf into its outline and lands with a thunk. Then the shop opens. */
 async function placeItem(game, box) {
   if (game.phase !== 'delivery' || game.placing || current !== game) return;
@@ -1396,7 +1497,7 @@ function deliveryInteractions(game) {
       h.box.classList.remove('is-hopping');
       void h.box.offsetWidth;
       h.box.classList.add('is-hopping');
-      if (!speech.isSpeaking?.()) guide(game, game.deliverLine || 'shelf');
+      sayWhere(game);
     } else void placeItem(game, h.box);
   };
   game.scene.addEventListener('pointerup', up);
@@ -1618,14 +1719,18 @@ function landingPoint(game, kind) {
   return { x: r.left + r.width / 2, y: r.bottom - up * r.height };
 }
 /** The dish's catch: generous, bigger after each miss this order, and after two misses anywhere off the cabinet. */
-function inCatch(game, x, y, from) {
+/** Where the dish and the cabinet are, read once when a drag starts (not on every move). */
+function catchRects(game) {
   const plate = workArea(game);
-  if (!plate) return false;
+  return plate ? { plate: plate.getBoundingClientRect(), cab: game.scene.querySelector('.scoop-cabinet')?.getBoundingClientRect() || null } : null;
+}
+function inCatch(game, x, y, from, rects = catchRects(game)) {
+  if (!rects) return false;
   const misses = game.misses || 0;
   if (misses >= 2) return Math.hypot(x - from.x, y - from.y) > 70;
-  const r = plate.getBoundingClientRect();
+  const r = rects.plate;
   if (misses === 1) {
-    const cab = game.scene.querySelector('.scoop-cabinet')?.getBoundingClientRect();
+    const cab = rects.cab;
     return x > (cab ? cab.right : r.left - r.width) - 10 && y > r.top - r.height * 0.9;
   }
   return x > r.left - r.width * 0.45 && x < r.right + r.width * 0.45 && y > r.top - r.height * 0.75 && y < r.bottom + r.height * 0.25;
@@ -1754,12 +1859,20 @@ function handsInteractions(game) {
     if (!e.isPrimary || e.button !== 0 || drag || game.busy || game.presenting || game.state.last || game.phase) return;
     const pot = e.target.closest('[data-ingredient]');
     const plate = !pot && e.target.closest('.scoop-plate');
-    if ((!pot && !plate) || pot?.disabled) return;
+    if (pot?.disabled) {
+      // Full (or not for now): it shakes its head with a tock, so the tap is answered.
+      pot.classList.remove('is-full-nudge');
+      void pot.offsetWidth;
+      pot.classList.add('is-full-nudge');
+      sfx.play('tap');
+      return;
+    }
+    if (!pot && !plate) return;
     game.pointerAt = performance.now();
     if (plate) return void (drag = { id: e.pointerId, x: e.clientX, y: e.clientY, plate: true });
     const id = pot.dataset.ingredient, kind = kindOf(id);
     const home = centre(pot);
-    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, at: performance.now(), ingredient: id, kind, home, moved: 0, last: { x: e.clientX, y: e.clientY } };
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, at: performance.now(), ingredient: id, kind, home, moved: 0, last: { x: e.clientX, y: e.clientY }, rects: catchRects(game), over: false };
     if (kind === 'base') return;
     // It comes up under her finger at once: the scoop curls up on the scooper with a scrape.
     drag.carry = carryFor(id, kind);
@@ -1783,8 +1896,8 @@ function handsInteractions(game) {
       if (drag.ghost) place(drag.ghost, e.clientX, e.clientY);
     } else {
       place(drag.carry, e.clientX, e.clientY);
-      const over = inCatch(game, e.clientX, e.clientY, drag.home);
-      target(over);
+      const over = inCatch(game, e.clientX, e.clientY, drag.home, drag.rects);
+      if (over !== drag.over) target((drag.over = over));
       if (drag.kind === 'shaker' && over && drag.moved > 20) {
         // A shake is a turn of direction (up and down, or side to side) after a little travel.
         const axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y', sign = Math.sign(axis === 'x' ? dx : dy);
@@ -1884,7 +1997,7 @@ function handsInteractions(game) {
   game.clearDrag = clear;
 }
 export async function mount(host) {
-  loadStyles();
+  const styled = loadStyles();
   const game = {
     host,
     scene: node('div', 'scoop-scene'),
@@ -1896,10 +2009,9 @@ export async function mount(host) {
   };
   current = game;
   host.classList.add('ice-cream-shop');
-  host.append(game.scene);
   mountControls(game);
-  game.scene.style.backgroundImage =
-    'url("' + (game.winter ? christmasArt('shop-counter') : snowySeason() ? 'assets/art/final/winter/shop.webp' : shopArt('counter')) + '")';
+  const backdrop = game.winter ? christmasArt('shop-counter') : snowySeason() ? 'assets/art/final/winter/shop.webp' : shopArt('counter');
+  game.scene.style.backgroundImage = 'url("' + backdrop + '")';
   await writes.catch(() => {});
   const raw = await db.getStrict('kv', SHOP_KEY);
   const rawMemory = await db.getStrict('kv', MEMORY_KEY);
@@ -1910,6 +2022,15 @@ export async function mount(host) {
   game.state = restoredShop(raw, game.winter);
   game.memory = restoredMemory(rawMemory, game.state.served, session.today(), Date.now());
   game.visit = restoredVisit(rawVisit, game.state.served, easyTonight(game.memory, session.today()), !!game.state.last);
+  // The counter is shown once its stylesheet and first paintings are in (at most 1.5 s),
+  // never as a bare room or one giant unstyled face.
+  const guest = game.state.last?.guest || guestFor(game.state.served, game.winter);
+  await Promise.race([
+    Promise.all([styled, preload([backdrop, guestArt(guest, game.state.last ? 'tasting' : 'ordering'), shopArt('bell'), shopArt('tip-jar'), shopArt('saving-shelf'), shopArt('coin-plank'), shopArt('sign-open')])]),
+    wait(1500),
+  ]);
+  if (current !== game) return;
+  host.prepend(game.scene);
   buildFixtures(game);
   if (game.state.last) {
     await credit(game);

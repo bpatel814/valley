@@ -142,8 +142,13 @@ export function canMake(dish, shop) {
   return dish.scoops.every((id) => !TUBS.includes(id) || owned.includes(id));
 }
 export const FAVORITES_KEY = 'ice-cream-shop:favorites:v1';
-/** Made right this many times, the favourite is asked for by heart. */
-export const BY_HEART_AFTER = 2;
+/**
+ * Made right this many times, the favourite is asked for by heart. Once: she sees
+ * it the first time it comes round, and the next time (about 30 orders later)
+ * she is asked to remember it. A look still lets her make it, and it is asked by
+ * heart again the time after.
+ */
+export const BY_HEART_AFTER = 1;
 /** The dish a favourite was, so a favourite changed in `shop-favorites.js` is learned afresh. */
 export const favoriteSig = (d) => [d.base, d.scoops.join('+'), d.swirl ? d.swirl.flavor + d.swirl.coils : '', d.topping].join('|');
 const FAV_PEOPLE = queue.filter((id) => id !== 'chellar');

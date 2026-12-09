@@ -56,6 +56,16 @@ const lines = {
   fav_unicorn_kitty: 'Unicorn Kitty’s favorite!',
   fav_veer: 'Veer’s favorite!',
   remembered: 'You remembered!',
+  // Each one's own thank-you when she made their favourite from memory.
+  fav_known_mama: 'Mama gives you a big hug!',
+  fav_known_daddy: 'Daddy gives you a high five!',
+  fav_known_dada: 'Dada claps for you!',
+  fav_known_hiralba: 'Hiral Ba gives you a kiss!',
+  fav_known_ba: 'Ba is so proud of you!',
+  fav_known_veer: 'Veer does a happy dance!',
+  fav_known_ishan: 'Ishan cheers for you!',
+  fav_known_bear: 'Bear gives you a big bear hug!',
+  fav_known_unicorn_kitty: 'Unicorn Kitty does a happy twirl!',
   // New tubs from the coins: their names, their arrival, and where they go.
   name_mango: 'Mango.',
   name_kesar: 'Kesar pista.',

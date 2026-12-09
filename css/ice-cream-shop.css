@@ -307,9 +307,33 @@
   transform-origin: center bottom;
   animation: scoop-ring 0.48s ease-out;
 }
+/* The help: a soft warm glow that breathes, on the thing itself (not a box drawn round it). */
 .scoop-scene .scoop-hint {
-  outline: 4px solid #78513b;
-  outline-offset: 2px;
+  outline: none;
+  box-shadow: 0 0 0 4px #fff4c4, 0 0 16px 6px #ffe38ab0;
+  animation: scoop-hint-glow 1.5s ease-in-out infinite;
+}
+.scoop-scene .scoop-bell.scoop-hint {
+  box-shadow: none;
+  animation: none;
+}
+.scoop-scene .scoop-bell.scoop-hint > img {
+  animation: scoop-hint-bell 1.5s ease-in-out infinite;
+}
+@keyframes scoop-hint-glow {
+  50% { box-shadow: 0 0 0 6px #fff4c4, 0 0 26px 10px #ffe38ae0; }
+}
+@keyframes scoop-hint-bell {
+  0%, 100% { filter: drop-shadow(0 0 6px #ffe38a) drop-shadow(0 1px 1px #6e4c3b55); transform: none; }
+  50% { filter: drop-shadow(0 0 16px #ffe38a) drop-shadow(0 1px 1px #6e4c3b55); transform: translateY(-3%); }
+}
+/* A full tub she taps anyway gives a little shake, so it answers her. */
+.scoop-pot.is-full-nudge {
+  animation: scoop-full-nudge 0.4s ease-in-out;
+}
+@keyframes scoop-full-nudge {
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
 }
 .scoop-next-face,
 .scoop-stamp {
@@ -977,12 +1001,14 @@ html.dark-paper .scoop-face { background: #535653; }
 /* ---- The shelf: the next thing the coins buy, standing pale on a painted wall
    shelf, with a painted plank of five coin hollows hanging under it for every five
    coins. The machine, once hers, stands on that same shelf. */
+/* Clear of the Home button wherever it sits (top left, or under the full-screen
+   button at 112-182 px), and clear of the customer at 22%. */
 .scoop-shelf,
 .scoop-machine-home {
   position: absolute;
-  left: 1.6%;
+  left: max(8.2%, 96px);
   top: 12.5%;
-  width: 14.4%;
+  width: 13.2%;
   z-index: 2;
   pointer-events: none;
   filter: drop-shadow(0 4px 3px #5b3b2a40);
@@ -1180,7 +1206,7 @@ html.dark-paper .scoop-face { background: #535653; }
   filter: brightness(1.06) drop-shadow(0 0 10px #fff2b3);
 }
 @keyframes scoop-machine-arrive {
-  from { transform: translate(-158%, -91%) scale(0.35); }
+  from { transform: translate(-137%, -93%) scale(0.32); }
 }
 @keyframes scoop-lever-invite {
   50% { box-shadow: 0 0 0 9px #fff4c470; }
@@ -1350,4 +1376,41 @@ html.dark-paper .scoop-swirls { background: #4f5e57; }
 }
 .scoop-options[data-bases='true'][data-count='4'] .scoop-pot {
   width: 23%;
+}
+/* A cabinet row that is not for now keeps its space, so the rest never moves. */
+.scoop-cabinet .is-folded {
+  visibility: hidden;
+  pointer-events: none;
+}
+.scoop-cabinet .scoop-pot.is-placed {
+  box-shadow: 0 0 0 3px #f2c14e, 0 0 14px 5px #f2c14eb0;
+}
+/* Someone whose favourite she knows by heart: a small heart in their circle in the line. */
+.scoop-face {
+  position: relative;
+}
+.scoop-face img.scoop-face-heart {
+  position: absolute;
+  right: 4%;
+  bottom: 6%;
+  width: 40%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+  filter: drop-shadow(0 1px 1px #8a4a5a66);
+}
+/* Made by heart: a heart floats up from the customer and fades. */
+.scoop-heart-rise {
+  position: absolute;
+  width: 9%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  z-index: 8;
+  pointer-events: none;
+  animation: scoop-heart-rise 1.8s ease-out forwards;
+}
+@keyframes scoop-heart-rise {
+  0% { opacity: 0; transform: translate(-50%, -20%) scale(0.5); }
+  20% { opacity: 1; transform: translate(-50%, -50%) scale(1.05); }
+  100% { opacity: 0; transform: translate(-50%, -190%) scale(1); }
 }
