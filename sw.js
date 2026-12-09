@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "f03876d02c1c";
+const CACHE_VERSION = "04179158a187";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -3702,8 +3702,8 @@ const PRECACHE_REVISIONS = {
   "./css/valley.css": "652c7dd8e787",
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/word-alive.css": "7c6ac0e33d04",
-  "./demo.html": "668c3a68b6f2",
-  "./index.html": "5ed4d2cad22a",
+  "./demo.html": "db6fac8db666",
+  "./index.html": "619ff87772e7",
   "./js/app.js": "10541474f6a0",
   "./js/audio/music.js": "1cf866c053b9",
   "./js/audio/recorder.js": "772f7771a61d",
@@ -4323,10 +4323,22 @@ async function runtimeFirst(request, clientId = "") {
   const url = new URL(request.url);
   const pin = /^\?v=([a-f0-9]{64})$/i.exec(url.search);
   if (pin && /^assets\/voices\/neural\/pack\/.+\.mp3$/i.test(relPath(url.href))) {
+    // The pin is the clip's whole SHA-256, so any copy with those bytes is the
+    // clip: this graph's, another build's, or the network's. Never another clip.
     url.search = "";
-    const stored = await caches.match(url.href, { cacheName: `rv-precache-${version}` });
-    if (!stored || await responseHash(stored) !== pin[1].toLowerCase()) throw new Error("voice revision unavailable");
-    return stored;
+    const want = pin[1].toLowerCase();
+    const own = `rv-precache-${version}`;
+    let names = [own];
+    try { names = names.concat((await caches.keys()).filter((n) => n.startsWith("rv-precache-") && n !== own)); } catch (_) {}
+    for (const name of names) {
+      try {
+        const stored = await caches.match(url.href, { cacheName: name });
+        if (stored && await responseHash(stored) === want) return stored;
+      } catch (_) {}
+    }
+    const res = await verifiedFetch(url.href, async (r) => await responseHash(r) === want);
+    if (res) return res;
+    throw new Error("voice revision unavailable");
   }
   const pinned = await caches.match(request, { cacheName: `rv-precache-${version}` });
   if (pinned) return pinned;
@@ -4337,11 +4349,14 @@ async function runtimeFirst(request, clientId = "") {
     touch(cache, request, hit); // fire and forget: do not delay the response
     return hit;
   }
-  if (version !== CACHE_VERSION) throw new Error("previous document graph unavailable");
+  // A picture or sound the retained graph never stored: the server's copy beats
+  // a blank. It is shown, never cached under that older graph.
+  if (version !== CACHE_VERSION) return fetch(request);
   const res = await fetch(request);
   if (res && res.ok && res.status === 200) {
     const revision = PRECACHE_REVISIONS[`./${relPath(url.href)}`];
-    if (revision && await responseRevision(res) !== revision) throw new Error("art revision unavailable");
+    // The server moved on (a newer shell asked for it): show it, don't store it.
+    if (revision && await responseRevision(res) !== revision) return res;
     await cache.put(request, res.clone());
     await trimRuntime(cache);
   }
@@ -4350,24 +4365,65 @@ async function runtimeFirst(request, clientId = "") {
 
 // -------------------------------------------------------------- cache first
 
+// A `?v=` on code names exact bytes: the first 12 hex digits of their SHA-256.
+// Any copy with those bytes IS that file, whichever build stored it, so serving
+// it can never mix two builds. This is what keeps a shell from being stranded
+// with a graph this worker does not hold (Dec 9: a newer network shell under an
+// older worker, or a shell bound to a graph whose cache is gone, got 504 on
+// every changed file and "Try again" could never fix it). Other builds' caches
+// first (offline, mid-install), then the network; never unverified bytes.
+// The browser's HTTP cache may still hold exactly the named bytes (a shell a few
+// minutes old), or the server's earlier bytes under that URL: try it, then the
+// server itself. Only bytes that pass the check are ever returned.
+async function verifiedFetch(href, check) {
+  for (const cache of ["default", "no-cache"]) {
+    try {
+      const res = await fetch(new Request(href, { cache }));
+      if (res?.ok && res.status === 200 && await check(res)) return res;
+    } catch (_) {}
+  }
+  return null;
+}
+
+async function exactCopy(request, revision, skip) {
+  let names = [];
+  try { names = (await caches.keys()).filter((n) => n.startsWith("rv-precache-") && n !== skip); } catch (_) {}
+  for (const name of names) {
+    try {
+      const hit = await caches.match(request, { cacheName: name });
+      if (hit?.ok && await responseRevision(hit) === revision) return hit;
+    } catch (_) {}
+  }
+  const res = await verifiedFetch(request.url, async (r) => await responseRevision(r) === revision);
+  if (res) return res;
+  throw new Error("module revision unavailable");
+}
+
 async function cacheFirst(request, clientId = "") {
   const version = await documentVersion(clientId);
   const name = `rv-precache-${version}`;
   const url = new URL(request.url);
   const revision = url.searchParams.get("v");
   const code = /\.(?:js|css)$/.test(url.pathname);
+  const exact = code && /^[a-f0-9]{12}$/.test(revision || "");
   const hit = await caches.match(request, { cacheName: name });
-  if (hit) {
-    if (version !== CACHE_VERSION && revision && code && await responseRevision(hit) !== revision) {
-      throw new Error("module revision unavailable");
+  if (hit && (!exact || version === CACHE_VERSION || await responseRevision(hit) === revision)) return hit;
+  if (exact) {
+    // Code this graph does not hold (another build's revision, a missing or
+    // damaged copy) resolves by its exact bytes, or not at all.
+    const copy = await exactCopy(request, revision, name);
+    if (version === CACHE_VERSION && revision === PRECACHE_REVISIONS[`./${relPath(url.href)}`]) {
+      // Repair this graph's own missing file; another build's file is shown, not stored.
+      try { await (await caches.open(PRECACHE_NAME)).put(request, copy.clone()); } catch (_) {}
     }
-    return hit;
+    return copy;
   }
-  // A retained shell must never repair a missing dependency with the mutable
-  // server's newer unversioned bytes, or borrow a complete waiting/newer graph.
-  if (version !== CACHE_VERSION) throw new Error("previous document graph unavailable");
-  const declared = PRECACHE_REVISIONS[`./${relPath(url.href)}`];
-  if (code && revision && declared && revision !== declared) throw new Error("module revision unavailable");
+  if (version !== CACHE_VERSION) {
+    // A retained shell never repairs unversioned code with the server's newer
+    // bytes. Anything else it lacks (a picture, the manifest) comes from the network.
+    if (code) throw new Error("previous document graph unavailable");
+    return fetch(request);
+  }
   const res = await fetch(request);
   if (res && res.ok && res.status === 200 && request.method === "GET") {
     if (revision && code && await responseRevision(res) !== revision) {
@@ -4375,7 +4431,7 @@ async function cacheFirst(request, clientId = "") {
       // an older requested module, or silently substitute another build offline.
       throw new Error("module revision unavailable");
     }
-    await (await caches.open(PRECACHE_NAME)).put(request, res.clone());
+    try { await (await caches.open(PRECACHE_NAME)).put(request, res.clone()); } catch (_) {}
   }
   return res;
 }
@@ -4389,7 +4445,8 @@ async function handleNavigate(request, resultingClientId = "") {
   // the name in the shared link always selects its own fixed saved world.
   const child = /^(rayna|veer)(?:\/|\/index\.html)?$/.exec(path)?.[1];
   if (child) return Response.redirect(new URL(`./?world=${child}`, self.location).href, 302);
-  if (!path || path === "index.html" || path === "demo.html") {
+  const shell = !path || path === "index.html" || path === "demo.html";
+  if (shell) {
     // A demo navigation must never fall back to the family document.
     const documentPath = path === "demo.html" ? "./demo.html" : "./index.html";
     const index = await pre.match(new URL(documentPath, self.location).href);
@@ -4400,7 +4457,15 @@ async function handleNavigate(request, resultingClientId = "") {
   }
   try {
     const res = await fetch(request);
-    if (res && res.ok) return res;
+    if (res && res.ok) {
+      // This worker's stored shell is unreadable (evicted, damaged, or a browser
+      // whose cache storage reads back empty). The network shell is the server's
+      // build, never the previous graph's: bind it to the live graph, whose code
+      // resolves by exact revision. Left unbound, it was handed to the previous
+      // graph and every file it asked for answered 504.
+      if (shell) await bindDocument(resultingClientId, CACHE_VERSION).catch(() => {});
+      return res;
+    }
   } catch (_) {}
   return new Response("", { status: 504, statusText: "offline" });
 }

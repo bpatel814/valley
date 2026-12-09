@@ -79,6 +79,40 @@
             return record && Date.now() - record.at < RETRY_WINDOW_MS ? record.count : 0;
           } catch (_) { return RETRY_LIMIT; }
         };
+        // A page that could not start has nothing to lose. If a finished update is
+        // waiting behind the worker that could not serve this page, let it take over
+        // first, so the reload gets one whole build (Dec 9: a tab stayed stuck for as
+        // long as it stayed open). Other open tabs keep the build they opened with.
+        const sw = typeof navigator !== 'undefined' && navigator.serviceWorker
+          && typeof navigator.serviceWorker.getRegistration === 'function' ? navigator.serviceWorker : null;
+        const reload = () => {
+          if (finished) return;
+          if (!sw) { window.location.reload(); return; }
+          let done = false;
+          const go = () => { if (done || finished) return; done = true; window.location.reload(); };
+          later(go, 3000);
+          sw.getRegistration().then(reg => {
+            const waiting = reg && reg.waiting;
+            if (!waiting) { go(); return; }
+            sw.addEventListener('controllerchange', go, { once: true });
+            waiting.postMessage({ type: 'SKIP_WAITING' });
+          }, go);
+        };
+        // While stuck, fetch the newest build and reload into it once it has installed.
+        let watching = false;
+        const watchUpdate = () => {
+          if (watching || finished || !sw) return;
+          watching = true;
+          sw.getRegistration().then(reg => {
+            if (!reg || finished) return;
+            const track = worker => {
+              if (worker) worker.addEventListener('statechange', () => { if (worker.state === 'installed') reload(); });
+            };
+            track(reg.installing);
+            reg.addEventListener('updatefound', () => track(reg.installing));
+            if (typeof reg.update === 'function') reg.update().catch(() => {});
+          }, () => {});
+        };
         // Reload by itself only when the tab can remember how often it already did.
         const autoRetry = () => {
           const storage = store();
@@ -86,7 +120,7 @@
           const used = retriesUsed();
           if (used >= RETRY_LIMIT) return false;
           try { storage.setItem(RETRY_KEY, JSON.stringify({ count: used + 1, at: Date.now() })); } catch (_) { return false; }
-          later(() => { if (!finished) window.location.reload(); }, 1500);
+          later(() => { if (!finished) reload(); }, 1500);
           return true;
         };
         const showRetry = () => {
@@ -99,10 +133,10 @@
           retry.setAttribute('aria-label', 'Try again');
           retry.innerHTML = '<svg viewBox="0 0 64 64" width="56" height="56" fill="none" stroke="#49382f" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 19a23 23 0 1 1-5 26M14 6v17H2"/></svg>';
           retry.style.cssText = 'display:grid;place-items:center;width:96px;height:96px;padding:0;border:3px solid #655044;border-radius:50%;background:#ffdfaa;cursor:pointer;touch-action:manipulation';
-          retry.addEventListener('click', () => window.location.reload());
+          retry.addEventListener('click', reload);
           cover.append(retry);
         };
-        const fail = () => { if (!finished && !autoRetry()) showRetry(); };
+        const fail = () => { if (finished) return; watchUpdate(); if (!autoRetry()) showRetry(); };
         const onError = event => {
           const target = event.target;
           if (target?.tagName === 'SCRIPT' && target.getAttribute('type') === 'module') fail();
@@ -118,7 +152,7 @@
           fail();
         };
         later(showRetry, 10000);
-        later(() => { if (!finished) autoRetry(); }, 30000);
+        later(() => { if (!finished) { watchUpdate(); autoRetry(); } }, 30000);
         window.addEventListener('error', onError, true);
         window.addEventListener('valley:boot-failed', onFailure);
         window.addEventListener('valley:ready', () => {
