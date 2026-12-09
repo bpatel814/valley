@@ -1,8 +1,7 @@
 import { mountArrival, loadWordAliveStyles } from '../word-alive.js';
 import { parcelPerson } from '../word-parcels.js';
 import { TOYS } from '../../data/people.js';
-import { targetStrokes, fromGlyphSpace } from '../../engine/scorer.js';
-import { InkLayer } from '../../engine/ink.js';
+import { targetStrokes } from '../../engine/scorer.js';
 import { today } from '../../state/session.js';
 import { christmasActive, seasonalWordArtKey } from '../../data/season.js';
 // meadow.js - short, meaningful words written one friendly letter at a time.
@@ -31,7 +30,6 @@ import pip from "../pip.js";
 import { isPreviewRouteEnabled } from "../../data/preview-access.js";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const clock = () => (typeof performance !== "undefined" && performance.now ? performance.now() : Date.now());
 // On empty copy paper the broom waits for a third whole try: the first is forgiven,
 // the second brings the dotted guide back, the third the broom and the hand.
 const BROOM_AFTER = 2, BROOM_AFTER_ON_COPY = 3;
@@ -450,7 +448,6 @@ export const meadow = {
   _destroyTracer() {
     this._strokeFriend = null;
     this._copyDot = null;
-    this._keepOverlay?.(); this._keepOverlay = null;
     this._letterResponse = null;
     for (const [button, guard] of this._toolGuards || []) button.removeEventListener('click', guard, true);
     this._toolGuards = [];
@@ -564,37 +561,11 @@ export const meadow = {
     return all.filter(i => keep.has(i));
   },
 
-  // Until the engine can sweep only part of the page, her kept parts are painted on
-  // a second, untouchable layer above the ink while the broom fades the ink beneath.
-  _showKeptInk(tracer, keptGlyph) {
-    const base = tracer?.inkCanvas;
-    if (!base?.parentNode || typeof document === 'undefined' || !tracer.box) return () => {};
-    const canvas = document.createElement('canvas');
-    canvas.className = 'rv-tracer__ink meadow-kept-ink';
-    canvas.setAttribute('aria-hidden', 'true');
-    canvas.style.pointerEvents = 'none';
-    base.after(canvas);
-    let layer = null;
-    try {
-      layer = new InkLayer(canvas, { style: tracer.ink?.style || {}, emitMove: false });
-      layer.load(fromGlyphSpace(keptGlyph, tracer.box));
-    } catch { /* a missing overlay only means the kept parts flicker */ }
-    let gone = false;
-    return () => {
-      if (gone) return; gone = true;
-      const remove = () => { layer?.destroy(); canvas.remove(); };
-      // The ink below repaints on its next frame; leave this layer until then.
-      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => requestAnimationFrame(remove));
-      else remove();
-    };
-  },
-
   async _helpAfterTries(tracer) {
     if (this._helping) return false;
     this._helping = true;
     const visit = this._visit, word = this.word, index = this.index;
     const before = this._resetRecovery;
-    let release = null;
     try {
       // Her attempt stays recoverable with Undo, exactly like a scribble reset.
       const original = tracer.snapshot?.();
@@ -609,19 +580,17 @@ export const meadow = {
       let swept = true;
       if (stray > 0) {
         this._resetRecovery = { version: 1, index, traceSnapshot: structuredClone(original) };
-        release = this._keepOverlay = kept.length ? this._showKeptInk(tracer, kept) : null;
-        swept = await tracer.sweepAway();
+        // The engine fades only the strokes not kept; hers stay exactly as drawn and
+        // it re-reads the parts on what is left.
+        swept = await tracer.sweepAway({ keep });
       }
       if (!this._active(visit, word, index) || this.tracer !== tracer) return false;
       // Either way she gets a fresh couple of tries before any further help.
       tracer.resetTries();
-      // She touched the paper while the broom moved: her ink stays and so does she.
+      // She touched the paper while the broom moved: every line comes back and she goes on.
       if (!swept) { this._resetRecovery = before; return false; }
-      if (stray > 0 && kept.length) {
-        tracer.loadSnapshot({ ...original, strokes: structuredClone(kept) });
-        // Undo on this untouched page brings back everything the broom took.
-        this._resetRecovery.swept = true;
-      }
+      // Undo on this untouched page brings back everything the broom took.
+      if (stray > 0 && kept.length) this._resetRecovery.swept = true;
       // The tries that brought the broom already stepped the guide back, one each;
       // the broom's own demonstration adds no further step.
       this._hintShown = true; this._helpStepTaken = true;
@@ -629,14 +598,13 @@ export const meadow = {
       this._positionFriend();
       this._saveResume(false);
       // What she kept is a whole letter once the stray ink is gone: it counts now.
-      if (kept.length && tracer.missingParts && !tracer.missingParts().length) return true;
+      // (The sweep re-reads the parts but leaves finishing to a lift; reloading the
+      // same strokes asks the tracer to check the letter.)
+      if (kept.length && tracer.missingParts && !tracer.missingParts().length) { tracer.load?.(tracer.strokes()); return true; }
       if (!reduced()) tracer.showMe();
       void speech.say('ui_show_me');
       return true;
-    } finally {
-      if (release) { release(); if (this._keepOverlay === release) this._keepOverlay = null; }
-      this._helping = false;
-    }
+    } finally { this._helping = false; }
   },
 
   // The page holds exactly what the broom left (or nothing): Undo restores it all.
@@ -834,12 +802,7 @@ export const meadow = {
   },
 
   _restartQuiet(tracer) {
-    if (typeof tracer.restartQuiet === 'function') return tracer.restartQuiet();
-    // Until the engine offers restartQuiet(): the fields its own touch handler resets,
-    // without putting out a missing part she can see lit.
-    tracer._lastInputAt = clock();
-    tracer._idleChecked = false;
-    tracer._nudgeFrom = 0;
+    tracer.restartQuiet?.();
   },
 
   _onQuiet(tracer) {
