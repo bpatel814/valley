@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "ce036b014eed";
+const CACHE_VERSION = "28daaa1fa5cd";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -1630,6 +1630,7 @@ const PRECACHE = [
   "./js/parent/corner.js",
   "./js/parent/gallery.js",
   "./js/parent/gate.js",
+  "./js/parent/home-screen-move.js",
   "./js/parent/listening-catalog.js",
   "./js/parent/listening-room.js",
   "./js/parent/listening-ui.js",
@@ -1638,6 +1639,7 @@ const PRECACHE = [
   "./js/parent/recording-hold.js",
   "./js/parent/season-preview.js",
   "./js/parent/share-links.js",
+  "./js/parent/today-tally.js",
   "./js/pwa.js",
   "./js/state/animal-friends.js",
   "./js/state/boo-hollow.js",
@@ -3959,7 +3961,7 @@ const PRECACHE_REVISIONS = {
   "./css/map.css": "e21bfd0b5fc9",
   "./css/mark-magic.css": "5b458669d032",
   "./css/music-band.css": "403e79e386f1",
-  "./css/parent.css": "ebcc3c2a6ad3",
+  "./css/parent.css": "79cb282e9dcb",
   "./css/picnic.css": "5a5f6dd9f06d",
   "./css/picture-post.css": "f6c30cb69577",
   "./css/play-stage.css": "4c87b9591165",
@@ -3979,8 +3981,8 @@ const PRECACHE_REVISIONS = {
   "./css/valley.css": "8d14288d0fd3",
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/word-alive.css": "7350f3223b80",
-  "./demo.html": "8ef32ad8a8c9",
-  "./index.html": "c8e9b082454a",
+  "./demo.html": "77ea63aae285",
+  "./index.html": "2b46b9a607e7",
   "./js/app.js": "10541474f6a0",
   "./js/audio/music.js": "1cf866c053b9",
   "./js/audio/recorder.js": "772f7771a61d",
@@ -4103,9 +4105,10 @@ const PRECACHE_REVISIONS = {
   "./js/engine/scorer.js": "fe161f35af41",
   "./js/engine/tracer.js": "fa05afc14dde",
   "./js/engine/viewport.js": "4b130b3aff52",
-  "./js/parent/corner.js": "f818d51e9119",
+  "./js/parent/corner.js": "364392b7a25b",
   "./js/parent/gallery.js": "1955737d133b",
   "./js/parent/gate.js": "c1d89944a43b",
+  "./js/parent/home-screen-move.js": "dc3d739c7f62",
   "./js/parent/listening-catalog.js": "635f591c7108",
   "./js/parent/listening-room.js": "73f14de6cbba",
   "./js/parent/listening-ui.js": "8c0ace9d4b78",
@@ -4114,6 +4117,7 @@ const PRECACHE_REVISIONS = {
   "./js/parent/recording-hold.js": "c5d2e222d47c",
   "./js/parent/season-preview.js": "576396fb674d",
   "./js/parent/share-links.js": "54c402157486",
+  "./js/parent/today-tally.js": "28b767ec641d",
   "./js/pwa.js": "3fee38b82534",
   "./js/state/animal-friends.js": "9bbe4dcfc25b",
   "./js/state/boo-hollow.js": "d58f756c83af",

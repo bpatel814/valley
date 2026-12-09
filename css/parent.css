@@ -66,14 +66,20 @@
 
 /* ---------------------------------------------------------------- cards */
 
-/* Cards flow into columns so short cards never leave a hole beside a tall one. */
-.rv-grid { column-gap: 16px; }
+/* Two fixed columns (corner.js columnGrid): a card keeps its column while
+   pictures and lists load, so nothing jumps under a grown-up's finger.
+   On a phone the columns dissolve and cards stack in list order. */
+.rv-grid { display: flex; flex-direction: column; }
+.rv-cols, .rv-col { display: contents; }
+@media (min-width: 760px) {
+  .rv-grid { display: block; }
+  .rv-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 16px; align-items: start; }
+  .rv-col { display: block; min-width: 0; }
+}
 
-@media (min-width: 760px) { .rv-grid { column-count: 2; } }
-@media (min-width: 1280px) { .rv-grid { column-count: 3; } }
-
-/* One card may run the full width when its rows need the room (Voices). */
+/* One card may run the full width when its rows need the room (Voices, Backups). */
 .rv-card-wide { column-span: all; }
+.rv-card-backups .rv-value { margin: 4px 0 0; }
 
 .rv-card {
   display: block;
@@ -138,6 +144,8 @@
 }
 
 .rv-row-label { font-size: 18px; }
+/* What else a place switch hides (Ba's house also hides the clinic, and so on). */
+.rv-row-hint { display: block; margin-top: 2px; font-size: 15px; font-weight: 400; opacity: .78; }
 
 .rv-switch {
   flex: none;
@@ -526,3 +534,7 @@ html.hand-left .rv-parent-entry-hint { right: auto; left: calc(100% + 8px); }
 .rv-shop-trace summary { cursor: pointer; min-height: 32px; }
 .rv-shop-orders { margin: 6px 0 0; padding-left: 22px; }
 .rv-shop-orders li { margin: 3px 0; }
+
+/* Grown-ups → Backups: the Home Screen move steps. */
+.rv-home-move-steps { margin: 10px 0 0; padding-left: 26px; font-size: 17px; line-height: 1.45; }
+.rv-home-move-steps li + li { margin-top: 6px; }

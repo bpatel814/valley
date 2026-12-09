@@ -16,6 +16,8 @@ import * as session from "../state/session.js";
 import * as resume from "../state/resume.js";
 import * as perf from "../state/perf.js";
 import * as gallery from "./gallery.js";
+import { todayTally, todayLine, todayDetail } from "./today-tally.js";
+import { homeScreenMoveCard } from "./home-screen-move.js";
 import * as db from "../state/db.js";
 import { rainbowAt, letterHue, P } from "../world/palette.js";
 import { displayWord } from "../data/words.js";
@@ -41,7 +43,7 @@ import { messageDayFields, messageDayError } from "../data/message-day.js";
 import { BRIDGE_DRAFTS_KEY, normaliseBridgeDrafts, flushBridgeWrites, resetBridgeDrafts } from "../state/bridge.js";
 import { TOY_WORKSHOP_KEY, flushToyWorkshop, loadToyWorkshop } from "../state/toy-workshop.js";
 import { normalizeToyWorkshop } from "../data/toy-workshop.js";
-import { SAVED_WORLDS, savedWorld, savedWorldLink, checkBackupWorld, rememberHomeScreenWorld } from "../state/saved-world.js";
+import { SAVED_WORLDS, savedWorld, savedWorldLink, savedWorldStorageKey, checkBackupWorld, rememberHomeScreenWorld } from "../state/saved-world.js";
 import { normalizeRollingRun } from "../data/rolling-run.js";
 import { ROLLING_RUN_KEY, flushRollingRun, loadRollingRun } from "../state/rolling-run.js";
 import { SCRAPBOOK_KEY, normalise as normaliseScrapbook, flushDecorations } from "../world/scrapbook.js";
@@ -590,6 +592,21 @@ function wordChip(word, st, i) {
 
 // ---------------------------------------------------------------- sections
 
+// "reset today" clears the day's tally and pictures; the tree's keepsakes stay,
+// so the Today line remembers (on this device only) where the clear happened.
+const TODAY_CLEARED_KEY = savedWorldStorageKey("valley:today-cleared:v1");
+function todayClearedAfter(day) {
+  try { const mark = JSON.parse(localStorage.getItem(TODAY_CLEARED_KEY) || "null"); return mark?.day === day ? Number(mark.after) || 0 : 0; }
+  catch (_) { return 0; }
+}
+function markTodayCleared() {
+  try { localStorage.setItem(TODAY_CLEARED_KEY, JSON.stringify({ day: session.today(), after: Number(progress.get().journey?.plays) || 0 })); } catch (_) {}
+}
+function todayNow(galleryRows = []) {
+  const day = session.today();
+  return todayTally(progress.get(), day, galleryRows, todayClearedAfter(day));
+}
+
 function progressSection(refreshers) {
   const grid = h("div", { class: "rv-chips" });
   const namePractice = h("p", { class: "rv-note" });
@@ -612,9 +629,9 @@ function progressSection(refreshers) {
     words.textContent = "";
     progress.WORDS.forEach((w, i) => words.appendChild(wordChip(w, s.words[w], i)));
     const hatched = Object.keys(s.letters).filter((k) => s.letters[k].hatched).length;
-    const day = s.days[session.today()] || { traces: 0 };
+    const today = todayNow().letters;
     summary.textContent = hatched + " butterflies hatched, " + s.unicorn.stripes +
-      " of " + progress.WORDS.length + " unicorn stripes, " + s.stickers.length + " stickers. " + day.traces + " letters traced today.";
+      " of " + progress.WORDS.length + " unicorn stripes, " + s.stickers.length + " stickers. " + today + (today === 1 ? " letter" : " letters") + " written today.";
   };
   refreshers.push(paint);
 
@@ -796,15 +813,29 @@ function gallerySection(refreshers) {
     close();
     const label = rowLabel(row);
     const img = h("img", { class: "rv-big-img", attrs: { src: row.png, alt: label } });
+    // Deleting her picture asks first, like reset today and erase everything.
+    const actions = h("div", { class: "rv-btn-row" });
+    const showActions = () => {
+      actions.textContent = "";
+      actions.append(
+        btn("export png", () => gallery.exportPNG(row.key), "rv-btn-go"),
+        btn("delete this one", () => {
+          actions.textContent = "";
+          actions.append(
+            h("span", { class: "rv-confirm-text", text: "Delete this picture for good? Export it first if you want to keep a copy." }),
+            btn("yes, delete it", async () => { await gallery.remove(row.key); close(); paint(); }, "rv-btn-warn"),
+            btn("keep it", showActions, "rv-btn-soft"),
+          );
+        }, "rv-btn-soft"),
+        btn("close", close, "rv-btn-soft"),
+      );
+    };
+    showActions();
     overlay = h("div", { class: "rv-overlay", on: { click: (e) => { if (e.target === overlay) close(); } } }, [
       h("div", { class: "rv-card rv-overlay-card" }, [
         h("h2", { class: "rv-h2", text: label + ", " + row.day }),
         img,
-        h("div", { class: "rv-btn-row" }, [
-          btn("export png", () => gallery.exportPNG(row.key), "rv-btn-go"),
-          btn("delete this one", async () => { await gallery.remove(row.key); close(); paint(); }, "rv-btn-soft"),
-          btn("close", close, "rv-btn-soft"),
-        ]),
+        actions,
       ]),
     ]);
     document.body.appendChild(overlay);
@@ -929,7 +960,7 @@ async function openSavedWorld(world, { report = () => {}, loadBackupThere = fals
   try {
     await flushSavedPlayWrites();
     const storage = await db.flushTemporaryWrites();
-    if (!storage.persistent) throw new Error("Current play is temporary. Keep this page open, save a backup in Data, and retry storage before switching.");
+    if (!storage.persistent) throw new Error("Current play is temporary. Keep this page open, save a backup at the top of Grown-ups, and retry storage before switching.");
     rememberHomeScreenWorld(world.id);
     if (loadBackupThere) {
       try { sessionStorage.setItem(LOAD_AFTER_SWITCH_KEY, JSON.stringify({ world: world.id, at: Date.now() })); } catch (_) {}
@@ -988,7 +1019,7 @@ function playSection() {
   });
   // One switch per activity inside a place (work order item 5, Nov 16 2026).
   const activityChoices = settings.activityChoices();
-  const activities = [
+  const activityLabels = [
     ["discovery", "Puzzles"],
     ["treehouse", "Scrapbook"],
     ["town-tracks", "Town (trains and roads)"],
@@ -1005,8 +1036,17 @@ function playSection() {
     ["music-band", "Music"],
     ["picture-post", "Picture mail"],
     ["boo-hollow", "Ghost friends"],
-  ].map(([key, label]) => toggle(label, activityChoices[key] !== false,
+  ];
+  const activities = activityLabels.map(([key, label]) => toggle(label, activityChoices[key] !== false,
     (v) => settings.set({ activities: { [key]: v } })));
+  // A place switch also hides the activities that live in that place: say which.
+  for (const { key, row } of regionRows) {
+    const hidden = activityLabels.filter(([route]) => route !== key && settings.activityRegion(route) === key).map(([, name]) => name);
+    if (!hidden.length) continue;
+    const hint = "Off also hides " + (hidden.length > 1 ? hidden.slice(0, -1).join(", ") + " and " + hidden.at(-1) : hidden[0]) + ".";
+    row.querySelector(".rv-row-label").append(h("span", { class: "rv-row-hint", text: hint }));
+    row.control.setAttribute("aria-label", row.control.getAttribute("aria-label") + ". " + hint);
+  }
   activities.push(toggle("Cat friend: the older full corner (move things, keep corners, garden visits) instead of hide and seek",
     s.catCornerFull === true, (v) => settings.set({ catCornerFull: v })));
   activities.push(toggle("Family street outside Ba's house (folded away Dec 9): when on, Ba's window leads out to it",
@@ -1026,9 +1066,9 @@ function playSection() {
     segmented([{ value: "right", label: "right hand" }, { value: "left", label: "left hand" }],
       s.handedness, (v) => settings.set({ handedness: v })),
     h("h3", { class: "rv-h3", text: "What can draw" }),
-    segmented([{ value: "both", label: "pen and finger" }, { value: "pen", label: "pen only" }],
+    segmented([{ value: "both", label: "finger, stylus or Pencil" }, { value: "pen", label: "Apple Pencil only" }],
       s.penOnly ? "pen" : "both", (v) => settings.set({ penOnly: v === "pen" })),
-    note("Pen only ignores fingers completely, so a hand resting on the screen never draws."),
+    note("Apple Pencil only ignores every touch, so a hand resting on the screen never draws. A rubber-tipped stylus counts as a finger and will not draw either. Keep finger, stylus or Pencil unless she uses an Apple Pencil."),
     h("h3", { class: "rv-h3", text: "Learning support" }),
     segmented([
       { value: "explore", label: "explore" },
@@ -1435,28 +1475,40 @@ function pwaSection() {
 
 function todaySection(refreshers) {
   const line = h("p", { class: "rv-value" });
+  const detail = h("p", { class: "rv-note" });
   const actions = h("div", { class: "rv-btn-row" });
-  const paint = () => {
-    const d = progress.get().days[session.today()] || { traces: 0, hatches: 0, stripes: 0, drawings: 0 };
-    line.textContent = d.traces + " letters, " + d.hatches + " butterflies, " + d.stripes + " stripes, " + d.drawings + " drawings today.";
+  let read = 0;
+  const paint = async () => {
+    const ticket = ++read;
+    line.textContent = todayLine(todayNow());
+    let rows = [];
+    try { rows = await gallery.list(session.today()); } catch (_) {}
+    if (ticket !== read) return;
+    const t = todayNow(rows);
+    line.textContent = todayLine(t);
+    detail.textContent = todayDetail(t);
+    detail.hidden = !detail.textContent;
   };
   const reset = () => {
     actions.textContent = "";
     actions.appendChild(btn("reset today", () => {
       actions.textContent = "";
       actions.appendChild(h("span", { class: "rv-confirm-text", text: "Clear today's tally and today's drawings?" }));
-      actions.appendChild(btn("yes, clear today", async () => { await progress.resetToday(); reset(); paint(); refreshers.forEach((f) => f()); }, "rv-btn-warn"));
+      actions.appendChild(btn("yes, clear today", async () => { await progress.resetToday(); markTodayCleared(); reset(); paint(); refreshers.forEach((f) => f()); }, "rv-btn-warn"));
       actions.appendChild(btn("keep it", reset, "rv-btn-soft"));
     }, "rv-btn-soft"));
   };
-  refreshers.push(paint);
-  paint();
+  refreshers.push(() => { void paint(); });
+  void paint();
   reset();
-  return card("Today", [line, actions, note("This clears today only. Play history and creations from earlier days stay.")]);
+  return card("Today", [line, detail, actions, note("Letters count her name and words as well as the caterpillar garden. Reset clears today's tally and today's pictures only; earlier days and her tree keepsakes stay.")]);
 }
 
+// Backups sit at the top of Grown-ups (a grown-up should find them in seconds);
+// Start over stays at the bottom. Returns [backups card, start over card].
 function dataSection(refreshers) {
   const status = h("p", { class: "rv-note", attrs: { role: "status" } });
+  const wipeStatus = h("p", { class: "rv-note", attrs: { role: "status" } });
   // A backup from another saved world: offer to open that world, where it loads.
   const offer = h("div", { class: "rv-btn-row", attrs: { hidden: "" } });
   const offerWorld = (id) => {
@@ -1467,7 +1519,7 @@ function dataSection(refreshers) {
     offer.append(btn(`Open ${target.label} to load it`, async () => {
       offer.querySelectorAll("button").forEach(b => { b.disabled = true; });
       const opened = await openSavedWorld(target, { loadBackupThere: true, report: text => { status.textContent = text; } });
-      if (opened) status.textContent = `Opening ${target.label}. Then tap the gear again and choose load a backup with the same file.`;
+      if (opened) status.textContent = `Opening ${target.label}. Then open Grown-ups again (hold the gear) and choose load a backup with the same file.`;
       else offer.querySelectorAll("button").forEach(b => { b.disabled = false; });
     }, "rv-btn-go"));
   };
@@ -1545,7 +1597,7 @@ function dataSection(refreshers) {
           await eraseSavedPlay();
           const storage = await db.flushTemporaryWrites();
           wipeReset();
-          status.textContent = storage.persistent ? "Saved play and creations were erased. Recorded voices and parent choices were kept. Reopening the game…" : "Start over is temporary because storage is unavailable. Keep this page open and retry storage before closing it. Recorded voices and parent choices were kept.";
+          wipeStatus.textContent = storage.persistent ? "Saved play and creations were erased. Recorded voices and parent choices were kept. Reopening the game…" : "Start over is temporary because storage is unavailable. Keep this page open and retry storage before closing it. Recorded voices and parent choices were kept.";
           refreshers.forEach((fn) => fn());
           if (storage.persistent && typeof location !== "undefined") setTimeout(() => location.reload(), 700);
         }, "rv-btn-warn"));
@@ -1555,19 +1607,32 @@ function dataSection(refreshers) {
     }, "rv-btn-soft"));
   };
   wipeReset();
+  // Shown only while this browser is keeping play in memory instead of on the device.
+  const temporary = h("div", { class: "rv-storage-temporary", attrs: { hidden: "" } }, [
+    note("Saving on this device is not working right now, so new play is only kept while this page stays open. Save a backup, then try storage again."),
+  ]);
   const retryStorage = btn("retry storage", async () => {
     const storage = await db.flushTemporaryWrites();
     status.textContent = storage.persistent ? "Temporary changes are now saved on this device." : "Storage is still unavailable. Keep this page open and save a backup before closing it.";
     refreshers.forEach(fn => fn());
   }, "rv-btn-soft");
+  temporary.append(retryStorage);
+  const paintStorage = () => { try { temporary.hidden = db.status().persistent !== false; } catch (_) { temporary.hidden = true; } };
+  refreshers.push(paintStorage);
+  paintStorage();
 
-  return card("Data", [
+  const backups = card("Backups", [
+    h("p", { class: "rv-value", text: `Open now: ${savedWorld.label}.` }),
     h("div", { class: "rv-btn-row" }, [btn("save a backup", doExport, "rv-btn-go"), importBtn]),
-    file, status, offer, retryStorage,
-    h("h3", { class: "rv-h3", text: "Start over" }),
-    wipeWrap,
-    note("Backups include play history, parent choices, drafts, and gallery creations. Recorded voices stay in this browser and are not put in the backup. Nothing is uploaded."),
+    file, status, offer, temporary,
+    note("A backup is one .json file with this saved world’s play history, drawings, drafts and parent choices. In Safari tap Download; it lands in Files → Downloads. Recorded voices are not in it. Nothing is uploaded."),
+    homeScreenMoveCard({ today: session.today() }),
+  ], "rv-card-wide rv-card-backups");
+  const startOver = card("Start over", [
+    wipeWrap, wipeStatus,
+    note("Erases this saved world’s play history and creations. Recorded voices and parent choices stay. Save a backup first if you might want them back."),
   ]);
+  return [backups, startOver];
 }
 
 function performanceSection() {
@@ -1635,22 +1700,40 @@ function build() {
     back,
     h("h1", { class: "rv-h1", text: valleyProfile(settings.get().valleyProfile).title }),
   ]);
-  const grid = h("div", { class: "rv-grid" }, [
+  const [backups, startOver] = dataSection(refreshers);
+  const grid = columnGrid([
     sessionSection(),
     seasonSection({ flush: flushSavedPlayWrites }),
+    todaySection(refreshers),
     progressSection(refreshers),
     gallerySection(refreshers),
     toyPhotoSection(refreshers),
-    playSection(),
+    onRight(playSection()),
     soundSection(),
     narrationReviewSection(),
     voicesSection(refreshers),
     pwaSection(),
-    todaySection(refreshers),
-    dataSection(refreshers),
+    onRight(startOver),
     performanceSection(),
   ]);
-  return h("div", { class: "rv-parent", attrs: { "data-screen": "parent" } }, [head, grid]);
+  return h("div", { class: "rv-parent", attrs: { "data-screen": "parent" } }, [head, backups, grid]);
+}
+
+// Two fixed columns instead of balanced CSS columns: a card never jumps to the
+// other column while pictures and lists load. A wide card spans both. On a
+// phone the cards stack in list order.
+function onRight(node) { if (node) node.dataset.col = "right"; return node; }
+function columnGrid(cards) {
+  const grid = h("div", { class: "rv-grid" });
+  let cols = null;
+  cards.forEach((node, index) => {
+    if (!node) return;
+    node.style.order = String(index);
+    if (node.classList.contains("rv-card-wide")) { grid.append(node); cols = null; return; }
+    if (!cols) { cols = [h("div", { class: "rv-col" }), h("div", { class: "rv-col" })]; grid.append(h("div", { class: "rv-cols" }, cols)); }
+    cols[node.dataset.col === "right" ? 1 : 0].append(node);
+  });
+  return grid;
 }
 
 export function mount(host, params) {
