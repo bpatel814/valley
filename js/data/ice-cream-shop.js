@@ -21,12 +21,20 @@ export const LABELS = {
   cherry: 'Cherry',
   sprinkles: 'Sprinkles',
   cocoa: 'Cocoa',
+  'swirl-vanilla': 'Vanilla soft serve',
+  'swirl-chocolate': 'Chocolate soft serve',
+  'swirl-mango': 'Mango soft serve',
 };
+// The soft-serve machine pours these three, one coil at a time, up to three coils.
+export const SWIRLS = ['vanilla', 'chocolate', 'mango'];
+export const MAX_COILS = 3;
 export const BASES = ['cone', 'cup'];
 export const FLAVORS = ['vanilla', 'strawberry', 'chocolate', 'mint', 'blueberry', 'honey'];
 export const TOPPINGS = ['cherry', 'star', 'sprinkles', 'fish'];
 export const guestName = (id) => names[id] || 'Santa';
 export const shopArt = (id) => (id === 'cocoa' ? christmasArt('shop-cocoa') : ROOT + id + '.webp');
+export const swirlArt = (flavor, coils) => ROOT + 'swirl-' + flavor + '-' + Math.max(1, Math.min(MAX_COILS, coils)) + '.webp';
+const validSwirl = (s) => !!s && typeof s === 'object' && SWIRLS.includes(s.flavor) && Number.isSafeInteger(s.coils) && s.coils >= 1 && s.coils <= MAX_COILS;
 // Dada's own tasting picture is a brain freeze, which reads as not liking it.
 const HAPPY_TASTING = { dada: 'laughing' };
 export function guestArt(id, pose) {
@@ -58,13 +66,39 @@ export const TOP_LEVEL = LEVELS.length - 1;
 const FAMILIAR = FLAVORS.slice(0, 3);
 const clampLevel = (level) => Math.max(0, Math.min(TOP_LEVEL, Number.isSafeInteger(level) ? level : 1));
 
+/**
+ * Once the shop has its soft-serve machine (`shop.machineAt`: the customer count
+ * when it arrived), the first customer after that and every third one from
+ * then on asks for soft serve: a cone or cup and a swirl of one flavour, as
+ * many coils tall as the memory level would have scoops. Chellar keeps his
+ * salmon and Santa his cocoa.
+ */
+export function softServed(served, winter, shop) {
+  const at = shop?.machineAt;
+  if (!Number.isSafeInteger(at) || served < at || (served - at) % 3 !== 0) return null;
+  if (['chellar', 'santa'].includes(guestFor(served, winter))) return null;
+  return SWIRLS[Math.floor((served - at) / 3) % SWIRLS.length];
+}
 /** An order for one customer. `easy` is the grown-up "Easy tonight" night. */
-export function orderFor(served, winter, level = 1, easy = false) {
+export function orderFor(served, winter, level = 1, easy = false, shop = null) {
   const guest = guestFor(served, winter);
   const step = clampLevel(level);
   const shape = easy
     ? { scoops: step >= 3 ? 2 : 1, topping: false, hides: false }
     : LEVELS[step];
+  const soft = softServed(served, winter, shop);
+  if (soft)
+    return {
+      guest,
+      base: BASES[served % 2],
+      scoops: [],
+      swirl: { flavor: soft, coils: shape.scoops },
+      topping: shape.topping ? TOPPINGS[served % 3] : '',
+      limit: shape.scoops,
+      memory: shape.hides,
+      level: step,
+      easy: !!easy,
+    };
   const flavors = easy || step <= 2 ? FAMILIAR : flavorsFor(served);
   const limit = shape.scoops;
   const scoops = Array.from({ length: limit }, (_, i) => flavors[(served + i * 2 + 1) % flavors.length]);
@@ -103,22 +137,41 @@ export function legacyOrder(served, winter) {
   };
 }
 export const freshDish = () => ({ base: '', scoops: [], topping: '' });
-export const readyDish = (dish) => dish.base === 'cocoa' || dish.scoops.length > 0;
+export const readyDish = (dish) => dish.base === 'cocoa' || dish.scoops.length > 0 || dish.swirl?.coils > 0;
+const swirlKey = (d) => (d.swirl ? d.swirl.flavor + ':' + d.swirl.coils : '');
 export const exactDish = (dish, order) =>
-  dish.base === order.base && dish.topping === order.topping && dish.scoops.join() === order.scoops.join();
+  dish.base === order.base && dish.topping === order.topping && dish.scoops.join() === order.scoops.join() && swirlKey(dish) === swirlKey(order);
+/** A dish with no swirl has no `swirl` key at all, exactly as every earlier save. */
+function plain(dish) {
+  const { swirl, ...rest } = dish;
+  return rest;
+}
+/** The taps that build a dish, in order: base, scoops, one pour per coil, topping. */
+export const dishSteps = (dish) =>
+  [dish.base, ...dish.scoops, ...(dish.swirl ? Array(dish.swirl.coils).fill('pour:' + dish.swirl.flavor) : []), dish.topping].filter(Boolean);
 /** The topping shelf is out only when this customer wants a topping. */
 export const toppingsOpen = (dish, order) => readyDish(dish) && (!!order.topping || dish.base === 'cocoa');
 export function changeDish(dish, id, order, served, winter) {
   if (id === 'undo') {
     if (dish.topping) return { ...dish, topping: '' };
+    if (dish.swirl) return dish.swirl.coils > 1 ? { ...dish, swirl: { ...dish.swirl, coils: dish.swirl.coils - 1 } } : plain(dish);
     if (dish.scoops.length) return { ...dish, scoops: dish.scoops.slice(0, -1) };
     return freshDish();
   }
   if (BASES.includes(id) || (id === 'cocoa' && winter)) return { ...freshDish(), base: id };
   if (!dish.base) return dish;
+  if (id.startsWith?.('pour:')) {
+    // One more coil from the machine; another flavour starts a new swirl.
+    const flavor = id.slice(5);
+    if (!SWIRLS.includes(flavor) || !BASES.includes(dish.base) || dish.scoops.length) return dish;
+    const coils = dish.swirl?.flavor === flavor ? dish.swirl.coils : 0;
+    if (coils >= MAX_COILS) return dish;
+    return { ...dish, swirl: { flavor, coils: coils + 1 }, topping: coils ? dish.topping : '' };
+  }
   if (
     (flavorsFor(served).includes(id) || (id === 'salmon' && order.guest === 'chellar')) &&
     dish.base !== 'cocoa' &&
+    !dish.swirl &&
     dish.scoops.length < order.limit
   )
     return { ...dish, scoops: [...dish.scoops, id] };
@@ -127,7 +180,7 @@ export function changeDish(dish, id, order, served, winter) {
 }
 /** Does this saved dish belong to this order without losing a single piece? */
 export function dishFits(dish, order, served, winter) {
-  const rebuilt = [dish.base, ...dish.scoops, dish.topping].reduce(
+  const rebuilt = dishSteps(dish).reduce(
     (next, id) => (id ? changeDish(next, id, order, served, winter) : next),
     freshDish(),
   );
@@ -141,6 +194,7 @@ function cleanDish(raw, winter) {
   dish.base = raw.base;
   if (raw.base !== 'cocoa')
     dish.scoops = raw.scoops.filter((id) => FLAVORS.includes(id) || id === 'salmon').slice(0, 3);
+  if (BASES.includes(raw.base) && !dish.scoops.length && validSwirl(raw.swirl)) dish.swirl = { flavor: raw.swirl.flavor, coils: raw.swirl.coils };
   if (TOPPINGS.includes(raw.topping) && readyDish(dish)) dish.topping = raw.topping;
   return dish;
 }
@@ -188,10 +242,12 @@ function cleanOrder(raw) {
   if (!raw.scoops.every((id) => FLAVORS.includes(id) || id === 'salmon')) return null;
   if (!(raw.topping === '' || TOPPINGS.includes(raw.topping))) return null;
   if (!Number.isSafeInteger(raw.limit) || raw.limit < 1 || raw.limit > 3 || raw.limit < raw.scoops.length) return null;
+  if (raw.swirl != null && (!validSwirl(raw.swirl) || raw.scoops.length || !BASES.includes(raw.base))) return null;
   return {
     guest: raw.guest,
     base: raw.base,
     scoops: [...raw.scoops],
+    ...(raw.swirl ? { swirl: { flavor: raw.swirl.flavor, coils: raw.swirl.coils } } : {}),
     topping: raw.topping,
     limit: raw.limit,
     memory: raw.memory === true,
@@ -207,7 +263,7 @@ function cleanCurrent(raw) {
   // `wrong`: she has served this order once and it was not what they asked for.
   return { served: raw.served, order, peeks, paused: raw.paused === true, returned: raw.returned === true, wrong: raw.wrong === 1 ? 1 : 0 };
 }
-const dishOf = (d) => ({ base: d.base, scoops: [...d.scoops], topping: d.topping });
+const dishOf = (d) => ({ base: d.base, scoops: [...d.scoops], ...(d.swirl ? { swirl: { ...d.swirl } } : {}), topping: d.topping });
 function cleanLog(raw) {
   if (!Array.isArray(raw)) return [];
   return raw
@@ -242,7 +298,7 @@ export const easyTonight = (memory, day) => memory.easy === day;
  * changes under her: it stays pinned, and a dish from the build before the
  * memory level keeps the order that build showed her.
  */
-export function planOrder(memory, served, winter, day, at, dish) {
+export function planOrder(memory, served, winter, day, at, dish, shop = null) {
   const m = { ...memory, results: [...memory.results] };
   const pinned = m.current?.served === served && m.current.order.guest === guestFor(served, winter) ? m.current : null;
   if (dish.base) {
@@ -261,7 +317,7 @@ export function planOrder(memory, served, winter, day, at, dish) {
   }
   m.day = day;
   m.at = at;
-  const order = served === 0 ? orderFor(0, winter, 0) : orderFor(served, winter, m.level, easy);
+  const order = served === 0 ? orderFor(0, winter, 0) : orderFor(served, winter, m.level, easy, shop);
   m.current = { served, order, peeks: 0, paused: false, returned: false, wrong: 0 };
   return m;
 }
@@ -312,12 +368,16 @@ export function missOrder(memory) {
 export function mismatch(dish, order) {
   const base = !!dish.base && dish.base !== order.base;
   const scoops = dish.scoops.flatMap((id, i) => (id !== order.scoops[i] ? [i] : []));
+  const want = order.swirl;
   return {
     base,
     scoops,
+    // A swirl of the wrong flavour, or not the height asked for, wobbles.
+    swirl: !!dish.swirl && (dish.swirl.flavor !== want?.flavor || dish.swirl.coils !== want.coils),
     topping: !!dish.topping && dish.topping !== order.topping,
     needsBase: !dish.base,
     needsScoop: !base && order.base !== 'cocoa' && dish.scoops.length < order.scoops.length,
+    needsSwirl: !base && !!want && !dish.swirl,
     needsTopping: !!order.topping && !dish.topping,
   };
 }
@@ -353,6 +413,30 @@ export function cleanVisit(raw) {
     bank: count(r.bank),
     earned: count(r.earned),
     lines: count(r.lines),
+    owned: Array.isArray(r.owned) ? ITEMS.map((item) => item.id).filter((id) => r.owned.includes(id)) : [],
+    machineAt: Number.isSafeInteger(r.machineAt) && r.machineAt >= 0 ? r.machineAt : null,
+  };
+}
+/**
+ * What the coins buy, in order: each a new thing to do. The next one sits on
+ * the shelf as a pale outline with a slot for each coin it costs.
+ */
+export const ITEMS = [{ id: 'machine', cost: 5, name: 'The soft-serve machine' }];
+export const nextItem = (visit) => ITEMS.find((item) => !visit.owned.includes(item.id)) || null;
+/** The coins saved fill the next item's slots; when they are all full it comes. */
+export const itemDue = (visit) => {
+  const item = nextItem(visit);
+  return !!item && visit.bank >= item.cost;
+};
+/** Delivered and placed: the coins in its slots are spent; the machine is used from the next customer on. */
+export function deliver(visit, served) {
+  const item = nextItem(visit);
+  if (!item || visit.bank < item.cost) return visit;
+  return {
+    ...visit,
+    bank: visit.bank - item.cost,
+    owned: [...visit.owned, item.id],
+    machineAt: item.id === 'machine' ? served : visit.machineAt,
   };
 }
 /**

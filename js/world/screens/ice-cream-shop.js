@@ -12,6 +12,8 @@ import {
   MEMORY_KEY,
   BASES,
   TOPPINGS,
+  SWIRLS,
+  MAX_COILS,
   LABELS,
   shopArt,
   guestArt,
@@ -37,6 +39,11 @@ import {
   lineDone,
   payCoin,
   closeLine,
+  dishSteps,
+  swirlArt,
+  nextItem,
+  itemDue,
+  deliver,
 } from '../../data/ice-cream-shop.js';
 
 const node = (tag, cls) => Object.assign(document.createElement(tag), { className: cls });
@@ -71,6 +78,12 @@ function dishPicture(dish) {
     img.style.setProperty('--level', i);
     stack.append(img);
   });
+  if (dish.swirl) {
+    // Soft serve: the painted swirl one, two or three coils tall, sitting in the cone or cup.
+    stack.dataset.coils = dish.swirl.coils;
+    stack.style.setProperty('--swirl-h', SWIRL_H[dish.swirl.coils] + '%');
+    stack.append(swirlPart(dish.swirl.flavor, dish.swirl.coils));
+  }
   if (dish.topping) {
     const img = image(shopArt(dish.topping));
     img.className = 'scoop-top';
@@ -78,6 +91,16 @@ function dishPicture(dish) {
     stack.append(img);
   }
   return stack;
+}
+// How tall each swirl stands, as a share of the dish picture (the paintings are 300 wide,
+// 200, 290 and 380 tall, drawn 58% of the dish's width).
+const SWIRL_H = [0, 31, 45, 59];
+function swirlPart(flavor, coils) {
+  const img = image(swirlArt(flavor, coils));
+  img.className = 'scoop-swirl';
+  img.dataset.part = 'swirl-' + flavor;
+  img.style.height = SWIRL_H[coils] + '%';
+  return img;
 }
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const calmMotion = () =>
@@ -115,6 +138,23 @@ async function present(game, replay = false) {
     let named = Promise.resolve();
     for (const [i, part] of parts.entries()) {
       if (!alive()) return;
+      if (part.classList.contains('scoop-swirl') && order.swirl) {
+        // Soft serve: the swirl is named, then built coil by coil and counted ("One." "Two.").
+        const { flavor, coils } = order.swirl;
+        for (let k = 0; k <= coils; k++) {
+          if (!alive()) return;
+          const c = Math.max(1, k);
+          part.src = swirlArt(flavor, c);
+          part.style.height = SWIRL_H[c] + '%';
+          part.classList.remove('is-waiting', 'is-landing');
+          void part.offsetWidth;
+          part.classList.add('is-landing');
+          sfx.play('shop_coil');
+          named = k === 0 ? say('name_swirl_' + flavor) : speech.say('digit_' + k);
+          if (k < coils || i < parts.length - 1) await Promise.all([wait(calm ? 450 : 640), Promise.race([named, wait(1100)])]);
+        }
+        continue;
+      }
       part.classList.replace('is-waiting', 'is-landing');
       sfx.play(i === 0 ? 'place' : part.classList.contains('scoop-top') ? 'crunch' : 'shop_scoop');
       // Each flavour and topping is named as it lands (a cone or cup is plain to see;
@@ -210,7 +250,7 @@ function mountControls(game) {
 function orderNow(game) {
   const { served } = game.state, memory = game.memory, pin = memory.current;
   const easy = easyTonight(memory, session.today());
-  const order = pin?.served === served ? pin.order : orderFor(served, game.winter, memory.level, easy);
+  const order = pin?.served === served ? pin.order : orderFor(served, game.winter, memory.level, easy, game.visit);
   // Easy tonight keeps the picture up, even for an order she had already started.
   return easy && order.memory ? { ...order, memory: false } : order;
 }
@@ -224,11 +264,11 @@ function noteOrder(game, change) {
 function beginOrder(game, returning = false) {
   const { served, dish } = game.state;
   // Each order gets its own two "show me the way" taps and a fresh-sized catch.
-  Object.assign(game, { taps: 0, misses: 0, gap: null, sprinkles: null });
-  game.memory = planOrder(game.memory, served, game.winter, session.today(), Date.now(), dish);
+  Object.assign(game, { taps: 0, misses: 0, gap: null, sprinkles: null, machine: null });
+  game.memory = planOrder(game.memory, served, game.winter, session.today(), Date.now(), dish, game.visit);
   const pin = game.memory.current, order = orderNow(game);
   if (!dishFits(dish, pin.order, served, game.winter))
-    game.state.dish = [dish.base, ...dish.scoops, dish.topping].reduce(
+    game.state.dish = dishSteps(dish).reduce(
       (next, id) => (id ? changeDish(next, id, pin.order, served, game.winter) : next),
       freshDish(),
     );
@@ -244,7 +284,10 @@ function fitInBubble(stack, order) {
   const layers = order.scoops.length;
   const first = { cup: 0.21, cocoa: 0.36 }[order.base] ?? 0.33;
   const baseH = { cup: 0.29, cocoa: 0.44 }[order.base] ?? 0.42;
-  const fill = Math.max(baseH, layers ? first + (layers - 1) * 0.13 + 0.24 : 0, order.topping ? first + layers * 0.13 + 0.23 : 0);
+  const swirl = order.swirl ? SWIRL_H[order.swirl.coils] / 100 : 0;
+  const fill = swirl
+    ? Math.max(baseH, first - 0.05 + swirl + (order.topping ? 0.1 : 0))
+    : Math.max(baseH, layers ? first + (layers - 1) * 0.13 + 0.24 : 0, order.topping ? first + layers * 0.13 + 0.23 : 0);
   stack.style.setProperty('--fill', fill.toFixed(3));
   stack.style.setProperty('--zoom', Math.min(1.3, 0.84 / fill).toFixed(3));
   return stack;
@@ -272,6 +315,9 @@ function guide(game, key) {
 function nextStep(game) {
   const dish = game.state.dish, order = orderNow(game);
   if (!dish.base) return [order.guest === 'santa' ? 'cocoa' : 'intro', '.scoop-options'];
+  if (game.machine && !dish.swirl) return ['lever', '.scoop-machine-lever'];
+  if (order.swirl && !dish.swirl && !dish.scoops.length) return ['scoop', '.scoop-swirls'];
+  if (dish.swirl) return order.topping && !dish.topping ? ['topping', '.scoop-toppings'] : ['serve', '.scoop-bell'];
   if (dish.base !== 'cocoa' && dish.scoops.length < order.limit) return ['scoop', '.scoop-options'];
   if (order.topping && !dish.topping) return ['topping', '.scoop-toppings'];
   return ['serve', '.scoop-bell'];
@@ -284,10 +330,11 @@ function nextStep(game) {
  */
 function wobbleWrong(game) {
   const miss = mismatch(game.state.dish, orderNow(game));
-  const stack = game.scene.querySelector('.scoop-plate .scoop-stack');
+  const stack = workStack(game);
   const parts = [
     miss.base && stack?.querySelector('.scoop-base'),
     ...miss.scoops.map((i) => stack?.querySelector(`.scoop-ball[data-index="${i}"]`)),
+    miss.swirl && stack?.querySelector('.scoop-swirl'),
     miss.topping && stack?.querySelector('.scoop-top'),
   ].filter(Boolean);
   for (const part of parts) {
@@ -299,7 +346,7 @@ function wobbleWrong(game) {
     sfx.play('shop_wobble');
     return true;
   }
-  const shelf = miss.needsBase || miss.needsScoop ? '.scoop-options' : miss.needsTopping ? '.scoop-toppings' : '';
+  const shelf = miss.needsBase || miss.needsScoop ? '.scoop-options' : miss.needsSwirl ? '.scoop-swirls' : miss.needsTopping ? '.scoop-toppings' : '';
   if (shelf) game.scene.querySelector(shelf)?.classList.add('scoop-hint');
   return false;
 }
@@ -348,7 +395,7 @@ function paintCabinet(game, order) {
       const b = button('scoop-pot', LABELS[id], () => performance.now() - (game.pointerAt || 0) > 900 && select(game, id));
       b.dataset.ingredient = id;
       b.append(image(shopArt(id)));
-      if (!toppings && dish.base && dish.scoops.length >= order.limit) b.disabled = true;
+      if (!toppings && dish.base && (dish.scoops.length >= order.limit || dish.swirl)) b.disabled = true;
       if (toppings && !toppingsOpen(dish, order)) b.disabled = true;
       if (id === dish.topping) b.classList.add('chosen');
       group.append(b);
@@ -356,6 +403,18 @@ function paintCabinet(game, order) {
     cabinet.append(group);
   }
   shelf(choices, false);
+  // With the machine in the shop, the three soft-serve flavours have their own row.
+  if (game.visit?.owned.includes('machine') && BASES.includes(dish.base) && !dish.scoops.length) {
+    const group = node('div', 'scoop-swirls');
+    for (const flavor of SWIRLS) {
+      const b = button('scoop-pot scoop-soft', LABELS['swirl-' + flavor], () => openMachine(game, flavor));
+      b.dataset.soft = flavor;
+      b.append(image(swirlArt(flavor, 1)));
+      if (game.machine === flavor) b.classList.add('chosen');
+      group.append(b);
+    }
+    cabinet.append(group);
+  }
   shelf(topChoices, true);
   return cabinet;
 }
@@ -378,6 +437,7 @@ function select(game, id, { quiet = false } = {}) {
   game.state.dish = next;
   void persist(game).catch(() => retrySave(game, () => persist(game)));
   if (next.topping !== 'sprinkles') game.sprinkles = null;
+  if (!next.base || next.scoops.length) game.machine = null;
   // Every act has its own sound: a cone set down, a scoop's plop, a cherry's tock, a cookie, a shake.
   if (!quiet) sfx.play(id === 'undo' ? 'tap' : next.base !== dish.base ? 'place' : next.scoops.length > dish.scoops.length ? 'shop_plop'
     : id === 'cherry' ? 'shop_cherry' : id === 'sprinkles' ? 'shop_rattle' : 'shop_cookie');
@@ -519,6 +579,7 @@ async function serve(game, rung = false) {
   // A customer served right (first time or fixed) leaves a coin in the tip jar.
   game.coinFlight = matched;
   if (matched) game.visit = payCoin(game.visit);
+  game.machine = null;
   state.served++;
   state.recent = [...state.recent, order.guest].slice(-10);
   state.last = last;
@@ -716,15 +777,30 @@ async function countCoins(game) {
   if (!alive()) return;
   await Promise.all([Promise.race([say('coins_' + n), wait(2400)]), wait(900)]);
   if (!alive()) return;
-  // Counted: the coins are the shop's now, and the next line begins.
+  // Counted: the coins are the shop's now, and the next line begins. They go one
+  // by one into the shelf's empty slots; any left over are swept to the savings.
+  const before = game.visit.bank;
   game.visit = closeLine(game.visit, game.state.served, easyTonight(game.memory, session.today()));
   void persist(game).catch(() => retrySave(game, () => persist(game)));
-  sfx.play('shop_save');
-  row.classList.add('is-saving');
+  const item = nextItem(game.visit);
+  game.slotsPending = item ? Math.max(0, Math.min(game.visit.bank, item.cost) - Math.min(before, item.cost)) : 0;
+  paintShelf(game);
   jar.classList.remove('is-tipped');
-  await wait(calm ? 150 : 950);
+  const rest = item ? await fillSlots(game, slots, alive) : slots;
+  game.slotsPending = 0;
+  if (!alive()) return;
+  if (rest?.length) {
+    sfx.play('shop_save');
+    rest.forEach((coin) => coin.classList.add('is-saving'));
+    row.classList.add('is-saving');
+    await wait(calm ? 150 : 950);
+  }
   row.remove();
-  if (alive()) reopen(game);
+  if (!alive()) return;
+  if (itemDue(game.visit)) {
+    await wait(calm ? 100 : 500);
+    if (alive()) startDelivery(game);
+  } else reopen(game);
 }
 /** The sign turns back to open and the next line of customers is waiting. */
 function reopen(game) {
@@ -802,9 +878,17 @@ function buildFixtures(game) {
     e.preventDefault();
     void countCoins(game);
   });
-  for (const el of [line, sign, jar]) el.dataset.keep = 'true';
-  Object.assign(game, { lineEl: line, signEl: sign, jarEl: jar });
-  game.scene.append(line, sign, jar);
+  const shelf = node('div', 'scoop-shelf');
+  shelf.setAttribute('role', 'img');
+  const outline = image(shopArt('soft-serve-machine'));
+  outline.className = 'scoop-shelf-item';
+  shelf.append(outline, node('span', 'scoop-slots'));
+  const home = image(shopArt('soft-serve-machine'));
+  home.className = 'scoop-machine-home';
+  home.hidden = true;
+  for (const el of [line, sign, jar, shelf, home]) el.dataset.keep = 'true';
+  Object.assign(game, { lineEl: line, signEl: sign, jarEl: jar, shelfEl: shelf, homeEl: home });
+  game.scene.append(line, sign, jar, shelf, home);
 }
 /** The faces still waiting in line; one leaves the row as they step up to the counter. */
 function paintLine(game) {
@@ -814,7 +898,7 @@ function paintLine(game) {
   game.lineArrives = false;
   // While someone is tasting, the next customer is still in the line.
   const from = state.served + (state.last || game.reopened ? 0 : 1);
-  const want = closing ? [] : Array.from({ length: Math.max(0, visit.start + visit.size - from) }, (_, i) => from + i);
+  const want = closing || game.phase === 'delivery' ? [] : Array.from({ length: Math.max(0, visit.start + visit.size - from) }, (_, i) => from + i);
   const have = new Map([...lineEl.children].filter((el) => !el.classList.contains('is-leaving')).map((el) => [Number(el.dataset.n), el]));
   for (const [n, face] of have) {
     if (want.includes(n)) continue;
@@ -876,8 +960,9 @@ function render(game, editing = false, coinIncoming = false) {
   const { state, scene } = game,
     last = state.last,
     closing = game.phase === 'closing',
-    // Nobody at the counter: closing time, or just opened again.
-    away = closing || game.reopened,
+    delivering = game.phase === 'delivery',
+    // Nobody at the counter: closing time, a delivery, or just opened again.
+    away = closing || delivering || game.reopened,
     order = orderNow(game);
   const customer = away ? '' : last?.guest || order.guest;
   const previousPhase = scene.dataset.phase;
@@ -887,13 +972,15 @@ function render(game, editing = false, coinIncoming = false) {
   scene.dataset.edit = String(editing);
   const arriving = scene.dataset.customer !== customer;
   scene.dataset.customer = customer;
-  scene.dataset.phase = closing ? 'closing' : last ? 'tasting' : 'ordering';
+  scene.dataset.phase = closing ? 'closing' : delivering ? 'delivery' : last ? 'tasting' : 'ordering';
   scene.dataset.served = state.served;
   scene.dataset.fixing = String(!last && fixing(game));
   paintLine(game);
-  turnSign(game, closing);
+  turnSign(game, closing || delivering);
   paintJar(game, coinIncoming);
+  paintShelf(game);
   if (closing) return;
+  if (delivering) return void scene.append(paintDelivered(game));
   if (customer) {
     const character = button(
       'scoop-guest',
@@ -941,14 +1028,24 @@ function render(game, editing = false, coinIncoming = false) {
   }
   plate.dataset.work = '';
   const work = dishPicture(state.dish);
+  // Soft serve is made in the machine: her dish sits under the nozzle instead of on the plate.
+  const inMachine = !last && !away && (game.machine || state.dish.swirl);
+  if (inMachine && !game.machine) game.machine = state.dish.swirl.flavor;
+  scene.dataset.machine = String(!!inMachine);
   // The part she just put on lands with a small squash.
   const landed = game.landed;
   game.landed = null;
   if (landed) work.querySelector(landed)?.classList.add('is-plopping');
   const sprinkled = work.querySelector('.scoop-top[data-part="sprinkles"]');
   if (sprinkled) sprinkled.dataset.stage = String(game.sprinkles ?? 3);
-  plate.append(work);
-  scene.append(plate);
+  if (inMachine) {
+    scene.append(paintMachine(game, work));
+    if (!state.dish.swirl) work.closest('.scoop-machine').querySelector('.scoop-machine-lever').classList.add('is-inviting');
+  } else {
+    plate.append(work);
+    scene.append(plate);
+  }
+  paintShelf(game);
   if (!last && !away) {
     scene.append(paintCabinet(game, order));
     if (state.dish.base) {
@@ -1002,6 +1099,358 @@ function partAt(scene, x, y) {
     return x >= r.left + r.width * 0.1 && x <= r.right - r.width * 0.1 && y >= r.top + r.height * 0.08 && y <= r.bottom;
   }) || null;
 }
+// ---- The shelf: what the coins are saving for, a pale outline with a slot for
+// each coin it costs. When the slots fill, it is delivered there and then and
+// she puts it in its place herself.
+const ITEM_ART = { machine: 'soft-serve-machine' };
+function paintShelf(game) {
+  const { visit, shelfEl: shelf, homeEl: home } = game;
+  const delivering = game.phase === 'delivery';
+  home.hidden = !visit.owned.includes('machine') || !!game.machine || (delivering && nextItem(visit)?.id === 'machine');
+  const item = nextItem(visit);
+  shelf.hidden = !item;
+  if (!item) return;
+  shelf.dataset.item = item.id;
+  shelf.classList.toggle('is-ready', delivering);
+  const art = shelf.querySelector('.scoop-shelf-item');
+  if (art.dataset.id !== item.id) {
+    art.src = shopArt(ITEM_ART[item.id]);
+    art.dataset.id = item.id;
+  }
+  const slots = shelf.querySelector('.scoop-slots');
+  while (slots.children.length < item.cost) {
+    const slot = image(shopArt('coin'));
+    slot.className = 'scoop-slot';
+    slots.append(slot);
+  }
+  while (slots.children.length > item.cost) slots.lastElementChild.remove();
+  const filled = Math.max(0, Math.min(visit.bank, item.cost) - (game.slotsPending || 0));
+  [...slots.children].forEach((slot, i) => slot.classList.toggle('is-filled', i < filled));
+  shelf.setAttribute('aria-label', 'Saving for ' + item.name.toLowerCase() + ': ' + Math.min(visit.bank, item.cost) + ' of ' + item.cost + ' coins');
+}
+/** After counting: coin by coin from the counter into the shelf's empty slots. */
+async function fillSlots(game, coins, alive) {
+  const slots = [...game.shelfEl.querySelectorAll('.scoop-slot:not(.is-filled)')];
+  const flying = coins.slice(0, slots.length);
+  for (const [i, coin] of flying.entries()) {
+    if (!alive()) return;
+    const slot = slots[i];
+    const ghost = image(shopArt('coin'));
+    ghost.className = 'scoop-coin-flying';
+    game.scene.append(ghost);
+    coin.style.opacity = '0';
+    await flight(ghost, inScene(game, centre(coin)), inScene(game, centre(slot)), { ms: calmMotion() ? 0 : 430, lift: 60, spin: 360 });
+    ghost.remove();
+    game.slotsPending = Math.max(0, (game.slotsPending || 0) - 1);
+    slot.classList.add('is-filled', 'is-landing');
+    sfx.play('shop_slot');
+    await wait(calmMotion() ? 120 : 170);
+  }
+  return coins.slice(flying.length);
+}
+/** Its slots are full: it arrives on the counter, and she puts it on the shelf. */
+function startDelivery(game) {
+  if (current !== game) return;
+  game.phase = 'delivery';
+  game.reopened = false;
+  const run = (game.deliverRun = (game.deliverRun || 0) + 1);
+  const alive = () => current === game && game.phase === 'delivery' && game.deliverRun === run;
+  speech.cancel();
+  render(game);
+  sfx.play('shop_thunk');
+  void (async () => {
+    await Promise.race([say('machine'), wait(2200)]);
+    if (!alive()) return;
+    await wait(250);
+    if (!alive()) return;
+    guide(game, 'shelf');
+    for (const gap of [9000, 11000, 30000, 30000, 30000, 30000]) {
+      await wait(gap);
+      if (!alive()) return;
+      if (document.hidden || session.isBreakLocked()) continue;
+      const box = game.scene.querySelector('.scoop-delivered');
+      box?.classList.remove('is-nudged');
+      void box?.offsetWidth;
+      box?.classList.add('is-nudged');
+      guide(game, 'shelf');
+    }
+  })();
+}
+function paintDelivered(game) {
+  const box = node('div', 'scoop-delivered');
+  box.setAttribute('role', 'button');
+  box.tabIndex = 0;
+  box.setAttribute('aria-label', 'Put the soft-serve machine on the shelf');
+  box.append(image(shopArt('soft-serve-machine')));
+  box.addEventListener('keydown', (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), placeItem(game, box)));
+  return box;
+}
+/** It glides up onto the shelf into its outline and lands with a thunk. Then the shop opens. */
+async function placeItem(game, box) {
+  if (game.phase !== 'delivery' || game.placing || current !== game) return;
+  game.placing = true;
+  const target = game.shelfEl.querySelector('.scoop-shelf-item').getBoundingClientRect();
+  const from = box.getBoundingClientRect();
+  if (!calmMotion() && box.animate) {
+    const dx = target.left + target.width / 2 - (from.left + from.width / 2);
+    const dy = target.top + target.height / 2 - (from.top + from.height / 2);
+    const scale = target.height / from.height;
+    const now = getComputedStyle(box).transform;
+    await box.animate(
+      [{ transform: now === 'none' ? 'none' : now }, { transform: `translate(${dx * 0.5}px, ${dy * 0.5 - 60}px) scale(${(1 + scale) / 2})`, offset: 0.5 }, { transform: `translate(${dx}px, ${dy}px) scale(${scale})` }],
+      { duration: 620, easing: 'cubic-bezier(0.4, 0, 0.3, 1)', fill: 'forwards' },
+    ).finished.catch(() => {});
+  }
+  game.placing = false;
+  if (current !== game || game.phase !== 'delivery') return;
+  sfx.play('shop_thunk');
+  game.visit = deliver(game.visit, game.state.served);
+  void persist(game).catch(() => retrySave(game, () => persist(game)));
+  box.remove();
+  paintShelf(game);
+  game.homeEl.classList.add('is-landing');
+  setTimeout(() => game.homeEl.classList.remove('is-landing'), 500);
+  // The sign turns after the thunk, not on top of it.
+  await wait(calmMotion() ? 0 : 380);
+  if (current !== game || game.phase !== 'delivery') return;
+  game.phase = null;
+  reopen(game);
+}
+/** Her finger on the delivered machine: carry it to the shelf, or tap (first a hop that shows the way). */
+function deliveryInteractions(game) {
+  let held = null;
+  game.scene.addEventListener('pointerdown', (e) => {
+    if (!e.isPrimary || game.phase !== 'delivery' || game.placing || current !== game) return;
+    const box = game.scene.querySelector('.scoop-delivered');
+    if (!box) return;
+    e.preventDefault();
+    held = { id: e.pointerId, x: e.clientX, y: e.clientY, box, onIt: !!e.target.closest('.scoop-delivered'), moved: 0 };
+    sfx.play('shop_pick');
+    if (e.isTrusted) try { game.scene.setPointerCapture(e.pointerId); } catch { /* fine */ }
+  });
+  game.scene.addEventListener('pointermove', (e) => {
+    if (!held || e.pointerId !== held.id || !held.onIt) return;
+    held.moved = Math.hypot(e.clientX - held.x, e.clientY - held.y);
+    held.box.style.translate = `${e.clientX - held.x}px ${e.clientY - held.y}px`;
+  });
+  const up = (e) => {
+    if (!held || e.pointerId !== held.id) return;
+    const h = held;
+    held = null;
+    if (game.phase !== 'delivery') return;
+    const shelf = game.shelfEl.getBoundingClientRect();
+    const near = e.clientX < shelf.right + 260 && e.clientY < shelf.bottom + 220;
+    if (h.moved > 12 && (near || (game.deliveryMisses || 0) >= 1)) return void placeItem(game, h.box);
+    if (h.moved > 12) {
+      // Not quite there: it slides back, and next time anywhere counts.
+      game.deliveryMisses = (game.deliveryMisses || 0) + 1;
+      sfx.play('shop_roll');
+      h.box.animate?.([{ translate: h.box.style.translate || '0 0' }, { translate: '0 0' }], { duration: 320, easing: 'ease-out' });
+      h.box.style.translate = '';
+      return;
+    }
+    // A tap: the first one hops it toward the shelf and back; the next one puts it there.
+    h.box.style.translate = '';
+    if (!game.deliveryTapped) {
+      game.deliveryTapped = true;
+      sfx.play('shop_hop');
+      h.box.classList.remove('is-hopping');
+      void h.box.offsetWidth;
+      h.box.classList.add('is-hopping');
+      if (!speech.isSpeaking?.()) guide(game, 'shelf');
+    } else void placeItem(game, h.box);
+  };
+  game.scene.addEventListener('pointerup', up);
+  game.scene.addEventListener('pointercancel', up);
+}
+// ---- The soft-serve machine. She picks a flavour; the machine comes down off its
+// shelf with her cone or cup under the nozzle. Holding anywhere on it pulls the
+// lever: the swirl grows coil by coil with a rising hum, and each coil is
+// counted aloud. Letting go stops it (a coil more than two-thirds poured
+// finishes). Held past three, a fourth coil wobbles on top and plops off,
+// which is funny and costs nothing. Too few: she holds again.
+const POUR_SECONDS = 1.05; // per coil: time for "One." to finish before "Two."
+const workArea = (game) => game.scene.querySelector('.scoop-machine') || game.scene.querySelector('.scoop-plate');
+const workStack = (game) => workArea(game)?.querySelector('.scoop-stack') || null;
+function openMachine(game, flavor) {
+  if (current !== game || game.busy || game.presenting || game.state.last || game.phase || game.pour) return;
+  const dish = game.state.dish;
+  if (!BASES.includes(dish.base) || dish.scoops.length) return;
+  if (game.machine === flavor) return;
+  // Another flavour: what was poured goes back, and the new flavour starts fresh.
+  if (dish.swirl && dish.swirl.flavor !== flavor) {
+    const { swirl, ...rest } = dish;
+    game.state.dish = { ...rest, topping: '' };
+    void persist(game).catch(() => retrySave(game, () => persist(game)));
+  }
+  const arriving = !game.machine;
+  game.machine = flavor;
+  game.machineArrives = arriving;
+  sfx.play(arriving ? 'shop_thunk' : 'tap');
+  render(game, true);
+  if (!game.introduced.has('lever')) {
+    game.introduced.add('lever');
+    // Said once the guide has finished whatever she was saying, never over it.
+    const lever = (tries) => {
+      if (current !== game || !game.machine || game.state.dish.swirl || game.pour) return;
+      if (speech.isSpeaking?.() && tries < 8) return void setTimeout(() => lever(tries + 1), 400);
+      game.leverSaid = performance.now();
+      guide(game, 'lever');
+    };
+    setTimeout(() => lever(0), arriving ? 650 : 200);
+  }
+}
+function paintMachine(game, work) {
+  const m = node('div', 'scoop-machine');
+  m.tabIndex = 0;
+  m.setAttribute('role', 'button');
+  m.setAttribute('aria-label', 'Hold the lever to pour ' + game.machine + ' soft serve');
+  if (game.machineArrives && !calmMotion()) m.classList.add('is-arriving');
+  game.machineArrives = false;
+  const up = image(shopArt('soft-serve-machine'));
+  up.className = 'scoop-machine-img';
+  const pulled = image(shopArt('soft-serve-machine-pull'));
+  pulled.className = 'scoop-machine-img scoop-machine-pulled';
+  const dish = node('div', 'scoop-machine-dish');
+  dish.append(work);
+  const lever = node('span', 'scoop-machine-lever');
+  m.append(up, pulled, dish, lever);
+  m.addEventListener('pointerdown', (e) => {
+    if (!e.isPrimary || e.button !== 0) return;
+    e.preventDefault();
+    startPour(game, m, e.pointerId);
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) m.addEventListener(type, () => endPour(game));
+  m.addEventListener('keydown', (e) => {
+    if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) {
+      e.preventDefault();
+      startPour(game, m, null);
+    }
+  });
+  m.addEventListener('keyup', (e) => (e.key === ' ' || e.key === 'Enter') && endPour(game));
+  return m;
+}
+function startPour(game, machine, pointerId) {
+  if (current !== game || game.busy || game.presenting || game.state.last || game.pour || !game.machine) return;
+  const dish = game.state.dish, flavor = game.machine;
+  if (!BASES.includes(dish.base) || dish.scoops.length) return;
+  const from = dish.swirl?.flavor === flavor ? dish.swirl.coils : 0;
+  if (pointerId != null) try { machine.setPointerCapture(pointerId); } catch { /* fine */ }
+  machine.classList.add('is-pouring');
+  machine.querySelector('.scoop-machine-lever')?.classList.remove('scoop-hint');
+  sfx.play('shop_lever');
+  sfx.startHum?.(from / MAX_POUR);
+  const stack = machine.querySelector('.scoop-stack');
+  const pour = (game.pour = { p: from, from, counted: from, flavor, at: performance.now(), stack, machine, extra: null, raf: 0 });
+  const tick = (now) => {
+    if (game.pour !== pour || current !== game) return;
+    pour.p += Math.min(0.1, (now - pour.at) / 1000) / POUR_SECONDS;
+    pour.at = now;
+    if (pour.p >= pour.counted + 1 && pour.counted < MAX_POUR) {
+      pour.counted++;
+      coilDone(game, pour, pour.counted);
+    }
+    if (pour.p > MAX_POUR) overPour(game, pour);
+    showPour(pour);
+    sfx.humLevel?.(Math.min(1, pour.p / MAX_POUR));
+    pour.raf = requestAnimationFrame(tick);
+  };
+  pour.raf = requestAnimationFrame(tick);
+}
+const MAX_POUR = 3;
+/** The growing swirl: coil k's painting, stretched up from the height of k - 1 to its own. */
+function showPour(pour) {
+  const p = Math.min(MAX_POUR, pour.p);
+  if (p <= 0.01) return;
+  const k = Math.min(MAX_POUR, Math.max(1, Math.ceil(p - 1e-6)));
+  let img = pour.stack.querySelector('.scoop-swirl');
+  if (!img) {
+    img = swirlPart(pour.flavor, k);
+    const top = pour.stack.querySelector('.scoop-top');
+    pour.stack.insertBefore(img, top);
+  }
+  if (img.dataset.k !== String(k)) {
+    img.src = swirlArt(pour.flavor, k);
+    img.style.height = SWIRL_H[k] + '%';
+    img.dataset.k = String(k);
+  }
+  const shown = SWIRL_H[k - 1] + (SWIRL_H[k] - SWIRL_H[k - 1]) * (p - (k - 1));
+  img.style.transform = `translateX(-50%) scaleY(${(shown / SWIRL_H[k]).toFixed(3)})`;
+  pour.stack.style.setProperty('--swirl-h', shown.toFixed(2) + '%');
+  pour.stack.dataset.coils = String(k);
+}
+/** A coil is done: a soft plop and its number. */
+function coilDone(game, pour, n) {
+  sfx.play('shop_coil');
+  void speech.say('digit_' + n);
+  const img = pour.stack.querySelector('.scoop-swirl');
+  img?.classList.remove('is-coiled');
+  void img?.offsetWidth;
+  img?.classList.add('is-coiled');
+}
+/** Held past three: a fourth coil grows on top, wobbles, and plops off onto the counter. */
+function overPour(game, pour) {
+  const over = pour.p - MAX_POUR;
+  const swirl = pour.stack.querySelector('.scoop-swirl');
+  swirl?.classList.add('is-wobbly');
+  if (!pour.extra) {
+    pour.extra = image(swirlArt(pour.flavor, 1));
+    pour.extra.className = 'scoop-swirl-extra';
+    pour.stack.append(pour.extra);
+  }
+  pour.extra.style.transform = `translateX(-50%) scale(${Math.min(1, over / 0.45).toFixed(3)})`;
+  if (over < 0.5) return;
+  // Plop! It tumbles off the side and is gone; the swirl stays at three.
+  const extra = pour.extra;
+  pour.extra = null;
+  pour.p = MAX_POUR;
+  swirl?.classList.remove('is-wobbly');
+  sfx.play('shop_coilplop');
+  if (calmMotion() || !extra.animate) return extra.remove();
+  extra.animate(
+    [
+      { transform: 'translateX(-50%) rotate(0deg)', opacity: 1 },
+      { transform: 'translateX(10%) translateY(-20%) rotate(40deg)', opacity: 1, offset: 0.3 },
+      { transform: 'translateX(140%) translateY(260%) rotate(150deg)', opacity: 0 },
+    ],
+    { duration: 650, easing: 'cubic-bezier(0.4, 0, 0.8, 0.6)' },
+  ).finished.catch(() => {}).then(() => extra.remove());
+}
+function endPour(game) {
+  const pour = game.pour;
+  if (!pour) return;
+  game.pour = null;
+  cancelAnimationFrame(pour.raf);
+  sfx.stopHum?.();
+  pour.machine.classList.remove('is-pouring');
+  pour.extra?.remove();
+  if (current !== game) return;
+  const dish = game.state.dish;
+  // Let go: the coil she is two-thirds into finishes; a quick tap pours nothing.
+  const coils = Math.max(pour.from, Math.min(MAX_POUR, Math.floor(Math.min(MAX_POUR, pour.p) + 0.35)));
+  if (coils === pour.from) {
+    render(game, true);
+    if (!coils) {
+      const lever = game.scene.querySelector('.scoop-machine-lever');
+      lever?.classList.add('scoop-hint');
+      if (performance.now() - (game.leverSaid || 0) > 6000) {
+        game.leverSaid = performance.now();
+        guide(game, 'lever');
+      }
+    }
+    return;
+  }
+  if (coils > pour.counted) {
+    sfx.play('shop_coil');
+    void speech.say('digit_' + coils);
+  }
+  let next = dish;
+  for (let i = pour.from; i < coils; i++) next = changeDish(next, 'pour:' + pour.flavor, orderNow(game), game.state.served, game.winter);
+  game.state.dish = next;
+  void persist(game).catch(() => retrySave(game, () => persist(game)));
+  game.landed = '.scoop-swirl';
+  render(game, true);
+}
 // ---- Her hands: a scoop is dragged out of its tub on the scooper, a topping is
 // carried and dropped, the sprinkles are shaken from the shaker. A plain tap on a
 // tub hops the scoop toward the dish and back (showing the way); after two of
@@ -1017,9 +1466,13 @@ function kindOf(id) {
 }
 /** Where on screen the next scoop (or the topping) will sit on her dish. */
 function landingPoint(game, kind) {
-  const stack = game.scene.querySelector('.scoop-plate .scoop-stack');
+  const stack = workStack(game);
   if (!stack) return null;
   const r = stack.getBoundingClientRect(), dish = game.state.dish;
+  if (dish.swirl && kind !== 'scoop') {
+    const swirl = stack.querySelector('.scoop-swirl')?.getBoundingClientRect();
+    if (swirl) return { x: swirl.left + swirl.width / 2, y: swirl.top + swirl.height * 0.15 };
+  }
   const first = { cup: 0.21, cocoa: 0.36 }[dish.base] ?? 0.33;
   const gap = game.gap != null && game.gap < dish.scoops.length ? game.gap : dish.scoops.length;
   const up = kind === 'scoop' ? first + gap * 0.13 + 0.12 : first + dish.scoops.length * 0.13 + 0.14;
@@ -1027,7 +1480,7 @@ function landingPoint(game, kind) {
 }
 /** The dish's catch: generous, bigger after each miss this order, and after two misses anywhere off the cabinet. */
 function inCatch(game, x, y, from) {
-  const plate = game.scene.querySelector('.scoop-plate');
+  const plate = workArea(game);
   if (!plate) return false;
   const misses = game.misses || 0;
   if (misses >= 2) return Math.hypot(x - from.x, y - from.y) > 70;
@@ -1150,14 +1603,14 @@ async function shakeOver(game, carry, home, times = 3) {
 }
 function handsInteractions(game) {
   const scene = game.scene;
-  let drag = null, swallow = false;
+  let drag = null, swallowUntil = 0;
   const clear = () => {
     drag?.carry?.remove();
     drag?.ghost?.remove();
-    scene.querySelector('.scoop-plate.is-target')?.classList.remove('is-target');
+    scene.querySelector('.is-target')?.classList.remove('is-target');
     drag = null;
   };
-  const target = (on) => scene.querySelector('.scoop-plate')?.classList.toggle('is-target', on);
+  const target = (on) => workArea(game)?.classList.toggle('is-target', on);
   scene.addEventListener('pointerdown', (e) => {
     if (!e.isPrimary || e.button !== 0 || drag || game.busy || game.presenting || game.state.last || game.phase) return;
     const pot = e.target.closest('[data-ingredient]');
@@ -1219,10 +1672,9 @@ function handsInteractions(game) {
     drag = null;
     target(false);
     const tapped = d.moved < 12;
-    if (!tapped || d.ghost) {
-      swallow = true;
-      setTimeout(() => (swallow = false), 0);
-    }
+    // Whatever her finger did is handled here: the click that follows must not
+    // press a button that has just appeared under it (the counter re-renders).
+    swallowUntil = performance.now() + 450;
     if (d.plate) {
       d.ghost?.remove();
       if (d.ghost) {
@@ -1276,7 +1728,7 @@ function handsInteractions(game) {
     }
   });
   scene.addEventListener('click', (e) => {
-    if (swallow) {
+    if (performance.now() < swallowUntil) {
       e.preventDefault();
       e.stopImmediatePropagation();
     }
@@ -1329,12 +1781,15 @@ export async function mount(host) {
   if (current !== game) return;
   // Everyone in the line was served before she left: it is still closing time.
   const closing = lineDone(game.visit, game.state.served);
-  if (!game.state.last && !closing) {
+  // Its slots filled before she left: the delivery is waiting for her.
+  const delivering = !closing && itemDue(game.visit);
+  if (!game.state.last && !closing && !delivering) {
     beginOrder(game, true);
     void persist(game).catch(() => retrySave(game, () => persist(game)));
   } else if (!rawVisit) void persist(game).catch(() => {});
-  if (!game.state.last && !closing) sfx.play(sfx.familyCue(orderNow(game).guest,'door'));
+  if (!game.state.last && !closing && !delivering) sfx.play(sfx.familyCue(orderNow(game).guest,'door'));
   handsInteractions(game);
+  deliveryInteractions(game);
   game.stopHelp = installIdleHelp(host, {
     active: () => current === game && (game.reopened ? performance.now() - game.reopenedAt > 12000 : !game.state.last) && !game.phase && !game.busy &&
       performance.now() > (game.quietUntil || 0) && !game.presenting && !game.hinted && !session.isBreakLocked() &&
@@ -1342,6 +1797,7 @@ export async function mount(host) {
     demonstrate: () => idleInvitation(game),
   });
   if (closing) return void closeShop(game);
+  if (delivering) return void startDelivery(game);
   render(game);
   if (game.state.last) guide(game, 'next');
   // An order she comes back to plays again, big, the same as a new one.
@@ -1349,6 +1805,10 @@ export async function mount(host) {
 }
 export function unmount() {
   if (!current) return;
+  // Leaving mid-pour: the machine stops; what was poured so far is not kept.
+  if (current.pour) cancelAnimationFrame(current.pour.raf);
+  current.pour = null;
+  sfx.stopHum?.(true);
   current.stopHelp?.();
   current.clearDrag?.();
   current.home.destroy?.();

@@ -38,6 +38,13 @@ const lines = {
   slide_cone: 'Slide it onto the cone!',
   slide_cup: 'Slide it into the cup!',
   slide: 'Slide it over!',
+  // The soft-serve machine.
+  machine: 'The ice cream machine!',
+  shelf: 'Put it on the shelf!',
+  lever: 'Hold the lever!',
+  name_swirl_vanilla: 'Vanilla swirl.',
+  name_swirl_chocolate: 'Chocolate swirl.',
+  name_swirl_mango: 'Mango swirl.',
   // Said as each part of the order lands in the big order picture.
   name_cocoa: 'Cocoa.',
   name_vanilla: 'Vanilla.',

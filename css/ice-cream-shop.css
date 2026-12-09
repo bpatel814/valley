@@ -973,3 +973,221 @@ html.dark-paper .scoop-face { background: #535653; }
   -webkit-mask-image: radial-gradient(circle at 30% 42%, #000 20%, transparent 30%), radial-gradient(circle at 66% 60%, #000 19%, transparent 29%), radial-gradient(circle at 52% 26%, #000 16%, transparent 25%), radial-gradient(circle at 78% 32%, #000 13%, transparent 22%), radial-gradient(circle at 22% 72%, #000 13%, transparent 22%);
   mask-image: radial-gradient(circle at 30% 42%, #000 20%, transparent 30%), radial-gradient(circle at 66% 60%, #000 19%, transparent 29%), radial-gradient(circle at 52% 26%, #000 16%, transparent 25%), radial-gradient(circle at 78% 32%, #000 13%, transparent 22%), radial-gradient(circle at 22% 72%, #000 13%, transparent 22%);
 }
+
+/* ---- The shelf: the next thing the coins buy, pale, with a slot per coin. */
+.scoop-shelf,
+.scoop-machine-home {
+  position: absolute;
+  left: 1.6%;
+  top: 12.5%;
+  width: 14.4%;
+  z-index: 2;
+  pointer-events: none;
+}
+.scoop-shelf[hidden],
+.scoop-machine-home[hidden] {
+  display: none;
+}
+.scoop-shelf-item {
+  display: block;
+  width: 100%;
+  aspect-ratio: 520 / 640;
+  filter: grayscale(0.85) brightness(1.25) contrast(0.7) drop-shadow(0 0 2px #fff8e6);
+  opacity: 0.72;
+}
+.scoop-shelf.is-ready .scoop-shelf-item {
+  animation: scoop-shelf-ready 1.6s ease-in-out infinite;
+}
+.scoop-slots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4%;
+  margin-top: 4%;
+}
+.scoop-slot {
+  width: 17%;
+  aspect-ratio: 1;
+  opacity: 0.3;
+  filter: grayscale(1) brightness(1.5);
+}
+.scoop-slot.is-filled {
+  opacity: 1;
+  filter: drop-shadow(0 2px 1px #5b3b2a66);
+}
+.scoop-slot.is-landing {
+  animation: scoop-coin-land 0.36s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.scoop-machine-home {
+  aspect-ratio: 520 / 640;
+  filter: drop-shadow(0 5px 3px #5b3b2a44);
+}
+.scoop-machine-home.is-landing {
+  transform-origin: 50% 100%;
+  animation: scoop-jar-clink 0.4s ease-out;
+}
+@keyframes scoop-shelf-ready {
+  50% { opacity: 0.85; filter: grayscale(0.4) brightness(1.3) contrast(0.7) drop-shadow(0 0 10px #fff3b8); }
+}
+
+/* ---- Delivered: the machine on the counter, waiting for her to put it on the shelf. */
+.scoop-delivered {
+  position: absolute;
+  left: 40%;
+  bottom: 9%;
+  width: 24%;
+  aspect-ratio: 520 / 640;
+  z-index: 7;
+  transform-origin: 50% 100%;
+  animation: scoop-delivered-in 0.6s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+  touch-action: none;
+  cursor: grab;
+}
+.scoop-delivered img {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 8px 4px #5b3b2a55);
+}
+.scoop-delivered.is-nudged {
+  animation: scoop-jar-jingle 0.6s ease-in-out;
+}
+.scoop-delivered.is-hopping {
+  animation: scoop-delivered-hop 0.7s ease-in-out;
+}
+@keyframes scoop-delivered-in {
+  0% { transform: translateY(-60%) scale(0.6); opacity: 0; }
+  60% { transform: scale(1.06, 0.92); opacity: 1; }
+}
+@keyframes scoop-delivered-hop {
+  45% { transform: translate(-55%, -45%) scale(0.75) rotate(-6deg); }
+}
+
+/* ---- The machine, come down to the counter with her dish under the nozzle. */
+.scoop-machine {
+  position: absolute;
+  left: 40.5%;
+  bottom: 3%;
+  width: 29.3%;
+  aspect-ratio: 520 / 640;
+  z-index: 4;
+  touch-action: none;
+  cursor: pointer;
+  transform-origin: 50% 100%;
+  -webkit-touch-callout: none;
+}
+.scoop-machine.is-arriving {
+  animation: scoop-machine-arrive 0.55s cubic-bezier(0.35, 1.2, 0.5, 1) both;
+}
+.scoop-machine.is-pouring {
+  transform: scale(1.01, 0.99);
+}
+.scoop-machine:focus-visible {
+  outline: 4px solid #074a69;
+  outline-offset: 3px;
+}
+.scoop-machine-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 8px 4px #5b3b2a4d);
+}
+.scoop-machine-pulled,
+.scoop-machine.is-pouring .scoop-machine-img:not(.scoop-machine-pulled) {
+  opacity: 0;
+}
+.scoop-machine.is-pouring .scoop-machine-pulled {
+  opacity: 1;
+}
+.scoop-machine-dish {
+  position: absolute;
+  left: 28%;
+  bottom: 13.5%;
+  width: 44%;
+  height: 44.4%;
+  pointer-events: none;
+}
+.scoop-machine-dish .scoop-stack {
+  position: absolute;
+  inset: 0;
+}
+.scoop-machine-lever {
+  position: absolute;
+  left: 76%;
+  top: 2.2%;
+  width: 14%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.scoop-machine-lever.is-inviting,
+.scoop-scene .scoop-machine-lever.scoop-hint {
+  outline: none;
+  box-shadow: 0 0 0 4px #fff4c4c8;
+  animation: scoop-lever-invite 1.4s ease-in-out infinite;
+}
+.scoop-machine.is-pouring .scoop-machine-lever {
+  animation: none;
+  box-shadow: none;
+}
+.scoop-scene[data-machine='true'] .scoop-undo {
+  left: 70.6%;
+}
+.scoop-machine.is-target {
+  filter: brightness(1.06) drop-shadow(0 0 10px #fff2b3);
+}
+@keyframes scoop-machine-arrive {
+  from { transform: translate(-158%, -87%) scale(0.49); }
+}
+@keyframes scoop-lever-invite {
+  50% { box-shadow: 0 0 0 9px #fff4c470; }
+}
+
+/* ---- Soft serve on her dish: the painted swirl, one to three coils tall. */
+.scoop-stack img.scoop-swirl {
+  width: 58%;
+  bottom: calc(var(--first) - 4%);
+  transform-origin: 50% 100%;
+}
+.scoop-stack[data-coils] .scoop-top {
+  bottom: calc(var(--first) + var(--swirl-h) - 13%);
+}
+.scoop-swirl.is-coiled {
+  animation: scoop-coiled 0.3s ease-out;
+}
+.scoop-swirl.is-wobbly {
+  animation: scoop-wobbly 0.45s ease-in-out infinite;
+}
+.scoop-stack img.scoop-swirl-extra {
+  width: 46%;
+  height: 24.7%;
+  bottom: calc(var(--first) - 4% + var(--swirl-h) - 10%);
+  transform-origin: 50% 100%;
+}
+@keyframes scoop-coiled {
+  40% { scale: 1.07 0.93; }
+}
+@keyframes scoop-wobbly {
+  25% { rotate: -5deg; }
+  75% { rotate: 5deg; }
+}
+.scoop-swirls {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  padding: 5px 7px;
+  background: #d4ebde;
+  border: 3px solid #7fa894;
+  border-radius: 14px;
+  box-shadow: 0 4px 0 #6f8f80;
+}
+.scoop-swirls .scoop-pot {
+  height: clamp(44px, 8.6vh, 76px);
+  background: #fff8e4 !important;
+}
+.scoop-swirls .scoop-pot img {
+  inset: 10% 14%;
+  width: 72%;
+  height: 80%;
+}
+html.dark-paper .scoop-swirls { background: #4f5e57; }

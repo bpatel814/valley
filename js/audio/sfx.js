@@ -42,7 +42,8 @@ const BELL_GAIN = 0.62;   // the counter bell's own ceiling: -4 dBFS at full eff
 // The bell's chain also carries the shop's coins and the sounds of her own taps on
 // the jar and the dish, so they sit just under the voice rather than 7 dB below it.
 const BELLS = new Set(["shop_bell", "shop_coin", "shop_count", "shop_jar", "shop_pop",
-  "shop_scrape", "shop_plop", "shop_rattle", "shop_pick", "shop_cherry", "shop_cookie", "shop_lick"]);
+  "shop_scrape", "shop_plop", "shop_rattle", "shop_pick", "shop_cherry", "shop_cookie", "shop_lick",
+  "shop_lever", "shop_coil", "shop_coilplop", "shop_thunk", "shop_slot"]);
 const AC = typeof window !== "undefined"
   ? (window.AudioContext || window.webkitAudioContext)
   : null;
@@ -127,6 +128,7 @@ if (typeof document !== "undefined") {
       // A hidden tab (or the parent stepping away) must never leave a sound playing
       // silently in the background: cut the loop and suspend the context outright.
       stopScratch();
+      stopHum(true);
       try { ctx.suspend(); } catch { /* fine */ }
     } else if (ctx.state === "suspended") {
       ctx.resume().catch(() => {});
@@ -154,7 +156,7 @@ export function setMuted(v) {
   explicitMute = true;
   muted = !!v;
   applyCeiling(0.08);
-  if (muted) stopScratch();
+  if (muted) { stopScratch(); stopHum(true); }
 }
 
 export function isMuted() { return muted; }
@@ -658,6 +660,37 @@ Object.assign(SOUNDS, {
     noiseBurst({t0:t,dur:.14,center:2800,sweepTo:1100,q:2,peak:.14,out});
     tone({f0:1800,f1:1500,t0:t+.13,dur:.02,peak:.04,attack:.002,out});
   },
+  // ---- The soft-serve machine (Dec 8, step 3).
+  shop_lever(t,out) {
+    // The lever pulled down: a mechanical click and a short clunk.
+    noiseBurst({t0:t,dur:.012,center:3800,q:1.4,peak:.2,out});
+    tone({type:'triangle',f0:1150,f1:720,t0:t+.03,dur:.06,peak:.12,attack:.001,out});
+    noiseBurst({t0:t+.03,dur:.02,center:2200,q:1,peak:.1,out});
+  },
+  shop_coil(t,out) {
+    // A coil of soft serve settles: a soft squishy "fwip".
+    noiseBurst({t0:t,dur:.09,center:1500,sweepTo:2600,q:1.6,peak:.12,buffer:pink(),out});
+    tone({f0:900,f1:1400,t0:t,dur:.07,peak:.06,attack:.004,out});
+  },
+  shop_coilplop(t,out) {
+    // One coil too many tumbles off: a falling "bloop" and a soft plop. Funny, not wrong.
+    tone({type:'triangle',f0:1900,f1:800,t0:t,dur:.28,peak:.11,attack:.006,out});
+    tone({f0:420,f1:200,t0:t+.3,dur:.09,peak:.16,attack:.002,out});
+    noiseBurst({t0:t+.302,dur:.018,center:2600,q:1.2,peak:.18,out});
+  },
+  shop_thunk(t,out) {
+    // The machine set down: a solid wooden thunk with a little ring of metal.
+    tone({f0:150,f1:85,t0:t,dur:.16,peak:.22,attack:.002,out});
+    noiseBurst({t0:t,dur:.04,center:1800,q:.8,peak:.16,out});
+    tone({f0:2350,t0:t+.004,dur:.35,peak:.03,attack:.002,out});
+    tone({f0:3460,t0:t+.004,dur:.2,peak:.018,attack:.002,out});
+  },
+  shop_slot(t,out) {
+    // A coin into its slot on the shelf: a small bright click.
+    noiseBurst({t0:t,dur:.01,center:5200,q:1.2,peak:.22,out});
+    tone({f0:3900,t0:t+.001,dur:.12,peak:.08,attack:.001,out});
+    tone({f0:6100,t0:t+.001,dur:.06,peak:.04,attack:.001,out});
+  },
   doctor_plaster(t,out) {
     noiseBurst({t0:t,dur:.20,center:2100,sweepTo:980,q:.75,peak:.22,out});
     tone({f0:173,f1:108,t0:t+.23,dur:.095,peak:.12,attack:.012,out});
@@ -672,7 +705,7 @@ Object.assign(SOUNDS, {
 // click, the nibble and the whoosh at the quiet end. The soft clipper holds the ceiling.
 const TRIM = {
   ...Object.fromEntries(Object.keys(FAMILY_NOTES).map(id => [familyCue(id), 5])),
-  mandir_bell: 3.0, shop_coin: 2.1, shop_scrape: 14.3, shop_plop: 2.3, shop_rattle: 8, shop_pick: 3.7, shop_cherry: 4.2, shop_cookie: 5.6, shop_lick: 7.3, shop_roll: 9.9, shop_hop: 7.4, shop_count: 2.7, shop_jar: 3.9, shop_pop: 3, shop_sign: 5.8, shop_tip: 14.5, shop_save: 11.5, shop_hmm: 8.2, shop_wobble: 9, mandir_wick: 10, mandir_aarti: 4.5, mandir_petals: 21, shop_scoop: 7, shop_bell: 2.2, doctor_plaster: 4.5,
+  mandir_bell: 3.0, shop_coin: 2.1, shop_lever: 4.6, shop_coil: 6.9, shop_coilplop: 3.3, shop_thunk: 2.6, shop_slot: 3, shop_scrape: 14.3, shop_plop: 2.3, shop_rattle: 8, shop_pick: 3.7, shop_cherry: 4.2, shop_cookie: 5.6, shop_lick: 7.3, shop_roll: 9.9, shop_hop: 7.4, shop_count: 2.7, shop_jar: 3.9, shop_pop: 3, shop_sign: 5.8, shop_tip: 14.5, shop_save: 11.5, shop_hmm: 8.2, shop_wobble: 9, mandir_wick: 10, mandir_aarti: 4.5, mandir_petals: 21, shop_scoop: 7, shop_bell: 2.2, doctor_plaster: 4.5,
   doctor_heartbeat: 4, jingle: 4, ding: 4, snow: 17, unwrap: 6, crunch: 7, munch: 5, sleigh: 4, hoho: 4,
   knock: 8, door: 4, giggle: 4, cheer: 5, boing: 5, kiss: 7, snore: 5, meow: 4, purr: 5,
   woof: 4, moo: 4, oink: 5, beep: 5, buzz: 5, splash: 5, drip: 6, bubble: 6, rocket: 6, twinkle: 7,
@@ -774,8 +807,65 @@ export function stopScratch() {
   }, 700);
 }
 
+// ------------------------------------------------------------------ machine hum
+// The soft-serve machine runs while she holds its lever: a low motor and a whirr
+// that rise in pitch as the swirl grows (level 0..1 over three coils). It sits
+// well under the counting voice (about -24 dBFS at the default sliders).
+let hum = null;
+const HUM_TRIM = 14, HUM_LEVEL = 0.1;
+export function startHum(level = 0) {
+  stopHum(true);
+  if (!readyForEffect()) return;
+  const t = ctx.currentTime;
+  const motor = ctx.createOscillator();
+  motor.type = "sawtooth";
+  const soft = ctx.createBiquadFilter();
+  soft.type = "lowpass";
+  soft.frequency.value = 1400;
+  const whirr = ctx.createBufferSource();
+  whirr.buffer = pink();
+  whirr.loop = true;
+  const band = ctx.createBiquadFilter();
+  band.type = "bandpass";
+  band.Q.value = 2.2;
+  const wobble = ctx.createOscillator(), depth = ctx.createGain(), whirrGain = ctx.createGain();
+  wobble.frequency.value = 26;
+  depth.gain.value = 0.35;
+  whirrGain.gain.value = 1;
+  wobble.connect(depth).connect(whirrGain.gain);
+  const motorGain = ctx.createGain();
+  motorGain.gain.value = 0.1;
+  const env = ctx.createGain();
+  env.gain.setValueAtTime(0.0001, t);
+  env.gain.linearRampToValueAtTime(HUM_LEVEL, t + 0.03);
+  const trim = ctx.createGain();
+  trim.gain.value = HUM_TRIM;
+  motor.connect(soft).connect(motorGain).connect(env);
+  whirr.connect(band).connect(whirrGain).connect(env);
+  env.connect(trim).connect(master);
+  for (const node of [motor, whirr, wobble]) node.start(t);
+  hum = { motor, whirr, wobble, band, env, trim, soft };
+  humLevel(level, 0);
+}
+export function humLevel(level, glide = 0.06) {
+  if (!hum || !ctx) return;
+  const v = Math.max(0, Math.min(1.2, Number(level) || 0)), t = ctx.currentTime;
+  hum.motor.frequency.setTargetAtTime(110 * Math.pow(2, v * 0.9), t, glide || 0.001);
+  hum.band.frequency.setTargetAtTime(1500 * Math.pow(2, v * 0.8), t, glide || 0.001);
+}
+export function stopHum(now = false) {
+  if (!hum || !ctx) return;
+  const h = hum, t = ctx.currentTime;
+  hum = null;
+  h.env.gain.cancelScheduledValues(t);
+  h.env.gain.setValueAtTime(HUM_LEVEL, t);
+  h.env.gain.linearRampToValueAtTime(0.0001, t + (now ? 0.01 : 0.08));
+  for (const node of [h.motor, h.whirr, h.wobble]) try { node.stop(t + (now ? 0.02 : 0.1)); } catch { /* fine */ }
+  setTimeout(() => { try { h.trim.disconnect(); } catch { /* gone */ } }, 300);
+}
+
 export const sfx = {
-  unlock, context, ensure, play, familyCue, scratch, stopScratch,
+  unlock, context, ensure, play, familyCue, scratch, stopScratch, startHum, humLevel, stopHum,
   setMuted, isMuted, NAMES, MASTER_GAIN,
 };
 export default sfx;

@@ -30,7 +30,7 @@ import {
 } from "../state/meadow-labels.js";
 import { normalizeDiscoveryState, flushDiscoveryWrites, load as loadDiscovery } from "../state/discovery.js";
 import { enterFullscreen, exitFullscreen, fullscreenElement, isStandalone } from "../engine/immersive.js";
-import { SHOP_KEY, MEMORY_KEY as SHOP_MEMORY_KEY, VISIT_KEY as SHOP_VISIT_KEY, restoredShop, cleanMemory, cleanVisit as cleanShopVisit, easyTonight, memoryWords, LABELS as SHOP_LABELS, guestName as shopGuestName } from "../data/ice-cream-shop.js";
+import { SHOP_KEY, MEMORY_KEY as SHOP_MEMORY_KEY, VISIT_KEY as SHOP_VISIT_KEY, restoredShop, cleanMemory, cleanVisit as cleanShopVisit, nextItem as nextShopItem, ITEMS as SHOP_ITEMS, easyTonight, memoryWords, LABELS as SHOP_LABELS, guestName as shopGuestName } from "../data/ice-cream-shop.js";
 import picnicState, { PICNIC_KEY, normalizePicnicStore } from "../state/picnic.js";
 import buildLabState, { BUILD_LAB_KEY, normalizeBuildLabState, buildLabGalleryKey, buildLabGalleryRow } from "../state/build-lab.js";
 import { WATER_GARDEN_KEY, normalizeWaterGardenStore, flushWaterGarden } from "../state/water-garden.js";
@@ -631,8 +631,9 @@ function shopMemoryLine(refreshers) {
   // What each of the last five customers asked for and what she made, newest first.
   const orders = h("ol", { class: "rv-shop-orders" });
   const trace = h("details", { class: "rv-shop-trace" }, [h("summary", { text: "What they asked for and what she made" }), orders]);
-  const dishWords = (d) => [d.base === "cone" ? "cone" : d.base, ...d.scoops, d.topping]
-    .filter(Boolean).map((id) => id === "cone" ? "cone" : String(SHOP_LABELS[id] || id).toLowerCase()).join(", ") || "nothing";
+  const swirlWords = (s) => s ? [s.flavor + " soft serve, " + s.coils + (s.coils === 1 ? " coil" : " coils")] : [];
+  const dishWords = (d) => [...[d.base === "cone" ? "cone" : d.base, ...d.scoops].filter(Boolean).map((id) => id === "cone" ? "cone" : String(SHOP_LABELS[id] || id).toLowerCase()),
+    ...swirlWords(d.swirl), ...(d.topping ? [String(SHOP_LABELS[d.topping] || d.topping).toLowerCase()] : [])].join(", ") || "nothing";
   let read = 0;
   const paint = async () => {
     const ticket = ++read;
@@ -648,8 +649,11 @@ function shopMemoryLine(refreshers) {
     // The tip jar: coins come only from customers served right (first time or fixed).
     const v = cleanShopVisit(visit), plural = (n, one) => n + " " + one + (n === 1 ? "" : "s");
     coins.hidden = v.start == null;
+    const item = nextShopItem(v), has = SHOP_ITEMS.filter((it) => v.owned.includes(it.id)).map((it) => it.name.toLowerCase());
     coins.textContent = "Tip jar: " + plural(v.jar, "coin") + " in this line of " + v.size + ". " +
-      "Saved for the shop: " + plural(v.bank, "coin") + " from " + plural(v.lines, "finished line") + ".";
+      (item ? "Saving for " + item.name.toLowerCase() + ": " + Math.min(v.bank, item.cost) + " of " + item.cost + " coins. "
+        : "Saved: " + plural(v.bank, "coin") + ". ") +
+      (has.length ? "The shop has " + has.join(", ") + ". " : "") + plural(v.lines, "line") + " of customers finished.";
     marks.textContent = "";
     recent.hidden = !m.results.length;
     marks.setAttribute("aria-label", m.results.map((mark) => SHOP_MARKS[mark]).join(", ") + ", newest last");
