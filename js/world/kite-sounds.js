@@ -66,7 +66,7 @@ function hiss(ctx, out, { t0, dur, center, sweepTo, q = 1, peak, attack = 0.003 
 export const KITE_SOUNDS = {
   // Dada counting: a soft wooden tock, the same every beat.
   tick(ctx, out, t) {
-    tone(ctx, out, { type: 'triangle', f0: 620, f1: 420, t0: t, dur: 0.09, peak: 0.42, attack: 0.002 });
+    tone(ctx, out, { type: 'triangle', f0: 980, f1: 720, t0: t, dur: 0.09, peak: 0.42, attack: 0.002 });
     hiss(ctx, out, { t0: t, dur: 0.02, center: 3200, q: 1.2, peak: 0.25, attack: 0.001 });
   },
   // "Pull!": the ring shines. Two bright bell partials, no rise, so it reads as now.
@@ -76,7 +76,7 @@ export const KITE_SOUNDS = {
   },
   // Her tug on the string: a quick taut twang.
   tug(ctx, out, t) {
-    tone(ctx, out, { type: 'triangle', f0: 330, f1: 520, t0: t, dur: 0.16, peak: 0.45, attack: 0.002 });
+    tone(ctx, out, { type: 'triangle', f0: 760, f1: 1180, t0: t, dur: 0.16, peak: 0.45, attack: 0.002 });
     hiss(ctx, out, { t0: t, dur: 0.12, center: 1400, sweepTo: 3600, q: 1.4, peak: 0.3, attack: 0.002 });
   },
   // The neighbour's string snaps: a sharp tick and a falling paper whistle.
@@ -108,9 +108,22 @@ export const KITE_SOUNDS = {
   },
 };
 
+// Per-sound trim, measured through this chain at the default sliders (OfflineAudioContext,
+// listening page in the run folder): strikes land near -18 dBFS like the rest of the game's
+// effects, the winding click and the peg a little under, the soft rub and slip lower still.
+const TRIM = { tick: 3, shine: 3.1, tug: 2.7, snap: 2.8, catch: 4.2, reel: 2.2, peg: 2.4, rub: 7.5, slip: 6 };
+
+function play(name, ctx, out, t) {
+  const trim = ctx.createGain();
+  trim.gain.value = TRIM[name] || 1;
+  trim.connect(out);
+  KITE_SOUNDS[name](ctx, trim, t);
+  setTimeout(() => { try { trim.disconnect(); } catch { /* gone */ } }, 3000);
+}
+
 /** Render one sound into any context (the listening page measures with this). */
 export function renderKiteSound(name, ctx, out, t = 0) {
-  KITE_SOUNDS[name]?.(ctx, out, t);
+  if (KITE_SOUNDS[name]) play(name, ctx, out, t);
 }
 
 export function kiteSound(name) {
@@ -120,6 +133,6 @@ export function kiteSound(name) {
     if (!ctx || ctx.state !== 'running' || !KITE_SOUNDS[name]) return;
     const c = outFor(ctx);
     c.ceiling.gain.value = CEILING * effectsGain();
-    KITE_SOUNDS[name](ctx, c.input, ctx.currentTime + 0.002);
+    play(name, ctx, c.input, ctx.currentTime + 0.002);
   } catch { /* a sound must never break the roof */ }
 }

@@ -560,13 +560,13 @@ export function openKiteRoof(root, { onClose, showAlbum, date = seasonNow() }) {
     const result = judgePull(now, p.pullAt, p.window);
     if (result === 'cut') { cut(p.early <= 1 && p.rival.misses === 0 ? 'clean' : 'self'); return; }
     if (result === 'early') {
-      if (p.pullAt == null && performance.now() - (p.lastEarly || 0) < 350) return;  // one wobble per burst of taps
+      if (p.pullAt == null && performance.now() - (p.lastEarly || 0) < 600) return;  // one wobble per burst of taps
       p.early += 1;
       p.lastEarly = performance.now();
       p.shake = now + 500;
       kiteSound('rub');
       clearTimers();
-      if (p.early >= 8) { p.dadaPulls = true; ring.hidden = true; void say('kite_dada_pull'); later(() => cut('dada'), 1400); return; }
+      if (p.early >= 12) { p.dadaPulls = true; ring.hidden = true; void say('kite_dada_pull'); later(() => cut('dada'), 1400); return; }
       if (p.early === 1 || p.early % 3 === 0) void say('kite_wait');
       if (p.early >= 3) p.aloud = true;
       later(count, 900);
