@@ -79,10 +79,63 @@ export function softServed(served, winter, shop) {
   if (['chellar', 'santa'].includes(guestFor(served, winter))) return null;
   return SWIRLS[Math.floor((served - at) / 3) % SWIRLS.length];
 }
+// ---- Favourites: each of the family has one, made only of what the shop has
+// always had. Every third time round the line they ask for it. Until she has
+// made it right twice it is shown like any order; after that the bubble shows
+// only their face and a heart, and she has to remember it.
+export const FAVORITES = {
+  mama: { base: 'cup', scoops: ['strawberry'], topping: 'cherry' },
+  daddy: { base: 'cone', scoops: ['chocolate', 'vanilla'], topping: '' },
+  dada: { base: 'cone', scoops: ['vanilla'], topping: 'sprinkles' },
+  hiralba: { base: 'cup', scoops: ['vanilla', 'strawberry'], topping: '' },
+  ishan: { base: 'cone', scoops: ['chocolate'], topping: 'sprinkles' },
+  bear: { base: 'cup', scoops: ['vanilla'], topping: 'star' },
+  ba: { base: 'cup', scoops: ['vanilla'], topping: '' },
+  'unicorn-kitty': { base: 'cone', scoops: ['strawberry', 'strawberry'], topping: 'sprinkles' },
+  veer: { base: 'cone', scoops: ['chocolate'], topping: 'star' },
+};
+export const FAVORITES_KEY = 'ice-cream-shop:favorites:v1';
+/** Made right this many times, the favourite is asked for by heart. */
+export const BY_HEART_AFTER = 2;
+export function cleanFavorites(raw) {
+  const r = raw && typeof raw === 'object' ? raw : {};
+  const made = {};
+  for (const id of Object.keys(FAVORITES)) if (Number.isSafeInteger(r.made?.[id]) && r.made[id] > 0) made[id] = Math.min(999, r.made[id]);
+  const known = Array.isArray(r.known) ? Object.keys(FAVORITES).filter((id) => r.known.includes(id)) : [];
+  return { v: 1, made, known };
+}
+/**
+ * Every third time a family member comes round they ask for their favourite,
+ * staggered so about a third of each round does (never the very first round).
+ */
+export function favoriteTurn(served, winter) {
+  const guest = guestFor(served, winter), size = winter ? queue.length + 1 : queue.length;
+  const round = Math.floor(served / size);
+  return FAVORITES[guest] && round > 0 && (round + (served % size)) % 3 === 1 ? guest : null;
+}
 /** An order for one customer. `easy` is the grown-up "Easy tonight" night. */
 export function orderFor(served, winter, level = 1, easy = false, shop = null) {
   const guest = guestFor(served, winter);
   const step = clampLevel(level);
+  // Favourites come with the shop's record of them (the counter always passes it).
+  const fav = served > 0 && !!shop?.favs && favoriteTurn(served, winter);
+  if (fav) {
+    const dish = FAVORITES[fav];
+    // By heart: the bubble shows only their face and a heart (Easy tonight keeps the picture).
+    const recall = !easy && (shop?.favs?.made?.[fav] || 0) >= BY_HEART_AFTER;
+    return {
+      guest,
+      base: dish.base,
+      scoops: [...dish.scoops],
+      topping: dish.topping,
+      limit: Math.max(1, dish.scoops.length),
+      memory: !easy && (recall || step >= 1),
+      level: step,
+      easy: !!easy,
+      favorite: true,
+      recall,
+    };
+  }
   const shape = easy
     ? { scoops: step >= 3 ? 2 : 1, topping: false, hides: false }
     : LEVELS[step];
@@ -253,6 +306,7 @@ function cleanOrder(raw) {
     memory: raw.memory === true,
     level: clampLevel(raw.level),
     easy: raw.easy === true,
+    ...(raw.favorite === true && FAVORITES[raw.guest] ? { favorite: true, recall: raw.recall === true } : {}),
   };
 }
 function cleanCurrent(raw) {
@@ -268,7 +322,7 @@ function cleanLog(raw) {
   if (!Array.isArray(raw)) return [];
   return raw
     .filter((row) => row && typeof row === 'object' && known(row.guest) && Number.isFinite(row.at))
-    .map((row) => ({ guest: row.guest, asked: cleanDish(row.asked, true), made: cleanDish(row.made, true), matched: row.matched === true, fixed: row.fixed === true && row.matched === true, at: row.at }))
+    .map((row) => ({ guest: row.guest, asked: cleanDish(row.asked, true), made: cleanDish(row.made, true), matched: row.matched === true, fixed: row.fixed === true && row.matched === true, ...(row.favorite === true ? { favorite: true } : {}), at: row.at }))
     .slice(-5);
 }
 /** Types only. A record the grown-up switch wrote before any order has no level yet. */
@@ -335,8 +389,9 @@ export function judgeOrder(memory, dish, day, at) {
   const matched = exactDish(dish, c.order);
   const fixed = matched && c.wrong > 0;
   // What was asked and what was made, for a grown-up to read back (every order).
-  m.log = [...m.log, { guest: c.order.guest, asked: dishOf(c.order), made: dishOf(dish), matched, fixed, at }].slice(-5);
-  if (!c.order.memory || c.order.easy || easyTonight(memory, day)) return m;
+  m.log = [...m.log, { guest: c.order.guest, asked: dishOf(c.order), made: dishOf(dish), matched, fixed, ...(c.order.favorite ? { favorite: true } : {}), at }].slice(-5);
+  // A favourite is its own memory game (counted by heart, beside the ladder): it never moves the level.
+  if (!c.order.memory || c.order.easy || c.order.favorite || easyTonight(memory, day)) return m;
   // A look is a peek, a pause hint or coming back mid-order. One holds; two is a struggle.
   // (`paused` is only on orders pinned by the first release, where it meant one hint.)
   const looks = c.peeks + (c.returned ? 1 : 0) + (c.paused ? 1 : 0);
@@ -476,4 +531,15 @@ export function closeLine(visit, served, easy) {
     start: served,
     size: easy ? EASY_LINE : LINE_SIZE,
   };
+}
+
+/**
+ * After a favourite is served right: one more time made; and if it was asked by
+ * heart and she made it with no look and no second try, she knows it by heart.
+ */
+export function noteFavorite(favs, order, { matched, clean }) {
+  if (!order?.favorite || !matched || !FAVORITES[order.guest]) return favs;
+  const made = { ...favs.made, [order.guest]: Math.min(999, (favs.made[order.guest] || 0) + 1) };
+  const known = order.recall && clean && !favs.known.includes(order.guest) ? [...favs.known, order.guest] : favs.known;
+  return { ...favs, made, known };
 }

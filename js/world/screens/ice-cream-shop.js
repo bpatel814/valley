@@ -44,6 +44,9 @@ import {
   nextItem,
   itemDue,
   deliver,
+  FAVORITES_KEY,
+  cleanFavorites,
+  noteFavorite,
 } from '../../data/ice-cream-shop.js';
 
 const node = (tag, cls) => Object.assign(document.createElement(tag), { className: cls });
@@ -122,8 +125,10 @@ async function present(game, replay = false) {
   scene.dataset.presenting = 'true';
   const dim = node('div', 'scoop-present-dim');
   const card = node('div', 'scoop-present');
-  const stack = fitInBubble(dishPicture(order), order);
-  const parts = [...stack.children];
+  // A favourite asked by heart arrives as their face and a heart: she has to remember the rest.
+  const byHeart = !replay && recallHidden(game);
+  const stack = byHeart ? recallPicture(order.guest) : fitInBubble(dishPicture(order), order);
+  const parts = byHeart ? [] : [...stack.children];
   for (const part of parts) part.classList.add('is-waiting');
   card.append(stack);
   scene.append(dim, card);
@@ -136,6 +141,12 @@ async function present(game, replay = false) {
   try {
     await wait(replay ? 120 : 300);
     let named = Promise.resolve();
+    if (order.favorite && !replay) {
+      named = say('fav_' + order.guest.replaceAll('-', '_'));
+      if (byHeart) stack.classList.add('is-landing');
+      await Promise.all([wait(calm ? 400 : 700), Promise.race([named, wait(1900)])]);
+      if (!alive()) return;
+    }
     for (const [i, part] of parts.entries()) {
       if (!alive()) return;
       if (part.classList.contains('scoop-swirl') && order.swirl) {
@@ -196,11 +207,13 @@ let current = null,
 function persist(game) {
   const copy = structuredClone(game.state), memory = structuredClone(game.memory);
   const visit = game.visit ? structuredClone(game.visit) : null;
+  const favs = game.favs ? structuredClone(game.favs) : null;
   writes = writes
     .catch(() => {})
     .then(() => db.put('kv', SHOP_KEY, copy))
     .then(() => db.put('kv', MEMORY_KEY, memory))
-    .then(() => visit && db.put('kv', VISIT_KEY, visit));
+    .then(() => visit && db.put('kv', VISIT_KEY, visit))
+    .then(() => favs && db.put('kv', FAVORITES_KEY, favs));
   return writes;
 }
 /** She has served this order once and is putting it right. */
@@ -247,10 +260,27 @@ function mountControls(game) {
   game.mute = muteButton();
   game.host.append(game.home, game.mute);
 }
+/** What the shop has and what she knows by heart, which shape the next order. */
+const shopNow = (game) => ({ ...game.visit, favs: game.favs });
+/** A favourite asked by heart, with nothing yet looked at: the bubble shows only their face and a heart. */
+function recallHidden(game) {
+  const order = orderNow(game), pin = game.memory?.current;
+  if (!order.recall || !pin || pin.served !== game.state.served) return false;
+  return pin.peeks + (pin.returned ? 1 : 0) + (pin.paused ? 1 : 0) === 0 && !fixing(game);
+}
+function recallPicture(guest) {
+  const box = node('span', 'scoop-recall');
+  const face = node('span', 'scoop-recall-face');
+  face.append(image(guestArt(guest, 'ordering')));
+  const heart = image('assets/art/final/stickers/draw_heart.webp');
+  heart.className = 'scoop-recall-heart';
+  box.append(face, heart);
+  return box;
+}
 function orderNow(game) {
   const { served } = game.state, memory = game.memory, pin = memory.current;
   const easy = easyTonight(memory, session.today());
-  const order = pin?.served === served ? pin.order : orderFor(served, game.winter, memory.level, easy, game.visit);
+  const order = pin?.served === served ? pin.order : orderFor(served, game.winter, memory.level, easy, shopNow(game));
   // Easy tonight keeps the picture up, even for an order she had already started.
   return easy && order.memory ? { ...order, memory: false } : order;
 }
@@ -265,7 +295,7 @@ function beginOrder(game, returning = false) {
   const { served, dish } = game.state;
   // Each order gets its own two "show me the way" taps and a fresh-sized catch.
   Object.assign(game, { taps: 0, misses: 0, gap: null, sprinkles: null, machine: null });
-  game.memory = planOrder(game.memory, served, game.winter, session.today(), Date.now(), dish, game.visit);
+  game.memory = planOrder(game.memory, served, game.winter, session.today(), Date.now(), dish, shopNow(game));
   const pin = game.memory.current, order = orderNow(game);
   if (!dishFits(dish, pin.order, served, game.winter))
     game.state.dish = dishSteps(dish).reduce(
@@ -295,7 +325,10 @@ function fitInBubble(stack, order) {
 function showOrder(game, look = false, tap = look, replay = false) {
   const ticket = game.scene.querySelector('.scoop-ticket');
   if (!ticket || game.presenting) return;
+  const recall = ticket.classList.contains('is-recall');
   const reveal = () => {
+    // A favourite by heart: after a look the bubble shows the dish from now on.
+    if (recall) return void (current === game && render(game, !!game.state.dish.base));
     ticket.classList.remove('is-hidden-order');
     ticket.setAttribute('aria-label', 'Picture of the order');
   };
@@ -402,7 +435,9 @@ function paintCabinet(game, order) {
     });
     cabinet.append(group);
   }
-  shelf(choices, false);
+  // Only what her next move can be: once soft serve is chosen, the scoop tubs fold away
+  // (undo takes the cone back to choose again); once a scoop is in, the swirls do.
+  if (!(dish.base && (game.machine || dish.swirl))) shelf(choices, false);
   // With the machine in the shop, the three soft-serve flavours have their own row.
   if (game.visit?.owned.includes('machine') && BASES.includes(dish.base) && !dish.scoops.length) {
     const group = node('div', 'scoop-swirls');
@@ -575,6 +610,11 @@ async function serve(game, rung = false) {
     dish: structuredClone(state.dish),
   };
   game.fixedNow = matched && fixing(game);
+  const pin = game.memory.current;
+  const clean = matched && !game.fixedNow && !!pin && pin.peeks + (pin.returned ? 1 : 0) + (pin.paused ? 1 : 0) === 0;
+  // A favourite made right counts toward knowing it by heart; made right by heart, she knows it.
+  game.rememberedNow = !!order.recall && clean;
+  game.favs = noteFavorite(game.favs, order, { matched, clean });
   game.memory = judgeOrder(game.memory, state.dish, session.today(), Date.now());
   // A customer served right (first time or fixed) leaves a coin in the tip jar.
   game.coinFlight = matched;
@@ -639,7 +679,7 @@ async function finishOrder(game) {
     const coin = game.coinFlight;
     game.coinFlight = false;
     render(game, false, coin);
-    void react(game, last, coin, game.fixedNow);
+    void react(game, last, coin, game.fixedNow, game.rememberedNow);
   } catch {
     retrySave(game, () => finishOrder(game));
   } finally {
@@ -647,7 +687,7 @@ async function finishOrder(game) {
   }
 }
 /** The customer tastes it, pays (a coin into the jar), and says their line. */
-async function react(game, last, coin, fixed) {
+async function react(game, last, coin, fixed, remembered) {
   const alive = () => current === game && game.state.last === last && !game.phase;
   const started = performance.now();
   // The dish reaches them and they pay at once: the coin flies into the jar and
@@ -662,6 +702,7 @@ async function react(game, last, coin, fixed) {
   } else await wait(calmMotion() ? 450 : 1150);
   if (!alive()) return;
   if (fixed) await say('fixed');
+  else if (remembered) await say('remembered');
   else if (!last.matched) await say('surprise');
   if (!alive()) return;
   await say(last.guest.replaceAll('-', '_'));
@@ -1007,11 +1048,15 @@ function render(game, editing = false, coinIncoming = false) {
   if (!last && !away) {
     const ticket = button('scoop-ticket', 'Picture of the order', () => showOrder(game, true, true, true));
     // The dish picture is the whole order, as large as the bubble allows.
-    ticket.append(fitInBubble(dishPicture(order), order));
+    if (recallHidden(game)) {
+      ticket.classList.add('is-hidden-order', 'is-recall');
+      ticket.setAttribute('aria-label', guestName(order.guest) + '’s favourite: tap to see it');
+      ticket.append(recallPicture(order.guest));
+    } else ticket.append(fitInBubble(dishPicture(order), order));
     // A customer waits for her to start. When it hides, a pale ghost of the same
     // dish stays in the bubble; a tap brings it back. After a second look, or
     // once she is putting a dish right, the picture stays beside her.
-    const ghost = editing && order.memory && state.dish.base && game.peeks < 2 && !fixing(game);
+    const ghost = editing && order.memory && state.dish.base && game.peeks < 2 && !fixing(game) && !ticket.classList.contains('is-recall');
     if (ghost) {
       ticket.setAttribute('aria-label', 'See the order again');
       // The moment it hides, the picture fades to its ghost rather than vanishing.
@@ -1765,7 +1810,9 @@ export async function mount(host) {
   const raw = await db.getStrict('kv', SHOP_KEY);
   const rawMemory = await db.getStrict('kv', MEMORY_KEY);
   const rawVisit = await db.getStrict('kv', VISIT_KEY);
+  const rawFavs = await db.getStrict('kv', FAVORITES_KEY);
   if (current !== game) return;
+  game.favs = cleanFavorites(rawFavs);
   game.state = restoredShop(raw, game.winter);
   game.memory = restoredMemory(rawMemory, game.state.served, session.today(), Date.now());
   game.visit = restoredVisit(rawVisit, game.state.served, easyTonight(game.memory, session.today()), !!game.state.last);

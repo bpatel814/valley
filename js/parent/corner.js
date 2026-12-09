@@ -30,7 +30,7 @@ import {
 } from "../state/meadow-labels.js";
 import { normalizeDiscoveryState, flushDiscoveryWrites, load as loadDiscovery } from "../state/discovery.js";
 import { enterFullscreen, exitFullscreen, fullscreenElement, isStandalone } from "../engine/immersive.js";
-import { SHOP_KEY, MEMORY_KEY as SHOP_MEMORY_KEY, VISIT_KEY as SHOP_VISIT_KEY, restoredShop, cleanMemory, cleanVisit as cleanShopVisit, nextItem as nextShopItem, ITEMS as SHOP_ITEMS, easyTonight, memoryWords, LABELS as SHOP_LABELS, guestName as shopGuestName } from "../data/ice-cream-shop.js";
+import { SHOP_KEY, MEMORY_KEY as SHOP_MEMORY_KEY, VISIT_KEY as SHOP_VISIT_KEY, restoredShop, cleanMemory, cleanVisit as cleanShopVisit, nextItem as nextShopItem, ITEMS as SHOP_ITEMS, FAVORITES_KEY as SHOP_FAVORITES_KEY, FAVORITES as SHOP_FAVORITES, BY_HEART_AFTER as SHOP_BY_HEART, cleanFavorites as cleanShopFavorites, easyTonight, memoryWords, LABELS as SHOP_LABELS, guestName as shopGuestName } from "../data/ice-cream-shop.js";
 import picnicState, { PICNIC_KEY, normalizePicnicStore } from "../state/picnic.js";
 import buildLabState, { BUILD_LAB_KEY, normalizeBuildLabState, buildLabGalleryKey, buildLabGalleryRow } from "../state/build-lab.js";
 import { WATER_GARDEN_KEY, normalizeWaterGardenStore, flushWaterGarden } from "../state/water-garden.js";
@@ -121,7 +121,7 @@ export const BACKUP_KV_KEYS = [
   MANDIR_KEY,
   "scrapbook", "family_mural_draft", "studio:draft:v1", "discovery", "stories.v1",
   "valley:display:v1", "valley-home:v1", MEADOW_LABELS_KEY, PLAY_STAGE_CURRENT_KEY,
-  SHOP_KEY, SHOP_MEMORY_KEY, SHOP_VISIT_KEY, PICNIC_KEY, BUILD_LAB_KEY, WATER_GARDEN_KEY, PICTURE_POST_KEY, BRIDGE_DRAFTS_KEY, TOY_WORKSHOP_KEY, ROLLING_RUN_KEY, MUSIC_BAND_KEY, ANIMAL_FRIENDS_KEY, MEADOW_DRAFTS_KEY, RIVER_RUN_KEY, GARDEN_DRAFTS_KEY,
+  SHOP_KEY, SHOP_MEMORY_KEY, SHOP_VISIT_KEY, SHOP_FAVORITES_KEY, PICNIC_KEY, BUILD_LAB_KEY, WATER_GARDEN_KEY, PICTURE_POST_KEY, BRIDGE_DRAFTS_KEY, TOY_WORKSHOP_KEY, ROLLING_RUN_KEY, MUSIC_BAND_KEY, ANIMAL_FRIENDS_KEY, MEADOW_DRAFTS_KEY, RIVER_RUN_KEY, GARDEN_DRAFTS_KEY,
 ];
 
 /** Read completely before touching saved play; file access is not format validity. */
@@ -212,6 +212,7 @@ function normaliseBackupKv(key, value) {
   if (key === SHOP_KEY) return restoredShop(value,value?.winter===true);
   if (key === SHOP_MEMORY_KEY) return cleanMemory(value);
   if (key === SHOP_VISIT_KEY) return cleanShopVisit(value);
+  if (key === SHOP_FAVORITES_KEY) return cleanShopFavorites(value);
   if (key === MANDIR_KEY) return mandirDays(value);
   if (key === GARDEN_DRAFTS_KEY) return normaliseGardenDrafts(value);
   if (key === STORIES_KEY) return normaliseStoryState(value);
@@ -625,6 +626,7 @@ const shopMark = (mark) => h("span", { class: "rv-shop-mark is-" + mark, attrs: 
 function shopMemoryLine(refreshers) {
   const words = h("p", { class: "rv-note" });
   const coins = h("p", { class: "rv-note" });
+  const hearts = h("p", { class: "rv-note" });
   const marks = h("span", { class: "rv-shop-marks", attrs: { role: "img" } });
   const legend = h("span", { class: "rv-shop-legend" }, Object.keys(SHOP_MARKS).flatMap((mark) => [shopMark(mark), document.createTextNode(SHOP_MARKS[mark])]));
   const recent = h("p", { class: "rv-note rv-shop-recent" }, [document.createTextNode("Last orders "), marks, legend]);
@@ -637,10 +639,16 @@ function shopMemoryLine(refreshers) {
   let read = 0;
   const paint = async () => {
     const ticket = ++read;
-    let memory = null, shop = null, visit = null;
+    let memory = null, shop = null, visit = null, favs = null;
     try {
-      [memory, shop, visit] = await Promise.all([db.get("kv", SHOP_MEMORY_KEY), db.get("kv", SHOP_KEY), db.get("kv", SHOP_VISIT_KEY)]);
+      [memory, shop, visit, favs] = await Promise.all([db.get("kv", SHOP_MEMORY_KEY), db.get("kv", SHOP_KEY), db.get("kv", SHOP_VISIT_KEY), db.get("kv", SHOP_FAVORITES_KEY)]);
     } catch (_) {}
+    // Favourites: known by heart, and on the way (made right, not yet asked by heart).
+    const f = cleanShopFavorites(favs), favDish = (id) => shopGuestName(id) + "’s " + dishWords(SHOP_FAVORITES[id]);
+    const learning = Object.keys(f.made).filter((id) => !f.known.includes(id));
+    hearts.hidden = !f.known.length && !learning.length;
+    hearts.textContent = (f.known.length ? "Knows by heart: " + f.known.map(favDish).join("; ") + ". " : "") +
+      (learning.length ? "Learning favourites: " + learning.map((id) => shopGuestName(id) + (f.made[id] >= SHOP_BY_HEART ? " (asked by heart next time)" : " (made right " + f.made[id] + " of " + SHOP_BY_HEART + ")")).join(", ") + "." : "");
     if (ticket !== read) return;
     const m = cleanMemory(memory), served = Number(shop?.served) || 0;
     const level = m.level ?? (served >= 2 ? 2 : served >= 1 ? 1 : 0);
@@ -662,12 +670,12 @@ function shopMemoryLine(refreshers) {
     trace.hidden = !m.log.length;
     for (const row of [...m.log].reverse()) {
       orders.append(h("li", { text: shopGuestName(row.guest) + " asked for " + dishWords(row.asked) + ". She made " +
-        dishWords(row.made) + (row.fixed ? ". Fixed it after looking again." : row.matched ? ". Right." : ". A surprise.") }));
+        dishWords(row.made) + (row.fixed ? ". Fixed it after looking again." : row.matched ? ". Right." : ". A surprise.") + (row.favorite ? " (Their favourite.)" : "") }));
     }
   };
   refreshers.push(() => { void paint(); });
   void paint();
-  return h("div", { class: "rv-shop-memory" }, [words, coins, recent, trace]);
+  return h("div", { class: "rv-shop-memory" }, [words, coins, hearts, recent, trace]);
 }
 
 /** Ice cream orders stay small and on screen for tonight only. */

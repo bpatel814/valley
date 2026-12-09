@@ -45,6 +45,17 @@ const lines = {
   name_swirl_vanilla: 'Vanilla swirl.',
   name_swirl_chocolate: 'Chocolate swirl.',
   name_swirl_mango: 'Mango swirl.',
+  // Favourites: each of the family has one; by heart, she remembers it.
+  fav_mama: 'Mama’s favorite!',
+  fav_daddy: 'Daddy’s favorite!',
+  fav_dada: 'Dada’s favorite!',
+  fav_hiralba: 'Hiral Ba’s favorite!',
+  fav_ishan: 'Ishan’s favorite!',
+  fav_bear: 'Bear’s favorite!',
+  fav_ba: 'Ba’s favorite!',
+  fav_unicorn_kitty: 'Unicorn Kitty’s favorite!',
+  fav_veer: 'Veer’s favorite!',
+  remembered: 'You remembered!',
   // Said as each part of the order lands in the big order picture.
   name_cocoa: 'Cocoa.',
   name_vanilla: 'Vanilla.',

@@ -988,12 +988,20 @@ html.dark-paper .scoop-face { background: #535653; }
 .scoop-machine-home[hidden] {
   display: none;
 }
+.scoop-shelf {
+  box-sizing: border-box;
+  padding: 0.8% 1% 1%;
+  background: #fff7e3e6;
+  border: 3px solid #b58f6a;
+  border-radius: 14px;
+  box-shadow: 0 4px 0 #7b5a4040;
+}
 .scoop-shelf-item {
   display: block;
   width: 100%;
   aspect-ratio: 520 / 640;
-  filter: grayscale(0.85) brightness(1.25) contrast(0.7) drop-shadow(0 0 2px #fff8e6);
-  opacity: 0.72;
+  filter: grayscale(0.9) brightness(1.05) contrast(0.8);
+  opacity: 0.55;
 }
 .scoop-shelf.is-ready .scoop-shelf-item {
   animation: scoop-shelf-ready 1.6s ease-in-out infinite;
@@ -1191,3 +1199,49 @@ html.dark-paper .scoop-face { background: #535653; }
   height: 80%;
 }
 html.dark-paper .scoop-swirls { background: #4f5e57; }
+
+/* ---- A favourite asked by heart: their face and a heart, nothing else. */
+.scoop-recall {
+  position: absolute;
+  inset: 9% 8%;
+  display: block;
+  pointer-events: none;
+}
+.scoop-recall-face {
+  position: absolute;
+  left: 12%;
+  top: 6%;
+  width: 76%;
+  aspect-ratio: 1;
+  box-sizing: border-box;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #fff3d2;
+  border: 3px solid #976e54;
+}
+.scoop-recall-face img {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  width: 100%;
+  height: 190%;
+  object-fit: cover;
+  object-position: top;
+}
+.scoop-recall-heart {
+  position: absolute;
+  right: 2%;
+  bottom: 4%;
+  width: 46%;
+  filter: drop-shadow(0 3px 2px #8a4a5a55);
+  animation: scoop-heart 2.6s ease-in-out infinite;
+}
+.scoop-present .scoop-recall.is-landing {
+  animation: scoop-present-in 0.4s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+@keyframes scoop-heart {
+  0%, 70%, 100% { transform: none; }
+  80% { transform: scale(1.08); }
+  90% { transform: scale(0.98); }
+}
