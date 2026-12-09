@@ -1153,7 +1153,12 @@
     "shop_name_cherry",
     "shop_name_sprinkles",
     "shop_name_star",
-    "shop_name_fish"
+    "shop_name_fish",
+    "show_and_tell_story_intro",
+    "show_and_tell_story_who",
+    "show_and_tell_story_first",
+    "show_and_tell_story_end",
+    "show_and_tell_story_pick"
   ],
   "entries": {
     "beach_picnic_choose": {
@@ -21347,6 +21352,96 @@
       "rmsDbfs": -24.39,
       "tailSilenceMs": 80,
       "masterCache": "generated"
+    },
+    "show_and_tell_story_intro": {
+      "file": "pack/show_and_tell_story_intro.mp3",
+      "text": "Want to tell someone your story? Tap an idea, or close this card.",
+      "textHash": "4ff8338561bb05a26e98c821c896b804d32ab1378ee22fd9d25e62fa8ba4bcde",
+      "synthesisText": "Want to tell someone your story? Tap an idea, or close this card.",
+      "synthesisTextHash": "4ff8338561bb05a26e98c821c896b804d32ab1378ee22fd9d25e62fa8ba4bcde",
+      "pronunciationOverride": null,
+      "phonemeOverride": null,
+      "audioHash": "7c6203f391ef9fed167709567aea3e4e397c71b65748443822b7d41ea42ffbc8",
+      "masterWavHash": "287defc21472a7f77514a1ae58fd11ab5643a1d8fd131397efe41df60098e622",
+      "durationMs": 4125,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -9.12,
+      "rmsDbfs": -24.78,
+      "tailSilenceMs": 80,
+      "masterCache": "generated"
+    },
+    "show_and_tell_story_who": {
+      "file": "pack/show_and_tell_story_who.mp3",
+      "text": "Tell someone who was in your story.",
+      "textHash": "ec439a5472bbda77a21b74277e3fa227fa43deac1c031cb573f179abba1ba85b",
+      "synthesisText": "Tell someone who was in your story.",
+      "synthesisTextHash": "ec439a5472bbda77a21b74277e3fa227fa43deac1c031cb573f179abba1ba85b",
+      "pronunciationOverride": null,
+      "phonemeOverride": null,
+      "audioHash": "ecb03c21d330cd37c303ce119ee5452ffc2a460e84fdfa767825b05932966f50",
+      "masterWavHash": "164b7ed5b5d7377ec739183e86c495139aa346f8e70d66a9973f2cdf5f2dd8ab",
+      "durationMs": 2167,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -8.69,
+      "rmsDbfs": -24.4,
+      "tailSilenceMs": 80,
+      "masterCache": "generated"
+    },
+    "show_and_tell_story_first": {
+      "file": "pack/show_and_tell_story_first.mp3",
+      "text": "What happened first?",
+      "textHash": "c61ef3a7486856866a8d9e8a3420bc13f9e1cb13ad97f022d260081bb4ce0527",
+      "synthesisText": "What happened first?",
+      "synthesisTextHash": "c61ef3a7486856866a8d9e8a3420bc13f9e1cb13ad97f022d260081bb4ce0527",
+      "pronunciationOverride": null,
+      "phonemeOverride": null,
+      "audioHash": "5e80667154a6965d39ac4fb63df55948d3b875c9c53dc1cf8d074c0087e29757",
+      "masterWavHash": "0c8c28c7794ebe46d505ec00efc70419d53d619e267eb4d11d2b9d839a497107",
+      "durationMs": 1409,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -6.87,
+      "rmsDbfs": -24.51,
+      "tailSilenceMs": 80,
+      "masterCache": "generated"
+    },
+    "show_and_tell_story_end": {
+      "file": "pack/show_and_tell_story_end.mp3",
+      "text": "How did your story end?",
+      "textHash": "b6fc4f6c0f1f714186d93df5fcbb33bb2c65066d1a43cca0b64b7d0ce386c935",
+      "synthesisText": "How did your story end?",
+      "synthesisTextHash": "b6fc4f6c0f1f714186d93df5fcbb33bb2c65066d1a43cca0b64b7d0ce386c935",
+      "pronunciationOverride": null,
+      "phonemeOverride": null,
+      "audioHash": "1f04efd5e37c6279502a947874438a8e6865b45d7909f31cee2a748f2267ca12",
+      "masterWavHash": "198de1b065875dc09db3267cddcdef5c9cd54707f48ac63263fdfcf2be755b25",
+      "durationMs": 1579,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -9.46,
+      "rmsDbfs": -25.03,
+      "tailSilenceMs": 80,
+      "masterCache": "generated"
+    },
+    "show_and_tell_story_pick": {
+      "file": "pack/show_and_tell_story_pick.mp3",
+      "text": "Which picture would you pick next time?",
+      "textHash": "32753a19b3f022c2253a57173720c49c5e6ffe9de8aa482cc2abe7266e1a3213",
+      "synthesisText": "Which picture would you pick next time?",
+      "synthesisTextHash": "32753a19b3f022c2253a57173720c49c5e6ffe9de8aa482cc2abe7266e1a3213",
+      "pronunciationOverride": null,
+      "phonemeOverride": null,
+      "audioHash": "3bcd6f9ddf4e299e55bd2cdc2909131e371a69b18846d69709940ffe2214773e",
+      "masterWavHash": "57568e2e149828dd86495a3d2f2938bb115c6c731bbb246fcfaf664d8eefae04",
+      "durationMs": 2165,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -7.24,
+      "rmsDbfs": -24.75,
+      "tailSilenceMs": 80,
+      "masterCache": "generated"
     }
   },
   "errors": {},
@@ -21711,6 +21806,17 @@
       ],
       "at": "2026-12-09T20:00:08.743772+00:00",
       "reason": "Stories endings that say what the picture shows (A4 finding 4): Daddy holds the book beside the blanket, a butterfly tickles his nose, Bear watches Santa ride away; exact-text Heart clips, all other clips preserved."
+    },
+    {
+      "keys": [
+        "show_and_tell_story_intro",
+        "show_and_tell_story_who",
+        "show_and_tell_story_first",
+        "show_and_tell_story_end",
+        "show_and_tell_story_pick"
+      ],
+      "at": "2026-12-09T20:05:28.311819+00:00",
+      "reason": "Show and tell from a Storybook page talks about her story (A4 finding 6): its own invitation and four telling prompts (who, first, end, next pick); exact-text Heart clips, all other clips preserved."
     }
   ]
 }

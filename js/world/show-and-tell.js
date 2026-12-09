@@ -7,7 +7,7 @@ import {
   promptsForShowAndTell,
   showAndTellPrompt,
 } from "../data/show-and-tell.js";
-import { SHOW_AND_TELL_INTRO_KEY } from "../data/show-and-tell-phrases.js";
+import { showAndTellIntroKey } from "../data/show-and-tell-phrases.js";
 
 const ICONS = Object.freeze({
   talk: '<path d="M12 15h40v29H29L18 53v-9h-6Z" fill="#fff7cc"/><circle cx="25" cy="30" r="3" fill="#725a4f"/><circle cx="32" cy="30" r="3" fill="#725a4f"/><circle cx="39" cy="30" r="3" fill="#725a4f"/>',
@@ -184,7 +184,7 @@ export function openShowAndTell({ host, context = "picture", preview = null, onC
   // A short invitation establishes that this card is optional before the first idea.
   // The prompt is already visible, so close remains available while the introduction plays.
   render({ speak: false });
-  void announce(SHOW_AND_TELL_INTRO_KEY).then((finished) => {
+  void announce(showAndTellIntroKey(cleanContext)).then((finished) => {
     if (!finished || destroyed) return;
     const current = showAndTellPrompt(cleanContext, index);
     if (current) announce(current.phraseKey, { cancel: false });
