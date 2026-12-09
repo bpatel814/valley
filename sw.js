@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "ac13c806ac00";
+const CACHE_VERSION = "fc1f71bf02ea";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -989,6 +989,7 @@ const PRECACHE = [
   "./assets/voices/neural/pack/mandir_say_petals_done.mp3",
   "./assets/voices/neural/pack/mandir_say_petals_pretty.mp3",
   "./assets/voices/neural/pack/mandir_say_prasad.mp3",
+  "./assets/voices/neural/pack/mandir_say_ring.mp3",
   "./assets/voices/neural/pack/mandir_say_share.mp3",
   "./assets/voices/neural/pack/mandir_say_yourself.mp3",
   "./assets/voices/neural/pack/mandir_say_yum_ba.mp3",
@@ -2957,8 +2958,8 @@ const PRECACHE_REVISIONS = {
   "./assets/icons/icon-192.png": "6a0a5942f409",
   "./assets/icons/icon-512.png": "a396ecaccbd3",
   "./assets/icons/icon-maskable-512.png": "223684b4d051",
-  "./assets/voices/neural/manifest.json": "1079e4619145",
-  "./assets/voices/neural/manifest.runtime.json": "87dd2f7ecee3",
+  "./assets/voices/neural/manifest.json": "e07134a55e32",
+  "./assets/voices/neural/manifest.runtime.json": "0c18c4d5cbba",
   "./assets/voices/neural/pack/art_lift_to_continue.mp3": "b08fe43794d8",
   "./assets/voices/neural/pack/beach_picnic_choose.mp3": "01498feef1f3",
   "./assets/voices/neural/pack/beach_picnic_shell.mp3": "ffdb733b7ef6",
@@ -3491,7 +3492,7 @@ const PRECACHE_REVISIONS = {
   "./assets/voices/neural/pack/mandir_say_done.mp3": "fd5505758c2e",
   "./assets/voices/neural/pack/mandir_say_find_ganpati.mp3": "04212447eb13",
   "./assets/voices/neural/pack/mandir_say_find_hanuman.mp3": "de8c4ebde349",
-  "./assets/voices/neural/pack/mandir_say_flowers.mp3": "7d0231b24152",
+  "./assets/voices/neural/pack/mandir_say_flowers.mp3": "0e33980312fd",
   "./assets/voices/neural/pack/mandir_say_ganpati.mp3": "bf3a451eed87",
   "./assets/voices/neural/pack/mandir_say_hanuman.mp3": "6c22276cc9c0",
   "./assets/voices/neural/pack/mandir_say_hanuman_fly.mp3": "ec57200ba03a",
@@ -3516,9 +3517,10 @@ const PRECACHE_REVISIONS = {
   "./assets/voices/neural/pack/mandir_say_new_diya.mp3": "6d2db6e79094",
   "./assets/voices/neural/pack/mandir_say_next.mp3": "b3134787041b",
   "./assets/voices/neural/pack/mandir_say_petals.mp3": "eaaec6af1fee",
-  "./assets/voices/neural/pack/mandir_say_petals_done.mp3": "40cd6b4463b7",
+  "./assets/voices/neural/pack/mandir_say_petals_done.mp3": "499dbb9ffb45",
   "./assets/voices/neural/pack/mandir_say_petals_pretty.mp3": "cf0a3e1bd381",
   "./assets/voices/neural/pack/mandir_say_prasad.mp3": "ddda4f40e956",
+  "./assets/voices/neural/pack/mandir_say_ring.mp3": "7e96fd17fdc9",
   "./assets/voices/neural/pack/mandir_say_share.mp3": "a33dae3f2245",
   "./assets/voices/neural/pack/mandir_say_yourself.mp3": "ac8b14473060",
   "./assets/voices/neural/pack/mandir_say_yum_ba.mp3": "65903ccfc45d",
@@ -4184,7 +4186,7 @@ const PRECACHE_REVISIONS = {
   "./css/learning.css": "444033c591a9",
   "./css/listening-room.css": "df75233903a9",
   "./css/mama-break.css": "0cebb2c5e6c1",
-  "./css/mandir.css": "1d7d53fe838a",
+  "./css/mandir.css": "dfd34174fc1f",
   "./css/map.css": "e21bfd0b5fc9",
   "./css/mark-magic.css": "5b458669d032",
   "./css/music-band.css": "403e79e386f1",
@@ -4208,8 +4210,8 @@ const PRECACHE_REVISIONS = {
   "./css/valley.css": "82ee5449becc",
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/word-alive.css": "7350f3223b80",
-  "./demo.html": "d39672380838",
-  "./index.html": "ad0aff33fa2b",
+  "./demo.html": "763245e40595",
+  "./index.html": "5d783a32b5c6",
   "./js/app.js": "2f875da4497f",
   "./js/audio/music.js": "28ee46dc47a9",
   "./js/audio/recorder.js": "772f7771a61d",
@@ -4281,7 +4283,7 @@ const PRECACHE_REVISIONS = {
   "./js/data/kite-phrases.js": "28e19c3198ec",
   "./js/data/letters.js": "3468d49e7108",
   "./js/data/living-play-phrases.js": "d52ef6fc1aa8",
-  "./js/data/mandir-phrases.js": "cad668a3ff16",
+  "./js/data/mandir-phrases.js": "7ff1f4f56b88",
   "./js/data/message-day-phrases.js": "4a87c59a8753",
   "./js/data/message-day.js": "6663909868c3",
   "./js/data/music-band.js": "da150cc7ef67",
@@ -4410,7 +4412,7 @@ const PRECACHE_REVISIONS = {
   "./js/world/mandir-puja.js": "6958d5b69118",
   "./js/world/mandir-scene.js": "e5b9b43a240a",
   "./js/world/mandir-surprises.js": "a31d94376e5f",
-  "./js/world/mandir.js": "171f0f5f9e5f",
+  "./js/world/mandir.js": "43a9dabb8377",
   "./js/world/mark-magic.js": "b4df884e2ac0",
   "./js/world/name-gifts.js": "623a8b12f368",
   "./js/world/palette.js": "face2cb20a96",

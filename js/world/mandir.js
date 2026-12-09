@@ -373,17 +373,62 @@ export function openMandir(host, onBack, { from } = {}) {
     later(() => beginStep(), 900);
   }
   /** Something out of order: it still answers softly, and help comes sooner. */
+  // Every out-of-order tap points at what comes next: it wiggles and pulses, and
+  // (not more than every few seconds) Ba or Dada says the step. Help for the ladder
+  // still counts only as before.
+  let lastPointer = 0;
   function notYet(el) {
     sfx.play('tap');
     wobble(el);
     state.wrong++;
-    if (!state.helping && state.wrong >= Math.max(1, state.level.wrongBeforeHelp)) help('wrong');
-    else if (state.helping) {
+    const counts = !state.helping && state.wrong >= Math.max(1, state.level.wrongBeforeHelp);
+    if (counts) help('wrong');
+    else {
       markNext();
-      later(() => targets[step()] && wobble(targets[step()]), 420);
+      if (performance.now() - lastPointer > 6000) {
+        lastPointer = performance.now();
+        sayStep();
+      }
     }
+    later(() => pointTo(nextTarget()), 420);
     quietFor(state.level.cue === 'show' ? 9000 : Math.max(5000, state.level.helpAfter));
   }
+  function nextTarget() {
+    if (step() === 'aarti' && state.aartiPhase === 'give') return state.given.includes('ba') ? dada : ba;
+    if (step() === 'prasad' && state.shared.includes('rayna')) return state.shared.includes('dada') ? ba : dada;
+    if (step() === 'flowers' && !state.flowerLifted) return flower;
+    return targets[step()];
+  }
+  function pointTo(el) {
+    if (!el) return;
+    wobble(el);
+    el.classList.remove('mandir-point');
+    void el.offsetWidth;
+    el.classList.add('mandir-point');
+    later(() => el.classList.remove('mandir-point'), 1700);
+  }
+  // After the puja and its surprises: the bell pulses until she rings it, and any
+  // other tap wiggles it, with a short "Ring the bell!" now and then.
+  let lastRing = 0;
+  function inviteAgain(speak) {
+    if (!current() || !state.complete || surprises.running) return;
+    bell.classList.add('mandir-again');
+    stage.dataset.again = 'ring';
+    if (speak) {
+      lastRing = performance.now();
+      say('again');
+    }
+  }
+  function pointAtBell(speak = true) {
+    if (!state.complete || surprises.running) return;
+    bell.classList.add('mandir-again');
+    pointTo(bell);
+    if (speak && performance.now() - lastRing > 7000) {
+      lastRing = performance.now();
+      say('ring');
+    }
+  }
+  const afterSurprises = () => inviteAgain(true);
   function wake() {
     quietFor(state.helping ? 9000 : state.level.cue === 'show' ? 9000 : state.level.helpAfter);
   }
@@ -419,10 +464,10 @@ export function openMandir(host, onBack, { from } = {}) {
         if (surprises.running) return ringRugBell();
         return again();
       }
-      if (name === 'diya') return void animate(lamp, [{ filter: 'brightness(1)' }, { filter: 'brightness(1.25)' }, { filter: 'none' }], 500);
-      if (name === 'flowers') return void wobble(flower);
-      if (name === 'prasad') return void wobble(prasad);
-      return;
+      if (name === 'diya') animate(lamp, [{ filter: 'brightness(1)' }, { filter: 'brightness(1.25)' }, { filter: 'none' }], 500);
+      if (name === 'flowers') wobble(flower);
+      if (name === 'prasad') wobble(prasad);
+      return pointAtBell();
     }
     const at = PUJA_STEPS.indexOf(name);
     if (name === 'bell' && at < state.index) return ringBell();
@@ -495,7 +540,12 @@ export function openMandir(host, onBack, { from } = {}) {
     if (!state.ready) return;
     if (kanha?.claim(id) || surprises.claim(id)) return;
     wake();
-    if (state.complete || step() !== 'flowers' || state.offered.includes(id)) return murtiAnswer(id);
+    if (state.complete) {
+      // He answers in his own voice; the bell only wiggles.
+      murtiAnswer(id);
+      return void pointAtBell(false);
+    }
+    if (step() !== 'flowers' || state.offered.includes(id)) return murtiAnswer(id);
     // Ba only expects one by name once she has asked for him.
     const want = state.asked ? murtiToFind(day, state.offered) : null;
     if (want && want !== id) {
@@ -806,7 +856,11 @@ export function openMandir(host, onBack, { from } = {}) {
       state.helping = true;
       return markNext();
     }
-    if (state.complete) return void (surprises.claim('thali') || orbit());
+    if (state.complete) {
+      if (surprises.claim('thali')) return;
+      orbit();
+      return void pointAtBell();
+    }
     if (step() !== 'aarti') {
       if (PUJA_STEPS.indexOf('aarti') < state.index) return void orbit();
       return notYet(thali);
@@ -945,7 +999,7 @@ export function openMandir(host, onBack, { from } = {}) {
     wake();
     animate(picture, [{ transform: 'none' }, { transform: 'translateY(-3%) rotate(-2deg)' }, { transform: 'none' }], 460);
     sfx.play(sfx.familyCue(who));
-    if (state.complete) return;
+    if (state.complete) return void pointAtBell();
     help('ask');
   }
 
@@ -981,7 +1035,7 @@ export function openMandir(host, onBack, { from } = {}) {
       if (result.byHeart || result.promoted) await say('by_heart');
       if (!current()) return;
       back.classList.add('mandir-way-out');
-      void surprises.run();
+      void surprises.run().then(afterSurprises);
     };
     later(() => void closing(), 1300);
   }
@@ -994,6 +1048,8 @@ export function openMandir(host, onBack, { from } = {}) {
     state.helped = new Set();
     stage.classList.remove('mandir-complete', 'mandir-is-lit');
     back.classList.remove('mandir-way-out');
+    bell.classList.remove('mandir-again');
+    delete stage.dataset.again;
     lamp.src = prop('diya');
     prasad.hidden = true;
     baPicture.src = pose('ba', 'namaste');
@@ -1139,10 +1195,8 @@ export function openMandir(host, onBack, { from } = {}) {
       stage.classList.add('mandir-complete');
       back.classList.add('mandir-way-out');
       markNext();
-      bell.classList.add('mandir-next');
-      later(() => bell.classList.remove('mandir-next'), 6000);
-      say('again');
-      if (record.surprises.left) void surprises.run({ returning: true });
+      if (record.surprises.left) void surprises.run({ returning: true }).then(afterSurprises);
+      else inviteAgain(true);
       return;
     }
     beginStep(true);

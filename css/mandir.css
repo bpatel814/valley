@@ -241,6 +241,23 @@ html.reduced-motion .family-home .fh-room-shrine.is-calling .fh-shrine-paint {
 .mandir-dada.mandir-next > img:first-child {
   filter: drop-shadow(0 0 0.5vmin #fff7c8) drop-shadow(0 0 1.6vmin #ffd75e);
 }
+/* After the puja: the bell pulses gently until she rings it again. */
+.mandir-bell.mandir-again > img:first-child {
+  filter: drop-shadow(0 0 0.5vmin #fff7c8) drop-shadow(0 0 1.8vmin #ffd75e);
+  animation: mandir-again 2.6s ease-in-out infinite;
+}
+@keyframes mandir-again {
+  0%, 40%, 100% { rotate: 0deg; }
+  10% { rotate: -9deg; }
+  20% { rotate: 7deg; }
+  30% { rotate: -3deg; }
+}
+/* An out-of-order tap: what comes next pulses for a moment. */
+.mandir-point > img:first-child {
+  filter: drop-shadow(0 0 0.6vmin #fff7c8) drop-shadow(0 0 2.2vmin #ffd75e);
+  animation: mandir-point 0.55s ease-in-out 3 alternate;
+}
+@keyframes mandir-point { to { scale: 1.14; } }
 @keyframes mandir-next {
   from { translate: 0 0; }
   to { translate: 0 -5%; }
