@@ -218,6 +218,7 @@ export const meadow = {
     this._draftIssue = '';
     this._toolGuards = [];
     this._letterResponse = null;
+    this._helping = false;
     this._ready = false;
     this.word = null; this.root = null; this.notice = null;
     this.host = host;
@@ -437,6 +438,8 @@ export const meadow = {
           event.preventDefault(); event.stopImmediatePropagation(); this._restoreScribble(); return;
         }
         if (button.classList.contains('rv-btn--clear') && this._resetRecovery?.index === this.index) delete this._resetRecovery.restored;
+        // Wiping a written attempt to start again is a try that did not land.
+        if (button.classList.contains('rv-btn--clear') && tracer.strokes().length) this._markTrouble();
         if (!button.classList.contains('rv-btn--show')) { this._turnDone = false; this.actions.replaceChildren(); }
       };
       button.addEventListener('click', guard, true); this._toolGuards.push([button, guard]);
@@ -450,6 +453,60 @@ export const meadow = {
     this.tracer.el.querySelector('.meadow-copy-model')?.remove();
     this._positionFriend();
     this._saveResume(false);
+  },
+
+  // A try that did not land, a wiped attempt or a refused scribble means this letter
+  // was not written without trouble. The guide steps one level back toward the full
+  // road right away, and the recorded level keeps it from fading next time
+  // (progress.recordWord fades a letter only past the level written here).
+  _markTrouble() {
+    const tracer = this.tracer;
+    const level = this.guideLevels?.[this.index];
+    if (!tracer || level == null || level === -1) return;
+    const next = level > 0 ? level - 1 : -1;
+    this.guideLevels[this.index] = next;
+    const shown = Math.max(0, next);
+    if (shown !== tracer.level) {
+      tracer.setLevel(shown);
+      if (shown < 3) tracer.el?.querySelector('.meadow-copy-model')?.remove();
+      this._positionFriend();
+    }
+    this._saveResume(false);
+  },
+
+  // She lifted and the letter is not finished. The tracer has already lit what is
+  // missing; on the empty copy paper the small model bobs instead. After two whole
+  // tries that did not land, help rather than wait: the broom sweeps the paper and
+  // the hand shows the stroke, exactly as Show Me does. Nothing says "wrong".
+  _onMiss({ tries, counted }, tracer) {
+    if (!this._alive || this.tracer !== tracer || this._blocked() || this._turnDone || this._helping) return;
+    const model = tracer.level >= 3 && tracer.el?.querySelector('.meadow-copy-model');
+    if (model && !reduced() && model.animate) model.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.22)' }, { transform: 'scale(1)' }], { duration: 650, iterations: 2, easing: 'ease-in-out' });
+    if (counted) this._markTrouble();
+    if (tries >= 2) void this._helpAfterTries(tracer);
+  },
+
+  async _helpAfterTries(tracer) {
+    if (this._helping) return false;
+    this._helping = true;
+    const visit = this._visit, word = this.word, index = this.index;
+    const before = this._resetRecovery;
+    try {
+      // Her attempt stays recoverable with Undo, exactly like a scribble reset.
+      const original = tracer.snapshot?.();
+      if (original?.strokes?.length) this._resetRecovery = { version: 1, index, traceSnapshot: structuredClone(original) };
+      const swept = await tracer.sweepAway();
+      if (!this._active(visit, word, index) || this.tracer !== tracer) return false;
+      // Either way she gets a fresh couple of tries before any further help.
+      tracer.resetTries();
+      // She touched the paper while the broom moved: her ink stays and so does she.
+      if (!swept) { this._resetRecovery = before; return false; }
+      this._giveGuide();
+      this._paintResetUndo();
+      if (!reduced()) tracer.showMe();
+      void speech.say('ui_show_me');
+      return true;
+    } finally { this._helping = false; }
   },
 
   _paintSaveStatus() {
@@ -653,6 +710,7 @@ export const meadow = {
       detectScribble: true,
       style: ink,
       onProgress: () => this._positionFriend(),
+      onMiss: (info) => { if (this._visit === visit && this.tracer === tracer) this._onMiss(info, tracer); },
       onResult: (result) => { if (this._visit === visit && this.tracer === tracer) this._result(result, letterAttemptId); },
       onStrokeEnd: () => { if (this._visit === visit && this.tracer === tracer) this._afterStrokeEdit(letterAttemptId); },
     });
@@ -826,6 +884,7 @@ export const meadow = {
     this.actions.innerHTML = '';
     if (!kept) { this.tracer.continueDrawing(); this._offerRetry(); return false; }
     this.tracer.clear();
+    this._markTrouble();
     this._paintResetUndo();
     void speech.say('ui_scribble_reset');
     await this._saveResume(false);

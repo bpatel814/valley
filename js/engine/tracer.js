@@ -10,7 +10,7 @@
 import { GLYPHS } from "../data/letters.js";
 import { PenInput } from "./pen.js";
 import { InkLayer } from "./ink.js";
-import { drawGuide, animateHand, glyphBox } from "./guide.js";
+import { drawGuide, animateHand, glyphBox, pixelStrokes, GUIDE_COLORS } from "./guide.js";
 import { scoreTrace, targetStrokes, toGlyphSpace, fromGlyphSpace, THRESHOLDS, recognitionGlyphs, recognitionPlacements } from "./scorer.js";
 import { resample, pointToPolylineDistance, pointToPolylineDirectionDistance } from "./geom.js";
 import { P } from "../world/palette.js";
@@ -23,6 +23,11 @@ const IDLE_MS = 8000;        // quiet this long and the start dot waves at her
 const SAFETY_MS = 12000;     // recheck paused ink without ending an unfinished letter
 const NUDGE_MS = 1500;
 const NUDGE_REPEAT_MS = 20000;
+const MISS_DELAY_MS = 900;    // lifted, still missing parts: light them this soon after
+const MISS_PULSE_MS = 2400;   // the lit parts breathe for this long, then stay softly lit
+const TRY_FIRST = 0.9;        // a whole try: about a letter's worth of ink that did not finish it
+const TRY_AGAIN = 0.6;        // each further try: this much more ink since the last one
+const SWEEP_MS = 700;
 const BUTTON_MIN = 56;
 const BUTTON_MAX = 64;
 const TOOLS_PAD = 10;
@@ -77,6 +82,15 @@ export function traceParts(strokes, glyph, { freshStart = false, copyModel = fal
   let best = tracePlacement(clean, glyph);
   if (best.count === glyph?.strokes?.length && inkFits(clean, glyph)) return best;
   if (best.count === glyph?.strokes?.length) best = { matched: new Set(), count: 0, next: 0 };
+  // While she is still writing on the guide, a leaning stem she has already drawn
+  // shows as drawn, so the part that lights up as missing is really the missing one.
+  // Only adds parts to what the ink as drawn already shows; never finishes a letter.
+  if (guided && letter && best.count < glyph.strokes.length) {
+    for (const leaned of leanPlacements(clean, glyph)) {
+      const partial = tracePlacement(leaned, glyph);
+      if (partial.count > best.count && partial.count < glyph.strokes.length && [...best.matched].every(index => partial.matched.has(index))) best = partial;
+    }
+  }
   for (const form of recognitionGlyphs(glyph)) {
     const placements = recognitionPlacements(clean, form, copyModel);
     // A preschool stem leans and her whole letter can sit a little off the road.
@@ -326,6 +340,13 @@ export class Tracer {
     this.autoEvaluate = !!autoEvaluate;
     this.wordPaper = !!opts.wordPaper;
     this.onQuiet = opts.onQuiet;
+    // Opt-in: after a lift that leaves the letter unfinished, light the parts still
+    // missing and tell the host how many whole tries have not landed.
+    this.onMiss = typeof opts.onMiss === 'function' ? opts.onMiss : null;
+    this._missAt = 0;
+    this._missFrom = 0;
+    this._tries = 0;
+    this._tryMark = 0;
 
     this.strokeIndex = 0;
     this.done = false;
@@ -491,6 +512,8 @@ export class Tracer {
     // A touch cancels the visual immediately, but does not reset the minimum
     // spacing between demonstrations.
     this._idleChecked = false;
+    this._missAt = 0;
+    if (this._missFrom) { this._missFrom = 0; this._bufDirty = true; }
   }
 
   _onStart(pt, pointerType) {
@@ -550,7 +573,77 @@ export class Tracer {
     this._syncProgress(strokes, true);
     this.onStrokeEnd(strokes);
     this._maybeFinish(strokes, targets);
+    // Never leave an unfinished letter looking frozen: if she stays lifted, the
+    // missing parts light up shortly (cancelled by her next touch).
+    if (this.onMiss && !this.done && this.ink.strokes().length) this._missAt = now() + MISS_DELAY_MS;
     this._flushResize();
+  }
+
+  /** Parts of the letter her ink does not cover yet, in guide order. */
+  missingParts() {
+    return targetStrokes(this.glyph).map((_path, index) => index).filter(index => !this._matchedStrokes?.has(index));
+  }
+
+  _showMissing(t) {
+    const missing = this.missingParts();
+    const strokes = this.ink.strokes();
+    if (!missing.length || !strokes.length) return;
+    this._tries ||= 0;
+    this._tryMark ||= 0;
+    this._missFrom = t;
+    this._bufDirty = true;
+    // A whole try is about a letter's worth of ink that did not finish it, so a
+    // pause between the parts of a letter she is still writing never counts.
+    const letterLength = targetStrokes(this.glyph).reduce((sum, path) => sum + pathLen(path), 0);
+    const inkLength = toGlyphSpace(strokes, this.box).reduce((sum, path) => sum + pathLen(path), 0);
+    this._tryMark = Math.min(this._tryMark, inkLength);
+    const counted = inkLength - this._tryMark >= (this._tries ? TRY_AGAIN : TRY_FIRST) * letterLength;
+    if (counted) { this._tries++; this._tryMark = inkLength; }
+    emit('trace:missing', { char: this.char, missing, tries: this._tries });
+    this.onMiss?.({ missing, tries: this._tries, counted });
+  }
+
+  /** Start counting whole tries again (after the game has helped). */
+  resetTries() {
+    this._tries = 0;
+    this._tryMark = 0;
+  }
+
+  /** The broom sweeps her ink off the paper, then the paper is clear. Resolves
+   * false (and keeps every mark) if she touches the paper while it sweeps. */
+  sweepAway() {
+    if (this._sweeping) return this._sweeping;
+    const revision = this._traceRevision;
+    const el = this.el, canvas = this.inkCanvas;
+    const button = this.tools?.querySelector('.rv-btn--clear');
+    const motion = !motionReduced() && typeof canvas?.animate === 'function';
+    let broom = null, fade = null, travel = null;
+    button?.classList.add('is-press');
+    if (motion) {
+      broom = document.createElement('div');
+      broom.className = 'rv-tracer__broom';
+      broom.innerHTML = ICONS.clear;
+      el.appendChild(broom);
+      const width = el.clientWidth || 300;
+      travel = broom.animate([
+        { transform: `translate(${-0.12 * width}px, 0) rotate(-18deg)` },
+        { transform: `translate(${0.45 * width}px, 0) rotate(14deg)`, offset: .5 },
+        { transform: `translate(${1.02 * width}px, 0) rotate(-10deg)` },
+      ], { duration: SWEEP_MS, easing: 'ease-in-out', fill: 'forwards' });
+      fade = canvas.animate([{ opacity: 1 }, { opacity: 0 }], { duration: SWEEP_MS * 0.9, easing: 'ease-in', fill: 'forwards' });
+    }
+    const done = new Promise(resolve => setTimeout(resolve, motion ? SWEEP_MS : 160));
+    this._sweeping = done.then(() => {
+      this._sweeping = null;
+      button?.classList.remove('is-press');
+      broom?.remove();
+      travel?.cancel();
+      const keep = !this.el || revision !== this._traceRevision || this.pen?.drawing;
+      if (!keep) this.clear();
+      fade?.cancel();
+      return !keep;
+    });
+    return this._sweeping;
   }
 
   _flushResize() {
@@ -696,6 +789,11 @@ export class Tracer {
       if (!this.done) this.onQuiet?.();
     }
 
+    if (!suspended && this._missAt && t >= this._missAt && !this.done && !this.pen?.drawing && !this._sweeping) {
+      this._missAt = 0;
+      this._showMissing(t);
+    }
+
     if (this._hand) return;                 // the hand animation owns the canvas while it runs
     this._paintGuide(t, this.level);
   }
@@ -705,6 +803,9 @@ export class Tracer {
     if (!ctx) return;
     const w = this.el.clientWidth, h = this.el.clientHeight;
     ctx.clearRect(0, 0, w, h);
+    // Under the guide: the parts still missing glow lemon, so the road she has not
+    // covered stands out at every guide level. No glow on the empty copy paper.
+    if (this._missFrom && !this.done && level < 3) this._paintMissing(t, level);
     if (level >= 3) return;
 
     if (this._bufDirty || !this._buf || this._bufStrokeIndex !== this.strokeIndex) this._makeBuf(level, w, h);
@@ -718,6 +819,29 @@ export class Tracer {
       matchedStrokes: this._matchedStrokes,
       drawStrokes: false, drawDot: true,
     });
+  }
+
+  _paintMissing(t, level) {
+    const ctx = this.gctx, box = this.box;
+    if (!ctx || !box) return;
+    const paths = pixelStrokes(this.glyph, box);
+    const age = Math.max(0, t - this._missFrom);
+    const breathe = motionReduced() || age > MISS_PULSE_MS ? 0.5 : 0.5 - 0.5 * Math.cos(age / 800 * Math.PI * 2);
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = GUIDE_COLORS.dot;
+    ctx.globalAlpha = 0.55 + 0.4 * breathe;
+    ctx.lineWidth = box.w * (level === 0 ? 0.13 : 0.09) * (1 + 0.15 * breathe);
+    for (const index of this.missingParts()) {
+      const path = paths[index];
+      if (!path || path.length < 2) continue;
+      ctx.beginPath();
+      ctx.moveTo(path[0].x, path[0].y);
+      for (let i = 1; i < path.length; i++) ctx.lineTo(path[i].x, path[i].y);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   /** The static half of the guide, painted once per change and blitted after that. */
@@ -756,6 +880,7 @@ export class Tracer {
     if (!selected) return false;
     this.char = typeof glyph === "string" ? glyph : (selected.id || selected.name || this.char);
     this.glyph = selected;
+    this.resetTries();
     this.clear();
     this.resize();
     return true;
@@ -887,6 +1012,8 @@ const CSS = `
   transform:scale(.96); transition:none;
   box-shadow:0 1px 0 rgba(74,59,52,.18), 0 2px 6px rgba(74,59,52,.12);
 }
+.rv-tracer__broom { position:absolute; z-index:4; left:0; top:38%; width:22%; max-width:120px; aspect-ratio:1; pointer-events:none; filter:drop-shadow(0 4px 6px rgba(74,59,52,.25)); }
+.rv-tracer__broom svg { width:100%; height:100%; }
 .rv-btn:focus { outline:none; }
 .rv-btn:focus-visible { outline:3px solid ${P.lilacDeep}; outline-offset:3px; }
 @media (prefers-reduced-motion: reduce) { .rv-btn { transition:none; } }
