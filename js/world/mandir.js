@@ -6,7 +6,7 @@ import { today } from '../state/session.js';
 import { visitMandir, loadPuja, savePuja } from '../state/mandir.js';
 import { MANDIR_LINES, MANDIR_SAY } from '../data/mandir-phrases.js';
 import { PUJA_STEPS, PUJA_LEVELS, pujaRecord, resumeFor, finishPuja, foundKanha, loopCount, stepName, murtiToFind, earnSurprises, earn } from './mandir-puja.js';
-import { MANDIR_SCENE, mandirArt } from './mandir-scene.js';
+import { MANDIR_SCENE, mandirArt, AARTI_TAKE } from './mandir-scene.js';
 import { openKanha } from './mandir-kanha.js';
 import { openSurprises } from './mandir-surprises.js';
 import { openChalisa } from './mandir-chalisa.js';
@@ -246,7 +246,12 @@ export function openMandir(host, onBack, { from } = {}) {
     if (ms) later(() => (picture.src = pose(person, person === 'ba' ? restingBa() : restingDada())), ms);
   }
   const restingBa = () => (state.index === PUJA_STEPS.indexOf('prasad') ? 'prasad' : 'namaste');
-  const restingDada = () => (state.index === PUJA_STEPS.indexOf('aarti') ? 'aarti' : 'bell');
+  const restingDada = () => {
+    if (state.index !== PUJA_STEPS.indexOf('aarti')) return 'bell';
+    if (state.aartiPhase === 'circle') return 'aarti';
+    // Waiting for his aarti, a hand over his eyes; happy once he has had it.
+    return state.given.includes('dada') ? 'laughing' : 'looking';
+  };
 
   // ------------------------------------------------------------ the puja
   const state = {
@@ -267,6 +272,10 @@ export function openMandir(host, onBack, { from } = {}) {
     asked: false,
     pointer: null,
     ready: false,
+    // The aarti step: her circles, then the aarti to Ba and Dada, then her own turn.
+    aartiPhase: 'circle',
+    given: [],
+    giving: null,
   };
   let nudge = 0;
 
@@ -280,6 +289,13 @@ export function openMandir(host, onBack, { from } = {}) {
       const invite = state.helping && step() === 'flowers' && !state.offered.includes(id) && (!findName || findName === id);
       murtis[id].layer.classList.toggle('mandir-invite', invite || (state.flowerLifted && !state.offered.includes(id)));
     }
+    dada.classList.remove('mandir-next');
+    if (step() === 'aarti' && state.aartiPhase === 'give') {
+      ba.classList.toggle('mandir-next', state.helping && !state.given.includes('ba'));
+      dada.classList.toggle('mandir-next', state.helping && !state.given.includes('dada'));
+      thali.classList.remove('mandir-next');
+    }
+    if (step() === 'aarti' && state.aartiPhase === 'self') thali.classList.add('mandir-next');
     if (step() === 'prasad' && state.shared.includes('rayna')) {
       dada.classList.toggle('mandir-next', state.helping && !state.shared.includes('dada'));
       ba.classList.toggle('mandir-next', state.helping && !state.shared.includes('ba'));
@@ -304,6 +320,8 @@ export function openMandir(host, onBack, { from } = {}) {
       if (want) return say('find_' + want);
     }
     if (s === 'prasad' && state.shared.includes('rayna')) return say('share');
+    if (s === 'aarti' && state.aartiPhase === 'give') return say('aarti_give');
+    if (s === 'aarti' && state.aartiPhase === 'self') return say('aarti_you');
     return say(s);
   }
   function quietFor(ms) {
@@ -325,6 +343,11 @@ export function openMandir(host, onBack, { from } = {}) {
     state.circles = 0;
     state.held = 0;
     state.aartiEnding = false;
+    state.aartiPhase = 'circle';
+    state.given = [];
+    state.giving = null;
+    stage.classList.remove('mandir-aarti-lit', 'mandir-warm');
+    delete stage.dataset.aarti;
     state.flowerLifted = false;
     state.asked = false;
     hold.style.setProperty('--held', '0');
@@ -533,11 +556,12 @@ export function openMandir(host, onBack, { from } = {}) {
 
   // ------------------------------------------------------------ the aarti
   let path = [],
-    origin = null;
+    origin = null,
+    carried = null;
   function aartiStart(e) {
     if (state.pointer !== null || e.button > 0 || !e.isPrimary || !state.ready) return;
     state.pointer = e.pointerId;
-    if (step() === 'aarti' && !state.complete) startChalisa();
+    if (step() === 'aarti' && !state.complete && state.aartiPhase === 'circle') startChalisa();
     const r = thali.getBoundingClientRect();
     origin = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
     path = [{ x: e.clientX, y: e.clientY }];
@@ -553,11 +577,14 @@ export function openMandir(host, onBack, { from } = {}) {
     if (Math.hypot(p.x - path.at(-1).x, p.y - path.at(-1).y) < 2) return;
     path.push(p);
     if (path.length > 2400) path = path.slice(-1200);
-    const limit = stage.clientHeight * 0.32;
+    // While circling it stays near its place; carrying it to Ba or Dada it goes anywhere.
+    const carrying = step() === 'aarti' && state.aartiPhase !== 'circle';
+    const limit = carrying ? Math.max(stage.clientWidth, stage.clientHeight) : stage.clientHeight * 0.32;
     const dx = Math.max(-limit, Math.min(limit, p.x - origin.x)),
       dy = Math.max(-limit, Math.min(limit, p.y - origin.y));
     tray.style.transform = `translate(${dx}px, ${dy}px)`;
-    if (step() === 'aarti' && !state.complete) {
+    carried = { x: dx, y: dy };
+    if (step() === 'aarti' && !state.complete && !carrying) {
       const loops = loopCount(path);
       if (loops > (path.loops || 0)) {
         path.loops = loops;
@@ -592,7 +619,7 @@ export function openMandir(host, onBack, { from } = {}) {
       if (!current() || step() !== 'aarti') return;
       stage.classList.remove('mandir-aarti', 'mandir-counting');
       count.textContent = '';
-      stepDone();
+      startGiving();
     };
     // The Chalisa sings on to the end of its line, then fades, then Ba speaks.
     if (chalisa.playing) {
@@ -604,11 +631,119 @@ export function openMandir(host, onBack, { from } = {}) {
     }
     if (familyChalisa) return void familyChalisa.then(after);
     sfx.play('mandir_aarti');
+    later(after, 1800);
+  }
+
+  // ------------------------------------------------------------ the aarti for Ba and Dada
+  // Balk, Dec 9: "giving Jai from the arti to bhagavan and ba and dada". After her
+  // circles she carries the lit thali to Ba and to Dada (a tap on them, a drag onto
+  // them, or a tap on the thali all bring it); each takes the aarti and says Jai.
+  // Then it comes to her. Like the prasad, the step is done once everyone has had it.
+  function startGiving() {
+    if (!current() || step() !== 'aarti' || state.complete || state.aartiPhase !== 'circle') return;
+    state.aartiPhase = 'give';
+    state.helping = state.level.cue === 'show';
+    stage.dataset.aarti = 'give';
+    stage.classList.add('mandir-aarti-lit');
+    dadaPicture.src = pose('dada', restingDada());
+    status.textContent = 'Bring the aarti to Ba and Dada.';
+    markNext();
+    say('aarti_give');
+    quietFor(state.helping ? 9000 : Math.max(6000, state.level.helpAfter));
+  }
+  const waitingFor = () => ['ba', 'dada'].find((who) => !state.given.includes(who));
+  /** Whose picture a carried thali was let go over (a generous reach), if anyone's. */
+  function droppedOn(point) {
+    if (!point) return null;
+    for (const [who, el] of [['ba', ba], ['dada', dada]]) {
+      const r = el.getBoundingClientRect();
+      const padX = r.width * 0.2,
+        padY = r.height * 0.1;
+      if (point.x >= r.left - padX && point.x <= r.right + padX && point.y >= r.top - padY && point.y <= r.bottom + padY) return who;
+    }
+    return null;
+  }
+  function giveAarti(who, from = null) {
+    if (step() !== 'aarti' || state.aartiPhase !== 'give' || state.complete) return false;
+    if (state.giving) return true;
+    if (state.given.includes(who)) return false;
+    state.giving = who;
+    state.given.push(who);
+    cancel(nudge);
+    const person = who === 'ba' ? ba : dada;
+    const picture = who === 'ba' ? baPicture : dadaPicture;
+    // The thali travels to them, goes round once in front of them, and comes home.
+    const t = tray.getBoundingClientRect();
+    const p = person.getBoundingClientRect();
+    const dx = p.left + p.width / 2 - (t.left + t.width / 2),
+      dy = p.top + p.height * 0.6 - (t.top + t.height / 2);
+    const r = Math.max(10, Math.min(26, stage.clientHeight * 0.03));
+    const round = Array.from({ length: 9 }, (_, i) => ({
+      transform: `translate(${dx + Math.sin((i * Math.PI) / 4) * r}px, ${dy + (Math.cos((i * Math.PI) / 4) - 1) * r}px)`,
+      offset: 0.3 + i * 0.05,
+    }));
+    animate(
+      tray,
+      [
+        { transform: from ? `translate(${from.x}px, ${from.y}px)` : 'none', offset: 0 },
+        ...round,
+        { transform: `translate(${dx}px, ${dy}px)`, offset: 0.8 },
+        { transform: 'none', offset: 1 },
+      ],
+      2600,
+    );
     later(() => {
-      stage.classList.remove('mandir-aarti', 'mandir-counting');
-      count.textContent = '';
+      if (step() !== 'aarti' || state.complete) return;
+      // They take it: hands over the flame, then to their eyes, and a happy Jai.
+      setPose(picture, who, AARTI_TAKE.ready ? AARTI_TAKE.pose : AARTI_TAKE.fallback[who], 1900);
+      person.classList.add('mandir-taking');
+      sfx.play('chime');
+      status.textContent = who === 'ba' ? 'Ba takes the aarti. Jai Shri Krishna!' : 'Dada takes the aarti. Jai Shri Krishna!';
+      say(who === 'ba' ? 'jai_ba' : 'jai_dada');
+    }, 800);
+    later(() => {
+      person.classList.remove('mandir-taking');
+      state.giving = null;
+      if (step() !== 'aarti' || state.complete) return;
+      saveToday();
+      markNext();
+      if (!waitingFor()) return void later(startSelf, 500);
+      quietFor(state.helping ? 9000 : Math.max(6000, state.level.helpAfter));
     }, 2700);
-    stepDone();
+    return true;
+  }
+  function startSelf() {
+    if (!current() || step() !== 'aarti' || state.complete || state.aartiPhase !== 'give') return;
+    state.aartiPhase = 'self';
+    stage.dataset.aarti = 'self';
+    markNext();
+    say('aarti_you');
+    quietFor(9000);
+  }
+  function takeAartiSelf() {
+    if (step() !== 'aarti' || state.aartiPhase !== 'self' || state.complete) return;
+    state.aartiPhase = 'taken';
+    stage.dataset.aarti = 'taken';
+    cancel(nudge);
+    markNext();
+    // The thali comes up close, as if held out to her, and its warmth fills the room.
+    const t = tray.getBoundingClientRect();
+    const s = stage.getBoundingClientRect();
+    const dx = s.left + s.width / 2 - (t.left + t.width / 2),
+      dy = s.top + s.height * 0.6 - (t.top + t.height / 2);
+    const near = `translate(${dx}px, ${dy}px) scale(1.9)`;
+    animate(tray, [{ transform: 'none' }, { transform: near, offset: 0.35 }, { transform: near, offset: 0.7 }, { transform: 'none' }], 2200);
+    stage.classList.add('mandir-warm');
+    sfx.play('chime');
+    status.textContent = 'Your turn for the aarti. Jai Shri Krishna!';
+    say('jai_you');
+    setPose(baPicture, 'ba', 'clapping', 1800);
+    later(() => stage.classList.remove('mandir-warm'), 2100);
+    later(() => {
+      stage.classList.remove('mandir-aarti-lit');
+      delete stage.dataset.aarti;
+      if (step() === 'aarti' && !state.complete) stepDone();
+    }, 2300);
   }
   // Dada's own recording of the Chalisa line wins; otherwise the licensed recording.
   const chalisa = openChalisa();
@@ -640,9 +775,12 @@ export function openMandir(host, onBack, { from } = {}) {
     if (!cancelled) aartiMove(e);
     const loops = path.loops || 0;
     const travelled = path.length > 1 ? Math.hypot(path.at(-1).x - path[0].x, path.at(-1).y - path[0].y) : 0;
+    const last = path.at(-1),
+      drop = carried;
     state.pointer = null;
     path = [];
     origin = null;
+    carried = null;
     tray.style.transform = '';
     stage.classList.remove('mandir-circling');
     try {
@@ -650,6 +788,18 @@ export function openMandir(host, onBack, { from } = {}) {
     } catch {}
     if (cancelled) return;
     wake();
+    if (step() === 'aarti' && !state.complete && state.aartiPhase !== 'circle') {
+      if (state.aartiPhase === 'self') return takeAartiSelf();
+      if (state.aartiPhase !== 'give') return;
+      const onto = droppedOn(last);
+      if (onto && giveAarti(onto, drop)) return;
+      // A tap on the thali carries it to whoever is still waiting.
+      if (travelled < 12 && giveAarti(waitingFor())) return;
+      // Let go somewhere else: it glides home and the ones still waiting glow.
+      if (drop) animate(tray, [{ transform: `translate(${drop.x}px, ${drop.y}px)` }, { transform: 'none' }], 420);
+      state.helping = true;
+      return markNext();
+    }
     if (state.complete) return void orbit();
     if (step() !== 'aarti') {
       if (PUJA_STEPS.indexOf('aarti') < state.index) return void orbit();
@@ -669,7 +819,10 @@ export function openMandir(host, onBack, { from } = {}) {
   thali.addEventListener('lostpointercapture', (e) => aartiEnd(e, true));
   thali.addEventListener('click', (e) => {
     // Keyboard and switch access: each press is one circle.
-    if (e.detail === 0 && !e.pointerType && step() === 'aarti') circleMade();
+    if (e.detail !== 0 || e.pointerType || step() !== 'aarti' || state.complete) return;
+    if (state.aartiPhase === 'circle') circleMade();
+    else if (state.aartiPhase === 'give') giveAarti(waitingFor());
+    else if (state.aartiPhase === 'self') takeAartiSelf();
   });
 
   // ------------------------------------------------------------ folded hands
@@ -768,11 +921,13 @@ export function openMandir(host, onBack, { from } = {}) {
     // The click that ends a folded-hands touch is not a second tap on Ba.
     if (!state.ready || performance.now() - holdTouch < 1500 || kanha?.claim('ba')) return;
     if (step() === 'namaste') return;
+    if (step() === 'aarti' && state.aartiPhase === 'give' && giveAarti('ba')) return;
     if (step() === 'prasad' && state.shared.includes('rayna') && share('ba')) return;
     personAnswer(baPicture, 'ba');
   }
   function dadaTap() {
     if (!state.ready || kanha?.claim('dada')) return;
+    if (step() === 'aarti' && state.aartiPhase === 'give' && giveAarti('dada')) return;
     if (step() === 'prasad' && state.shared.includes('rayna') && share('dada')) return;
     if (step() === 'bell' && !state.complete) {
       ringBell();

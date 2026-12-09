@@ -47,6 +47,14 @@ export function mandirArt() {
   };
 }
 
+// Ba and Dada taking the aarti from her (cupped hands to their eyes). Until those
+// poses are in assets/art/final/people/<who>/aarti-take.webp, Ba claps and Dada laughs.
+export const AARTI_TAKE = Object.freeze({
+  ready: false,
+  pose: 'aarti-take',
+  fallback: Object.freeze({ ba: 'clapping', dada: 'laughing' }),
+});
+
 // Surprises that need their own pictures. Each turns on (ready: true) once its art
 // is in assets/art/final/family-home/ under these names.
 export const SURPRISE_ART = Object.freeze({

@@ -260,6 +260,36 @@ html.reduced-motion .family-home .fh-room-shrine.is-calling .fh-shrine-paint {
 .mandir-circling .mandir-circle-guide,
 .mandir-aarti-show .mandir-circle-guide,
 [data-step='aarti'] .mandir-thali.mandir-next ~ .mandir-circle-guide { opacity: 0.9; }
+/* The aarti for Ba and Dada: the thali stays lit and can be carried to them; each
+   glows warm as they take it; then it comes close to her and the room warms. */
+.mandir-room[data-aarti] .mandir-circle-guide,
+.mandir-room[data-aarti].mandir-circling .mandir-circle-guide { opacity: 0; }
+.mandir-aarti-lit .mandir-thali img { filter: drop-shadow(0 -4px 14px #ffbd3e); }
+.mandir-taking::after {
+  content: '';
+  position: absolute;
+  left: 14%;
+  top: 6%;
+  width: 72%;
+  height: 40%;
+  pointer-events: none;
+  background: radial-gradient(ellipse, #ffd36a99, #ffbd3e33 45%, transparent 70%);
+  animation: mandir-taking 1.9s ease-out both;
+}
+@keyframes mandir-taking {
+  0% { opacity: 0; }
+  25% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.mandir-warm::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 70%, #ffcf6a88, #ffb13a33 45%, transparent 75%);
+  animation: mandir-taking 2.1s ease-out both;
+}
 /* One flame per circle of the aarti, above the thali. */
 .mandir-count {
   position: absolute;
