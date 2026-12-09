@@ -9,6 +9,7 @@ import { PUJA_STEPS, PUJA_LEVELS, pujaRecord, resumeFor, finishPuja, foundKanha,
 import { MANDIR_SCENE, mandirArt } from './mandir-scene.js';
 import { openKanha } from './mandir-kanha.js';
 import { openSurprises } from './mandir-surprises.js';
+import { openChalisa } from './mandir-chalisa.js';
 
 const art = 'assets/art/final/';
 const prop = (id) => art + 'family-home/mandir-' + id + '.webp';
@@ -309,7 +310,7 @@ export function openMandir(host, onBack, { from } = {}) {
     cancel(nudge);
     if (state.complete || !state.ready) return;
     nudge = later(() => {
-      if (state.pointer !== null) return quietFor(4000);
+      if (state.pointer !== null || chalisa.playing || familyChalisa) return quietFor(4000);
       if (!state.helping) return help('quiet');
       if (state.nudges >= 3) return;
       state.nudges++;
@@ -323,6 +324,7 @@ export function openMandir(host, onBack, { from } = {}) {
     state.nudges = 0;
     state.circles = 0;
     state.held = 0;
+    state.aartiEnding = false;
     state.flowerLifted = false;
     state.asked = false;
     hold.style.setProperty('--held', '0');
@@ -535,6 +537,7 @@ export function openMandir(host, onBack, { from } = {}) {
   function aartiStart(e) {
     if (state.pointer !== null || e.button > 0 || !e.isPrimary || !state.ready) return;
     state.pointer = e.pointerId;
+    if (step() === 'aarti' && !state.complete) startChalisa();
     const r = thali.getBoundingClientRect();
     origin = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
     path = [{ x: e.clientX, y: e.clientY }];
@@ -572,7 +575,8 @@ export function openMandir(host, onBack, { from } = {}) {
     }
     stage.classList.add('mandir-counting');
     sfx.play('chime');
-    sayDigit(Math.min(9, state.circles));
+    // Under the Chalisa the flames do the counting; nothing talks over the singing.
+    if (!chalisa.playing && !familyChalisa) sayDigit(Math.min(9, state.circles));
     status.textContent = `The aarti thali went round ${state.circles}.`;
     stage.dataset.circles = String(state.circles);
     if (state.circles >= state.level.circles) {
@@ -581,14 +585,44 @@ export function openMandir(host, onBack, { from } = {}) {
     }
   }
   function aartiDone() {
-    if (step() !== 'aarti') return;
-    sfx.play('mandir_aarti');
+    if (step() !== 'aarti' || state.aartiEnding) return;
+    state.aartiEnding = true;
     stage.classList.add('mandir-aarti');
+    const after = () => {
+      if (!current() || step() !== 'aarti') return;
+      stage.classList.remove('mandir-aarti', 'mandir-counting');
+      count.textContent = '';
+      stepDone();
+    };
+    // The Chalisa sings on to the end of its line, then fades, then Ba speaks.
+    if (chalisa.playing) {
+      stage.dataset.chalisa = 'ending';
+      return void chalisa.finish().then(() => {
+        delete stage.dataset.chalisa;
+        after();
+      });
+    }
+    if (familyChalisa) return void familyChalisa.then(after);
+    sfx.play('mandir_aarti');
     later(() => {
       stage.classList.remove('mandir-aarti', 'mandir-counting');
       count.textContent = '';
     }, 2700);
     stepDone();
+  }
+  // Dada's own recording of the Chalisa line wins; otherwise the licensed recording.
+  const chalisa = openChalisa();
+  let familyChalisa = null;
+  function startChalisa() {
+    if (chalisa.playing || familyChalisa) return;
+    speech.cancel();
+    if (recorded.has('mandir_chalisa')) {
+      familyChalisa = speech.say('mandir_chalisa').finally(() => (familyChalisa = null));
+      return;
+    }
+    void chalisa.start(day).then(() => {
+      if (chalisa.playing) stage.dataset.chalisa = 'playing';
+    });
   }
   function orbit() {
     // Dada shows the circle with the thali.
@@ -804,6 +838,7 @@ export function openMandir(host, onBack, { from } = {}) {
     baPicture.src = pose('ba', 'namaste');
     for (const id of ['ganpati', 'hanuman']) murtis[id].feet.replaceChildren();
     surprises.stop();
+    chalisa.stop();
     ringBell();
     state.index = 1;
     saveToday();
@@ -968,6 +1003,7 @@ export function openMandir(host, onBack, { from } = {}) {
       resize?.disconnect();
       if (!resize) removeEventListener('resize', layout);
       surprises.stop();
+      chalisa.close();
       speech.cancel();
       if (to?.width && !reducedMotion() && stage.animate) {
         stage.style.pointerEvents = 'none';

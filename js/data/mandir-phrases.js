@@ -83,6 +83,12 @@ const FAMILY = {
     reading: 'Jai Shri Krishna!',
     meaning: 'Jai Shri Krishna! (the puja is finished)',
   },
+  mandir_chalisa: {
+    speaker: 'grandpa',
+    text: 'जय हनुमान ज्ञान गुन सागर। जय कपीस तिहुँ लोक उजागर॥',
+    reading: 'Jai Hanuman gyan gun sagar, jai kapis tihun lok ujagar.',
+    meaning: 'Hanuman Chalisa (sing or say it slowly): plays while she circles the aarti thali',
+  },
   mandir_kanha_where: {
     speaker: 'grandma',
     text: 'કાનો ક્યાં ગયો?',

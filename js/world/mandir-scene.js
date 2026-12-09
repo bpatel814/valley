@@ -55,3 +55,14 @@ export const SURPRISE_ART = Object.freeze({
   ganpati_modak: { ready: false, modak: ROOT + 'mandir-modak.webp', plate: ROOT + 'mandir-modak-plate.webp' },
   hanuman_leap: { ready: false, fly: ROOT + 'mandir-hanuman-fly.webp' },
 });
+
+// The aarti's Hanuman Chalisa: three excerpts of P.B. Sreenivas's recording (music
+// M. Ranga Rao, Saregama Carnatic Classical, CC BY 3.0; credits in
+// assets/audio/mandir-chalisa.CREDITS.txt), one a day in turn. `phrases` are the
+// seconds where a sung line ends and the music breathes: once her circles are done
+// the chant fades out at the next of them rather than mid-word.
+export const CHALISA = Object.freeze([
+  { file: 'assets/audio/mandir-chalisa-1.mp3', seconds: 23.6, phrases: [5.7, 10.25, 14.8, 19.9] },
+  { file: 'assets/audio/mandir-chalisa-2.mp3', seconds: 22.1, phrases: [3.7, 8.85, 13.55, 17.7] },
+  { file: 'assets/audio/mandir-chalisa-3.mp3', seconds: 22.0, phrases: [4.9, 8.4, 13.95, 18.1] },
+]);
