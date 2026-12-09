@@ -42,9 +42,30 @@ const parcels = [
 const recipients = PEOPLE.filter(person => person.id !== 'rayna');
 const cousins = recipients.filter(person => ['veer', 'ishan'].includes(person.id));
 
+// The stocking on Ba's wall jingles and shows a different little treat each time.
+const STOCKING_TREATS = ['candy-cane', 'star', 'home/gingerbread', 'ornament-red', 'cookie'];
+function stocking() {
+  let turn = 0;
+  let hide = 0;
+  const peek = image(christmasArt(STOCKING_TREATS[0]), 'fh-xmas-stocking-treat');
+  peek.hidden = true;
+  const sock = image(christmasArt('stocking'), 'fh-xmas-stocking-paint');
+  const btn = button('look in the Christmas stocking', 'fh-xmas-stocking-button', () => {
+    sfx.play('jingle');
+    peek.src = christmasArt(STOCKING_TREATS[turn++ % STOCKING_TREATS.length]);
+    peek.hidden = false;
+    clearTimeout(hide);
+    hide = setTimeout(() => { peek.hidden = true; }, 1600);
+    if (document.documentElement.classList.contains('reduced-motion')) return;
+    sock.animate?.([{ transform: 'rotate(0)' }, { transform: 'rotate(-9deg)' }, { transform: 'rotate(7deg)' }, { transform: 'rotate(0)' }], { duration: 480, easing: 'ease-out' });
+    peek.animate?.([{ transform: 'translateY(60%) scale(.6)', opacity: 0 }, { transform: 'translateY(-8%) scale(1.05)', opacity: 1, offset: .4 }, { transform: 'none', opacity: 1 }], { duration: 520, easing: 'ease-out' });
+  }, peek, sock);
+  return btn;
+}
+
 export function addChristmasRoom(room, resting) {
   room.classList.add('fh-room--christmas');
-  room.append(stringLights(), image(christmasArt('stocking'), 'fh-xmas-stocking'));
+  room.append(stringLights(), stocking());
   const tree = image(christmasArt('tree'), 'fh-xmas-tree');
   room.append(tree);
   if (resting) return;

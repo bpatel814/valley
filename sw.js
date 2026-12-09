@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "85881ceb537f";
+const CACHE_VERSION = "08314ddbe7d4";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -3602,7 +3602,7 @@ const PRECACHE_REVISIONS = {
   "./css/learning.css": "444033c591a9",
   "./css/listening-room.css": "df75233903a9",
   "./css/mama-break.css": "0cebb2c5e6c1",
-  "./css/mandir.css": "fa6dbdc65e80",
+  "./css/mandir.css": "97d07df11826",
   "./css/map.css": "e21bfd0b5fc9",
   "./css/mark-magic.css": "5b458669d032",
   "./css/music-band.css": "403e79e386f1",
@@ -3626,8 +3626,8 @@ const PRECACHE_REVISIONS = {
   "./css/valley.css": "652c7dd8e787",
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/word-alive.css": "7c6ac0e33d04",
-  "./demo.html": "28438915544f",
-  "./index.html": "d22bc0b29781",
+  "./demo.html": "1cd65f356410",
+  "./index.html": "ad26421c5969",
   "./js/app.js": "b9eeed5f9527",
   "./js/audio/music.js": "1cf866c053b9",
   "./js/audio/recorder.js": "772f7771a61d",
@@ -3802,7 +3802,7 @@ const PRECACHE_REVISIONS = {
   "./js/world/drawing-alive.js": "e51674859079",
   "./js/world/drawing-dress.js": "da8d763fb079",
   "./js/world/drawing-pictures.js": "74806cb9048d",
-  "./js/world/family-christmas.js": "f306d2602383",
+  "./js/world/family-christmas.js": "11624dc802dc",
   "./js/world/family-mural.js": "354d41dac727",
   "./js/world/fullscreen-control.js": "011b05b473e0",
   "./js/world/fx.js": "e74251884a76",
@@ -3833,7 +3833,7 @@ const PRECACHE_REVISIONS = {
   "./js/world/screens/doctor.js": "7c144745c2cc",
   "./js/world/screens/family-street.js": "62d064103e11",
   "./js/world/screens/garden.js": "fde4c5088427",
-  "./js/world/screens/grandma.js": "3a68e908576f",
+  "./js/world/screens/grandma.js": "37bd511349e3",
   "./js/world/screens/ice-cream-shop.js": "2c05f8d403c6",
   "./js/world/screens/mama-break.js": "40effaa08f25",
   "./js/world/screens/map.js": "374a4a31a0b4",

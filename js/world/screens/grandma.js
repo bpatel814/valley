@@ -15,11 +15,12 @@ import { openMandir } from "../mandir.js";
 import speech from "../../audio/speech.js";
 import sfx from "../../audio/sfx.js";
 import settings from "../../state/settings.js";
-import { personPose } from "../../data/people.js";
-import { decorateChristmasHouse, addChristmasRoom } from "../family-christmas.js";
-import {christmasActive, snowySeason, halloweenActive, seasonHero, valleyLandscape} from "../../data/season.js";
+import { personPose, PEOPLE as FAMILY } from "../../data/people.js";
+import { addChristmasRoom } from "../family-christmas.js";
+import { christmasActive, halloweenActive, seasonHero } from "../../data/season.js";
 import {valleyProfile} from "../../data/valley-profiles.js";
 import { showStreet, closeStreet, resetStreet, met } from "./family-street.js";
+import * as streetFiles from "./family-street.js";
 
 let visit = 0;
 let host = null;
@@ -211,6 +212,52 @@ function backOutside() {
   showStreet(host, openRoom);
 }
 
+// Ba's door goes back to the valley she came from. The window looks out on the
+// family street, the one way there. When grown-ups have folded the street away
+// (B6's streetOpen()), someone she loves waves in through the window instead.
+function toStreet(event, target) {
+  if (busy) return;
+  if (streetFiles.streetOpen?.() ?? true) { backOutside(); return; }
+  windowWave(target);
+}
+const WINDOW_FRIENDS = ["mama", "daddy", "veer", "ishan"];
+let windowTurn = 0;
+function windowWave(target) {
+  if (!target) return;
+  const id = WINDOW_FRIENDS[windowTurn++ % WINDOW_FRIENDS.length];
+  target.querySelector(".fh-window-friend")?.remove();
+  const face = painted(christmasActive(settings.get()) ? personPose(id, "christmas-wave") : personPose(id, "standing"), "fh-window-friend");
+  target.append(face);
+  sfx.play(sfx.familyCue(id));
+  void speech.say("word_" + FAMILY.find(person => person.id === id).word);
+  animate(face, [{ transform: "translateY(70%)" }, { transform: "translateY(-4%)", offset: .6 }, { transform: "none" }], 420);
+  setTimeout(() => {
+    if (!face.isConnected) return;
+    animate(face, [{ transform: "none" }, { transform: "translateY(90%)" }], 360);
+    setTimeout(() => face.remove(), reduced() ? 0 : 340);
+  }, 1700);
+}
+function toValley() {
+  if (busy) return;
+  sfx.play("door");
+  speech.cancel();
+  void router.go("map", {}, { dir: "right" });
+}
+
+// A hug answers with the person's name (the clips exist) and, outside the
+// Christmas outfits, a happier painted pose for a moment.
+const HUG_POSE = { dada: "laughing", hiralba: "cheer", mama: "clapping" };
+function hugAnswer(guestId, image, myVisit) {
+  const word = FAMILY.find(person => person.id === guestId)?.word;
+  if (word) void speech.say("word_" + word);
+  const pose = HUG_POSE[guestId];
+  if (!pose || christmasActive(settings.get()) || halloweenActive(settings.get())) return;
+  const resting = image.src;
+  image.src = personPose(guestId, pose);
+  clearTimeout(image._hugPose);
+  image._hugPose = setTimeout(() => { if (myVisit === visit) image.src = resting; }, 1500);
+}
+
 function roomPerson(guestId, index, myVisit, greetNext) {
   const person = PEOPLE[guestId];
   const ba = guestId === "ba";
@@ -219,7 +266,7 @@ function roomPerson(guestId, index, myVisit, greetNext) {
   const button = touchTarget(ba ? "fh-room-ba" : "fh-room-guest", `hug ${person.name}`, async () => {
     if (busy || myVisit !== visit) return;
     hugPerson(button, guestId, ba ? "chime" : "kiss");
-    if (!ba) { greetNext?.(button); return; }
+    if (!ba) { hugAnswer(guestId, image, myVisit); greetNext?.(button); return; }
     busy = true;
     try {
       await speech.say("grandma_hug");
@@ -271,8 +318,8 @@ function addRoomChoices(destination, rest, myVisit) {
   shrine.append(painted(personPose("dada", "bell"), "fh-mandir-guide"));
   room.append(shrine);
   callFromMandir(shrine, myVisit);
-  room.append(touchTarget("fh-room-window", "back outside through the window", backOutside),
-    touchTarget("fh-room-door", "back outside through the door", backOutside));
+  room.append(touchTarget("fh-room-window", "look out of Ba's window", event => toStreet(event, room?.querySelector(".fh-room-window"))),
+    touchTarget("fh-room-door", "back to the valley through Ba's door", toValley));
   if (destination.stories || destination.scrapbook) room.append(painted(HOUSE_ART + "room-table.webp", "fh-room-table"));
   const choices = [
     ["stories", "make a picture story with Ba", ["room-book", "room-book", "room-book"], "chime", "left"],
@@ -320,13 +367,23 @@ function callFromMandir(shrine, myVisit) {
 
 function placeKeepsakes(cards) {
   if (!cards.length) {
-    const portrait = node("div","fh-frame fh-family-portrait");
-    portrait.setAttribute("role","img");
-    portrait.setAttribute("aria-label","Ba, Rayna and Dada together");
+    // The family picture answers: whoever she touches waves and is named
+    // ("Rayna. That's you!" in the middle).
+    const sitters = [];
+    const portrait = touchTarget("fh-frame fh-family-portrait", "Ba, Rayna and Dada together", event => {
+      const box = portrait.getBoundingClientRect();
+      const x = event?.clientX ? (event.clientX - box.left) / Math.max(1, box.width) : (portrait._turn = ((portrait._turn ?? -1) + 1) % 3) / 2;
+      const at = x < .36 ? 0 : x < .64 ? 1 : 2;
+      const [id, sitter] = sitters[at];
+      sfx.play(sfx.familyCue(id));
+      hop(sitter);
+      void speech.say("word_" + FAMILY.find(person => person.id === id).word);
+    });
     for (const id of ["ba", "rayna", "dada"]) {
       const sitter = node("span", "fh-portrait-person");
       sitter.append(painted(personPose(id, "standing"), ""));
       portrait.append(sitter);
+      sitters.push([id, sitter]);
     }
     room.append(portrait);
     return;
@@ -523,8 +580,8 @@ export function onBack() {
   if (busy) return;
   const christmasBack = room?.querySelector('.fh-xmas-back');
   if (christmasBack) { christmasBack.click(); return; }
-  if (room && host.dataset.grandmaMode === "visit") backOutside();
-  else void router.go("map", {}, { dir: "right" });
+  // Back from Ba's room is back to the valley, the same way as her door.
+  void router.go("map", {}, { dir: "right" });
 }
 export const screen = { id: "grandma", mount, unmount, onBack, busy: () => busy || !!mandir?.holding(), breakBusy: () => busy || !!mandir?.holding(), beforeLeave: () => !!host && !busy && !mandir?.holding(), beforeBreak: () => !!host && !busy && !mandir?.holding() };
 export default screen;

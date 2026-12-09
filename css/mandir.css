@@ -328,3 +328,22 @@
 html.reduced-motion .mandir-room * {
   animation: none !important;
 }
+
+/* Ba's room: the Christmas stocking answers (js/world/family-christmas.js). */
+.fh-room .fh-xmas-stocking-button {
+  position: absolute; left: 76%; top: 18%; width: 7%; height: 17%; z-index: 4;
+  min-width: 56px; min-height: 64px; padding: 0; margin: 0; border: 0; background: transparent;
+  cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.fh-xmas-stocking-button img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.fh-xmas-stocking-button .fh-xmas-stocking-paint { transform-origin: 50% 6%; }
+.fh-xmas-stocking-button .fh-xmas-stocking-treat { inset: auto; left: 12%; top: -40%; width: 76%; height: 56%; }
+.fh-xmas-stocking-button .fh-xmas-stocking-treat[hidden] { display: none; }
+.fh-xmas-stocking-button:focus-visible { outline: 4px solid #7656a8; outline-offset: 2px; border-radius: 14px; }
+
+/* Ba's window: when the family street is folded away, someone waves in. */
+.family-home .fh-room .fh-room-window { overflow: hidden; }
+.fh-room-window .fh-window-friend {
+  position: absolute; left: -12%; top: 16%; width: 124%; height: auto; max-height: none;
+  pointer-events: none; transform-origin: 50% 100%;
+}
