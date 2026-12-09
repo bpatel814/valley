@@ -96,7 +96,7 @@ export const WINTER_STORIES = [
       ['What will bring out Santa’s nose?', [['cookie','Santa smells the cookie. Up pops his nose!'],['reindeer','Reindeer gives a little nudge. Out pops Santa!']]],
       ['How should Santa travel now?', [['sleigh','Santa slides into his little sleigh.'],['blanket','Santa settles on the picnic blanket. Time for a rest.']]],
     ],second:['Dada has the boot. A cookie or a reindeer nudge?','Bear has the boot. A cookie or a reindeer nudge?'],
-    endings:[['Dada waves as Santa rides away.','Santa rests his tired boots beside Dada.'],['Bear waves both paws as the sleigh glides away.','Santa and Bear take a cozy blanket break.']]}),
+    endings:[['Dada waves as Santa rides away.','Santa rests his tired boots beside Dada.'],['Bear watches as Santa rides away.','Santa and Bear take a cozy blanket break.']]}),
   tale({id:'santas-cookies',label:'Cookies for Santa',cast:['rayna','cookie'],cover:['cookie','rayna','santa'],
     intro:'Rayna has baked a star cookie. Where can she leave it for Santa?',
     beats:[

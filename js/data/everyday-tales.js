@@ -15,7 +15,7 @@ export const EVERYDAY_TALES = [
       ['Who spots something red?', [['hiral-wave','Hiral Ba points up. On your head!'],['rayna','Rayna reaches up. Found them!']]],
       ['What can Daddy see?', [['book','Tiny pictures in the book.'],['butterfly','A butterfly on his nose!']]],
     ],second:['The hat is empty. Who can help?','Just a blanket. Who can help?'],
-    endings:[['Glasses on. Daddy reads under his hat.','Daddy laughs. The butterfly likes his hat.'],['Daddy makes a blanket reading den.','Two wings tickle Daddy under the blanket.']] },
+    endings:[['Glasses on. Daddy reads under his hat.','Daddy laughs. The butterfly likes his hat.'],['Glasses on. Daddy reads beside the blanket.','Daddy laughs. Two wings tickle his nose.']] },
   { id:'bears-birthday',label:'Bear’s birthday',cast:['bear','cake'],cover:['bear','cake','balloon'],
     intro:'One little candle for Bear.',
     beats:[

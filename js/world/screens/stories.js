@@ -17,6 +17,7 @@ import { christmasActive, christmasArt } from "../../data/season.js";
 import storyState from "../../state/stories.js";
 import { STORIES, getStory, choiceAt, choiceReaction, encounterPrompt, endingPhrase, drawingFallbackForStoryPicture, causalSceneState, CAUSAL_SCENE_ACTORS } from "../../data/stories.js";
 import { drawingById, drawingSVG } from "../../data/drawings.js";
+import { personPose } from "../../data/people.js";
 
 /** Quiet, equal invitation: a hint never chooses a story or answer for the child. */
 export function showStoryIdleCue(targets, { delay = setTimeout, cancel = clearTimeout } = {}) {
@@ -42,7 +43,11 @@ export function storyIdleEligible(screen, { route, moving, locked, speaking } = 
 }
 
 const PAGE_SIZE = 4;
+export const TURN_WAIT_MS = 5000;
 const BOOK_PAGE_SIZE = 6;
+// One picture means "the story shelf" everywhere: the door at top left and the
+// way back from her storybook. The purple book only ever means "my storybook".
+const SHELF_ICON = '<img src="assets/art/final/home/storybook-door.webp" alt="">';
 const SHOW_AND_TELL_ICON = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M8 11h48v34H31L18 55V45H8Z" fill="#fff7cc" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><path d="M32 39 20 28c-7-9 6-17 12-8 6-9 19-1 12 8Z" fill="#f596b1" stroke="currentColor" stroke-width="3"/></svg>';
 
 function reduced() {
@@ -114,6 +119,14 @@ function pictureNode(spec, label = "picture", className = "story-picture") {
   return frame;
 }
 
+/** Swap a family member in the scene to another existing painted pose. */
+function setPose(container, choiceId, pose) {
+  const id = choiceId === "sneaky-daddy" ? "daddy" : choiceId;
+  const image = container.querySelector(`.story-prop[data-choice-id="${choiceId}"] img`);
+  const src = personPose(id, pose);
+  if (image && src && image.getAttribute("src") !== src) image.setAttribute("src", src);
+}
+
 function roundButton(label, icon, className, onTap) {
   const button = document.createElement("button");
   button.type = "button";
@@ -161,7 +174,10 @@ export const stories = {
     this._saveProblem = null;
     this._heldPointers = new Set();
     this._narrationToken = 0;
-    this._idleVoiceUsed = false;
+    this._idleVoiceLeft = 0;
+    this._pageTalkId = 0;
+    this._pageTalk = null;
+    this._pageLines = [];
     const winter = christmasActive(settings.get());
     this._titles = winter ? [...STORIES.filter(item => item.winter), ...STORIES.filter(item => !item.winter && !item.familyTale)] : [...STORIES.filter(item => item.familyTale), ...STORIES.filter(item => !item.winter && !item.familyTale)];
     this._libraryPage = Math.max(0, Math.min(Math.ceil(this._titles.length / PAGE_SIZE)-1, Number(params.page) | 0));
@@ -176,7 +192,7 @@ export const stories = {
     root.appendChild(homeButton());
     this.mute = muteButton();
     root.appendChild(this.mute);
-    const browse = this._button("choose a story", '<img src="assets/art/final/home/storybook-door.webp" alt="">', "story-browse", () => {
+    const browse = this._button("choose a story", SHELF_ICON, "story-browse", () => {
       sfx.play("tap");
       this._showLibrary();
     }, { page: false });
@@ -204,10 +220,15 @@ export const stories = {
         const targets = this.mode === "library" ? [...this.main.querySelectorAll(".story-cover")]
           : next ? [next] : [...this.main.querySelectorAll(".story-choice")];
         const visualStop = showStoryIdleCue(targets);
+        // At a choice the help is the question itself, said again; on the shelf and at
+        // the arrow it is their one short line. A page spends a small allowance.
         const key = this.mode === "library" ? "story_ui_choose"
-          : next?.getAttribute("aria-label") === "turn the page" ? "story_ui_next" : null;
-        const voiceStop = visualStop && !this._idleVoiceUsed ? startStoryIdleVoice(key, { muted: settings.get().muted }) : null;
-        if (voiceStop) this._idleVoiceUsed = true;
+          : next?.getAttribute("aria-label") === "turn the page" ? "story_ui_next"
+          : this.mode === "story" && !next ? this._questionKey : null;
+        // A line is not said again soon after it was said: 20 s on the shelf, 10 s at a choice.
+        const rested = performance.now() - (this._pageSaidAt || 0) >= (this.mode === "library" ? 20000 : 10000);
+        const voiceStop = visualStop && rested && this._idleVoiceLeft > 0 ? startStoryIdleVoice(key, { muted: settings.get().muted }) : null;
+        if (voiceStop) this._idleVoiceLeft--;
         const stop = () => { visualStop?.(); voiceStop?.(); };
         this._idleCueStop = stop;
         return () => { stop(); if (this._idleCueStop === stop) this._idleCueStop = null; };
@@ -237,10 +258,32 @@ export const stories = {
     }
   },
 
+  /** A line that is not the page's own (a picture tap, a retell). */
   _say(key) {
     if (!key || !this._alive) return Promise.resolve();
-    this._lastPhrase = key;
     return speech.say(key);
+  },
+
+  /** The page's own lines, in order: the intro and question, a reaction, an ending.
+   *  "Hear that again" repeats them, and a picture tap never talks over them. */
+  _sayPage(...keys) {
+    keys = keys.filter(Boolean);
+    if (!keys.length || !this._alive) return Promise.resolve();
+    this._pageLines = keys;
+    this._pageSaidAt = performance.now();
+    const id = ++this._pageTalkId;
+    const run = (async () => {
+      for (const key of keys) {
+        if (!this._alive || id !== this._pageTalkId) return;
+        const done = speech.say(key);
+        this._line = { key, done };
+        await done;
+      }
+    })();
+    this._pageTalk = run;
+    const settle = () => { if (this._pageTalk === run) this._pageTalk = null; };
+    run.then(settle, settle);
+    return run;
   },
 
   /** Stop the voice and any retell on this page. The page's buttons stay live. */
@@ -248,6 +291,8 @@ export const stories = {
     clearTimeout(this._pageTurn);
     this._idleCueStop?.(); this._idleCueStop = null;
     this._narrationToken++;
+    this._pageTalkId++;
+    this._pageTalk = null;
     speech.cancel();
     this._restoreRetellScene();
   },
@@ -306,7 +351,7 @@ export const stories = {
       if (this._busy) return;
       sfx.play("tap");
       if (onRepeat) onRepeat();
-      else if (this._lastPhrase) this._say(this._lastPhrase);
+      else if (this._pageLines?.length) this._sayPage(...this._pageLines);
     });
   },
 
@@ -344,6 +389,7 @@ export const stories = {
         node.type = 'button'; node.setAttribute('aria-label','Play with ' + actor.label);
         this._tap(node, () => {
           sfx.play(actor.sound || ({cat:'meow',moon:'twinkle',rabbit:'boing'})[actor.id] || 'chime');
+          this._holdPageTurn();
           if (!reduced()) node.firstElementChild?.animate?.([{transform:'none'},{transform:'translateY(-7%) rotate(5deg)'},{transform:'none'}],{duration:510});
         });
       } else node.setAttribute("aria-hidden", "true");
@@ -368,12 +414,18 @@ export const stories = {
           const face = container.querySelector('[data-actor-id="daddy"] img');
           if (face) face.src = 'assets/art/final/people/daddy/' + (choices.length < 2 ? 'missing-glasses' : 'found-glasses') + '.webp';
         }
+        // Whoever caught or lifted something stops holding empty hands once it is done.
+        if (item.id === 'chellars-box') setPose(container, 'mama', choices.length >= 3 ? 'clapping' : 'catching');
+        // Dada splashes for fun in the rain: his laughing pose, not the rope-pulling one.
+        if (item.id === 'rain-at-bas') setPose(container, 'dada', 'laughing');
       } else if (item.winter) {
         container.dataset.winterStory = item.id;
         container.dataset.opening = choices[0] || '';
         if (item.id === 'chellars-tree') {
           const cat = container.querySelector('[data-actor-id="chellar"] img');
           if (cat) cat.src = choices[2] === 'bed' ? './assets/art/final/hide/resting-cat.webp' : item.actors[1].picture.src;
+          setPose(container, 'mama', choices.length >= 3 ? 'clapping' : 'catching');
+          setPose(container, 'daddy', choices.length >= 3 ? 'christmas-wave' : 'catching');
         }
         if (item.id === 'bears-snow-day') {
           const friend = container.querySelector('[data-actor-id="snowman"] img');
@@ -382,6 +434,8 @@ export const stories = {
         if (item.id === 'santa-stuck') {
           const santa = container.querySelector('[data-actor-id="boots"] img');
           if (santa) santa.src = christmasArt(choices.length >= 2 ? 'santa-laugh' : 'santa-chimney');
+          // Once Santa is out Dada stops pulling: he laughs, and waves the sleigh off.
+          setPose(container, 'dada', choices.length < 2 ? 'pulling' : choices[2] === 'sleigh' ? 'christmas-wave' : 'laughing');
         }
       } else if (item.id === "name-mail") {
         container.dataset.storyMarker = causal.marker;
@@ -509,7 +563,7 @@ export const stories = {
     });
   },
 
-  _showLibrary() {
+  _showLibrary({ flip = false } = {}) {
     if (this.story) this._libraryPage = Math.max(0, Math.floor(this._titles.indexOf(this.story) / PAGE_SIZE));
     this._destroyShowAndTell();
     this._stopNarration();
@@ -531,6 +585,7 @@ export const stories = {
     grid.className = "story-library__grid";
     const start = this._libraryPage * PAGE_SIZE;
     const saved = storyState.get();
+    const kept = new Set((saved.book || []).map((card) => card.storyId));
     for (const item of this._titles.slice(start, start + PAGE_SIZE)) {
       const button = document.createElement("button");
       button.type = "button";
@@ -544,6 +599,15 @@ export const stories = {
       if (item.id === daily.id) {
         button.classList.add('is-daily-story');
         button.setAttribute('aria-description', "Today's story");
+      }
+      // A heart, the same one as "save my story", marks a story already in her storybook.
+      if (kept.has(item.id)) {
+        button.classList.add("is-kept");
+        const heart = document.createElement("span");
+        heart.className = "story-cover__kept";
+        heart.setAttribute("aria-hidden", "true");
+        heart.innerHTML = iconSVG("heart");
+        button.appendChild(heart);
       }
       const draft = saved.drafts?.[item.id] || (saved.draft?.storyId === item.id ? saved.draft : null);
       if (draft?.choices.length) {
@@ -569,7 +633,7 @@ export const stories = {
     const more = this._button(following === 0 ? "first story pictures" : "more story pictures", iconSVG("next"), "story-page", () => {
         sfx.play("tap");
         this._libraryPage = following;
-        this._showLibrary();
+        this._showLibrary({ flip: true });
       });
     const nextCover = this._titles[following * PAGE_SIZE];
     const preview = pictureNode(nextCover.cover[0], nextCover.label, "story-following-cover");
@@ -582,7 +646,10 @@ export const stories = {
     shell.appendChild(tools);
     this.main.appendChild(shell);
     resume.save({ screen: "stories", params: { view: "library", page: this._libraryPage } });
-    this._say("story_ui_choose");
+    // Flipping shelf pages is quiet: the line was just said when she arrived.
+    if (flip) this._pageLines = ["story_ui_choose"];
+    else { this._sayPage("story_ui_choose"); this._idleVoiceLeft = 1; }
+    this._questionKey = null;
     this._markIdle("library");
   },
 
@@ -629,7 +696,10 @@ export const stories = {
         if (!this._alive || this._busy) return;
         this._replayMotion(node);
         this._replayCausalBeat(node, index);
-        this._say(reactionKey);
+        // While the page's own line plays (the question), the picture only moves.
+        if (this._pageTalk) sfx.play("tap");
+        else this._say(reactionKey);
+        this._holdPageTurn();
       });
     } else node.setAttribute("aria-hidden", "true");
     node.appendChild(pictureNode(option.picture, option.label));
@@ -730,12 +800,10 @@ export const stories = {
     shell.appendChild(choices);
     const key = encounterPrompt(this.story, index, draft.choices);
     resume.save({ screen: "stories", params: { storyId: this.story.id, resume: true } });
-    if (firstRender && index === 0) {
-      const token = this._narrationToken;
-      this._say(this.story.introKey).then(() => {
-        if (this._alive && token === this._narrationToken && this.story && this.mode === "story" && storyState.get().draft?.choices.length === 0) this._say(key);
-      });
-    } else this._say(key);
+    this._questionKey = key;
+    this._idleVoiceLeft = 2;
+    if (firstRender && index === 0) this._sayPage(this.story.introKey, key);
+    else this._sayPage(key);
     this._markIdle("beat-ready");
   },
 
@@ -747,6 +815,10 @@ export const stories = {
     const index = storyState.get().draft?.choices.length || 0;
     [...group.children].forEach((entry) => { entry.disabled = true; });
     button.classList.add("is-chosen");
+    // She has answered: the question is not asked now. An intro still being read
+    // finishes its sentence first, so she still hears what the story is about.
+    const intro = this._pageTalk && this._line?.key === this.story.introKey ? this._line.done : null;
+    this._pageTalkId++;
 
     sfx.play(option.sound || "chime");
     let draft;
@@ -763,7 +835,10 @@ export const stories = {
     this.character?.set("happy");
     this.character?.bounce();
     const reactionKey = choiceReaction(this.story, index, option.id, draft.choices);
-    const spoken = this._say(reactionKey);
+    this._questionKey = null;
+    const spoken = intro
+      ? intro.then(() => this._alive && this._visit === visit ? this._sayPage(reactionKey) : undefined)
+      : this._sayPage(reactionKey);
     const prop = this._addProp(option, index, true, reactionKey);
     const moving = [prop, ...this._applySceneState(this.main.querySelector(".story-world"), this.story, draft.choices, { animateStar: index === 2, animateBeat: index })];
     await Promise.all([spoken, this._waitForMotion(moving)]);
@@ -774,8 +849,17 @@ export const stories = {
     this._turnAfterBeat(next);
   },
 
+  /** Playing with the scene restarts the wait before the page turns by itself. */
+  _holdPageTurn() {
+    const next = this._turnNext;
+    if (next?.isConnected && this._pageTurn) this._turnAfterBeat(next);
+  },
+
   _turnAfterBeat(next) {
     clearTimeout(this._pageTurn);
+    this._turnNext = next;
+    // The arrow glows and the page turns by itself, so no "Turn the page" on top.
+    this._idleVoiceLeft = 0;
     const visit = this._visit;
     const turn = () => {
       if (!this._alive || visit !== this._visit || !next.isConnected) return;
@@ -785,7 +869,8 @@ export const stories = {
       }
       void this._next();
     };
-    this._pageTurn = setTimeout(turn, 2000);
+    // Long enough for her to see the glowing arrow and reach for it herself.
+    this._pageTurn = setTimeout(turn, TURN_WAIT_MS);
   },
 
   async _next() {
@@ -882,7 +967,13 @@ export const stories = {
       this._repeatButton(() => this._retell(card)),
       this._button("show and tell this story", SHOW_AND_TELL_ICON, "story-show-and-tell", () => this._openShowAndTell(card)),
     );
-    actions.appendChild(this._button("change the ending", iconSVG("next"), "story-change-ending", () => this._changeEnding(card)));
+    // "Change the ending" shows the last picture she did not pick; the yellow arrow
+    // always goes forward, here to the next story on the shelf.
+    const otherEnding = item.encounters[item.encounters.length - 1]?.choices.find((option) => option.id !== card.choices[card.choices.length - 1]);
+    const change = this._button("change the ending", "", "story-change-ending", () => this._changeEnding(card));
+    if (otherEnding) change.appendChild(pictureNode(otherEnding.picture, otherEnding.label));
+    else change.innerHTML = iconSVG("replay");
+    actions.appendChild(change);
     if (item.extension && settings.isActivityEnabled(item.extension.route)) {
       const extension = document.createElement("button");
       extension.type = "button";
@@ -891,6 +982,15 @@ export const stories = {
       extension.appendChild(pictureNode(item.extension.picture, item.extension.label));
       this._tap(extension, () => router.go(item.extension.route, item.extension.params, { dir: "left" }));
       actions.appendChild(extension);
+    }
+    const following = this._followingTitle(item);
+    if (following) {
+      const onward = this._button("next story", iconSVG("next"), "story-page story-next-story", () => {
+        sfx.play("tap");
+        this._start(following.id, false);
+      });
+      onward.appendChild(pictureNode(following.cover[0], following.label, "story-following-cover"));
+      actions.appendChild(onward);
     }
     controls.append(done, actions);
     shell.appendChild(controls);
@@ -912,12 +1012,19 @@ export const stories = {
       }
     }
     resume.save({ screen: "stories", params: { view: "book" } });
-    const token = this._narrationToken;
-    if (newlySaved) this._say("story_ui_saved").then(() => {
-      if (this._alive && token === this._narrationToken && this.mode === "complete") this._say(card.endingKey);
-    });
-    else this._say(card.endingKey || endingPhrase(item, card.choices));
+    this._questionKey = null;
+    if (newlySaved) this._sayPage("story_ui_saved", card.endingKey);
+    else this._sayPage(card.endingKey || endingPhrase(item, card.choices));
     this._markIdle("complete");
+  },
+
+  /** The story after this one on today's shelf, wrapping round; never this one. */
+  _followingTitle(item) {
+    const titles = this._titles || [];
+    if (!titles.length) return null;
+    const at = titles.findIndex((entry) => entry.id === item?.id);
+    const next = titles[(at + 1) % titles.length];
+    return next && next.id !== item?.id ? next : null;
   },
 
   async _changeEnding(card) {
@@ -990,13 +1097,14 @@ export const stories = {
       actions.append(previous, dots(this._bookPage, totalPages), next);
     }
     actions.append(
-      this._button("choose a story", iconSVG("book"), "story-library-button", () => this._showLibrary()),
+      this._button("choose a story", SHELF_ICON, "story-library-button", () => this._showLibrary()),
       this._repeatButton(),
     );
     shell.appendChild(actions);
     this.main.appendChild(shell);
     resume.save({ screen: "stories", params: { view: "book", bookPage: this._bookPage } });
-    this._say(rows.length ? "story_ui_book" : "story_ui_empty_book");
+    this._questionKey = null;
+    this._sayPage(rows.length ? "story_ui_book" : "story_ui_empty_book");
     this._markIdle("book");
   },
 

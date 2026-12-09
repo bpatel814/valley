@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "1749560ecba1";
+const CACHE_VERSION = "cb9c576570f8";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -2809,7 +2809,7 @@ const PRECACHE_REVISIONS = {
   "./assets/icons/icon-192.png": "6a0a5942f409",
   "./assets/icons/icon-512.png": "a396ecaccbd3",
   "./assets/icons/icon-maskable-512.png": "223684b4d051",
-  "./assets/voices/neural/manifest.json": "157f9b6f1e8b",
+  "./assets/voices/neural/manifest.json": "1094f8045735",
   "./assets/voices/neural/pack/art_lift_to_continue.mp3": "b08fe43794d8",
   "./assets/voices/neural/pack/beach_picnic_choose.mp3": "01498feef1f3",
   "./assets/voices/neural/pack/beach_picnic_shell.mp3": "ffdb733b7ef6",
@@ -3594,8 +3594,8 @@ const PRECACHE_REVISIONS = {
   "./assets/voices/neural/pack/story_family_daddys_glasses_choose_hiral_wave.mp3": "5fcd58350a3e",
   "./assets/voices/neural/pack/story_family_daddys_glasses_choose_rayna.mp3": "47c48626a683",
   "./assets/voices/neural/pack/story_family_daddys_glasses_choose_sunhat.mp3": "982b2eb950d1",
-  "./assets/voices/neural/pack/story_family_daddys_glasses_end_blanket_book.mp3": "dabcb104103c",
-  "./assets/voices/neural/pack/story_family_daddys_glasses_end_blanket_butterfly.mp3": "663dccf60d73",
+  "./assets/voices/neural/pack/story_family_daddys_glasses_end_blanket_book.mp3": "039887b0f1f9",
+  "./assets/voices/neural/pack/story_family_daddys_glasses_end_blanket_butterfly.mp3": "40d7faf8ae14",
   "./assets/voices/neural/pack/story_family_daddys_glasses_end_sunhat_book.mp3": "d7b8b751cf6b",
   "./assets/voices/neural/pack/story_family_daddys_glasses_end_sunhat_butterfly.mp3": "f63fe4468889",
   "./assets/voices/neural/pack/story_family_daddys_glasses_intro.mp3": "6b1efdf55898",
@@ -3811,7 +3811,7 @@ const PRECACHE_REVISIONS = {
   "./assets/voices/neural/pack/story_winter_santa_stuck_choose_reindeer.mp3": "53b877cfc779",
   "./assets/voices/neural/pack/story_winter_santa_stuck_choose_sleigh.mp3": "c42bed99aae5",
   "./assets/voices/neural/pack/story_winter_santa_stuck_end_bear_blanket.mp3": "ce58b89143df",
-  "./assets/voices/neural/pack/story_winter_santa_stuck_end_bear_sleigh.mp3": "40e67b6d2ad9",
+  "./assets/voices/neural/pack/story_winter_santa_stuck_end_bear_sleigh.mp3": "9316671e732f",
   "./assets/voices/neural/pack/story_winter_santa_stuck_end_dada_blanket.mp3": "853ecdc8fc48",
   "./assets/voices/neural/pack/story_winter_santa_stuck_end_dada_sleigh.mp3": "c72e7a548a39",
   "./assets/voices/neural/pack/story_winter_santa_stuck_intro.mp3": "199c1d35e772",
@@ -3958,7 +3958,7 @@ const PRECACHE_REVISIONS = {
   "./css/screens.css": "04e28ad1c318",
   "./css/season.css": "9089590cabbd",
   "./css/show-and-tell.css": "447d99d8a0f0",
-  "./css/stories.css": "6cef0f4575d7",
+  "./css/stories.css": "50d4a290bef4",
   "./css/story-scenes-five.css": "8153f0a08dc5",
   "./css/studio.css": "de031c127075",
   "./css/theme.css": "57638b59a1aa",
@@ -3969,8 +3969,8 @@ const PRECACHE_REVISIONS = {
   "./css/valley.css": "8d14288d0fd3",
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/word-alive.css": "218c76959148",
-  "./demo.html": "0168ff5fbef2",
-  "./index.html": "5b9994d1e401",
+  "./demo.html": "44c3eb2348ba",
+  "./index.html": "1b670e25c5f8",
   "./js/app.js": "10541474f6a0",
   "./js/audio/music.js": "1cf866c053b9",
   "./js/audio/recorder.js": "772f7771a61d",
@@ -3984,7 +3984,7 @@ const PRECACHE_REVISIONS = {
   "./js/data/cat-corner-mode.js": "232eb3c20c69",
   "./js/data/cat-roll-day-phrases.js": "c860361f1954",
   "./js/data/christmas-home-phrases.js": "13df0ba4a4d6",
-  "./js/data/christmas-stories.js": "6c9283f5ea6c",
+  "./js/data/christmas-stories.js": "4d3b261a8e4a",
   "./js/data/discovery-phrases.js": "3b3c24d6b468",
   "./js/data/discovery.js": "605d227ff6f3",
   "./js/data/doctor.js": "dbe4f266c17a",
@@ -4029,7 +4029,7 @@ const PRECACHE_REVISIONS = {
   "./js/data/dressed/unicorn.js": "fa7209a149a8",
   "./js/data/dressed/veer.js": "c1f09c5797fb",
   "./js/data/dressed/witchhat.js": "521d24f7610d",
-  "./js/data/everyday-tales.js": "f6c84f2d60d1",
+  "./js/data/everyday-tales.js": "a1d9b2d7daa6",
   "./js/data/family-drawings.js": "9e8b9890fcc9",
   "./js/data/garden-cafe-phrases.js": "e4b5ab0aa6ea",
   "./js/data/garden-cafe.js": "6246489c9edb",
@@ -4192,7 +4192,7 @@ const PRECACHE_REVISIONS = {
   "./js/world/screens/play-stage.js": "d55f3b1a632e",
   "./js/world/screens/river-run.js": "46d8e28964f0",
   "./js/world/screens/rolling-run.js": "7e7d6143bd71",
-  "./js/world/screens/stories.js": "1c46a41560bf",
+  "./js/world/screens/stories.js": "65c6d4596ed0",
   "./js/world/screens/studio.js": "a9d325a906d2",
   "./js/world/screens/town-tracks.js": "4fb097b58f1c",
   "./js/world/screens/toy-workshop.js": "b7baabc6196c",

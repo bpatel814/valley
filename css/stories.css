@@ -1204,3 +1204,55 @@ html.reduced-motion .story-lead { animation: none !important; transition: none !
 [data-family-tale="rain-at-bas"] .story-prop[data-slot="2"] {left:45%;bottom:9%}
 @media(prefers-reduced-motion:reduce){[data-family-tale] :is(.story-actor,.story-prop){transition:none!important}}
 .reduced-motion [data-family-tale] :is(.story-actor,.story-prop){transition:none!important}
+
+/* Round 6 (F4): controls that each mean one thing, and marks she can read. ---- */
+/* The shelf door picture, also inside her storybook (the purple book = my storybook). */
+.story-library-button { padding: 5px; background: var(--lilac); }
+.story-library-button > img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+/* "Change the ending" shows the picture she did not pick last time. */
+.story-change-ending { background: #fffdf8; padding: 6px; }
+.story-change-ending > .story-picture { width: 100%; height: 100%; }
+.story-change-ending > .story-picture > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+/* Next story: the forward arrow plus the next cover, like the shelf's own arrow. */
+.stories .story-complete__actions .story-next-story {
+  display: flex; flex-direction: row-reverse; align-items: center; justify-content: center; gap: 4px;
+  width: clamp(104px, 17vmin, 150px); border-radius: 25px; padding: 4px 10px; background: var(--lemon);
+}
+.story-next-story > svg { width: 30%; flex: none; }
+.story-next-story > .story-following-cover { width: 60%; height: 100%; }
+/* A finished story keeps a heart on its cover; Continue is a real bookmark now. */
+.story-cover__kept {
+  position: absolute; left: 6px; top: 6px; z-index: 2; display: grid; place-items: center;
+  width: clamp(36px, 6vmin, 52px); height: clamp(36px, 6vmin, 52px);
+  border: 3px solid var(--ink); border-radius: 50%; background: var(--pink); pointer-events: none;
+}
+.story-cover__kept > svg { width: 64%; height: 64%; }
+.story-cover__continue {
+  left: 8px; bottom: 8px; z-index: 2; gap: 8px; padding: 9px 16px 9px 11px;
+  border-width: 3px; border-radius: 22px; font-size: clamp(16px, 2.6vmin, 22px);
+  box-shadow: 0 4px 0 rgba(74,59,52,.22);
+}
+.story-cover__continue > svg { width: clamp(24px, 4vmin, 34px); height: clamp(24px, 4vmin, 34px); }
+/* Show and tell: her story fills the little preview instead of a cream frame. */
+.show-and-tell__preview > .story-keepsake {
+  display: block; padding: 0; border: 0; border-radius: 10px; min-height: 0; max-width: none; max-height: none;
+  overflow: hidden; box-shadow: none; background: none;
+}
+.show-and-tell__preview > .story-keepsake > .story-keepsake__scene { width: 100%; height: 100%; border-radius: 10px; }
+.show-and-tell__preview > .story-keepsake > .story-dots { display: none; }
+/* Phones held upright: "hear that again" sits beside the shelf door, not under it. */
+@media (orientation: portrait) {
+  .stories .story-stage > .story-repeat { left: calc(var(--btn) * 2 + var(--gutter) * 3); }
+}
+/* Endings show what their line says, with pictures that already exist (F4, r6). */
+[data-winter-story="chellars-tree"][data-opening="star"][data-story-beat="3"] .story-prop[data-slot="0"] {left:.6%; bottom:101%; width:8.6%; height:14%; z-index:8;}
+[data-winter-story="santa-stuck"][data-story-ending="sleigh"] .story-prop[data-choice-id="dada"] {left:47%;}
+[data-winter-story="bears-snow-day"][data-story-ending="cookie"] .story-prop[data-slot="2"] {left:27.5%; bottom:12%; width:11%; height:17%; z-index:6;}
+[data-family-tale="chellars-box"][data-opening="ribbon"][data-story-beat="3"] .story-prop[data-slot="0"] {left:43%; bottom:5%; width:14%; height:12%; z-index:5;}
+[data-family-tale="chellars-box"][data-opening="ball"][data-story-beat="3"] .story-prop[data-slot="0"] {left:52%; bottom:12%; width:10%; height:15%; z-index:3;}
+[data-family-tale="bears-birthday"][data-opening="ribbon"][data-story-ending="chellar"] .story-prop[data-slot="0"] {left:44%; bottom:8%; width:17%; height:10%; z-index:5;}
+[data-family-tale="bears-birthday"][data-opening="ribbon"][data-story-ending="unicorn-kitty"] .story-prop[data-slot="0"] {left:46%; bottom:24%; width:13%; height:9%; z-index:5;}
+[data-family-tale="daddys-glasses"][data-opening="sunhat"][data-story-beat="3"] .story-prop[data-slot="0"] {left:24%; bottom:55%; width:13.6%; height:12%; z-index:5;}
+[data-family-tale="daddys-glasses"][data-story-ending="book"] .story-prop[data-slot="2"] {left:25.4%; bottom:31.5%; width:12%; height:9%; z-index:5;}
+[data-family-tale="daddys-glasses"][data-story-ending="butterfly"] .story-prop[data-slot="2"] {left:29.6%; bottom:44.6%; width:4.6%; height:6.4%; z-index:6;}
+[data-family-tale="rain-at-bas"][data-opening="umbrella"][data-story-ending="flower"] .story-prop[data-slot="2"] {left:27%;}
