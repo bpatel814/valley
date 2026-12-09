@@ -70,8 +70,11 @@ body:has(.valley-home,.welcome-world) #parent-entry .rv-parent-entry.is-compact 
 .valley-family-visitor .visitor-offering { position:absolute; width:33%; height:33%; bottom:5%; right:-3%; }
 .keepsake-miniatures, .keepsake-marks { position:absolute; inset:0; pointer-events:none; }
 .keepsake-mini { position:absolute; width:13%; height:13%; transform:translate(-50%,-50%); }
-.keepsake-lights { position:absolute; width:44%; height:20%; transform:translate(-50%,-50%); }
-.keepsake-extra-light {position:absolute;width:3.5%;height:4%;transform:translate(-50%,-50%);filter:drop-shadow(0 0 2px #ffe9a3);}
+.keepsake-mini.is-star { width:24%; height:24%; z-index:5; }
+/* Summer: what she planted stands on the soil at a size she can see from the map. */
+.valley-keepsake-tree.is-garden .keepsake-mini { width:24%; height:66%; transform:translate(-50%,-90%); object-position:center bottom; }
+/* One painted swag of bulbs for each day she visits this winter. */
+.keepsake-lights { position:absolute; width:17.45%; height:auto; aspect-ratio:412/246; transform:translate(-50%,-50%) rotate(var(--tilt,0deg)); filter:drop-shadow(0 0 2px #fff3b8) drop-shadow(0 1px 1px #2d4a2a59); pointer-events:none; }
 .keepsake-waiting { position:absolute; right:0; bottom:0; width:35%; height:35%; filter:drop-shadow(0 2px 2px #80531e60); }
 .garden-first-flower { position:absolute; width:40%; height:80%; bottom:28%; left:30%; }
 .keepsake-workshop {
@@ -95,27 +98,60 @@ body:has(.valley-home,.welcome-world) #parent-entry .rv-parent-entry.is-compact 
 .keepsake-board { position:absolute; left:50%; top:48%; transform:translate(-50%,-50%); height:min(80dvh,104vw); aspect-ratio:.72; touch-action:none; }
 .summer .keepsake-board { aspect-ratio:1.4; height:min(54dvh,60vw); top:60%; }
 .keepsake-mark { position:absolute; pointer-events:auto; width:max(48px,13%); height:max(48px,13%); transform:translate(-50%,-50%); touch-action:none; }
-.keepsake-mark img, .keepsake-tray img, .morning-invite img, .morning-parcel img, .morning-santa img { width:100%; height:100%; }
-.keepsake-helper { position:absolute; bottom:7%; left:clamp(2%,9vw,15%); width:19%; height:35%; }
+.keepsake-mark.is-star { width:24%; height:auto; aspect-ratio:364/377; filter:drop-shadow(0 0 10px #fff1a1); }
+.summer .keepsake-mark { width:21%; height:34%; transform:translate(-50%,-90%); }
+.summer .keepsake-mark img { object-position:center bottom; }
+.keepsake-mark img, .keepsake-tray img, .keepsake-helper img, .morning-invite img, .morning-parcel img, .morning-santa img, .morning-toy img { width:100%; height:100%; }
+.keepsake-workshop .keepsake-helper { position:absolute; bottom:7%; left:clamp(2%,9vw,15%); width:19%; height:35%; }
+/* Summer: her Christmas tree picture sits top right, clear of Back. */
+.keepsake-workshop .kite-album-open { z-index:5; left:auto; right:max(14px,env(safe-area-inset-right)); top:max(14px,env(safe-area-inset-top)); width:clamp(72px,8.5vw,100px); }
+.keepsake-workshop .kite-album-open, .keepsake-workshop .kite-memory-close { background:#fff5db; border:3px solid #8b7357; box-shadow:0 3px 0 #8065524d; }
 .keepsake-workshop .keepsake-tray, .morning-invite {
   position:absolute; right:5%; bottom:12%; width:clamp(70px,15vw,168px); height:clamp(70px,15vw,168px); touch-action:none;
 }
 .keepsake-workshop .keepsake-tray { background:radial-gradient(ellipse closest-side,#fff1acd9 40%,transparent); }
+.keepsake-workshop .keepsake-tray.is-star { width:clamp(96px,19vw,220px); height:clamp(96px,19vw,220px); background:radial-gradient(ellipse closest-side,#fff7bf 48%,transparent); }
 .keepsake-workshop .morning-invite { bottom:auto; top:9%; }
-.morning-family { position:absolute; inset:0; z-index:3; background:#eff4e9 url('../assets/art/final/christmas/valley-snow.webp') center/cover; }
-.morning-person { position:absolute; left:25%; bottom:14%; width:46%; height:73%; }
-.morning-parcel { position:absolute; right:13%; bottom:11%; width:22%; height:27%; }
-.morning-santa { position:absolute; left:4%; bottom:15%; width:19%; height:35%; }
-.morning-surprise { position:absolute; right:15%; bottom:30%; width:17%; height:19%; }
+/* Christmas morning happens under her own decorated tree. */
+.keepsake-workshop.is-morning .keepsake-tray, .keepsake-workshop.is-morning .keepsake-helper, .keepsake-workshop.is-morning .morning-invite { display:none; }
+.keepsake-workshop.is-morning .keepsake-board { left:40%; }
+.morning-family { position:absolute; inset:0; z-index:3; pointer-events:none; }
+.morning-family > button { pointer-events:auto; }
+.morning-person { position:absolute; right:1%; bottom:5%; width:30%; height:70%; object-position:center bottom; }
+.morning-family.is-done .morning-person { right:3%; width:25%; height:58%; }
+.morning-parcel { position:absolute; left:51%; bottom:3%; width:15%; height:21%; }
+.morning-santa { position:absolute; left:1%; bottom:24%; width:15%; height:30%; }
+.morning-surprise { position:absolute; left:53%; bottom:24%; width:12%; height:17%; }
 .morning-surprise img { width:100%; height:100%; }
+.morning-pile { position:absolute; left:15%; bottom:1%; width:35%; height:25%; display:flex; flex-wrap:wrap-reverse; justify-content:center; align-content:flex-start; align-items:flex-end; pointer-events:none; }
+.keepsake-workshop .morning-toy { width:22%; height:48%; pointer-events:auto; }
+@media (orientation:portrait) {
+  .keepsake-workshop.is-morning .keepsake-board { left:50%; top:36%; height:min(56dvh,96vw); }
+  .morning-person { right:2%; bottom:3%; width:36%; height:36%; }
+  .morning-parcel { left:42%; bottom:3%; width:20%; height:14%; }
+  .morning-surprise { left:44%; bottom:17%; width:15%; height:11%; }
+  .morning-santa { left:2%; bottom:22%; width:22%; height:18%; }
+  .morning-pile { left:2%; bottom:1%; width:40%; height:20%; }
+}
 .snow-footprints, .snow-puff { z-index:1; position:absolute; pointer-events:none; }
 .snow-footprints { width:12px; height:19px; border-radius:60%; background:#a1b7c2; box-shadow:16px -12px #adbfcb; transform:rotate(-19deg); }
 .snow-puff { width:9px; height:9px; border-radius:50%; background:white; box-shadow:12px -7px white,-13px -10px white,21px 6px white,-22px 4px white; }
 @media (prefers-reduced-motion:no-preference) {
   html:not(.reduced-motion) .keepsake-waiting { animation:keepsake-arrives .85s ease-out both; }
+  html:not(.reduced-motion) .keepsake-workshop .keepsake-tray img { animation:tray-breathe 2.4s ease-in-out infinite; }
+  html:not(.reduced-motion) .keepsake-lights.is-new { animation:lights-arrive 1.5s ease-out both, lights-twinkle .55s ease-in-out 1.5s 6 alternate; }
+  html:not(.reduced-motion) .star-shines .keepsake-lights { animation:lights-twinkle .5s ease-in-out 6 alternate; }
   html:not(.reduced-motion) .snow-puff { animation:valley-snowfall 1.5s ease-out both; }
   html:not(.reduced-motion) .valley-home [data-destination="stories"].is-suggested img { animation:book-hello 2.4s ease-in-out 2; }
 }
+@keyframes tray-breathe { 50% { scale:1.07; } }
+@keyframes lights-arrive {
+  0% { opacity:0; transform:translate(-50%,-140%) rotate(var(--tilt,0deg)) scale(.4); }
+  55% { opacity:1; transform:translate(-50%,-50%) rotate(var(--tilt,0deg)) scale(1.4); filter:brightness(1.5) drop-shadow(0 0 12px #fff0a0); }
+  100% { transform:translate(-50%,-50%) rotate(var(--tilt,0deg)) scale(1); }
+}
+@keyframes lights-twinkle { to { filter:brightness(1.45) drop-shadow(0 0 9px #fff0a0); } }
+.reduced-motion .keepsake-lights.is-new { filter:brightness(1.3) drop-shadow(0 0 8px #fff0a0); }
 @keyframes keepsake-arrives { from { transform:translate(28%,-70%) scale(.65); opacity:0; } 68% { transform:translateY(-12%); opacity:1; } }
 @keyframes valley-snowfall { to { transform:translateY(56px) scale(1.5); opacity:0; } }
 @keyframes book-hello { 50% { transform:rotate(-4deg) translateY(-3%); } }
