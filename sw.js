@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "eaf1363be85e";
+const CACHE_VERSION = "5c6eef2bc7bd";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -1984,7 +1984,7 @@ const PRECACHE_REVISIONS = {
   "./assets/art/final/characters/discovery_idle.webp": "df458d4f8d7e",
   "./assets/art/final/characters/family_adult1_idle.webp": "2c8a99a0f141",
   "./assets/art/final/characters/family_adult2_idle.webp": "290c8015b69a",
-  "./assets/art/final/characters/family_child1_idle.webp": "546bfe745a9e",
+  "./assets/art/final/characters/family_child1_idle.webp": "add70be5c97d",
   "./assets/art/final/characters/family_child2_idle.webp": "5aab40c6746e",
   "./assets/art/final/characters/family_grandma_idle.webp": "c807016b1f47",
   "./assets/art/final/characters/family_grandpa_idle.webp": "884b1d49dd9d",
@@ -3640,8 +3640,8 @@ const PRECACHE_REVISIONS = {
   "./css/valley.css": "652c7dd8e787",
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/word-alive.css": "7c6ac0e33d04",
-  "./demo.html": "d12eb9bd76e2",
-  "./index.html": "5e0b66afe9f1",
+  "./demo.html": "32f4eaecf583",
+  "./index.html": "e481652c7921",
   "./js/app.js": "10541474f6a0",
   "./js/audio/music.js": "1cf866c053b9",
   "./js/audio/recorder.js": "772f7771a61d",
@@ -3743,7 +3743,7 @@ const PRECACHE_REVISIONS = {
   "./js/data/stories.js": "5556d0e39f14",
   "./js/data/story-phrases.js": "14875a65b8cd",
   "./js/data/studio-phrases.js": "64826772aa3d",
-  "./js/data/studio.js": "de1d797083f9",
+  "./js/data/studio.js": "2c45cb024e5f",
   "./js/data/town-buildings.js": "e09eb4a30a75",
   "./js/data/town-tracks.js": "2f5899a2b1e6",
   "./js/data/toy-outing.js": "71308b0a2f0d",

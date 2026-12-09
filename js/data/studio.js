@@ -1,5 +1,5 @@
 import { PEOPLE, personPose } from './people.js';
-import { christmasActive, halloweenActive } from './season.js';
+import { christmasActive, halloweenActive, seasonNow } from './season.js';
 // Open Rainbow Studio materials. Trays page at five items so every choice stays large.
 export const STUDIO_PAGE_SIZE = 5;
 
@@ -61,11 +61,11 @@ export const CHRISTMAS_STUDIO_STAMPS = Object.freeze([
   ...PEOPLE.map(p => holidayStamp(p.id, p.name + ' in a Santa hat', personPose(p.id, 'christmas-wave').replace('assets/art/final/', '').replace('.webp', ''), 'giggle')),
 ]);
 const snowInk = { id: 'snow', label: 'snow ink', value: '#f0faff' };
-export function studioColorChoices(preferences = {}, date = new Date()) {
+export function studioColorChoices(preferences = {}, date = seasonNow()) {
   return christmasActive(preferences, date) ? [snowInk, ...STUDIO_COLORS] : STUDIO_COLORS;
 }
 export const ALL_STUDIO_STAMPS = Object.freeze([...STUDIO_STAMPS, ...HALLOWEEN_STUDIO_STAMPS, ...CHRISTMAS_STUDIO_STAMPS]);
-export function studioStampChoices(preferences = {}, date = new Date()) {
+export function studioStampChoices(preferences = {}, date = seasonNow()) {
   if (christmasActive(preferences, date)) return [...CHRISTMAS_STUDIO_STAMPS, ...STUDIO_STAMPS];
   return halloweenActive(preferences, date) ? [...STUDIO_STAMPS, ...HALLOWEEN_STUDIO_STAMPS] : STUDIO_STAMPS;
 }
