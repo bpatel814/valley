@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "5b7b10d83088";
+const CACHE_VERSION = "dff153c2dbd1";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -1377,6 +1377,8 @@ const PRECACHE = [
   "./assets/voices/neural/pack/ui_caterpillars_hungry.mp3",
   "./assets/voices/neural/pack/ui_choose_next.mp3",
   "./assets/voices/neural/pack/ui_clear.mp3",
+  "./assets/voices/neural/pack/ui_copy_look.mp3",
+  "./assets/voices/neural/pack/ui_copy_your_turn.mp3",
   "./assets/voices/neural/pack/ui_dot_to_dot.mp3",
   "./assets/voices/neural/pack/ui_hi_rayna.mp3",
   "./assets/voices/neural/pack/ui_home.mp3",
@@ -2805,7 +2807,7 @@ const PRECACHE_REVISIONS = {
   "./assets/icons/icon-192.png": "6a0a5942f409",
   "./assets/icons/icon-512.png": "a396ecaccbd3",
   "./assets/icons/icon-maskable-512.png": "223684b4d051",
-  "./assets/voices/neural/manifest.json": "f6aa504e25ff",
+  "./assets/voices/neural/manifest.json": "157f9b6f1e8b",
   "./assets/voices/neural/pack/art_lift_to_continue.mp3": "b08fe43794d8",
   "./assets/voices/neural/pack/beach_picnic_choose.mp3": "01498feef1f3",
   "./assets/voices/neural/pack/beach_picnic_shell.mp3": "ffdb733b7ef6",
@@ -3845,6 +3847,8 @@ const PRECACHE_REVISIONS = {
   "./assets/voices/neural/pack/ui_caterpillars_hungry.mp3": "aa969d7521ac",
   "./assets/voices/neural/pack/ui_choose_next.mp3": "19f57de69014",
   "./assets/voices/neural/pack/ui_clear.mp3": "e310c0de62e7",
+  "./assets/voices/neural/pack/ui_copy_look.mp3": "1b445b9413c2",
+  "./assets/voices/neural/pack/ui_copy_your_turn.mp3": "fabbb8ecf9a1",
   "./assets/voices/neural/pack/ui_dot_to_dot.mp3": "9ad75dead6ed",
   "./assets/voices/neural/pack/ui_hi_rayna.mp3": "4556881d06d8",
   "./assets/voices/neural/pack/ui_home.mp3": "e184433a52ea",
@@ -3962,9 +3966,9 @@ const PRECACHE_REVISIONS = {
   "./css/valley-home.css": "3d4b8fa46c4f",
   "./css/valley.css": "8d14288d0fd3",
   "./css/water-garden.css": "d3fe8dce39f5",
-  "./css/word-alive.css": "7c6ac0e33d04",
-  "./demo.html": "1435d1f4b2de",
-  "./index.html": "e9f3505b2736",
+  "./css/word-alive.css": "218c76959148",
+  "./demo.html": "0624b5667dfd",
+  "./index.html": "956c3634414d",
   "./js/app.js": "10541474f6a0",
   "./js/audio/music.js": "1cf866c053b9",
   "./js/audio/recorder.js": "772f7771a61d",
@@ -4042,7 +4046,7 @@ const PRECACHE_REVISIONS = {
   "./js/data/music-band.js": "da150cc7ef67",
   "./js/data/people-poses.js": "d10b12151545",
   "./js/data/people.js": "90631e86ed5b",
-  "./js/data/phrases.js": "1115656f83de",
+  "./js/data/phrases.js": "8f814285c01d",
   "./js/data/picnic.js": "4ceed9fe74ab",
   "./js/data/picture-post.js": "7fe2a8587d4a",
   "./js/data/picture-show.js": "de00cd1cf1f6",
@@ -4117,7 +4121,7 @@ const PRECACHE_REVISIONS = {
   "./js/state/picnic.js": "4833e46392d2",
   "./js/state/picture-post.js": "aedee042f169",
   "./js/state/play-stage.js": "b32e15066afb",
-  "./js/state/progress.js": "d24cbe71a17f",
+  "./js/state/progress.js": "3c75bc94deaa",
   "./js/state/resume.js": "508d0e12c91c",
   "./js/state/river-run.js": "5a016991d75c",
   "./js/state/rolling-run.js": "f571f86292c7",
@@ -4179,7 +4183,7 @@ const PRECACHE_REVISIONS = {
   "./js/world/screens/ice-cream-shop.js": "48aab65b6ee7",
   "./js/world/screens/mama-break.js": "40effaa08f25",
   "./js/world/screens/map.js": "6d6fa53eaac6",
-  "./js/world/screens/meadow.js": "54a9c49bba2a",
+  "./js/world/screens/meadow.js": "ed6ebbb56f47",
   "./js/world/screens/music-band.js": "214e44c4bb65",
   "./js/world/screens/picnic.js": "a07903695658",
   "./js/world/screens/picture-post.js": "081006ee586d",

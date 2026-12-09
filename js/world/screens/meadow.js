@@ -1,14 +1,15 @@
 import { mountArrival, loadWordAliveStyles } from '../word-alive.js';
 import { parcelPerson } from '../word-parcels.js';
 import { TOYS } from '../../data/people.js';
-import { targetStrokes } from '../../engine/scorer.js';
+import { targetStrokes, fromGlyphSpace } from '../../engine/scorer.js';
+import { InkLayer } from '../../engine/ink.js';
 import { today } from '../../state/session.js';
 import { christmasActive, seasonalWordArtKey } from '../../data/season.js';
 // meadow.js - short, meaningful words written one friendly letter at a time.
 // Finished letters keep the child's own ink. Nothing advances after a weak trace or
 // after a reward until the child chooses a large picture button.
 
-import { Tracer } from "../../engine/tracer.js";
+import { Tracer, traceParts, guidedInk } from "../../engine/tracer.js";
 import { Character, glyphSVG } from "../characters.js";
 import { celebrate } from "../fx.js";
 import router, { homeButton, muteButton, tapify, iconSVG, recoveryAction } from "../router.js";
@@ -30,6 +31,11 @@ import pip from "../pip.js";
 import { isPreviewRouteEnabled } from "../../data/preview-access.js";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const clock = () => (typeof performance !== "undefined" && performance.now ? performance.now() : Date.now());
+// On empty copy paper the broom waits for a third whole try: the first is forgiven,
+// the second brings the dotted guide back, the third the broom and the hand.
+const BROOM_AFTER = 2, BROOM_AFTER_ON_COPY = 3;
+const KEEP_SEARCH_MAX = 40;   // strokes; past this the broom sweeps everything, as before
 const meadowInks = [
   {kind:'crayon', color:'#873860', width:11}, {kind:'marker', color:'#146d71', width:8},
   {kind:'crayon', color:'#aa541c', width:11}, {kind:'marker', color:'#494da2', width:8},
@@ -223,6 +229,17 @@ export const meadow = {
     this.word = null; this.root = null; this.notice = null;
     this.host = host;
     const visit = this._visit;
+    // The letter's quiet clock starts only once her paper is on screen and the
+    // letter has been said (see _armQuiet). The router fades a new screen in after
+    // mount, so wait for its screen:enter.
+    this._entered = !host?.classList?.contains?.('is-entering');
+    this._armPending = null;
+    this._offs.push(bus.on('screen:enter', (info) => {
+      if (!this._alive || this._visit !== visit || (info && info.id && info.id !== 'meadow')) return;
+      this._entered = true;
+      const pending = this._armPending; this._armPending = null;
+      if (pending) this._armQuiet(pending);
+    }));
 
     const config = settings.get() || {};
     this.mode = ["grow", "challenge"].includes(config.learningLevel) ? config.learningLevel : "explore";
@@ -408,6 +425,7 @@ export const meadow = {
     if (!friend || !tracer?.box) return;
     const paths = targetStrokes(tracer.glyph);
     const path = paths[tracer.strokeIndex];
+    this._positionCopyDot(paths);
     friend.hidden = !path || tracer.level > 2;
     if (friend.hidden) return;
     const tip = path[path.length - 1], box = tracer.box;
@@ -416,8 +434,23 @@ export const meadow = {
     friend.style.top = (box.y + tip.y * box.h / 100) + 'px';
   },
 
+  // Empty copy paper keeps one small start dot where the letter begins, so she
+  // knows where (and how big) to write. It leaves once her ink is on the paper.
+  _positionCopyDot(paths = null) {
+    const tracer = this.tracer, dot = this._copyDot;
+    if (!dot || !tracer?.box) return;
+    const path = (paths || targetStrokes(tracer.glyph))[0];
+    dot.hidden = !path || tracer.level < 3 || !!tracer.done || tracer.strokes().length > 0;
+    if (dot.hidden) return;
+    const box = tracer.box;
+    dot.style.left = (box.x + path[0].x * box.w / 100) + 'px';
+    dot.style.top = (box.y + path[0].y * box.h / 100) + 'px';
+  },
+
   _destroyTracer() {
     this._strokeFriend = null;
+    this._copyDot = null;
+    this._keepOverlay?.(); this._keepOverlay = null;
     this._letterResponse = null;
     for (const [button, guard] of this._toolGuards || []) button.removeEventListener('click', guard, true);
     this._toolGuards = [];
@@ -434,7 +467,7 @@ export const meadow = {
       const guard = event => {
         if (this._blocked() || this.tracer !== tracer || this.root?.classList.contains('is-word-result')) { event.preventDefault(); event.stopImmediatePropagation(); return; }
         if (button.classList.contains('rv-btn--show')) this._giveGuide();
-        if (button.classList.contains('rv-btn--undo') && !tracer.strokes().length && this._resetRecovery?.index === this.index) {
+        if (button.classList.contains('rv-btn--undo') && this._canRestoreSwept(tracer)) {
           event.preventDefault(); event.stopImmediatePropagation(); this._restoreScribble(); return;
         }
         if (button.classList.contains('rv-btn--clear') && this._resetRecovery?.index === this.index) delete this._resetRecovery.restored;
@@ -446,20 +479,28 @@ export const meadow = {
     }
   },
 
+  // Show me, the quiet help and the broom are help, not failure. The first help on a
+  // letter steps its guide one level back (the recorded level then keeps the letter
+  // where it is next time instead of fading it); more help on the same letter costs
+  // nothing more. It never sends a letter back to the full road in one go.
   _giveGuide() {
     this._hintShown = true;
-    this.guideLevels[this.index] = -1;
-    this.tracer.setLevel(0);
-    this.tracer.el.querySelector('.meadow-copy-model')?.remove();
-    this._positionFriend();
-    this._saveResume(false);
+    if (this._helpStepTaken) return;
+    this._helpStepTaken = true;
+    this._stepBack();
   },
 
   // A try that did not land, a wiped attempt or a refused scribble means this letter
   // was not written without trouble. The guide steps one level back toward the full
   // road right away, and the recorded level keeps it from fading next time
   // (progress.recordWord fades a letter only past the level written here).
+  // On empty copy paper the first of these is forgiven: misses are expected there.
   _markTrouble() {
+    if (this.tracer?.level >= 3 && !this._copyForgiven) { this._copyForgiven = true; return; }
+    this._stepBack();
+  },
+
+  _stepBack() {
     const tracer = this.tracer;
     const level = this.guideLevels?.[this.index];
     if (!tracer || level == null || level === -1) return;
@@ -468,22 +509,84 @@ export const meadow = {
     const shown = Math.max(0, next);
     if (shown !== tracer.level) {
       tracer.setLevel(shown);
-      if (shown < 3) tracer.el?.querySelector('.meadow-copy-model')?.remove();
+      if (shown < 3) tracer.el?.querySelector?.('.meadow-copy-model')?.remove();
       this._positionFriend();
     }
     this._saveResume(false);
   },
 
   // She lifted and the letter is not finished. The tracer has already lit what is
-  // missing; on the empty copy paper the small model bobs instead. After two whole
-  // tries that did not land, help rather than wait: the broom sweeps the paper and
-  // the hand shows the stroke, exactly as Show Me does. Nothing says "wrong".
+  // missing; on the empty copy paper the small model bobs and the voice points at it
+  // instead, and her first whole try there is forgiven. After two whole tries that
+  // did not land (three on copy paper), help rather than wait: the broom sweeps the
+  // stray ink, keeps the parts she got right, and the hand shows the part she is
+  // missing. Nothing says "wrong".
   _onMiss({ tries, counted }, tracer) {
     if (!this._alive || this.tracer !== tracer || this._blocked() || this._turnDone || this._helping) return;
-    const model = tracer.level >= 3 && tracer.el?.querySelector('.meadow-copy-model');
-    if (model && !reduced() && model.animate) model.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.22)' }, { transform: 'scale(1)' }], { duration: 650, iterations: 2, easing: 'ease-in-out' });
+    const copy = tracer.level >= 3;
+    if (copy) {
+      this._bobModel(tracer);
+      if (!this._copyLookSaid) { this._copyLookSaid = true; void speech.say('ui_copy_look'); }
+    }
     if (counted) this._markTrouble();
-    if (tries >= 2) void this._helpAfterTries(tracer);
+    if (tries >= (this._startedOnCopy ? BROOM_AFTER_ON_COPY : BROOM_AFTER)) void this._helpAfterTries(tracer);
+  },
+
+  _bobModel(tracer = this.tracer) {
+    const model = tracer?.level >= 3 && tracer.el?.querySelector?.('.meadow-copy-model');
+    if (model && !reduced() && model.animate) model.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.22)' }, { transform: 'scale(1)' }], { duration: 650, iterations: 2, easing: 'ease-in-out' });
+  },
+
+  /** Which of her strokes (glyph space) carry the parts she has right: the smallest
+   * set that still shows every part the whole page shows. The strokes least on the
+   * road are tried first, so a neat copy outlives a wobbly repeat. Only the tracer's
+   * own part reader decides; this never invents a part. */
+  async _strokesToKeep(tracer, strokes) {
+    const glyph = tracer?.glyph;
+    if (!glyph?.strokes?.length || !strokes.length || strokes.length > KEEP_SEARCH_MAX) return [];
+    const level = tracer.level;
+    const opts = { freshStart: level < 3, copyModel: level === 3, guided: level < 3 };
+    const parts = list => traceParts(list, glyph, opts).matched;
+    const want = parts(strokes);
+    if (!want.size) return [];
+    const all = strokes.map((_, i) => i);
+    const order = all.map(i => ({ i, near: guidedInk([strokes[i]], glyph).near }))
+      .sort((a, b) => a.near - b.near || b.i - a.i);
+    const keep = new Set(all);
+    for (const { i } of order) {
+      const trial = all.filter(k => keep.has(k) && k !== i);
+      if (!trial.length) break;
+      // Yield between reads so a long page never freezes the screen.
+      await new Promise(resolve => setTimeout(resolve, 0));
+      const got = parts(trial.map(k => strokes[k]));
+      if ([...want].every(part => got.has(part))) keep.delete(i);
+    }
+    return all.filter(i => keep.has(i));
+  },
+
+  // Until the engine can sweep only part of the page, her kept parts are painted on
+  // a second, untouchable layer above the ink while the broom fades the ink beneath.
+  _showKeptInk(tracer, keptGlyph) {
+    const base = tracer?.inkCanvas;
+    if (!base?.parentNode || typeof document === 'undefined' || !tracer.box) return () => {};
+    const canvas = document.createElement('canvas');
+    canvas.className = 'rv-tracer__ink meadow-kept-ink';
+    canvas.setAttribute('aria-hidden', 'true');
+    canvas.style.pointerEvents = 'none';
+    base.after(canvas);
+    let layer = null;
+    try {
+      layer = new InkLayer(canvas, { style: tracer.ink?.style || {}, emitMove: false });
+      layer.load(fromGlyphSpace(keptGlyph, tracer.box));
+    } catch { /* a missing overlay only means the kept parts flicker */ }
+    let gone = false;
+    return () => {
+      if (gone) return; gone = true;
+      const remove = () => { layer?.destroy(); canvas.remove(); };
+      // The ink below repaints on its next frame; leave this layer until then.
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => requestAnimationFrame(remove));
+      else remove();
+    };
   },
 
   async _helpAfterTries(tracer) {
@@ -491,22 +594,56 @@ export const meadow = {
     this._helping = true;
     const visit = this._visit, word = this.word, index = this.index;
     const before = this._resetRecovery;
+    let release = null;
     try {
       // Her attempt stays recoverable with Undo, exactly like a scribble reset.
       const original = tracer.snapshot?.();
-      if (original?.strokes?.length) this._resetRecovery = { version: 1, index, traceSnapshot: structuredClone(original) };
-      const swept = await tracer.sweepAway();
+      const strokes = original?.strokes || [];
+      const keep = await this._strokesToKeep(tracer, strokes);
+      if (!this._active(visit, word, index) || this.tracer !== tracer) return false;
+      // She started writing again while the page was read: she is busy, not stuck.
+      const now = tracer.snapshot?.();
+      if (JSON.stringify(now?.strokes || []) !== JSON.stringify(strokes) || this._held()) { tracer.resetTries(); return false; }
+      const kept = keep.map(i => strokes[i]);
+      const stray = strokes.length - kept.length;
+      let swept = true;
+      if (stray > 0) {
+        this._resetRecovery = { version: 1, index, traceSnapshot: structuredClone(original) };
+        release = this._keepOverlay = kept.length ? this._showKeptInk(tracer, kept) : null;
+        swept = await tracer.sweepAway();
+      }
       if (!this._active(visit, word, index) || this.tracer !== tracer) return false;
       // Either way she gets a fresh couple of tries before any further help.
       tracer.resetTries();
       // She touched the paper while the broom moved: her ink stays and so does she.
       if (!swept) { this._resetRecovery = before; return false; }
-      this._giveGuide();
+      if (stray > 0 && kept.length) {
+        tracer.loadSnapshot({ ...original, strokes: structuredClone(kept) });
+        // Undo on this untouched page brings back everything the broom took.
+        this._resetRecovery.swept = true;
+      }
+      // The tries that brought the broom already stepped the guide back, one each;
+      // the broom's own demonstration adds no further step.
+      this._hintShown = true; this._helpStepTaken = true;
       this._paintResetUndo();
+      this._positionFriend();
+      this._saveResume(false);
+      // What she kept is a whole letter once the stray ink is gone: it counts now.
+      if (kept.length && tracer.missingParts && !tracer.missingParts().length) return true;
       if (!reduced()) tracer.showMe();
       void speech.say('ui_show_me');
       return true;
-    } finally { this._helping = false; }
+    } finally {
+      if (release) { release(); if (this._keepOverlay === release) this._keepOverlay = null; }
+      this._helping = false;
+    }
+  },
+
+  // The page holds exactly what the broom left (or nothing): Undo restores it all.
+  _canRestoreSwept(tracer = this.tracer) {
+    const recovery = this._resetRecovery;
+    if (!tracer || recovery?.index !== this.index) return false;
+    return !tracer.strokes().length || !!recovery.swept;
   },
 
   _paintSaveStatus() {
@@ -665,9 +802,54 @@ export const meadow = {
   },
 
   async _announceWordThenLetter(visit, word, index) {
+    const tracer = this.tracer;
     await speech.word(word);
     if (!this._alive || this._visit !== visit || this.word !== word || this.index !== index || this._turnDone) return;
-    speech.letter(this.letters[index]);
+    if (this.tracer === tracer) return this._sayLetter(tracer);
+  },
+
+  // Name the letter; on empty copy paper also say what to do, while the small model
+  // bobs. Then (and only then) her quiet time on this letter starts counting.
+  async _sayLetter(tracer) {
+    const index = this.index, char = this.letters[index];
+    await speech.letter(char);
+    if (!this._alive || this.tracer !== tracer || this.index !== index) return;
+    if (tracer.level >= 3 && !tracer.strokes().length && !this._turnDone) {
+      this._bobModel(tracer);
+      await speech.say('ui_copy_your_turn');
+      if (!this._alive || this.tracer !== tracer) return;
+    }
+    this._armQuiet(tracer);
+  },
+
+  // The tracer's quiet clock runs from the moment the paper is built, which on
+  // arrival is seconds before the screen has faded in and the unicorn has said the
+  // word and the letter. Help for quiet only counts quiet time she really had.
+  _armQuiet(tracer) {
+    if (!this._alive || this.tracer !== tracer) return;
+    if (!this._entered) { this._armPending = tracer; return; }
+    this._quietArmed = true;
+    this._restartQuiet(tracer);
+  },
+
+  _restartQuiet(tracer) {
+    if (typeof tracer.restartQuiet === 'function') return tracer.restartQuiet();
+    // Until the engine offers restartQuiet(): the fields its own touch handler resets,
+    // without putting out a missing part she can see lit.
+    tracer._lastInputAt = clock();
+    tracer._idleChecked = false;
+    tracer._nudgeFrom = 0;
+  },
+
+  _onQuiet(tracer) {
+    if (this.tracer !== tracer) return;
+    if (!this._quietArmed) { this._restartQuiet(tracer); return; }
+    if (this._blocked() || this._turnDone || this._hintShown) return;
+    // Mid-letter there is no "start": the hand walks the part still missing.
+    const fresh = !tracer.strokes().length;
+    this._giveGuide();
+    if (!reduced()) tracer.showMe();
+    void speech.say(fresh && tracer.level < 3 ? 'ui_start_at_the_dot' : 'ui_show_me');
   },
 
   _loadLetter(i, traceSnapshot, strokes, announceLetter = true) {
@@ -693,18 +875,21 @@ export const meadow = {
     this.guideLevels ||= Array(this.letters.length).fill(null);
     const level = this.guideLevels[i] ?? this._level(char);
     this.guideLevels[i] = level;
-    this._hintShown = level === -1;
+    // Per letter visit: one help step at most, one forgiven try on copy paper,
+    // one spoken pointer at the model, and a quiet clock that waits for the letter.
+    this._hintShown = false;
+    this._helpStepTaken = false;
+    this._copyForgiven = false;
+    this._copyLookSaid = false;
+    this._startedOnCopy = level >= 3;
+    this._quietArmed = false;
+    this._armPending = null;
     const tracer = this.tracer = new Tracer(this.box, {
       glyph,
       toolHost: this.toolHost,
       level: Math.max(0, level),
       wordPaper: true,
-      onQuiet: () => {
-        if (this.tracer !== tracer || this._blocked() || this._turnDone || this._hintShown) return;
-        this._giveGuide();
-        if (!reduced()) tracer.showMe();
-        void speech.say('ui_start_at_the_dot');
-      },
+      onQuiet: () => this._onQuiet(tracer),
       handedness: settings.get().handedness,
       allowFinger: !settings.get().penOnly,
       detectScribble: true,
@@ -717,13 +902,18 @@ export const meadow = {
     const friend = this._strokeFriend = document.createElement('img');
     const guide = ['pip','chellar','unicorn-kitty','bear'][(edition + i) % 4];
     Object.assign(friend, {className: 'meadow-stroke-friend', src: TOYS.find(toy => toy.id === guide).art, alt:'', draggable:false});
-    tracer.el.append(friend); this._positionFriend();
+    tracer.el.append(friend);
     if (level === 3) {
       const model = document.createElement('span');
       model.className = 'meadow-copy-model';
       model.innerHTML = glyphSVG(char, P.lilacDeep);
       tracer.el.append(model);
+      const dot = this._copyDot = document.createElement('span');
+      dot.className = 'meadow-copy-dot';
+      dot.setAttribute('aria-hidden', 'true');
+      tracer.el.append(dot);
     }
+    this._positionFriend();
     this._guardSceneTools();
     requestAnimationFrame(this._layout);
     if (this.host) this.host._tracer = this.tracer;
@@ -732,7 +922,8 @@ export const meadow = {
     if (!restored && strokes && strokes.length && this.tracer.load) this.tracer.load(strokes);
     this._paintResetUndo();
     this._paintRow();
-    if (announceLetter) speech.letter(char);
+    this._positionCopyDot();
+    if (announceLetter) void this._sayLetter(tracer);
   },
 
   _captureDraft(completed = this._completed()) {
@@ -766,6 +957,9 @@ export const meadow = {
       this.actions.replaceChildren();
       this._paintRow();
     }
+    // Her own edit after the broom: Undo goes back to undoing her strokes.
+    if (this._resetRecovery?.swept) delete this._resetRecovery.swept;
+    this._positionCopyDot();
     this._paintResetUndo(); this._saveResume(false);
   },
 
@@ -894,16 +1088,17 @@ export const meadow = {
   _paintResetUndo() {
     const undo = this.tracer?.tools?.querySelector('.rv-btn--undo');
     if (!undo) return;
-    const canRecover = this._resetRecovery?.index === this.index && !this.tracer.strokes().length;
-    undo.setAttribute('aria-label', canRecover ? 'Undo scribble reset' : 'Undo');
+    const canRecover = this._canRestoreSwept();
+    undo.setAttribute('aria-label', canRecover ? (this._resetRecovery.swept ? 'Undo the broom' : 'Undo scribble reset') : 'Undo');
     // Recovery stays available to a grown-up without inviting the child to
     // immediately bring the scribbles back over the newly visible guide.
     undo.classList.remove('glow');
   },
 
   _restoreScribble() {
-    if (this._blocked() || !this.tracer || this.tracer.strokes().length || this._resetRecovery?.index !== this.index) return false;
+    if (this._blocked() || !this._canRestoreSwept()) return false;
     this._resetRecovery.restored = true;
+    delete this._resetRecovery.swept;
     this.tracer.loadSnapshot(structuredClone(this._resetRecovery.traceSnapshot));
     this.tracer.continueDrawing();
     this._turnDone = false; this._celebrating = false;
@@ -1039,7 +1234,9 @@ export const meadow = {
   async _changeWord(next, { rewrite = false, viewSaved = false, label = null } = {}) {
     if (this._blocked()) return false;
     this._moving = true;
-    const visit = this._visit;
+    const visit = this._visit, ticket = this._moveTicket = (this._moveTicket || 0) + 1;
+    // Her tap answers at once: the old page dims while the next one is fetched.
+    this.stage?.classList.add('is-changing');
     this._paintSaveStatus();
     try {
       if (!await this._saveResume(this._completed())) return false;
@@ -1070,13 +1267,18 @@ export const meadow = {
         this._loadLetter(this.index, restoring ? draft.traceSnapshot : null, null, false);
         this._announceWordThenLetter(visit, next, this.index);
       }
+      // Paper on screen listens: her first stroke on it is never thrown away. The
+      // save of the new page carries on behind it, in order with her strokes.
+      this._moving = false; this.stage?.classList.remove('is-changing');
       await this._saveResume(this._completed());
       return true;
     } catch (error) {
       if (this._alive && this._visit === visit) { this._draftIssue = error.code || 'write'; this._paintSaveStatus(); }
       return false;
     } finally {
-      if (this._visit === visit) { this._moving = false; this._paintSaveStatus(); bus.emit('activity:idle'); }
+      if (this._visit === visit && this._moveTicket === ticket) {
+        this._moving = false; this.stage?.classList.remove('is-changing'); this._paintSaveStatus(); bus.emit('activity:idle');
+      }
     }
   },
 

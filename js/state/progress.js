@@ -413,7 +413,11 @@ async function recordWordNow(word, tiers, guideLevels) {
   const mean = list.length ? list.reduce((a, b) => a + b, 0) / list.length : 0;
   const done = list.length > 0 && list.every((t) => t >= 1) && mean >= 1.5;
 
-  // One observation per letter in a completed word. A demonstration is -1.
+  // One observation per letter in a completed word: the guide level it was written
+  // at, one lower for each try that did not land and one lower for help (Show me,
+  // the quiet hint, the broom: once per letter). -1 is "below the full road". So a
+  // clean letter fades one step, one help or miss keeps it where it is, and nothing
+  // ordinary drops it back to the full road in one word (meadow.js _stepBack).
   // Two A's in a single name cannot skip a step. Old saves have no observations.
   if (Array.isArray(guideLevels) && guideLevels.length === id.length && list.every(t => t >= 1)) {
     w.lastGuides = guideLevels.map(level => [-1, 0, 1, 2, 3].includes(level) ? level : null);

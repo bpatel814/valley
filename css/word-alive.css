@@ -144,6 +144,15 @@
   border:2px solid #c5a47b; border-radius:12%; background:#fff3cf;
 }
 .meadow-copy-model svg { width:94%; height:94%; }
+/* Empty copy paper: one small, still start dot where the letter begins. */
+.meadow-copy-dot {
+  position:absolute; z-index:1; width:6.5%; aspect-ratio:1; transform:translate(-50%,-50%);
+  border-radius:50%; background:#fff2a8; border:3px solid #4a3b34; box-shadow:0 0 0 7px #fff2a866;
+  pointer-events:none;
+}
+.meadow-copy-dot[hidden] { display:none; }
+/* A word picture was tapped: the old page dims at once while the next one opens. */
+.meadow-stage.is-changing { opacity:.5; transition:opacity .12s ease-out; }
 .meadow.learning-screen.is-word-result .meadow-storybook { left:auto; right:84px; }
 .meadow-entry-page svg { width: 100%; height: 100%; }
 @media (orientation: landscape) {

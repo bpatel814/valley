@@ -266,6 +266,8 @@ export const PHRASES = {
   ui_undo: P("Let's take that bit back.", "guide", "the undo button is tapped"),
   ui_clear: P("A fresh page.", "guide", "the clear button is tapped"),
   ui_show_me: P("Watch this little path.", "guide", "the show-me button is tapped, before the ghost hand"),
+  ui_copy_your_turn: P("Your turn. Make a big one, like this.", "guide", "name writing, empty copy paper: after the letter is named, while the small model bobs"),
+  ui_copy_look: P("Look at the little one. Make yours like it.", "guide", "name writing, empty copy paper: she lifted with the letter unfinished, the small model bobs"),
   ui_home: P("Back to the valley!", "guide", "returning to the map"),
 
   // ---------------------------------------------------------------- grandma
