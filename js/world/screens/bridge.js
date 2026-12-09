@@ -139,8 +139,9 @@ function appendSubjectArt(host, item, className = "") {
   }
 }
 
+// Say the guide that is on the paper: a soft road first, then dots.
 function stagePhrase(step) {
-  return ["ui_dot_to_dot", "ui_trace_the_ghost", "ui_now_you_draw"][step] || "ui_now_you_draw";
+  return ["ui_trace_the_ghost", "ui_dot_to_dot", "ui_now_you_draw"][step] || "ui_now_you_draw";
 }
 
 export const bridge = {
@@ -515,10 +516,13 @@ export const bridge = {
     this.paper = this.main.querySelector('.bridge-paper');
     this._layoutPaper();
     const glyph = glyphForStep(item, step, this.guideRevision);
-    this.tracer = new Tracer(box, {
+    const options = bridgeDrawingOptions(step, this.mode);
+    this._helped = false;
+    let tracer = null;
+    tracer = this.tracer = new Tracer(box, {
       glyph,
       toolHost: this.main.querySelector('.bridge-tool-host'),
-      ...bridgeDrawingOptions(step, this.mode),
+      ...options,
       handedness: settings.get().handedness,
       allowFinger: !settings.get().penOnly,
       style: { kind: "rainbow", width: step === 2 ? 12 : 10 },
@@ -526,6 +530,8 @@ export const bridge = {
       onStroke: () => {},
       onProgress: () => {},
       onStrokeEnd: () => this._strokeEnd(),
+      // On a guided step, a lift that leaves parts undrawn lights them up.
+      ...(options.autoEvaluate ? { onMiss: info => { if (this.tracer === tracer) this._onMiss(info, tracer); } } : {}),
     });
     this._guardSceneTools();
     if (typeof ResizeObserver !== 'undefined') {
@@ -560,10 +566,23 @@ export const bridge = {
       const guard = event => {
         if (!this._alive || this.tracer !== tracer || this._held() || this._moving || this._checkpointing || this._finishing || this._watching) {
           event.preventDefault(); event.stopImmediatePropagation();
-        }
+        } else if (button.classList.contains('rv-btn--show')) this._helped = true;
       };
       button.addEventListener('click', guard, true); this._toolGuards.push([button, guard]);
     }
+  },
+
+  // She lifted and parts are still undrawn: the tracer has lit them. After two
+  // whole tries that did not land, the hand walks the first missing part, as
+  // Show me does. That turn counts as helped. Nothing says wrong.
+  _onMiss({ tries, counted }, tracer) {
+    if (!this._alive || this.tracer !== tracer || this._watching || this._blocked() || this.mode === "copy" || this.step >= 2) return;
+    if (counted) this._helped = true;
+    if (tries < 2) return;
+    this._helped = true;
+    tracer.resetTries();
+    tracer.showMe();
+    speech.say("ui_show_me");
   },
 
   _handleResult(result) {

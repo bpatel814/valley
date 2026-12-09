@@ -418,6 +418,9 @@ export const garden = {
       onResult: (result) => { if (this.tracer === tracer) return this._result(result, this._attemptId); },
       onProgress: (i) => this._progress(i),
       onStrokeEnd: () => this._afterStrokeEdit(),
+      // A lift that leaves part of the letter or mark undrawn lights that part,
+      // exactly as name writing does.
+      onMiss: (info) => { if (this.tracer === tracer) this._onMiss(info, tracer); },
     });
     this._placeSceneTools();
     if (this.host) this.host._tracer = this.tracer;
@@ -441,6 +444,15 @@ export const garden = {
     this._refreshRecovery();
     if (this.kind === "trace") speech.letter(this.char);
     else speech.say(this.glyph.phraseKey);
+  },
+
+  // After two whole tries that did not land, the hand walks the missing part.
+  _onMiss({ tries }, tracer) {
+    if (!this._alive || this.tracer !== tracer || tries < 2 || this._independent || this._turnDone ||
+        this._celebrating || this._checkpointing || this._moving || this._hatching || this._penDown) return;
+    tracer.resetTries();
+    tracer.showMe();
+    speech.say("ui_show_me");
   },
 
   _nameHistory() {
