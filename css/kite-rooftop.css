@@ -1,49 +1,92 @@
+/* The January map: Dada and a kite where the keepsake garden stands the rest of the year. */
 .valley-kite-sky,.kite-flight-sky,.kite-cord {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:hidden}
 .valley-kite-sky {z-index:1}
 .valley-keepsake-tree.valley-kite-launch .keepsake-base {position:absolute;width:55%;height:92%;top:-12%;right:0;transform:rotate(12deg)}
 .valley-kite-launch .kite-launch-dada {position:absolute;bottom:0;left:0;width:65%;height:93%;object-fit:contain}
+
+/* One patang: the painted one, or the old kite tinted to its colour until the paintings land. */
 .kite-paper {position:relative;display:inline-block;width:100%;height:100%;pointer-events:none;filter:hue-rotate(var(--kite-hue,0deg))}
+.kite-paper.is-painted {filter:none}
 .kite-paper>img {display:block;width:100%;height:100%;object-fit:contain}
-.kite-paper .kite-bow {position:absolute;left:38%;width:24%;height:14%;transform:rotate(-16deg)}
 .kite-paper.kite-distant {position:absolute;width:clamp(14px,2.3vw,34px);height:clamp(24px,5vw,65px);transform:rotate(var(--lean,8deg));opacity:.85}
-.kite-rooftop {position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;box-sizing:border-box;overflow:hidden;padding:0;border:0;margin:0;background:#b8dfeb url('../assets/art/final/january/roof.webp') center/cover no-repeat;touch-action:none;user-select:none;-webkit-user-select:none}
+
+.kite-rooftop {position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;box-sizing:border-box;overflow:hidden;padding:0;border:0;margin:0;background:#b8dfeb url('../assets/art/final/january/roof.webp') center/cover no-repeat;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.kite-rooftop::backdrop {background:#b8dfeb}
 .kite-rooftop [hidden] {display:none!important}
-.kite-rooftop img,.kite-memory img {pointer-events:none;object-fit:contain;-webkit-user-drag:none}
-.kite-rooftop button,.kite-memory button {padding:0;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-.kite-cord path {stroke:#7d6656;stroke-width:1.7;fill:none;vector-effect:non-scaling-stroke}
-.kite-cord .kite-flight-thread {stroke:#fff6d9;stroke-width:3.2;stroke-dasharray:1 8;stroke-linecap:round}
-.kite-flight-sky .kite-memory-flight {position:absolute;transform:translate(-50%,-50%);width:clamp(52px,5vw,70px);height:clamp(68px,9vw,110px);border:0;background:none;pointer-events:auto}
-.kite-rooftop[data-phase=fly] .kite-memory-flight {display:none}
-.kite-echo {position:absolute;width:9%;height:14%;transform:translate(-50%,-38%);opacity:.85}
-.kite-dada {position:absolute;bottom:3%;left:4%;width:auto;max-width:24%;height:33%;filter:drop-shadow(0 4px 4px #743f293e)}
-.kite-family {position:absolute;bottom:3%;right:4%;height:22%;width:55%;display:flex;justify-content:flex-end;align-items:flex-end;pointer-events:none}
-.kite-relative {position:relative;height:100%;width:23%}.kite-relative>img {width:100%;height:100%;object-position:bottom;filter:drop-shadow(0 2px 2px #744f4355)}
-.kite-family:has(.kite-relative:nth-child(6)) .kite-relative {width:14%}
-.kite-player {position:absolute;width:13%;height:22%;transform:translate(-50%,-38%);pointer-events:none;filter:drop-shadow(1px 4px 2px #645d5833)}
-.kite-rooftop .kite-wind-friend {position:absolute;transform:translate(-50%,-50%);width:clamp(74px,9vw,126px);height:clamp(74px,9vw,126px);background:radial-gradient(ellipse,#fff7ce94,transparent 72%);border:0}
-.kite-wind-friend img {width:80%;height:80%}
-.kite-home,.kite-memory-close,.kite-album-open {position:absolute;left:max(14px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));z-index:3;display:grid;place-items:center;width:clamp(56px,6.5vw,78px);aspect-ratio:1;background:#fff5db;border:3px solid #8b7357;border-radius:50%;box-shadow:0 3px 0 #8065524d;color:#6a5745}
+.kite-rooftop img {pointer-events:none;object-fit:contain;-webkit-user-drag:none}
+.kite-rooftop button {padding:0;cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent;background:none;border:0}
+
+/* Strings: hers from Dada's hand, the neighbours' from off the right edge, and Dada's line on the wall. */
+.kite-cord {z-index:2}
+.kite-cord path {fill:none;vector-effect:non-scaling-stroke;stroke-linecap:round}
+.kite-cord .kite-my-string {stroke:#c0392b;stroke-width:2}
+.kite-cord .kite-rival-string {stroke:#6d5a4a;stroke-width:1.6}
+.kite-cord .kite-loose-string {stroke:#6d5a4a;stroke-width:1.4;opacity:.8}
+.kite-cord .kite-line-string {stroke:#8a5a3b;stroke-width:2.4}
+
+.kite-hung {position:absolute;inset:0;pointer-events:none;z-index:2}
+.kite-hung-one {position:absolute;width:3.4%;height:6.2%;transform:translate(-50%,-12%) rotate(var(--lean,0deg));transform-origin:50% 0}
+.kite-hung-one.is-new {animation:kite-peg .8s ease-out}
+.kite-hung-one.is-counted {animation:kite-count .7s ease-out}
+@keyframes kite-peg {0% {transform:translate(-50%,-60%) scale(1.8)} 60% {transform:translate(-50%,-6%) rotate(12deg)} 100% {transform:translate(-50%,-12%) rotate(var(--lean,0deg))}}
+@keyframes kite-count {0%,100% {transform:translate(-50%,-12%) rotate(var(--lean,0deg))} 40% {transform:translate(-50%,-40%) scale(1.6) rotate(0deg)}}
+
+.kite-dada {position:absolute;bottom:3%;left:2.5%;height:33%;width:auto;max-width:24%;z-index:3;filter:drop-shadow(0 4px 4px #743f293e)}
+.kite-rayna {position:absolute;bottom:3%;left:17%;height:19%;width:auto;z-index:3;filter:drop-shadow(0 3px 3px #743f293e)}
+.kite-family {position:absolute;inset:0;pointer-events:none;z-index:3}
+.kite-family .kite-relative {position:absolute;bottom:3%;transform:translateX(-50%);aspect-ratio:.56;pointer-events:auto}
+.kite-relative>img {width:100%;height:100%;object-position:bottom;filter:drop-shadow(0 3px 3px #744f4355)}
+
+/* Her kite, the neighbours' kites, and the one falling. */
+.kite-mine,.kite-rival,.kite-falling {position:absolute;transform:translate(-50%,-50%) rotate(var(--tilt,0deg));z-index:4;filter:drop-shadow(2px 6px 3px #3c4a5a33)}
+.kite-mine {width:11%;height:17%;min-width:96px;min-height:130px}
+.kite-rival {width:9%;height:14%;min-width:80px;min-height:108px}
+.kite-falling {width:11%;height:16%;min-width:110px;min-height:130px;transform:translate(-50%,-50%) rotate(var(--tilt,0deg)) scale(var(--shrink,1));z-index:5}
+
+/* The pech: a soft ring where the strings cross. It closes in with Dada's count and shines on "Pull!". */
+.kite-ring {position:absolute;z-index:4;width:min(30vh,250px);aspect-ratio:1;transform:translate(-50%,-50%) scale(var(--ring,1));border-radius:50%;border:5px solid #fff8e4;box-shadow:0 0 0 3px #ffffff55,inset 0 0 0 3px #ffffff40;pointer-events:none;transition:transform .32s ease-out,border-color .15s,box-shadow .15s}
+.kite-ring.is-closing {transition:transform var(--close,1800ms) linear}
+.kite-ring.is-shining {border-color:#ffc83d;box-shadow:0 0 0 6px #ffd86b99,0 0 26px 10px #ffd86b88,inset 0 0 18px #ffe7a0aa;transition:transform .12s ease-out}
+
+/* Picking a kite: three patangs in the sky, big. */
+.kite-pick {position:absolute;left:50%;top:30%;transform:translateX(-50%);display:flex;gap:clamp(26px,6vw,80px);z-index:4}
+.kite-choice {width:clamp(96px,12vw,150px);height:clamp(130px,18vw,200px);filter:drop-shadow(2px 8px 4px #3c4a5a33)}
+.kite-pick.is-nudged .kite-choice {animation:kite-nudge .9s ease-in-out calc(var(--i) * .18s)}
+@keyframes kite-nudge {0%,100% {transform:none} 35% {transform:translateY(-14%) rotate(-8deg)} 70% {transform:translateY(-4%) rotate(5deg)}}
+
+/* Winding: circles round the firki. */
+.kite-reel {position:absolute;left:10.5%;top:79%;width:min(36vh,290px);aspect-ratio:1;transform:translate(-50%,-50%);z-index:5;pointer-events:none}
+.kite-reel.has-firki {left:29%;top:72%}
+.kite-reel-guide {position:absolute;inset:0;border-radius:50%;border:4px dashed #fff4d6;box-shadow:0 0 0 2px #8b735733;animation:kite-reel-turn 2.4s linear infinite}
+.kite-reel-dot {position:absolute;left:50%;top:-14px;width:24px;height:24px;margin-left:-12px;border-radius:50%;background:#ffd86b;box-shadow:0 0 0 4px #fff4d6}
+.kite-reel.is-hinting .kite-reel-guide {border-color:#ffd86b}
+.kite-reel-firki {position:absolute;left:18%;top:26%;width:64%;height:48%;transition:transform .08s linear}
+@keyframes kite-reel-turn {to {transform:rotate(360deg)}}
+
+/* Sweets on the wall, and the bit that flies to each mouth. */
+.kite-plate {position:absolute;left:29.5%;bottom:3%;width:clamp(110px,12vw,160px);height:clamp(86px,9.5vw,126px);transform:translateX(-50%);z-index:4;filter:drop-shadow(0 5px 4px #6b3f2244)}
+.kite-plate img {width:100%;height:100%}
+.kite-plate .kite-plate-second {position:absolute;left:62%;top:28%;width:80%;height:80%}
+.kite-sweet-bit {position:absolute;width:56px;height:44px;z-index:6;pointer-events:none}
+
+.kite-end {position:absolute;left:50%;top:30%;transform:translateX(-50%);z-index:5}
+.kite-again {width:clamp(110px,13vw,160px);height:clamp(140px,19vw,210px);filter:drop-shadow(2px 8px 4px #3c4a5a33);animation:kite-nudge 1.4s ease-in-out 1s 2}
+
+.kite-home,.kite-memory-close,.kite-album-open {position:absolute;left:max(14px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));z-index:7;display:grid;place-items:center;width:clamp(56px,6.5vw,78px);aspect-ratio:1;background:#fff5db!important;border:3px solid #8b7357!important;border-radius:50%;box-shadow:0 3px 0 #8065524d;color:#6a5745}
 .kite-home svg,.kite-memory-close svg,.kite-album-open img {width:68%;height:68%}
 .kite-rooftop .kite-album-open {left:auto;right:2%;top:2%}
-.kite-workbench {position:absolute;bottom:4%;left:50%;transform:translateX(-50%);z-index:2}
-.kite-colors {display:flex;gap:clamp(10px,2vw,22px);padding:12px 20px 20px;background:#ffeccfef;border:3px solid #bb8962;border-radius:35px;box-shadow:0 6px 10px #91603b44}
-.kite-choice,.kite-again {width:clamp(60px,8vw,110px);height:clamp(78px,14vh,135px);background:none;border:0}
-.kite-rooftop[data-phase=land] .kite-workbench {left:32%;bottom:3%}.kite-again {background:#fff5dc;border:3px solid #92755a;border-radius:26px;padding:6px 12px!important;box-shadow:0 3px 0 #a58059}
-.kite-family .kite-treat {position:absolute;right:-8%;bottom:22%;width:clamp(48px,5.3vw,75px);height:36%;pointer-events:auto;border:0;background:none}
-.kite-treat img {width:100%;height:100%}
+
+/* The Christmas tree picture, still reachable in January. */
 .kite-memory {position:fixed;inset:0;width:min(83vw,700px);height:min(80dvh,680px);margin:auto;padding:0;border:12px solid #faefcf;border-radius:20px;overflow:hidden;background:linear-gradient(#bccfdf 0%,#fbe6dc 76%,#fbf8ef 77%);box-shadow:0 7px 22px #392c28aa}
 .kite-memory::backdrop {background:#30384485}
+.kite-memory img {pointer-events:none;object-fit:contain}
+.kite-memory button {padding:0;cursor:pointer}
 .kite-memory-board {position:absolute;inset:3% 15%;background:url('../assets/art/final/home/tree-snapshot.webp') center/100% 100% no-repeat}
 .kite-memory-board i {position:absolute;width:13%;aspect-ratio:1;transform:translate(-50%,-50%);background:url('../assets/art/final/home/ornament-snapshot.webp') no-repeat;background-size:400% 200%}
+
 @media (prefers-reduced-motion:no-preference) {
-  html:not(.reduced-motion) .kite-wind-friend img {animation:kite-beckon 2s ease-in-out infinite alternate}
   html:not(.reduced-motion) .kite-distant img:first-child {animation:kite-sail 4s ease-in-out infinite alternate}
   html:not(.reduced-motion) .kite-distant:nth-child(2n) img:first-child {animation-delay:-2.4s}
 }
+html.reduced-motion .kite-reel-guide,html.reduced-motion .kite-again,html.reduced-motion .kite-pick.is-nudged .kite-choice {animation:none}
 @keyframes kite-sail {to {transform:translate(12%,-8%) rotate(9deg)}}
-@keyframes kite-beckon {to {transform:translateY(-6%) rotate(-6deg)}}
-.kite-family .kite-letter {position:absolute;left:0;bottom:19%;width:65%;height:46%;min-width:48px;min-height:48px;pointer-events:auto;border:2px solid #c38a53;border-radius:50%;background:#fff1ce}
-.kite-rooftop[data-phase=letter] .kite-letter {box-shadow:0 0 0 5px #ffdc78}
-.kite-rooftop[data-phase=letter] .kite-memory-flight {display:none}
-.kite-memory-flight .kite-memory-face {position:absolute;bottom:0;right:0;width:52%;height:52%}
-.kite-rooftop[data-phase=choose] .kite-workbench,.kite-rooftop[data-phase=tail] .kite-workbench {bottom:26%}

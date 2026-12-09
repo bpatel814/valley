@@ -106,6 +106,6 @@ export function seasonSection({ flush = async () => {}, reload = () => location.
   pick.append(label, go);
   card.append(pick);
 
-  card.append(el("p", "rv-note", "Only on this browser, only until midnight. What she plays on a pretend day is kept as that season: kites she flies on a pretend January day stay on her roof, and play on a pretend January day earns kites, not Christmas ornaments. Pictures for a season that has not started need the internet the first time."));
+  card.append(el("p", "rv-note", "Only on this browser, only until midnight. A pretend day is for looking: she can play everything, but it adds no petals, ornaments, Christmas star or kites to her real season (her drawings and the shop still save as usual). Pictures for a season that has not started need the internet the first time."));
   return card;
 }

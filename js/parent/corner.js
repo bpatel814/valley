@@ -9,6 +9,7 @@ import { prepareToyPhoto, addToyPhoto, flushToyPhotos, withPhotoImportsPaused, p
 
 import { parentShareLinks } from "./share-links.js";
 import { seasonSection } from "./season-preview.js";
+import { ROOF_KEY as KITE_ROOF_KEY, cleanRoof as cleanKiteRoof } from "../data/uttarayan.js";
 import * as progress from "../state/progress.js";
 import * as settings from "../state/settings.js";
 import * as session from "../state/session.js";
@@ -126,6 +127,7 @@ export const BACKUP_KV_KEYS = [
   HIDE_MEMORY_KEY,
   "valley:display:v1", "valley-home:v1", MEADOW_LABELS_KEY, PLAY_STAGE_CURRENT_KEY,
   SHOP_KEY, SHOP_MEMORY_KEY, SHOP_VISIT_KEY, SHOP_FAVORITES_KEY, PICNIC_KEY, BUILD_LAB_KEY, WATER_GARDEN_KEY, PICTURE_POST_KEY, BRIDGE_DRAFTS_KEY, TOY_WORKSHOP_KEY, ROLLING_RUN_KEY, MUSIC_BAND_KEY, ANIMAL_FRIENDS_KEY, MEADOW_DRAFTS_KEY, RIVER_RUN_KEY, GARDEN_DRAFTS_KEY,
+  KITE_ROOF_KEY,
 ];
 
 /** Read completely before touching saved play; file access is not format validity. */
@@ -217,6 +219,7 @@ function normaliseBackupKv(key, value) {
   if (key === SHOP_MEMORY_KEY) return cleanMemory(value);
   if (key === SHOP_VISIT_KEY) return cleanShopVisit(value);
   if (key === SHOP_FAVORITES_KEY) return cleanShopFavorites(value);
+  if (key === KITE_ROOF_KEY) return cleanKiteRoof(value);
   if (key === MANDIR_KEY) return mandirDays(value);
   if (key === DOCTOR_KEY) return cleanDoctor(value);
   if (key === GARDEN_DRAFTS_KEY) return normaliseGardenDrafts(value);

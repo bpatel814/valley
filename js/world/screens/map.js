@@ -1,7 +1,7 @@
 // Home: the valley itself. Five places, one tap to play, no words (see valley-places.js).
 import { Character, glyphSVG } from '../characters.js';
 import { keepsakeGarden } from '../keepsake-tree.js';
-import { christmasActive, snowySeason } from '../../data/season.js';
+import { christmasActive, snowySeason, uttarayanActive } from '../../data/season.js';
 import router, { tapify, muteButton, iconSVG } from '../router.js';
 import { addScenery, picture } from '../scene.js';
 import bus from '../bus.js';
@@ -439,6 +439,8 @@ export const map = {
       if (id === 'keepsake-tree') {
         h = christmasActive(settings.get()) ? (tablet ? Math.min(255, height * .32) : Math.min(140, height * .31)) : (tablet ? 85 : 62);
         w = christmasActive(settings.get()) ? Math.round(h * .76) : Math.round(h * 1.48);
+        // January: Dada with his kite is the way to the roof, at the size of a door.
+        if (uttarayanActive(settings.get())) { h = tablet ? 175 : 104; w = Math.round(h * .92); }
       }
       if (id === 'family-visitor') { h = tablet ? 205 : 100; w = Math.round(h*.73); }
       if (['stories','bridge','ice-cream-shop'].includes(id)) w = h = tablet ? 125 : 86;

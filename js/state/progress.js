@@ -18,7 +18,7 @@ import { applyResult } from "../engine/adaptive.js";
 import { UPPER, LOWER, DIGITS } from "../data/letters.js";
 import { today } from "./session.js";
 import settings from "./settings.js";
-import { christmasActive, uttarayanActive } from "../data/season.js";
+import { christmasActive, seasonPreview, uttarayanActive } from "../data/season.js";
 import { RETIRED_FAMILY_WORDS, WORDS as WORD_CATALOG } from "../data/words.js";
 
 export const SCHEMA_VERSION = 2;
@@ -283,6 +283,9 @@ async function recordPlayNow(kind, key, attemptId) {
     credited: false,
   });
   if (!knd || !item || (attemptId != null && attemptId !== "" && !attempt)) return current();
+  // A grown-up's pretend day (Grown-ups > Seasons) is for looking: it never adds a
+  // keepsake to the wrong season, an early Christmas star, or petals.
+  if (seasonPreview()) return current();
   if (attempt && state.journey.attempts.includes(attempt)) return current();
 
   if (attempt) {
