@@ -42,7 +42,11 @@ button:focus-visible { outline: 5px solid #7459a2; outline-offset: 5px; }
 .welcome-play-button { width: clamp(92px, 16vmin, 144px); height: clamp(92px, 16vmin, 144px); border-radius: 42%; outline: 4px solid #785346; background: #ffc2d8; box-shadow: 0 7px 0 #bf84955e, 0 14px 22px #96746738, inset 0 4px 0 #fff4f799; }
 .welcome-play-button > svg { width: 57%; height: 57%; color: #77528a; }
 
-#parent-entry { position: fixed; top: max(var(--gutter), env(safe-area-inset-top)); left: max(var(--gutter), env(safe-area-inset-left)); z-index: 61; }
+/* The grown-up gear never stands where Home is on every other screen: it sits
+   under the sound button, on the side away from Home (left-handed play moves
+   Home beside the sound button, so the gear takes the free top-left corner). */
+#parent-entry { position: fixed; top: calc(max(var(--gutter), env(safe-area-inset-top)) + var(--btn) + 10px); right: calc(max(var(--gutter), env(safe-area-inset-right)) + (var(--btn) - 64px) / 2); z-index: 61; }
+html.hand-left #parent-entry { top: max(var(--gutter), env(safe-area-inset-top)); right: auto; left: max(var(--gutter), env(safe-area-inset-left)); }
 #parent-entry[hidden] { display: none; }
 .parent-entry-button { width: 58px; height: 58px; min-width: 58px; min-height: 58px; background: #fffaf0df; color: #826b80; outline: 2px solid #b198aa; box-shadow: 0 3px 0 #7f5f7420; }
 #boot-cover { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: #eef7ff; transition: opacity .18s linear; }

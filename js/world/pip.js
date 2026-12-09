@@ -61,7 +61,8 @@ export function touchTheScene(root) {
     if (e.button !== 0) return;
     const control = e.target.closest?.('button,[role="button"]');
     if (control && (control.dataset.paintedTouch || control.dataset.destination)) return;
-    if (!root.contains(e.target) && !e.target.closest?.('#parent-entry')) return;
+    // The grown-up gear stays silent: a child should never learn it makes a sound.
+    if (!root.contains(e.target)) return;
     if (control) { paintReaction(control,'puff','tap'); return; }
     const rect = root.getBoundingClientRect();
     const x = e.clientX - rect.left, y = e.clientY - rect.top;

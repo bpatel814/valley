@@ -71,11 +71,20 @@ export function dismissAdultChallenge(overlay) {
   else overlay?.remove();
 }
 
-/** Show the short read-and-answer adult check. It never navigates on a wrong answer. */
+// A stray tap on the dimmed scene right after the card opens is the same finger
+// that opened it; later ones mean "back to the game".
+const OUTSIDE_GRACE_MS = 600;
+
+/**
+ * Show the short read-and-answer adult check. It fails safe: a wrong number, or a
+ * tap on the dimmed scene around the card, closes it and she is back in her game,
+ * so random tapping cannot keep guessing until a number lets her in.
+ */
 export function showAdultChallenge(onPass) {
   ensureGateStyles();
   if (challengeEl?.isConnected) return challengeEl;
   closeChallenge();
+  const openedAt = Date.now();
   const challenge = createChallenge();
   const overlay = document.createElement("div");
   overlay.className = "rv-adult-gate";
@@ -96,12 +105,10 @@ export function showAdultChallenge(onPass) {
     b.type = "button";
     b.textContent = choice;
     b.addEventListener("click", () => {
-      if (!checkAnswer(challenge, choice)) {
-        question.textContent = "Please try again. " + challenge.question;
-        return;
-      }
+      // Only this card's own buttons act; a card already replaced does nothing.
+      if (challengeEl !== overlay) return;
       closeChallenge();
-      if (typeof onPass === "function") onPass();
+      if (checkAnswer(challenge, choice) && typeof onPass === "function") onPass();
     });
     choices.appendChild(b);
   }
@@ -112,10 +119,14 @@ export function showAdultChallenge(onPass) {
   cancel.addEventListener("click", closeChallenge);
   panel.append(title, question, choices, cancel);
   overlay.appendChild(panel);
-  // Repeated taps on the gear must not dismiss the freshly opened dialog.
-  // Use the explicit Back button (or Escape) to cancel.
   overlay.addEventListener("keydown", (e) => {
     if (e.key === "Escape") { e.preventDefault(); closeChallenge(); }
+  });
+  // The dimmed scene around the card is a way back to the game, never a way in.
+  overlay.addEventListener("click", (e) => {
+    if (e.target !== overlay || challengeEl !== overlay) return;
+    if (Date.now() - openedAt < OUTSIDE_GRACE_MS) return;
+    closeChallenge();
   });
   document.body.appendChild(overlay);
   challengeEl = overlay;
@@ -261,10 +272,18 @@ export function uninstallGate() {
   onOpenFn = null;
 }
 
+// The gear opens on a press and hold, a deliberate grown-up act. A child's quick
+// tap (or a second "home" tap landing here) fills nothing, makes no sound and
+// opens nothing; a grown-up's finger held still for a moment opens the question.
+export const ENTRY_HOLD_MS = 1000;
+const ENTRY_SLOP_PX = 30;
+
 /**
- * Install the discoverable one-pointer adult entry. `target` may be an existing
- * button placed by the shell, or a container that should receive the provided button.
- * A native click handles touch, mouse, pen and keyboard without hold timers.
+ * Install the adult entry. `target` may be an existing button placed by the
+ * shell, or a container that should receive the provided button. Touch, pen and
+ * mouse open it with a press and hold (a ring fills around the gear); a quick tap
+ * shows a small worded "Hold" note for the grown-up. Keyboard activation (Enter
+ * or Space, a click with no pointer) still opens it at once.
  */
 export function installParentEntry(target, onOpen, opts = {}) {
   uninstallParentEntry();
@@ -275,16 +294,84 @@ export function installParentEntry(target, onOpen, opts = {}) {
   entryEl.type = "button";
   entryEl.classList.add("rv-parent-entry");
   entryEl.classList.toggle("is-compact", opts.compact !== false);
-  entryEl.setAttribute("aria-label", opts.label || "Grown-up settings");
+  entryEl.setAttribute("aria-label", opts.label || "Grown-up settings (press and hold)");
   entryEl.setAttribute("aria-haspopup", "dialog");
-  entryEl.title = "Open grown-up settings";
+  entryEl.title = "Press and hold for grown-up settings";
   entryEl.innerHTML = '<span aria-hidden="true">⚙</span><span class="rv-parent-entry-text">Grown-ups</span>';
+  const ring = svgRing();
+  ring.svg.setAttribute("aria-hidden", "true");
+  ring.svg.classList.add("rv-parent-entry-ring");
+  entryEl.appendChild(ring.svg);
   if (!suppliedButton) (target || document.body).appendChild(entryEl);
+  const hint = document.createElement("span");
+  hint.className = "rv-parent-entry-hint";
+  hint.setAttribute("aria-hidden", "true");
+  hint.textContent = "Hold";
+  entryEl.parentNode?.appendChild(hint);
 
   const button = entryEl;
-  const activate = () => { entryChallenge = showAdultChallenge(onOpen); };
-  button.addEventListener("click", activate);
-  entryCleanups.push(() => button.removeEventListener("click", activate));
+  let pointer = null, start = null, startedAt = 0, timer = 0, frame = 0, hintTimer = 0, held = false;
+  const paintHold = (p) => {
+    const clamped = Math.max(0, Math.min(1, p));
+    ring.arc.style.strokeDashoffset = String(CIRC * (1 - clamped));
+    button.classList.toggle("is-holding", clamped > 0);
+  };
+  const stop = () => {
+    clearTimeout(timer); timer = 0;
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0; pointer = null; start = null;
+    paintHold(0);
+  };
+  const open = () => { stop(); entryChallenge = showAdultChallenge(onOpen); };
+  const showHint = () => {
+    hint.classList.add("is-shown");
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(() => hint.classList.remove("is-shown"), 1800);
+  };
+  const down = (e) => {
+    if (e.button !== 0 || pointer !== null) return;
+    held = false;
+    pointer = e.pointerId; start = [e.clientX, e.clientY]; startedAt = performance.now();
+    try { button.setPointerCapture(e.pointerId); } catch (_) {}
+    const tick = () => {
+      paintHold((performance.now() - startedAt) / ENTRY_HOLD_MS);
+      frame = timer ? requestAnimationFrame(tick) : 0;
+    };
+    timer = setTimeout(() => { held = true; open(); }, ENTRY_HOLD_MS);
+    frame = requestAnimationFrame(tick);
+  };
+  const move = (e) => {
+    if (e.pointerId !== pointer || !start) return;
+    if (Math.hypot(e.clientX - start[0], e.clientY - start[1]) > ENTRY_SLOP_PX) stop();
+  };
+  const up = (e) => {
+    if (e.pointerId !== pointer) return;
+    const early = !!timer;
+    stop();
+    if (early && e.type === "pointerup") showHint();
+  };
+  // Enter or Space on a focused gear arrives as a click without a pointer.
+  const click = (e) => {
+    if (held) { held = false; return; }
+    if (e.detail === 0 && pointer === null) open();
+  };
+  const menu = (e) => e.preventDefault();
+  button.addEventListener("pointerdown", down);
+  button.addEventListener("pointermove", move);
+  button.addEventListener("pointerup", up);
+  button.addEventListener("pointercancel", up);
+  button.addEventListener("click", click);
+  button.addEventListener("contextmenu", menu);
+  entryCleanups.push(() => {
+    stop(); clearTimeout(hintTimer); hint.remove();
+    button.removeEventListener("pointerdown", down);
+    button.removeEventListener("pointermove", move);
+    button.removeEventListener("pointerup", up);
+    button.removeEventListener("pointercancel", up);
+    button.removeEventListener("click", click);
+    button.removeEventListener("contextmenu", menu);
+    if (!entryOwnsElement) { ring.svg.remove(); button.classList.remove("is-holding"); }
+  });
   return entryEl;
 }
 

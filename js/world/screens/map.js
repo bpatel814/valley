@@ -315,7 +315,7 @@ export const map = {
     };
     const invite = () => {
       if (!this._alive || document.hidden || router.current() !== 'map') return;
-      if (this._leaving || router.isMoving() || session.isBreakLocked() || this.root.querySelector('dialog[open]') || document.querySelector('.play-entry-cover')) {
+      if (this._leaving || router.isMoving() || session.isBreakLocked() || this.root.querySelector('dialog[open]') || document.querySelector('.play-entry-cover, .rv-adult-gate')) {
         timer = setTimeout(invite,8000); return;
       }
       const shown = el => { const box = el.getBoundingClientRect(); return box.left >= 0 && box.right <= innerWidth+1; };
@@ -418,8 +418,10 @@ export const map = {
       const box = el.getBoundingClientRect(), view = root.getBoundingClientRect();
       return {x:box.left-view.left, y:box.top-view.top, w:Math.max(64,box.width), h:Math.max(64,box.height)};
     });
-    // Reserve both corners even while the grown-up button is still mounting.
-    controls.push({x:0,y:0,w:76,h:76},{x:width-76,y:0,w:76,h:76});
+    // Reserve the corners even while the grown-up gear is still mounting: Home's
+    // spot top-left stays clear (a second Home tap lands on snow), and the sound
+    // button and the gear under it share the top-right column.
+    controls.push({x:0,y:0,w:76,h:76},{x:width-84,y:0,w:84,h:172});
     // iPad fullscreen: the system exit sits in the corner and the gear steps below it.
     if (document.documentElement.dataset.ipadChrome === 'fullscreen') controls.push({x:0,y:0,w:112,h:196});
     const doors = this._items.filter(item => item.el.dataset.destination);

@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "04179158a187";
+const CACHE_VERSION = "90fb8951aebc";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -3682,7 +3682,7 @@ const PRECACHE_REVISIONS = {
   "./css/map.css": "e21bfd0b5fc9",
   "./css/mark-magic.css": "5b458669d032",
   "./css/music-band.css": "403e79e386f1",
-  "./css/parent.css": "444524fcdc7f",
+  "./css/parent.css": "ebcc3c2a6ad3",
   "./css/picnic.css": "5a5f6dd9f06d",
   "./css/picture-post.css": "f6c30cb69577",
   "./css/play-stage.css": "4c87b9591165",
@@ -3699,11 +3699,11 @@ const PRECACHE_REVISIONS = {
   "./css/town-tracks.css": "9fb95b992db3",
   "./css/toy-workshop.css": "0dfa3247b909",
   "./css/valley-home.css": "3d4b8fa46c4f",
-  "./css/valley.css": "652c7dd8e787",
+  "./css/valley.css": "8d14288d0fd3",
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/word-alive.css": "7c6ac0e33d04",
-  "./demo.html": "db6fac8db666",
-  "./index.html": "619ff87772e7",
+  "./demo.html": "00580ce8b6a7",
+  "./index.html": "2d76c67f9a23",
   "./js/app.js": "10541474f6a0",
   "./js/audio/music.js": "1cf866c053b9",
   "./js/audio/recorder.js": "772f7771a61d",
@@ -3826,7 +3826,7 @@ const PRECACHE_REVISIONS = {
   "./js/engine/viewport.js": "4b130b3aff52",
   "./js/parent/corner.js": "2985ac148423",
   "./js/parent/gallery.js": "1955737d133b",
-  "./js/parent/gate.js": "37472fc5669b",
+  "./js/parent/gate.js": "c1d89944a43b",
   "./js/parent/listening-catalog.js": "635f591c7108",
   "./js/parent/listening-room.js": "73f14de6cbba",
   "./js/parent/listening-ui.js": "8c0ace9d4b78",
@@ -3897,7 +3897,7 @@ const PRECACHE_REVISIONS = {
   "./js/world/name-gifts.js": "623a8b12f368",
   "./js/world/palette.js": "face2cb20a96",
   "./js/world/picture-view.js": "60448bd37230",
-  "./js/world/pip.js": "38e1da458490",
+  "./js/world/pip.js": "66c41f5e99df",
   "./js/world/play-invitation.js": "8c1f1bd8a634",
   "./js/world/router.js": "2ac7d7960e9a",
   "./js/world/scene.js": "e860c40c49b7",
@@ -3914,7 +3914,7 @@ const PRECACHE_REVISIONS = {
   "./js/world/screens/grandma.js": "b076c0b9ae60",
   "./js/world/screens/ice-cream-shop.js": "0bbbef10ad3f",
   "./js/world/screens/mama-break.js": "40effaa08f25",
-  "./js/world/screens/map.js": "374a4a31a0b4",
+  "./js/world/screens/map.js": "26e60cc48642",
   "./js/world/screens/meadow.js": "54a9c49bba2a",
   "./js/world/screens/music-band.js": "214e44c4bb65",
   "./js/world/screens/picnic.js": "a07903695658",
