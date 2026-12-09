@@ -13,6 +13,7 @@ export function addScenery(root, region = 'map', { foreground = true } = {}) {
   const themed = seasonal && art.has(seasonal);
   const keys = themed ? [seasonal] : ['bg/shared/layer0', `bg/${sceneRegion}/layer1`];
   if (foreground && !themed) keys.push(`bg/${sceneRegion}/layer2`);
+  const layers = [];
   keys.forEach((key, index) => {
     const source = art.get(key);
     if (!source) return;
@@ -20,17 +21,20 @@ export function addScenery(root, region = 'map', { foreground = true } = {}) {
     img.className = `scene-layer scene-layer--${index}`;
     img.alt = '';
     img.draggable = false;
-    backdrop.append(img);
+    layers.push(img);
   });
-  if (['map', 'bridge', 'garden', 'meadow'].includes(region)) {
-    const painted = valleyLandscape(region, settings.get());
-    if (painted) {
-      const image = document.createElement('img');
-      image.className = 'scene-layer scene-landscape'; image.alt = ''; image.draggable = false;
-      image.addEventListener('error', () => image.remove(), {once:true});
-      image.src = painted;
-      backdrop.append(image);
-    }
+  const painted = ['map', 'bridge', 'garden', 'meadow'].includes(region) ? valleyLandscape(region, settings.get()) : null;
+  // The painted valley is opaque and covers every layer. When its route already
+  // decoded it (title, map) the hidden layers are left out; otherwise they show
+  // while it loads, and they come back if it fails.
+  const decoded = painted ? art.landscape?.(painted) : null;
+  if (!decoded) backdrop.append(...layers);
+  if (painted) {
+    const image = decoded ? decoded.cloneNode() : document.createElement('img');
+    image.className = 'scene-layer scene-landscape'; image.alt = ''; image.draggable = false;
+    image.addEventListener('error', () => { image.remove(); if (decoded) backdrop.prepend(...layers); }, {once:true});
+    if (!decoded) image.src = painted;
+    backdrop.append(image);
   }
   root.prepend(backdrop);
   if (halloweenActive(settings.get()) && art.has('halloween/treat-bucket-v1')) {

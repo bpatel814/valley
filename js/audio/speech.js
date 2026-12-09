@@ -110,15 +110,19 @@ function el() {
 let narratorIndex = null;       // Map of keys to { text, file } verified by the manifest
 let narratorIndexPending = null;
 
-/** The narrator pack's manifest (assets/voices/neural/manifest.json), fetched once. A
- *  missing manifest (the optional pack was never built) is tolerated as an empty map. */
+/** The narrator pack's manifest, fetched once: manifest.runtime.json (the fields read
+ *  here, a quarter of the bytes; tools/build_precache.py writes it), else the full
+ *  manifest.json. A missing manifest (the optional pack was never built) is tolerated
+ *  as an empty map. */
+const readManifest = (name) => fetch(VOICES_ROOT + "neural/" + name, { cache: "no-cache" })
+  .then((r) => (r.ok ? r.json() : null))
+  .catch(() => null);
 function narratorIndexOnce() {
   if (narratorIndex) return Promise.resolve(narratorIndex);
   if (narratorIndexPending) return narratorIndexPending;
   if (typeof fetch !== "function") { narratorIndex = new Map(); return Promise.resolve(narratorIndex); }
-  narratorIndexPending = fetch(VOICES_ROOT + "neural/manifest.json", { cache: "no-cache" })
-    .then((r) => (r.ok ? r.json() : null))
-    .catch(() => null)
+  narratorIndexPending = readManifest("manifest.runtime.json")
+    .then((j) => (j && Array.isArray(j.keys) ? j : readManifest("manifest.json")))
     .then((j) => {
       const keys = j && Array.isArray(j.keys) ? j.keys : [];
       narratorIndex = new Map(keys.flatMap((key) => {

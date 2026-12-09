@@ -11,7 +11,7 @@
 const MANIFEST_URL = "assets/art/manifest.json";
 import settings from '../state/settings.js';
 import { usesFullCorner } from '../data/cat-corner-mode.js';
-import { halloweenActive, seasonalArtKey, seasonalBackgroundKey, seasonLogo, seasonLogoFallback } from '../data/season.js';
+import { halloweenActive, seasonalArtKey, seasonalBackgroundKey, seasonLogo, seasonLogoFallback, valleyLandscape } from '../data/season.js';
 const BASE = "assets/art/";
 
 // WebP siblings for older PNG-only manifest entries. PNG stays available on decode failure.
@@ -42,6 +42,7 @@ let loaded = false;
 let manifestPromise = null;
 const images = new Map(); // key -> HTMLImageElement (only successfully decoded ones)
 const pending = new Map();
+const landscapes = new Map(); // painted valley URL -> decoded <img>; scene.js clones it
 const directPending = new Map();
 const directLoaded = new Set();
 const warmScheduled = new Set();
@@ -55,7 +56,6 @@ const prefix = (...keys) => ({ prefix: keys });
 const ROUTE_ART = Object.freeze({
   welcome: [
     exact(
-      "bg/shared/layer0", "bg/map/layer1", "bg/map/layer2",
       "characters/pip_idle", "characters/caterpillar_idle",
       "characters/unicorn_idle", "characters/unicorn_idle_grey", "characters/family_child1_idle",
       "ui/veer-title", "ui/veers-valley-logo"
@@ -64,7 +64,7 @@ const ROUTE_ART = Object.freeze({
   ],
   map: [
     exact(
-      "bg/stories/day", "places/art", "places/together",
+      "places/art", "places/together",
       "characters/caterpillar_idle", "characters/unicorn_idle", "characters/unicorn_idle_grey",
       "characters/bridge_idle", "characters/discovery_idle", "characters/family_child1_idle",
       "ui/veer-title", "ui/veers-valley-logo"
@@ -292,6 +292,25 @@ export async function ensure(keysToLoad) {
   };
 }
 
+// The title's layered valley (sky, hills, foreground) only shows when its painted
+// landscape cannot: outside Halloween the painting always covers all three.
+const TITLE_LAYERS = ["bg/shared/layer0", "bg/map/layer1", "bg/map/layer2"];
+
+/** Decode the painted valley a title or map scene shows (season-aware, see
+ * valleyLandscape), so it is there on the first frame. Without one (Halloween)
+ * or if it will not load, decode the layers it would have covered instead. */
+function ensureLandscape(region, fallback = []) {
+  const url = valleyLandscape(region, settings.get());
+  if (url && landscapes.has(url)) return Promise.resolve();
+  if (!url) return ensure(fallback);
+  return loadImageSources([url]).then(img => img ? void landscapes.set(url, img) : ensure(fallback));
+}
+
+/** The decoded painted valley for this URL, if a route already loaded it. */
+export function landscape(url) {
+  return landscapes.get(url) || null;
+}
+
 /** Decode all art a route reads synchronously, plus intentional direct image URLs. */
 export async function ensureRoute(route, params = {}) {
   await load();
@@ -302,6 +321,7 @@ export async function ensureRoute(route, params = {}) {
     ['welcome', 'map'].includes(id) && halloweenActive(settings.get())
       ? loadDirect([seasonLogo({id:'rayna', logo:'raynas-valley-logo'}, settings.get()), seasonLogoFallback({id:'rayna', logo:'raynas-valley-logo'}, settings.get())]) : Promise.resolve(),
     Promise.all((ROUTE_DIRECT[id] || []).map(loadDirect)),
+    id === "welcome" ? ensureLandscape("map", TITLE_LAYERS) : id === "map" ? ensureLandscape("map") : Promise.resolve(),
   ]);
   return result;
 }
@@ -354,5 +374,5 @@ export function keys() {
   return Object.keys(manifest);
 }
 
-export const art = { load, ensure, ensureRoute, warmRoute, routeKeys, get, getOriginal, has, anchor, keys };
+export const art = { load, ensure, ensureRoute, warmRoute, routeKeys, get, getOriginal, has, anchor, keys, landscape };
 export default art;

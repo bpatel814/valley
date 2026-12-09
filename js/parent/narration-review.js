@@ -31,7 +31,9 @@ export function narrationReviewEntries(manifest) {
 }
 
 export async function loadNarrationReview() {
-  const response = await fetch(new URL('manifest.json', voiceRoot), { cache: 'no-cache' });
+  // The slim runtime manifest has every field read here and is in the offline cache.
+  let response = await fetch(new URL('manifest.runtime.json', voiceRoot), { cache: 'no-cache' }).catch(() => null);
+  if (!response?.ok) response = await fetch(new URL('manifest.json', voiceRoot), { cache: 'no-cache' });
   if (!response.ok) throw new Error('The Heart samples could not be checked on this address.');
   return narrationReviewEntries(await response.json());
 }
