@@ -41,6 +41,7 @@ import { WATER_GARDEN_KEY, normalizeWaterGardenStore, flushWaterGarden } from ".
 import picturePostState, { PICTURE_POST_KEY, normalizePicturePostState, postGalleryKey, postGalleryRow } from "../state/picture-post.js";
 import { messageDayFields, messageDayError } from "../data/message-day.js";
 import { BRIDGE_DRAFTS_KEY, normaliseBridgeDrafts, flushBridgeWrites, resetBridgeDrafts } from "../state/bridge.js";
+import { DRAWING_LADDER_KEY, normaliseDrawingLadder } from "../state/drawing-ladder.js";
 import { TOY_WORKSHOP_KEY, flushToyWorkshop, loadToyWorkshop } from "../state/toy-workshop.js";
 import { normalizeToyWorkshop } from "../data/toy-workshop.js";
 import { SAVED_WORLDS, savedWorld, savedWorldLink, savedWorldStorageKey, checkBackupWorld, rememberHomeScreenWorld } from "../state/saved-world.js";
@@ -133,6 +134,7 @@ export const BACKUP_KV_KEYS = [
   SHOP_KEY, SHOP_MEMORY_KEY, SHOP_VISIT_KEY, SHOP_FAVORITES_KEY, PICNIC_KEY, BUILD_LAB_KEY, WATER_GARDEN_KEY, PICTURE_POST_KEY, BRIDGE_DRAFTS_KEY, TOY_WORKSHOP_KEY, ROLLING_RUN_KEY, MUSIC_BAND_KEY, ANIMAL_FRIENDS_KEY, MEADOW_DRAFTS_KEY, RIVER_RUN_KEY, GARDEN_DRAFTS_KEY,
   KITE_ROOF_KEY,
   TOWN_TRACKS_KEY,
+  DRAWING_LADDER_KEY,
 ];
 
 // Town is off by default; a Town that never opened in this page has nothing pending.
@@ -244,6 +246,7 @@ function normaliseBackupKv(key, value) {
   if (key === ROLLING_RUN_KEY) return normalizeRollingRun(value);
   if (key === TOY_WORKSHOP_KEY) return normalizeToyWorkshop(value);
   if (key === BRIDGE_DRAFTS_KEY) return normaliseBridgeDrafts(value);
+  if (key === DRAWING_LADDER_KEY) return normaliseDrawingLadder(value);
   if (key === PICNIC_KEY) return normalizePicnicStore(value);
   if (key === BUILD_LAB_KEY) return normalizeBuildLabState(value);
   if (key === WATER_GARDEN_KEY) return normalizeWaterGardenStore(value);

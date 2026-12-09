@@ -13,6 +13,7 @@ import progress from "../../state/progress.js";
 import resume from "../../state/resume.js";
 import db from "../../state/db.js";
 import { saveBridgePicture, loadBridgeDrafts, saveBridgeDraft, deleteBridgeDraft, flushBridgeWrites, bridgeGuideRevision } from "../../state/bridge.js";
+import { loadDrawingLadder, ladderEntry, recordLadderFinish, RUNG_ROAD, RUNG_DOTS, RUNG_COPY, RUNG_HEART } from "../../state/drawing-ladder.js";
 import speech from "../../audio/speech.js";
 import sfx from "../../audio/sfx.js";
 
@@ -26,10 +27,14 @@ const ICONS = {
   follow: '<svg viewBox="0 0 96 96" aria-hidden="true"><path d="M19 67C29 30 57 23 76 48" fill="none" stroke="#9a7fe0" stroke-width="7" stroke-linecap="round" stroke-dasharray="2 15"/><circle cx="18" cy="68" r="10" fill="#ffe071" stroke="currentColor" stroke-width="4"/><path d="m67 38 12 10-15 6" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   copy: '<svg viewBox="0 0 96 96" aria-hidden="true"><path d="M48 14 58 36l24 3-18 16 5 24-21-13-21 13 5-24-18-16 24-3Z" fill="#eee8ff" stroke="#9a7fe0" stroke-width="5" stroke-linejoin="round"/><path d="m60 73 8-20 17-17 9 9-17 17Z" fill="#ff9b70" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/></svg>',
   invent: '<svg viewBox="0 0 96 96" aria-hidden="true"><path d="M13 67C26 34 42 76 54 45S76 32 84 52" fill="none" stroke="#f2799b" stroke-width="9" stroke-linecap="round"/><path d="m72 13 4 10 11 1-8 7 3 11-10-6-10 6 3-11-8-7 11-1Z" fill="#ffe071" stroke="currentColor" stroke-width="3"/></svg>',
+  dots: '<svg viewBox="0 0 96 96" aria-hidden="true"><g fill="#9a7fe0"><circle cx="18" cy="68" r="7"/><circle cx="32" cy="44" r="7"/><circle cx="50" cy="30" r="7"/><circle cx="68" cy="34" r="7"/><circle cx="80" cy="50" r="7"/></g></svg>',
+  heart: '<svg viewBox="0 0 96 96" aria-hidden="true"><path d="M48 82C36 71 13 57 13 36C13 22 31 14 48 30C65 14 83 22 83 36C83 57 60 71 48 82Z" fill="#ffb3c8" stroke="currentColor" stroke-width="6" stroke-linejoin="round"/></svg>',
   modes: '<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="5" y="13" width="16" height="38" rx="7" fill="#fff1ad" stroke="currentColor" stroke-width="3"/><rect x="24" y="13" width="16" height="38" rx="7" fill="#eee8ff" stroke="currentColor" stroke-width="3"/><rect x="43" y="13" width="16" height="38" rx="7" fill="#ffe1eb" stroke="currentColor" stroke-width="3"/><circle cx="13" cy="32" r="3" fill="#9a7fe0"/><path d="m32 25 3 6 6 1-5 4 1 7-5-3-5 3 1-7-5-4 6-1Z" fill="#ffe071"/><path d="M47 38c3-11 6 7 9-5" fill="none" stroke="#f2799b" stroke-width="3" stroke-linecap="round"/></svg>',
 };
 
 export const BRIDGE_SUBJECT_PAGE_SIZE = 5;
+const MODEL_LOOK_MS = 3200;   // by heart: how long the picture shows before it turns over
+const PEEK_MS = 1800;
 
 export function fitBridgePaper(width, height) {
   return Math.max(0, Math.min(Number(width) || 0, Number(height) || 0) - 8);
@@ -37,8 +42,33 @@ export function fitBridgePaper(width, height) {
 
 // Readiness is a choice, not a prerequisite or a measure of ability.
 export function bridgeDrawingOptions(step, mode = "") {
-  const independent = step === 2 || mode === "copy";
+  // Copy and by-heart paper are empty and read wherever she drew (the ladder's
+  // rungs 3 and 4). Invent is hers alone and is never checked.
+  if (mode === "copy" || mode === "heart") return { level: mode === "heart" ? 4 : 3, autoEvaluate: true, detectScribble: false, freePaper: true };
+  const independent = step === 2;
   return { level: independent ? 3 : step === 0 ? 0 : 2, autoEvaluate: !independent, detectScribble: !independent };
+}
+
+// The ladder's four rungs as Draw along papers.
+const RUNG_PAPER = [{ step: 0, mode: "" }, { step: 1, mode: "" }, { step: 1, mode: "copy" }, { step: 1, mode: "heart" }];
+export function bridgeRungPaper(rung) { return RUNG_PAPER[Math.max(0, Math.min(3, Number(rung) | 0))]; }
+export function bridgePaperRung(step, mode = "") {
+  return mode === "heart" ? RUNG_HEART : mode === "copy" ? RUNG_COPY : step === 0 ? RUNG_ROAD : step === 1 ? RUNG_DOTS : null;
+}
+export const bridgeDraftSlot = (id, step, mode = "") => `${id}:${mode === "copy" || mode === "heart" ? mode : step}`;
+
+/** After a finish: the same picture one rung up when she has just climbed it,
+ * otherwise the next picture on the shelf she has not drawn by heart yet. */
+export function bridgeNextAfter(item, climb, shelf, entryOf) {
+  if (climb?.climbed && !climb.entry?.heart) return { item, rung: climb.entry.rung };
+  const list = Array.isArray(shelf) && shelf.length ? shelf : [item];
+  const at = Math.max(0, list.findIndex(candidate => candidate.id === item.id));
+  for (let i = 1; i <= list.length; i++) {
+    const candidate = list[(at + i) % list.length];
+    const entry = entryOf(candidate);
+    if (!entry.heart) return { item: candidate, rung: entry.rung };
+  }
+  return { item, rung: entryOf(item).rung };
 }
 
 export function bridgeSubjectPage(page, items = DRAWINGS) {
@@ -90,7 +120,7 @@ export function bridgeCompletionPlan(step, options = {}) {
 // Route entry may have an empty strokes array. It is a location pointer, not a
 // request to erase this mode's independently owned paper.
 export function bridgeEntryDraft(item, step, mode, params = {}, drafts = new Map()) {
-  const key = `${item.id}:${mode === "copy" ? "copy" : step}`;
+  const key = bridgeDraftSlot(item.id, step, mode);
   const owned = drafts.get(key);
   if (owned) return owned;
   return { strokes: Array.isArray(params.strokes) ? params.strokes : [], attemptId: params.attemptId || null,
@@ -172,9 +202,10 @@ export const bridge = {
     if (this._drawingRetry) this._drawingRetry.disabled = true;
     let drafts;
     try {
-      const [stored,pictures] = await Promise.all([loadBridgeDrafts(),drawingPictureIndex()]);
+      const [stored,pictures,ladder] = await Promise.all([loadBridgeDrafts(),drawingPictureIndex(),loadDrawingLadder()]);
       drafts=stored;
-      if (this._active(visit)) this._pictureIndex=pictures;
+      if (this._active(visit)) { this._pictureIndex=pictures; this._ladder=ladder; }
+      if (this._active(visit)) this._heartPictures = await this._loadHeartPictures(ladder);
     }
     catch {
       if (!this._active(visit)) return;
@@ -197,7 +228,7 @@ export const bridge = {
   async _finishOpeningDrawings(params, visit, drafts) {
     const host = this.host;
     for (const draft of drafts.drafts) {
-      const key = draft.mode === "copy" ? `${draft.id}:copy` : `${draft.id}:${draft.step}`;
+      const key = bridgeDraftSlot(draft.id, draft.step, draft.mode);
       this._modeDrafts.set(key, draft);
     }
 
@@ -241,10 +272,11 @@ export const bridge = {
 
     const item = drawingById(params.id);
     if (item) {
-      const saved = progress.get().drawings && progress.get().drawings[item.id];
-      const step = Number.isInteger(params.step) ? Math.max(0, Math.min(2, params.step)) : nextDrawingStep(saved);
-      const draft = bridgeEntryDraft(item, step, params.mode, params, this._modeDrafts);
-      await this._start(item, step, draft.strokes, draft.attemptId, draft.coordinateSpace, params.mode, draft.guideRevision);
+      const paper = bridgeRungPaper(this._entry(item).rung);
+      const step = Number.isInteger(params.step) ? Math.max(0, Math.min(2, params.step)) : paper.step;
+      const mode = Number.isInteger(params.step) ? params.mode : paper.mode;
+      const draft = bridgeEntryDraft(item, step, mode, params, this._modeDrafts);
+      await this._start(item, step, draft.strokes, draft.attemptId, draft.coordinateSpace, mode, draft.guideRevision);
     } else {
       await this._showPicker();
       if (!this._active(visit)) return;
@@ -253,6 +285,56 @@ export const bridge = {
   },
 
   _showPicker(page = this._pickerPage || 0) { return this._transition(() => this._renderPicker(page)); },
+
+  /** Where this picture stands on its ladder (road, dots, copy, by heart). */
+  _entry(item) {
+    return ladderEntry(this._ladder, item.id, progress.get().drawings?.[item.id]?.steps);
+  },
+
+  /** Her newest kept drawing of this picture with every part (dots, copy or by heart). */
+  async _latestWholeDrawing(item) {
+    const keys = [...(this._pictureIndex?.get(item.id) || [])].sort((a, b) => b.day.localeCompare(a.day));
+    let best = null;
+    for (const { key, day } of keys) {
+      if (best && day < keys[0].day) break;
+      try {
+        const row = await db.get("gallery", key);
+        if (row?.id === item.id && (row.step | 0) >= 1 && row.png?.startsWith("data:image/png;base64,") && (!best || row.at > best.at)) best = row;
+      } catch { /* the painting stays */ }
+    }
+    return best?.png || null;
+  },
+
+  /** Pictures she has drawn by heart: her own drawing becomes the card. */
+  async _loadHeartPictures(ladder) {
+    const pictures = new Map();
+    for (const [id, entry] of Object.entries(ladder?.subjects || {})) {
+      if (!entry.heart || !entry.heartKey) continue;
+      try {
+        const row = await db.get("gallery", entry.heartKey);
+        if (row?.id === id && typeof row.png === "string" && row.png.startsWith("data:image/png;base64,")) pictures.set(id, row.png);
+      } catch { /* the painted card stays */ }
+    }
+    return pictures;
+  },
+
+  /** Four small marks: road, dots, copy, by heart. Filled as the picture climbs. */
+  _ladderMarks(item, className, { now = null, into = null } = {}) {
+    const entry = this._entry(item);
+    const marks = into || document.createElement("span");
+    marks.className = className;
+    marks.setAttribute("aria-hidden", "true");
+    ["follow", "dots", "copy", "heart"].forEach((icon, rung) => {
+      const mark = document.createElement("i");
+      const done = rung < entry.rung || (rung === RUNG_HEART && entry.heart);
+      mark.className = `bridge-rung${done ? " is-done" : ""}${now === rung ? " is-now" : ""}`;
+      mark.innerHTML = done && rung < RUNG_HEART ? ICONS.done : ICONS[icon];
+      marks.appendChild(mark);
+    });
+    marks.dataset.rung = String(entry.rung);
+    if (entry.heart) marks.dataset.heart = "true";
+    return marks;
+  },
 
   _renderPicker(page) {
     this._destroyTracer();
@@ -279,7 +361,12 @@ export const bridge = {
       button.type = "button";
       button.className = "bridge-choice tap";
       button.setAttribute("aria-label", item.label);
-      appendSubjectArt(button, item, "bridge-choice-art");
+      const heartPicture = this._heartPictures?.get(item.id);
+      if (heartPicture) {
+        // She drew this one by heart: her own drawing is the card now.
+        button.append(drawingPhoto({ png: heartPicture }, "bridge-choice-art bridge-choice-own"));
+        button.classList.add("is-by-heart");
+      } else appendSubjectArt(button, item, "bridge-choice-art");
       const saved=progress.get().drawings?.[item.id];
       const drafts=[...this._modeDrafts.values()].filter(d=>d.id===item.id && d.strokes?.length).sort((a,b)=>b.at-a.at);
       if (item===featured) {
@@ -287,17 +374,19 @@ export const bridge = {
         ribbon.textContent='★'; ribbon.setAttribute('aria-hidden','true'); button.appendChild(ribbon);
         button.setAttribute('aria-description',"Today's drawing");
       }
-      if (drafts.length || saved?.steps?.some(Boolean)) {
-        const dots=document.createElement('span'); dots.className='bridge-choice-progress';
-        dots.setAttribute('aria-hidden','true'); dots.textContent=drafts.length?'✎':[0,1,2].map(i=>saved.steps[i]?'●':'○').join(' ');
-        button.appendChild(dots);
+      button.appendChild(this._ladderMarks(item, "bridge-choice-ladder"));
+      if (drafts.length) {
+        const pencil=document.createElement('span'); pencil.className='bridge-choice-progress';
+        pencil.setAttribute('aria-hidden','true'); pencil.textContent='✎';
+        button.appendChild(pencil);
       }
       tapify(button, () => {
         if (!this._alive || this._workView !== view) return;
         sfx.play("tap");
         speech.object(item.id);
-        const draft=drafts[0], step=draft?.step ?? nextDrawingStep(saved);
-        this._start(item,step,draft?.strokes,draft?.attemptId,draft?.coordinateSpace,draft?.mode,draft?.guideRevision);
+        const draft=drafts[0], paper=bridgeRungPaper(this._entry(item).rung);
+        if (draft) this._start(item,draft.step,draft.strokes,draft.attemptId,draft.coordinateSpace,draft.mode,draft.guideRevision);
+        else this._start(item,paper.step,null,null,null,paper.mode);
       });
       subjects.appendChild(button);
     }
@@ -401,7 +490,7 @@ export const bridge = {
         if (!this._alive || this._workView !== view) return;
         sfx.play("tap");
         if (mode === "watch") { this._showWatch(item); return; }
-        const key = mode === "copy" ? `${item.id}:copy` : `${item.id}:${step}`;
+        const key = bridgeDraftSlot(item.id, step, mode);
         const draft = this._modeDrafts.get(key);
         this._start(item, step, draft && draft.strokes, draft && draft.attemptId, draft && draft.coordinateSpace, mode, draft && draft.guideRevision);
       });
@@ -457,13 +546,13 @@ export const bridge = {
   _renderStart(item, step, savedStrokes, attemptId, coordinateSpace, mode, guideRevision) {
     this._destroyTracer();
     if (mode !== "watch" && !savedStrokes && !attemptId) {
-      const key = mode === "copy" ? `${item.id}:copy` : `${item.id}:${step}`;
+      const key = bridgeDraftSlot(item.id, step, mode);
       const draft = this._modeDrafts.get(key);
       if (draft) ({ strokes: savedStrokes, attemptId, coordinateSpace, guideRevision } = draft);
     }
     this.item = item;
     this.step = step;
-    this.mode = mode === "copy" || mode === "watch" ? "copy" : "";
+    this.mode = mode === "copy" || mode === "watch" ? "copy" : mode === "heart" ? "heart" : "";
     this._watching = mode === "watch";
     this.guideRevision = bridgeGuideRevision(item.id, guideRevision, savedStrokes);
     this.attemptId = attemptId || newAttempt(item.id, step);
@@ -480,12 +569,25 @@ export const bridge = {
         '<div class="bridge-paper-stage"><div class="bridge-paper"><div class="bridge-canvas"></div></div></div>' +
         '<div class="bridge-footer"><div class="bridge-tool-host" aria-label="Drawing tools"></div></div>' +
       '</div>';
-    this.main.querySelector(".bridge-work-label").textContent = this.mode === "copy" ? "Copy" : step === 2 ? "Invent" : "Try";
+    this.main.querySelector(".bridge-work-label").textContent = this.mode === "heart" ? "By heart" : this.mode === "copy" ? "Copy" : step === 2 ? "Invent" : "Try";
+    this.rung = this._watching ? null : bridgePaperRung(step, this.mode);
+    this._peeks = 0;
+    this._dotsBack = false;
 
     this.model = this.main.querySelector(".bridge-model");
     appendSubjectArt(this.model, item, "bridge-model-art");
     this.model.setAttribute("aria-description", item.guideDescription);
-    if(mode!=="watch" && this._pictureIndex?.has(item.id)) {
+    // Copy and by heart: the picture to copy is her own last whole drawing of it
+    // (the parts she drew on the dots, painted), not the painting, which may show
+    // more than the parts (Bear's whole body, Mama's arms).
+    if (this.mode === "copy" || this.mode === "heart") {
+      void this._latestWholeDrawing(item).then(png => {
+        if (!png || this._workView !== view || !this._alive || !this.model) return;
+        this.model.replaceChildren?.(drawingPhoto({ png }, "bridge-model-art bridge-model-own"));
+      });
+    }
+    // Her first try waits beside the paper, but not while she draws from memory.
+    if(mode!=="watch" && this.mode!=="heart" && this._pictureIndex?.has(item.id)) {
       void visibleDrawingPictures(this._pictureIndex,item.id).then(([first])=>{
         if(!first || this._workView!==view || !this._alive) return;
         const firstTry=drawingPhoto(first.row,'bridge-first-try');
@@ -495,14 +597,19 @@ export const bridge = {
     }
     this.model.setAttribute("aria-label", step === 2 ? "hide example" : item.label);
     if (step === 2) tapify(this.model, () => { if (this._alive && view === this._workView) this._toggleModel(); });
+    else if (this.mode === "heart") tapify(this.model, () => { if (this._alive && view === this._workView) this._peek(); });
     else this.model.disabled = true;
 
+    // Where this picture is on its ladder: road, dots, copy, by heart.
     const steps = this.main.querySelector(".bridge-steps");
-    for (let i = 0; i < 3; i += 1) {
-      const dot = document.createElement("span");
-      dot.className = `bridge-step ${i < step ? "is-done" : i === step ? "is-now" : ""}`;
-      dot.innerHTML = i < step ? ICONS.done : ICONS[["follow", "copy", "invent"][i]];
-      steps.appendChild(dot);
+    if (this.rung != null) this._ladderMarks(item, "bridge-steps bridge-ladder", { now: this.rung, into: steps });
+    else {
+      for (let i = 0; i < 3; i += 1) {
+        const dot = document.createElement("span");
+        dot.className = `bridge-step ${i < step ? "is-done" : i === step ? "is-now" : ""}`;
+        dot.innerHTML = i < step ? ICONS.done : ICONS[["follow", "copy", "invent"][i]];
+        steps.appendChild(dot);
+      }
     }
 
     this.doneButton = iconButton("done", "save my drawing", "bridge-done", () => {
@@ -548,7 +655,35 @@ export const bridge = {
       }
     }
     this._updateDone();
-    if (mode !== "watch") speech.say(stagePhrase(this.mode === "copy" ? 2 : step));
+    if (this.mode === "heart") this._hideModelSoon(view, item);
+    else if (this.mode === "copy" && mode !== "watch") speech.say("ui_your_turn_rayna");
+    else if (mode !== "watch") speech.say(stagePhrase(step));
+  },
+
+  // By heart: the picture shows for a moment, then turns over to an eye. A tap on
+  // the eye peeks for a moment; a peek is help, so that finish does not climb.
+  _hideModelSoon(view, item) {
+    const model = this.model;
+    model.setAttribute("aria-label", "peek at " + item.label);
+    clearTimeout(this._modelTimer);
+    this._modelTimer = setTimeout(() => {
+      if (!this._alive || view !== this._workView || this.model !== model) return;
+      model.classList.add("is-hidden");
+      speech.say("ui_your_turn_rayna");
+    }, MODEL_LOOK_MS);
+  },
+
+  _peek() {
+    const model = this.model, view = this._workView;
+    if (!model || this.mode !== "heart" || this._blocked() || !model.classList.contains("is-hidden")) return;
+    this._peeks += 1;
+    this._helped = true;
+    sfx.play("tap");
+    model.classList.remove("is-hidden");
+    clearTimeout(this._modelTimer);
+    this._modelTimer = setTimeout(() => {
+      if (this._alive && view === this._workView && this.model === model && this.mode === "heart" && !this._dotsBack) model.classList.add("is-hidden");
+    }, PEEK_MS);
   },
 
   _layoutPaper() {
@@ -575,18 +710,48 @@ export const bridge = {
   // She lifted and parts are still undrawn: the tracer has lit them. After two
   // whole tries that did not land, the hand walks the first missing part, as
   // Show me does. That turn counts as helped. Nothing says wrong.
+  // On copy or by-heart paper nothing glows on her empty paper: the picture beside
+  // it bobs instead. After two whole tries that did not land there, the broom takes
+  // her lines and the dots come back for this turn, with the hand on the first part.
   _onMiss({ tries, counted }, tracer) {
-    if (!this._alive || this.tracer !== tracer || this._watching || this._blocked() || this.mode === "copy" || this.step >= 2) return;
-    if (counted) this._helped = true;
+    if (!this._alive || this.tracer !== tracer || this._watching || this._blocked() || this.step >= 2) return;
+    const free = (this.mode === "copy" || this.mode === "heart") && !this._dotsBack;
+    if (counted && !free) this._helped = true;
+    if (free) this._nudgeModel();
     if (tries < 2) return;
     this._helped = true;
     tracer.resetTries();
+    if (free) { void this._dotsComeBack(tracer); return; }
     tracer.showMe();
     speech.say("ui_show_me");
   },
 
+  _nudgeModel() {
+    const model = this.model;
+    if (!model?.animate || document.documentElement.classList.contains("reduced-motion")) return;
+    model.animate([{ transform: "scale(1)" }, { transform: "scale(1.16)" }, { transform: "scale(1)" }], { duration: 650, iterations: 2, easing: "ease-in-out" });
+  },
+
+  async _dotsComeBack(tracer) {
+    if (this._dotsBack || this._sweepingHelp) return false;
+    this._sweepingHelp = true;
+    const view = this._workView;
+    try {
+      const swept = await tracer.sweepAway();
+      if (!swept || !this._alive || this.tracer !== tracer || view !== this._workView) return false;
+      this._dotsBack = true;
+      clearTimeout(this._modelTimer);
+      this.model?.classList.remove("is-hidden");
+      tracer.freePaper = false;
+      tracer.setLevel(2);
+      tracer.showMe();
+      speech.say("ui_show_me");
+      return true;
+    } finally { this._sweepingHelp = false; }
+  },
+
   _handleResult(result) {
-    if (!this.tracer || this.step >= 2 || this.mode === "copy" || this._watching || this._finishing) return;
+    if (!this.tracer || this.step >= 2 || this._watching || this._finishing) return;
     if (result?.reason === "scribble") {
       const tracer = this.tracer;
       const visit = this._visit;
@@ -634,7 +799,7 @@ export const bridge = {
     if (!this.tracer || !this.item || this._watching || !Number.isInteger(this.step)) return null;
     const snapshot = this._snapshot();
     return {
-      id: this.item.id, step: this.step, mode: this.mode === "copy" ? "copy" : this.step === 2 ? "invent" : "try",
+      id: this.item.id, step: this.step, mode: this.mode === "copy" || this.mode === "heart" ? this.mode : this.step === 2 ? "invent" : "try",
       strokes: snapshot.strokes,
       coordinateSpace: snapshot.coordinateSpace,
       attemptId: this.attemptId,
@@ -662,7 +827,7 @@ export const bridge = {
       if (!teardown && !this._active(visit)) return false;
       try {
         if (draft) {
-          const key = `${draft.id}:${draft.mode === "copy" ? "copy" : draft.step}`;
+          const key = bridgeDraftSlot(draft.id, draft.step, draft.mode);
           if (draft.strokes.length) {
             if (draft.coordinateSpace !== "glyph") throw Object.assign(new Error("legacy pixel paper"), { code: "bridge-pixel-draft" });
             const saved = await saveBridgeDraft(draft);
@@ -675,7 +840,7 @@ export const bridge = {
           if (pointer && this._active(visit)) {
             // The durable draft owns every point. The resume row only identifies
             // the last viewed mode and is serialized before route entry.
-            await db.put("kv", "resume", { screen: "bridge", params: { id: draft.id, step: draft.step, mode: draft.mode === "copy" ? "copy" : "", attemptId: draft.attemptId, coordinateSpace: draft.coordinateSpace, guideRevision: draft.guideRevision }, strokes: [], at: Date.now() });
+            await db.put("kv", "resume", { screen: "bridge", params: { id: draft.id, step: draft.step, mode: draft.mode === "copy" || draft.mode === "heart" ? draft.mode : "", attemptId: draft.attemptId, coordinateSpace: draft.coordinateSpace, guideRevision: draft.guideRevision }, strokes: [], at: Date.now() });
           }
         }
         if (this._active(visit)) { this._draftIssue = ""; this._paintSaveStatus(); }
@@ -708,7 +873,7 @@ export const bridge = {
     } finally { if (this._visit === visit) { this._moving = false; this._paintSaveStatus(); bus.emit("activity:idle"); } }
   },
 
-  _draftKey() { return `${this.item.id}:${this.mode === "copy" ? "copy" : this.step}`; },
+  _draftKey() { return bridgeDraftSlot(this.item.id, this.step, this.mode); },
 
   _toggleModel() {
     if (!this.model || this.step !== 2 || this._blocked()) return;
@@ -733,6 +898,9 @@ export const bridge = {
     const mode = this.mode;
     const draftKey = this._draftKey();
     const plan = bridgeCompletionPlan(step, options);
+    const rung = this.rung, helped = !!this._helped;
+    // A picture first climbed now starts from the steps finished before this one.
+    const priorSteps = (progress.get().drawings?.[item.id]?.steps || []).slice();
     try {
       if (!await this._rememberModeDraft()) { if (this._active(visit)) this.tracer?.continueDrawing?.(); return false; }
       if (!this._active(visit)) return false;
@@ -763,9 +931,21 @@ export const bridge = {
       await resume.clear();
       if (!this._active(visit) || this.item !== item) return false;
       sfx.play("sparkle");
-      if (plan.matched) speech.praise(plan.tier);
+      // The ladder: a finish with no help climbs this picture one rung.
+      let climb = null;
+      if (plan.matched && rung != null) {
+        try {
+          climb = await recordLadderFinish(item.id, rung, { helped, steps: priorSteps,
+            heartKey: rung === RUNG_HEART ? savedPicture.key : "" });
+          if (this._ladder) this._ladder.subjects[item.id] = climb.entry;
+          if (climb.newHeart && png) this._heartPictures?.set(item.id, png);
+        } catch { climb = null; }
+      }
+      if (!this._active(visit) || this.item !== item) return false;
+      if (climb?.newHeart) speech.say("shop_remembered");
+      else if (plan.matched) speech.praise(plan.tier);
       else if (!db.isMemory()) speech.say("bridge_saved");
-      this._showReward({ item, step, png, snapshot, drawingResult, playResult, plan });
+      this._showReward({ item, step, png, snapshot, drawingResult, playResult, plan, climb, rung });
       return true;
     } catch (error) {
       if (this._active(visit)) { this._draftIssue = error.code || "bridge-write"; this.tracer?.continueDrawing?.(); }
@@ -775,7 +955,7 @@ export const bridge = {
     }
   },
 
-  _showReward({ item, step, png, snapshot, drawingResult, playResult, plan, archived=false }) {
+  _showReward({ item, step, png, snapshot, drawingResult, playResult, plan, climb=null, rung=null, archived=false }) {
     this._destroyTracer();
     const view = this._workView;
     this._finishing = false;
@@ -809,18 +989,24 @@ export const bridge = {
 
     const actions = this.main.querySelector(".bridge-reward-actions");
     const shelf=this._shelf || drawingShelf(settings.get());
-    const next=plan?.matched || step===2 ? nextDrawingChallenge(item,step,shelf) : {item,step,count:glyphForStep(item,step).strokes.length};
-    const primary = iconButton("next","Draw "+next.item.label+" next, "+next.count+" strokes","bridge-primary", () => {
+    // The big card: the same picture one rung up when she has just climbed it,
+    // otherwise the next picture on the shelf not yet drawn by heart.
+    const next = archived || !plan?.matched ? { item, rung: rung ?? this._entry(item).rung }
+      : bridgeNextAfter(item, climb, shelf, candidate => this._entry(candidate));
+    const nextPaper = bridgeRungPaper(next.rung);
+    const rungName = ["on the road", "on the dots", "beside the picture", "by heart"][next.rung];
+    const primary = iconButton("next","Draw "+next.item.label+" "+rungName,"bridge-primary", () => {
       if (!this._alive || this._workView !== view) return;
       sfx.play("tap");
-      this._start(next.item,next.step);
+      this._start(next.item,nextPaper.step,null,null,null,nextPaper.mode);
     });
     primary.innerHTML='';
-    primary.dataset.nextId=next.item.id; primary.dataset.nextStep=String(next.step);
-    appendSubjectArt(primary,next.item,'bridge-next-picture');
-    const steps=document.createElement('span'); steps.className='bridge-next-marks'; steps.setAttribute('aria-hidden','true');
-    for(let i=0;i<next.count;i++) steps.append(document.createElement('i'));
-    primary.append(steps);
+    primary.dataset.nextId=next.item.id; primary.dataset.nextStep=String(nextPaper.step); primary.dataset.nextRung=String(next.rung);
+    if (climb?.climbed && next.item === item) primary.classList.add("is-climb");
+    const ownCard = this._heartPictures?.get(next.item.id);
+    if (ownCard) primary.append(drawingPhoto({ png: ownCard }, 'bridge-next-picture'));
+    else appendSubjectArt(primary,next.item,'bridge-next-picture');
+    primary.append(this._ladderMarks(next.item, 'bridge-next-marks bridge-next-ladder', { now: next.rung }));
     const choose = iconButton("choose", "choose another picture", "bridge-choose", () => {
       if (!this._alive || this._workView !== view) return;
       sfx.play("tap");
@@ -828,10 +1014,11 @@ export const bridge = {
       this._showPicker(Math.floor(index / BRIDGE_SUBJECT_PAGE_SIZE));
       speech.say("ui_lets_draw");
     });
+    const againPaper = rung != null ? bridgeRungPaper(rung) : { step, mode: "" };
     const again = iconButton("replay", `draw ${item.label} again`, "bridge-again", () => {
       if (!this._alive || this._workView !== view) return;
       sfx.play("tap");
-      this._start(item,step);
+      this._start(item,againPaper.step,null,null,null,againPaper.mode);
     });
     again.append(drawingPhoto({png},'bridge-again-ink'));
     choose.innerHTML='';
@@ -843,6 +1030,7 @@ export const bridge = {
 
   _destroyTracer() {
     this._stopDrawing?.(); this._stopDrawing=null;
+    clearTimeout(this._modelTimer); this._modelTimer = 0;
     this._workView = (this._workView || 0) + 1;
     clearTimeout(this._pipTimer); this._hintPip?.remove(); this._hintPip=null;
     this._layoutObserver?.disconnect(); this._layoutObserver = null;

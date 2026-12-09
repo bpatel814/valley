@@ -3,7 +3,7 @@
 // a worksheet.
 import { FAMILY_DRAWINGS } from './family-drawings.js';
 import { WINTER_DRAWINGS } from './winter-drawings.js';
-import { christmasActive, halloweenActive } from './season.js';
+import { christmasActive, halloweenActive, seasonNow } from './season.js';
 const S = (id, label, intro, strokes, model) => ({ id, label, intro, strokes, model });
 
 const SUBJECTS = [
@@ -155,16 +155,24 @@ export const DRAWINGS = [...SUBJECTS, ...WINTER_DRAWINGS, ...FAMILY_DRAWINGS].ma
 export const DRAWING_BY_ID = Object.freeze(Object.fromEntries(DRAWINGS.map((item) => [item.id, item])));
 
 const halloweenIds = new Set(['pumpkin','friendlyghost','spider','skeleton','witchhat']);
-export function drawingShelf(preferences = {}, date = new Date()) {
+// Her own first, all year: Bear, Chellar and Mama open every shelf. Round 3 brought
+// the family drawings in on Jan 2 so the calendar flip adds rather than takes away;
+// the rest of that set (Dada's kite, the rocket, the boat, boots, cake, Ba's
+// umbrella) still arrives then. Mama's finished drawing is her own painted face
+// inside the outline (js/data/dressed/mamaportrait.js), never a face drawn in code.
+export const HER_OWN_DRAWINGS = Object.freeze(['bearfriend', 'chellarfriend', 'mamaportrait']);
+export function drawingShelf(preferences = {}, date = seasonNow()) {
+  const own = HER_OWN_DRAWINGS.map(id => DRAWING_BY_ID[id]);
+  const notOwn = item => !HER_OWN_DRAWINGS.includes(item.id);
   const everyday = DRAWINGS.filter(item => !item.art && !halloweenIds.has(item.id));
   if (christmasActive(preferences,date)) {
     const winter = WINTER_DRAWINGS.map(item => DRAWING_BY_ID[item.id]);
     winter.splice(2,0,DRAWING_BY_ID.star);
-    return [...winter, ...everyday.filter(item => item.id !== 'star')];
+    return [...own, ...winter, ...everyday.filter(item => item.id !== 'star')];
   }
-  if (halloweenActive(preferences,date)) return [...DRAWINGS.filter(item => halloweenIds.has(item.id)), ...everyday];
-  const family = FAMILY_DRAWINGS.map(item => DRAWING_BY_ID[item.id]);
-  return [...family.slice(0,3), DRAWING_BY_ID.icecream, ...family.slice(3), ...everyday.filter(item => item.id !== 'icecream')];
+  if (halloweenActive(preferences,date)) return [...own, ...DRAWINGS.filter(item => halloweenIds.has(item.id)), ...everyday];
+  const family = FAMILY_DRAWINGS.map(item => DRAWING_BY_ID[item.id]).filter(notOwn);
+  return [...own, ...family.slice(0,1), DRAWING_BY_ID.icecream, ...family.slice(1), ...everyday.filter(item => item.id !== 'icecream')];
 }
 
 export function drawingById(id) {

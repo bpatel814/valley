@@ -721,3 +721,28 @@ html.reduced-motion .bridge-preview.is-playing * { animation:none!important; }
 @keyframes bridge-dress-settle { from { opacity:0; transform:translateY(-3px); } to { opacity:1; transform:none; } }
 @media (prefers-reduced-motion:reduce) { .bridge-preview :is(.bridge-dress,.bridge-dress-over) { animation:none; } }
 html.reduced-motion .bridge-preview :is(.bridge-dress,.bridge-dress-over) { animation:none; }
+
+/* The ladder (Dec 9): road, dots, copy, by heart. Each picture's four marks fill
+   as it climbs. Shown on the shelf cards, beside the paper and on the next card. */
+.bridge-rung {
+  display:grid; place-items:center; width:22px; height:22px; padding:3px; border-radius:50%;
+  background:rgba(255,253,248,.92); outline:2px solid rgba(74,59,52,.3); color:#4a3b34;
+}
+.bridge-rung svg { width:100%; height:100%; }
+.bridge-rung.is-done { background:var(--mint); outline-color:var(--mint-deep); }
+.bridge-rung.is-now { background:var(--lemon); outline:3px solid var(--ink); transform:scale(1.15); }
+.bridge-choice-ladder {
+  position:absolute; bottom:4%; left:50%; transform:translateX(-50%);
+  display:flex; gap:5px; padding:3px 6px; border-radius:14px; background:rgba(255,249,232,.94); pointer-events:none;
+}
+.bridge-choice .bridge-choice-progress { bottom:auto; top:4%; left:auto; right:5%; transform:none; }
+.bridge-choice.is-by-heart { outline:4px solid #f2799b; }
+.bridge-choice .bridge-choice-own { width:100%; height:100%; object-fit:contain; }
+.bridge.is-drawing .bridge-ladder { display:flex; flex-direction:row; gap:5px; }
+.bridge.is-drawing .bridge-ladder .bridge-rung { width:24px; height:24px; }
+.bridge-reward-actions .bridge-next-ladder { height:auto; gap:5px; }
+.bridge-reward-actions .bridge-next-ladder i { width:20px; height:20px; padding:2px; border-radius:50%; background:rgba(255,253,248,.92); transform:none; }
+.bridge-reward-actions .bridge-next-ladder i.is-done { background:var(--mint); }
+.bridge-reward-actions .bridge-next-ladder i.is-now { background:var(--lemon); }
+.bridge-reward-actions .bridge-primary:has(.bridge-next-ladder) { grid-template:minmax(0,1fr) 26px/minmax(0,1fr); }
+.bridge-reward-actions .bridge-primary.is-climb { outline:4px solid #7fbf8f; }

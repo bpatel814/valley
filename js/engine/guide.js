@@ -19,6 +19,9 @@ export const GUIDE_COLORS = {
   dot: P.lemon,        // the start dot
   dotRing: P.lemonDeep,
   arrow: P.lilacDeep,
+  // What is still missing after she lifts: not the dot's yellow (A2, Dec 9: lemon on
+  // cream was 1.12:1 and meant three things), a warm pink that reads on the paper.
+  missing: P.pinkDeep,
 };
 
 const LEVEL_WIDTH = { 0: 0.07, 1: 0.025, 2: 0.03 };

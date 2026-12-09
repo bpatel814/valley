@@ -12,11 +12,11 @@ import { PenInput } from "./pen.js";
 import { InkLayer } from "./ink.js";
 import { drawGuide, animateHand, glyphBox, pixelStrokes, GUIDE_COLORS } from "./guide.js";
 import { scoreTrace, targetStrokes, toGlyphSpace, fromGlyphSpace, THRESHOLDS, recognitionGlyphs, recognitionPlacements } from "./scorer.js";
-import { resample, pointToPolylineDistance, pointToPolylineDirectionDistance } from "./geom.js";
+import { resample, pointToPolylineDistance, pointToPolylineDirectionDistance, bounds } from "./geom.js";
 import { P } from "../world/palette.js";
 import { emit, on } from "../world/bus.js";
 import session from "../state/session.js";
-import { scratch, stopScratch } from '../audio/sfx.js';
+import sfx, { scratch, stopScratch } from '../audio/sfx.js';
 
 export const MATCH = { coverage: 0.5, precision: 0.4 };
 const IDLE_MS = 8000;        // quiet this long and the start dot waves at her
@@ -76,9 +76,10 @@ const isDotMark = (ink, target) => target.length > 0 && ink.length > 0 &&
  * There, lines that run on past the ends, a leaning stem, retracing and a second
  * try over the first are all that letter; only ink that is mostly elsewhere is not.
  * On empty copy paper (not guided) a whole extra bar still makes another letter. */
-export function traceParts(strokes, glyph, { freshStart = false, copyModel = false, guided = false } = {}) {
+export function traceParts(strokes, glyph, { freshStart = false, copyModel = false, guided = false, free = false } = {}) {
   const clean = toGlyphSpace(strokes, { x: 0, y: 0, w: 100, h: 100 });
   const letter = letterGlyphs.has(glyph);
+  if (free && !letter && !guided) return freeDrawingParts(clean, glyph);
   // Letters keep their own rules exactly. A drawing (or garden mark) on its guide
   // must be mostly her lines along the picture: a dense zigzag or round-and-round
   // colouring can cross every part without drawing any of them.
@@ -136,6 +137,58 @@ export function traceParts(strokes, glyph, { freshStart = false, copyModel = fal
   }
   return best;
 }
+
+/** Empty paper with the picture beside it (copy), or with nothing (from memory).
+ * She draws it where she likes and as big as she likes: find where her picture sits
+ * against the model (one size, a little wider or narrower, any place), then read it
+ * part by part exactly as on its guide. A scribble, a dot or half a picture is not
+ * a picture. Letters never come here. */
+export function freeDrawingParts(strokes, glyph) {
+  const none = { matched: new Set(), count: 0, next: 0 };
+  const placed = fitPicture(strokes, glyph);
+  if (!placed) return none;
+  const best = tracePlacement(placed, glyph, true);
+  if (best.count === glyph.strokes.length && !mostlyDrawingInk(placed, glyph)) return none;
+  return { ...best, placed };
+}
+
+const FIT_SCALES = [0.8, 0.9, 1, 1.1, 1.22], FIT_ASPECTS = [0.85, 1, 1.18];
+/** Her whole picture moved and resized onto the model's place, or null when there is
+ * too little of it to be a picture. Only one size and one slight stretch for the whole
+ * picture: parts out of place stay out of place. */
+export function fitPicture(strokes, glyph) {
+  const samples = strokes.flatMap(path => path.length > 1 ? resample(path, 3) : path);
+  if (samples.length < 4) return null;
+  const ink = bounds(samples), guide = bounds(targetStrokes(glyph).flat());
+  const extent = Math.max(ink.w, ink.h);
+  if (extent < FREE_MIN_EXTENT) return null;
+  const field = guideField(glyph);
+  const ix = ink.x + ink.w / 2, iy = ink.y + ink.h / 2, gx = guide.x + guide.w / 2, gy = guide.y + guide.h / 2;
+  const base = Math.max(guide.w, guide.h) / extent;
+  const score = (sx, sy, dx, dy) => {
+    let total = 0;
+    for (const p of samples) {
+      const d = fieldAt(field, gx + (p.x - ix) * sx + dx, gy + (p.y - iy) * sy + dy);
+      if (d < 7) total += 1 - d / 7;
+    }
+    return total;
+  };
+  let best = null;
+  for (const k of FIT_SCALES) for (const a of FIT_ASPECTS) {
+    const sx = base * k * Math.sqrt(a), sy = base * k / Math.sqrt(a);
+    for (let dx = -12; dx <= 12; dx += 3) for (let dy = -12; dy <= 12; dy += 3) {
+      const total = score(sx, sy, dx, dy);
+      if (!best || total > best.total) best = { total, sx, sy, dx, dy };
+    }
+  }
+  for (const k of [0.97, 1, 1.03]) for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) {
+    const total = score(best.sx * k, best.sy * k, best.dx + dx, best.dy + dy);
+    if (total > best.total) best = { total, sx: best.sx * k, sy: best.sy * k, dx: best.dx + dx, dy: best.dy + dy };
+  }
+  const { sx, sy, dx, dy } = best;
+  return strokes.map(path => path.map(p => ({ ...p, x: gx + (p.x - ix) * sx + dx, y: gy + (p.y - iy) * sy + dy })));
+}
+const FREE_MIN_EXTENT = 12;
 
 /** Guided paper: most of her ink lies on the letter's road and most of it runs
  * along the letter rather than across it. Run-on ends, a lean, retraced lines and
@@ -441,6 +494,8 @@ export class Tracer {
     this.detectScribble = !!detectScribble;
     this.autoEvaluate = !!autoEvaluate;
     this.wordPaper = !!opts.wordPaper;
+    // A drawing on empty paper (copy, from memory) is read wherever she drew it.
+    this.freePaper = !!opts.freePaper;
     this.onQuiet = opts.onQuiet;
     // Opt-in: after a lift that leaves the letter unfinished, light the parts still
     // missing and tell the host how many whole tries have not landed.
@@ -701,6 +756,9 @@ export class Tracer {
     this._tryMark = Math.min(this._tryMark, inkLength);
     const counted = inkLength - this._tryMark >= (this._tries ? TRY_AGAIN : TRY_FIRST) * letterLength;
     if (counted) { this._tries++; this._tryMark = inkLength; }
+    // A soft twinkle only when a whole try did not land, never on an ordinary pause
+    // between the parts she is still drawing.
+    if (counted) sfx.play?.('twinkle');
     emit('trace:missing', { char: this.char, missing, tries: this._tries });
     this.onMiss?.({ missing, tries: this._tries, counted });
   }
@@ -782,7 +840,7 @@ export class Tracer {
     const refused = this.detectScribble && scoreTrace(marks, this.glyph).scribble;
     const progress = refused ? { matched: new Set(), next: 0, count: 0 } : traceParts(marks, this.glyph, {
       freshStart: this.wordPaper && this.level < 3, copyModel: this.wordPaper && this.level === 3,
-      guided: this.level < 3,
+      guided: this.level < 3, free: this.freePaper && this.level >= 3,
     });
     this._recognizedFrom = progress.recognizedFrom || 0;
     this._matchedStrokes = progress.matched;
@@ -932,9 +990,11 @@ export class Tracer {
     ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    ctx.strokeStyle = GUIDE_COLORS.dot;
-    ctx.globalAlpha = 0.55 + 0.4 * breathe;
-    ctx.lineWidth = box.w * (level === 0 ? 0.13 : 0.09) * (1 + 0.15 * breathe);
+    // A wide halo under the road: on the full road it shows as a pink band either
+    // side of it, on the thin and dotted guides it is the road.
+    ctx.strokeStyle = GUIDE_COLORS.missing;
+    ctx.globalAlpha = 0.45 + 0.35 * breathe;
+    ctx.lineWidth = box.w * (level === 0 ? 0.17 : 0.11) * (1 + 0.15 * breathe);
     for (const index of this.missingParts()) {
       const path = paths[index];
       if (!path || path.length < 2) continue;

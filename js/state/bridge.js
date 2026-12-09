@@ -52,7 +52,8 @@ function enqueue(work) {
 }
 
 export function bridgeDraftKey(id, step, mode = "") {
-  return `${id}:${mode === "copy" ? "copy" : Math.max(0, Math.min(2, Number(step) | 0))}`;
+  // Copy and by-heart paper each keep their own draft beside the guided steps.
+  return `${id}:${mode === "copy" || mode === "heart" ? mode : Math.max(0, Math.min(2, Number(step) | 0))}`;
 }
 
 export function bridgeGuideRevision(id, revision, strokes = []) {
@@ -68,9 +69,9 @@ export function normaliseBridgeDrafts(value) {
   const drafts = new Map();
   for (const raw of (value && Array.isArray(value.drafts) ? value.drafts : [])) {
     if (!raw || !drawingById(raw.id) || raw.coordinateSpace !== "glyph") continue;
-    if (!["try", "copy", "invent"].includes(raw.mode)) continue;
+    if (!["try", "copy", "heart", "invent"].includes(raw.mode)) continue;
     if (!Number.isInteger(raw.step) || raw.step < 0 || raw.step > 2) continue;
-    if ((raw.mode === "try" && raw.step === 2) || (raw.mode === "copy" && raw.step !== 1) || (raw.mode === "invent" && raw.step !== 2)) continue;
+    if ((raw.mode === "try" && raw.step === 2) || ((raw.mode === "copy" || raw.mode === "heart") && raw.step !== 1) || (raw.mode === "invent" && raw.step !== 2)) continue;
     const attemptId = token(raw.attemptId);
     const strokes = normaliseBridgeStrokes(raw.strokes);
     if (!attemptId || !strokes.length) continue;

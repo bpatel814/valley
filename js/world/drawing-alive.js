@@ -127,7 +127,9 @@ export function showLivingDrawing(button,item,strokes,onPlay,{still=false,plain=
   }
   if (!plan && shape) {
     const {loX:x,loY:y,w,h}=shape, mid=x+w/2;
-    if(marks.length===1 && Object.hasOwn(familyInk,item.id)) {
+    // Mama is never given a face drawn in code (her painted face fills her outline
+    // when it fits; otherwise her outline keeps its plain fill).
+    if(marks.length===1 && Object.hasOwn(familyInk,item.id) && item.id!=='mamaportrait') {
       maxY+=h*decorateFirstOutline(item.id,shape,add,svg,paper);
     }
     const capped = item.id==='ornament';
