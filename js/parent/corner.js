@@ -952,6 +952,8 @@ function playSection() {
     (v) => settings.set({ activities: { [key]: v } })));
   activities.push(toggle("Cat friend: the older full corner (move things, keep corners, garden visits) instead of hide and seek",
     s.catCornerFull === true, (v) => settings.set({ catCornerFull: v })));
+  activities.push(toggle("Family street outside Ba's house (folded away Dec 9): when on, Ba's window leads out to it",
+    s.familyStreet === true, (v) => settings.set({ familyStreet: v })));
 
   return card("Play", [
     h("h3", { class: "rv-h3", text: "Saved worlds" }),
