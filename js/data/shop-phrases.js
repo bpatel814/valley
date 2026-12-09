@@ -56,6 +56,14 @@ const lines = {
   fav_unicorn_kitty: 'Unicorn Kitty’s favorite!',
   fav_veer: 'Veer’s favorite!',
   remembered: 'You remembered!',
+  // New tubs from the coins: their names, their arrival, and where they go.
+  name_mango: 'Mango.',
+  name_kesar: 'Kesar pista.',
+  name_rose: 'Rose.',
+  arrive_mango: 'Mango ice cream!',
+  arrive_kesar: 'Kesar pista ice cream!',
+  arrive_rose: 'Rose ice cream!',
+  with_others: 'Put it with the others!',
   // Said as each part of the order lands in the big order picture.
   name_cocoa: 'Cocoa.',
   name_vanilla: 'Vanilla.',

@@ -24,7 +24,15 @@ export const LABELS = {
   'swirl-vanilla': 'Vanilla soft serve',
   'swirl-chocolate': 'Chocolate soft serve',
   'swirl-mango': 'Mango soft serve',
+  mango: 'Mango',
+  kesar: 'Kesar pista',
+  rose: 'Rose',
 };
+// Flavours from home the coins buy, one tub at a time (see ITEMS).
+export const TUBS = ['mango', 'kesar', 'rose'];
+// Gujarati names, said after the English once a Gujarati voice is chosen (hooks only:
+// no clip keys exist yet, so nothing is said).
+export const GUJARATI = { mango: 'keri', kesar: 'kesar pista', rose: 'gulab', kulfi: 'kulfi' };
 // The soft-serve machine pours these three, one coil at a time, up to three coils.
 export const SWIRLS = ['vanilla', 'chocolate', 'mango'];
 export const MAX_COILS = 3;
@@ -43,8 +51,8 @@ export function guestArt(id, pose) {
   if (id === 'santa') return christmasArt('shop-santa-' + pose);
   return shopArt(id + '-' + pose);
 }
-export function flavorsFor(served) {
-  return FLAVORS.slice(0, 3 + Number(served >= 2) + Number(served >= 5) + Number(served >= 8));
+export function flavorsFor(served, owned = []) {
+  return [...FLAVORS.slice(0, 3 + Number(served >= 2) + Number(served >= 5) + Number(served >= 8)), ...TUBS.filter((id) => owned.includes(id))];
 }
 export function guestFor(served, winter) {
   const visitors = [...queue];
@@ -73,7 +81,9 @@ const clampLevel = (level) => Math.max(0, Math.min(TOP_LEVEL, Number.isSafeInteg
  * many coils tall as the memory level would have scoops. Chellar keeps his
  * salmon and Santa his cocoa.
  */
+const tubDay = (served, shop) => TUBS.includes(shop?.newest?.id) && shop.newest.at === served;
 export function softServed(served, winter, shop) {
+  if (tubDay(served, shop)) return null;
   const at = shop?.machineAt;
   if (!Number.isSafeInteger(at) || served < at || (served - at) % 3 !== 0) return null;
   if (['chellar', 'santa'].includes(guestFor(served, winter))) return null;
@@ -118,7 +128,7 @@ export function orderFor(served, winter, level = 1, easy = false, shop = null) {
   const guest = guestFor(served, winter);
   const step = clampLevel(level);
   // Favourites come with the shop's record of them (the counter always passes it).
-  const fav = served > 0 && !!shop?.favs && favoriteTurn(served, winter);
+  const fav = served > 0 && !!shop?.favs && !tubDay(served, shop) && favoriteTurn(served, winter);
   if (fav) {
     const dish = FAVORITES[fav];
     // By heart: the bubble shows only their face and a heart (Easy tonight keeps the picture).
@@ -152,9 +162,13 @@ export function orderFor(served, winter, level = 1, easy = false, shop = null) {
       level: step,
       easy: !!easy,
     };
-  const flavors = easy || step <= 2 ? FAMILIAR : flavorsFor(served);
+  // A tub she has bought joins every customer's choices; the first customer after
+  // it arrives asks for it, so she uses it straight away.
+  const tubs = TUBS.filter((id) => shop?.owned?.includes(id));
+  const flavors = [...(easy || step <= 2 ? FAMILIAR : flavorsFor(served)), ...tubs];
   const limit = shape.scoops;
   const scoops = Array.from({ length: limit }, (_, i) => flavors[(served + i * 2 + 1) % flavors.length]);
+  if (TUBS.includes(shop?.newest?.id) && shop.newest.at === served) scoops[0] = shop.newest.id;
   if (guest === 'chellar') scoops[scoops.length - 1] = 'salmon';
   const cocoa = guest === 'santa';
   const topping = cocoa ? 'star' : guest === 'chellar' ? 'fish' : shape.topping ? TOPPINGS[served % 3] : '';
@@ -222,7 +236,7 @@ export function changeDish(dish, id, order, served, winter) {
     return { ...dish, swirl: { flavor, coils: coils + 1 }, topping: coils ? dish.topping : '' };
   }
   if (
-    (flavorsFor(served).includes(id) || (id === 'salmon' && order.guest === 'chellar')) &&
+    (flavorsFor(served).includes(id) || TUBS.includes(id) || (id === 'salmon' && order.guest === 'chellar')) &&
     dish.base !== 'cocoa' &&
     !dish.swirl &&
     dish.scoops.length < order.limit
@@ -246,7 +260,7 @@ function cleanDish(raw, winter) {
   if (!(BASES.includes(raw.base) || (raw.base === 'cocoa' && winter))) return dish;
   dish.base = raw.base;
   if (raw.base !== 'cocoa')
-    dish.scoops = raw.scoops.filter((id) => FLAVORS.includes(id) || id === 'salmon').slice(0, 3);
+    dish.scoops = raw.scoops.filter((id) => FLAVORS.includes(id) || TUBS.includes(id) || id === 'salmon').slice(0, 3);
   if (BASES.includes(raw.base) && !dish.scoops.length && validSwirl(raw.swirl)) dish.swirl = { flavor: raw.swirl.flavor, coils: raw.swirl.coils };
   if (TOPPINGS.includes(raw.topping) && readyDish(dish)) dish.topping = raw.topping;
   return dish;
@@ -292,7 +306,7 @@ function cleanOrder(raw) {
   if (!raw || typeof raw !== 'object' || !known(raw.guest)) return null;
   if (!(BASES.includes(raw.base) || raw.base === 'cocoa')) return null;
   if (!Array.isArray(raw.scoops) || raw.scoops.length > 3) return null;
-  if (!raw.scoops.every((id) => FLAVORS.includes(id) || id === 'salmon')) return null;
+  if (!raw.scoops.every((id) => FLAVORS.includes(id) || TUBS.includes(id) || id === 'salmon')) return null;
   if (!(raw.topping === '' || TOPPINGS.includes(raw.topping))) return null;
   if (!Number.isSafeInteger(raw.limit) || raw.limit < 1 || raw.limit > 3 || raw.limit < raw.scoops.length) return null;
   if (raw.swirl != null && (!validSwirl(raw.swirl) || raw.scoops.length || !BASES.includes(raw.base))) return null;
@@ -470,13 +484,20 @@ export function cleanVisit(raw) {
     lines: count(r.lines),
     owned: Array.isArray(r.owned) ? ITEMS.map((item) => item.id).filter((id) => r.owned.includes(id)) : [],
     machineAt: Number.isSafeInteger(r.machineAt) && r.machineAt >= 0 ? r.machineAt : null,
+    // The thing placed most recently and the customer it arrived before (that customer uses it).
+    newest: ITEMS.some((item) => item.id === r.newest?.id) && Number.isSafeInteger(r.newest.at) && r.newest.at >= 0 ? { id: r.newest.id, at: r.newest.at } : null,
   };
 }
 /**
  * What the coins buy, in order: each a new thing to do. The next one sits on
  * the shelf as a pale outline with a slot for each coin it costs.
  */
-export const ITEMS = [{ id: 'machine', cost: 5, name: 'The soft-serve machine' }];
+export const ITEMS = [
+  { id: 'machine', cost: 5, name: 'The soft-serve machine' },
+  { id: 'mango', cost: 10, name: 'The mango tub' },
+  { id: 'kesar', cost: 15, name: 'The kesar pista tub' },
+  { id: 'rose', cost: 15, name: 'The rose tub' },
+];
 export const nextItem = (visit) => ITEMS.find((item) => !visit.owned.includes(item.id)) || null;
 /** The coins saved fill the next item's slots; when they are all full it comes. */
 export const itemDue = (visit) => {
@@ -492,6 +513,7 @@ export function deliver(visit, served) {
     bank: visit.bank - item.cost,
     owned: [...visit.owned, item.id],
     machineAt: item.id === 'machine' ? served : visit.machineAt,
+    newest: { id: item.id, at: served },
   };
 }
 /**

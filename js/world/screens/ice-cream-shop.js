@@ -413,7 +413,7 @@ function paintCabinet(game, order) {
   cabinet.setAttribute('role', 'group');
   cabinet.setAttribute('aria-label', 'Ice cream ingredients');
   const bases = game.winter ? [...BASES, 'cocoa'] : BASES;
-  const choices = dish.base ? (dish.base === 'cocoa' ? [] : flavorsFor(served)) : bases;
+  const choices = dish.base ? (dish.base === 'cocoa' ? [] : flavorsFor(served, game.visit?.owned)) : bases;
   if (dish.base && dish.base !== 'cocoa' && order.guest === 'chellar') choices.push('salmon');
   // On a topping order the topping row is there from the cone or cup on (waiting
   // until a scoop is in), so the flavours never jump up under her finger.
@@ -1147,7 +1147,8 @@ function partAt(scene, x, y) {
 // ---- The shelf: what the coins are saving for, a pale outline with a slot for
 // each coin it costs. When the slots fill, it is delivered there and then and
 // she puts it in its place herself.
-const ITEM_ART = { machine: 'soft-serve-machine' };
+const ITEM_ART = { machine: 'soft-serve-machine', mango: 'mango', kesar: 'kesar', rose: 'rose' };
+const isTub = (id) => id && id !== 'machine';
 function paintShelf(game) {
   const { visit, shelfEl: shelf, homeEl: home } = game;
   const delivering = game.phase === 'delivery';
@@ -1156,6 +1157,7 @@ function paintShelf(game) {
   shelf.hidden = !item;
   if (!item) return;
   shelf.dataset.item = item.id;
+  shelf.dataset.kind = isTub(item.id) ? 'tub' : 'machine';
   shelf.classList.toggle('is-ready', delivering);
   const art = shelf.querySelector('.scoop-shelf-item');
   if (art.dataset.id !== item.id) {
@@ -1203,12 +1205,14 @@ function startDelivery(game) {
   speech.cancel();
   render(game);
   sfx.play('shop_thunk');
+  const tub = isTub(nextItem(game.visit)?.id), where = tub ? 'with_others' : 'shelf';
+  game.deliverLine = where;
   void (async () => {
-    await Promise.race([say('machine'), wait(2200)]);
+    await Promise.race([say(tub ? 'arrive_' + nextItem(game.visit).id : 'machine'), wait(2200)]);
     if (!alive()) return;
     await wait(250);
     if (!alive()) return;
-    guide(game, 'shelf');
+    guide(game, where);
     for (const gap of [9000, 11000, 30000, 30000, 30000, 30000]) {
       await wait(gap);
       if (!alive()) return;
@@ -1217,16 +1221,23 @@ function startDelivery(game) {
       box?.classList.remove('is-nudged');
       void box?.offsetWidth;
       box?.classList.add('is-nudged');
-      guide(game, 'shelf');
+      guide(game, where);
     }
   })();
 }
 function paintDelivered(game) {
+  const item = nextItem(game.visit);
   const box = node('div', 'scoop-delivered');
+  box.dataset.kind = isTub(item?.id) ? 'tub' : 'machine';
   box.setAttribute('role', 'button');
   box.tabIndex = 0;
-  box.setAttribute('aria-label', 'Put the soft-serve machine on the shelf');
-  box.append(image(shopArt('soft-serve-machine')));
+  box.setAttribute('aria-label', isTub(item?.id) ? 'Put the ' + LABELS[item.id] + ' tub with the others' : 'Put the soft-serve machine on the shelf');
+  box.append(image(shopArt(ITEM_ART[item?.id] || 'soft-serve-machine')));
+  // A new tub goes with the others: an empty place waits for it where the tubs stand.
+  if (isTub(item?.id)) {
+    const place = node('span', 'scoop-tub-place');
+    game.scene.append(place);
+  }
   box.addEventListener('keydown', (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), placeItem(game, box)));
   return box;
 }
@@ -1234,7 +1245,7 @@ function paintDelivered(game) {
 async function placeItem(game, box) {
   if (game.phase !== 'delivery' || game.placing || current !== game) return;
   game.placing = true;
-  const target = game.shelfEl.querySelector('.scoop-shelf-item').getBoundingClientRect();
+  const target = (game.scene.querySelector('.scoop-tub-place') || game.shelfEl.querySelector('.scoop-shelf-item')).getBoundingClientRect();
   const from = box.getBoundingClientRect();
   if (!calmMotion() && box.animate) {
     const dx = target.left + target.width / 2 - (from.left + from.width / 2);
@@ -1252,6 +1263,7 @@ async function placeItem(game, box) {
   game.visit = deliver(game.visit, game.state.served);
   void persist(game).catch(() => retrySave(game, () => persist(game)));
   box.remove();
+  game.scene.querySelector('.scoop-tub-place')?.remove();
   paintShelf(game);
   game.homeEl.classList.add('is-landing');
   setTimeout(() => game.homeEl.classList.remove('is-landing'), 500);
@@ -1283,8 +1295,8 @@ function deliveryInteractions(game) {
     const h = held;
     held = null;
     if (game.phase !== 'delivery') return;
-    const shelf = game.shelfEl.getBoundingClientRect();
-    const near = e.clientX < shelf.right + 260 && e.clientY < shelf.bottom + 220;
+    const goal = (game.scene.querySelector('.scoop-tub-place') || game.shelfEl).getBoundingClientRect();
+    const near = Math.hypot(e.clientX - (goal.left + goal.width / 2), e.clientY - (goal.top + goal.height / 2)) < Math.max(260, goal.width * 1.4);
     if (h.moved > 12 && (near || (game.deliveryMisses || 0) >= 1)) return void placeItem(game, h.box);
     if (h.moved > 12) {
       // Not quite there: it slides back, and next time anywhere counts.
@@ -1302,7 +1314,7 @@ function deliveryInteractions(game) {
       h.box.classList.remove('is-hopping');
       void h.box.offsetWidth;
       h.box.classList.add('is-hopping');
-      if (!speech.isSpeaking?.()) guide(game, 'shelf');
+      if (!speech.isSpeaking?.()) guide(game, game.deliverLine || 'shelf');
     } else void placeItem(game, h.box);
   };
   game.scene.addEventListener('pointerup', up);
