@@ -33,7 +33,14 @@
   bottom: 18.5%;
   width: 28%;
   height: 56%;
-  pointer-events: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  transform-origin: 70% 100%;
+}
+.doctor-rayna.is-told {
+  animation: doctor-hop 0.6s ease-out;
 }
 .doctor-rayna img {
   display: none;
@@ -533,22 +540,15 @@ html.reduced-motion .doctor-room * {
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  overflow: hidden;
-}
-.doctor-face-pic img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: var(--fx) var(--fy);
-  transform-origin: var(--fx) var(--fy);
-  transform: translate(calc(50% - var(--fx)), calc(50% - var(--fy))) scale(var(--z, 1.8));
+  background-repeat: no-repeat;
+  pointer-events: none;
 }
 .doctor-face[data-state='now'] {
   border-color: #f08aa8;
   box-shadow: 0 0 0 4px #ffd3df, 0 3px 0 #94694d55;
   transform: translateY(3px) scale(1.06);
 }
-.doctor-face[data-state='waiting'] .doctor-face-pic img {
+.doctor-face[data-state='waiting'] .doctor-face-pic {
   filter: saturate(0.85);
 }
 .doctor-face-heart {

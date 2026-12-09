@@ -59,9 +59,8 @@ function open(host) {
   root.setAttribute('aria-label', 'Doctor Rayna’s pretend clinic');
   root.dataset.phase = 'loading';
   picture('room', 'doctor-backdrop', root);
-  const rayna = node('div', 'doctor-rayna', root);
-  rayna.setAttribute('role', 'img');
-  rayna.setAttribute('aria-label', 'Doctor Rayna in her pink coat and round glasses');
+  // Doctor Rayna herself: a tap makes her hop and say what to do next.
+  const rayna = control('doctor-rayna', 'Doctor Rayna: what do we do now?', root);
   for (const pose of ['welcome', 'listen', 'joy']) picture('rayna-' + pose, 'doctor-rayna-' + pose, rayna);
   rayna.dataset.pose = 'welcome';
 
@@ -156,8 +155,11 @@ function open(host) {
     clearTimeout(beatTimer);
     cancelAnimationFrame(raf);
   }
+  let lastTalk = 0,
+    lastActivity = performance.now();
   async function talk(...keys) {
     const my = ++talkId;
+    lastTalk = performance.now();
     for (const key of keys.filter(Boolean)) {
       if (!alive || my !== talkId) return;
       await speech.say(key);
@@ -262,9 +264,20 @@ function open(host) {
       face.style.setProperty('--fx', p.face[0] + '%');
       face.style.setProperty('--fy', p.face[1] + '%');
       face.style.setProperty('--z', String(p.face[2]));
-      const img = node('img', '', node('span', 'doctor-face-pic', face));
-      img.alt = '';
-      img.src = artPath(state === 'well' ? wellFor(p) : poseFor(p, entry.problem));
+      // The portrait is a background of the round button itself, so the whole picture she
+      // sees is the target (an <img> zoomed inside it reached past the circle).
+      const pic = node('span', 'doctor-face-pic', face);
+      const src = artPath(state === 'well' ? wellFor(p) : poseFor(p, entry.problem));
+      const im = new Image();
+      im.onload = () => {
+        const [fx, fy, z] = [p.face[0] / 100, p.face[1] / 100, p.face[2]];
+        const a = im.naturalHeight / im.naturalWidth;
+        const pos = (f, s) => (s === 1 ? 50 : ((0.5 - f * s) / (1 - s)) * 100);
+        pic.style.backgroundImage = 'url("' + src + '")';
+        pic.style.backgroundSize = z * 100 + '% auto';
+        pic.style.backgroundPosition = pos(fx, z).toFixed(2) + '% ' + pos(fy, z * a).toFixed(2) + '%';
+      };
+      im.src = src;
       if (state === 'well' && v.hearts[i]) {
         const h = node('img', 'doctor-face-heart', face);
         h.src = 'assets/art/final/ui/heart.webp';
@@ -275,7 +288,10 @@ function open(host) {
           const go = pendingNext;
           pendingNext = null;
           go();
-        } else restart(face, 'is-told');
+        } else {
+          restart(face, 'is-told');
+          sfx.play('tap');
+        }
       });
     });
   }
@@ -401,6 +417,7 @@ function open(host) {
     const step = cur.steps[cur.i];
     cur.mode = step === 'help' ? 'help' : null;
     cur.acted = false;
+    cur.nudged = false;
     root.dataset.step = step;
     saved.visit.step = step;
     void save();
@@ -528,7 +545,7 @@ function open(host) {
       talk('doctor_keep_holding');
     }
     later(() => {
-      if (cur.mode === 'holding' && !press && cur.hold.fill === 0) {
+      if (cur.mode === 'holding' && !press && cur.hold.fill === 0 && !cur.hold.said) {
         cur.hold.said = true;
         restart(therm, 'is-told');
         talk('doctor_keep_holding');
@@ -996,6 +1013,46 @@ function open(host) {
   window.addEventListener('blur', releaseAll);
   document.addEventListener('visibilitychange', visibility);
 
+  // ---------------------------------------------------------------- when she stops, or asks
+  // What to do now, said once more: the step's tool lights, or the patient shows what is
+  // wrong again. Tapping Doctor Rayna asks for it; a long pause gets it once per step.
+  function guide() {
+    if (!cur || root.dataset.phase !== 'exam' || !cardViewer.hidden) return false;
+    const step = cur.steps[cur.i];
+    if (cur.mode === null) {
+      if (saved.order.level > 0 && glowing !== STEP_TOOL[step]) cur.hints++;
+      glow(STEP_TOOL[step]);
+      talk(STEP_PROMPT[step]);
+    } else if (cur.mode === 'beating') {
+      root.classList.add('is-beat-help');
+      talk('doctor_tap_heart');
+    } else if (cur.mode === 'holding') {
+      restart(therm, 'is-told');
+      talk('doctor_keep_holding');
+    } else if (cur.mode === 'help') {
+      reShow(false);
+      talk(lineOf(cur.entry), 'doctor_next_help');
+    } else return false;
+    return true;
+  }
+  rayna.addEventListener('click', () => {
+    lastActivity = performance.now();
+    restart(rayna, 'is-told');
+    const cue = sfx.familyCue('rayna', null);
+    if (cue) sfx.play(cue);
+    if (!speech.isSpeaking() && performance.now() - lastTalk > 1500) guide();
+  });
+  root.addEventListener('pointerdown', () => (lastActivity = performance.now()), true);
+  const watch = setInterval(() => {
+    if (!alive || !cur || cur.nudged || document.hidden) return;
+    const now = performance.now();
+    if (now - lastActivity < 15000 || now - lastTalk < 12000) return;
+    if (guide()) {
+      cur.nudged = true;
+      restart(rayna, 'is-told');
+    }
+  }, 2000);
+
   // ---------------------------------------------------------------- opening
   (async () => {
     let raw = null;
@@ -1025,6 +1082,7 @@ function open(host) {
     close() {
       alive = false;
       gen++;
+      clearInterval(watch);
       window.removeEventListener('blur', releaseAll);
       document.removeEventListener('visibilitychange', visibility);
       releaseAll();
