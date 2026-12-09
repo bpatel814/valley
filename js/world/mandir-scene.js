@@ -46,3 +46,12 @@ export function mandirArt() {
     feather: ROOT + 'mandir-feather.webp',
   };
 }
+
+// Surprises that need their own pictures. Each turns on (ready: true) once its art
+// is in assets/art/final/family-home/ under these names.
+export const SURPRISE_ART = Object.freeze({
+  kanha_cow: { ready: true, cow: 'assets/art/final/stickers/meadow_cow.webp' },
+  mushak: { ready: false, sit: ROOT + 'mandir-mushak.webp', run: ROOT + 'mandir-mushak-run.webp' },
+  ganpati_modak: { ready: false, modak: ROOT + 'mandir-modak.webp', plate: ROOT + 'mandir-modak-plate.webp' },
+  hanuman_leap: { ready: false, fly: ROOT + 'mandir-hanuman-fly.webp' },
+});

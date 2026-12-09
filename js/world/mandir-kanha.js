@@ -1,5 +1,6 @@
-// Little Kanha and the makhan: after the puja he peeks out from between Ganpati
-// Bappa and Hanuman, steals the butter and hides. She watches where he goes and
+// Little Kanha, for the surprises after the puja (js/world/mandir-surprises.js).
+// The makhan: he peeks out from between Ganpati Bappa and Hanuman, steals the
+// butter and hides. She watches where he goes and
 // finds him. At first he walks slowly behind one of the two murtis; later he runs
 // and may hide behind Ba or Dada; later still he hides and then dashes somewhere
 // else while she watches. A wrong guess gets a giggle from the right place, then
@@ -7,8 +8,6 @@
 
 import sfx from '../audio/sfx.js';
 import { MANDIR_SCENE, kanhaArt } from './mandir-scene.js';
-
-export const KANHA_ROUNDS = 3;
 
 /** Her hide-and-find rung from how many times she has found him. */
 export function kanhaLevel(finds) {
@@ -128,7 +127,7 @@ export function openKanha(opts) {
     state.round++;
     state.misses = 0;
     state.nudges = 0;
-    // The first round of a visit is a rung easier, to warm up.
+    // His first round on a visit is a rung easier, to warm up.
     const level = Math.max(1, state.round === 1 ? state.level - 1 : state.level);
     const plan = planHide(level, state.last);
     stage.dataset.kanha = 'peek';
@@ -304,11 +303,14 @@ export function openKanha(opts) {
     if (!live(my)) return;
     opts.poses('ba', null);
     opts.poses('dada', null);
-    if (state.round < KANHA_ROUNDS) {
-      tapMe.hidden = true;
-      return round();
-    }
-    settle();
+    finishRound();
+  }
+  function finishRound() {
+    const done = state.done;
+    state.done = null;
+    state.phase = 'rest';
+    stage.dataset.kanha = 'rest';
+    done?.();
   }
 
   function settle() {
@@ -321,7 +323,10 @@ export function openKanha(opts) {
     sfx.play('mandir_flute');
   }
   async function teaseAgain() {
+    if (state.phase === 'cow') return state.cowTap?.();
     if (state.phase !== 'rest' && state.phase !== 'found') return;
+    // A few teasing faces a visit; after that he just keeps playing his flute.
+    if ((state.teases = (state.teases || 0) + 1) > 3) return void sfx.play('mandir_flute');
     const my = state.token;
     const back = kanha.dataset.pose;
     pose('tease');
@@ -330,6 +335,89 @@ export function openKanha(opts) {
     await wait(1300);
     if (live(my) && kanha.dataset.pose === 'tease') pose(back === 'tease' ? 'flute' : back);
   }
+  // ---------------------------------------------------------- the cow
+  const cowEl = document.createElement('img');
+  cowEl.className = 'mandir-cow';
+  cowEl.alt = '';
+  cowEl.draggable = false;
+  cowEl.hidden = true;
+  const cowHit = document.createElement('button');
+  cowHit.type = 'button';
+  cowHit.className = 'mandir-target mandir-cow-hit';
+  cowHit.setAttribute('aria-label', 'the cow');
+  cowHit.hidden = true;
+  cowHit.addEventListener('click', () => {
+    sfx.play('moo');
+    cowEl.animate?.([{ rotate: '0deg' }, { rotate: '-5deg' }, { rotate: '4deg' }, { rotate: '0deg' }], { duration: 480 });
+  });
+  stage.append(cowEl, cowHit);
+  function placeCow(t, ms) {
+    // t: 0 = peeking from behind Dada, 1 = beside Kanha on the rangoli.
+    const dada = personFeet('dada');
+    const rest = fromScene(S.rest.at);
+    const h = size(1).h * (1.05 + 0.35 * t);
+    const from = dada.x + h * 0.4;
+    const x = from + (rest.x + h * 0.62 - from) * t;
+    const y = dada.y + (rest.y + h * 0.04 - dada.y) * t;
+    cowEl.style.transition = !ms || reduced() ? 'none' : `left ${ms}ms ease-in-out, top ${ms}ms ease-in-out, width ${ms}ms, height ${ms}ms`;
+    Object.assign(cowEl.style, { left: x - h / 2 + 'px', top: y - h + 'px', width: h + 'px', height: h + 'px' });
+    cowEl.dataset.layer = t < 0.5 ? 'roam' : 'front';
+    Object.assign(cowHit.style, { left: x - h * 0.45 + 'px', top: y - h * 0.9 + 'px', width: h * 0.9 + 'px', height: h * 0.85 + 'px' });
+  }
+  async function cow(cowArt, my) {
+    state.phase = 'cow';
+    stage.dataset.kanha = 'cow';
+    cowEl.src = cowArt;
+    const rest = fromScene(S.rest.at);
+    pose('flute');
+    kanha.hidden = false;
+    stand(rest, { layer: 'front', face: -1, scale: S.rest.scale });
+    tapMe.hidden = false;
+    placeCow(0);
+    cowEl.hidden = false;
+    cowEl.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 400 });
+    sfx.play('mandir_flute');
+    say('cow_call');
+    let steps = 0;
+    let auto = 0;
+    const step = () => {
+      if (!live(my) || state.phase !== 'cow' || steps >= 3) return;
+      steps++;
+      cancel(auto);
+      sfx.play('mandir_flute');
+      kanha.animate?.([{ translate: '0 0' }, { translate: '0 -4%' }, { translate: '0 0' }], { duration: 360 });
+      placeCow(steps / 3, 900);
+      if (steps < 3) auto = later(step, 6500);
+      else later(arrive, 1000);
+    };
+    state.cowTap = step;
+    // If she only watches, Kanha keeps playing by himself.
+    auto = later(step, 6500);
+    async function arrive() {
+      if (!live(my)) return;
+      cowHit.hidden = false;
+      sfx.play('moo');
+      cowEl.animate?.([{ translate: '0 0' }, { translate: '0 -12%', offset: 0.4 }, { translate: '0 0' }], { duration: 520 });
+      pose('giggle');
+      opts.poses('ba', 'clapping');
+      opts.poses('dada', 'laughing');
+      await say('cow_moo');
+      if (!live(my)) return;
+      await wait(2200);
+      if (!live(my)) return;
+      cowHit.hidden = true;
+      placeCow(0, 1400);
+      await wait(1400);
+      if (!live(my)) return;
+      cowEl.hidden = true;
+      opts.poses('ba', null);
+      opts.poses('dada', null);
+      state.cowTap = null;
+      pose('flute');
+      finishRound();
+    }
+  }
+
   function hop() {
     if (reduced()) return;
     kanha.animate?.(
@@ -342,19 +430,27 @@ export function openKanha(opts) {
 
   return {
     claim,
-    start({ finds = 0, returning = false } = {}) {
-      if (state.phase !== 'off') return;
+    /** One round of the makhan hide-and-find; resolves when he sits with his butter. */
+    playHide({ finds = 0 } = {}) {
       state.level = kanhaLevel(finds);
-      state.round = 0;
       state.token = (state.token || 0) + 1;
       state.phase = 'intro';
       stage.dataset.kanhaLevel = String(state.level);
-      const go = () => {
-        if (state.phase === 'intro') void round();
-      };
-      if (returning) later(go, 2600);
-      else go();
+      return new Promise((resolve) => {
+        state.done = resolve;
+        void round();
+      });
     },
+    /** Kanha's flute calls a cow: each tap on him plays and the cow comes closer. */
+    callCow(cowArt) {
+      state.token = (state.token || 0) + 1;
+      return new Promise((resolve) => {
+        state.done = resolve;
+        void cow(cowArt, state.token);
+      });
+    },
+    /** He sits on the rangoli playing his flute; a tap gets his teasing face. */
+    rest: () => settle(),
     stop() {
       state.phase = 'off';
       state.token = (state.token || 0) + 1;
@@ -362,8 +458,12 @@ export function openKanha(opts) {
       for (const t of state.timers) cancel(t);
       state.timers = [];
       kanha.hidden = pot.hidden = feather.hidden = tapMe.hidden = true;
+      cowEl.hidden = cowHit.hidden = true;
       delete stage.dataset.kanha;
       delete stage.dataset.clue;
+      const done = state.done;
+      state.done = null;
+      done?.();
     },
     get phase() {
       return state.phase;

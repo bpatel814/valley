@@ -5,9 +5,10 @@ import db from '../state/db.js';
 import { today } from '../state/session.js';
 import { visitMandir, loadPuja, savePuja } from '../state/mandir.js';
 import { MANDIR_LINES, MANDIR_SAY } from '../data/mandir-phrases.js';
-import { PUJA_STEPS, PUJA_LEVELS, pujaRecord, resumeFor, finishPuja, foundKanha, loopCount, stepName, murtiToFind } from './mandir-puja.js';
+import { PUJA_STEPS, PUJA_LEVELS, pujaRecord, resumeFor, finishPuja, foundKanha, loopCount, stepName, murtiToFind, earnSurprises, earn } from './mandir-puja.js';
 import { MANDIR_SCENE, mandirArt } from './mandir-scene.js';
 import { openKanha } from './mandir-kanha.js';
+import { openSurprises } from './mandir-surprises.js';
 
 const art = 'assets/art/final/';
 const prop = (id) => art + 'family-home/mandir-' + id + '.webp';
@@ -384,8 +385,13 @@ export function openMandir(host, onBack, { from } = {}) {
     if (!state.ready) return;
     wake();
     if (state.complete) {
-      // After the puja everything still answers; the bell starts another one.
-      if (name === 'bell') return again();
+      // After the puja everything still answers; the bell starts another one
+      // (but not in the middle of a surprise, and in Dada's bell game it is hers).
+      if (name === 'bell') {
+        if (surprises.claim('bell')) return;
+        if (surprises.running) return ringRugBell();
+        return again();
+      }
       if (name === 'diya') return void animate(lamp, [{ filter: 'brightness(1)' }, { filter: 'brightness(1.25)' }, { filter: 'none' }], 500);
       if (name === 'flowers') return void wobble(flower);
       if (name === 'prasad') return void wobble(prasad);
@@ -415,6 +421,13 @@ export function openMandir(host, onBack, { from } = {}) {
 
   // ------------------------------------------------------------ the murtis
   function murtiAnswer(id) {
+    blessVisual(id);
+    sfx.play(id === 'ganpati' ? 'mandir_ganpati' : 'mandir_hanuman');
+    status.textContent = id === 'ganpati' ? 'Ganpati Bappa Morya!' : 'Jai Hanuman!';
+    stage.dataset.darshan = id;
+    say(id);
+  }
+  function blessVisual(id) {
     const m = murtis[id];
     m.layer.classList.remove('mandir-answer');
     void m.layer.offsetWidth;
@@ -424,10 +437,6 @@ export function openMandir(host, onBack, { from } = {}) {
       m.paint.src = look.bless[id];
       later(() => (m.paint.src = look.murti[id]), 1700);
     }
-    sfx.play(id === 'ganpati' ? 'mandir_ganpati' : 'mandir_hanuman');
-    status.textContent = id === 'ganpati' ? 'Ganpati Bappa Morya!' : 'Jai Hanuman!';
-    stage.dataset.darshan = id;
-    say(id);
   }
   function offerTo(id) {
     state.offered.push(id);
@@ -754,7 +763,8 @@ export function openMandir(host, onBack, { from } = {}) {
     stage.classList.add('mandir-complete');
     later(() => (prasad.hidden = true), 1200);
     const result = finishPuja(state.record, day, state.helped.size);
-    state.record = result.record;
+    // Each whole puja earns one or two surprises; they do not come back until the next.
+    state.record = { ...result.record, surprises: earn(result.record.surprises, earnSurprises()) };
     void savePuja(state.record).catch(() => {});
     setPose(baPicture, 'ba', 'clapping', 2600);
     setPose(dadaPicture, 'dada', 'laughing', 2600);
@@ -776,7 +786,7 @@ export function openMandir(host, onBack, { from } = {}) {
       if (result.byHeart || result.promoted) await say('by_heart');
       if (!current()) return;
       back.classList.add('mandir-way-out');
-      kanha?.start({ finds: state.record.kanha.finds });
+      void surprises.run();
     };
     later(() => void closing(), 1300);
   }
@@ -793,7 +803,7 @@ export function openMandir(host, onBack, { from } = {}) {
     prasad.hidden = true;
     baPicture.src = pose('ba', 'namaste');
     for (const id of ['ganpati', 'hanuman']) murtis[id].feet.replaceChildren();
-    kanha?.stop();
+    surprises.stop();
     ringBell();
     state.index = 1;
     saveToday();
@@ -842,6 +852,36 @@ export function openMandir(host, onBack, { from } = {}) {
     },
     onFound() {
       state.record = foundKanha(state.record);
+      void savePuja(state.record).catch(() => {});
+    },
+  });
+
+  function ringRugBell() {
+    sfx.play('mandir_bell');
+    animate(
+      bell.firstChild,
+      [{ transform: 'rotate(-17deg)' }, { transform: 'rotate(18deg)' }, { transform: 'rotate(-7deg)' }, { transform: 'none' }],
+      620,
+    );
+  }
+  const surprises = openSurprises({
+    stage,
+    scene,
+    kanha,
+    murtis,
+    people: { ba: baPicture, dada: dadaPicture },
+    poses: (who, name) => (who === 'ba' ? (baPicture.src = pose('ba', name || restingBa())) : (dadaPicture.src = pose('dada', name || restingDada()))),
+    say,
+    sayDigit,
+    later,
+    cancel,
+    current,
+    bellButton: bell,
+    ringBell: ringRugBell,
+    bless: blessVisual,
+    getRecord: () => ({ finds: state.record.kanha.finds, surprises: state.record.surprises }),
+    setSurprises(value) {
+      state.record = { ...state.record, surprises: value };
       void savePuja(state.record).catch(() => {});
     },
   });
@@ -904,7 +944,7 @@ export function openMandir(host, onBack, { from } = {}) {
       bell.classList.add('mandir-next');
       later(() => bell.classList.remove('mandir-next'), 6000);
       say('again');
-      kanha?.start({ returning: true, finds: record.kanha.finds });
+      if (record.surprises.left) void surprises.run({ returning: true });
       return;
     }
     beginStep(true);
@@ -927,7 +967,7 @@ export function openMandir(host, onBack, { from } = {}) {
       timers.clear();
       resize?.disconnect();
       if (!resize) removeEventListener('resize', layout);
-      kanha?.stop();
+      surprises.stop();
       speech.cancel();
       if (to?.width && !reducedMotion() && stage.animate) {
         stage.style.pointerEvents = 'none';

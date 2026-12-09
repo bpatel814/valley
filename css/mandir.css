@@ -349,3 +349,33 @@ html.reduced-motion .mandir-room * { animation: none !important; }
   width: var(--btn, 64px);
   height: var(--btn, 64px);
 }
+
+/* Surprises after the puja (js/world/mandir-surprises.js). */
+.mandir-catch {
+  position: absolute;
+  left: 50%;
+  top: 2.5%;
+  translate: -50% 0;
+  z-index: 9;
+  display: flex;
+  gap: 1.2vmin;
+  pointer-events: none;
+}
+.mandir-catch-slot {
+  width: 7vmin;
+  height: 7vmin;
+  border-radius: 50%;
+  background: #fff6dcaa;
+  box-shadow: inset 0 0 0 0.4vmin #e7b65c;
+}
+.mandir-catch-slot.is-full {
+  background: center / 92% no-repeat url('../assets/art/final/family-home/mandir-flower.webp'), #fff6dc;
+  animation: mandir-catch 0.5s ease-out;
+}
+@keyframes mandir-catch { 40% { transform: scale(1.25); } }
+.mandir-falling { z-index: 8; }
+.mandir-falling img { filter: drop-shadow(0 3px 3px #5a331850); }
+.mandir-cow { position: absolute; z-index: 4; pointer-events: none; object-fit: contain; filter: drop-shadow(0 3px 3px #3c264030); }
+.mandir-cow[data-layer='front'] { z-index: 6; }
+.mandir-cow[hidden] { display: none; }
+.mandir-cow-hit { z-index: 7; }

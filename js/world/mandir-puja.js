@@ -26,7 +26,7 @@ export function pujaRecord(value) {
     .sort()
     .slice(-MAX_DAYS);
   const finds = Math.max(0, Math.floor(Number(v.kanha?.finds)) || 0);
-  return { level, clean, done, days, today: todayRecord(v.today), kanha: { finds } };
+  return { level, clean, done, days, today: todayRecord(v.today), kanha: { finds }, surprises: surpriseRecord(v.surprises) };
 }
 
 function todayRecord(value) {
@@ -64,7 +64,7 @@ export function finishPuja(record, day, helpedSteps) {
     promoted = true;
   }
   const result = {
-    level, clean, done: r.done + 1, days, kanha: r.kanha,
+    level, clean, done: r.done + 1, days, kanha: r.kanha, surprises: r.surprises,
     today: { day, step: PUJA_STEPS.length, offered: ['ganpati', 'hanuman'], shared: ['rayna', 'dada', 'ba'], complete: true },
   };
   return { record: result, firstToday, promoted, byHeart: r.level === TOP_LEVEL && helped === 0 };
@@ -118,4 +118,51 @@ export function murtiToFind(day, offered) {
   if (left.length < 2) return left[0] || null;
   const n = Number(String(day).slice(-2)) || 0;
   return n % 2 ? 'hanuman' : 'ganpati';
+}
+
+// ---------------------------------------------------------------- surprises
+// After a whole puja, one or two surprises drawn at random (js/world/mandir-surprises.js).
+export const SURPRISES = Object.freeze(['kanha_hide', 'petals', 'bell_echo', 'kanha_cow', 'mushak', 'ganpati_modak', 'hanuman_leap']);
+const RECENT = 8;
+
+/** How many surprises a finished puja earns: one or two. */
+export function earnSurprises(random = Math.random) {
+  return random() < 0.5 ? 1 : 2;
+}
+
+/** The next surprise: never the last one again; unseen ones are likelier, then the
+ * ones seen longest ago. */
+export function pickSurprise(available, recent = [], random = Math.random) {
+  const list = [...available];
+  if (!list.length) return null;
+  const last = recent[recent.length - 1];
+  const pool = list.length > 1 ? list.filter((id) => id !== last) : list;
+  const weights = pool.map((id) => {
+    const at = recent.lastIndexOf(id);
+    return at < 0 ? 4 : 1 + (recent.length - 1 - at) * 0.5;
+  });
+  let roll = random() * weights.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < pool.length; i++) {
+    roll -= weights[i];
+    if (roll < 0) return pool[i];
+  }
+  return pool[pool.length - 1];
+}
+
+/** A clean surprises record from whatever is stored. */
+export function surpriseRecord(value) {
+  const v = value && typeof value === 'object' ? value : {};
+  const left = Math.min(2, Math.max(0, Math.floor(Number(v.left)) || 0));
+  const recent = (Array.isArray(v.recent) ? v.recent : []).filter((id) => SURPRISES.includes(id)).slice(-RECENT);
+  return { left, recent };
+}
+
+export function earn(record, n) {
+  const r = surpriseRecord(record);
+  return { ...r, left: Math.min(2, Math.max(0, n)) };
+}
+
+export function spend(record, id) {
+  const r = surpriseRecord(record);
+  return { left: Math.max(0, r.left - 1), recent: [...r.recent, id].slice(-RECENT) };
 }

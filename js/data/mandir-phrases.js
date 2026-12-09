@@ -118,6 +118,14 @@ const NARRATOR = {
   mandir_say_kanha_found: guide('You found Kaanha!', 'She found him'),
   mandir_say_kanha_watch: guide('Watch Kaanha very carefully!', 'Before he hides somewhere new'),
   mandir_say_kanha_makhan: guide('Kaanha loves maakhan!', 'Kanha eats his butter'),
+  mandir_say_petals: guide('Flowers are falling! Catch five!', 'Surprise: marigolds fall from the toran'),
+  mandir_say_petals_done: guide('Five flowers for Gunpatee Buppa and Hunumaan!', 'Surprise: she caught five'),
+  mandir_say_petals_pretty: guide('What pretty flowers!', 'Surprise: the marigolds end anyway'),
+  mandir_say_bell_echo: guide("Listen to Dada's bell. Ring it like Dada!", "Surprise: Dada's bell game"),
+  mandir_say_bell_same: guide('Just like Dada!', 'Surprise: she rang the same number'),
+  mandir_say_bell_again: guide('Listen again!', 'Surprise: Dada rings it once more'),
+  mandir_say_cow_call: guide("Kaanha's flute calls the cow. Tap Kaanha to play!", "Surprise: Kanha's flute and the cow"),
+  mandir_say_cow_moo: guide("Moo! The cow loves Kaanha's music.", 'Surprise: the cow arrives'),
 };
 
 /** Every mandir line, family and narrator, merged into PHRASES by js/data/phrases.js.
@@ -151,4 +159,12 @@ export const MANDIR_SAY = Object.freeze({
   kanha_found: [null, 'mandir_say_kanha_found'],
   kanha_watch: [null, 'mandir_say_kanha_watch'],
   kanha_makhan: [null, 'mandir_say_kanha_makhan'],
+  petals: [null, 'mandir_say_petals'],
+  petals_done: [null, 'mandir_say_petals_done'],
+  petals_pretty: [null, 'mandir_say_petals_pretty'],
+  bell_echo: [null, 'mandir_say_bell_echo'],
+  bell_same: [null, 'mandir_say_bell_same'],
+  bell_again: [null, 'mandir_say_bell_again'],
+  cow_call: [null, 'mandir_say_cow_call'],
+  cow_moo: [null, 'mandir_say_cow_moo'],
 });
