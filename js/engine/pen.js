@@ -104,7 +104,9 @@ export class PenInput {
   }
 
   _point(e, track) {
-    const r = this.el.getBoundingClientRect();
+    // One layout read per stroke, not one per digitiser sample (A9, Dec 9). The paper
+    // cannot move under a stroke: it captures the pointer and blocks scrolling.
+    const r = (track === this._draw && this._strokeRect) || this.el.getBoundingClientRect();
     const x = e.clientX - r.left;
     const y = e.clientY - r.top;
     if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
@@ -152,8 +154,10 @@ export class PenInput {
     e.preventDefault();
 
     this._draw = newTrack();
+    this._strokeRect = this.el.getBoundingClientRect();
     const pt = this._point(e, this._draw);
     if (!pt) {
+      this._strokeRect = null;
       this.activeId = null;
       this.activeType = null;
       try { this.el.releasePointerCapture(e.pointerId); } catch { /* not captured */ }
@@ -213,6 +217,7 @@ export class PenInput {
       if (this.activeType === "pen") this.lastPenAt = this._now();
     }
     // Retire ownership before release, which may synchronously dispatch loss.
+    this._strokeRect = null;
     this.activeId = null;
     this.activeType = null;
     const pts = this.points;

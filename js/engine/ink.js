@@ -104,6 +104,7 @@ export class InkLayer {
 
     this._strokes = [];       // committed strokes: Array<Array<{x,y,p,t}>>
     this._phases = [];        // hue phase (cumulative ink length) at each stroke's start
+    this._seeds = [];         // each stroke's paint seed, so a kept stroke never changes look
     this._totalPhase = 0;
 
     this._live = null;        // points of the stroke in progress
@@ -206,6 +207,7 @@ export class InkLayer {
       this._paintSpans(this.cctx, live, this._lens, this._settled, live.length - 1, this._livePhase, this._liveSeed);
     }
     this._phases.push(this._livePhase);
+    this._seeds.push(this._liveSeed);
     this._totalPhase = this._livePhase + (live.length > 1 ? this._lens[live.length - 1] : 0);
     this._strokes.push(live);
     this._settled = 0;
@@ -229,6 +231,7 @@ export class InkLayer {
     if (!this._strokes.length) return false;
     this._strokes.pop();
     this._phases.pop();
+    this._seeds.pop();
     this._totalPhase = this._phases.length ? this._phaseEnd(this._strokes.length - 1) : 0;
     if (this.prevValid) this._restore();
     else this._rebuild();
@@ -240,6 +243,7 @@ export class InkLayer {
   clear() {
     this._strokes.length = 0;
     this._phases.length = 0;
+    this._seeds.length = 0;
     this._totalPhase = 0;
     this._live = null;
     this._settled = 0;
@@ -258,6 +262,26 @@ export class InkLayer {
     this._strokes = (Array.isArray(strokes) ? strokes : [])
       .map((s) => (Array.isArray(s) ? s : []).map(trim).filter(Boolean))
       .filter((s) => s.length > 0);
+    this._phases = [];
+    this._seeds = [];
+    this._live = null;
+    this._settled = 0;
+    this.prevValid = false;
+    this._rebuild();
+    this._dirty = true;
+    this._schedule();
+  }
+
+  /** Keep only these strokes (indices into strokes()), each looking exactly as it
+   * did: same colours along it, same texture. Nothing else on the paper moves. */
+  keepOnly(indices) {
+    const keep = new Set(indices);
+    const strokes = [], phases = [], seeds = [];
+    this._strokes.forEach((stroke, i) => {
+      if (!keep.has(i)) return;
+      strokes.push(stroke); phases.push(this._phases[i] || 0); seeds.push(this._seeds[i] || i + 1);
+    });
+    this._strokes = strokes; this._phases = phases; this._seeds = seeds;
     this._live = null;
     this._settled = 0;
     this.prevValid = false;
@@ -316,32 +340,36 @@ export class InkLayer {
     this.prevValid = false;   // the snapshot has been spent
   }
 
-  /** Repaint `committed` from the stroke list. Used by load, resize and a deep undo. */
+  /** Repaint `committed` from the stroke list. Used by load, resize and a deep undo.
+   * Strokes that already have a phase and seed (every stroke except a fresh load)
+   * repaint with them, so a resize or keepOnly never changes how a stroke looks. */
   _rebuild() {
+    const known = this._phases.length === this._strokes.length && this._seeds.length === this._strokes.length;
     if (!this.cctx) {
       // Headless: still keep the hue phases honest so strokes() / load() round-trip.
-      this._phases = [];
+      if (known) return;
+      this._phases = []; this._seeds = [];
       let phase = 0;
-      for (const s of this._strokes) {
-        this._phases.push(phase);
+      for (const [i, s] of this._strokes.entries()) {
+        this._phases.push(phase); this._seeds.push(i + 1);
         for (let k = 1; k < s.length; k++) phase += Math.hypot(s[k].x - s[k - 1].x, s[k].y - s[k - 1].y);
       }
       this._totalPhase = phase;
       return;
     }
     this.cctx.clearRect(0, 0, this.w, this.h);
-    this._phases = [];
+    if (!known) { this._phases = []; this._seeds = []; }
     let phase = 0;
     const lens = new Float64Array(Math.max(2, longest(this._strokes) + 1));
     for (let i = 0; i < this._strokes.length; i++) {
       const s = this._strokes[i];
       lens[0] = 0;
       for (let k = 1; k < s.length; k++) lens[k] = lens[k - 1] + Math.hypot(s[k].x - s[k - 1].x, s[k].y - s[k - 1].y);
-      this._phases.push(phase);
-      this._paintSpans(this.cctx, s, lens, 0, Math.max(0, s.length - 1), phase, i + 1);
+      if (!known) { this._phases.push(phase); this._seeds.push(i + 1); }
+      this._paintSpans(this.cctx, s, lens, 0, Math.max(0, s.length - 1), this._phases[i], this._seeds[i]);
       phase += s.length > 1 ? lens[s.length - 1] : 0;
     }
-    this._totalPhase = phase;
+    if (!known) this._totalPhase = phase;
   }
 
   _schedule() {

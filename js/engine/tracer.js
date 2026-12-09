@@ -25,6 +25,7 @@ const NUDGE_MS = 1500;
 const NUDGE_REPEAT_MS = 20000;
 const MISS_DELAY_MS = 900;    // lifted, still missing parts: light them this soon after
 const MISS_PULSE_MS = 2400;   // the lit parts breathe for this long, then stay softly lit
+const BREATH_FRAME_MS = 30;   // the start dot breathes at 30 frames a second; nothing else repaints unless it changed
 const TRY_FIRST = 0.9;        // a whole try: about a letter's worth of ink that did not finish it
 const TRY_AGAIN = 0.6;        // each further try: this much more ink since the last one
 const SWEEP_MS = 700;
@@ -674,6 +675,8 @@ export class Tracer {
   }
 
   _onStart(pt, pointerType) {
+    // She touched while the broom was taking only some of her lines: put them all back.
+    if (this._sweepRestore) { const restore = this._sweepRestore; this._sweepRestore = null; restore(); }
     this._traceRevision++;
     this._touched();
     this.ink.pointerType = pointerType;
@@ -763,6 +766,14 @@ export class Tracer {
     this.onMiss?.({ missing, tries: this._tries, counted });
   }
 
+  /** Start the quiet clock now (the paper has just become visible and the letter has
+   * been said). The parts that are lit as missing stay lit. */
+  restartQuiet() {
+    this._lastInputAt = now();
+    this._idleChecked = false;
+    this._nudgeFrom = 0;
+  }
+
   /** Start counting whole tries again (after the game has helped). */
   resetTries() {
     this._tries = 0;
@@ -770,13 +781,34 @@ export class Tracer {
   }
 
   /** The broom sweeps her ink off the paper, then the paper is clear. Resolves
-   * false (and keeps every mark) if she touches the paper while it sweeps. */
-  sweepAway() {
+   * false (and keeps every mark) if she touches the paper while it sweeps.
+   * `keep`: indices into strokes() to leave where they are; only the rest fade,
+   * and the kept lines never change or blink. */
+  sweepAway({ keep = null } = {}) {
     if (this._sweeping) return this._sweeping;
     const revision = this._traceRevision;
     const el = this.el, canvas = this.inkCanvas;
     const button = this.tools?.querySelector('.rv-btn--clear');
-    const motion = !motionReduced() && typeof canvas?.animate === 'function';
+    const all = this.ink.strokes();
+    const kept = Array.isArray(keep) ? [...new Set(keep)].filter(i => Number.isInteger(i) && i >= 0 && i < all.length).sort((a, b) => a - b) : [];
+    const partial = kept.length > 0 && kept.length < all.length && typeof this.ink.keepOnly === 'function';
+    let ghost = null, ghostInk = null;
+    if (partial) {
+      // The lines that go are painted on a paper of their own above hers and fade there.
+      const swept = all.map((_stroke, i) => i).filter(i => !kept.includes(i));
+      if (el && typeof document !== 'undefined' && document.createElement) {
+        ghost = document.createElement('canvas');
+        ghost.className = 'rv-tracer__ghost';
+        el.appendChild(ghost);
+        ghostInk = new InkLayer(ghost, { style: this.ink.style, emitMove: false });
+        ghostInk.load(all);
+        ghostInk.keepOnly(swept);
+      }
+      this.ink.keepOnly(kept);
+      this._sweepRestore = () => this.ink.load(all);
+    }
+    const fading = partial ? ghost : canvas;
+    const motion = !motionReduced() && typeof fading?.animate === 'function';
     let broom = null, fade = null, travel = null;
     button?.classList.add('is-press');
     if (motion) {
@@ -790,7 +822,7 @@ export class Tracer {
         { transform: `translate(${0.45 * width}px, 0) rotate(14deg)`, offset: .5 },
         { transform: `translate(${1.02 * width}px, 0) rotate(-10deg)` },
       ], { duration: SWEEP_MS, easing: 'ease-in-out', fill: 'forwards' });
-      fade = canvas.animate([{ opacity: 1 }, { opacity: 0 }], { duration: SWEEP_MS * 0.9, easing: 'ease-in', fill: 'forwards' });
+      fade = fading.animate([{ opacity: 1 }, { opacity: 0 }], { duration: SWEEP_MS * 0.9, easing: 'ease-in', fill: 'forwards' });
     }
     const done = new Promise(resolve => setTimeout(resolve, motion ? SWEEP_MS : 160));
     this._sweeping = done.then(() => {
@@ -798,10 +830,21 @@ export class Tracer {
       button?.classList.remove('is-press');
       broom?.remove();
       travel?.cancel();
-      const keep = !this.el || revision !== this._traceRevision || this.pen?.drawing;
-      if (!keep) this.clear();
+      const touched = !this.el || revision !== this._traceRevision || this.pen?.drawing;
+      if (partial) {
+        ghostInk?.destroy(); ghost?.remove();
+        if (touched) { const restore = this._sweepRestore; this._sweepRestore = null; restore?.(); }
+        else {
+          this._sweepRestore = null;
+          this.done = false;
+          this._resultSent = false;
+          this._syncProgress(this.ink.strokes(), false, true);
+          this._touched();
+          this.onStrokeEnd(this.ink.strokes());
+        }
+      } else if (!touched) this.clear();
       fade?.cancel();
-      return !keep;
+      return !touched;
     });
     return this._sweeping;
   }
@@ -954,8 +997,23 @@ export class Tracer {
       this._showMissing(t);
     }
 
-    if (this._hand) return;                 // the hand animation owns the canvas while it runs
+    if (this._hand) { this._painted = null; return; }   // the hand animation owns the canvas while it runs
+    // Repaint the guide only when something on it changed; while the start dot
+    // breathes, 30 times a second. (It used to repaint 60 times a second for as
+    // long as the screen was open, on empty copy paper and after the end too.)
+    const reduce = motionReduced();
+    const breathing = !reduce && !suspended && this.level < 3 && !this.done;
+    if (this._painted === this._paintKey(t, reduce) && (!breathing || t - this._paintedAt < BREATH_FRAME_MS)) return;
     this._paintGuide(t, this.level);
+    this._painted = this._paintKey(t, reduce);
+    this._paintedAt = t;
+  }
+
+  /** Everything the guide canvas shows except the start dot's breathing. */
+  _paintKey(t, reduce) {
+    const b = this.box, c = this.guideCanvas;
+    const lit = this._missFrom ? (t - this._missFrom > MISS_PULSE_MS || reduce ? 2 : 1) : 0;
+    return `${this.level}|${this.done ? 1 : 0}|${this.strokeIndex}|${this._traceRevision}|${this._bufDirty && this.level < 3 ? 1 : 0}|${this._missFrom}:${lit}|${this.char}|${c?.width}x${c?.height}|${b.x},${b.y},${b.w},${b.h}|${reduce ? 1 : 0}`;
   }
 
   _paintGuide(t, level = this.level) {
@@ -1174,6 +1232,7 @@ const CSS = `
   transform:scale(.96); transition:none;
   box-shadow:0 1px 0 rgba(74,59,52,.18), 0 2px 6px rgba(74,59,52,.12);
 }
+.rv-tracer__ghost { position:absolute; inset:0; width:100%; height:100%; z-index:2; pointer-events:none; }
 .rv-tracer__broom { position:absolute; z-index:4; left:0; top:38%; width:22%; max-width:120px; aspect-ratio:1; pointer-events:none; filter:drop-shadow(0 4px 6px rgba(74,59,52,.25)); }
 .rv-tracer__broom svg { width:100%; height:100%; }
 :where(.rv-tracer__tools) .rv-btn:focus { outline:none; }

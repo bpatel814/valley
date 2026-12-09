@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "2dd651fa57ab";
+const CACHE_VERSION = "78eacb8ce5af";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -4144,8 +4144,8 @@ const PRECACHE_REVISIONS = {
   "./css/valley.css": "8d14288d0fd3",
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/word-alive.css": "7350f3223b80",
-  "./demo.html": "3924e1e08ef9",
-  "./index.html": "5585e869f21a",
+  "./demo.html": "0430c41d8ef4",
+  "./index.html": "c7fb4d8dfa35",
   "./js/app.js": "2f875da4497f",
   "./js/audio/music.js": "28ee46dc47a9",
   "./js/audio/recorder.js": "772f7771a61d",
@@ -4264,10 +4264,10 @@ const PRECACHE_REVISIONS = {
   "./js/engine/geom.js": "0a3112834e99",
   "./js/engine/guide.js": "01e7e3509c25",
   "./js/engine/immersive.js": "9df6d721fd17",
-  "./js/engine/ink.js": "49e368171b30",
-  "./js/engine/pen.js": "5c5f3ffad424",
+  "./js/engine/ink.js": "cf15d9b8564d",
+  "./js/engine/pen.js": "3d9b2dfaaa54",
   "./js/engine/scorer.js": "fe161f35af41",
-  "./js/engine/tracer.js": "21b8a907e4d5",
+  "./js/engine/tracer.js": "3e785b3fd716",
   "./js/engine/viewport.js": "4b130b3aff52",
   "./js/parent/corner.js": "85a4dbad2dcd",
   "./js/parent/gallery.js": "1955737d133b",
