@@ -243,14 +243,19 @@ export const stories = {
     return speech.say(key);
   },
 
-  _stopNarration() {
+  /** Stop the voice and any retell on this page. The page's buttons stay live. */
+  _hush() {
     clearTimeout(this._pageTurn);
     this._idleCueStop?.(); this._idleCueStop = null;
     this._narrationToken++;
-    // A new page also retires pending saves/reactions from the previous page.
-    this._visit = {};
     speech.cancel();
     this._restoreRetellScene();
+  },
+
+  _stopNarration() {
+    this._hush();
+    // A new page also retires pending saves/reactions from the previous page.
+    this._visit = {};
   },
 
   _restoreRetellScene() {
@@ -270,6 +275,7 @@ export const stories = {
 
   _openShowAndTell(card) {
     if (this._busy || this.showAndTell || this.mode !== "complete") return;
+    this._hush();
     this._busy = true;
     this.root.classList.add("has-show-and-tell");
     const controls = [...this.main.querySelectorAll(".story-complete__controls button")];
@@ -448,9 +454,10 @@ export const stories = {
   async _retell(card) {
     const item = card && getStory(card.storyId);
     if (!item || !this._alive || this._busy) return;
-    this._stopNarration();
+    // Retelling stays on this ending page: its buttons must keep working during and
+    // after it. Any of them stops the retell (via _hush) and does its own job at once.
+    this._hush();
     const token = this._narrationToken;
-    this._busy = true;
     const scene = this.main.querySelector(".story-keepsake--large .story-keepsake__scene");
     const props = card.choices.map((id) => scene?.querySelector(`.story-prop[data-choice-id="${id}"]`));
     const star = scene?.querySelector('.story-lead[data-lead-id="star"]');
@@ -856,6 +863,7 @@ export const stories = {
     const item = getStory(card && card.storyId);
     if (!item) return this._showLibrary();
     this.story = item;
+    this._card = card;
     this.mode = "complete";
     this.root.dataset.storyMode = "complete";
     this.main.replaceChildren();
@@ -1041,29 +1049,59 @@ export const stories = {
     }
   },
 
+  /** Draw the current page again after a refused exit stopped its voice or reaction. */
+  _redraw() {
+    if (!this._alive) return;
+    if (this.mode === "complete" && this._card) return this._showComplete(this._card, false);
+    if (this.mode === "book") return this._showBook();
+    const draft = storyState.get().draft;
+    if (this.mode === "story" && this.story && draft?.storyId === this.story.id) {
+      return draft.choices.length >= this.story.encounters.length ? this._renderRecoveredChoice() : this._renderBeat(false);
+    }
+    return this._showLibrary();
+  },
+
   async beforeLeave() {
     this._idleCueStop?.(); this._idleCueStop = null;
     if (!this._alive) { await storyState.flushStoryWrites(); return true; }
-    if (this._busy || this._heldPointers?.size) return false;
+    // Home always answers, even mid-line, mid-reaction, mid-retell or in Show and tell.
+    // Her choices are written as she makes them, so stopping here keeps her place.
+    const interrupted = this._busy || !!this.showAndTell;
+    // A reaction, retell or Show and tell in flight is retired with its page visit;
+    // a settled page only goes quiet, so its buttons still work if the exit fails.
+    if (interrupted) this._stopNarration(); else this._hush();
+    this._destroyShowAndTell();
     // Nothing has been loaded or edited when opening the shelf failed. Leaving
     // must not force a save or trap the family on this recovery screen.
     if (this._saveProblem?.reading) return true;
-    if (this._saveProblem) return this._retryCheckpoint(this._saveProblem, { resume: false });
+    if (this._saveProblem) {
+      this._busy = false;
+      const left = await this._retryCheckpoint(this._saveProblem, { resume: false });
+      if (!left && interrupted) this._redraw();
+      return left;
+    }
     const mount = this._mountVisit;
     this._busy = true;
     try {
+      // Writes queue in order, so a choice still being written lands before this
+      // resolves and the bookmark includes it.
       await storyState.checkpointStories();
       await storyState.flushStoryWrites();
       return this._alive && mount === this._mountVisit;
     } catch (error) {
-      if (this._alive && mount === this._mountVisit) this._showProblem(error);
+      if (this._alive && mount === this._mountVisit) {
+        this._busy = false;
+        if (interrupted) this._redraw();
+        this._showProblem(error);
+      }
       return false;
     } finally {
       if (this._alive && mount === this._mountVisit) this._busy = false;
     }
   },
 
-  beforeBreak() { return this.beforeLeave(); },
+  // A timed break, unlike home, waits for a held finger or a reaction to finish.
+  beforeBreak() { return this._busy || this._heldPointers?.size ? false : this.beforeLeave(); },
 
   unmount() {
     clearTimeout(this._pageTurn);
