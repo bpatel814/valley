@@ -3,7 +3,7 @@
   "name": "Rayna’s Valley",
   "short_name": "Rayna’s Valley",
   "description": "A gentle preschool drawing and early-learning game where each mark helps Rayna’s Valley grow.",
-  "start_url": "./index.html",
+  "start_url": "./?world=rayna",
   "scope": "./",
   "display": "standalone",
   "display_override": ["standalone", "fullscreen", "minimal-ui"],

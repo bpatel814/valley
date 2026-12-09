@@ -1,7 +1,7 @@
 // Public play links only. Never copy the current URL, save data or private state.
 export const CHILD_PLAY_LINKS = Object.freeze([
-  Object.freeze({ name: 'Rayna', url: 'https://raynas-valley.bp9118.chatgpt.site/rayna/' }),
-  Object.freeze({ name: 'Veer', url: 'https://raynas-valley.bp9118.chatgpt.site/veer/' }),
+  Object.freeze({ name: 'Rayna', url: 'https://bpatel814.github.io/valley/rayna/' }),
+  Object.freeze({ name: 'Veer', url: 'https://bpatel814.github.io/valley/veer/' }),
 ]);
 
 export function parentShareLinks({ doc = document, clipboard = globalThis.navigator?.clipboard } = {}) {

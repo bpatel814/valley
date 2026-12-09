@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "4630635ff787";
+const CACHE_VERSION = "db832c9220ce";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -3969,8 +3969,8 @@ const PRECACHE_REVISIONS = {
   "./css/valley.css": "8d14288d0fd3",
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/word-alive.css": "7350f3223b80",
-  "./demo.html": "24fefd2ebe7d",
-  "./index.html": "123e6a5156a9",
+  "./demo.html": "e7c012e21e95",
+  "./index.html": "a5cfae7d69c1",
   "./js/app.js": "10541474f6a0",
   "./js/audio/music.js": "1cf866c053b9",
   "./js/audio/recorder.js": "772f7771a61d",
@@ -4093,7 +4093,7 @@ const PRECACHE_REVISIONS = {
   "./js/engine/scorer.js": "fe161f35af41",
   "./js/engine/tracer.js": "fa05afc14dde",
   "./js/engine/viewport.js": "4b130b3aff52",
-  "./js/parent/corner.js": "6d337bed7617",
+  "./js/parent/corner.js": "f818d51e9119",
   "./js/parent/gallery.js": "1955737d133b",
   "./js/parent/gate.js": "c1d89944a43b",
   "./js/parent/listening-catalog.js": "635f591c7108",
@@ -4103,7 +4103,7 @@ const PRECACHE_REVISIONS = {
   "./js/parent/play-start.js": "8cd159ec6d93",
   "./js/parent/recording-hold.js": "c5d2e222d47c",
   "./js/parent/season-preview.js": "576396fb674d",
-  "./js/parent/share-links.js": "906a73356d89",
+  "./js/parent/share-links.js": "54c402157486",
   "./js/pwa.js": "3fee38b82534",
   "./js/state/animal-friends.js": "9bbe4dcfc25b",
   "./js/state/boo-hollow.js": "d58f756c83af",
@@ -4127,7 +4127,7 @@ const PRECACHE_REVISIONS = {
   "./js/state/resume.js": "508d0e12c91c",
   "./js/state/river-run.js": "5a016991d75c",
   "./js/state/rolling-run.js": "f571f86292c7",
-  "./js/state/saved-world.js": "77d3fb96fbf4",
+  "./js/state/saved-world.js": "6f1bcafca289",
   "./js/state/session.js": "6ac8bd9618f0",
   "./js/state/settings.js": "915e9a8fb2a9",
   "./js/state/storage-persist.js": "07a38411a2c5",
@@ -4206,7 +4206,7 @@ const PRECACHE_REVISIONS = {
   "./js/world/word-friend.js": "b28cbf40e001",
   "./js/world/word-parcels.js": "62d2e522a81f",
   "./js/world/world-unlock-watch.js": "859dc63d0d7f",
-  "./manifest.webmanifest": "4574736dd8ef",
+  "./manifest.webmanifest": "157e80a0c4db",
   "./rayna/index.html": "4fbdfb52a111",
   "./rayna/listen.html": "1278715958ea",
   "./veer/index.html": "4c92d7779e3c"

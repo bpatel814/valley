@@ -41,7 +41,7 @@ import { messageDayFields, messageDayError } from "../data/message-day.js";
 import { BRIDGE_DRAFTS_KEY, normaliseBridgeDrafts, flushBridgeWrites, resetBridgeDrafts } from "../state/bridge.js";
 import { TOY_WORKSHOP_KEY, flushToyWorkshop, loadToyWorkshop } from "../state/toy-workshop.js";
 import { normalizeToyWorkshop } from "../data/toy-workshop.js";
-import { SAVED_WORLDS, savedWorld, savedWorldLink, checkBackupWorld } from "../state/saved-world.js";
+import { SAVED_WORLDS, savedWorld, savedWorldLink, checkBackupWorld, rememberHomeScreenWorld } from "../state/saved-world.js";
 import { normalizeRollingRun } from "../data/rolling-run.js";
 import { ROLLING_RUN_KEY, flushRollingRun, loadRollingRun } from "../state/rolling-run.js";
 import { SCRAPBOOK_KEY, normalise as normaliseScrapbook, flushDecorations } from "../world/scrapbook.js";
@@ -72,6 +72,7 @@ import {
 import { MANDIR_LINES } from '../data/mandir-phrases.js';
 import { MANDIR_KEY, mandirDays, flushMandirVisits } from '../state/mandir.js';
 import { DOCTOR_KEY, cleanDoctor, doctorProgressWords } from '../data/doctor.js';
+import { TOWN_TRACKS_KEY, flushTownTracks } from '../state/town-tracks.js';
 export const SPEAKERS = ["grandma", "grandpa", "mama", "papa", "veer"];
 // Storage IDs stay stable so existing family recordings still work.
 const SPEAKER_LABELS = { grandma: "Ba", grandpa: "Dada", mama: "Mama", papa: "Daddy", veer: "Veer" };
@@ -128,7 +129,12 @@ export const BACKUP_KV_KEYS = [
   "valley:display:v1", "valley-home:v1", MEADOW_LABELS_KEY, PLAY_STAGE_CURRENT_KEY,
   SHOP_KEY, SHOP_MEMORY_KEY, SHOP_VISIT_KEY, SHOP_FAVORITES_KEY, PICNIC_KEY, BUILD_LAB_KEY, WATER_GARDEN_KEY, PICTURE_POST_KEY, BRIDGE_DRAFTS_KEY, TOY_WORKSHOP_KEY, ROLLING_RUN_KEY, MUSIC_BAND_KEY, ANIMAL_FRIENDS_KEY, MEADOW_DRAFTS_KEY, RIVER_RUN_KEY, GARDEN_DRAFTS_KEY,
   KITE_ROOF_KEY,
+  TOWN_TRACKS_KEY,
 ];
+
+// Town is off by default; a Town that never opened in this page has nothing pending.
+// Its saved value is kept exactly as stored (Town checks it when it opens).
+async function flushTownWrites() { try { await flushTownTracks(); } catch (_) {} }
 
 /** Read completely before touching saved play; file access is not format validity. */
 export async function readBackupFile(file) {
@@ -294,6 +300,7 @@ export async function flushSavedPlayWrites() {
   await flushRiverRun();
   await flushMeadowDraftWrites();
   await flushAnimalFriends();
+  await flushTownWrites();
   await Promise.all([picnicState.flush(), buildLabState.flush(), flushWaterGarden(), picturePostState.flush(), flushBridgeWrites(), flushToyWorkshop(), flushRollingRun(), flushMusicBand()]);
   await flushMeadowLabelWrites();
   await flushPlayStageCheckpointWrites();
@@ -357,6 +364,7 @@ async function restoreCheckedBackup(obj) {
   await flushRiverRun();
   await flushMeadowDraftWrites();
   await flushAnimalFriends();
+  await flushTownWrites();
   await flushDecorations();
   await Promise.all([picnicState.flush(), buildLabState.flush(), flushWaterGarden(), picturePostState.flush(), flushBridgeWrites(), flushToyWorkshop(), flushRollingRun(), flushMusicBand()]);
   if (backup.kind === "picnic") {
@@ -418,6 +426,7 @@ async function eraseSavedPlayPaused() {
   await flushRiverRun();
   await flushMeadowDraftWrites();
   await flushAnimalFriends();
+  await flushTownWrites();
   await flushDecorations();
   await Promise.all([picnicState.flush(), buildLabState.flush(), flushWaterGarden(), picturePostState.flush(), flushBridgeWrites(), flushToyWorkshop(), flushRollingRun(), flushMusicBand()]);
   await flushArtWrites();
@@ -908,26 +917,53 @@ function sessionSection() {
   ]);
 }
 
+// Saves what is open, then reopens the page in another saved world. Nothing is
+// moved between worlds. A Home Screen copy also remembers the choice for its next
+// cold start (saved-world.js), so a retry link without an address lands there too.
+let switchingWorld = false;
+const LOAD_AFTER_SWITCH_KEY = "valley:load-backup-after-switch";
+async function openSavedWorld(world, { report = () => {}, loadBackupThere = false } = {}) {
+  if (switchingWorld || !world || world.id === savedWorld.id || SAVED_WORLDS[world.id] !== world) return false;
+  switchingWorld = true;
+  report("Saving current play before opening the other world…");
+  try {
+    await flushSavedPlayWrites();
+    const storage = await db.flushTemporaryWrites();
+    if (!storage.persistent) throw new Error("Current play is temporary. Keep this page open, save a backup in Data, and retry storage before switching.");
+    rememberHomeScreenWorld(world.id);
+    if (loadBackupThere) {
+      try { sessionStorage.setItem(LOAD_AFTER_SWITCH_KEY, JSON.stringify({ world: world.id, at: Date.now() })); } catch (_) {}
+    }
+    location.assign(savedWorldLink(location.href, world.id, { muted: settings.get().muted }));
+    return true;
+  } catch (error) {
+    report(error?.message || "The other world could not be opened. Current play is still here.");
+    switchingWorld = false;
+    return false;
+  }
+}
+
+/** True once, in the world a refused backup asked for, right after that switch. */
+function takeLoadAfterSwitch() {
+  try {
+    const raw = sessionStorage.getItem(LOAD_AFTER_SWITCH_KEY);
+    if (!raw) return false;
+    const record = JSON.parse(raw);
+    if (record?.world !== savedWorld.id) return false;
+    sessionStorage.removeItem(LOAD_AFTER_SWITCH_KEY);
+    return Date.now() - Number(record.at) < 30 * 60 * 1000;
+  } catch (_) { return false; }
+}
+
 function playSection() {
   const s = settings.get();
   const worldStatus = h("p", { class: "rv-note", attrs: { role: "status" }, text: `Open now: ${savedWorld.label}.` });
-  let switchingWorld = false;
   const worldButtons = Object.values(SAVED_WORLDS).map(world => {
     const button = btn(`Open ${world.label}`, async () => {
       if (switchingWorld || world.id === savedWorld.id) return;
-      switchingWorld = true;
       worldButtons.forEach(item => { item.disabled = true; });
-      worldStatus.textContent = "Saving current play before opening the other world…";
-      try {
-        await flushSavedPlayWrites();
-        const storage = await db.flushTemporaryWrites();
-        if (!storage.persistent) throw new Error("Current play is temporary. Keep this page open, save a backup in Data, and retry storage before switching.");
-        location.assign(savedWorldLink(location.href, world.id, { muted: settings.get().muted }));
-      } catch (error) {
-        worldStatus.textContent = error?.message || "The other world could not be opened. Current play is still here.";
-        switchingWorld = false;
-        worldButtons.forEach((item, index) => { item.disabled = Object.values(SAVED_WORLDS)[index].id === savedWorld.id; });
-      }
+      const opened = await openSavedWorld(world, { report: text => { worldStatus.textContent = text; } });
+      if (!opened) worldButtons.forEach((item, index) => { item.disabled = Object.values(SAVED_WORLDS)[index].id === savedWorld.id; });
     });
     button.disabled = world.id === savedWorld.id;
     return button;
@@ -979,7 +1015,7 @@ function playSection() {
   return card("Play", [
     h("h3", { class: "rv-h3", text: "Saved worlds" }),
     worldStatus,
-    note("Rayna and Veer have separate drawings, toys, scenes, progress and timers in their saved worlds on this browser. An ordinary old link still opens Shared earlier play. Existing work stays there; nothing is moved or guessed to belong to either child."),
+    note("Rayna and Veer have separate drawings, toys, scenes, progress and timers in their saved worlds on this browser. In a browser tab an ordinary old link still opens Shared earlier play. A Home Screen icon added from this game opens Rayna’s saved world. Existing work stays there; nothing is moved or guessed to belong to either child."),
     h("div", { class: "rv-btn-row" }, worldButtons),
     parentShareLinks(),
     note("Use the address of the chosen world when reopening or sharing this build. A different device or address keeps its own local saves. Family recordings stay in the world where they were recorded; built-in narration remains available in every world."),
@@ -1420,7 +1456,22 @@ function todaySection(refreshers) {
 }
 
 function dataSection(refreshers) {
-  const status = h("p", { class: "rv-note" });
+  const status = h("p", { class: "rv-note", attrs: { role: "status" } });
+  // A backup from another saved world: offer to open that world, where it loads.
+  const offer = h("div", { class: "rv-btn-row", attrs: { hidden: "" } });
+  const offerWorld = (id) => {
+    offer.textContent = "";
+    offer.hidden = !id;
+    if (!id) return;
+    const target = SAVED_WORLDS[id];
+    offer.append(btn(`Open ${target.label} to load it`, async () => {
+      offer.querySelectorAll("button").forEach(b => { b.disabled = true; });
+      const opened = await openSavedWorld(target, { loadBackupThere: true, report: text => { status.textContent = text; } });
+      if (opened) status.textContent = `Opening ${target.label}. Then tap the gear again and choose load a backup with the same file.`;
+      else offer.querySelectorAll("button").forEach(b => { b.disabled = false; });
+    }, "rv-btn-go"));
+  };
+  if (takeLoadAfterSwitch()) status.textContent = `${savedWorld.label} is open now. Tap load a backup and choose the same file again.`;
 
   const doExport = async () => {
     status.textContent = "Preparing the backup…";
@@ -1442,6 +1493,7 @@ function dataSection(refreshers) {
     const f = file.files && file.files[0];
     if (!f) return;
     let reopening = false;
+    offerWorld(null);
     rootEl?.setAttribute('inert', '');
     try {
       const obj = await readBackupFile(f);
@@ -1467,7 +1519,13 @@ function dataSection(refreshers) {
         'letters-full': 'This picture-message backup has too many sent envelopes.',
         capacity: 'This picnic backup is too large.',
       };
-      status.textContent = error?.code ? (capacity[error.code] || error.message) + " Existing play was kept." : /too large/.test(error?.message || "") ? error.message : "That file was not a usable Rayna’s Valley backup. Existing play was kept.";
+      if (error?.code === "backup-world-mismatch" && Object.prototype.hasOwnProperty.call(SAVED_WORLDS, error.world)) {
+        status.textContent = `This backup is from ${SAVED_WORLDS[error.world].label}, and ${savedWorld.label} is open here. Nothing was changed.`;
+        offerWorld(error.world);
+      } else {
+        const message = error?.code ? (capacity[error.code] || error.message) : /too large/.test(error?.message || "") ? error.message : "That file was not a usable Rayna’s Valley backup.";
+        status.textContent = /\bwas kept\b|has not been changed|stays here/.test(message) ? message : message + " Existing play was kept.";
+      }
     }
     if (!reopening) rootEl?.removeAttribute('inert');
     file.value = "";
@@ -1505,7 +1563,7 @@ function dataSection(refreshers) {
 
   return card("Data", [
     h("div", { class: "rv-btn-row" }, [btn("save a backup", doExport, "rv-btn-go"), importBtn]),
-    file, status, retryStorage,
+    file, status, offer, retryStorage,
     h("h3", { class: "rv-h3", text: "Start over" }),
     wipeWrap,
     note("Backups include play history, parent choices, drafts, and gallery creations. Recorded voices stay in this browser and are not put in the backup. Nothing is uploaded."),

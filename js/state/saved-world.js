@@ -12,14 +12,41 @@ export const SAVED_WORLDS = Object.freeze({
   veer: Object.freeze({ id: 'veer', label: 'Veer’s saved world', database: 'rainbow-valley-veer', profile: 'veer' }),
 });
 
-export function savedWorldFromSearch(search = '') {
+// `remembered` is used only when the address names no world at all (see below).
+export function savedWorldFromSearch(search = '', remembered = null) {
   const choices = new URLSearchParams(search).getAll('world');
-  return choices.length === 1 && ['rayna', 'veer'].includes(choices[0]) ? SAVED_WORLDS[choices[0]] : SAVED_WORLDS.shared;
+  if (choices.length === 1 && ['rayna', 'veer'].includes(choices[0])) return SAVED_WORLDS[choices[0]];
+  if (choices.length === 0 && ['rayna', 'veer', 'shared'].includes(remembered)) return SAVED_WORLDS[remembered];
+  return SAVED_WORLDS.shared;
+}
+
+// A Home Screen copy reopens the world it last had open when it starts without
+// one: an icon added before the manifest named Rayna's world, or a retry link
+// that drops the address. Safari tabs keep the old rule (an unqualified link
+// opens Shared earlier play), so an old shared link never lands in a child's world.
+// This is a launch preference for this device only. Nothing moves between databases.
+export const HOME_SCREEN_WORLD_KEY = 'valley:home-screen-world:v1';
+
+export function launchedFromHomeScreen(win = globalThis) {
+  try { return win.navigator?.standalone === true || !!win.matchMedia?.('(display-mode: standalone)')?.matches; }
+  catch (_) { return false; }
+}
+
+export function rememberHomeScreenWorld(id, win = globalThis) {
+  if (!['rayna', 'veer', 'shared'].includes(id) || !launchedFromHomeScreen(win)) return false;
+  try { win.localStorage.setItem(HOME_SCREEN_WORLD_KEY, id); return true; } catch (_) { return false; }
+}
+
+function rememberedHomeScreenWorld(win = globalThis) {
+  if (!launchedFromHomeScreen(win)) return null;
+  try { return win.localStorage?.getItem(HOME_SCREEN_WORLD_KEY) || null; } catch (_) { return null; }
 }
 
 // Stable for the entire page lifetime. Switching requires ordinary full navigation
 // so no loaded controller or pending queue can write into a different database.
-export const savedWorld = temporaryDemo ? DEMO_WORLD : savedWorldFromSearch(typeof location !== 'undefined' ? location.search : '');
+export const savedWorld = temporaryDemo ? DEMO_WORLD
+  : savedWorldFromSearch(typeof location !== 'undefined' ? location.search : '', rememberedHomeScreenWorld());
+if (!temporaryDemo) rememberHomeScreenWorld(savedWorld.id);
 
 export function savedWorldLink(href, id, { muted = false } = {}) {
   if (!Object.prototype.hasOwnProperty.call(SAVED_WORLDS, id)) throw new Error('Unknown saved world');
@@ -41,6 +68,6 @@ export function checkBackupWorld(backup, world = savedWorld) {
   // Old backups remain recoverable in the unassigned original world.
   const sourceId = source == null ? 'shared' : source.v === 1 && Object.prototype.hasOwnProperty.call(SAVED_WORLDS, source.id) ? source.id : null;
   if (!sourceId) throw Object.assign(new Error('This backup has an unknown saved world. Current play was kept.'), { code: 'backup-world-invalid' });
-  if (sourceId !== world.id) throw Object.assign(new Error(`This backup belongs to ${SAVED_WORLDS[sourceId].label}. Open that saved world before restoring it. Current play was kept.`), { code: 'backup-world-mismatch' });
+  if (sourceId !== world.id) throw Object.assign(new Error(`This backup belongs to ${SAVED_WORLDS[sourceId].label}. Open that saved world before restoring it. Current play was kept.`), { code: 'backup-world-mismatch', world: sourceId });
   return sourceId;
 }
