@@ -195,7 +195,7 @@ const FREE_MIN_EXTENT = 12;
  * along the letter rather than across it. Run-on ends, a lean, retraced lines and
  * a second attempt all keep to the letter; back-and-forth or round-and-round
  * scribbling either spreads off the road or crosses the letter's lines. */
-export function guidedInk(strokes, glyph, nearDistance = GUIDED_NEAR) {
+export function guidedInk(strokes, glyph, nearDistance = GUIDED_NEAR, reach = 3) {
   const targets = targetStrokes(glyph);
   let all = 0, near = 0, along = 0, far = 0;
   for (const path of strokes) {
@@ -211,7 +211,7 @@ export function guidedInk(strokes, glyph, nearDistance = GUIDED_NEAR) {
       if (distance <= nearDistance) near++;
       if (distance > GUIDED_FAR) far++;
       if (distance > THRESHOLDS.tolerance || samples.length < 3) continue;
-      const before = samples[Math.max(0, at - 3)], after = samples[Math.min(samples.length - 1, at + 3)];
+      const before = samples[Math.max(0, at - reach)], after = samples[Math.min(samples.length - 1, at + reach)];
       if (runsAlong(point, before, after, part)) along++;
     }
   }
@@ -229,10 +229,13 @@ function runsAlong(point, before, after, part) {
   return size > 0 && Math.abs(ux * vx + uy * vy) / size >= GUIDED_ALONG_COS;
 }
 function mostlyLetterInk(strokes, glyph) {
-  const { near, along } = guidedInk(strokes, glyph);
+  // "Along" is read over about 24 units of her line, not 9: a shaky hand's line
+  // meanders either side of the letter but still runs along it, while scribbling
+  // crosses it however far you look (A2 #4, Dec 9: a wobble of 5 lost every letter).
+  const { near, along } = guidedInk(strokes, glyph, GUIDED_NEAR, LETTER_ALONG_REACH);
   return near >= GUIDED_NEAR_SHARE && along >= GUIDED_ALONG_SHARE;
 }
-const GUIDED_NEAR = 7, GUIDED_NEAR_SHARE = 0.62, GUIDED_ALONG_COS = 0.85, GUIDED_ALONG_SHARE = 0.55;
+const GUIDED_NEAR = 7, GUIDED_NEAR_SHARE = 0.62, GUIDED_ALONG_COS = 0.85, GUIDED_ALONG_SHARE = 0.55, LETTER_ALONG_REACH = 8;
 
 /** Guided drawing paper: the same test with a little more room, because a picture's
  * parts each land a few steps off on their own (see tests/helpers/child-drawing.js). */
