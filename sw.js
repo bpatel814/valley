@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "ed4f53434f3b";
+const CACHE_VERSION = "061aa152c784";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -4178,8 +4178,8 @@ const PRECACHE_REVISIONS = {
   "./css/valley.css": "82ee5449becc",
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/word-alive.css": "7350f3223b80",
-  "./demo.html": "a36fd47d4d57",
-  "./index.html": "3c59a6667c8b",
+  "./demo.html": "202c650ae253",
+  "./index.html": "9f84ce88394a",
   "./js/app.js": "2f875da4497f",
   "./js/audio/music.js": "28ee46dc47a9",
   "./js/audio/recorder.js": "772f7771a61d",
@@ -4301,7 +4301,7 @@ const PRECACHE_REVISIONS = {
   "./js/engine/ink.js": "cf15d9b8564d",
   "./js/engine/pen.js": "3d9b2dfaaa54",
   "./js/engine/scorer.js": "fe161f35af41",
-  "./js/engine/tracer.js": "fc9f45687bb5",
+  "./js/engine/tracer.js": "bc72396eddea",
   "./js/engine/viewport.js": "4b130b3aff52",
   "./js/parent/corner.js": "515933e20ef4",
   "./js/parent/gallery.js": "1955737d133b",
@@ -4392,13 +4392,13 @@ const PRECACHE_REVISIONS = {
   "./js/world/scrapbook.js": "163ec81bac10",
   "./js/world/screens/animal-friends.js": "1f0186caeb03",
   "./js/world/screens/boo-hollow.js": "d7ebabcc6f94",
-  "./js/world/screens/bridge.js": "60b4f7e83e52",
+  "./js/world/screens/bridge.js": "9dc8fc32ed22",
   "./js/world/screens/build-lab.js": "a8cdaee166cd",
   "./js/world/screens/cat-toy.js": "c489f6fbaf16",
   "./js/world/screens/discovery.js": "a26d50417f6b",
   "./js/world/screens/doctor.js": "c579df031cf5",
   "./js/world/screens/family-street.js": "8310363c362d",
-  "./js/world/screens/garden.js": "a02a5ec8e712",
+  "./js/world/screens/garden.js": "9ac5021607cd",
   "./js/world/screens/grandma.js": "10ab3bbeddd1",
   "./js/world/screens/ice-cream-shop.js": "9c4884c2a9d4",
   "./js/world/screens/mama-break.js": "40effaa08f25",

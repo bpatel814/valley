@@ -638,7 +638,10 @@ export const bridge = {
       onProgress: () => {},
       onStrokeEnd: () => this._strokeEnd(),
       // On a guided step, a lift that leaves parts undrawn lights them up.
-      ...(options.autoEvaluate ? { onMiss: info => { if (this.tracer === tracer) this._onMiss(info, tracer); } } : {}),
+      ...(options.autoEvaluate ? {
+        onMiss: info => { if (this.tracer === tracer) this._onMiss(info, tracer); },
+        onQuiet: () => { if (this.tracer === tracer) this._onQuiet(tracer); },
+      } : {}),
     });
     this._guardSceneTools();
     if (typeof ResizeObserver !== 'undefined') {
@@ -722,6 +725,17 @@ export const bridge = {
     this._helped = true;
     tracer.resetTries();
     if (free) { void this._dotsComeBack(tracer); return; }
+    tracer.showMe();
+    speech.say("ui_show_me");
+  },
+
+  /** Twelve quiet seconds with the picture unfinished: invite her back, once a paper
+   * (B8 kid check, Dec 9: 30 s of nothing). On her own paper the picture bobs. */
+  _onQuiet(tracer) {
+    if (!this._alive || this.tracer !== tracer || this._watching || this._blocked() || this.step >= 2 || this._quietAsked === tracer) return;
+    this._quietAsked = tracer;
+    if ((this.mode === "copy" || this.mode === "heart") && !this._dotsBack) { this._nudgeModel(); return; }
+    if (!tracer.strokes().length) { speech.say("ui_start_at_the_dot"); return; }
     tracer.showMe();
     speech.say("ui_show_me");
   },

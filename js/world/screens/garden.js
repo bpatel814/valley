@@ -421,6 +421,7 @@ export const garden = {
       // A lift that leaves part of the letter or mark undrawn lights that part,
       // exactly as name writing does.
       onMiss: (info) => { if (this.tracer === tracer) this._onMiss(info, tracer); },
+      onQuiet: () => { if (this.tracer === tracer) this._onQuiet(tracer); },
     });
     this._placeSceneTools();
     if (this.host) this.host._tracer = this.tracer;
@@ -451,6 +452,17 @@ export const garden = {
     if (!this._alive || this.tracer !== tracer || tries < 2 || this._independent || this._turnDone ||
         this._celebrating || this._checkpointing || this._moving || this._hatching || this._penDown) return;
     tracer.resetTries();
+    tracer.showMe();
+    speech.say("ui_show_me");
+  },
+
+  /** Twelve quiet seconds with the mark unfinished: invite her back, once a paper
+   * (B8 kid check, Dec 9: 30 s of nothing). */
+  _onQuiet(tracer) {
+    if (!this._alive || this.tracer !== tracer || this._independent || this._turnDone || this._quietAsked === tracer ||
+        this._celebrating || this._checkpointing || this._moving || this._hatching || this._penDown) return;
+    this._quietAsked = tracer;
+    if (!tracer.strokes().length) { speech.say("ui_start_at_the_dot"); return; }
     tracer.showMe();
     speech.say("ui_show_me");
   },

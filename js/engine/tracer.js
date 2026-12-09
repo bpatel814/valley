@@ -77,7 +77,7 @@ const isDotMark = (ink, target) => target.length > 0 && ink.length > 0 &&
  * There, lines that run on past the ends, a leaning stem, retracing and a second
  * try over the first are all that letter; only ink that is mostly elsewhere is not.
  * On empty copy paper (not guided) a whole extra bar still makes another letter. */
-export function traceParts(strokes, glyph, { freshStart = false, copyModel = false, guided = false, free = false } = {}) {
+export function traceParts(strokes, glyph, { freshStart = false, copyModel = false, guided = false, free = false, afterStray = false } = {}) {
   const clean = toGlyphSpace(strokes, { x: 0, y: 0, w: 100, h: 100 });
   const letter = letterGlyphs.has(glyph);
   if (free && !letter && !guided) return freeDrawingParts(clean, glyph);
@@ -133,6 +133,18 @@ export function traceParts(strokes, glyph, { freshStart = false, copyModel = fal
     while (first > 0 && inkFits([clean[first - 1]], glyph)) first--;
     if (first > 0 && first < clean.length) {
       const fresh = traceParts(clean.slice(first), glyph, { copyModel, guided });
+      if (fresh.count === glyph.strokes.length) return { ...fresh, recognizedFrom: first };
+    }
+  }
+  // A garden mark or a Draw along picture on its guide: a stray scribble first must
+  // not lock the picture she draws after it (B8 kid check, Dec 9). Read again from
+  // just after each line that is no part of the picture on its own (a small knot or
+  // eye may not be either, so every such line is tried). What she drew after it
+  // must pass every test on its own.
+  if (drawingPaper && !afterStray && best.count < glyph.strokes.length && clean.length > 1) {
+    for (let first = 1; first < clean.length; first++) {
+      if (inkFits([clean[first - 1]], glyph)) continue;
+      const fresh = traceParts(clean.slice(first), glyph, { guided, afterStray: true });
       if (fresh.count === glyph.strokes.length) return { ...fresh, recognizedFrom: first };
     }
   }
