@@ -513,6 +513,13 @@ function touchTarget(cls, label, onTap) {
   return button;
 }
 
+function hop(element) {
+  animate(element, [
+    { transform: "translateY(0)" }, { transform: "translateY(-9%) scale(1.02)", offset: .47 },
+    { transform: "translateY(0)" },
+  ], 420);
+}
+
 function animate(element, frames, duration) {
   if (!reduced()) element.animate?.(frames, { duration, easing: "ease-out", composite: "add" });
 }

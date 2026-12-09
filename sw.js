@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "3963c2afbf4c";
+const CACHE_VERSION = "eaf1363be85e";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -3640,8 +3640,8 @@ const PRECACHE_REVISIONS = {
   "./css/valley.css": "652c7dd8e787",
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/word-alive.css": "7c6ac0e33d04",
-  "./demo.html": "ff7900206b25",
-  "./index.html": "3125fc897a22",
+  "./demo.html": "d12eb9bd76e2",
+  "./index.html": "5e0b66afe9f1",
   "./js/app.js": "10541474f6a0",
   "./js/audio/music.js": "1cf866c053b9",
   "./js/audio/recorder.js": "772f7771a61d",
@@ -3849,7 +3849,7 @@ const PRECACHE_REVISIONS = {
   "./js/world/screens/doctor.js": "7c144745c2cc",
   "./js/world/screens/family-street.js": "8310363c362d",
   "./js/world/screens/garden.js": "fde4c5088427",
-  "./js/world/screens/grandma.js": "37bd511349e3",
+  "./js/world/screens/grandma.js": "b076c0b9ae60",
   "./js/world/screens/ice-cream-shop.js": "0bbbef10ad3f",
   "./js/world/screens/mama-break.js": "40effaa08f25",
   "./js/world/screens/map.js": "374a4a31a0b4",
