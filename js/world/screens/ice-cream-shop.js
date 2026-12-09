@@ -316,7 +316,7 @@ function noteOrder(game, change) {
 function beginOrder(game, returning = false) {
   const { served, dish } = game.state;
   // Each order gets its own two "show me the way" taps and a fresh-sized catch.
-  Object.assign(game, { taps: 0, misses: 0, gap: null, sprinkles: null, machine: null, idleHints: 0, fixHints: 0 });
+  Object.assign(game, { taps: 0, misses: 0, gap: null, sprinkles: null, machine: null, idleHints: 0, fixHints: 0, quietHints: 0 });
   game.memory = planOrder(game.memory, served, game.winter, session.today(), Date.now(), dish, shopNow(game));
   const pin = game.memory.current, order = orderNow(game);
   if (!dishFits(dish, pin.order, served, game.winter))
@@ -360,6 +360,11 @@ function showOrder(game, look = false, tap = look, replay = false) {
     if (tap) sfx.play('tap');
     // Tapping the ghost plays the whole order again, big, then leaves it up.
     if (replay) return void present(game, true).then(() => current === game && reveal());
+  } else if (tap && replay) {
+    // The order is up already: the customer says it again, big, part by part
+    // (not a look: nothing was hidden). So a tap on them or their bubble always answers.
+    sfx.play('tap');
+    return void present(game, true);
   }
   reveal();
 }
@@ -405,14 +410,21 @@ function wobbleWrong(game) {
   if (shelf) game.scene.querySelector(shelf)?.classList.add('scoop-hint');
   return false;
 }
+/**
+ * How many hints she may get in one stretch without touching anything: one at
+ * 8 s and one gentle nudge at about 28 s, then quiet until she touches again
+ * (three on a hidden order: point, glow the bubble, then show it). Never a loop.
+ */
+const quietCap = (game) => (game.scene.querySelector('.scoop-ticket.is-hidden-order') ? 3 : 2);
 function idleInvitation(game) {
-  game.hinted = true;
-  if (game.reopened) {
-    // Open again and nobody has been rung in: the bell shows who is waiting.
-    const bell = game.scene.querySelector('.scoop-bell');
-    bell?.classList.add('scoop-hint');
+  game.quietHints = (game.quietHints || 0) + 1;
+  const bell = game.scene.querySelector('.scoop-bell');
+  if (game.reopened || game.state.last) {
+    // Open again, or a customer has tasted and paid: the bell shows who is next.
+    if (!bell || bell.disabled) return null;
+    bell.classList.add('scoop-hint');
     guide(game, 'next');
-    return () => bell?.classList.remove('scoop-hint');
+    return () => bell.classList.remove('scoop-hint');
   }
   if (fixing(game) && !exactDish(game.state.dish, orderNow(game))) {
     // Putting it right: the wrong parts wobble again and the guide says it warmly.
@@ -433,8 +445,6 @@ function idleInvitation(game) {
   const ghost = game.scene.querySelector('.scoop-ticket.is-hidden-order');
   if (ghost) {
     game.idleHints = (game.idleHints || 0) + 1;
-    // These hints keep coming (20 s apart) even if she does nothing in between.
-    game.hinted = game.idleHints >= 3;
     if (game.idleHints === 2) {
       ghost.classList.add('scoop-hint');
       guide(game, 'memory');
@@ -444,7 +454,10 @@ function idleInvitation(game) {
   }
   const target = game.scene.querySelector(selector);
   target?.classList.add('scoop-hint');
-  guide(game, key);
+  // The gentle nudge (the second hint in a quiet stretch, order in sight): the
+  // customer says the order again, big, and then the step is named.
+  if (!ghost && game.quietHints === 2) void present(game, true).then(() => current === game && guide(game, key));
+  else guide(game, key);
   return () => target?.classList.remove('scoop-hint');
 }
 /** The game shows the order because she has been stuck a long while: one look, at most. */
@@ -1008,6 +1021,18 @@ function buildFixtures(game) {
   const home = node('span', 'scoop-machine-home');
   home.append(shelfBoard(standing));
   home.hidden = true;
+  // A touch on the shelf answers: what is on it gives a little wiggle and its name.
+  const SHELF_NAMES = { machine: 'machine', mango: 'name_mango', kesar: 'name_kesar', rose: 'name_rose', kulfi: 'name_kulfi' };
+  const wiggle = (el, key) => (e) => {
+    if (!e.isPrimary || current !== game || game.phase || game.presenting || game.busy) return;
+    el.classList.remove('is-wiggling');
+    void el.offsetWidth;
+    el.classList.add('is-wiggling');
+    sfx.play('tap');
+    if (key()) guide(game, key());
+  };
+  shelf.addEventListener('pointerdown', wiggle(outline, () => SHELF_NAMES[shelf.dataset.item]));
+  home.addEventListener('pointerdown', wiggle(standing, () => (game.machine ? '' : 'machine')));
   for (const el of [line, sign, jar, shelf, home]) el.dataset.keep = 'true';
   Object.assign(game, { lineEl: line, signEl: sign, jarEl: jar, shelfEl: shelf, homeEl: home });
   game.scene.append(line, sign, jar, shelf, home);
@@ -1097,7 +1122,6 @@ function render(game, editing = false, coinIncoming = false) {
     order = orderNow(game);
   const customer = away ? '' : last?.guest || order.guest;
   const previousPhase = scene.dataset.phase;
-  game.hinted = false;
   delete scene.dataset.ringing;
   for (const child of [...scene.children]) if (!child.dataset.keep) child.remove();
   scene.dataset.edit = String(editing);
@@ -2055,9 +2079,12 @@ export async function mount(host) {
   // The shelf on the right wall is sized to the counter: turning the iPad re-hangs it.
   game.resized = globalThis.ResizeObserver ? new ResizeObserver(() => current === game && game.visit && paintShelf(game)) : null;
   game.resized?.observe(game.scene);
+  // Any touch starts a new quiet stretch: hints may come again after it.
+  game.onTouch = () => current === game && (game.quietHints = 0);
+  host.addEventListener('pointerdown', game.onTouch, true);
   game.stopHelp = installIdleHelp(host, {
-    active: () => current === game && (game.reopened ? performance.now() - game.reopenedAt > 12000 : !game.state.last) && !game.phase && !game.busy &&
-      performance.now() > (game.quietUntil || 0) && !game.presenting && !game.hinted && !session.isBreakLocked() &&
+    active: () => current === game && (!game.reopened || performance.now() - game.reopenedAt > 12000) && !game.phase && !game.busy &&
+      performance.now() > (game.quietUntil || 0) && !game.presenting && (game.quietHints || 0) < quietCap(game) && !session.isBreakLocked() &&
       !game.host.closest('[inert]') && !document.querySelector('[aria-modal="true"]'),
     demonstrate: () => idleInvitation(game),
   });
@@ -2077,6 +2104,7 @@ export function unmount() {
   current.stopHelp?.();
   current.clearDrag?.();
   current.resized?.disconnect();
+  current.host.removeEventListener('pointerdown', current.onTouch, true);
   current.home.destroy?.();
   current.mute.destroy?.();
   current.host.classList.remove('ice-cream-shop');
