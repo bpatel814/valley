@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "eaaf8e685525";
+const CACHE_VERSION = "abd9fe9efec5";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -4582,21 +4582,55 @@ function warmSeason(pack) {
 
 
 // One dropped request on home wifi must not throw away a 1,300-file install.
-async function fetchWithRetry(path, tries = 3) {
-  for (let attempt = 1; ; attempt++) {
+// A busy server (GitHub Pages answers bursts with the odd 503) gets tens of
+// seconds; a dropped connection gets a moment, so an offline install still ends
+// quickly. `run.stopped` cuts every wait short once the server keeps refusing.
+const BUSY_RETRY_MS = [1000, 3000, 8000, 20000];
+const DROP_RETRY_MS = [400, 800];
+async function fetchWithRetry(path, run = {}) {
+  let busy = 0, dropped = 0;
+  for (;;) {
+    let res;
     try {
-      const res = await fetch(new Request(path, { cache: "reload" }));
-      if (res?.ok || attempt >= tries || (res && res.status < 500 && res.status !== 408 && res.status !== 429)) return res;
+      res = await fetch(new Request(path, { cache: "reload" }));
     } catch (error) {
-      if (attempt >= tries) throw error;
+      if (dropped >= DROP_RETRY_MS.length || run.stopped) throw error;
+      await new Promise((resolve) => setTimeout(resolve, DROP_RETRY_MS[dropped++]));
+      continue;
     }
-    await new Promise((resolve) => setTimeout(resolve, 400 * attempt));
+    const transient = res && (res.status >= 500 || res.status === 408 || res.status === 429);
+    if (!transient || busy >= BUSY_RETRY_MS.length || run.stopped) return res;
+    await new Promise((resolve) => setTimeout(resolve, BUSY_RETRY_MS[busy++]));
   }
+}
+
+// A try that fails keeps the files it verified (install, below), so the next try
+// fetches only what is missing. Keep just the newest unfinished copy: the others
+// were reused already and would only fill the tablet storage her saves share.
+// A finished build (graph record present), the live graph and anything it still
+// retains are never touched; when that cannot be read, nothing is touched.
+async function dropOtherUnfinished(previous) {
+  try {
+    const keep = new Set([PRECACHE_NAME]);
+    if (previous) {
+      const live = await readGraphState(`rv-precache-${previous}`);
+      if (!live) return;
+      for (const version of [previous, ...live.graphs]) keep.add(`rv-precache-${version}`);
+    }
+    for (const name of await caches.keys()) {
+      if (!name.startsWith("rv-precache-") || keep.has(name)) continue;
+      if (await caches.match(GRAPH_STATE_URL, { cacheName: name })) continue;
+      await caches.delete(name);
+    }
+  } catch (_) {}
 }
 
 async function cacheDeclared(cache, paths, concurrency = 6) {
   const missing = [];
   let cursor = 0;
+  // Twelve files in a row refused (after their retries) means the server or the
+  // connection is down: stop asking, keep what was verified, try again later.
+  const run = { stopped: false, refusals: 0 };
   let earlier = [];
   try {
     const rank = (n) => (n.startsWith("rv-precache-") ? 0 : 1);
@@ -4609,8 +4643,24 @@ async function cacheDeclared(cache, paths, concurrency = 6) {
       const path = paths[cursor++];
       try {
         const revision = PRECACHE_REVISIONS[path];
+        // Verified by an earlier try of this same build: keep it (and its alias).
+        const kept = revision ? await earlierCopy(path, revision, [PRECACHE_NAME]) : null;
+        if (kept) {
+          const alias = versionedCodeURL(path, revision);
+          if (alias && !await cache.match(alias)) await cache.put(alias, kept);
+          continue;
+        }
         const reused = revision && earlier.length ? await earlierCopy(path, revision, earlier) : null;
-        const res = reused || await fetchWithRetry(path);
+        if (!reused && run.stopped) {
+          missing.push(path);
+          continue;
+        }
+        let res = reused;
+        if (!res) {
+          try { res = await fetchWithRetry(path, run); } catch (_) { res = null; }
+          if (res?.ok) run.refusals = 0;
+          else if (++run.refusals >= 12) run.stopped = true;
+        }
         if (!res?.ok || !revision || (!reused && await responseRevision(res) !== revision)) {
           missing.push(path);
           continue;
@@ -4634,6 +4684,7 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(PRECACHE_NAME);
+      let fetched = false;
       // Fetch independently so one response does not cancel useful diagnostics,
       // but reject the install if even one declared file is absent. Activating a
       // partial cache can produce an offline page whose module graph cannot boot.
@@ -4646,11 +4697,15 @@ self.addEventListener("install", (event) => {
         // installing. Keep the old version identity so existing documents still
         // fail closed rather than borrowing this build's modules.
         // Never read, migrate or clear IndexedDB/localStorage here.
+        fetched = true;
         const missing = await cacheDeclared(cache, PRECACHE.concat(seasonalPack() || []), 6);
+        await dropOtherUnfinished(previous);
         if (missing.length) throw new Error(`precache incomplete: ${missing.length} file(s)`);
         await writeGraphState({ v: 1, previous, graphs: [CACHE_VERSION], clients: {} });
       } catch (error) {
-        await caches.delete(PRECACHE_NAME);
+        // An unfinished copy has no graph record, so it is never served as a
+        // build; its verified files only spare the next try a download.
+        if (!fetched) await caches.delete(PRECACHE_NAME);
         throw error;
       }
       // Updates wait until js/pwa.js finds a safe point between drawing turns.
@@ -4922,10 +4977,11 @@ async function handleNavigate(request, resultingClientId = "") {
 // A retry makes an ordinary new navigation and does not clear saved data.
 // The child sees only the butterfly (as on the normal splash) and a wordless
 // retry arrow; the page reloads by itself up to three times per two minutes.
+// A tap on the arrow reopens the same address, so ?world=rayna keeps her world.
 function navigationRecovery() {
   const scope = new URL("./", self.location).href;
   const pip = new URL("assets/art/final/characters/pip_idle.webp", self.location).href;
-  return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Rayna's Valley</title><style>html,body{height:100%;margin:0;background:#eef7ff}body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px}img{width:min(38vmin,220px);height:auto;animation:float 3.2s ease-in-out infinite}@keyframes float{50%{transform:translateY(-8px)}}@media (prefers-reduced-motion:reduce){img{animation:none}}a{display:grid;place-items:center;width:96px;height:96px;box-sizing:border-box;border:3px solid #655044;border-radius:50%;background:#ffdfaa;touch-action:manipulation}</style></head><body><img src="${pip}" alt="" onerror="this.remove()"><a href="${scope}" aria-label="Try again"><svg viewBox="0 0 64 64" width="56" height="56" fill="none" stroke="#49382f" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 19a23 23 0 1 1-5 26M14 6v17H2"/></svg></a><script>(function(){var k="valley-recovery-retry",r=null,s=null;try{s=window.sessionStorage;r=JSON.parse(s.getItem(k)||"null")}catch(e){}if(!r||Date.now()-r.at>120000)r={count:0,at:Date.now()};if(!s||r.count>=3)return;r.count++;try{s.setItem(k,JSON.stringify(r))}catch(e){return}setTimeout(function(){location.reload()},[2000,6000,15000][r.count-1])})();</script></body></html>`, {
+  return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Rayna's Valley</title><style>html,body{height:100%;margin:0;background:#eef7ff}body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px}img{width:min(38vmin,220px);height:auto;animation:float 3.2s ease-in-out infinite}@keyframes float{50%{transform:translateY(-8px)}}@media (prefers-reduced-motion:reduce){img{animation:none}}a{display:grid;place-items:center;width:96px;height:96px;box-sizing:border-box;border:3px solid #655044;border-radius:50%;background:#ffdfaa;touch-action:manipulation}</style></head><body><img src="${pip}" alt="" onerror="this.remove()"><a id="again" href="${scope}" aria-label="Try again"><svg viewBox="0 0 64 64" width="56" height="56" fill="none" stroke="#49382f" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 19a23 23 0 1 1-5 26M14 6v17H2"/></svg></a><script>(function(){try{document.getElementById("again").href=location.pathname+location.search}catch(e){}var k="valley-recovery-retry",r=null,s=null;try{s=window.sessionStorage;r=JSON.parse(s.getItem(k)||"null")}catch(e){}if(!r||Date.now()-r.at>120000)r={count:0,at:Date.now()};if(!s||r.count>=3)return;r.count++;try{s.setItem(k,JSON.stringify(r))}catch(e){return}setTimeout(function(){location.reload()},[2000,6000,15000][r.count-1])})();</script></body></html>`, {
     status: 503, statusText: "Game storage unavailable",
     headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
   });
