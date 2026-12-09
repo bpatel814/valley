@@ -27,6 +27,9 @@ let host = null;
 let mute = null;
 let timer = 0;
 let busy = false;
+// True only while Ba's own hug is answering. A child hugs Ba and then Dada straight
+// away (B8, Dec 9: 5 s of nothing on Dada after Ba), so the others answer at once.
+let baHugging = false;
 
 const REST_ICON = '<svg viewBox="0 0 96 96" aria-hidden="true"><path d="M64 13c-6 3-10 10-10 17 0 13 12 23 25 20-5 13-17 22-32 22-21 0-37-16-37-36 0-19 15-35 34-36 8 0 15 2 20 6Z" fill="#f6d778" stroke="#634c45" stroke-width="5" stroke-linejoin="round"/><path d="M37 48c-13-15-31 3-17 17l17 16 17-16c14-14-4-32-17-17Z" fill="#ef9ab6" stroke="#634c45" stroke-width="5"/></svg>';
 const STORY_ICON = '<svg viewBox="0 0 96 96" aria-hidden="true"><path d="M48 24C35 14 19 14 11 18v54c13-6 25-3 37 5 12-8 24-11 37-5V18c-15-5-27-1-37 6Z" fill="#fff8d8" stroke="#634c45" stroke-width="5" stroke-linejoin="round"/><path d="M48 24v51" stroke="#634c45" stroke-width="4"/><path d="m28 29 5 10 11 2-8 7 2 11-10-6-10 6 2-11-8-7 11-2Z" fill="#f4c76d"/></svg>';
@@ -267,16 +270,18 @@ function roomPerson(guestId, index, myVisit, greetNext) {
   const costume = halloweenActive(settings.get()) && COSTUMES[guestId];
   const image = painted(christmasActive(settings.get()) ? personPose(guestId, "christmas-wave") : costume || personPose(guestId, "standing"), "fh-person-paint");
   const button = touchTarget(ba ? "fh-room-ba" : "fh-room-guest", `hug ${person.name}`, async () => {
-    if (busy || myVisit !== visit) return;
+    if (myVisit !== visit || (busy && !(baHugging && !ba))) return;
     hugPerson(button, guestId, ba ? "chime" : "kiss");
     if (!ba) { hugAnswer(guestId, image, myVisit); greetNext?.(button); return; }
     busy = true;
+    baHugging = true;
     try {
       await speech.say("grandma_hug");
       if (myVisit === visit) await progress.awardSticker(progress.MILESTONES.grandmaHug);
     } catch (_) {
       // Affection still plays if the existing sticker write fails.
     } finally {
+      baHugging = false;
       if (myVisit === visit) busy = false;
     }
   });
@@ -460,6 +465,7 @@ async function mountRoom(el, params = {}) {
     if (hero.costume) room.append(painted(ART + "halloween/rayna-trex-source-head-v3-runtime.webp", "fh-room-season-child"));
   }
   busy = false;
+  baHugging = false;
   timer = setTimeout(() => {
     if (myVisit !== visit) return;
     if (params.sessionEnd) void saySequence(finishingLines(completed), myVisit);
@@ -573,6 +579,7 @@ export function unmount() {
   homeControl?.destroy?.();
   homeControl = null;
   busy = false;
+  baHugging = false;
   clearTimeout(timer);
   timer = 0;
   closeRoom();
