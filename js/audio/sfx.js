@@ -808,7 +808,7 @@ const TRIM = {
   place: 6, success: 7, draw: 35,
   tap: 11, sparkle: 8, pop: 6, chime: 6, crack: 5, hatch: 6.5, nibble: 6.5, whoosh: 32,
   halloween_knock: 2, halloween_candy: 7, halloween_boo: 3,
-  mandir_ganpati: 3, mandir_hanuman: 3, mandir_done: 4, mandir_flute: 5, shh: 8,
+  mandir_ganpati: 4, mandir_hanuman: 4, mandir_done: 4, mandir_flute: 5, shh: 30,
 };
 
 /** Names play() accepts. */
