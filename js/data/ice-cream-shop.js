@@ -176,7 +176,9 @@ export function restoredShop(raw, winter) {
 export const MEMORY_KEY = 'ice-cream-shop:memory:v1';
 /** A new visit (one level gentler) is a new local day, or a long gap on the same day. */
 export const VISIT_GAP_MS = 3 * 60 * 60 * 1000;
-export const MARKS = ['remembered', 'peeked', 'surprise'];
+// 'fixed': wrong the first time, put right after "look again". The build before
+// the second chance drops the mark it does not know, and keeps the rest.
+export const MARKS = ['remembered', 'peeked', 'fixed', 'surprise'];
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const known = (id) => queue.includes(id) || id === 'santa';
 function cleanOrder(raw) {
@@ -202,14 +204,15 @@ function cleanCurrent(raw) {
   const order = cleanOrder(raw.order);
   if (!order) return null;
   const peeks = Number.isSafeInteger(raw.peeks) ? Math.max(0, Math.min(2, raw.peeks)) : 0;
-  return { served: raw.served, order, peeks, paused: raw.paused === true, returned: raw.returned === true };
+  // `wrong`: she has served this order once and it was not what they asked for.
+  return { served: raw.served, order, peeks, paused: raw.paused === true, returned: raw.returned === true, wrong: raw.wrong === 1 ? 1 : 0 };
 }
 const dishOf = (d) => ({ base: d.base, scoops: [...d.scoops], topping: d.topping });
 function cleanLog(raw) {
   if (!Array.isArray(raw)) return [];
   return raw
     .filter((row) => row && typeof row === 'object' && known(row.guest) && Number.isFinite(row.at))
-    .map((row) => ({ guest: row.guest, asked: cleanDish(row.asked, true), made: cleanDish(row.made, true), matched: row.matched === true, at: row.at }))
+    .map((row) => ({ guest: row.guest, asked: cleanDish(row.asked, true), made: cleanDish(row.made, true), matched: row.matched === true, fixed: row.fixed === true && row.matched === true, at: row.at }))
     .slice(-5);
 }
 /** Types only. A record the grown-up switch wrote before any order has no level yet. */
@@ -246,7 +249,7 @@ export function planOrder(memory, served, winter, day, at, dish) {
     if (pinned && dishFits(dish, pinned.order, served, winter)) return m;
     const before = legacyOrder(served, winter);
     if (dishFits(dish, before, served, winter)) {
-      m.current = { served, order: before, peeks: 0, paused: false, returned: false };
+      m.current = { served, order: before, peeks: 0, paused: false, returned: false, wrong: 0 };
       return m;
     }
   }
@@ -259,29 +262,31 @@ export function planOrder(memory, served, winter, day, at, dish) {
   m.day = day;
   m.at = at;
   const order = served === 0 ? orderFor(0, winter, 0) : orderFor(served, winter, m.level, easy);
-  m.current = { served, order, peeks: 0, paused: false, returned: false };
+  m.current = { served, order, peeks: 0, paused: false, returned: false, wrong: 0 };
   return m;
 }
 /**
  * Judged when she rings the bell. Two clean orders in a row move up one level;
  * one struggled order (two looks or a surprise dish) moves down one at once
- * (never below 1). One look and the right dish holds. A copy order
- * (level 0) or an Easy tonight order leaves the level where it is.
+ * (never below 1). One look and the right dish holds, and so does a dish she
+ * fixed after "look again". A copy order (level 0) or an Easy tonight order
+ * leaves the level where it is.
  */
 export function judgeOrder(memory, dish, day, at) {
   const m = { ...memory, results: [...memory.results], log: [...(memory.log || [])], current: null, day, at };
   const c = memory.current;
   if (!c) return m;
   const matched = exactDish(dish, c.order);
+  const fixed = matched && c.wrong > 0;
   // What was asked and what was made, for a grown-up to read back (every order).
-  m.log = [...m.log, { guest: c.order.guest, asked: dishOf(c.order), made: dishOf(dish), matched, at }].slice(-5);
+  m.log = [...m.log, { guest: c.order.guest, asked: dishOf(c.order), made: dishOf(dish), matched, fixed, at }].slice(-5);
   if (!c.order.memory || c.order.easy || easyTonight(memory, day)) return m;
   // A look is a peek, a pause hint or coming back mid-order. One holds; two is a struggle.
   // (`paused` is only on orders pinned by the first release, where it meant one hint.)
   const looks = c.peeks + (c.returned ? 1 : 0) + (c.paused ? 1 : 0);
-  const clean = matched && looks === 0;
+  const clean = matched && !fixed && looks === 0;
   const struggled = !matched || looks >= 2;
-  m.results = [...m.results, !matched ? 'surprise' : clean ? 'remembered' : 'peeked'].slice(-5);
+  m.results = [...m.results, !matched ? 'surprise' : fixed ? 'fixed' : clean ? 'remembered' : 'peeked'].slice(-5);
   if (struggled) {
     m.level = Math.max(1, m.level - 1);
     m.run = 0;
@@ -290,6 +295,31 @@ export function judgeOrder(memory, dish, day, at) {
     m.run = 0;
   } else m.run = clean ? m.run + 1 : 0;
   return m;
+}
+/**
+ * The first serve was not what they asked for: the customer says "look again"
+ * and the same order stays at the counter for her to fix. Nothing is judged yet.
+ */
+export function missOrder(memory) {
+  const c = memory.current;
+  return c ? { ...memory, current: { ...c, wrong: 1 } } : memory;
+}
+/**
+ * Which parts of her dish do not match the order, by position, so exactly those
+ * can wobble: a wrong cone or cup, each scoop that is not the one asked for in
+ * that place, a topping they did not ask for, and what is still missing.
+ */
+export function mismatch(dish, order) {
+  const base = !!dish.base && dish.base !== order.base;
+  const scoops = dish.scoops.flatMap((id, i) => (id !== order.scoops[i] ? [i] : []));
+  return {
+    base,
+    scoops,
+    topping: !!dish.topping && dish.topping !== order.topping,
+    needsBase: !dish.base,
+    needsScoop: !base && order.base !== 'cocoa' && dish.scoops.length < order.scoops.length,
+    needsTopping: !!order.topping && !dish.topping,
+  };
 }
 /** One plain line for her dad. */
 export function memoryWords(level) {
@@ -301,4 +331,65 @@ export function memoryWords(level) {
     'Remembers 3 scoops',
     'Remembers 3 scoops and a topping',
   ][clampLevel(level)];
+}
+
+// ---- The visit: a line of customers, the tip jar and the shop's savings.
+// Its own key beside the shop save and the memory level, so both of those keep
+// exactly the shape every earlier build reads, and an earlier build simply
+// ignores this one.
+export const VISIT_KEY = 'ice-cream-shop:visit:v1';
+export const LINE_SIZE = 5;
+export const EASY_LINE = 3;
+const count = (n, max = 1e6) => (Number.isSafeInteger(n) && n >= 0 ? Math.min(n, max) : 0);
+/** Types only. `start` is the customer count when this line began (null: no line yet). */
+export function cleanVisit(raw) {
+  const r = raw && typeof raw === 'object' ? raw : {};
+  const size = Number.isSafeInteger(r.size) && r.size >= EASY_LINE && r.size <= LINE_SIZE ? r.size : LINE_SIZE;
+  return {
+    v: 1,
+    start: Number.isSafeInteger(r.start) && r.start >= 0 ? r.start : null,
+    size,
+    jar: count(r.jar, LINE_SIZE),
+    bank: count(r.bank),
+    earned: count(r.earned),
+    lines: count(r.lines),
+  };
+}
+/**
+ * A line starts where she is now if there is none, or if the saved one is from
+ * the future. Easy tonight switched on (or off) since she left changes the
+ * length of the line she is in, but never sends away someone already served
+ * or the customer at the counter (`tasting`: the one at the counter was served).
+ */
+export function restoredVisit(raw, served, easy, tasting = false) {
+  const visit = cleanVisit(raw);
+  if (visit.start == null || visit.start > served)
+    Object.assign(visit, { start: served, size: easy ? EASY_LINE : LINE_SIZE, jar: 0 });
+  const met = lineServed(visit, served) + (tasting ? 0 : 1);
+  if (met <= LINE_SIZE) visit.size = Math.max(met, easy ? EASY_LINE : LINE_SIZE);
+  return visit;
+}
+/** How many customers of this line have been served (the tasting one included). */
+export const lineServed = (visit, served) => Math.max(0, served - visit.start);
+/** Everyone in the line has been served: the shop closes and the jar is counted. */
+export const lineDone = (visit, served) => lineServed(visit, served) >= visit.size;
+/** Who is still waiting behind the customer at the counter, nearest first. */
+export function lineWaiting(visit, served, winter, atCounter = true) {
+  const end = visit.start + visit.size;
+  const from = served + (atCounter ? 1 : 0);
+  return Array.from({ length: Math.max(0, end - from) }, (_, i) => guestFor(from + i, winter));
+}
+/** One coin in the jar for a customer served right (first time or fixed). */
+export const payCoin = (visit) => ({ ...visit, jar: Math.min(LINE_SIZE, visit.jar + 1) });
+/** Counted: the jar's coins go to the shop's savings, and the next line begins here. */
+export function closeLine(visit, served, easy) {
+  return {
+    ...visit,
+    bank: visit.bank + visit.jar,
+    earned: visit.earned + visit.jar,
+    lines: visit.lines + 1,
+    jar: 0,
+    start: served,
+    size: easy ? EASY_LINE : LINE_SIZE,
+  };
 }

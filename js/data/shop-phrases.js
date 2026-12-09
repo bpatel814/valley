@@ -23,6 +23,17 @@ const lines = {
   cocoa: 'Cocoa for Santa.',
   fish: 'A fish cookie for Chellar.',
   next: 'Who’s next?',
+  // The second chance: said warmly, never "wrong".
+  again: 'Hmm, look again!',
+  fixed: 'You fixed it!',
+  // The end of a line of customers: the jar is tipped and the coins counted.
+  closing: 'Closing time! Tip the jar.',
+  coins_1: 'One coin!',
+  coins_2: 'Two coins!',
+  coins_3: 'Three coins!',
+  coins_4: 'Four coins!',
+  coins_5: 'Five coins!',
+  open: 'Open again!',
   // Said as each part of the order lands in the big order picture.
   name_cocoa: 'Cocoa.',
   name_vanilla: 'Vanilla.',

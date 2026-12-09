@@ -506,6 +506,7 @@
 .rv-shop-legend .rv-shop-mark { width: 12px; height: 12px; margin-left: 6px; }
 .rv-shop-mark { display: inline-block; width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--mint-deep); background: var(--mint-deep); }
 .rv-shop-mark.is-peeked { border-color: var(--sky-deep); background: linear-gradient(90deg, var(--sky-deep) 50%, transparent 50%); }
+.rv-shop-mark.is-fixed { border-color: var(--mint-deep); background: radial-gradient(circle, var(--mint-deep) 38%, transparent 42%); }
 .rv-shop-mark.is-surprise { border-color: var(--lilac-deep); background: transparent; }
 .rv-shop-recent[hidden] { display: none; }
 .rv-shop-trace { margin-top: 8px; font-size: 15px; }

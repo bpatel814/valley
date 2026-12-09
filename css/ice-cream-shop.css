@@ -615,3 +615,276 @@ html.dark-paper .scoop-ticket.is-hidden-order .scoop-stack { filter: brightness(
   100% { opacity: 1; transform: translateX(-50%); }
 }
 html.dark-paper .scoop-present { background: #535653; }
+
+/* ---- The visit: the line of customers, the sign, the tip jar. */
+.scoop-line {
+  position: absolute;
+  left: 50%;
+  top: 1.4%;
+  height: clamp(40px, 8vh, 68px);
+  transform: translateX(-50%);
+  display: flex;
+  gap: clamp(5px, 0.8vw, 10px);
+  align-items: center;
+  pointer-events: none;
+  z-index: 2;
+}
+.scoop-face {
+  flex: none;
+  height: 100%;
+  aspect-ratio: 1;
+  box-sizing: border-box;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #fff3d2;
+  border: 3px solid #976e54;
+  box-shadow: 0 3px 0 #6e4c3b40;
+}
+.scoop-face img {
+  display: block;
+  width: 100%;
+  height: 190%;
+  object-fit: cover;
+  object-position: top;
+}
+.scoop-face.is-leaving {
+  animation: scoop-face-leave 0.5s ease-in forwards;
+}
+.scoop-face.is-arriving {
+  animation: scoop-face-arrive 0.46s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+@keyframes scoop-face-leave {
+  to { transform: translate(-40%, 110%) scale(0.35); opacity: 0; }
+}
+@keyframes scoop-face-arrive {
+  from { transform: translateY(-40%) scale(0.5); opacity: 0; }
+}
+.scoop-sign {
+  position: absolute;
+  left: 80.6%;
+  top: 7.2%;
+  width: 9.6%;
+  aspect-ratio: 260 / 220;
+  z-index: 2;
+  pointer-events: none;
+  filter: drop-shadow(0 3px 2px #5b3b2a44);
+}
+.scoop-sign-card {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 8%;
+}
+.scoop-sign img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.scoop-sign-closed,
+.scoop-sign.is-closed .scoop-sign-open {
+  opacity: 0;
+}
+.scoop-sign.is-closed .scoop-sign-closed {
+  opacity: 1;
+}
+/* The sign turns on its hook: it narrows to its edge, the other face shows, it swings back. */
+.scoop-sign.is-flipping .scoop-sign-card {
+  animation: scoop-sign-flip 0.7s ease-in-out;
+}
+@keyframes scoop-sign-flip {
+  0% { transform: none; }
+  45% { transform: scaleX(0.04); }
+  72% { transform: scaleX(1.06) rotate(-2deg); }
+  86% { transform: rotate(1.5deg); }
+  100% { transform: none; }
+}
+.scoop-jar {
+  position: absolute;
+  left: 83.4%;
+  bottom: 31.2%;
+  width: 11.6%;
+  aspect-ratio: 300 / 360;
+  z-index: 2;
+  transform-origin: 14% 96%;
+  transition:
+    left 0.85s cubic-bezier(0.45, 0, 0.25, 1),
+    bottom 0.85s cubic-bezier(0.45, 0, 0.25, 1),
+    width 0.85s cubic-bezier(0.45, 0, 0.25, 1),
+    transform 0.5s cubic-bezier(0.5, 0, 0.35, 1.25);
+  touch-action: none;
+  cursor: pointer;
+}
+.scoop-jar-body,
+.scoop-jar-glass,
+.scoop-jar-coins {
+  position: absolute;
+  inset: 0;
+}
+.scoop-jar-body {
+  transform-origin: 50% 100%;
+}
+.scoop-jar-glass {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 4px 2px #5b3b2a33);
+}
+.scoop-jar-coins {
+  inset: auto 14% 5% 14%;
+  height: 46%;
+  z-index: 1;
+}
+.scoop-jar-coin {
+  position: absolute;
+  width: 44%;
+  aspect-ratio: 1;
+  filter: drop-shadow(0 1px 1px #6b4a2066);
+}
+.scoop-jar-coin:nth-child(1) { left: 0; bottom: 0; rotate: -14deg; }
+.scoop-jar-coin:nth-child(2) { left: 50%; bottom: 2%; rotate: 17deg; }
+.scoop-jar-coin:nth-child(3) { left: 25%; bottom: 20%; rotate: 5deg; }
+.scoop-jar-coin:nth-child(4) { left: 54%; bottom: 36%; rotate: -21deg; }
+.scoop-jar-coin:nth-child(5) { left: 4%; bottom: 40%; rotate: 11deg; }
+.scoop-jar-coin.is-incoming {
+  opacity: 0;
+}
+.scoop-jar-coin.is-landing {
+  animation: scoop-coin-land 0.36s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.scoop-jar.is-clinking .scoop-jar-body {
+  animation: scoop-jar-clink 0.32s ease-out;
+}
+.scoop-jar.is-jingling .scoop-jar-body {
+  animation: scoop-jar-jingle 0.55s ease-in-out;
+}
+.scoop-jar.is-forward {
+  left: 60%;
+  bottom: 13%;
+  width: 18%;
+  z-index: 7;
+}
+.scoop-jar.is-forward:not(.is-tipped) .scoop-jar-body {
+  animation: scoop-jar-invite 2.8s ease-in-out 1.3s infinite;
+}
+.scoop-jar.is-tipped {
+  transform: rotate(-102deg);
+}
+@keyframes scoop-coin-land {
+  from { transform: translateY(-45%) scale(1.1, 0.82); }
+}
+@keyframes scoop-jar-clink {
+  40% { transform: scale(1.04, 0.95); }
+}
+@keyframes scoop-jar-jingle {
+  25% { transform: rotate(-5deg); }
+  55% { transform: rotate(4deg); }
+  80% { transform: rotate(-2deg); }
+}
+@keyframes scoop-jar-invite {
+  0%, 60%, 100% { transform: none; }
+  70% { transform: rotate(-4deg); }
+  80% { transform: rotate(3deg); }
+  90% { transform: rotate(-1.5deg); }
+}
+.scoop-coin-flying {
+  position: absolute;
+  width: 4.6%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  z-index: 11;
+  pointer-events: none;
+}
+.scoop-count-row {
+  position: absolute;
+  left: 3%;
+  width: 40%;
+  top: 70%;
+  height: 9%;
+  display: flex;
+  justify-content: center;
+  gap: 2.2%;
+  z-index: 7;
+  pointer-events: none;
+}
+.scoop-count-coin {
+  height: 100%;
+  aspect-ratio: 1;
+  opacity: 0;
+  filter: drop-shadow(0 3px 1px #5b3b2a55);
+}
+.scoop-count-coin.is-counted {
+  opacity: 1;
+  animation: scoop-count-land 0.34s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.scoop-count-row.is-saving .scoop-count-coin {
+  transition: transform 0.85s cubic-bezier(0.5, 0, 0.65, 1), opacity 0.85s ease-in;
+  transform: translate(-30vw, -52vh) scale(0.35);
+  opacity: 0;
+}
+.scoop-count-row.is-saving .scoop-count-coin:nth-child(2) { transition-delay: 0.05s; }
+.scoop-count-row.is-saving .scoop-count-coin:nth-child(3) { transition-delay: 0.1s; }
+.scoop-count-row.is-saving .scoop-count-coin:nth-child(4) { transition-delay: 0.15s; }
+.scoop-count-row.is-saving .scoop-count-coin:nth-child(5) { transition-delay: 0.2s; }
+@keyframes scoop-count-land {
+  0% { transform: translateY(-22%) scale(1.12, 0.8); }
+  60% { transform: scale(0.96, 1.05); }
+}
+
+/* ---- Her dish: a part lands with a squash; a tapped part pops off. */
+.scoop-stack img.is-plopping {
+  transform-origin: 50% 100%;
+  animation: scoop-plop 0.4s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+@keyframes scoop-plop {
+  0% { transform: translateX(-50%) translateY(-34%) scale(0.92, 1.1); }
+  55% { transform: translateX(-50%) scale(1.15, 0.84); }
+  100% { transform: translateX(-50%); }
+}
+.scoop-popping {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 11;
+  pointer-events: none;
+  animation: scoop-fade-out 0.52s ease-in forwards;
+}
+@keyframes scoop-fade-out {
+  65% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* ---- The second chance: the dish goes up to the customer, who looks at it,
+   then it comes back down; afterwards exactly the wrong parts wobble. */
+.scoop-scene[data-looking] .scoop-plate .scoop-stack {
+  animation: scoop-offer 2.6s cubic-bezier(0.45, 0, 0.3, 1) both;
+}
+.scoop-scene[data-looking] .scoop-guest img {
+  transform-origin: 50% 85%;
+  animation: scoop-ponder 2.4s ease-in-out both;
+}
+@keyframes scoop-offer {
+  0% { transform: none; }
+  22%, 70% { transform: translate(-30%, -58%) scale(0.8) rotate(-5deg); }
+  100% { transform: none; }
+}
+@keyframes scoop-ponder {
+  0%, 100% { transform: none; }
+  30% { transform: rotate(-4deg) translateY(1.5%); }
+  52% { transform: rotate(3deg) translateY(1.5%); }
+  72% { transform: rotate(-1.5deg); }
+}
+.scoop-stack img.is-wrong {
+  transform-origin: 50% 88%;
+  animation: scoop-wrong 1.35s ease-in-out;
+  filter: drop-shadow(0 0 7px #fff6c8);
+}
+@keyframes scoop-wrong {
+  0%, 100% { transform: translateX(-50%) rotate(0); }
+  12% { transform: translateX(-50%) rotate(-8deg); }
+  26% { transform: translateX(-50%) rotate(7deg); }
+  40% { transform: translateX(-50%) rotate(-6deg); }
+  54% { transform: translateX(-50%) rotate(4deg); }
+  68% { transform: translateX(-50%) rotate(-2deg); }
+}
+.scoop-scene[data-phase='closing'] .scoop-line {
+  opacity: 0;
+}
+html.dark-paper .scoop-face { background: #535653; }

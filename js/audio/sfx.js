@@ -39,7 +39,9 @@ export function effectsGain(s) {
 
 const MASTER_GAIN = 0.25; // -12 dBFS peak at full (1.0) effects gain
 const BELL_GAIN = 0.62;   // the counter bell's own ceiling: -4 dBFS at full effects gain
-const BELLS = new Set(["shop_bell"]);
+// The bell's chain also carries the shop's coins and the sounds of her own taps on
+// the jar and the dish, so they sit just under the voice rather than 7 dB below it.
+const BELLS = new Set(["shop_bell", "shop_coin", "shop_count", "shop_jar", "shop_pop"]);
 const AC = typeof window !== "undefined"
   ? (window.AudioContext || window.webkitAudioContext)
   : null;
@@ -539,6 +541,72 @@ Object.assign(SOUNDS, {
       tone({f0,t0:t+.002,dur,peak,attack:.002,out});
     }
   },
+  // ---- The ice cream shop's visit (Dec 8). Strikes start within 2 ms of the call
+  // and carry most of their energy above 1 kHz, where a tablet speaker is strong.
+  shop_coin(t,out) {
+    // A coin dropped into a glass jar: a bright strike, three quick coin modes,
+    // one small bounce, and the glass answering underneath.
+    const p = variation();
+    noiseBurst({t0:t,dur:.012,center:6400,q:1,peak:.32,out});
+    for (const [f0, dur, peak] of [[2960,.3,.15],[4710,.2,.09],[6830,.13,.06],[8920,.07,.035]])
+      tone({f0:f0*p,t0:t,dur,peak,attack:.001,out});
+    for (const [f0, dur, peak] of [[3020,.16,.07],[4790,.1,.04]])
+      tone({f0:f0*p,t0:t+.078,dur,peak,attack:.001,out});
+    tone({f0:1870*p,t0:t+.002,dur:.42,peak:.04,attack:.002,out});
+  },
+  shop_count(t,out) {
+    // A coin set down on the wooden counter, one per number: a small tock and a ring.
+    noiseBurst({t0:t,dur:.01,center:4200,q:.9,peak:.24,out});
+    tone({type:'triangle',f0:300,f1:190,t0:t,dur:.07,peak:.15,attack:.001,out});
+    for (const [f0, dur, peak] of [[3350,.17,.11],[5150,.1,.06],[7400,.06,.03]])
+      tone({f0,t0:t+.002,dur,peak,attack:.001,out});
+  },
+  shop_jar(t,out) {
+    // A tap on the jar: the glass, and the coins inside jingling.
+    noiseBurst({t0:t,dur:.01,center:5000,q:1,peak:.14,out});
+    tone({f0:1850,t0:t,dur:.3,peak:.05,attack:.001,out});
+    [.04,.1,.17].forEach((d, i) => {
+      const p = variation();
+      tone({f0:(3300+i*420)*p,t0:t+d,dur:.09,peak:.07-.015*i,attack:.001,out});
+      tone({f0:(5100+i*500)*p,t0:t+d,dur:.06,peak:.035,attack:.001,out});
+    });
+  },
+  shop_sign(t,out) {
+    // The hanging sign turns on its hook and knocks twice against the post.
+    noiseBurst({t0:t,dur:.22,center:1100,sweepTo:2300,q:.8,peak:.08,buffer:pink(),out});
+    [.2,.36].forEach((d, i) => {
+      tone({type:'triangle',f0:980-i*90,f1:760,t0:t+d,dur:.07,peak:.13-.03*i,attack:.002,out});
+      noiseBurst({t0:t+d,dur:.022,center:2600,q:1.2,peak:.14-.03*i,out});
+    });
+  },
+  shop_tip(t,out) {
+    // The jar tips over: glass sliding on wood, coins sliding inside.
+    noiseBurst({t0:t,dur:.36,center:1200,sweepTo:2600,q:1.4,peak:.07,buffer:pink(),out});
+    [.08,.15,.21,.3].forEach((d, i) => tone({f0:(3600+i*370)*variation(),t0:t+d,dur:.07,peak:.05,attack:.001,out}));
+  },
+  shop_save(t,out) {
+    // The counted coins swept away to the shop's savings.
+    noiseBurst({t0:t,dur:.5,center:900,sweepTo:3000,q:1,peak:.05,buffer:pink(),out});
+    [0,.07,.14,.21,.28].forEach((d, i) => tone({f0:2600+i*260,t0:t+d,dur:.12,peak:.06,attack:.001,out}));
+  },
+  shop_hmm(t,out) {
+    // The dish lifted up to the customer, and a curious little rising question.
+    noiseBurst({t0:t,dur:.3,center:500,sweepTo:1400,q:.9,peak:.06,buffer:pink(),out});
+    tone({type:'triangle',f0:988,t0:t+.05,dur:.22,peak:.1,attack:.008,out});
+    tone({type:'triangle',f0:1175,t0:t+.22,dur:.32,peak:.09,attack:.008,out});
+  },
+  shop_wobble(t,out) {
+    // The parts that are not what was asked for give a little shake.
+    [0,.11,.22,.33].forEach((d, i) => {
+      tone({type:'triangle',f0:i % 2 ? 1109 : 1245,t0:t+d,dur:.09,peak:.08-.012*i,attack:.003,out});
+      noiseBurst({t0:t+d,dur:.012,center:3200,q:1.4,peak:.05-.008*i,out});
+    });
+  },
+  shop_pop(t,out) {
+    // A part tapped off her dish: a soft rising pop.
+    tone({f0:820,f1:1800,t0:t,dur:.07,peak:.16,attack:.002,out});
+    noiseBurst({t0:t,dur:.03,center:3000,q:.9,peak:.1,out});
+  },
   doctor_plaster(t,out) {
     noiseBurst({t0:t,dur:.20,center:2100,sweepTo:980,q:.75,peak:.22,out});
     tone({f0:173,f1:108,t0:t+.23,dur:.095,peak:.12,attack:.012,out});
@@ -553,7 +621,7 @@ Object.assign(SOUNDS, {
 // click, the nibble and the whoosh at the quiet end. The soft clipper holds the ceiling.
 const TRIM = {
   ...Object.fromEntries(Object.keys(FAMILY_NOTES).map(id => [familyCue(id), 5])),
-  mandir_bell: 3.0, mandir_wick: 10, mandir_aarti: 4.5, mandir_petals: 21, shop_scoop: 7, shop_bell: 2.2, doctor_plaster: 4.5,
+  mandir_bell: 3.0, shop_coin: 2.1, shop_count: 2.7, shop_jar: 3.9, shop_pop: 3, shop_sign: 5.8, shop_tip: 14.5, shop_save: 11.5, shop_hmm: 8.2, shop_wobble: 9, mandir_wick: 10, mandir_aarti: 4.5, mandir_petals: 21, shop_scoop: 7, shop_bell: 2.2, doctor_plaster: 4.5,
   doctor_heartbeat: 4, jingle: 4, ding: 4, snow: 17, unwrap: 6, crunch: 7, munch: 5, sleigh: 4, hoho: 4,
   knock: 8, door: 4, giggle: 4, cheer: 5, boing: 5, kiss: 7, snore: 5, meow: 4, purr: 5,
   woof: 4, moo: 4, oink: 5, beep: 5, buzz: 5, splash: 5, drip: 6, bubble: 6, rocket: 6, twinkle: 7,
