@@ -34,6 +34,10 @@ const lines = {
   coins_4: 'Four coins!',
   coins_5: 'Five coins!',
   open: 'Open again!',
+  // Her hands: the first time in a visit a tap only hops the scoop, the way to do it.
+  slide_cone: 'Slide it onto the cone!',
+  slide_cup: 'Slide it into the cup!',
+  slide: 'Slide it over!',
   // Said as each part of the order lands in the big order picture.
   name_cocoa: 'Cocoa.',
   name_vanilla: 'Vanilla.',

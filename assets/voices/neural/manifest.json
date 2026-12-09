@@ -907,6 +907,9 @@
     "shop_coins_4",
     "shop_coins_5",
     "shop_open",
+    "shop_slide_cone",
+    "shop_slide_cup",
+    "shop_slide",
     "doctor_bear",
     "doctor_kitty",
     "doctor_chellar",
@@ -16755,6 +16758,60 @@
       "tailSilenceMs": 80,
       "masterCache": "generated"
     },
+    "shop_slide_cone": {
+      "file": "pack/shop_slide_cone.mp3",
+      "text": "Slide it onto the cone!",
+      "textHash": "e1e856d681cfb1dde533716c47983e737c52d3d68ed760c3294efe2965ba3dce",
+      "synthesisText": "Slide it onto the cone!",
+      "synthesisTextHash": "e1e856d681cfb1dde533716c47983e737c52d3d68ed760c3294efe2965ba3dce",
+      "pronunciationOverride": null,
+      "phonemeOverride": null,
+      "audioHash": "b43ae40c5341c0b772bd1da10daf4e58405576ea14dba7d6dd5d7de131b4885d",
+      "masterWavHash": "dfb25b56f3f75cd307335d064de52391e23dcbdaf5b3ff74cf7b967b1880d885",
+      "durationMs": 1579,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -10.3,
+      "rmsDbfs": -24.89,
+      "tailSilenceMs": 80,
+      "masterCache": "generated"
+    },
+    "shop_slide_cup": {
+      "file": "pack/shop_slide_cup.mp3",
+      "text": "Slide it into the cup!",
+      "textHash": "8b695709c58f030d7eecde1549da61feaab1f8fd9ff3c25a0a6538e533e6529e",
+      "synthesisText": "Slide it into the cup!",
+      "synthesisTextHash": "8b695709c58f030d7eecde1549da61feaab1f8fd9ff3c25a0a6538e533e6529e",
+      "pronunciationOverride": null,
+      "phonemeOverride": null,
+      "audioHash": "430ae7d342be69f7ba5d7f65111dbaa300cec7a4faf2ba404bcffcd8112b20db",
+      "masterWavHash": "2d1e144a6c3d40e0c2404daf72dc509407f03c23ade7340a3387cd907a83e0ec",
+      "durationMs": 1481,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -10.91,
+      "rmsDbfs": -24.66,
+      "tailSilenceMs": 80,
+      "masterCache": "generated"
+    },
+    "shop_slide": {
+      "file": "pack/shop_slide.mp3",
+      "text": "Slide it over!",
+      "textHash": "df901ad2368637788fd7f54c3b18f3ef660a173aa7d84ba81686cc4a84b74938",
+      "synthesisText": "Slide it over!",
+      "synthesisTextHash": "df901ad2368637788fd7f54c3b18f3ef660a173aa7d84ba81686cc4a84b74938",
+      "pronunciationOverride": null,
+      "phonemeOverride": null,
+      "audioHash": "cbc8a9ba38c3871527e4e05e08f6d33dc5de70d7a72ac8d478277ffb5f366ef3",
+      "masterWavHash": "383b88240da872120dd231067ffbc47c61c8cb1a95bd4db1a149975170c28d73",
+      "durationMs": 1253,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -9.0,
+      "rmsDbfs": -24.42,
+      "tailSilenceMs": 80,
+      "masterCache": "generated"
+    },
     "doctor_bear": {
       "file": "pack/doctor_bear.mp3",
       "text": "Bear’s tummy rumbles.",
@@ -18859,6 +18916,15 @@
       ],
       "at": "2026-12-08T23:53:00.831882+00:00",
       "reason": "Ice cream shop visit (Balk, Dec 8: 'way more satisfying gameplay', perseverance): the second chance ('Hmm, look again!', 'You fixed it!') and closing time with the coins counted; exact-text Heart clips, all other clips preserved."
+    },
+    {
+      "keys": [
+        "shop_slide_cone",
+        "shop_slide_cup",
+        "shop_slide"
+      ],
+      "at": "2026-12-09T00:30:44.833506+00:00",
+      "reason": "Ice cream shop, her hands: said once a visit when a tap only hops the scoop toward the dish, so she learns to drag; exact-text Heart clips, all other clips preserved."
     }
   ]
 }

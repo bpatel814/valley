@@ -41,7 +41,8 @@ const MASTER_GAIN = 0.25; // -12 dBFS peak at full (1.0) effects gain
 const BELL_GAIN = 0.62;   // the counter bell's own ceiling: -4 dBFS at full effects gain
 // The bell's chain also carries the shop's coins and the sounds of her own taps on
 // the jar and the dish, so they sit just under the voice rather than 7 dB below it.
-const BELLS = new Set(["shop_bell", "shop_coin", "shop_count", "shop_jar", "shop_pop"]);
+const BELLS = new Set(["shop_bell", "shop_coin", "shop_count", "shop_jar", "shop_pop",
+  "shop_scrape", "shop_plop", "shop_rattle", "shop_pick", "shop_cherry", "shop_cookie", "shop_lick"]);
 const AC = typeof window !== "undefined"
   ? (window.AudioContext || window.webkitAudioContext)
   : null;
@@ -607,6 +608,56 @@ Object.assign(SOUNDS, {
     tone({f0:820,f1:1800,t0:t,dur:.07,peak:.16,attack:.002,out});
     noiseBurst({t0:t,dur:.03,center:3000,q:.9,peak:.1,out});
   },
+  // ---- Her hands (Dec 8, step 2): each act sounds the instant it happens.
+  shop_scrape(t,out) {
+    // The scooper drawn through firm ice cream as the ball curls up.
+    noiseBurst({t0:t,dur:.23,center:1400,sweepTo:2700,q:1.6,peak:.16,buffer:pink(),out});
+    [.02,.06,.1,.13,.17,.2].forEach((d, i) => noiseBurst({t0:t+d,dur:.008,center:3600+(i%3)*700,q:2,peak:.05,out}));
+  },
+  shop_plop(t,out) {
+    // A scoop landing on her dish: a soft squashy thud with a wet click on top.
+    tone({f0:420,f1:190,t0:t,dur:.1,peak:.2,attack:.002,out});
+    noiseBurst({t0:t,dur:.06,center:1100,q:.7,peak:.12,buffer:pink(),out});
+    noiseBurst({t0:t+.004,dur:.018,center:2600,q:1.2,peak:.32,out});
+    tone({f0:1700,f1:1000,t0:t+.01,dur:.05,peak:.11,attack:.002,out});
+  },
+  shop_roll(t,out) {
+    // Let go away from the dish: the scoop rolls softly back into its tub.
+    noiseBurst({t0:t,dur:.3,center:1900,sweepTo:1150,q:.9,peak:.05,buffer:pink(),out});
+    [0,.08,.17,.27].forEach((d, i) => tone({type:'triangle',f0:1400-i*70,t0:t+d,dur:.05,peak:.07-.012*i,attack:.003,out}));
+  },
+  shop_hop(t,out) {
+    // A tap on a tub: the scoop hops toward the dish and back, showing the way.
+    tone({type:'triangle',f0:700,f1:1180,t0:t,dur:.09,peak:.1,attack:.004,out});
+    tone({type:'triangle',f0:1180,f1:700,t0:t+.3,dur:.09,peak:.08,attack:.004,out});
+  },
+  shop_rattle(t,out) {
+    // One shake of the sprinkle shaker: sprinkles pattering against the glass.
+    tone({f0:2900,t0:t,dur:.05,peak:.03,attack:.001,out});
+    for (let i = 0; i < 9; i++) noiseBurst({t0:t+i*.012+(i%2)*.004,dur:.009,center:4800+(i%4)*600,q:1.8,peak:.1-.006*i,out});
+  },
+  shop_pick(t,out) {
+    // A cherry or a cookie lifted out of its pot.
+    noiseBurst({t0:t,dur:.015,center:3000,q:1.2,peak:.1,out});
+    tone({f0:900,f1:1350,t0:t,dur:.045,peak:.07,attack:.002,out});
+  },
+  shop_cherry(t,out) {
+    // The cherry drops on top and bounces once.
+    noiseBurst({t0:t,dur:.012,center:3400,q:1.2,peak:.1,out});
+    tone({type:'triangle',f0:1500,f1:1120,t0:t,dur:.04,peak:.13,attack:.001,out});
+    tone({type:'triangle',f0:1380,f1:1100,t0:t+.085,dur:.03,peak:.06,attack:.001,out});
+  },
+  shop_cookie(t,out) {
+    // A cookie set on top: a crisp little tock and a few crumbs.
+    noiseBurst({t0:t,dur:.035,center:2400,q:1,peak:.16,out});
+    tone({type:'triangle',f0:620,f1:420,t0:t,dur:.05,peak:.1,attack:.001,out});
+    [.045,.07,.1].forEach((d, i) => noiseBurst({t0:t+d,dur:.008,center:4200-i*500,q:1.6,peak:.05,out}));
+  },
+  shop_lick(t,out) {
+    // The customer's first lick.
+    noiseBurst({t0:t,dur:.14,center:2800,sweepTo:1100,q:2,peak:.14,out});
+    tone({f0:1800,f1:1500,t0:t+.13,dur:.02,peak:.04,attack:.002,out});
+  },
   doctor_plaster(t,out) {
     noiseBurst({t0:t,dur:.20,center:2100,sweepTo:980,q:.75,peak:.22,out});
     tone({f0:173,f1:108,t0:t+.23,dur:.095,peak:.12,attack:.012,out});
@@ -621,7 +672,7 @@ Object.assign(SOUNDS, {
 // click, the nibble and the whoosh at the quiet end. The soft clipper holds the ceiling.
 const TRIM = {
   ...Object.fromEntries(Object.keys(FAMILY_NOTES).map(id => [familyCue(id), 5])),
-  mandir_bell: 3.0, shop_coin: 2.1, shop_count: 2.7, shop_jar: 3.9, shop_pop: 3, shop_sign: 5.8, shop_tip: 14.5, shop_save: 11.5, shop_hmm: 8.2, shop_wobble: 9, mandir_wick: 10, mandir_aarti: 4.5, mandir_petals: 21, shop_scoop: 7, shop_bell: 2.2, doctor_plaster: 4.5,
+  mandir_bell: 3.0, shop_coin: 2.1, shop_scrape: 14.3, shop_plop: 2.3, shop_rattle: 8, shop_pick: 3.7, shop_cherry: 4.2, shop_cookie: 5.6, shop_lick: 7.3, shop_roll: 9.9, shop_hop: 7.4, shop_count: 2.7, shop_jar: 3.9, shop_pop: 3, shop_sign: 5.8, shop_tip: 14.5, shop_save: 11.5, shop_hmm: 8.2, shop_wobble: 9, mandir_wick: 10, mandir_aarti: 4.5, mandir_petals: 21, shop_scoop: 7, shop_bell: 2.2, doctor_plaster: 4.5,
   doctor_heartbeat: 4, jingle: 4, ding: 4, snow: 17, unwrap: 6, crunch: 7, munch: 5, sleigh: 4, hoho: 4,
   knock: 8, door: 4, giggle: 4, cheer: 5, boing: 5, kiss: 7, snore: 5, meow: 4, purr: 5,
   woof: 4, moo: 4, oink: 5, beep: 5, buzz: 5, splash: 5, drip: 6, bubble: 6, rocket: 6, twinkle: 7,

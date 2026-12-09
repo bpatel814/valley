@@ -888,3 +888,88 @@ html.dark-paper .scoop-present { background: #535653; }
   opacity: 0;
 }
 html.dark-paper .scoop-face { background: #535653; }
+
+/* ---- Her hands: what she carries rides just above her finger so she can see it. */
+.scoop-carry {
+  position: fixed;
+  width: clamp(76px, 9.4vw, 124px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -88%);
+  z-index: 10000;
+  pointer-events: none;
+}
+.scoop-carry img {
+  position: absolute;
+  object-fit: contain;
+}
+.scoop-carry-item {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 8px 5px #5b3b2a40);
+}
+.scoop-carry[data-kind='scoop'] .scoop-carry-item {
+  inset: 0 0 auto;
+  height: 84%;
+}
+/* The scooper's bowl sits under the ball; the handle runs down toward her finger. */
+.scoop-carry-tool {
+  width: 118%;
+  height: 118%;
+  left: 50%;
+  top: 70%;
+  transform: translate(-26%, -22%);
+  filter: drop-shadow(0 6px 4px #5b3b2a3a);
+}
+.scoop-carry[data-kind='topping'] {
+  width: clamp(52px, 6vw, 80px);
+}
+.scoop-carry[data-kind='shaker'] {
+  width: clamp(60px, 7.2vw, 96px);
+  aspect-ratio: 200 / 300;
+  transform: translate(-50%, -96%) rotate(160deg);
+}
+.scoop-carry.is-lifting .scoop-carry-item {
+  animation: scoop-curl 0.26s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+.scoop-carry[data-kind='scoop'].is-lifting .scoop-carry-item {
+  transform-origin: 30% 100%;
+}
+.scoop-carry.is-shaking {
+  animation: scoop-shake 0.2s ease-in-out;
+}
+.scoop-carry.is-rolling .scoop-carry-item {
+  animation: scoop-roll 0.36s linear;
+}
+@keyframes scoop-curl {
+  from { transform: scale(0.25) translateY(30%); }
+}
+@keyframes scoop-shake {
+  40% { translate: 0 -12px; }
+  75% { translate: 0 6px; }
+}
+@keyframes scoop-roll {
+  to { rotate: -300deg; }
+}
+.scoop-drag-ingredient {
+  width: 92px;
+  height: 92px;
+}
+/* The dish shows it will catch what she is carrying. */
+.scoop-plate:before {
+  transition: transform 0.18s ease-out, border-color 0.18s;
+}
+.scoop-plate.is-target:before {
+  border-color: #e8b64a;
+  border-width: 4px;
+  transform: scale(1.06);
+}
+/* A few more sprinkles land with each shake (stage 1, 2), then all of them (3). */
+.scoop-stack .scoop-top[data-part='sprinkles'][data-stage='1'] {
+  -webkit-mask-image: radial-gradient(circle at 30% 42%, #000 13%, transparent 22%), radial-gradient(circle at 66% 60%, #000 12%, transparent 21%), radial-gradient(circle at 52% 26%, #000 9%, transparent 17%);
+  mask-image: radial-gradient(circle at 30% 42%, #000 13%, transparent 22%), radial-gradient(circle at 66% 60%, #000 12%, transparent 21%), radial-gradient(circle at 52% 26%, #000 9%, transparent 17%);
+}
+.scoop-stack .scoop-top[data-part='sprinkles'][data-stage='2'] {
+  -webkit-mask-image: radial-gradient(circle at 30% 42%, #000 20%, transparent 30%), radial-gradient(circle at 66% 60%, #000 19%, transparent 29%), radial-gradient(circle at 52% 26%, #000 16%, transparent 25%), radial-gradient(circle at 78% 32%, #000 13%, transparent 22%), radial-gradient(circle at 22% 72%, #000 13%, transparent 22%);
+  mask-image: radial-gradient(circle at 30% 42%, #000 20%, transparent 30%), radial-gradient(circle at 66% 60%, #000 19%, transparent 29%), radial-gradient(circle at 52% 26%, #000 16%, transparent 25%), radial-gradient(circle at 78% 32%, #000 13%, transparent 22%), radial-gradient(circle at 22% 72%, #000 13%, transparent 22%);
+}

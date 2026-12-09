@@ -223,6 +223,8 @@ function noteOrder(game, change) {
 /** Pin the order for the customer at the counter (or keep the one she started). */
 function beginOrder(game, returning = false) {
   const { served, dish } = game.state;
+  // Each order gets its own two "show me the way" taps and a fresh-sized catch.
+  Object.assign(game, { taps: 0, misses: 0, gap: null, sprinkles: null });
   game.memory = planOrder(game.memory, served, game.winter, session.today(), Date.now(), dish);
   const pin = game.memory.current, order = orderNow(game);
   if (!dishFits(dish, pin.order, served, game.winter))
@@ -342,7 +344,8 @@ function paintCabinet(game, order) {
     group.dataset.bases = String(!dish.base);
     group.dataset.count = ids.length;
     ids.forEach((id) => {
-      const b = button('scoop-pot', LABELS[id], () => select(game, id));
+      // Fingers are handled on touch-down (drag, tap); a click with no touch before it (keyboard, switch) places it.
+      const b = button('scoop-pot', LABELS[id], () => performance.now() - (game.pointerAt || 0) > 900 && select(game, id));
       b.dataset.ingredient = id;
       b.append(image(shopArt(id)));
       if (!toppings && dish.base && dish.scoops.length >= order.limit) b.disabled = true;
@@ -356,7 +359,7 @@ function paintCabinet(game, order) {
   shelf(topChoices, true);
   return cabinet;
 }
-function select(game, id) {
+function select(game, id, { quiet = false } = {}) {
   if (current !== game || game.busy || game.presenting || game.state.last) return;
   const { dish, served } = game.state;
   const order = orderNow(game);
@@ -374,7 +377,10 @@ function select(game, id) {
   }
   game.state.dish = next;
   void persist(game).catch(() => retrySave(game, () => persist(game)));
-  sfx.play(id === 'undo' ? 'tap' : !dish.base ? 'place' : next.scoops.length > dish.scoops.length ? 'shop_scoop' : 'crunch');
+  if (next.topping !== 'sprinkles') game.sprinkles = null;
+  // Every act has its own sound: a cone set down, a scoop's plop, a cherry's tock, a cookie, a shake.
+  if (!quiet) sfx.play(id === 'undo' ? 'tap' : next.base !== dish.base ? 'place' : next.scoops.length > dish.scoops.length ? 'shop_plop'
+    : id === 'cherry' ? 'shop_cherry' : id === 'sprinkles' ? 'shop_rattle' : 'shop_cookie');
   const placed = gap != null && gap < dish.scoops.length ? gap : next.scoops.length - 1;
   game.landed = id === 'undo' ? null
     : next.base !== dish.base ? '.scoop-base'
@@ -421,6 +427,7 @@ function takeOff(game, part) {
     void flight(ghost, from, to, { ms: 520, lift: 70, spin: -40 }).then(() => ghost.remove());
   }
   game.state.dish = next;
+  if (next.topping !== 'sprinkles') game.sprinkles = null;
   void persist(game).catch(() => retrySave(game, () => persist(game)));
   sfx.play('shop_pop');
   render(game, true);
@@ -584,12 +591,14 @@ async function react(game, last, coin, fixed) {
   const started = performance.now();
   // The dish reaches them and they pay at once: the coin flies into the jar and
   // lands with its clink. Then they speak (never over the bell or the clink).
+  // The dish reaches them: one lick.
+  setTimeout(() => alive() && sfx.play('shop_lick'), calmMotion() ? 120 : 860);
   if (coin) {
-    await wait(calmMotion() ? 300 : 820);
+    await wait(calmMotion() ? 450 : 1120);
     if (!alive()) return;
     await dropCoin(game);
     await wait(180);
-  } else await wait(650);
+  } else await wait(calmMotion() ? 450 : 1150);
   if (!alive()) return;
   if (fixed) await say('fixed');
   else if (!last.matched) await say('surprise');
@@ -651,10 +660,12 @@ function closeShop(game) {
     if (!alive()) return;
     if (!game.visit.jar) return void reopen(game);
     guide(game, 'closing');
-    // A gentle nudge if the jar waits: it wiggles and the guide asks again, twice at most.
-    for (let nudge = 0; nudge < 2; nudge++) {
-      await wait(9000);
+    // While the jar waits it sways now and then; the guide asks again after 9 s,
+    // after 20 s, and then every half minute, so closing time never just sits there.
+    for (const gap of [9000, 11000, 30000, 30000, 30000, 30000]) {
+      await wait(gap);
       if (!alive() || game.tipped) return;
+      if (document.hidden || session.isBreakLocked()) continue;
       jingle(game);
       guide(game, 'closing');
     }
@@ -776,10 +787,20 @@ function buildFixtures(game) {
   body.append(glass, coins);
   jar.append(body);
   jar.addEventListener('pointerdown', (e) => {
-    if (!e.isPrimary || current !== game || game.presenting) return;
+    if (!e.isPrimary || current !== game || game.presenting || game.phase === 'closing') return;
     e.preventDefault();
-    if (game.phase === 'closing') void countCoins(game);
-    else if (!game.busy) jingle(game);
+    if (!game.busy) jingle(game);
+  });
+  // At closing time the jar is the only thing on the counter: a touch anywhere tips it.
+  game.scene.addEventListener('pointerdown', (e) => {
+    if (!e.isPrimary || current !== game || game.phase !== 'closing') return;
+    e.preventDefault();
+    void countCoins(game);
+  });
+  jar.addEventListener('keydown', (e) => {
+    if (game.phase !== 'closing' || (e.key !== 'Enter' && e.key !== ' ')) return;
+    e.preventDefault();
+    void countCoins(game);
   });
   for (const el of [line, sign, jar]) el.dataset.keep = 'true';
   Object.assign(game, { lineEl: line, signEl: sign, jarEl: jar });
@@ -846,7 +867,10 @@ function paintJar(game, incoming = false) {
   if (forward && !jarEl.classList.contains('is-forward')) void getComputedStyle(jarEl).left;
   jarEl.classList.toggle('is-forward', forward);
   if (game.phase !== 'closing') jarEl.classList.remove('is-tipped');
-  jarEl.setAttribute('aria-label', 'Tip jar with ' + visit.jar + (visit.jar === 1 ? ' coin' : ' coins'));
+  jarEl.setAttribute('aria-label', (forward ? 'Tip the jar and count the coins: ' : 'Tip jar with ') + visit.jar + (visit.jar === 1 ? ' coin' : ' coins'));
+  jarEl.setAttribute('role', forward ? 'button' : 'img');
+  if (forward) jarEl.tabIndex = 0;
+  else jarEl.removeAttribute('tabindex');
 }
 function render(game, editing = false, coinIncoming = false) {
   const { state, scene } = game,
@@ -921,6 +945,8 @@ function render(game, editing = false, coinIncoming = false) {
   const landed = game.landed;
   game.landed = null;
   if (landed) work.querySelector(landed)?.classList.add('is-plopping');
+  const sprinkled = work.querySelector('.scoop-top[data-part="sprinkles"]');
+  if (sprinkled) sprinkled.dataset.stage = String(game.sprinkles ?? 3);
   plate.append(work);
   scene.append(plate);
   if (!last && !away) {
@@ -976,68 +1002,294 @@ function partAt(scene, x, y) {
     return x >= r.left + r.width * 0.1 && x <= r.right - r.width * 0.1 && y >= r.top + r.height * 0.08 && y <= r.bottom;
   }) || null;
 }
-function dragInteractions(game) {
+// ---- Her hands: a scoop is dragged out of its tub on the scooper, a topping is
+// carried and dropped, the sprinkles are shaken from the shaker. A plain tap on a
+// tub hops the scoop toward the dish and back (showing the way); after two of
+// those in one order a tap places it, so she is never stuck. A drag let go far
+// from the dish rolls back to its tub; each miss in an order makes the dish's
+// catch bigger, and after two any drag out of the tub lands.
+const SCOOPER_BOWL = { x: 0.26, y: 0.22 };
+function kindOf(id) {
+  if (BASES.includes(id) || id === 'cocoa') return 'base';
+  if (id === 'sprinkles') return 'shaker';
+  if (TOPPINGS.includes(id)) return 'topping';
+  return 'scoop';
+}
+/** Where on screen the next scoop (or the topping) will sit on her dish. */
+function landingPoint(game, kind) {
+  const stack = game.scene.querySelector('.scoop-plate .scoop-stack');
+  if (!stack) return null;
+  const r = stack.getBoundingClientRect(), dish = game.state.dish;
+  const first = { cup: 0.21, cocoa: 0.36 }[dish.base] ?? 0.33;
+  const gap = game.gap != null && game.gap < dish.scoops.length ? game.gap : dish.scoops.length;
+  const up = kind === 'scoop' ? first + gap * 0.13 + 0.12 : first + dish.scoops.length * 0.13 + 0.14;
+  return { x: r.left + r.width / 2, y: r.bottom - up * r.height };
+}
+/** The dish's catch: generous, bigger after each miss this order, and after two misses anywhere off the cabinet. */
+function inCatch(game, x, y, from) {
+  const plate = game.scene.querySelector('.scoop-plate');
+  if (!plate) return false;
+  const misses = game.misses || 0;
+  if (misses >= 2) return Math.hypot(x - from.x, y - from.y) > 70;
+  const r = plate.getBoundingClientRect();
+  if (misses === 1) {
+    const cab = game.scene.querySelector('.scoop-cabinet')?.getBoundingClientRect();
+    return x > (cab ? cab.right : r.left - r.width) - 10 && y > r.top - r.height * 0.9;
+  }
+  return x > r.left - r.width * 0.45 && x < r.right + r.width * 0.45 && y > r.top - r.height * 0.75 && y < r.bottom + r.height * 0.25;
+}
+function carryFor(id, kind) {
+  const carry = node('span', 'scoop-carry');
+  carry.dataset.kind = kind;
+  if (kind === 'scoop') {
+    const tool = image(shopArt('scooper'));
+    tool.className = 'scoop-carry-tool';
+    carry.append(tool);
+  }
+  const item = image(shopArt(kind === 'shaker' ? 'shaker' : id));
+  item.className = 'scoop-carry-item';
+  carry.append(item);
+  document.body.append(carry);
+  return carry;
+}
+const place = (el, x, y) => {
+  el.style.left = x + 'px';
+  el.style.top = y + 'px';
+};
+/** Move a carried thing along a small arc (fixed-position coordinates). */
+function glide(el, to, { ms = 320, lift = 60, shrink = 1 } = {}) {
+  const x0 = parseFloat(el.style.left), y0 = parseFloat(el.style.top);
+  place(el, to.x, to.y);
+  if (calmMotion() || !el.animate) return Promise.resolve();
+  const mid = { left: (x0 + to.x) / 2 + 'px', top: Math.min(y0, to.y) - lift + 'px' };
+  return el.animate(
+    [{ left: x0 + 'px', top: y0 + 'px', scale: 1 }, { ...mid, scale: (1 + shrink) / 2 }, { left: to.x + 'px', top: to.y + 'px', scale: shrink }],
+    { duration: ms, easing: 'cubic-bezier(0.35, 0.1, 0.4, 1)' },
+  ).finished.catch(() => {});
+}
+/** The scoop (or topping) lands on her dish: it drops the last little way and squashes. */
+async function land(game, carry, id, kind) {
+  const to = landingPoint(game, kind);
+  if (to) await glide(carry, to, { ms: 170, lift: 12 });
+  carry.remove();
+  game.misses = 0;
+  select(game, id);
+}
+/** A tap on a tub: the scoop hops toward the dish and back, the way to go. */
+async function hop(game, carry, home) {
+  const plate = game.scene.querySelector('.scoop-plate')?.getBoundingClientRect();
+  sfx.play('shop_hop');
+  if (plate) {
+    const toward = { x: home.x + (plate.left + plate.width / 2 - home.x) * 0.55, y: home.y + (plate.top + plate.height * 0.3 - home.y) * 0.55 };
+    await glide(carry, toward, { ms: 300, lift: 70 });
+    await glide(carry, home, { ms: 300, lift: 40, shrink: 0.4 });
+  }
+  carry.remove();
+}
+/** Let go away from the dish: it rolls back into its tub. Nothing is lost. */
+async function rollBack(carry, home) {
+  sfx.play('shop_roll');
+  carry.classList.add('is-rolling');
+  await glide(carry, home, { ms: 360, lift: 24, shrink: 0.3 });
+  carry.remove();
+}
+/** One shake of the shaker over her dish drops a few more sprinkles. */
+function shake(game, carry) {
+  sfx.play('shop_rattle');
+  carry.classList.remove('is-shaking');
+  void carry.offsetWidth;
+  carry.classList.add('is-shaking');
+  const { dish, served } = game.state;
+  if (dish.topping !== 'sprinkles') {
+    // The first sprinkles land: only her dish is repainted while her finger is still down.
+    const next = changeDish(dish, 'sprinkles', orderNow(game), served, game.winter);
+    if (next === dish) return;
+    game.state.dish = next;
+    game.sprinkles = 1;
+    game.stale = true;
+    void persist(game).catch(() => retrySave(game, () => persist(game)));
+    const plate = game.scene.querySelector('.scoop-plate');
+    if (plate) {
+      const work = dishPicture(next);
+      const top = work.querySelector('.scoop-top');
+      if (top) {
+        top.dataset.stage = '1';
+        top.classList.add('is-plopping');
+      }
+      plate.replaceChildren(work);
+    }
+  } else {
+    game.sprinkles = Math.min(3, (game.sprinkles || 1) + 1);
+    const top = game.scene.querySelector('.scoop-plate .scoop-top');
+    if (top) top.dataset.stage = String(game.sprinkles);
+  }
+}
+/** After the shaker is put down, what landed settles into a full sprinkle. */
+function settleSprinkles(game) {
+  if (game.state.dish.topping === 'sprinkles' && (game.sprinkles ?? 3) < 3) {
+    game.sprinkles = 3;
+    const top = game.scene.querySelector('.scoop-plate .scoop-top');
+    if (top) top.dataset.stage = '3';
+  }
+  // The rest of the counter catches up once the shaker is put down.
+  if (game.stale && current === game && !game.state.last) {
+    game.stale = false;
+    render(game, true);
+  }
+}
+async function shakeOver(game, carry, home, times = 3) {
+  const to = landingPoint(game, 'shaker');
+  if (to) await glide(carry, { x: to.x, y: to.y - 40 }, { ms: 380, lift: 60 });
+  for (let i = 0; i < times && current === game; i++) {
+    shake(game, carry);
+    await wait(260);
+  }
+  settleSprinkles(game);
+  await glide(carry, home, { ms: 340, lift: 40, shrink: 0.4 });
+  carry.remove();
+}
+function handsInteractions(game) {
   const scene = game.scene;
-  let drag = null,
-    swallow = false;
+  let drag = null, swallow = false;
   const clear = () => {
+    drag?.carry?.remove();
     drag?.ghost?.remove();
+    scene.querySelector('.scoop-plate.is-target')?.classList.remove('is-target');
     drag = null;
   };
+  const target = (on) => scene.querySelector('.scoop-plate')?.classList.toggle('is-target', on);
   scene.addEventListener('pointerdown', (e) => {
-    if (!e.isPrimary || e.button !== 0 || game.busy || game.state.last || game.phase) return;
-    const target = e.target.closest('[data-ingredient],.scoop-plate');
-    if (!target || target.disabled) return;
-    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, target, ingredient: target.dataset.ingredient };
+    if (!e.isPrimary || e.button !== 0 || drag || game.busy || game.presenting || game.state.last || game.phase) return;
+    const pot = e.target.closest('[data-ingredient]');
+    const plate = !pot && e.target.closest('.scoop-plate');
+    if ((!pot && !plate) || pot?.disabled) return;
+    game.pointerAt = performance.now();
+    if (plate) return void (drag = { id: e.pointerId, x: e.clientX, y: e.clientY, plate: true });
+    const id = pot.dataset.ingredient, kind = kindOf(id);
+    const home = centre(pot);
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, at: performance.now(), ingredient: id, kind, home, moved: 0, last: { x: e.clientX, y: e.clientY } };
+    if (kind === 'base') return;
+    // It comes up under her finger at once: the scoop curls up on the scooper with a scrape.
+    drag.carry = carryFor(id, kind);
+    place(drag.carry, e.clientX, e.clientY);
+    drag.carry.classList.add('is-lifting');
+    sfx.play(kind === 'scoop' ? 'shop_scrape' : kind === 'shaker' ? 'shop_rattle' : 'shop_pick');
+    if (e.isTrusted && scene.hasPointerCapture?.(e.pointerId) === false) scene.setPointerCapture(e.pointerId);
   });
   scene.addEventListener('pointermove', (e) => {
     if (!drag || e.pointerId !== drag.id) return;
-    if (!drag.ghost && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 8) {
-      if (drag.ingredient) {
-        drag.ghost = node('span', 'scoop-drag-ingredient');
-        if ([...flavorsFor(game.state.served), 'salmon'].includes(drag.ingredient))
-          drag.ghost.append(image(shopArt('spoon')));
-        drag.ghost.append(image(shopArt(drag.ingredient)));
-      } else drag.ghost = dishPicture(game.state.dish);
-      drag.ghost.classList.add('scoop-flying');
-      document.body.append(drag.ghost);
-      if (e.isTrusted && scene.hasPointerCapture?.(e.pointerId) === false)
-        scene.setPointerCapture(e.pointerId);
+    const dx = e.clientX - drag.last.x, dy = e.clientY - drag.last.y;
+    drag.moved += Math.hypot(dx, dy);
+    if (drag.plate || drag.kind === 'base') {
+      // The dish itself, or a cone or cup, carried as a picture.
+      if (!drag.ghost && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 8) {
+        drag.ghost = drag.plate ? dishPicture(game.state.dish) : node('span', 'scoop-drag-ingredient');
+        if (!drag.plate) drag.ghost.append(image(shopArt(drag.ingredient)));
+        drag.ghost.classList.add('scoop-flying');
+        document.body.append(drag.ghost);
+      }
+      if (drag.ghost) place(drag.ghost, e.clientX, e.clientY);
+    } else {
+      place(drag.carry, e.clientX, e.clientY);
+      const over = inCatch(game, e.clientX, e.clientY, drag.home);
+      target(over);
+      if (drag.kind === 'shaker' && over && drag.moved > 20) {
+        // A shake is a turn of direction (up and down, or side to side) after a little travel.
+        const axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y', sign = Math.sign(axis === 'x' ? dx : dy);
+        if (sign) {
+          if (drag.dir && (drag.dir.axis !== axis || drag.dir.sign !== sign) && drag.run > 14 && performance.now() - (drag.shookAt || 0) > 120) {
+            drag.shookAt = performance.now();
+            drag.shakes = (drag.shakes || 0) + 1;
+            shake(game, drag.carry);
+            drag.run = 0;
+          }
+          if (!drag.dir || drag.dir.axis !== axis || drag.dir.sign !== sign) {
+            drag.dir = { axis, sign };
+            drag.run = 0;
+          }
+          drag.run += Math.abs(axis === 'x' ? dx : dy);
+        }
+      }
     }
-    if (drag.ghost) {
-      drag.ghost.style.left = e.clientX + 'px';
-      drag.ghost.style.top = e.clientY + 'px';
-    }
+    drag.last = { x: e.clientX, y: e.clientY };
   });
   scene.addEventListener('pointerup', (e) => {
     if (!drag || e.pointerId !== drag.id) return;
-    if (drag.ghost) {
-      const target = document.elementFromPoint(e.clientX, e.clientY);
-      if (drag.ingredient && target?.closest('.scoop-plate')) select(game, drag.ingredient);
-      else if (!drag.ingredient && target?.closest('.scoop-guest,.scoop-bell,.scoop-ticket'))
-        void serve(game);
+    const d = drag;
+    drag = null;
+    target(false);
+    const tapped = d.moved < 12;
+    if (!tapped || d.ghost) {
       swallow = true;
-      setTimeout(() => {
-        swallow = false;
-      }, 0);
-    } else if (!drag.ingredient) {
-      // A tap on her dish takes off the part under her finger (top-most first).
-      const part = partAt(scene, e.clientX, e.clientY);
-      if (part) takeOff(game, part);
+      setTimeout(() => (swallow = false), 0);
     }
-    clear();
-  });
-  scene.addEventListener(
-    'click',
-    (e) => {
-      if (swallow) {
-        e.preventDefault();
-        e.stopImmediatePropagation();
+    if (d.plate) {
+      d.ghost?.remove();
+      if (d.ghost) {
+        const over = document.elementFromPoint(e.clientX, e.clientY);
+        if (over?.closest('.scoop-guest,.scoop-bell,.scoop-ticket')) void serve(game);
+      } else {
+        // A tap on her dish takes off the part under her finger (top-most first).
+        const part = partAt(scene, e.clientX, e.clientY);
+        if (part) takeOff(game, part);
       }
-    },
-    true,
-  );
-  scene.addEventListener('pointercancel', clear);
+      return;
+    }
+    if (d.kind === 'base') {
+      d.ghost?.remove();
+      if (tapped || inCatch(game, e.clientX, e.clientY, d.home)) select(game, d.ingredient);
+      return;
+    }
+    const { carry, ingredient: id, kind, home } = d;
+    carry.classList.remove('is-lifting');
+    if (tapped) {
+      // A plain tap: the first two in an order show the way; after that a tap places it.
+      if ((game.taps || 0) < 2) {
+        game.taps = (game.taps || 0) + 1;
+        void hop(game, carry, home);
+        // Once a visit, the guide says what the hop is showing.
+        if (!game.introduced.has('slide')) {
+          game.introduced.add('slide');
+          const base = game.state.dish.base;
+          setTimeout(() => guide(game, base === 'cone' ? 'slide_cone' : base === 'cup' ? 'slide_cup' : 'slide'), 420);
+        }
+      } else if (kind === 'shaker') void shakeOver(game, carry, home);
+      else void land(game, carry, id, kind);
+      return;
+    }
+    if (kind === 'shaker') {
+      if (d.shakes) {
+        settleSprinkles(game);
+        game.misses = 0;
+        void glide(carry, home, { ms: 340, lift: 40, shrink: 0.4 }).then(() => carry.remove());
+      } else if (inCatch(game, e.clientX, e.clientY, home)) void shakeOver(game, carry, home, 2);
+      else {
+        game.misses = (game.misses || 0) + 1;
+        void rollBack(carry, home);
+      }
+      return;
+    }
+    if (inCatch(game, e.clientX, e.clientY, home)) void land(game, carry, id, kind);
+    else {
+      game.misses = (game.misses || 0) + 1;
+      void rollBack(carry, home);
+    }
+  });
+  scene.addEventListener('click', (e) => {
+    if (swallow) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+  }, true);
+  scene.addEventListener('pointercancel', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag;
+    drag = null;
+    target(false);
+    d.ghost?.remove();
+    if (d.kind === 'shaker') settleSprinkles(game);
+    if (d.carry) void rollBack(d.carry, d.home);
+  });
   game.clearDrag = clear;
 }
 export async function mount(host) {
@@ -1082,7 +1334,7 @@ export async function mount(host) {
     void persist(game).catch(() => retrySave(game, () => persist(game)));
   } else if (!rawVisit) void persist(game).catch(() => {});
   if (!game.state.last && !closing) sfx.play(sfx.familyCue(orderNow(game).guest,'door'));
-  dragInteractions(game);
+  handsInteractions(game);
   game.stopHelp = installIdleHelp(host, {
     active: () => current === game && (game.reopened ? performance.now() - game.reopenedAt > 12000 : !game.state.last) && !game.phase && !game.busy &&
       performance.now() > (game.quietUntil || 0) && !game.presenting && !game.hinted && !session.isBreakLocked() &&
