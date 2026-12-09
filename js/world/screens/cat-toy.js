@@ -1069,6 +1069,12 @@ export function createCatToy() {
       }
       if (root !== mine) return;
       changeRoom(Math.max(0, scenes.indexOf(memory.room)), false);
+      // She has to see the room before anyone hides in it (a cached painting decodes at once).
+      await Promise.race([
+        scene.decode?.().catch(() => {}),
+        new Promise((resolve) => setTimeout(resolve, 1500)),
+      ]);
+      if (root !== mine) return;
       if (counts('rayna')) new Image().src = personPose('rayna', 'counting');
       if (params.hideTurn) chooseToy();
       else seek();
