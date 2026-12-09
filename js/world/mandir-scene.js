@@ -47,29 +47,31 @@ export function mandirArt() {
   };
 }
 
-// Ba and Dada taking the aarti from her (cupped hands to their eyes): Ba's is in;
-// Dada's stands in by MANDIR_POSE below until his barefoot one is painted.
+// Ba and Dada taking the aarti from her (cupped hands to their eyes), barefoot.
 export const AARTI_TAKE = Object.freeze({
   ready: true,
   pose: 'aarti-take',
   fallback: Object.freeze({ ba: 'clapping', dada: 'laughing' }),
 });
 
-// Indoors at the mandir everyone is barefoot (Neon's check, Dec 9). A pose painted
-// with shoes stands in by a barefoot one until its barefoot version is painted
-// (runs/r6_mandir/art/REQUEST_barefoot.md). Barefoot today: Ba namaste, prasad and
-// aarti-take; Dada bell and aarti.
-export const BAREFOOT = Object.freeze({ ba: ['namaste', 'prasad', 'aarti-take'], dada: ['bell', 'aarti'] });
+// Indoors at the mandir everyone is barefoot (Neon's check, Dec 9). Poses painted
+// with shoes for other rooms show their barefoot versions here (Astra, Dec 9);
+// looking around, Ba and Dada fold their hands instead.
+export const BAREFOOT = Object.freeze({
+  ba: ['namaste', 'prasad', 'aarti-take', 'clapping-barefoot'],
+  dada: ['bell', 'aarti', 'aarti-take', 'namaste', 'laughing-barefoot'],
+});
 export const MANDIR_POSE = Object.freeze({
-  ba: Object.freeze({ clapping: 'namaste', looking: 'namaste' }),
-  dada: Object.freeze({ laughing: 'bell', looking: 'bell', 'aarti-take': 'bell' }),
+  ba: Object.freeze({ clapping: 'clapping-barefoot', looking: 'namaste' }),
+  dada: Object.freeze({ laughing: 'laughing-barefoot', looking: 'namaste' }),
 });
 export const mandirPose = (person, id) => MANDIR_POSE[person]?.[id] ?? id;
 
 // Surprises that need their own pictures. Each turns on (ready: true) once its art
 // is in assets/art/final/family-home/ under these names.
 export const SURPRISE_ART = Object.freeze({
-  kanha_cow: { ready: true, cow: 'assets/art/final/stickers/meadow_cow.webp' },
+  // A white Indian gau comes to Kanha's flute (Neon's check: not a Holstein).
+  kanha_cow: { ready: true, cow: ROOT + 'mandir-gau.webp' },
   mushak: { ready: true, sit: ROOT + 'mandir-mushak.webp', run: ROOT + 'mandir-mushak-run.webp' },
   ganpati_modak: { ready: true, modak: ROOT + 'mandir-modak.webp', plate: ROOT + 'mandir-modak-plate.webp' },
   hanuman_leap: { ready: true, fly: ROOT + 'mandir-hanuman-fly.webp' },

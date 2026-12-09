@@ -4,6 +4,7 @@ export const paintedPoses = {
     "aarti-take",
     "carrying-tray",
     "christmas-wave",
+    "clapping-barefoot",
     "clapping",
     "counting",
     "holding-gift",
@@ -17,6 +18,7 @@ export const paintedPoses = {
     "top"
   ],
   "dada": [
+    "aarti-take",
     "aarti",
     "bell",
     "christmas-wave",
@@ -25,8 +27,10 @@ export const paintedPoses = {
     "kite-cheer",
     "kite-flying",
     "kite-spool",
+    "laughing-barefoot",
     "laughing",
     "looking",
+    "namaste",
     "opening-gift",
     "ordering",
     "pulling",

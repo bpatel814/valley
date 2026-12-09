@@ -138,7 +138,8 @@ export function openMandir(host, onBack, { from } = {}) {
   const flower = button('mandir-flower', 'Marigolds to offer', () => propTap('flowers'));
   flower.append(image(prop('flower'), ''));
   const thali = button('mandir-thali', 'Circle the aarti thali');
-  const tray = image(prop('thali'), '');
+  // The thali's little diya is lit from the big one: unlit until she lights it.
+  const tray = image(prop('thali-unlit'), '');
   thali.append(tray);
   const prasad = button('mandir-prasad', 'Prasad', () => propTap('prasad'));
   prasad.append(image(prop('prasad'), ''));
@@ -251,8 +252,8 @@ export function openMandir(host, onBack, { from } = {}) {
   const restingDada = () => {
     if (state.index !== PUJA_STEPS.indexOf('aarti')) return 'bell';
     if (state.aartiPhase === 'circle') return 'aarti';
-    // Waiting for his aarti, a hand over his eyes; happy once he has had it.
-    return state.given.includes('dada') ? 'laughing' : 'looking';
+    // Waiting for his aarti with folded hands; happy once he has had it.
+    return state.given.includes('dada') ? 'laughing' : 'namaste';
   };
 
   // ------------------------------------------------------------ the puja
@@ -449,6 +450,7 @@ export function openMandir(host, onBack, { from } = {}) {
     state.lit = true;
     stage.classList.add('mandir-is-lit');
     lamp.src = prop('diya-lit');
+    tray.src = prop('thali');
     sfx.play('mandir_wick');
     status.textContent = 'The diya is glowing.';
     animate(lamp, [{ filter: 'brightness(.85)' }, { filter: 'brightness(1.18)' }, { filter: 'none' }], 650);
@@ -1051,6 +1053,7 @@ export function openMandir(host, onBack, { from } = {}) {
     bell.classList.remove('mandir-again');
     delete stage.dataset.again;
     lamp.src = prop('diya');
+    tray.src = prop('thali-unlit');
     prasad.hidden = true;
     baPicture.src = pose('ba', 'namaste');
     for (const id of ['ganpati', 'hanuman']) murtis[id].feet.replaceChildren();
@@ -1187,6 +1190,7 @@ export function openMandir(host, onBack, { from } = {}) {
       state.lit = true;
       stage.classList.add('mandir-is-lit');
       lamp.src = prop('diya-lit');
+      tray.src = prop('thali');
     }
     for (const id of state.offered) murtis[id].feet.append(image(prop('flower'), 'mandir-offered'));
     state.ready = true;
