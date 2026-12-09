@@ -43,7 +43,9 @@ const BELL_GAIN = 0.62;   // the counter bell's own ceiling: -4 dBFS at full eff
 // the jar and the dish, so they sit just under the voice rather than 7 dB below it.
 const BELLS = new Set(["shop_bell", "shop_coin", "shop_count", "shop_jar", "shop_pop",
   "shop_scrape", "shop_plop", "shop_rattle", "shop_pick", "shop_cherry", "shop_cookie", "shop_lick",
-  "shop_lever", "shop_coil", "shop_coilplop", "shop_thunk", "shop_slot"]);
+  "shop_lever", "shop_coil", "shop_coilplop", "shop_thunk", "shop_slot",
+  // The clinic's heartbeat she taps along to, and the bells her taps ring, sit there too.
+  "doctor_beat", "doctor_note1", "doctor_note2", "doctor_note3", "doctor_note4", "doctor_note5", "doctor_beeps"]);
 const AC = typeof window !== "undefined"
   ? (window.AudioContext || window.webkitAudioContext)
   : null;
@@ -695,6 +697,45 @@ Object.assign(SOUNDS, {
     noiseBurst({t0:t,dur:.20,center:2100,sweepTo:980,q:.75,peak:.22,out});
     tone({f0:173,f1:108,t0:t+.23,dur:.095,peak:.12,attack:.012,out});
   },
+  // ---- Doctor Rayna's check-up (Dec 9). One heartbeat per call, so the clinic can
+  // play each patient's own heart speed and she can tap along. A stethoscope thump
+  // is all low end, which a tablet speaker barely plays, so each thump also carries
+  // a soft knock near 1 kHz and a triangle body whose overtones reach the speaker.
+  doctor_beat(t,out) {
+    for (const [d, f, k] of [[0, 1, 1], [.17, 1.12, .72]]) {
+      tone({f0:150*f,f1:86*f,t0:t+d,dur:.12,peak:.09*k,attack:.003,out});
+      tone({type:'triangle',f0:340*f,f1:210*f,t0:t+d,dur:.09,peak:.16*k,attack:.002,out});
+      noiseBurst({t0:t+d,dur:.018,center:1400*f,q:1,peak:.42*k,out});
+    }
+  },
+  // One heart filled: soft bells up a pentatonic scale, one note per beat she caught.
+  ...Object.fromEntries([1046.5, 1174.66, 1318.51, 1567.98, 1760].map((f, i) => ['doctor_note' + (i + 1), (t, out) => {
+    tone({f0:f,t0:t,dur:.42,peak:.11,attack:.003,out});
+    tone({f0:f*2,t0:t,dur:.14,peak:.025,attack:.002,out});
+  }])),
+  // A cold patient's chattering teeth: seven tiny clicks.
+  doctor_chatter(t,out) {
+    for (let i = 0; i < 7; i++) noiseBurst({t0:t+i*.048,dur:.012,center:i % 2 ? 3300 : 2800,q:2.2,peak:.16,out});
+  },
+  // The thermometer is done: three short soft beeps.
+  doctor_beeps(t,out) {
+    for (const d of [0, .14, .28]) {
+      tone({f0:2093,t0:t+d,dur:.075,peak:.09,attack:.002,out});
+      tone({f0:4186,t0:t+d,dur:.04,peak:.015,attack:.002,out});
+    }
+  },
+  // A patient gently shaking their head at a tool that does not help: a soft
+  // brush, twice. Same pitch both times, so it never reads as a "wrong" buzzer.
+  doctor_nope(t,out) {
+    for (const d of [0, .2]) noiseBurst({t0:t+d,dur:.07,center:1500,sweepTo:1100,q:.8,peak:.17,buffer:pink(),out});
+  },
+  // Everyone in the line is better: four bells rising.
+  doctor_allwell(t,out) {
+    [1046.5, 1318.51, 1567.98, 2093].forEach((f, i) => {
+      tone({f0:f,t0:t+i*.13,dur:.5,peak:.1,attack:.003,out});
+      tone({f0:f*2,t0:t+i*.13,dur:.16,peak:.02,attack:.002,out});
+    });
+  },
 });
 
 
@@ -706,7 +747,8 @@ Object.assign(SOUNDS, {
 const TRIM = {
   ...Object.fromEntries(Object.keys(FAMILY_NOTES).map(id => [familyCue(id), 5])),
   mandir_bell: 3.0, shop_coin: 2.1, shop_lever: 4.6, shop_coil: 6.9, shop_coilplop: 3.3, shop_thunk: 2.6, shop_slot: 3, shop_scrape: 14.3, shop_plop: 2.3, shop_rattle: 8, shop_pick: 3.7, shop_cherry: 4.2, shop_cookie: 5.6, shop_lick: 7.3, shop_roll: 9.9, shop_hop: 7.4, shop_count: 2.7, shop_jar: 3.9, shop_pop: 3, shop_sign: 5.8, shop_tip: 14.5, shop_save: 11.5, shop_hmm: 8.2, shop_wobble: 9, mandir_wick: 10, mandir_aarti: 4.5, mandir_petals: 21, shop_scoop: 7, shop_bell: 2.2, doctor_plaster: 4.5,
-  doctor_heartbeat: 4, jingle: 4, ding: 4, snow: 17, unwrap: 6, crunch: 7, munch: 5, sleigh: 4, hoho: 4,
+  doctor_heartbeat: 4, doctor_beat: 3.6, doctor_note1: 5.5, doctor_note2: 5.5, doctor_note3: 5.5, doctor_note4: 5.5, doctor_note5: 5.5,
+  doctor_beeps: 6.5, doctor_chatter: 13, doctor_nope: 30, doctor_allwell: 9, jingle: 4, ding: 4, snow: 17, unwrap: 6, crunch: 7, munch: 5, sleigh: 4, hoho: 4,
   knock: 8, door: 4, giggle: 4, cheer: 5, boing: 5, kiss: 7, snore: 5, meow: 4, purr: 5,
   woof: 4, moo: 4, oink: 5, beep: 5, buzz: 5, splash: 5, drip: 6, bubble: 6, rocket: 6, twinkle: 7,
   place: 6, success: 7, draw: 35,

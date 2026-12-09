@@ -151,6 +151,10 @@ const ROUTE_DIRECT = Object.freeze({
     "assets/art/final/characters/caterpillar_idle.webp",
     "assets/art/final/characters/caterpillar_sleepy.webp",
   ],
+  // The clinic's room, Doctor Rayna, her tray, the hearts, and the five friends who can be first in line.
+  doctor: ["room", "rayna-welcome", "rayna-listen", "stethoscope", "thermometer", "bandage", "tissue", "blanket", "chestpiece",
+    "bear-chilly", "kitty-poorly", "chellar-poorly", "daddy-poorly", "dada-poorly"].map((id) => "assets/art/final/doctor/" + id + ".webp")
+    .concat(["assets/art/final/ui/heart.webp", "assets/art/final/stickers/draw_heart.webp"]),
 });
 
 /** Manifest paths may be repo-relative or relative to assets/art/; accept both. */

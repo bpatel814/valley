@@ -70,6 +70,7 @@ import {
 
 import { MANDIR_LINES } from '../data/mandir-phrases.js';
 import { MANDIR_KEY, mandirDays, flushMandirVisits } from '../state/mandir.js';
+import { DOCTOR_KEY, cleanDoctor, doctorProgressWords } from '../data/doctor.js';
 export const SPEAKERS = ["grandma", "grandpa", "mama", "papa", "veer"];
 // Storage IDs stay stable so existing family recordings still work.
 const SPEAKER_LABELS = { grandma: "Ba", grandpa: "Dada", mama: "Mama", papa: "Daddy", veer: "Veer" };
@@ -120,7 +121,7 @@ export const MAX_VOICE_IMPORT_BYTES = 5 * 1024 * 1024;
 export const MAX_BACKUP_IMPORT_BYTES = 128 * 1024 * 1024;
 export const MAX_BACKUP_GALLERY_RECORDS = 10000;
 export const BACKUP_KV_KEYS = [
-  MANDIR_KEY,
+  MANDIR_KEY, DOCTOR_KEY,
   "scrapbook", "family_mural_draft", "studio:draft:v1", "discovery", "stories.v1",
   HIDE_MEMORY_KEY,
   "valley:display:v1", "valley-home:v1", MEADOW_LABELS_KEY, PLAY_STAGE_CURRENT_KEY,
@@ -217,6 +218,7 @@ function normaliseBackupKv(key, value) {
   if (key === SHOP_VISIT_KEY) return cleanShopVisit(value);
   if (key === SHOP_FAVORITES_KEY) return cleanShopFavorites(value);
   if (key === MANDIR_KEY) return mandirDays(value);
+  if (key === DOCTOR_KEY) return cleanDoctor(value);
   if (key === GARDEN_DRAFTS_KEY) return normaliseGardenDrafts(value);
   if (key === STORIES_KEY) return normaliseStoryState(value);
   if (key === STUDIO_DRAFT_KEY) return normaliseStudioDocument(value);
@@ -614,6 +616,7 @@ function progressSection(refreshers) {
   return card("Progress", [
     summary,
     shopMemoryLine(refreshers),
+    doctorLine(refreshers),
     namePractice,
     grid,
     note("The ring is how much help she still gets (empty ring = thick guide, full ring = from memory). The green centre is how close that caterpillar is to hatching."),
@@ -627,6 +630,18 @@ function progressSection(refreshers) {
 // What she holds in memory at the ice cream counter, and her last five orders.
 const SHOP_MARKS = { remembered: "remembered", peeked: "peeked", fixed: "fixed it", surprise: "surprise" };
 const shopMark = (mark) => h("span", { class: "rv-shop-mark is-" + mark, attrs: { "aria-hidden": "true" } });
+/** Doctor Rayna: what she does by herself now, and what her hearts are saving for. */
+function doctorLine(refreshers) {
+  const box = h("div", { class: "rv-doctor-progress" });
+  const paint = async () => {
+    let raw = null;
+    try { raw = await db.get("kv", DOCTOR_KEY); } catch (_) {}
+    box.replaceChildren(...doctorProgressWords(raw).map((text) => h("p", { class: "rv-note", text })));
+  };
+  refreshers.push(() => { void paint(); });
+  void paint();
+  return box;
+}
 function shopMemoryLine(refreshers) {
   const words = h("p", { class: "rv-note" });
   const coins = h("p", { class: "rv-note" });
