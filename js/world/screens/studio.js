@@ -49,6 +49,8 @@ import { selectCreationPicture } from "../../state/creation-frame.js";
 // The live document is normalized on load; idle guidance only needs an empty-paper check.
 export function studioIdlePaperEmpty(document) { return Array.isArray(document?.strokes) && Array.isArray(document?.stamps) && !document.strokes.length && !document.stamps.length; }
 
+export const STUDIO_IDLE_VOICE_LIMIT = 2;
+
 export const STUDIO_INPUT_CAPACITY = Object.freeze({ strokes: 512, stamps: 200, points: 8192 });
 
 const ICONS = {
@@ -434,6 +436,8 @@ export const studio = {
   _installIdleHelp(root, clock = {}) {
     this._idleHelp?.(); this._offIdleSettings?.();
     const visit = this._visit, schedule = clock.delay || setTimeout, unschedule = clock.cancel || clearTimeout;
+    // The voice invites twice per visit, then goes quiet; the picture keeps a silent nudge.
+    this._idleSpoken = 0;
     this._offIdleSettings = bus.on('settings:changed', () => { if (settings.get().reducedMotion) { this._idleMotion?.cancel?.(); this._idleMotion = null; } });
     this._idleHelp = installIdleHelp(root, {
       active: () => this._alive && this._visit === visit && router.current() === 'studio' && !router.isMoving() && !session.isBreakLocked() && !this._inputBlocked() && !this._capacityKind && !this._saveProblem && !this.pen?.drawing && !speech.isSpeaking() && studioIdlePaperEmpty(this._document),
@@ -443,7 +447,7 @@ export const studio = {
         const reduced = settings.get().reducedMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         const motion = !reduced && picture.animate?.([{translate:'-8px 0'},{translate:'8px 0'},{translate:'0 0'}], {duration:1200,iterations:1,easing:'ease-in-out'});
         this._idleMotion = motion || null; motion?.finished?.catch?.(() => {});
-        let voiceOwned = !settings.get().muted && speech.isUnlocked();
+        let voiceOwned = !settings.get().muted && speech.isUnlocked() && this._idleVoiceTurn();
         if (voiceOwned) Promise.resolve(speech.say(this._mode === 'stamp' ? 'studio_stamp' : 'studio_brush')).then(() => { voiceOwned = false; }, () => { voiceOwned = false; });
         let visualDone = false;
         const clearVisual = () => { if (visualDone) return; visualDone = true; motion?.cancel?.(); if (this._idleMotion === motion) this._idleMotion = null; cue.classList.remove('is-guided'); };
@@ -451,6 +455,12 @@ export const studio = {
         return () => { unschedule(visualTimer); clearVisual(); if (voiceOwned && speech.isSpeaking()) speech.cancel(); voiceOwned = false; };
       }, ...clock,
     });
+  },
+
+  _idleVoiceTurn() {
+    if ((this._idleSpoken || 0) >= STUDIO_IDLE_VOICE_LIMIT) return false;
+    this._idleSpoken = (this._idleSpoken || 0) + 1;
+    return true;
   },
 
   async _loadInitialDocument(params = {}) {
