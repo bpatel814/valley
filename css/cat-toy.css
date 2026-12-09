@@ -166,8 +166,8 @@
   left: 50%;
   bottom: 40%;
   transform: translateX(-50%);
-  width: clamp(45px, 9vh, 92px);
-  height: clamp(24px, 5vh, 53px);
+  width: clamp(62px, 13vh, 124px);
+  height: clamp(34px, 7vh, 70px);
   overflow: hidden;
   pointer-events: none;
   filter: drop-shadow(0 2px 2px #36273365);
@@ -489,7 +489,7 @@
 .cat-toy-scene[data-phase='rest'] .hide-cast img {
   object-position: center bottom;
 }
-.cat-toy-scene:not([data-phase='hidden']):not([data-phase='tuck']) .hide-mark,
+.cat-toy-scene:not([data-phase='hidden']):not([data-phase='tuck']):not([data-phase='reveal']) .hide-mark,
 .cat-toy-scene:not([data-phase='hidden']) .hide-turn,
 .cat-toy-scene:not([data-phase='hidden']) .hide-picnic-door {
   display: none;
@@ -731,4 +731,112 @@
 .reduced-motion .picnic-guest .picnic-bite {
   animation: none;
   opacity: 0;
+}
+
+/* Round 6: looking is the game. They walk into a place while she watches, or while
+   the room is dim and she counts; then feet, a tail, a rustle or a moved place give
+   them away. */
+.hide-dim {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  background: radial-gradient(ellipse at 50% 55%, #1c1426b8, #120c1ae6 75%);
+  animation: hide-dim-in 0.6s ease-out;
+}
+@keyframes hide-dim-in {
+  from {
+    opacity: 0;
+  }
+}
+.cat-toy-stage img.hide-walker {
+  position: absolute;
+  top: 97%;
+  height: 42%;
+  width: auto;
+  max-width: 30%;
+  transform: translate(-50%, -100%);
+  object-fit: contain;
+  object-position: center bottom;
+  pointer-events: none;
+  z-index: 4;
+  filter: drop-shadow(0 4px 3px #39251c51);
+  transition: filter 0.5s, opacity 0.5s;
+}
+.cat-toy-stage img.hide-walker.is-shadow {
+  filter: brightness(0) opacity(0.5);
+}
+.cat-toy-stage img.hide-walker.is-gone {
+  opacity: 0;
+}
+.cat-toy-scene[data-phase='ready'] .hide-turn,
+.cat-toy-scene[data-phase='ready'] .hide-room,
+.cat-toy-scene[data-phase='ready'] .hide-picnic-door {
+  visibility: hidden;
+}
+.cat-toy-scene button.hide-part {
+  position: absolute;
+  overflow: hidden;
+  aspect-ratio: 4;
+  min-height: 28px;
+  transform: translate(-50%, -72%);
+  pointer-events: auto;
+  z-index: 2;
+  /* The cut edge fades into the place it is hiding behind. */
+  -webkit-mask-image: linear-gradient(to top, black 62%, transparent);
+  mask-image: linear-gradient(to top, black 62%, transparent);
+}
+.cat-toy-scene button.hide-part[data-at='side'] {
+  transform: translate(-30%, -50%);
+  -webkit-mask-image: linear-gradient(to right, transparent, black 38%);
+  mask-image: linear-gradient(to right, transparent, black 38%);
+}
+.cat-toy-scene button.hide-part[data-at='side'].is-flipped {
+  transform: translate(-70%, -50%) scaleX(-1);
+}
+.cat-toy-scene button.hide-part[data-at='above'] {
+  transform: translate(-50%, -62%);
+  -webkit-mask-image: linear-gradient(to bottom, black 55%, transparent);
+  mask-image: linear-gradient(to bottom, black 55%, transparent);
+}
+.cat-toy-scene button.hide-part.is-peeking {
+  visibility: hidden;
+}
+.cat-toy-scene button.hide-part img {
+  position: absolute;
+  max-width: none;
+  max-height: none;
+  object-fit: fill;
+}
+.hide-nook.is-moved .hide-crop {
+  /* Puffed and a little askew, as if someone squeezed in behind it. */
+  transform-origin: 50% 90%;
+  transform: scale(1.12) rotate(-2deg);
+}
+.hide-nook.is-moved .hide-prop {
+  transform: rotate(-8deg) translate(3%, -4%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.reduced-motion) .hide-friend.is-running img {
+    animation: hide-run 1.3s ease-in-out 2;
+  }
+}
+@keyframes hide-run {
+  40% {
+    transform: translateX(28%) translateY(-3%);
+  }
+  70% {
+    transform: translateX(14%);
+  }
+}
+.cat-toy-stage img.hide-counter {
+  position: absolute;
+  left: 13%;
+  top: 97%;
+  height: 40%;
+  width: auto;
+  transform: translate(-50%, -100%);
+  z-index: 4;
+  pointer-events: none;
+  filter: drop-shadow(0 4px 3px #00000066);
+  animation: hide-dim-in 0.6s ease-out;
 }
