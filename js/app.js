@@ -8,7 +8,6 @@ import pip from './world/pip.js';
 import welcome from './world/screens/welcome.js';
 import map from './world/screens/map.js';
 import mamaBreak from './world/screens/mama-break.js';
-import parent, { install as installParent } from './parent/corner.js';
 import { installParentEntry, uninstallParentEntry } from './parent/gate.js';
 import settings from './state/settings.js';
 import progress from './state/progress.js';
@@ -53,6 +52,10 @@ const riverRun = lazyScreen('river-run', () => import('./world/screens/river-run
 const booHollow = lazyScreen('boo-hollow', () => import('./world/screens/boo-hollow.js'));
 const doctor = lazyScreen('doctor', () => import('./world/screens/doctor.js'));
 const grandma = lazyScreen('grandma', () => import('./world/screens/grandma.js'));
+// Grown-ups loads on first use too (perf, Dec 9): it pulled 57 of the boot's 128
+// modules. It registers itself with the router when it arrives, and its code is
+// fetched the moment the Grown-ups button is touched, while the adult check shows.
+const parent = lazyScreen('parent', () => import('./parent/corner.js'));
 const LAZY_ACTIVITIES = [doctor, garden, meadow, bridge, studio, stories, discovery, treehouse, playStage, animalFriends, grandma,
   picnic, shop, buildLab, waterGarden, picturePost, toyWorkshop, rollingRun, townTracks, musicBand, riverRun, booHollow];
 
@@ -241,7 +244,9 @@ async function boot() {
   window.addEventListener('keydown', unlockAudio, true);
   router.init(document.getElementById('app'));
   for (const screen of [welcome, map, doctor, garden, meadow, bridge, studio, stories, discovery, treehouse, playStage, picnic, shop, buildLab, waterGarden, picturePost, toyWorkshop, rollingRun, townTracks, riverRun, musicBand, animalFriends, booHollow, grandma, mamaBreak, parent]) { if (!temporaryDemo || screen !== parent) router.register(screen); }
-  if (!temporaryDemo) installParent(router);
+  if (!temporaryDemo) for (const type of ['pointerdown', 'click']) {
+    document.getElementById('parent-entry')?.addEventListener(type, () => void parent.preload(), { passive: true });
+  }
   new Particles(document.getElementById('fx'));
   bus.on('settings:changed', applySettings);
   bus.on('screen:enter', updateChrome);

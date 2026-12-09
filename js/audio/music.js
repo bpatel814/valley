@@ -98,6 +98,7 @@ let step = 0;            // position across three 128-step passes
 let nextTime = 0;        // ctx time of the next step
 let current = "play";
 let muted = false;
+let muteHalt = 0;        // timer that parks the scheduler once a mute has faded out
 
 const LOOKAHEAD_MS = 25;
 const SCHEDULE_AHEAD = 0.1;   // 100 ms
@@ -302,8 +303,9 @@ function tick() {
   }
 }
 
+// While muted the scheduler is parked: no 40 Hz timer and no silent notes to render.
 function runLoop() {
-  if (running || !ctx || hidden()) return;
+  if (running || !ctx || hidden() || muted) return;
   running = true;
   nextTime = ctx.currentTime + 0.06;
   timer = setInterval(tick, LOOKAHEAD_MS);
@@ -399,21 +401,28 @@ function applyVolume(seconds) {
   else mix.gain.setValueAtTime(target, t);
 }
 
-/** Mute just the music (the sfx master has its own mute). */
+/** Mute just the music (the sfx master has its own mute). The bed fades for 150 ms,
+ *  then its scheduler stops until unmuted; unmuting picks the tune up where it was. */
 export function mute(on) {
   muted = !!on;
+  clearTimeout(muteHalt); muteHalt = 0;
   if (!ctx || !muteG) return;
   const t = ctx.currentTime;
   muteG.gain.cancelScheduledValues(t);
   muteG.gain.setValueAtTime(muteG.gain.value, t);
   muteG.gain.linearRampToValueAtTime(muted ? 0 : 1, t + 0.15);
+  if (muted) muteHalt = setTimeout(() => { muteHalt = 0; if (muted) { haltLoop(); stopVoices(); } }, 200);
+  else if (started) runLoop();
 }
 
 export function isMuted() { return muted; }
-export function isPlaying() { return running; }
+// A muted bed still counts as playing, as it did before the scheduler parked:
+// Music Band restores the bed on exit from this, then the mute keeps it quiet.
+export function isPlaying() { return running || (started && muted && !hidden()); }
 
 /** Stop the bed and fade any active/future voices within 20 ms. */
 export function stop() {
+  clearTimeout(muteHalt); muteHalt = 0;
   haltLoop();
   stopVoices();
   started = false;
