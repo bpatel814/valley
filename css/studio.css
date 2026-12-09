@@ -593,7 +593,9 @@
 
 .studio-paper-choice { position:absolute; left:1%; bottom:2%; display:grid; place-items:center; width:64px;height:64px; border-radius:15px; border:3px solid #b28d61; background:#263e66; cursor:pointer; }
 .studio-paper-choice[hidden] { display:none; }
-.studio-paper-choice img { max-width:85%; height:90%; pointer-events:none; }
+/* WebKit sized a percentage-height image in this grid to 49x932 px: pin it to
+   the button instead, so the little tree shows on her iPad. */
+.studio-paper-choice img { position:absolute; inset:7%; width:86%; height:86%; max-width:none; object-fit:contain; pointer-events:none; }
 .studio-paper-choice[data-paper="tree"] { background:#fffdf7; }
 .studio-paper-choice[data-paper="tree"] img { visibility:hidden; }
 .studio-paper-choice[data-paper="tree"]::after { content:''; position:absolute; width:49%; height:64%; border:2px solid #b39a7a; border-radius:3px; transform:rotate(7deg); box-shadow:3px 3px 0 #dbc7a6; }
@@ -613,4 +615,30 @@
   .studio .studio-main.has-capacity-cue { grid-template-rows: 112px minmax(0, 1fr) 92px 48px; }
   .studio .studio-tools { grid-template-columns: repeat(4, 64px); }
   .studio .studio-tray { grid-template-columns: repeat(6, 64px); }
+}
+
+/* Round 6 (F3 paint): a stable tray, stamps that ride on her finger, and
+   controls that wear their own pictures. */
+.studio .studio-tray .studio-choice-gap { display:block; width:64px; height:64px; pointer-events:none; }
+.studio .studio-tray .studio-choice { touch-action:none; }
+.studio-stamp-ghost {
+  position:absolute; left:0; top:0; z-index:12; display:block; pointer-events:none;
+  translate:-50% -50%; rotate:var(--ghost-turn, 0deg); scale:1.06;
+  filter:drop-shadow(0 9px 7px rgba(74, 59, 52, .3));
+  transition:opacity .12s ease, scale .12s ease;
+}
+.studio-stamp-ghost > img, .studio-stamp-ghost > svg { display:block; width:100%; height:100%; object-fit:fill; }
+.studio-stamp-ghost.is-leaving { opacity:.45; scale:.82; }
+.studio .studio-brush-sample > canvas { display:block; width:100%; height:100%; pointer-events:none; }
+.studio-own-picture { display:block; width:100%; height:100%; pointer-events:none; }
+.studio-own-picture > img, .studio-own-picture > canvas {
+  display:block; width:100%; height:100%; object-fit:contain; border-radius:8px;
+  background:#fffdf8; box-shadow:0 1px 3px rgba(74, 59, 52, .3);
+}
+.studio-own-picture.is-stack > img { box-shadow:3px 3px 0 #fffdf8, 4px 4px 0 rgba(74, 59, 52, .35), 0 1px 3px rgba(74, 59, 52, .3); width:88%; height:88%; }
+.studio-hang-face { position:relative; display:block; width:100%; height:100%; pointer-events:none; }
+.studio-hang-line { position:absolute; left:-4%; top:6%; width:108%; height:auto; }
+.studio-hang-picture {
+  position:absolute; left:24%; top:22%; width:52%; height:52%; object-fit:cover;
+  background:#fffdf8; border:2px solid #fff; box-shadow:0 2px 3px rgba(74, 59, 52, .35); rotate:-3deg;
 }

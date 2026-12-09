@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "dff153c2dbd1";
+const CACHE_VERSION = "eebdee2d70ad";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -440,6 +440,7 @@ const PRECACHE = [
   "./assets/art/final/ui/sound_on.webp",
   "./assets/art/final/ui/sticker_frame.webp",
   "./assets/art/final/ui/stripes.webp",
+  "./assets/art/final/ui/studio_stamps.webp",
   "./assets/art/final/ui/undo.webp",
   "./assets/art/final/ui/veer-title.webp",
   "./assets/art/final/ui/veers-valley-logo.webp",
@@ -2711,6 +2712,7 @@ const PRECACHE_REVISIONS = {
   "./assets/art/final/ui/sound_on.webp": "5e9b6dbaeee6",
   "./assets/art/final/ui/sticker_frame.webp": "0eac0412407e",
   "./assets/art/final/ui/stripes.webp": "388bf0b6e6b8",
+  "./assets/art/final/ui/studio_stamps.webp": "a0d7cd4d01bd",
   "./assets/art/final/ui/undo.webp": "d36bc9338b7a",
   "./assets/art/final/ui/veer-title.webp": "1de9d184266e",
   "./assets/art/final/ui/veers-valley-logo.webp": "6523c98e5e4a",
@@ -3958,7 +3960,7 @@ const PRECACHE_REVISIONS = {
   "./css/show-and-tell.css": "447d99d8a0f0",
   "./css/stories.css": "6cef0f4575d7",
   "./css/story-scenes-five.css": "8153f0a08dc5",
-  "./css/studio.css": "b4e65d592da2",
+  "./css/studio.css": "de031c127075",
   "./css/theme.css": "57638b59a1aa",
   "./css/title-cast.css": "f4217cbb0921",
   "./css/town-tracks.css": "9fb95b992db3",
@@ -3967,8 +3969,8 @@ const PRECACHE_REVISIONS = {
   "./css/valley.css": "8d14288d0fd3",
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/word-alive.css": "218c76959148",
-  "./demo.html": "0624b5667dfd",
-  "./index.html": "956c3634414d",
+  "./demo.html": "f503b41c5463",
+  "./index.html": "6f7eecb66f9d",
   "./js/app.js": "10541474f6a0",
   "./js/audio/music.js": "1cf866c053b9",
   "./js/audio/recorder.js": "772f7771a61d",
@@ -4071,7 +4073,7 @@ const PRECACHE_REVISIONS = {
   "./js/data/stories.js": "5556d0e39f14",
   "./js/data/story-phrases.js": "14875a65b8cd",
   "./js/data/studio-phrases.js": "64826772aa3d",
-  "./js/data/studio.js": "2c45cb024e5f",
+  "./js/data/studio.js": "0ce2f40f6905",
   "./js/data/town-buildings.js": "e09eb4a30a75",
   "./js/data/town-tracks.js": "2f5899a2b1e6",
   "./js/data/toy-outing.js": "71308b0a2f0d",
@@ -4191,7 +4193,7 @@ const PRECACHE_REVISIONS = {
   "./js/world/screens/river-run.js": "46d8e28964f0",
   "./js/world/screens/rolling-run.js": "7e7d6143bd71",
   "./js/world/screens/stories.js": "1c46a41560bf",
-  "./js/world/screens/studio.js": "35b4d0fbc2fe",
+  "./js/world/screens/studio.js": "a9d325a906d2",
   "./js/world/screens/town-tracks.js": "4fb097b58f1c",
   "./js/world/screens/toy-workshop.js": "b7baabc6196c",
   "./js/world/screens/treehouse.js": "b21de407171b",

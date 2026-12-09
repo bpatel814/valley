@@ -73,14 +73,25 @@ export function studioStampChoices(preferences = {}, date = seasonNow()) {
 export const STUDIO_COLOR_BY_ID = Object.freeze(Object.fromEntries([...STUDIO_COLORS, snowInk].map((item) => [item.id, item])));
 export const STUDIO_STAMP_BY_ID = Object.freeze(Object.fromEntries(ALL_STUDIO_STAMPS.map((item) => [item.id, item])));
 
-export function trayPage(items, page, size = STUDIO_PAGE_SIZE) {
+// The tray always has six cells: up to six choices fit with no arrow (so brown
+// is never alone behind one), otherwise five choices and the "more" arrow.
+export const STUDIO_TRAY_CELLS = STUDIO_PAGE_SIZE + 1;
+export function trayPageSize(items) {
+  return (Array.isArray(items) ? items.length : 0) <= STUDIO_TRAY_CELLS ? STUDIO_TRAY_CELLS : STUDIO_PAGE_SIZE;
+}
+export function trayPageOf(items, id, size = trayPageSize(items)) {
+  const index = Array.isArray(items) ? items.findIndex(item => item && item.id === id) : -1;
+  return index < 0 ? 0 : Math.floor(index / size);
+}
+
+export function trayPage(items, page, size = trayPageSize(items)) {
   const list = Array.isArray(items) ? items : [];
   const n = Math.max(1, Math.ceil(list.length / size));
   const current = Math.max(0, Math.min(n - 1, Number.isFinite(page) ? Math.floor(page) : 0));
   return { items: list.slice(current * size, current * size + size), page: current, pages: n };
 }
 
-export function nextTrayPage(items, page, direction = 1, size = STUDIO_PAGE_SIZE) {
+export function nextTrayPage(items, page, direction = 1, size = trayPageSize(items)) {
   const pages = Math.max(1, Math.ceil((Array.isArray(items) ? items.length : 0) / size));
   return ((Math.floor(page || 0) + (direction < 0 ? -1 : 1)) % pages + pages) % pages;
 }
@@ -128,5 +139,5 @@ export function studioCanvasToPaper(point, aspect, width, height) {
 
 export default {
   STUDIO_COLORS, STUDIO_TOOLS, STUDIO_STAMPS,
-  trayPage, nextTrayPage, studioPaperFrame, studioPaperToCanvas, studioCanvasToPaper,
+  trayPage, nextTrayPage, trayPageSize, trayPageOf, studioPaperFrame, studioPaperToCanvas, studioCanvasToPaper,
 };

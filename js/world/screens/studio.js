@@ -15,6 +15,8 @@ import {
   STUDIO_STAMP_BY_ID,
   trayPage,
   nextTrayPage,
+  trayPageOf,
+  STUDIO_TRAY_CELLS,
   studioPaperFrame,
   studioPaperToCanvas,
   studioCanvasToPaper,
@@ -28,6 +30,7 @@ import {
   loadStudioDraft,
   saveStudioPicture,
   listStudioPictures,
+  loadStudioPicture,
   flushStudioWrites,
 } from "../../state/studio.js";
 import { christmasActive } from "../../data/season.js";
@@ -71,10 +74,14 @@ function actionButton(icon, label, className, onTap, isActive) {
   button.className = `studio-button tap ${className || ""}`;
   button.setAttribute("aria-label", label);
   button.innerHTML = icon === 'more' ? '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="12" cy="32" r="5" fill="currentColor"/><circle cx="32" cy="32" r="5" fill="currentColor"/><circle cx="52" cy="32" r="5" fill="currentColor"/></svg>' : ICONS[icon];
+  // Each control wears its own picture: never Home's house, Undo's arrow or a
+  // stamp's painting. "My pictures" shows her own latest picture once she has one,
+  // "on the map" shows her picture on the valley's picture line, and the guide
+  // button is the Draw along door from the map, where it takes her.
   const painted = {
-    undo: 'ui/undo', clear: 'ui/clear', pictures: 'places/art', save: 'ui/heart',
-    guide: 'ui/showme', next: 'ui/arrow_right', back: 'ui/arrow_left',
-    stamp: 'characters/pip_idle', keep: 'ui/undo', map: 'ui/home',
+    undo: 'ui/undo', clear: 'ui/clear', pictures: 'ui/sticker_frame', save: 'ui/heart',
+    guide: 'home/drawing-door', next: 'ui/arrow_right', back: 'ui/arrow_left',
+    stamp: 'ui/studio_stamps',
   }[icon];
   if (painted) {
     const image = document.createElement('img');
@@ -98,6 +105,23 @@ function pictureNotice(element, description) {
   image.alt = '';
   image.className = 'studio-notice-picture';
   element.append(image);
+}
+
+// A touch that has travelled less than this is a resting hand or a still dot.
+const STILL_PX = 28;
+// A stamp starts to follow the finger after this much travel; less is a tap.
+const DRAG_START_PX = 10;
+
+// Her own picture as a button face: a kept PNG, or a live canvas snapshot.
+function pictureFace(source, className = 'studio-own-picture') {
+  const face = document.createElement('span');
+  face.className = className;
+  face.setAttribute('aria-hidden', 'true');
+  if (typeof source === 'string') {
+    const image = new Image(); image.src = source; image.alt = '';
+    face.append(image);
+  } else if (source) face.append(source);
+  return face;
 }
 
 function makeId(prefix) {
@@ -226,9 +250,13 @@ export const studio = {
     const visit = this._visit;
     let button;
     button = actionButton(icon, label, className, event => {
-      if (!this._alive || visit !== this._visit || !button.isConnected || this._loading || this._saving || this.pen?.drawing) return;
+      if (!this._alive || visit !== this._visit || !button.isConnected) return;
+      // Her other hand (or wrist) may still rest on the paper. A tap on a
+      // control means that contact is resting: settle it, then act.
+      this._releaseRestingInput();
+      if (this._loading || this._saving) return;
       return onTap(event);
-    }, () => this._alive && visit === this._visit && !this._loading && !this._saving && !this.pen?.drawing);
+    }, () => this._alive && visit === this._visit && !this._loading && !this._saving);
     return button;
   },
 
@@ -240,14 +268,26 @@ export const studio = {
     this._alive = true;
     this.host = host;
     this._mode = "brush";
-    this._brush = 'plain';
     this._twinkling = null;
     this._stampMotion = null;
     this._winter = christmasActive(settings.get());
-    this._color = studioColorChoices(settings.get())[0].id;
-    this._stamp = studioStampChoices(settings.get())[0].id;
-    this._colorPage = 0;
-    this._stampPage = 0;
+    // Her colour, brush and stamp stay chosen when she pops out and comes back
+    // (kept on the screen object for this app session; nothing new is stored).
+    const colors = studioColorChoices(settings.get()), stamps = studioStampChoices(settings.get());
+    const kept = this._chosen || {};
+    this._brush = ['plain', 'rainbow', 'sparkle'].includes(kept.brush) ? kept.brush : 'plain';
+    this._color = colors.some(item => item.id === kept.color) ? kept.color : colors[0].id;
+    this._stamp = stamps.some(item => item.id === kept.stamp) ? kept.stamp : stamps[0].id;
+    this._colorPage = trayPageOf(colors, this._color);
+    this._stampPage = trayPageOf(stamps, this._stamp);
+    this._edits = [];
+    this._drag = null;
+    this._trayDrag = null;
+    this._keptKey = "";
+    this._keptPng = "";
+    this._trayKey = "";
+    this._pager = null;
+    this._lifted = null;
     this._picturePage = 0;
     this._assetPromises = new Map();
     this._liveStroke = null;
@@ -292,9 +332,11 @@ export const studio = {
       choice.type = 'button';
       choice.className = 'studio-paper-choice';
       choice.innerHTML = '<img alt="" src="assets/art/final/christmas/tree.webp">';
-      choice.addEventListener('click', () => {
+      tapify(choice, () => {
+        this._releaseRestingInput();
         if (this._editingBlocked() || studioHasContent(this._document)) return;
         this._document.paper = this._document.paper === 'winter-tree' ? 'plain' : 'winter-tree';
+        sfx.play('tap');
         this._autosave();
         this._updateActions();
         this._scheduleRender();
@@ -316,12 +358,18 @@ export const studio = {
     this._home = homeButton();
     this._mute = muteButton();
     root.append(this._home, this._mute);
+    this._homeTap = event => this._beforeHomeTap(event);
+    root.addEventListener('click', this._homeTap, true);
     this._buildTools();
     this._buildActions();
     this._renderTray();
     this._buildCapacityCue();
 
     this._connectPen();
+    // Runs before the pen sees the event: a new finger on the paper while a
+    // still, resting contact owns it settles that contact so the finger draws.
+    this._restingTouch = event => this._paperPointerDown(event);
+    this.paper.addEventListener('pointerdown', this._restingTouch, true);
     this.resizeObserver = typeof ResizeObserver !== "undefined"
       ? new ResizeObserver(() => this._requestResize())
       : null;
@@ -349,10 +397,13 @@ export const studio = {
         this._loadPictureArt(initial);
         this._remixOf = initial.remixOf || "";
         this._scheduleRender();
+        void this._recallKept(visit);
       }
       this._loading = false;
+      this._edits = [];
       this._updateActions();
-      if (!this._capacityKind) speech.say(this._document.paper === 'winter-tree' ? "christmas_paint" : "studio_intro");
+      // Coming back to a half-done picture is not a fresh, empty paper.
+      if (!this._capacityKind) speech.say(studioHasContent(this._document) ? "studio_remix" : this._document.paper === 'winter-tree' ? "christmas_paint" : "studio_intro");
     } catch {
       if (!this._alive || visit !== this._visit) return;
       this._initialLoadFailed = true;
@@ -459,36 +510,103 @@ export const studio = {
     }
   },
 
-  _settleInput(reconnect = true) {
-    if (!this.pen?.drawing && !this._liveStroke && !this._liveStamp) return;
+  _settleInput(reconnect = true, detail = {}) {
+    if (!this.pen?.drawing && !this._liveStroke && !this._liveStamp && !this._drag) return false;
     const lastPenAt = this.pen?.lastPenAt;
     this._disconnectPen();
-    this._strokeEnd([], { cancelled: true });
+    this._strokeEnd([], { cancelled: true, ...detail });
     if (reconnect && this._alive) {
       this._connectPen();
       if (Number.isFinite(lastPenAt)) this.pen.lastPenAt = lastPenAt;
     }
+    return true;
+  },
+
+  /** CSS pixels the live paper contact has travelled since it touched down. */
+  _liveTravel() {
+    if (this._drag) return this._drag.travel || 0;
+    const points = this._liveStroke?.points;
+    if (!points?.length || !this.canvas) return 0;
+    const rect = this.canvas.getBoundingClientRect();
+    const frame = studioPaperFrame(this._document.aspect, rect.width, rect.height);
+    let travel = 0;
+    for (let i = 1; i < points.length; i++) travel += Math.hypot((points[i].x - points[i - 1].x) * frame.width, (points[i].y - points[i - 1].y) * frame.height);
+    return travel;
+  },
+
+  _liveInputStill() { return this._liveTravel() < STILL_PX; },
+
+  // Home is her own tap: a hand resting on the paper must not hold her here.
+  // Runs in the capture phase, before Home's own handler starts leaving.
+  _beforeHomeTap(event) {
+    const home = this._home;
+    if (home && (event?.target === home || home.contains?.(event?.target))) this._releaseRestingInput();
+  },
+
+  _paperPointerDown(event) {
+    if (event.pointerType !== 'touch' || !this.pen?.drawing || this.pen.activeType !== 'touch' || event.pointerId === this.pen.activeId) return;
+    if (this._liveInputStill()) this._releaseRestingInput();
+  },
+
+  /**
+   * A second contact (a tap on a control, or a new finger on the paper) means the
+   * contact that owns the paper is a resting hand. End it: a real line or a
+   * moved stamp stays, a still dot or an unplaced stamp under the palm is dropped.
+   */
+  _releaseRestingInput() {
+    if (this._trayDrag) this._trayDragEnd(null, true);
+    if (!this.pen?.drawing && !this._drag) return false;
+    return this._settleInput(true, { discarded: this._liveInputStill(), resting: true });
   },
 
   _buildTools() {
     const host = this.root.querySelector(".studio-tools");
-    const brush = this._button("brush", "paint brush", "studio-tool is-selected", () => this._setMode("brush"));
+    const brush = this._button("brush", "paint brush", "studio-tool", () => this._setMode("brush"));
     brush.dataset.tool = "brush";
-    brush.setAttribute("aria-pressed", "true");
+    brush.dataset.brush = 'plain';
+    // Stamps wear a painted sticker sheet, never one stamp's own picture.
     const stamp = this._button("stamp", "picture stamps", "studio-tool", () => this._setMode("stamp"));
     stamp.dataset.tool = "stamp";
-    stamp.setAttribute("aria-pressed", "false");
-    brush.dataset.brush = 'plain';
+    // Rainbow and sparkle show the paint they make, not a stamp's picture.
     const tips = ['rainbow','sparkle'].map(kind => {
-      const tip = this._button('brush', kind + ' brush', 'studio-tool', () => this._setMode('brush', kind));
+      const tip = this._button('brush', kind + ' brush', 'studio-tool studio-brush-sample', () => this._setMode('brush', kind));
       tip.dataset.tool = 'brush'; tip.dataset.brush = kind;
-      tip.setAttribute('aria-pressed', 'false');
-      const picture = document.createElement('img');
-      picture.alt = ''; picture.src = 'assets/art/final/stickers/draw_' + (kind === 'rainbow' ? 'rainbow' : 'star') + '.webp';
-      tip.replaceChildren(picture);
+      const sample = document.createElement('canvas');
+      sample.width = 112; sample.height = 112;
+      sample.setAttribute('aria-hidden', 'true');
+      tip.replaceChildren(sample);
       return tip;
     });
     host.append(brush, stamp, ...tips);
+    this._paintToolFaces();
+    this._markTools();
+  },
+
+  /** The plain brush tip and the sparkle sample wear the colour she will paint. */
+  _paintToolFaces() {
+    const host = this.root?.querySelector?.('.studio-tools');
+    if (!host?.querySelectorAll) return;
+    const color = (STUDIO_COLOR_BY_ID[this._color] || STUDIO_COLORS[0]).value;
+    const tip = host.querySelector('[data-brush="plain"] svg path:nth-of-type(2)');
+    if (tip) tip.setAttribute('fill', color);
+    for (const button of host.querySelectorAll('.studio-brush-sample')) {
+      const sample = button.querySelector('canvas'), ctx = sample?.getContext?.('2d');
+      if (!ctx) continue;
+      ctx.clearRect(0, 0, sample.width, sample.height);
+      const points = Array.from({ length: 24 }, (_, i) => ({ x: .14 + .72 * i / 23, y: .5 - .26 * Math.sin(i / 23 * Math.PI * 2), p: .5, t: 0 }));
+      const frame = { x: 0, y: 0, width: sample.width, height: sample.height };
+      // Snow-white paint needs a soft edge to show on the cream button.
+      if (button.dataset.brush !== 'rainbow' && this._color === 'snow') drawPaintStroke(ctx, { brush: 'plain', color: '#9fc3dc', width: .2, points }, frame, Infinity);
+      drawPaintStroke(ctx, { brush: button.dataset.brush, color, width: .16, points }, frame, Infinity);
+    }
+  },
+
+  _markTools() {
+    for (const button of this.root?.querySelectorAll?.("[data-tool]") || []) {
+      const selected = button.dataset.tool === this._mode && (this._mode !== 'brush' || button.dataset.brush === this._brush);
+      button.classList.toggle("is-selected", selected);
+      button.setAttribute("aria-pressed", String(selected));
+    }
   },
 
   _buildCapacityCue() {
@@ -523,7 +641,7 @@ export const studio = {
     this._capacityIcon.innerHTML = ICONS[kind === "lift" ? "lift" : "save"];
     this._capacityCue.setAttribute("aria-label", kind === "lift" ? "Lift up, then draw another line." : "Keep your picture, then try a fresh page.");
     this._capacityKeep.hidden = kind === "lift";
-    this._capacityKeep.disabled = this._editingBlocked();
+    this._capacityKeep.disabled = this._inputBlocked();
   },
 
   _buildActions() {
@@ -558,13 +676,10 @@ export const studio = {
     if (mode !== "brush" && mode !== "stamp") return;
     this._mode = mode;
     if (mode === 'brush') this._brush = brush;
+    this._remember();
     this.root.classList.toggle("is-brush", mode === "brush");
     this.root.classList.toggle("is-stamp", mode === "stamp");
-    for (const button of this.root.querySelectorAll("[data-tool]")) {
-      const selected = button.dataset.tool === mode && (mode !== 'brush' || button.dataset.brush === this._brush);
-      button.classList.toggle("is-selected", selected);
-      button.setAttribute("aria-pressed", String(selected));
-    }
+    this._markTools();
     this._renderTray();
     this._updateStartCue();
     this._updateCapacityCue();
@@ -572,21 +687,31 @@ export const studio = {
     speech.say(mode === "brush" ? "studio_brush" : "studio_stamp");
   },
 
+  _trayList() {
+    return this._mode === "brush" ? studioColorChoices(settings.get()) : studioStampChoices(settings.get());
+  },
+
+  _remember() {
+    this._chosen = { color: this._color, brush: this._brush, stamp: this._stamp };
+  },
+
   _renderTray() {
     if (!this.tray) return;
-    this.tray.replaceChildren();
     const isBrush = this._mode === "brush";
-    const list = isBrush ? studioColorChoices(settings.get()) : studioStampChoices(settings.get());
-    const pageNumber = isBrush ? this._colorPage : this._stampPage;
-    const page = trayPage(list, pageNumber);
+    const list = this._trayList();
+    const page = trayPage(list, isBrush ? this._colorPage : this._stampPage);
+    // Rebuild only when the page itself changes; a pick just moves the ring.
+    const key = `${this._mode}:${page.page}:${list.length}`;
+    if (key === this._trayKey && this.tray.children?.length) { this._refreshTraySelection(); return; }
+    this._trayKey = key;
     this.tray.setAttribute("aria-label", isBrush ? "choose a color" : "choose a picture stamp");
+    const cells = [];
     for (const item of page.items) {
-      const selected = isBrush ? item.id === this._color : item.id === this._stamp;
       const button = document.createElement("button");
       button.type = "button";
-      button.className = `studio-choice tap ${selected ? "is-selected" : ""}`;
+      button.className = "studio-choice tap";
+      button.dataset.choice = item.id;
       button.setAttribute("aria-label", item.label);
-      button.setAttribute("aria-pressed", String(selected));
       if (isBrush) {
         const swatch = document.createElement("span");
         swatch.className = "studio-swatch";
@@ -594,33 +719,131 @@ export const studio = {
         button.appendChild(swatch);
       } else {
         this._appendStampPreview(button, item);
+        this._installTrayDrag(button, item);
       }
-      tapify(button, () => {
-        if (this._editingBlocked()) return;
-        if (isBrush) this._color = item.id;
-        else this._stamp = item.id;
-        sfx.play("tap");
-        this._renderTray();
-        this._updateStartCue();
-      });
-      this.tray.appendChild(button);
+      tapify(button, () => this._pickChoice(isBrush ? "color" : "stamp", item.id));
+      cells.push(button);
+    }
+    // Always six cells: the arrow and every tile keep their place while she pages.
+    const room = STUDIO_TRAY_CELLS - (page.pages > 1 ? 1 : 0);
+    while (cells.length < room) {
+      const gap = document.createElement("span");
+      gap.className = "studio-choice-gap";
+      gap.setAttribute("aria-hidden", "true");
+      cells.push(gap);
     }
     if (page.pages > 1) {
-      const pager = this._button("next", isBrush ? "more colors" : "more stamps", "studio-page", () => {
-        if (this._editingBlocked()) return;
-        if (isBrush) this._colorPage = nextTrayPage(list, this._colorPage);
-        else this._stampPage = nextTrayPage(list, this._stampPage);
-        sfx.play("tap");
-        this._renderTray();
-        this._updateStartCue();
-      });
-      pager.dataset.page = `${page.page + 1} of ${page.pages}`;
-      this.tray.appendChild(pager);
+      this._pager ||= this._button("next", "more", "studio-page", () => this._turnTrayPage());
+      this._pager.setAttribute("aria-label", isBrush ? "more colors" : "more stamps");
+      this._pager.dataset.page = `${page.page + 1} of ${page.pages}`;
+      cells.push(this._pager);
+    }
+    this.tray.replaceChildren(...cells);
+    this._refreshTraySelection();
+  },
+
+  _refreshTraySelection() {
+    const isBrush = this._mode === "brush";
+    // The rainbow brush paints every colour, so no single swatch is ringed.
+    const chosen = isBrush ? (this._brush === "rainbow" ? "" : this._color) : this._stamp;
+    for (const button of this.tray?.querySelectorAll?.(".studio-choice") || []) {
+      const selected = button.dataset.choice === chosen;
+      button.classList.toggle("is-selected", selected);
+      button.setAttribute("aria-pressed", String(selected));
     }
   },
 
+  _turnTrayPage() {
+    if (this._editingBlocked()) return;
+    const list = this._trayList();
+    if (this._mode === "brush") this._colorPage = nextTrayPage(list, this._colorPage);
+    else this._stampPage = nextTrayPage(list, this._stampPage);
+    sfx.play("tap");
+    this._renderTray();
+    this._updateStartCue();
+  },
+
+  _pickChoice(kind, id) {
+    this._releaseRestingInput();
+    if (this._editingBlocked()) return;
+    // The click that ends a drag from the tray is not a second choice.
+    if (this._trayDragEndedAt && performance.now() - this._trayDragEndedAt < 450) return;
+    if (kind === "color") {
+      this._color = id;
+      // A colour chosen under the rainbow brush means that colour: the plain
+      // brush takes it. Sparkle keeps its sparkles in the new colour.
+      if (this._brush === "rainbow") { this._brush = "plain"; this._markTools(); }
+      this._paintToolFaces();
+    } else this._stamp = id;
+    this._remember();
+    sfx.play("tap");
+    this._refreshTraySelection();
+    this._updateStartCue();
+  },
+
+  // Dragging a stamp from the tray: a picture of it follows her finger and lands
+  // where she lifts on the paper. Lifting anywhere else lets it float away.
+  _installTrayDrag(button, item) {
+    button.addEventListener("pointerdown", event => {
+      if (event.button > 0 || this._trayDrag || this._mode !== "stamp") return;
+      this._releaseRestingInput();
+      if (this._editingBlocked()) return;
+      this._trayDrag = { pointerId: event.pointerId, item, button, startX: event.clientX, startY: event.clientY, moved: false, outside: true };
+      try { button.setPointerCapture?.(event.pointerId); } catch { /* the window listeners below still end it */ }
+      this._trayRelease = up => this._trayDragEnd(up, up.type !== "pointerup");
+      window.addEventListener("pointerup", this._trayRelease);
+      window.addEventListener("pointercancel", this._trayRelease);
+    });
+    button.addEventListener("pointermove", event => this._trayDragMove(event));
+    button.addEventListener("pointerup", event => this._trayDragEnd(event, false));
+    button.addEventListener("pointercancel", event => this._trayDragEnd(event, true));
+  },
+
+  _trayDragMove(event) {
+    const drag = this._trayDrag;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    if (!drag.moved) {
+      if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < DRAG_START_PX) return;
+      if (!this._alive || this._editingBlocked()) return;
+      drag.moved = true;
+      this._stamp = drag.item.id;
+      this._remember();
+      this._refreshTraySelection();
+      drag.stamp = this._newStamp(drag.item);
+      drag.ghost = this._makeGhost(drag.stamp);
+      this._updateStartCue();
+    }
+    drag.outside = !this._onCanvas(event.clientX, event.clientY).inside;
+    this._placeGhost(drag.ghost, event.clientX, event.clientY, drag.outside);
+  },
+
+  _trayDragEnd(event, cancelled) {
+    const drag = this._trayDrag;
+    if (!drag || (event && drag.pointerId !== event.pointerId)) return;
+    this._trayDrag = null;
+    window.removeEventListener("pointerup", this._trayRelease);
+    window.removeEventListener("pointercancel", this._trayRelease);
+    try { drag.button.releasePointerCapture?.(drag.pointerId); } catch { /* already released */ }
+    if (!drag.moved) return; // a tap: its click chooses the stamp
+    this._trayDragEndedAt = performance.now();
+    const spot = event ? this._onCanvas(event.clientX, event.clientY) : { inside: false };
+    const room = this._document.stamps.length < STUDIO_INPUT_CAPACITY.stamps;
+    if (!cancelled && spot.inside && room && this._alive && !this._editingBlocked()) {
+      this._dropGhost(drag.ghost);
+      this._fitAspect(spot.point);
+      this._setStampAt(drag.stamp, spot.point);
+      this._commitStamp(drag.stamp);
+      this._animateStamp(drag.stamp, "land");
+    } else {
+      this._dropGhost(drag.ghost, !cancelled);
+      if (!room) this._updateActions();
+    }
+    this._updateStartCue();
+  },
+
   _appendStampPreview(host, definition) {
-    const source = definition.kind === "art" && art.getOriginal(definition.art);
+    // Reuse the decoded painting so a tile never flashes blank while paging.
+    const source = definition.kind === "art" && (art.getOriginal(definition.art) || this._resolvedAsset(definition.id));
     if (definition.kind === 'art') {
       const image = source ? source.cloneNode() : new Image();
       if (!source) image.src = 'assets/art/final/' + definition.art + '.webp';
@@ -645,27 +868,34 @@ export const studio = {
     };
   },
 
+  // Extend an existing sheet only when a child actually marks in its margin.
+  // Map its marks with one uniform scale, preserving circles and portraits.
+  _fitAspect(point) {
+    const rect = this.canvas.getBoundingClientRect();
+    const page = this._document;
+    const aspect = Math.max(.45, Math.min(2.5, rect.width / rect.height));
+    if (!studioHasContent(page)) page.aspect = aspect;
+    if (aspect === page.aspect || studioCanvasToPaper(point, page.aspect, rect.width, rect.height).inside) return false;
+    const old = studioPaperFrame(page.aspect, rect.width, rect.height);
+    const next = studioPaperFrame(aspect, rect.width, rect.height);
+    const scale = Math.min(old.width, old.height) / Math.min(next.width, next.height);
+    const move = mark => {
+      mark.x = (old.x - next.x + mark.x * old.width) / next.width;
+      mark.y = (old.y - next.y + mark.y * old.height) / next.height;
+    };
+    for (const stroke of page.strokes) { stroke.points.forEach(move); stroke.width *= scale; }
+    for (const stamp of page.stamps) { move(stamp); stamp.size *= scale; }
+    page.aspect = aspect;
+    this._edits = []; // earlier positions belong to the old sheet
+    return true;
+  },
+
   _strokeStart(point) {
     if (this._inputBlocked()) return;
     bus.emit("stroke:start", { screen: this.id });
     const rect = this.canvas.getBoundingClientRect();
     const page = this._document;
-    const aspect = Math.max(.45, Math.min(2.5, rect.width / rect.height));
-    if (!studioHasContent(page)) page.aspect = aspect;
-    // Extend an existing sheet only when a child actually draws in its margin.
-    // Map its marks with one uniform scale, preserving circles and portraits.
-    if (aspect !== page.aspect && !studioCanvasToPaper(point, page.aspect, rect.width, rect.height).inside) {
-      const old = studioPaperFrame(page.aspect, rect.width, rect.height);
-      const next = studioPaperFrame(aspect, rect.width, rect.height);
-      const scale = Math.min(old.width, old.height) / Math.min(next.width, next.height);
-      const move = mark => {
-        mark.x = (old.x - next.x + mark.x * old.width) / next.width;
-        mark.y = (old.y - next.y + mark.y * old.height) / next.height;
-      };
-      for (const stroke of page.strokes) { stroke.points.forEach(move); stroke.width *= scale; }
-      for (const stamp of page.stamps) { move(stamp); stamp.size *= scale; }
-      page.aspect = aspect;
-    }
+    this._fitAspect(point);
     const mapped = this._normalPoint(point);
     if (!mapped.inside) return;
     delete mapped.inside;
@@ -675,8 +905,15 @@ export const studio = {
         const radius = stamp.size * Math.min(frame.width, frame.height) * .43;
         return Math.hypot((stamp.x - mapped.x) * frame.width, (stamp.y - mapped.y) * frame.height) < radius;
       });
-      if (tapped) this._animateStamp(tapped, 'wiggle');
-      else this._placeStamp(mapped, true);
+      if (tapped) {
+        // A tap wiggles it at once; if her finger travels, she is carrying it.
+        this._animateStamp(tapped, 'wiggle');
+        const at = studioPaperToCanvas(tapped, page.aspect, rect.width, rect.height);
+        this._drag = { kind: 'move', stamp: tapped, start: { x: point.x, y: point.y }, offset: { x: at.x - point.x, y: at.y - point.y }, travel: 0, moved: false, outside: false, from: { x: tapped.x, y: tapped.y } };
+      } else {
+        this._placeStamp(mapped, true);
+        if (this._liveStamp) this._drag = { kind: 'new', stamp: this._liveStamp, start: { x: point.x, y: point.y }, offset: { x: 0, y: 0 }, travel: 0, moved: false, outside: false };
+      }
       return;
     }
     if (this._document.strokes.length >= STUDIO_INPUT_CAPACITY.strokes) {
@@ -699,6 +936,11 @@ export const studio = {
   },
 
   _strokeMove(point) {
+    if (this._drag) {
+      if (this.pen?.points.length > 1) this.pen.points.length = 1;
+      this._dragMove(point);
+      return;
+    }
     if (!this._liveStroke) {
       if (this.pen?.points.length > 1) this.pen.points.length = 1;
       return;
@@ -728,6 +970,7 @@ export const studio = {
       }
       this._liveStroke = null;
     }
+    if (this._drag) this._dragEnd(detail);
     if (this._liveStamp) {
       if (!detail.discarded) this._commitStamp(this._liveStamp);
       this._liveStamp = null;
@@ -738,15 +981,128 @@ export const studio = {
     this._updateActions();
   },
 
-  _placeStamp(point, provisional = false) {
-    if (this._document.stamps.length >= STUDIO_INPUT_CAPACITY.stamps) {
-      this._updateActions();
+  /** Canvas-relative point for a screen position, and whether it is on the paper. */
+  _onCanvas(clientX, clientY) {
+    const rect = this.canvas.getBoundingClientRect();
+    const point = { x: clientX - rect.left, y: clientY - rect.top };
+    return { point, inside: point.x >= 0 && point.y >= 0 && point.x <= rect.width && point.y <= rect.height };
+  },
+
+  _dragMove(point) {
+    const drag = this._drag;
+    drag.travel = Math.max(drag.travel, Math.hypot(point.x - drag.start.x, point.y - drag.start.y));
+    if (!drag.moved) {
+      if (drag.travel < DRAG_START_PX) return;
+      drag.moved = true;
+      if (this._stampMotion?.id === drag.stamp.id) this._stampMotion = null;
+      drag.ghost = this._makeGhost(drag.stamp);
+      this._lifted = drag.stamp.id;
+      this._scheduleRender();
+      this._updateStartCue();
+    }
+    const rect = this.canvas.getBoundingClientRect();
+    drag.finger = { x: point.x, y: point.y };
+    drag.at = { x: point.x + drag.offset.x, y: point.y + drag.offset.y };
+    // Her finger off the paper means "take it away"; the picture fades to say so.
+    drag.outside = point.x < 0 || point.y < 0 || point.x > rect.width || point.y > rect.height;
+    this._placeGhost(drag.ghost, rect.left + drag.at.x, rect.top + drag.at.y, drag.outside);
+  },
+
+  _dragEnd(detail = {}) {
+    const drag = this._drag;
+    this._drag = null;
+    this._lifted = null;
+    const page = this._document;
+    if (drag.kind === 'new') {
+      if (!drag.moved) return; // a tap: the live stamp lands below as before
+      this._liveStamp = null;
+      if (detail.discarded || drag.outside) { this._dropGhost(drag.ghost, drag.outside && !detail.discarded); return; }
+      this._dropGhost(drag.ghost);
+      this._fitAspect(drag.finger);
+      this._setStampAt(drag.stamp, drag.at);
+      this._commitStamp(drag.stamp);
+      this._animateStamp(drag.stamp, 'land');
       return;
     }
-    const definition = STUDIO_STAMP_BY_ID[this._stamp] || STUDIO_STAMPS[0];
+    if (!drag.moved) return; // a tap on a placed stamp: it wiggled
+    const stamp = drag.stamp;
+    if (!page.stamps.includes(stamp) || detail.discarded || (drag.outside && detail.cancelled)) { this._dropGhost(drag.ghost); return; }
+    if (drag.outside) {
+      // Carried off the paper: it goes, and Undo can bring it back.
+      const stampIndex = page.stamps.indexOf(stamp);
+      const actionIndex = page.actions.findIndex(action => action.kind === 'stamp' && action.id === stamp.id);
+      page.stamps.splice(stampIndex, 1);
+      if (actionIndex >= 0) page.actions.splice(actionIndex, 1);
+      this._edits.push({ type: 'remove', stamp: { ...stamp }, stampIndex, actionIndex, actions: page.actions.length });
+      page.updatedAt = Date.now();
+      this._dropGhost(drag.ghost, true);
+      this._autosave();
+      return;
+    }
+    this._dropGhost(drag.ghost);
+    const remapped = this._fitAspect(drag.finger);
+    const actionIndex = page.actions.findIndex(action => action.kind === 'stamp' && action.id === stamp.id);
+    if (!remapped) this._edits.push({ type: 'move', id: stamp.id, from: { ...drag.from }, actionIndex, actions: page.actions.length });
+    this._setStampAt(stamp, drag.at);
+    // What she just carried sits on top, where she saw it while carrying it.
+    if (actionIndex >= 0) page.actions.push(...page.actions.splice(actionIndex, 1));
+    page.updatedAt = Date.now();
+    this._animateStamp(stamp, 'land');
+    this._autosave();
+  },
+
+  _setStampAt(stamp, canvasPoint) {
+    const rect = this.canvas.getBoundingClientRect();
+    const spot = studioCanvasToPaper(canvasPoint, this._document.aspect, rect.width, rect.height);
+    stamp.x = spot.x;
+    stamp.y = spot.y;
+  },
+
+  _ghostSize(stamp) {
+    const rect = this.canvas.getBoundingClientRect();
+    const aspect = studioHasContent(this._document) ? this._document.aspect : rect.width / rect.height;
+    const frame = studioPaperFrame(aspect, rect.width, rect.height);
+    const base = Math.min(frame.width, frame.height) * stamp.size;
+    const image = this._resolvedAsset(stamp.stamp);
+    const ratio = Math.max(0.55, Math.min(1.8, (image?.naturalWidth || image?.width || 1) / (image?.naturalHeight || image?.height || 1)));
+    return { width: ratio >= 1 ? base : base * ratio, height: ratio >= 1 ? base / ratio : base };
+  },
+
+  _makeGhost(stamp) {
+    const ghost = document.createElement('span');
+    ghost.className = 'studio-stamp-ghost';
+    ghost.setAttribute('aria-hidden', 'true');
+    const definition = STUDIO_STAMP_BY_ID[stamp.stamp];
+    if (definition) this._appendStampPreview(ghost, definition);
+    const size = this._ghostSize(stamp);
+    ghost.style.width = `${size.width}px`;
+    ghost.style.height = `${size.height}px`;
+    ghost.style.setProperty('--ghost-turn', `${stamp.rotation || 0}deg`);
+    this.root.append(ghost);
+    return ghost;
+  },
+
+  _placeGhost(ghost, clientX, clientY, outside) {
+    if (!ghost) return;
+    const box = this.root.getBoundingClientRect();
+    ghost.style.left = `${clientX - box.left}px`;
+    ghost.style.top = `${clientY - box.top}px`;
+    ghost.classList.toggle('is-leaving', !!outside);
+  },
+
+  _dropGhost(ghost, away = false) {
+    if (!ghost) return;
+    if (away) sfx.play('whoosh');
+    if (!away || reducedPaintMotion() || !ghost.animate) { ghost.remove(); return; }
+    const motion = ghost.animate([{ opacity: .45, scale: '.85' }, { opacity: 0, scale: '.3' }], { duration: 260, easing: 'ease-in', fill: 'forwards' });
+    motion.finished.then(() => ghost.remove(), () => ghost.remove());
+  },
+
+  _newStamp(definition, point = { x: .5, y: .5 }) {
     const box = this.canvas.getBoundingClientRect();
-    const frame = studioPaperFrame(this._document.aspect, box.width, box.height);
-    const stamp = {
+    const aspect = studioHasContent(this._document) ? this._document.aspect : box.width / box.height;
+    const frame = studioPaperFrame(aspect, box.width, box.height);
+    return {
       id: makeId("stamp"),
       stamp: definition.id,
       x: point.x,
@@ -754,6 +1110,14 @@ export const studio = {
       size: Math.max(.24, Math.min(.5, 152 / Math.min(frame.width, frame.height))),
       rotation: ((this._document.stamps.length % 3) - 1) * 4,
     };
+  },
+
+  _placeStamp(point, provisional = false) {
+    if (this._document.stamps.length >= STUDIO_INPUT_CAPACITY.stamps) {
+      this._updateActions();
+      return;
+    }
+    const stamp = this._newStamp(STUDIO_STAMP_BY_ID[this._stamp] || STUDIO_STAMPS[0], point);
     this._animateStamp(stamp, 'land');
     if (provisional) this._liveStamp = stamp;
     else this._commitStamp(stamp);
@@ -789,9 +1153,12 @@ export const studio = {
   },
 
   _resetPaper() {
-    this._document = blankStudioDocument(this._winter ? { paper: 'winter-tree' } : {});
+    // A fresh page keeps the paper she chose: plain stays plain in December.
+    const paper = this._winter ? (this._document?.paper === 'plain' ? 'plain' : 'winter-tree') : undefined;
+    this._document = blankStudioDocument(paper ? { paper } : {});
     this._remixOf = "";
     this._liveStroke = null;
+    this._edits = [];
     // Persist an empty draft through the same ordered, failure-tracked path as
     // drawing. A failed reset must not become an unhandled rejected deletion.
     this._autosave();
@@ -799,8 +1166,25 @@ export const studio = {
 
   _undo() {
     if (this._editingBlocked()) return;
-    if (!this._document.actions.length) return;
-    this._document = undoStudioDocument(this._document);
+    const page = this._document, edits = this._edits || [];
+    const edit = edits.at(-1);
+    // A carried or removed stamp is the last thing only until she adds another mark.
+    if (edit && edit.actions === page.actions.length) {
+      edits.pop();
+      if (edit.type === 'move') {
+        const stamp = page.stamps.find(item => item.id === edit.id);
+        const index = page.actions.findIndex(action => action.kind === 'stamp' && action.id === edit.id);
+        if (stamp) { stamp.x = edit.from.x; stamp.y = edit.from.y; }
+        if (index >= 0 && edit.actionIndex >= 0) page.actions.splice(edit.actionIndex, 0, ...page.actions.splice(index, 1));
+      } else if (edit.type === 'remove' && !page.stamps.some(item => item.id === edit.stamp.id)) {
+        page.stamps.splice(Math.min(edit.stampIndex, page.stamps.length), 0, edit.stamp);
+        page.actions.splice(Math.max(0, Math.min(edit.actionIndex, page.actions.length)), 0, { kind: 'stamp', id: edit.stamp.id });
+      }
+      page.updatedAt = Date.now();
+    } else {
+      if (!page.actions.length) return;
+      this._document = undoStudioDocument(page);
+    }
     this._autosave();
     this._scheduleRender();
     this._updateActions();
@@ -812,7 +1196,9 @@ export const studio = {
     if (!studioHasContent(this._document)) return;
     speech.say("studio_clear_ask");
     const overlay = this._makeOverlay("clear the picture?");
+    // "Keep" wears her own picture, so it never looks like Undo's arrow.
     const keep = this._button("keep", "keep my picture", "studio-dialog-keep", () => this._closeOverlay());
+    keep.replaceChildren(pictureFace(this._paperThumbnail()));
     const clear = this._button("clear", "yes, clear the paper", "studio-dialog-clear", () => {
       this._resetPaper();
       this._closeOverlay();
@@ -824,6 +1210,39 @@ export const studio = {
     overlay.querySelector(".studio-dialog-actions").append(keep, clear);
   },
 
+  _paperThumbnail(max = 180) {
+    const rect = this.canvas?.getBoundingClientRect?.();
+    if (!rect?.width || !rect?.height) return null;
+    const frame = studioPaperFrame(this._document.aspect, rect.width, rect.height);
+    const ratio = (this.canvas.width || rect.width) / rect.width;
+    const scale = max / Math.max(frame.width, frame.height);
+    const thumb = document.createElement('canvas');
+    thumb.width = Math.max(1, Math.round(frame.width * scale));
+    thumb.height = Math.max(1, Math.round(frame.height * scale));
+    try { thumb.getContext('2d')?.drawImage?.(this.canvas, frame.x * ratio, frame.y * ratio, frame.width * ratio, frame.height * ratio, 0, 0, thumb.width, thumb.height); }
+    catch { /* an empty face is still a large, distinct button */ }
+    return thumb;
+  },
+
+  /** The picture already kept for exactly this page, if any (no second copy). */
+  _alreadyKept() {
+    if (!this._keptKey || !this._keptPng || this._contentSignature() !== this._keptContent) return null;
+    return { key: this._keptKey, png: this._keptPng };
+  },
+
+  // After leaving and coming back, the draft still names the picture it
+  // continues; if nothing changed since, that picture is already kept.
+  async _recallKept(visit) {
+    const key = this._remixOf;
+    if (!key) return;
+    const signature = this._contentSignature();
+    const row = await loadStudioPicture(key).catch(() => null);
+    if (!this._alive || visit !== this._visit || this._remixOf !== key || this._keptKey) return;
+    if (row?.png && this._contentSignature(row.document) === signature && this._contentSignature() === signature) {
+      this._keptKey = row.key; this._keptPng = row.png; this._keptContent = signature;
+    }
+  },
+
   async _save() {
     if (this._editingBlocked()) return;
     this._saving = true;
@@ -832,6 +1251,17 @@ export const studio = {
     let operation;
     try {
       if (!studioHasContent(this._document)) { speech.say("studio_empty"); return; }
+      // The heart again on an unchanged picture shows the kept one again
+      // instead of filing an identical copy in her pictures.
+      const kept = this._alreadyKept();
+      if (kept) {
+        sfx.play("success");
+        await this._flyToLine(kept.key, kept.png);
+        if (!this._alive || visit !== this._visit) return;
+        this._showSaved({ key: kept.key }, kept.png);
+        speech.say("studio_saved");
+        return { key: kept.key, row: { png: kept.png } };
+      }
       const document = normaliseStudioDocument(this._document);
       const remixOf = this._remixOf;
       operation = (async () => {
@@ -842,7 +1272,9 @@ export const studio = {
       this._pendingSave = operation;
       const { saved, png } = await operation;
       if (!this._alive || visit !== this._visit || !saved) return;
-      this._keptContent = this._contentSignature();
+      this._keptContent = this._contentSignature(document);
+      this._keptKey = saved.key;
+      this._keptPng = png;
       this._saveProblem = false;
       sfx.play("success");
       await this._flyToLine(saved.key, png);
@@ -861,8 +1293,13 @@ export const studio = {
     }
   },
 
+  _setPicturesFace(button, png) {
+    if (button && png) button.replaceChildren(pictureFace(png, 'studio-own-picture is-stack'));
+  },
+
   _hangPictures(rows) {
     this._keptRows = rows.filter(row => row.png).slice(0,3).map(({key,png}) => ({key,png}));
+    this._setPicturesFace(this.picturesButton, this._keptRows[0]?.png);
     this.keptLine.replaceChildren(...this._keptRows.map(({png}) => {
       const picture = new Image();
       picture.src = png; picture.alt = '';
@@ -914,12 +1351,21 @@ export const studio = {
       this._closeOverlay();
       void this._showPictures();
     });
+    this._setPicturesFace(pictures, png);
     const talk = this._button("talk", "show and tell about my picture", "studio-dialog-talk", () => {
       this._openShowAndTell(png);
     });
     const map = this._button("map", "show this picture on the valley map", "studio-dialog-map", () => {
       void this._pinCreation(saved.key, map);
     });
+    // Her picture on the valley's picture line, where pinning puts it.
+    const hang = document.createElement('span');
+    hang.className = 'studio-hang-face';
+    hang.setAttribute('aria-hidden', 'true');
+    const line = new Image(); line.src = 'assets/art/final/home/picture-line.webp'; line.alt = ''; line.className = 'studio-hang-line';
+    const mine = new Image(); mine.src = png; mine.alt = ''; mine.className = 'studio-hang-picture';
+    hang.append(line, mine);
+    map.replaceChildren(hang);
     map.setAttribute("aria-pressed", "false");
     overlay.insertBefore(preview, actions);
     if (!db.status().persistent) {
@@ -1075,6 +1521,9 @@ export const studio = {
     this._document = normaliseStudioDocument({ ...row.document, remixOf: row.key });
     this._loadPictureArt(this._document);
     this._keptContent = this._contentSignature();
+    this._keptKey = row.key;
+    this._keptPng = row.png || "";
+    this._edits = [];
     this._remixOf = row.key;
     this._autosave();
     this._closeOverlay();
@@ -1084,8 +1533,10 @@ export const studio = {
     speech.say("studio_remix");
   },
 
-  _contentSignature() {
-    return JSON.stringify({ paper: this._document.paper, strokes: this._document.strokes, stamps: this._document.stamps, actions: this._document.actions });
+  _contentSignature(source = this._document) {
+    let page = source;
+    try { page = normaliseStudioDocument(source); } catch { /* compare what is there */ }
+    return JSON.stringify({ paper: page?.paper, strokes: page?.strokes, stamps: page?.stamps, actions: page?.actions });
   },
 
   _askKeepBeforePicture(row) {
@@ -1142,7 +1593,7 @@ export const studio = {
   _updateStartCue() {
     if (!this.startCue) return;
     const show = !this._loading && !this._saving && !this._overlay && !this._showAndTell &&
-      !this.pen?.drawing && !this._liveStroke && !this._liveStamp && !studioHasContent(this._document);
+      !this.pen?.drawing && !this._liveStroke && !this._liveStamp && !this._drag && !this._trayDrag?.moved && !studioHasContent(this._document);
     this.startCue.hidden = !show || this._document.paper === 'winter-tree';
     if (!show) return;
     const stamp = this._mode === 'stamp';
@@ -1154,8 +1605,10 @@ export const studio = {
 
   _updateActions() {
     this._updateStartCue();
-    const blocked = !!(this._loading || this._saving || this.pen?.drawing);
-    const hasActions = !!this._document.actions.length;
+    // A finger or palm on the paper no longer greys the controls: tapping one
+    // settles that contact first (see _button and _releaseRestingInput).
+    const blocked = !!(this._loading || this._saving);
+    const hasActions = !!(this._document.actions.length || this._edits?.length);
     const hasContent = !!(this._document.strokes.length || this._document.stamps.length);
     if (this.paperChoice) {
       const tree = this._document.paper === 'winter-tree';
@@ -1245,6 +1698,8 @@ export const studio = {
     if (!this.canvas) return;
     const rect = this.canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
+    // An empty page fills the paper area, so it does not widen at her first touch.
+    if (!this._document.strokes.length && !this._document.stamps.length) this._document.aspect = Math.max(.45, Math.min(2.5, rect.width / rect.height));
     const ctx = this.canvas.getContext("2d");
     const dpr = this.canvas.width / rect.width;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1281,11 +1736,13 @@ export const studio = {
       } else if (action.kind === "stamp") {
         const stamp = stamps.get(action.id);
         const asset = stamp && this._resolvedAsset(stamp.stamp);
-        if (stamp && asset) this._drawStamp(ctx, stamp, asset, frame);
+        // While she carries a stamp, its picture rides on her finger instead.
+        const carried = stamp && ctx.canvas === this.canvas && stamp.id === this._lifted;
+        if (stamp && asset && !carried) this._drawStamp(ctx, stamp, asset, frame);
       }
     }
     if (liveStroke) drawStroke(ctx, liveStroke, frame, twinkleTime(liveStroke));
-    if (liveStamp) {
+    if (liveStamp && !(this._drag?.moved && this._drag.stamp === liveStamp)) {
       const asset = this._resolvedAsset(liveStamp.stamp);
       if (asset) this._drawStamp(ctx, liveStamp, asset, frame);
     }
@@ -1293,7 +1750,7 @@ export const studio = {
   },
 
   _resolvedAsset(id) {
-    const promise = this._assetPromises.get(id);
+    const promise = this._assetPromises?.get(id);
     return promise && promise._resolved || null;
   },
 
@@ -1341,6 +1798,7 @@ export const studio = {
   },
 
   onBack() {
+    // A back gesture mid-line is usually an accident at the screen edge: keep her here.
     if (!this._alive || this._loading || this._saving || this.pen?.drawing) return;
     if (this._showAndTell) {
       this._showAndTell.destroy();
@@ -1365,6 +1823,8 @@ export const studio = {
       try { await this._pendingSave; await this._pendingDraft; await flushStudioWrites(); return true; }
       catch { return false; }
     }
+    // Exits nobody tapped for still wait for a held line; her own Home tap
+    // settles a resting hand first (_beforeHomeTap).
     if (this._saving || this.pen?.drawing) return false;
     const visit = this._visit;
     this._saving = true; this._updateActions();
@@ -1390,6 +1850,8 @@ export const studio = {
     this._flight?.cancel();
     this._flight = null;
     this.keptLine = null;
+    if (this._trayDrag) this._trayDragEnd(null, true);
+    this.paper?.removeEventListener('pointerdown', this._restingTouch, true);
     this._settleInput(false);
     this._alive = false;
     this._visit = (this._visit || 0) + 1;
