@@ -36,28 +36,33 @@ function ensureGateStyles() {
   document.head.appendChild(link);
 }
 
-const CHALLENGES = [
-  { question: "2 + 3 = ?", answer: "5", choices: ["4", "5", "6"] },
-  { question: "1 + 3 = ?", answer: "4", choices: ["3", "4", "5"] },
-  { question: "2 + 2 = ?", answer: "4", choices: ["3", "4", "5"] },
-  { question: "3 + 3 = ?", answer: "6", choices: ["5", "6", "7"] },
+// The grown-up check is a sum with a two-digit answer, typed on a ten-key pad.
+// A grown-up reads "7 + 5" and taps 1 then 2. A child tapping at random gets
+// in about 1 time in 100 (it was 1 in 3 with three answer buttons), and any wrong
+// key closes the card, so each new guess needs another one-second hold on the gear.
+const SUMS = [
+  [7, 5], [6, 6], [8, 4], [9, 3], [7, 6], [8, 5], [9, 4], [7, 7],
+  [8, 6], [9, 5], [8, 7], [9, 6], [6, 5], [9, 2], [8, 8], [9, 7],
 ];
+export const ADULT_KEYS = Object.freeze(["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"]);
 
 /** Pure helper, exported so the adult check can be verified without a browser. */
 export function createChallenge(random = Math.random) {
   const n = Number(random());
-  const i = Number.isFinite(n) ? Math.max(0, Math.min(CHALLENGES.length - 1, Math.floor(n * CHALLENGES.length))) : 0;
-  const c = CHALLENGES[i];
-  const choices = [...c.choices];
-  for (let end = choices.length - 1; end > 0; end--) {
-    const index = Math.max(0, Math.min(end, Math.floor(random() * (end + 1)) || 0));
-    [choices[index], choices[end]] = [choices[end], choices[index]];
-  }
-  return { question: c.question, answer: c.answer, choices };
+  const i = Number.isFinite(n) ? Math.max(0, Math.min(SUMS.length - 1, Math.floor(n * SUMS.length))) : 0;
+  const [a, b] = SUMS[i];
+  return { question: a + " + " + b + " = ?", answer: String(a + b), choices: [...ADULT_KEYS] };
 }
 
 export function checkAnswer(challenge, answer) {
   return !!challenge && String(answer) === String(challenge.answer);
+}
+
+/** Digits typed so far: "pass", "wrong" (closes the card) or "more" (keep typing). */
+export function answerProgress(challenge, typed) {
+  const want = String(challenge?.answer || ""), got = String(typed || "");
+  if (!want || !got || !want.startsWith(got)) return "wrong";
+  return got === want ? "pass" : "more";
 }
 
 function closeChallenge() {
@@ -76,7 +81,7 @@ export function dismissAdultChallenge(overlay) {
 const OUTSIDE_GRACE_MS = 600;
 
 /**
- * Show the short read-and-answer adult check. It fails safe: a wrong number, or a
+ * Show the short read-and-answer adult check. It fails safe: a wrong key, or a
  * tap on the dimmed scene around the card, closes it and she is back in her game,
  * so random tapping cannot keep guessing until a number lets her in.
  */
@@ -98,6 +103,15 @@ export function showAdultChallenge(onPass) {
   const question = document.createElement("p");
   question.id = "rv-adult-question";
   question.textContent = challenge.question;
+  const how = document.createElement("p");
+  how.className = "rv-adult-how";
+  how.textContent = "Tap the answer, one digit at a time.";
+  const typedEl = document.createElement("p");
+  typedEl.className = "rv-adult-typed";
+  typedEl.setAttribute("aria-live", "polite");
+  let typed = "";
+  const paintTyped = () => { typedEl.textContent = challenge.answer.split("").map((_, i) => typed[i] || "_").join(" "); };
+  paintTyped();
   const choices = document.createElement("div");
   choices.className = "rv-adult-choices";
   for (const choice of challenge.choices) {
@@ -107,8 +121,11 @@ export function showAdultChallenge(onPass) {
     b.addEventListener("click", () => {
       // Only this card's own buttons act; a card already replaced does nothing.
       if (challengeEl !== overlay) return;
+      typed += choice;
+      const step = answerProgress(challenge, typed);
+      if (step === "more") { paintTyped(); return; }
       closeChallenge();
-      if (checkAnswer(challenge, choice) && typeof onPass === "function") onPass();
+      if (step === "pass" && checkAnswer(challenge, typed) && typeof onPass === "function") onPass();
     });
     choices.appendChild(b);
   }
@@ -117,7 +134,7 @@ export function showAdultChallenge(onPass) {
   cancel.className = "rv-adult-cancel";
   cancel.textContent = "Back to the game";
   cancel.addEventListener("click", closeChallenge);
-  panel.append(title, question, choices, cancel);
+  panel.append(title, question, how, typedEl, choices, cancel);
   overlay.appendChild(panel);
   overlay.addEventListener("keydown", (e) => {
     if (e.key === "Escape") { e.preventDefault(); closeChallenge(); }
@@ -387,6 +404,6 @@ export function uninstallParentEntry() {
 
 export const gate = {
   installGate, uninstallGate, installParentEntry, uninstallParentEntry,
-  showAdultChallenge, createChallenge, checkAnswer, HOLD_MS, ZONE_PX,
+  showAdultChallenge, createChallenge, checkAnswer, answerProgress, ADULT_KEYS, HOLD_MS, ZONE_PX,
 };
 export default gate;

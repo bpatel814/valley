@@ -43,7 +43,18 @@
   align-items: center;
   gap: 16px;
   margin: 0 0 16px;
+  /* The way out stays on screen however far down the page has scrolled. */
+  position: sticky;
+  top: -16px;
+  z-index: 30;
+  padding: 16px 0 10px;
+  margin-top: -16px;
+  background: linear-gradient(180deg, #e6f4ff 85%, rgba(230, 244, 255, 0));
 }
+/* The game's own Home button: mint circle, house, "Home" under it. */
+.rv-parent .rv-home-back { --btn: 84px; flex: none; grid-template-rows: minmax(0, 1fr) auto; padding: 6px 4px 8px; gap: 1px; color: var(--ink); border: 0; cursor: pointer; touch-action: manipulation; }
+.rv-parent .rv-home-back > svg { width: 42px; height: 100%; max-height: 42px; min-height: 0; }
+.rv-parent .rv-home-back .control-caption { font-size: 13px; }
 
 .rv-h1 { font-size: 32px; font-weight: 650; margin: 0; letter-spacing: .2px; }
 .rv-h2 { font-size: 24px; font-weight: 650; margin: 0 0 12px; }
@@ -467,10 +478,14 @@ html.hand-left .rv-parent-entry-hint { right: auto; left: calc(100% + 8px); }
 
 .rv-adult-gate-card h2 { margin: 0 0 8px; font-size: 28px; }
 .rv-adult-gate-card p { margin: 0 0 18px; font-size: 22px; font-weight: 600; }
-.rv-adult-choices { display: flex; justify-content: center; gap: 12px; }
+/* Ten keys in two rows of five: the answer is typed one digit at a time. */
+.rv-adult-choices { display: grid; grid-template-columns: repeat(5, minmax(56px, 72px)); justify-content: center; gap: 10px; }
+.rv-adult-gate-card .rv-adult-how { margin: -10px 0 6px; font-size: 16px; font-weight: 500; opacity: .8; }
+.rv-adult-gate-card .rv-adult-typed { margin: 0 0 12px; font-size: 30px; font-weight: 700; letter-spacing: 6px; }
+.rv-adult-gate-card { max-height: calc(100vh - 40px); overflow-y: auto; }
 .rv-adult-choices button,
 .rv-adult-cancel {
-  min-width: 72px;
+  min-width: 56px;
   min-height: 64px;
   border: 3px solid #4a3b34;
   border-radius: 22px;

@@ -1528,7 +1528,7 @@ function dataSection(refreshers) {
       else offer.querySelectorAll("button").forEach(b => { b.disabled = false; });
     }, "rv-btn-go"));
   };
-  if (takeLoadAfterSwitch()) status.textContent = `${savedWorld.label} is open now. Tap load a backup and choose the same file again.`;
+  if (takeLoadAfterSwitch()) status.textContent = `${savedWorld.label} is open now. Tap load a backup, then choose the backup file, and pick the same file again.`;
 
   const doExport = async () => {
     status.textContent = "Preparing the backup…";
@@ -1587,7 +1587,20 @@ function dataSection(refreshers) {
     if (!reopening) rootEl?.removeAttribute('inert');
     file.value = "";
   });
-  const importBtn = btn("load a backup", () => file.click(), "rv-btn-soft");
+  // Loading replaces this world's play, so it is never one tap from the top:
+  // the first tap only explains, the second opens the file picker.
+  const loadRow = h("div", { class: "rv-btn-row", attrs: { hidden: "" } });
+  const closeLoad = () => { loadRow.hidden = true; loadRow.textContent = ""; importBtn.disabled = false; };
+  const importBtn = btn("load a backup", () => {
+    importBtn.disabled = true;
+    loadRow.textContent = "";
+    loadRow.append(
+      h("span", { class: "rv-confirm-text", text: `Loading a backup replaces the play in ${savedWorld.label} with the file’s. Save a backup first if you want to keep today’s.` }),
+      btn("choose the backup file", () => { closeLoad(); file.click(); }, "rv-btn-warn"),
+      btn("cancel", closeLoad, "rv-btn-soft"),
+    );
+    loadRow.hidden = false;
+  }, "rv-btn-soft");
 
   const wipeWrap = h("div", { class: "rv-btn-row" });
   const wipeReset = () => {
@@ -1629,7 +1642,7 @@ function dataSection(refreshers) {
   const backups = card("Backups", [
     h("p", { class: "rv-value", text: `Open now: ${savedWorld.label}.` }),
     h("div", { class: "rv-btn-row" }, [btn("save a backup", doExport, "rv-btn-go"), importBtn]),
-    file, status, offer, temporary,
+    loadRow, file, status, offer, temporary,
     note("A backup is one .json file with this saved world’s play history, drawings, drafts and parent choices. In Safari tap Download; it lands in Files → Downloads. Recorded voices are not in it. Nothing is uploaded."),
     homeScreenMoveCard({ today: session.today() }),
   ], "rv-card-wide rv-card-backups");
@@ -1697,10 +1710,17 @@ function goBack() {
   if (routerApi && routerApi.go) { routerApi.go("map", null, { dir: "fade" }); }
 }
 
+// Same drawing as the game's Home icon (router.js ICONS.home).
+const HOME_ICON = '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 27 32 8 56 27M15 24v31h34V24M26 55V38h12v17"/></svg>';
+
 function build() {
+  // The game's own Home button (mint circle, house, "Home"), pinned top left while the
+  // page scrolls, so a child who lands here by chance can always get back out.
   const back = h("button", {
-    class: "rv-back", attrs: { type: "button" }, text: "back to the valley", on: { click: goBack },
-  });
+    class: "btn btn--mint rv-home-back", attrs: { type: "button", "aria-label": "back to the valley", title: "Back to the valley" },
+    on: { click: goBack },
+  }, [h("span", { class: "control-caption", text: "Home" })]);
+  back.insertAdjacentHTML("afterbegin", HOME_ICON);
   const head = h("header", { class: "rv-head" }, [
     back,
     h("h1", { class: "rv-h1", text: valleyProfile(settings.get().valleyProfile).title }),
