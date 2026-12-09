@@ -352,16 +352,16 @@ export function openKanha(opts) {
   });
   stage.append(cowEl, cowHit);
   function placeCow(t, ms) {
-    // t: 0 = peeking from behind Dada, 1 = beside Kanha on the rangoli.
+    // t: 0 = by Dada's side (in front, never hidden by his legs), 1 = beside Kanha on the rangoli.
     const dada = personFeet('dada');
     const rest = fromScene(S.rest.at);
     const h = size(1).h * (1.05 + 0.35 * t);
-    const from = dada.x + h * 0.4;
+    const from = dada.x - h * 0.8;
     const x = from + (rest.x + h * 0.62 - from) * t;
     const y = dada.y + (rest.y + h * 0.04 - dada.y) * t;
     cowEl.style.transition = !ms || reduced() ? 'none' : `left ${ms}ms ease-in-out, top ${ms}ms ease-in-out, width ${ms}ms, height ${ms}ms`;
     Object.assign(cowEl.style, { left: x - h / 2 + 'px', top: y - h + 'px', width: h + 'px', height: h + 'px' });
-    cowEl.dataset.layer = t < 0.5 ? 'roam' : 'front';
+    cowEl.dataset.layer = 'front';
     Object.assign(cowHit.style, { left: x - h * 0.45 + 'px', top: y - h * 0.9 + 'px', width: h * 0.9 + 'px', height: h * 0.85 + 'px' });
   }
   async function cow(cowArt, my) {

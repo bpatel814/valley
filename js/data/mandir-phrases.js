@@ -5,7 +5,7 @@
 //    recording always wins. They also wait for a Gujarati voice service.
 // 2. Narrator lines (speaker 'guide'): what the room says in English today, read
 //    by the bundled Kokoro Heart narrator. Some words are spelled the way they
-//    should sound ("Gunpatee Buppa", "pooja", "deeya", "Pruh saad") because the
+//    should sound ("Gunpatee Bup-paa Mor-yaa", "Aar-tee", "pooja", "deeya", "Pruh saad") because the
 //    narrator reads English spelling; the family lines keep the real spelling.
 //
 // MANDIR_SAY pairs each moment with its family line and its narrator line.
@@ -123,16 +123,16 @@ const NARRATOR = {
   mandir_say_next: guide('What comes next?', 'Between steps, once she knows the order'),
   mandir_say_bell: guide('First, ring the bell.', 'Step 1'),
   mandir_say_diya: guide('Now light the deeya.', 'Step 2 (diya)'),
-  mandir_say_flowers: guide('Flowers for Gunpatee Buppa and Hunumaan.', 'Step 3 (Ganpati Bappa and Hanuman)'),
-  mandir_say_find_ganpati: guide('Where is Gunpatee Buppa?', 'Step 3, finding Ganpati Bappa by sight'),
+  mandir_say_flowers: guide('Flowers for Gunpatee Bup-paa and Hunumaan.', 'Step 3 (Ganpati Bappa and Hanuman)'),
+  mandir_say_find_ganpati: guide('Where is Gunpatee Bup-paa?', 'Step 3, finding Ganpati Bappa by sight'),
   mandir_say_find_hanuman: guide('Where is Hunumaan?', 'Step 3, finding Hanuman by sight'),
-  mandir_say_ganpati: guide('Gunpatee Buppa Moreya!', 'Ganpati Bappa answers her'),
+  mandir_say_ganpati: guide('Gunpatee Bup-paa Mor-yaa!', 'Ganpati Bappa answers her'),
   mandir_say_hanuman: guide('Jai Hunumaan!', 'Hanuman answers her'),
-  mandir_say_aarti: guide('Now the aarti. Round and round.', 'Step 4'),
-  mandir_say_aarti_give: guide('Bring the aarti to Ba and Dada!', 'Step 4, after her circles: the aarti goes to Ba and Dada'),
+  mandir_say_aarti: guide('Now the Aar-tee. Round and round.', 'Step 4'),
+  mandir_say_aarti_give: guide('Bring the Aar-tee to Ba and Dada!', 'Step 4, after her circles: the aarti goes to Ba and Dada'),
   mandir_say_jai_ba: guide('Jai Shree Krishna, says Ba!', 'Ba takes the aarti'),
   mandir_say_jai_dada: guide('Jai Shree Krishna, says Dada!', 'Dada takes the aarti'),
-  mandir_say_aarti_you: guide('Now one for you! Tap the aarti.', 'Step 4, her own turn to take the aarti'),
+  mandir_say_aarti_you: guide('Now one for you! Tap the Aar-tee.', 'Step 4, her own turn to take the aarti'),
   mandir_say_jai_you: guide('Jai Shree Krishna!', 'She takes the aarti'),
   mandir_say_namaste: guide('Fold your hands with Ba. Be very still.', 'Step 5'),
   mandir_say_prasad: guide('Pruh saad! One for you.', 'Step 6 (prasad)'),
@@ -148,20 +148,20 @@ const NARRATOR = {
   mandir_say_kanha_watch: guide('Watch Kaanha very carefully!', 'Before he hides somewhere new'),
   mandir_say_kanha_makhan: guide('Kaanha loves maakhan!', 'Kanha eats his butter'),
   mandir_say_petals: guide('Flowers are falling! Catch five!', 'Surprise: marigolds fall from the toran'),
-  mandir_say_petals_done: guide('Five flowers for Gunpatee Buppa and Hunumaan!', 'Surprise: she caught five'),
+  mandir_say_petals_done: guide('Five flowers for Gunpatee Bup-paa and Hunumaan!', 'Surprise: she caught five'),
   mandir_say_petals_pretty: guide('What pretty flowers!', 'Surprise: the marigolds end anyway'),
   mandir_say_bell_echo: guide("Listen to Dada's bell. Ring it like Dada!", "Surprise: Dada's bell game"),
   mandir_say_bell_same: guide('Just like Dada!', 'Surprise: she rang the same number'),
   mandir_say_bell_again: guide('Listen again!', 'Surprise: Dada rings it once more'),
   mandir_say_cow_call: guide("Kaanha's flute calls the cow. Tap Kaanha to play!", "Surprise: Kanha's flute and the cow"),
-  mandir_say_mushak: guide("Look! It's Mushak, Gunpatee Buppa's little mouse!", 'Surprise: Mushak comes out'),
+  mandir_say_mushak: guide("Look! It's Mushak, Gunpatee Bup-paa's little mouse!", 'Surprise: Mushak comes out'),
   mandir_say_mushak_where: guide('Where is Mushak hiding?', 'Surprise: Mushak has hidden under a puja thing'),
   mandir_say_mushak_found: guide('You found Mushak!', 'Surprise: she found him'),
-  mandir_say_mushak_home: guide('Mushak runs home to Gunpatee Buppa.', 'Surprise: Mushak goes back to Ganpati'),
-  mandir_say_modak_1: guide('Gunpatee Buppa loves modaks! Give him one.', 'Surprise: modaks, he asks for one'),
-  mandir_say_modak_2: guide('Gunpatee Buppa loves modaks! Give him two.', 'Surprise: modaks, he asks for two'),
-  mandir_say_modak_3: guide('Gunpatee Buppa loves modaks! Give him three.', 'Surprise: modaks, he asks for three'),
-  mandir_say_modak_yum: guide('Yum yum! Thank you, says Gunpatee Buppa!', 'Surprise: he eats his modaks'),
+  mandir_say_mushak_home: guide('Mushak runs home to Gunpatee Bup-paa.', 'Surprise: Mushak goes back to Ganpati'),
+  mandir_say_modak_1: guide('Gunpatee Bup-paa loves modaks! Give him one.', 'Surprise: modaks, he asks for one'),
+  mandir_say_modak_2: guide('Gunpatee Bup-paa loves modaks! Give him two.', 'Surprise: modaks, he asks for two'),
+  mandir_say_modak_3: guide('Gunpatee Bup-paa loves modaks! Give him three.', 'Surprise: modaks, he asks for three'),
+  mandir_say_modak_yum: guide('Yum yum! Thank you, says Gunpatee Bup-paa!', 'Surprise: he eats his modaks'),
   mandir_say_hanuman_fly: guide('Whoosh! Hunumaan is flying with the mountain! Tap him!', "Surprise: Hanuman's big leap"),
   mandir_say_cow_moo: guide("Moo! The cow loves Kaanha's music.", 'Surprise: the cow arrives'),
 };

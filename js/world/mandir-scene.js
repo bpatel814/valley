@@ -47,13 +47,24 @@ export function mandirArt() {
   };
 }
 
-// Ba and Dada taking the aarti from her (cupped hands to their eyes). Until those
-// poses are in assets/art/final/people/<who>/aarti-take.webp, Ba claps and Dada laughs.
+// Ba and Dada taking the aarti from her (cupped hands to their eyes): Ba's is in;
+// Dada's stands in by MANDIR_POSE below until his barefoot one is painted.
 export const AARTI_TAKE = Object.freeze({
-  ready: false,
+  ready: true,
   pose: 'aarti-take',
   fallback: Object.freeze({ ba: 'clapping', dada: 'laughing' }),
 });
+
+// Indoors at the mandir everyone is barefoot (Neon's check, Dec 9). A pose painted
+// with shoes stands in by a barefoot one until its barefoot version is painted
+// (runs/r6_mandir/art/REQUEST_barefoot.md). Barefoot today: Ba namaste, prasad and
+// aarti-take; Dada bell and aarti.
+export const BAREFOOT = Object.freeze({ ba: ['namaste', 'prasad', 'aarti-take'], dada: ['bell', 'aarti'] });
+export const MANDIR_POSE = Object.freeze({
+  ba: Object.freeze({ clapping: 'namaste', looking: 'namaste' }),
+  dada: Object.freeze({ laughing: 'bell', looking: 'bell', 'aarti-take': 'bell' }),
+});
+export const mandirPose = (person, id) => MANDIR_POSE[person]?.[id] ?? id;
 
 // Surprises that need their own pictures. Each turns on (ready: true) once its art
 // is in assets/art/final/family-home/ under these names.

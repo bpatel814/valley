@@ -38,7 +38,8 @@ export function openChalisa() {
     gain = null,
     clip = null,
     startedAt = 0,
-    token = 0;
+    token = 0,
+    loading = false;
   const stopNow = () => {
     if (!source) return;
     const ctx = ensure();
@@ -65,9 +66,12 @@ export function openChalisa() {
       const level = s?.muted || isMuted() ? 0 : volumeGain(s);
       const ctx = level ? ensure() : null;
       if (!ctx) return;
+      if (loading) return;
       const my = ++token;
       clip = chalisaFor(day);
+      loading = true;
       const buffer = await load(ctx, clip.file).catch(() => null);
+      if (my === token) loading = false;
       if (!buffer || my !== token || source) return;
       source = ctx.createBufferSource();
       source.buffer = buffer;
@@ -84,12 +88,17 @@ export function openChalisa() {
     get playing() {
       return !!source;
     },
+    /** Fetching or decoding today's excerpt: it is about to sing. */
+    get loading() {
+      return loading;
+    },
     /** Let it reach the end of the line, then fade; resolves when it is quiet. */
     finish() {
       return new Promise((resolve) => {
         // Still loading: drop it, so it cannot start singing into the next step.
         if (!source) {
           token++;
+          loading = false;
           return resolve();
         }
         const ctx = ensure();
@@ -112,10 +121,12 @@ export function openChalisa() {
     },
     stop() {
       token++;
+      loading = false;
       stopNow();
     },
     close() {
       token++;
+      loading = false;
       stopNow();
       offMute?.();
       document.removeEventListener('visibilitychange', onHidden);

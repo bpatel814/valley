@@ -513,8 +513,12 @@ export function openSurprises(ctx) {
       await wait(time);
     }
     void ctx.say('hanuman_fly');
-    const lane = (k) => H * k;
-    await fly({ x: W * 0.78, y: lane(0.17), s: 1 }, 1100);
+    // He stays below the buttons along the top and inside the room's edges.
+    const hud = stage.querySelector('.mandir-back')?.getBoundingClientRect();
+    const top = (hud ? hud.bottom - stage.getBoundingClientRect().top : 90) + 10;
+    const lane = (k) => Math.max(H * k, top + h / 2);
+    const edge = (x) => Math.max(w / 2 + 8, Math.min(W - w / 2 - 8, x));
+    await fly({ x: edge(W * 0.78), y: lane(0.17), s: 1 }, 1100);
     for (const [x, y, time] of [
       [W * 0.18, lane(0.24), 3600],
       [W * 0.8, lane(0.36), 3200],
@@ -522,7 +526,7 @@ export function openSurprises(ctx) {
       [W * 0.75, lane(0.3), 2600],
     ]) {
       if (!live(my)) return;
-      await fly({ x, y, s: 1 }, time, H * 0.04);
+      await fly({ x: edge(x), y: Math.max(lane(0), y), s: 1 }, time, Math.min(H * 0.04, Math.max(0, y - lane(0))));
     }
     if (!live(my)) return;
     // Home to his seat.

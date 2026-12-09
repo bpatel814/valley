@@ -6,14 +6,14 @@ import { today } from '../state/session.js';
 import { visitMandir, loadPuja, savePuja } from '../state/mandir.js';
 import { MANDIR_LINES, MANDIR_SAY } from '../data/mandir-phrases.js';
 import { PUJA_STEPS, PUJA_LEVELS, pujaRecord, resumeFor, finishPuja, foundKanha, loopCount, stepName, murtiToFind, earnSurprises, earn } from './mandir-puja.js';
-import { MANDIR_SCENE, mandirArt, AARTI_TAKE } from './mandir-scene.js';
+import { MANDIR_SCENE, mandirArt, AARTI_TAKE, mandirPose } from './mandir-scene.js';
 import { openKanha } from './mandir-kanha.js';
 import { openSurprises } from './mandir-surprises.js';
 import { openChalisa } from './mandir-chalisa.js';
 
 const art = 'assets/art/final/';
 const prop = (id) => art + 'family-home/mandir-' + id + '.webp';
-const pose = (person, id) => art + 'people/' + person + '/' + id + '.webp';
+const pose = (person, id) => art + 'people/' + person + '/' + mandirPose(person, id) + '.webp';
 function image(src, cls, alt = '') {
   const img = document.createElement('img');
   img.src = src;
@@ -243,6 +243,8 @@ export function openMandir(host, onBack, { from } = {}) {
   }
   function setPose(picture, person, id, ms) {
     picture.src = pose(person, id);
+    // A happy little bounce, so a stand-in pose still answers.
+    if (ms) animate(picture, [{ transform: 'none' }, { transform: 'translateY(-4%)' }, { transform: 'none' }], 420);
     if (ms) later(() => (picture.src = pose(person, person === 'ba' ? restingBa() : restingDada())), ms);
   }
   const restingBa = () => (state.index === PUJA_STEPS.indexOf('prasad') ? 'prasad' : 'namaste');
@@ -593,6 +595,8 @@ export function openMandir(host, onBack, { from } = {}) {
     }
   }
   function circleMade() {
+    // However her circling began (on the thali or sliding onto it), the Chalisa starts.
+    if (step() === 'aarti' && !state.complete && state.aartiPhase === 'circle') startChalisa();
     state.circles++;
     dadaPicture.src = pose('dada', 'aarti');
     count.textContent = '';
@@ -603,7 +607,7 @@ export function openMandir(host, onBack, { from } = {}) {
     stage.classList.add('mandir-counting');
     sfx.play('chime');
     // Under the Chalisa the flames do the counting; nothing talks over the singing.
-    if (!chalisa.playing && !familyChalisa) sayDigit(Math.min(9, state.circles));
+    if (!chalisa.playing && !chalisa.loading && !familyChalisa) sayDigit(Math.min(9, state.circles));
     status.textContent = `The aarti thali went round ${state.circles}.`;
     stage.dataset.circles = String(state.circles);
     if (state.circles >= state.level.circles) {
@@ -622,6 +626,8 @@ export function openMandir(host, onBack, { from } = {}) {
       startGiving();
     };
     // The Chalisa sings on to the end of its line, then fades, then Ba speaks.
+    // Still loading when her circles are done: let it go, and the bells play instead.
+    if (chalisa.loading) chalisa.stop();
     if (chalisa.playing) {
       stage.dataset.chalisa = 'ending';
       return void chalisa.finish().then(() => {
@@ -749,7 +755,7 @@ export function openMandir(host, onBack, { from } = {}) {
   const chalisa = openChalisa();
   let familyChalisa = null;
   function startChalisa() {
-    if (chalisa.playing || familyChalisa) return;
+    if (chalisa.playing || chalisa.loading || familyChalisa) return;
     speech.cancel();
     if (recorded.has('mandir_chalisa')) {
       familyChalisa = speech.say('mandir_chalisa').finally(() => (familyChalisa = null));
