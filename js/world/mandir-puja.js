@@ -1,0 +1,121 @@
+// The puja at Ba and Dada's mandir as something Rayna learns: a real order
+// (bell, diya, flowers, aarti, folded hands, prasad), first shown, then asked
+// ("what comes next?"), then from memory. Pure logic, no DOM, so it is tested.
+
+export const PUJA_STEPS = Object.freeze(['bell', 'diya', 'flowers', 'aarti', 'namaste', 'prasad']);
+
+/** What each rung of the ladder asks of her. helpAfter: ms of quiet before the
+ * next thing glows; wrongBeforeHelp: out-of-order taps before it glows. */
+export const PUJA_LEVELS = Object.freeze({
+  1: Object.freeze({ cue: 'show', helpAfter: 0, wrongBeforeHelp: 0, circles: 1, holdMs: 1500, nameMurti: false }),
+  2: Object.freeze({ cue: 'ask', helpAfter: 6000, wrongBeforeHelp: 1, circles: 2, holdMs: 2500, nameMurti: true }),
+  3: Object.freeze({ cue: 'none', helpAfter: 10000, wrongBeforeHelp: 2, circles: 3, holdMs: 3500, nameMurti: true }),
+});
+export const TOP_LEVEL = 3;
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const MAX_DAYS = 7;
+
+/** A safe puja record from whatever is stored (or nothing). */
+export function pujaRecord(value) {
+  const v = value && typeof value === 'object' ? value : {};
+  const level = Math.min(TOP_LEVEL, Math.max(1, Math.floor(Number(v.level)) || 1));
+  const clean = Math.max(0, Math.floor(Number(v.clean)) || 0);
+  const done = Math.max(0, Math.floor(Number(v.done)) || 0);
+  const days = [...new Set((Array.isArray(v.days) ? v.days : []).filter((d) => typeof d === 'string' && DAY.test(d)))]
+    .sort()
+    .slice(-MAX_DAYS);
+  const finds = Math.max(0, Math.floor(Number(v.kanha?.finds)) || 0);
+  return { level, clean, done, days, today: todayRecord(v.today), kanha: { finds } };
+}
+
+function todayRecord(value) {
+  if (!value || typeof value !== 'object' || typeof value.day !== 'string' || !DAY.test(value.day)) return null;
+  const step = Math.min(PUJA_STEPS.length, Math.max(0, Math.floor(Number(value.step)) || 0));
+  const offered = (Array.isArray(value.offered) ? value.offered : []).filter((m) => m === 'ganpati' || m === 'hanuman');
+  const shared = (Array.isArray(value.shared) ? value.shared : []).filter((p) => p === 'rayna' || p === 'dada' || p === 'ba');
+  return { day: value.day, step, offered: [...new Set(offered)], shared: [...new Set(shared)], complete: value.complete === true };
+}
+
+/** Progress to carry back into the room on the same day (or a fresh start). */
+export function resumeFor(record, day) {
+  const today = record.today;
+  if (!today || today.day !== day) return { day, step: 0, offered: [], shared: [], complete: false };
+  return { ...today, offered: [...today.offered], shared: [...today.shared] };
+}
+
+/**
+ * After a finished puja: one diya per day she finished one (the last seven days),
+ * and the ladder. Two finished pujas move her from being shown to being asked;
+ * two more where she needed help at most once move her to doing it from memory.
+ */
+export function finishPuja(record, day, helpedSteps) {
+  const r = pujaRecord(record);
+  const helped = Math.max(0, Number(helpedSteps) || 0);
+  const firstToday = !r.days.includes(day);
+  const days = firstToday ? [...r.days, day].sort().slice(-MAX_DAYS) : r.days;
+  let { level, clean } = r;
+  const counts = level === 1 || helped <= 1;
+  clean = counts ? clean + 1 : 0;
+  let promoted = false;
+  if (clean >= 2 && level < TOP_LEVEL) {
+    level += 1;
+    clean = 0;
+    promoted = true;
+  }
+  const result = {
+    level, clean, done: r.done + 1, days, kanha: r.kanha,
+    today: { day, step: PUJA_STEPS.length, offered: ['ganpati', 'hanuman'], shared: ['rayna', 'dada', 'ba'], complete: true },
+  };
+  return { record: result, firstToday, promoted, byHeart: r.level === TOP_LEVEL && helped === 0 };
+}
+
+/**
+ * How many full loops a finger path has made, from how far its heading turns.
+ * A loop in either direction counts; a straight scrub, a back-and-forth scratch
+ * or a zigzag turns one way and then back, so it adds up to nothing. Points are
+ * CSS pixels; tiny jitter under minStep is ignored.
+ */
+export function loopCount(points, minStep = 7) {
+  return Math.floor(Math.abs(headingTurn(points, minStep)) / (Math.PI * 2 * 0.86));
+}
+
+export function headingTurn(points, minStep = 7) {
+  const kept = [];
+  for (const p of points || []) {
+    if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
+    const last = kept[kept.length - 1];
+    if (!last || Math.hypot(p.x - last.x, p.y - last.y) >= minStep) kept.push(p);
+  }
+  let turn = 0;
+  let previous = null;
+  for (let i = 1; i < kept.length; i++) {
+    const heading = Math.atan2(kept[i].y - kept[i - 1].y, kept[i].x - kept[i - 1].x);
+    if (previous !== null) {
+      const delta = Math.atan2(Math.sin(heading - previous), Math.cos(heading - previous));
+      // A sharp reversal (a scrub turning back on itself) is not part of a circle.
+      if (Math.abs(delta) < 2.3) turn += delta;
+    }
+    previous = heading;
+  }
+  return turn;
+}
+
+/** One more time she found Kanha. */
+export function foundKanha(record) {
+  const r = pujaRecord(record);
+  return { ...r, kanha: { finds: r.kanha.finds + 1 } };
+}
+
+/** The step she is on, as a name, or 'done'. */
+export function stepName(index) {
+  return PUJA_STEPS[index] || 'done';
+}
+
+/** Which murti Ba asks for first on a rung that names them; alternates by day. */
+export function murtiToFind(day, offered) {
+  const left = ['ganpati', 'hanuman'].filter((m) => !offered.includes(m));
+  if (left.length < 2) return left[0] || null;
+  const n = Number(String(day).slice(-2)) || 0;
+  return n % 2 ? 'hanuman' : 'ganpati';
+}

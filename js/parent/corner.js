@@ -72,7 +72,8 @@ import {
 } from "../state/play-stage.js";
 
 import { MANDIR_LINES } from '../data/mandir-phrases.js';
-import { MANDIR_KEY, mandirDays, flushMandirVisits } from '../state/mandir.js';
+import { MANDIR_KEY, mandirDays, flushMandirVisits, MANDIR_PUJA_KEY } from '../state/mandir.js';
+import { pujaRecord } from '../world/mandir-puja.js';
 import { DOCTOR_KEY, cleanDoctor, doctorProgressWords } from '../data/doctor.js';
 import { TOWN_TRACKS_KEY, flushTownTracks } from '../state/town-tracks.js';
 export const SPEAKERS = ["grandma", "grandpa", "mama", "papa", "veer"];
@@ -125,7 +126,7 @@ export const MAX_VOICE_IMPORT_BYTES = 5 * 1024 * 1024;
 export const MAX_BACKUP_IMPORT_BYTES = 128 * 1024 * 1024;
 export const MAX_BACKUP_GALLERY_RECORDS = 10000;
 export const BACKUP_KV_KEYS = [
-  MANDIR_KEY, DOCTOR_KEY,
+  MANDIR_KEY, DOCTOR_KEY, MANDIR_PUJA_KEY,
   "scrapbook", "family_mural_draft", "studio:draft:v1", "discovery", "stories.v1",
   HIDE_MEMORY_KEY,
   "valley:display:v1", "valley-home:v1", MEADOW_LABELS_KEY, PLAY_STAGE_CURRENT_KEY,
@@ -229,6 +230,7 @@ function normaliseBackupKv(key, value) {
   if (key === SHOP_FAVORITES_KEY) return cleanShopFavorites(value);
   if (key === KITE_ROOF_KEY) return cleanKiteRoof(value);
   if (key === MANDIR_KEY) return mandirDays(value);
+  if (key === MANDIR_PUJA_KEY) return pujaRecord(value);
   if (key === DOCTOR_KEY) return cleanDoctor(value);
   if (key === GARDEN_DRAFTS_KEY) return normaliseGardenDrafts(value);
   if (key === STORIES_KEY) return normaliseStoryState(value);

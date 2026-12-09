@@ -1,5 +1,6 @@
 import db from './db.js';
 import { today } from './session.js';
+import { pujaRecord } from '../world/mandir-puja.js';
 
 export const MANDIR_KEY = 'mandir:flowers:v1';
 const dayKey = /^\d{4}-\d{2}-\d{2}$/;
@@ -31,4 +32,20 @@ export function visitMandir(day = today()) {
 
 export function flushMandirVisits() {
   return pending;
+}
+
+// The puja she has learned: her rung on the ladder, the days she finished a
+// puja (one diya each, last seven) and today's progress, so leaving the mandir
+// and coming back keeps the lit diya and the flowers she offered.
+export const MANDIR_PUJA_KEY = 'mandir:puja:v1';
+let pujaPending = Promise.resolve();
+
+export async function loadPuja() {
+  return pujaRecord(await db.getStrict('kv', MANDIR_PUJA_KEY));
+}
+
+export function savePuja(record) {
+  const next = pujaPending.then(() => db.put('kv', MANDIR_PUJA_KEY, pujaRecord(record)));
+  pujaPending = next.catch(() => {});
+  return next;
 }

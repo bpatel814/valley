@@ -532,6 +532,40 @@ Object.assign(SOUNDS, {
   mandir_petals(t,out) {
     [0,.09,.21].forEach(d=>noiseBurst({t0:t+d,dur:.11,center:1150,sweepTo:580,q:.8,peak:.13,buffer:pink(),out}));
   },
+  // Ganpati Bappa answers: two warm temple-chime strikes, low then high, each with
+  // the inharmonic shimmer of brass. Bright enough for a tablet speaker.
+  mandir_ganpati(t,out) {
+    [[0,784],[.2,1047]].forEach(([d,f]) => [[1,1.3,.11],[2.01,.8,.04],[2.76,.5,.025]].forEach(([m,dur,peak]) =>
+      tone({f0:f*m,t0:t+d,dur,peak,attack:.003,out})));
+  },
+  // Hanuman answers: a rising rush of air, as if he leaps, and one strong bright strike.
+  mandir_hanuman(t,out) {
+    noiseBurst({t0:t,dur:.38,center:700,sweepTo:2600,q:.8,peak:.2,buffer:pink(),out});
+    [[1319,1.1,.12],[2637,.6,.04],[3520,.35,.02]].forEach(([f0,dur,peak]) => tone({f0,t0:t+.3,dur,peak,attack:.003,out}));
+  },
+  // The puja is done: a soft bell and a warm open chord that fades before Ba speaks.
+  mandir_done(t,out) {
+    [[587,1.15,.08],[740,1.1,.06],[880,1.05,.06],[1175,.9,.035]].forEach(([f0,dur,peak],i) =>
+      tone({f0,t0:t+.04*i,dur,peak,attack:.05,out}));
+    [[1568,.9,.05],[3136,.45,.015]].forEach(([f0,dur,peak]) => tone({f0,t0:t,dur,peak,attack:.003,out}));
+  },
+  // Little Kanha's bansuri: a short breathy phrase, never the same one twice running.
+  mandir_flute(t,out) {
+    const phrases = [
+      [[880,.16],[988,.16],[880,.16],[740,.42]],
+      [[587,.14],[740,.14],[880,.14],[988,.18],[880,.38]],
+      [[988,.15],[880,.15],[740,.15],[659,.15],[587,.4]],
+    ];
+    let pick = Math.floor(Math.random() * phrases.length);
+    if (pick === lastFlute) pick = (pick + 1) % phrases.length;
+    lastFlute = pick;
+    let at = t;
+    for (const [f, dur] of phrases[pick]) { flute(at, f, dur, out); at += dur * .92; }
+  },
+  // A soft breathy "shh" before the mischief.
+  shh(t,out) {
+    noiseBurst({t0:t,dur:.42,center:3600,sweepTo:2900,q:.7,peak:.07,buffer:pink(),out});
+  },
   shop_scoop(t,out) {
     noiseBurst({t0:t,dur:.29,center:880,sweepTo:1750,q:.7,peak:.17,buffer:pink(),out});
     tone({f0:375,f1:510,t0:t+.21,dur:.12,attack:.018,peak:.10,out});
@@ -739,6 +773,26 @@ Object.assign(SOUNDS, {
 });
 
 
+let lastFlute = -1;
+// One bansuri note for little Kanha: a soft sine with a breath at the start and a slow vibrato.
+function flute(t0, f, dur, out) {
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  const lfo = ctx.createOscillator(), depth = ctx.createGain();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(f * .985, t0);
+  o.frequency.linearRampToValueAtTime(f, t0 + .05);
+  lfo.frequency.value = 5.4;
+  depth.gain.setValueAtTime(0, t0);
+  depth.gain.linearRampToValueAtTime(f * .011, t0 + dur * .7);
+  lfo.connect(depth).connect(o.frequency);
+  env(g, t0, .12, .045, dur + .12);
+  o.connect(g).connect(out || master);
+  o.start(t0); lfo.start(t0);
+  o.stop(t0 + dur + .25); lfo.stop(t0 + dur + .25);
+  tone({ f0:f * 2, t0, dur:dur * .9, peak:.012, attack:.05, out });
+  noiseBurst({ t0, dur:Math.min(.1, dur), center:f * 2.4, q:.8, peak:.025, buffer:pink(), out });
+}
+
 // Per-sound trim, measured by rendering each sound through an OfflineAudioContext.
 // A narrow bandpass on noise, or a 50 ms envelope, throws away 15 to 30 dB, so the
 // nominal envelope peaks above would arrive at -28 to -48 dBFS: inaudible next to a
@@ -754,6 +808,7 @@ const TRIM = {
   place: 6, success: 7, draw: 35,
   tap: 11, sparkle: 8, pop: 6, chime: 6, crack: 5, hatch: 6.5, nibble: 6.5, whoosh: 32,
   halloween_knock: 2, halloween_candy: 7, halloween_boo: 3,
+  mandir_ganpati: 3, mandir_hanuman: 3, mandir_done: 4, mandir_flute: 5, shh: 8,
 };
 
 /** Names play() accepts. */

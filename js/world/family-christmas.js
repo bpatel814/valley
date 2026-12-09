@@ -64,6 +64,10 @@ function stocking() {
 }
 
 export function addChristmasRoom(room, resting) {
+  // A cookie and a present each make one Christmas-tree ornament per visit to Ba's,
+  // not one per cookie (A6: eight cookies in twenty seconds made eight ornaments).
+  const kept = new Set();
+  let openNudge = 0;
   room.classList.add('fh-room--christmas');
   room.append(stringLights(), stocking());
   const tree = image(christmasArt('tree'), 'fh-xmas-tree');
@@ -91,7 +95,9 @@ export function addChristmasRoom(room, resting) {
   }
   function clear(stage) {
     panel.dataset.stage = stage;
+    clearTimeout(openNudge);
     panel.replaceChildren(button('back to Ba’s room', 'fh-xmas-back', () => {
+      clearTimeout(openNudge);
       speech.cancel();
       panel.remove();
       panel = null;
@@ -190,6 +196,16 @@ export function addChristmasRoom(room, resting) {
     if (!cookie) {
       sfx.play('chime');
       void speech.say('christmas_open');
+      // If she waits, the present wiggles and "Open it!" comes again (twice at most).
+      let nudges = 0;
+      const nudge = () => {
+        if (!panel?.isConnected || panel.dataset.stage !== 'holding' || nudges++ >= 2) return;
+        receiver.animate?.([{ transform: 'rotate(0)' }, { transform: 'rotate(-5deg)' }, { transform: 'rotate(4deg)' }, { transform: 'rotate(0)' }], { duration: 520 });
+        sfx.play('jingle');
+        void speech.say('christmas_open');
+        openNudge = setTimeout(nudge, 9000);
+      };
+      openNudge = setTimeout(nudge, 8000);
       return;
     }
     receiver.disabled = true;
@@ -202,6 +218,9 @@ export function addChristmasRoom(room, resting) {
         () => open(cookie ? 'cookies' : 'presents'), image(christmasArt(cookie ? 'home/cookie-plate' : 'gift-closed'))));
     }
     function record(kind) {
+      const once = kind.startsWith('cookie') ? 'cookie' : 'present';
+      if (kept.has(once)) return;
+      kept.add(once);
       const id = 'gift-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
       void progress.recordPlay('gift', kind + '-' + person.id, id).catch(() => {});
     }

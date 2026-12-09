@@ -1,6 +1,6 @@
 const guide = (text, note) => ({ text, speaker: 'guide', note });
 export const CHRISTMAS_HOME_PHRASES = {
-  christmas_choose_gift: guide('Choose a present under the tree.', 'Choose one of three presents'),
+  christmas_choose_gift: guide('Choose a present to give.', 'Choose one of three presents'),
   christmas_give: guide('Who is it for?', 'Choose someone to receive a gift'),
   christmas_open: guide('Open it!', 'Family member holding the gift'),
   christmas_cookies: guide("Who would like a cookie?", 'Choose a cousin at the cookie plate'),

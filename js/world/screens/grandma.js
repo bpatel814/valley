@@ -189,8 +189,11 @@ const pictureUrls = [];
 
 function leaveMandir() {
   if (!mandir || mandir.holding()) return;
-  mandir.close(); mandir=null;
-  if (room) { room.hidden=false; room.querySelector('.fh-room-mandir')?.focus?.(); }
+  // Back out of the mandir into the shrine on Ba's wall it came from.
+  const shrine = room?.querySelector(".fh-room-shrine");
+  if (room) room.hidden = false;
+  mandir.close({ to: shrine?.getBoundingClientRect() }); mandir=null;
+  shrine?.focus?.({ preventScroll: true });
 }
 
 function closeRoom() {
@@ -308,14 +311,18 @@ function addRoomChoices(destination, rest, myVisit) {
     room.append(button);
     return;
   }
-  const shrine=touchTarget("fh-room-mandir","Visit the mandir with Ba and Dada",()=>{
+  // The mandir hangs on Ba's wall with Ganpati Bappa, Hanuman and little Kanha in
+  // it; tapping it opens the mandir up out of it (and leaving folds back into it).
+  const shrine=touchTarget("fh-room-shrine","Visit the mandir with Ba and Dada",()=>{
     if(!isCurrent() || mandir) return;
     mandirFound = true; stopMandirCall();
-    clearTimeout(timer); speech.cancel(); room.hidden=true;
-    mandir=openMandir(host,leaveMandir);
+    clearTimeout(timer); speech.cancel();
+    const from = shrine.getBoundingClientRect();
+    const opening = room;
+    mandir=openMandir(host,leaveMandir,{ from });
+    setTimeout(() => { if (mandir && room === opening) room.hidden = true; }, reduced() ? 0 : 560);
   });
-  shrine.append(painted(HOUSE_ART + "mandir-room.webp","fh-mandir-thumbnail"));
-  shrine.append(painted(personPose("dada", "bell"), "fh-mandir-guide"));
+  shrine.append(painted(HOUSE_ART + "ba-room-mandir.webp","fh-shrine-paint"));
   room.append(shrine);
   callFromMandir(shrine, myVisit);
   room.append(touchTarget("fh-room-window", "look out of Ba's window", event => toStreet(event, room?.querySelector(".fh-room-window"))),
@@ -354,9 +361,6 @@ function callFromMandir(shrine, myVisit) {
     calls += 1;
     shrine.classList.add("is-calling");
     sfx.play("mandir_bell");
-    const guide = shrine.querySelector(".fh-mandir-guide");
-    animate(guide, [{ transform: "rotate(0)" }, { transform: "rotate(-5deg)" }, { transform: "rotate(4deg)" },
-      { transform: "rotate(-3deg)" }, { transform: "rotate(0)" }], 900);
     setTimeout(() => shrine.classList.remove("is-calling"), 1700);
     if (calls < 4) later(calls === 1 ? 7000 : 10000);
   }
