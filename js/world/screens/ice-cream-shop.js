@@ -11,6 +11,7 @@ import {
   SHOP_KEY,
   MEMORY_KEY,
   BASES,
+  solo,
   TOPPINGS,
   SWIRLS,
   MAX_COILS,
@@ -43,6 +44,7 @@ import {
   swirlArt,
   nextItem,
   itemDue,
+  TUBS,
   deliver,
   FAVORITES_KEY,
   cleanFavorites,
@@ -170,7 +172,7 @@ async function present(game, replay = false) {
       sfx.play(i === 0 ? 'place' : part.classList.contains('scoop-top') ? 'crunch' : 'shop_scoop');
       // Each flavour and topping is named as it lands (a cone or cup is plain to see;
       // Santa's cocoa is named). The next part lands as the name finishes: 0.62 to 0.95 s.
-      const quiet = i === 0 && part.dataset.part !== 'cocoa';
+      const quiet = i === 0 && !solo(part.dataset.part);
       named = quiet ? Promise.resolve() : say('name_' + part.dataset.part);
       if (i < parts.length - 1) await Promise.all([wait(calm ? 450 : quiet ? 550 : 620), Promise.race([named, wait(950)])]);
     }
@@ -312,8 +314,8 @@ function beginOrder(game, returning = false) {
 /** Centre the dish in the bubble and grow a small order to fill it. */
 function fitInBubble(stack, order) {
   const layers = order.scoops.length;
-  const first = { cup: 0.21, cocoa: 0.36 }[order.base] ?? 0.33;
-  const baseH = { cup: 0.29, cocoa: 0.44 }[order.base] ?? 0.42;
+  const first = { cup: 0.21, cocoa: 0.36, kulfi: 0.5 }[order.base] ?? 0.33;
+  const baseH = { cup: 0.29, cocoa: 0.44, kulfi: 0.6 }[order.base] ?? 0.42;
   const swirl = order.swirl ? SWIRL_H[order.swirl.coils] / 100 : 0;
   const fill = swirl
     ? Math.max(baseH, first - 0.05 + swirl + (order.topping ? 0.1 : 0))
@@ -347,11 +349,11 @@ function guide(game, key) {
 }
 function nextStep(game) {
   const dish = game.state.dish, order = orderNow(game);
-  if (!dish.base) return [order.guest === 'santa' ? 'cocoa' : 'intro', '.scoop-options'];
+  if (!dish.base) return [order.base === 'kulfi' ? 'kulfi' : order.guest === 'santa' ? 'cocoa' : 'intro', '.scoop-options'];
   if (game.machine && !dish.swirl) return ['lever', '.scoop-machine-lever'];
   if (order.swirl && !dish.swirl && !dish.scoops.length) return ['scoop', '.scoop-swirls'];
   if (dish.swirl) return order.topping && !dish.topping ? ['topping', '.scoop-toppings'] : ['serve', '.scoop-bell'];
-  if (dish.base !== 'cocoa' && dish.scoops.length < order.limit) return ['scoop', '.scoop-options'];
+  if (!solo(dish.base) && dish.scoops.length < order.limit) return ['scoop', '.scoop-options'];
   if (order.topping && !dish.topping) return ['topping', '.scoop-toppings'];
   return ['serve', '.scoop-bell'];
 }
@@ -412,9 +414,8 @@ function paintCabinet(game, order) {
   const cabinet = node('div', 'scoop-cabinet');
   cabinet.setAttribute('role', 'group');
   cabinet.setAttribute('aria-label', 'Ice cream ingredients');
-  const bases = game.winter ? [...BASES, 'cocoa'] : BASES;
-  const choices = dish.base ? (dish.base === 'cocoa' ? [] : flavorsFor(served, game.visit?.owned)) : bases;
-  if (dish.base && dish.base !== 'cocoa' && order.guest === 'chellar') choices.push('salmon');
+  const choices = dish.base ? (solo(dish.base) ? [] : flavorsFor(served, game.visit?.owned)) : basesNow(game);
+  if (dish.base && !solo(dish.base) && order.guest === 'chellar') choices.push('salmon');
   // On a topping order the topping row is there from the cone or cup on (waiting
   // until a scoop is in), so the flavours never jump up under her finger.
   const topChoices = dish.base && (order.topping || dish.base === 'cocoa') ? TOPPINGS : [];
@@ -453,6 +454,8 @@ function paintCabinet(game, order) {
   shelf(topChoices, true);
   return cabinet;
 }
+/** The cone and the cup; Santa's cocoa in winter; the kulfi once she has saved for it. */
+const basesNow = (game) => [...BASES, ...(game.winter ? ['cocoa'] : []), ...(game.visit?.owned.includes('kulfi') ? ['kulfi'] : [])];
 function select(game, id, { quiet = false } = {}) {
   if (current !== game || game.busy || game.presenting || game.state.last) return;
   const { dish, served } = game.state;
@@ -919,13 +922,18 @@ function buildFixtures(game) {
     e.preventDefault();
     void countCoins(game);
   });
+  // The painted wall shelf: what she is saving for stands pale on its ledge, and a
+  // plank of five coin hollows hangs under it for every five coins it costs.
   const shelf = node('div', 'scoop-shelf');
   shelf.setAttribute('role', 'img');
   const outline = image(shopArt('soft-serve-machine'));
   outline.className = 'scoop-shelf-item';
-  shelf.append(outline, node('span', 'scoop-slots'));
-  const home = image(shopArt('soft-serve-machine'));
-  home.className = 'scoop-machine-home';
+  shelf.append(shelfBoard(outline), node('span', 'scoop-slots'));
+  // The machine once it is hers: it stands on that same shelf (empty while it is down on the counter).
+  const standing = image(shopArt('soft-serve-machine'));
+  standing.className = 'scoop-machine-home-img';
+  const home = node('span', 'scoop-machine-home');
+  home.append(shelfBoard(standing));
   home.hidden = true;
   for (const el of [line, sign, jar, shelf, home]) el.dataset.keep = 'true';
   Object.assign(game, { lineEl: line, signEl: sign, jarEl: jar, shelfEl: shelf, homeEl: home });
@@ -1147,12 +1155,59 @@ function partAt(scene, x, y) {
 // ---- The shelf: what the coins are saving for, a pale outline with a slot for
 // each coin it costs. When the slots fill, it is delivered there and then and
 // she puts it in its place herself.
-const ITEM_ART = { machine: 'soft-serve-machine', mango: 'mango', kesar: 'kesar', rose: 'rose' };
+const ITEM_ART = { machine: 'soft-serve-machine', mango: 'mango', kesar: 'kesar', rose: 'rose', kulfi: 'kulfi' };
 const isTub = (id) => id && id !== 'machine';
+const PER_PLANK = 5;
+// The paintings' proportions: the shelf is 340 x 380 with its ledge at 330; a plank is 340 x 76.
+const SHELF_H = 380 / 340, PLANK_H = 76 / 340;
+function shelfBoard(item) {
+  const back = node('span', 'scoop-shelf-back');
+  const board = image(shopArt('saving-shelf'));
+  board.className = 'scoop-shelf-board';
+  back.append(board, item);
+  return back;
+}
+function coinPlank() {
+  const plank = node('span', 'scoop-plank');
+  const wood = image(shopArt('coin-plank'));
+  wood.className = 'scoop-plank-wood';
+  plank.append(wood);
+  for (let i = 0; i < PER_PLANK; i++) {
+    const slot = image(shopArt('coin'));
+    slot.className = 'scoop-slot';
+    slot.style.setProperty('--i', String(i));
+    plank.append(slot);
+  }
+  return plank;
+}
+/**
+ * After the machine, the shelf hangs on the wall at the right, under the sign and
+ * above the jar. With more planks it is drawn narrower so it never reaches the jar
+ * (on a short phone screen it stops shrinking and the jar stands in front of it).
+ */
+function placeShelf(game, shelf, planks) {
+  const right = shelf.dataset.kind === 'tub';
+  const s = game.scene.getBoundingClientRect();
+  if (!right || !s.width) {
+    shelf.style.removeProperty('width');
+    shelf.style.removeProperty('left');
+    shelf.style.removeProperty('top');
+    return;
+  }
+  const signBottom = s.height * 0.072 + s.width * 0.096 * (220 / 260);
+  const jarTop = s.height * (1 - 0.312) - s.width * 0.116 * (360 / 300);
+  const top = signBottom + s.height * 0.008;
+  const fits = (jarTop - top - s.height * 0.01) / (SHELF_H + planks * PLANK_H);
+  const width = Math.max(s.width * 0.085, Math.min(s.width * 0.144, fits));
+  shelf.style.width = width + 'px';
+  shelf.style.top = top + 'px';
+  shelf.style.left = s.width * 0.854 - width / 2 + 'px';
+}
 function paintShelf(game) {
   const { visit, shelfEl: shelf, homeEl: home } = game;
   const delivering = game.phase === 'delivery';
-  home.hidden = !visit.owned.includes('machine') || !!game.machine || (delivering && nextItem(visit)?.id === 'machine');
+  home.hidden = !visit.owned.includes('machine') || (delivering && nextItem(visit)?.id === 'machine');
+  home.classList.toggle('is-empty', !!game.machine);
   const item = nextItem(visit);
   shelf.hidden = !item;
   if (!item) return;
@@ -1165,19 +1220,20 @@ function paintShelf(game) {
     art.dataset.id = item.id;
   }
   const slots = shelf.querySelector('.scoop-slots');
-  while (slots.children.length < item.cost) {
-    const slot = image(shopArt('coin'));
-    slot.className = 'scoop-slot';
-    slots.append(slot);
-  }
-  while (slots.children.length > item.cost) slots.lastElementChild.remove();
+  const planks = Math.ceil(item.cost / PER_PLANK);
+  while (slots.children.length < planks) slots.append(coinPlank());
+  while (slots.children.length > planks) slots.lastElementChild.remove();
+  placeShelf(game, shelf, planks);
   const filled = Math.max(0, Math.min(visit.bank, item.cost) - (game.slotsPending || 0));
-  [...slots.children].forEach((slot, i) => slot.classList.toggle('is-filled', i < filled));
+  [...slots.querySelectorAll('.scoop-slot')].forEach((slot, i) => {
+    slot.hidden = i >= item.cost;
+    slot.classList.toggle('is-filled', i < filled);
+  });
   shelf.setAttribute('aria-label', 'Saving for ' + item.name.toLowerCase() + ': ' + Math.min(visit.bank, item.cost) + ' of ' + item.cost + ' coins');
 }
 /** After counting: coin by coin from the counter into the shelf's empty slots. */
 async function fillSlots(game, coins, alive) {
-  const slots = [...game.shelfEl.querySelectorAll('.scoop-slot:not(.is-filled)')];
+  const slots = [...game.shelfEl.querySelectorAll('.scoop-slot:not(.is-filled):not([hidden])')];
   const flying = coins.slice(0, slots.length);
   for (const [i, coin] of flying.entries()) {
     if (!alive()) return;
@@ -1231,15 +1287,34 @@ function paintDelivered(game) {
   box.dataset.kind = isTub(item?.id) ? 'tub' : 'machine';
   box.setAttribute('role', 'button');
   box.tabIndex = 0;
-  box.setAttribute('aria-label', isTub(item?.id) ? 'Put the ' + LABELS[item.id] + ' tub with the others' : 'Put the soft-serve machine on the shelf');
+  box.setAttribute('aria-label', !isTub(item?.id) ? 'Put the soft-serve machine on the shelf' : item.id === 'kulfi' ? 'Put the kulfi with the cone and the cup' : 'Put the ' + LABELS[item.id] + ' tub with the others');
+  box.dataset.item = item?.id || '';
   box.append(image(shopArt(ITEM_ART[item?.id] || 'soft-serve-machine')));
-  // A new tub goes with the others: an empty place waits for it where the tubs stand.
-  if (isTub(item?.id)) {
-    const place = node('span', 'scoop-tub-place');
-    game.scene.append(place);
-  }
+  // A new tub (or the kulfi) goes with the others: the cabinet is out as it stands,
+  // with an empty place at the end of the row where it will be from now on.
+  if (isTub(item?.id)) game.scene.append(waitingCabinet(game, item.id));
   box.addEventListener('keydown', (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), placeItem(game, box)));
   return box;
+}
+/** The cabinet as she will see it next, not to be touched yet, with one empty place glowing. */
+function waitingCabinet(game, id) {
+  const cabinet = node('div', 'scoop-cabinet is-waiting');
+  cabinet.setAttribute('aria-hidden', 'true');
+  const kulfi = !TUBS.includes(id);
+  const ids = kulfi ? basesNow(game).filter((b) => b !== 'kulfi') : flavorsFor(game.state.served, game.visit.owned);
+  const group = node('div', 'scoop-options');
+  group.dataset.bases = String(kulfi);
+  group.dataset.count = ids.length + 1;
+  for (const one of ids) {
+    const pot = node('span', 'scoop-pot');
+    pot.append(image(shopArt(one)));
+    group.append(pot);
+  }
+  const place = node('span', 'scoop-pot scoop-tub-place');
+  place.dataset.item = id;
+  group.append(place);
+  cabinet.append(group);
+  return cabinet;
 }
 /** It glides up onto the shelf into its outline and lands with a thunk. Then the shop opens. */
 async function placeItem(game, box) {
@@ -1251,7 +1326,9 @@ async function placeItem(game, box) {
     const dx = target.left + target.width / 2 - (from.left + from.width / 2);
     const dy = target.top + target.height / 2 - (from.top + from.height / 2);
     const scale = target.height / from.height;
+    // Scaled about its middle, so it lands centred in its place (it stands on its foot otherwise).
     const now = getComputedStyle(box).transform;
+    box.style.transformOrigin = '50% 50%';
     await box.animate(
       [{ transform: now === 'none' ? 'none' : now }, { transform: `translate(${dx * 0.5}px, ${dy * 0.5 - 60}px) scale(${(1 + scale) / 2})`, offset: 0.5 }, { transform: `translate(${dx}px, ${dy}px) scale(${scale})` }],
       { duration: 620, easing: 'cubic-bezier(0.4, 0, 0.3, 1)', fill: 'forwards' },
@@ -1263,7 +1340,12 @@ async function placeItem(game, box) {
   game.visit = deliver(game.visit, game.state.served);
   void persist(game).catch(() => retrySave(game, () => persist(game)));
   box.remove();
-  game.scene.querySelector('.scoop-tub-place')?.remove();
+  // In its place with the others: the empty place now holds it, until the shop opens.
+  const place = game.scene.querySelector('.scoop-tub-place');
+  if (place) {
+    place.className = 'scoop-pot is-new';
+    place.append(image(shopArt(ITEM_ART[place.dataset.item])));
+  }
   paintShelf(game);
   game.homeEl.classList.add('is-landing');
   setTimeout(() => game.homeEl.classList.remove('is-landing'), 500);
@@ -1516,7 +1598,7 @@ function endPour(game) {
 // catch bigger, and after two any drag out of the tub lands.
 const SCOOPER_BOWL = { x: 0.26, y: 0.22 };
 function kindOf(id) {
-  if (BASES.includes(id) || id === 'cocoa') return 'base';
+  if (BASES.includes(id) || solo(id)) return 'base';
   if (id === 'sprinkles') return 'shaker';
   if (TOPPINGS.includes(id)) return 'topping';
   return 'scoop';
@@ -1530,7 +1612,7 @@ function landingPoint(game, kind) {
     const swirl = stack.querySelector('.scoop-swirl')?.getBoundingClientRect();
     if (swirl) return { x: swirl.left + swirl.width / 2, y: swirl.top + swirl.height * 0.15 };
   }
-  const first = { cup: 0.21, cocoa: 0.36 }[dish.base] ?? 0.33;
+  const first = { cup: 0.21, cocoa: 0.36, kulfi: 0.5 }[dish.base] ?? 0.33;
   const gap = game.gap != null && game.gap < dish.scoops.length ? game.gap : dish.scoops.length;
   const up = kind === 'scoop' ? first + gap * 0.13 + 0.12 : first + dish.scoops.length * 0.13 + 0.14;
   return { x: r.left + r.width / 2, y: r.bottom - up * r.height };
@@ -1849,6 +1931,9 @@ export async function mount(host) {
   if (!game.state.last && !closing && !delivering) sfx.play(sfx.familyCue(orderNow(game).guest,'door'));
   handsInteractions(game);
   deliveryInteractions(game);
+  // The shelf on the right wall is sized to the counter: turning the iPad re-hangs it.
+  game.resized = globalThis.ResizeObserver ? new ResizeObserver(() => current === game && game.visit && paintShelf(game)) : null;
+  game.resized?.observe(game.scene);
   game.stopHelp = installIdleHelp(host, {
     active: () => current === game && (game.reopened ? performance.now() - game.reopenedAt > 12000 : !game.state.last) && !game.phase && !game.busy &&
       performance.now() > (game.quietUntil || 0) && !game.presenting && !game.hinted && !session.isBreakLocked() &&
@@ -1870,6 +1955,7 @@ export function unmount() {
   sfx.stopHum?.(true);
   current.stopHelp?.();
   current.clearDrag?.();
+  current.resized?.disconnect();
   current.home.destroy?.();
   current.mute.destroy?.();
   current.host.classList.remove('ice-cream-shop');

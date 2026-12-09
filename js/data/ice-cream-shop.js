@@ -1,5 +1,6 @@
 import { PEOPLE, TOYS, personPose } from './people.js';
 import { christmasArt } from './season.js';
+import { FAMILY_FAVORITES } from './shop-favorites.js';
 
 export const SHOP_KEY = 'ice-cream-shop:v1';
 const ROOT = 'assets/art/final/ice-cream-shop/';
@@ -27,6 +28,7 @@ export const LABELS = {
   mango: 'Mango',
   kesar: 'Kesar pista',
   rose: 'Rose',
+  kulfi: 'Kulfi',
 };
 // Flavours from home the coins buy, one tub at a time (see ITEMS).
 export const TUBS = ['mango', 'kesar', 'rose'];
@@ -37,6 +39,10 @@ export const GUJARATI = { mango: 'keri', kesar: 'kesar pista', rose: 'gulab', ku
 export const SWIRLS = ['vanilla', 'chocolate', 'mango'];
 export const MAX_COILS = 3;
 export const BASES = ['cone', 'cup'];
+// Santa's cocoa (winter) and kulfi on a stick (once she has saved for it) are the
+// whole dish: nothing is scooped or poured into them; they may take a topping.
+export const SOLO = ['cocoa', 'kulfi'];
+export const solo = (base) => SOLO.includes(base);
 export const FLAVORS = ['vanilla', 'strawberry', 'chocolate', 'mint', 'blueberry', 'honey'];
 export const TOPPINGS = ['cherry', 'star', 'sprinkles', 'fish'];
 export const guestName = (id) => names[id] || 'Santa';
@@ -81,38 +87,84 @@ const clampLevel = (level) => Math.max(0, Math.min(TOP_LEVEL, Number.isSafeInteg
  * many coils tall as the memory level would have scoops. Chellar keeps his
  * salmon and Santa his cocoa.
  */
-const tubDay = (served, shop) => TUBS.includes(shop?.newest?.id) && shop.newest.at === served;
+const tubDay = (served, shop) => [...TUBS, 'kulfi'].includes(shop?.newest?.id) && shop.newest.at === served;
+/**
+ * Once the shop has kulfi, the first customer after it arrives asks for it, and
+ * from then on the third customer of every line (Chellar keeps his salmon and
+ * Santa his cocoa then). It takes the place of soft serve when both fall together.
+ */
+export function kulfiTurn(served, winter, shop) {
+  if (!shop?.owned?.includes('kulfi')) return false;
+  if (shop.newest?.id === 'kulfi' && shop.newest.at === served) return true;
+  if (['chellar', 'santa'].includes(guestFor(served, winter))) return false;
+  return Number.isSafeInteger(shop.start) && served - shop.start === 2;
+}
 export function softServed(served, winter, shop) {
-  if (tubDay(served, shop)) return null;
+  if (tubDay(served, shop) || kulfiTurn(served, winter, shop)) return null;
   const at = shop?.machineAt;
   if (!Number.isSafeInteger(at) || served < at || (served - at) % 3 !== 0) return null;
   if (['chellar', 'santa'].includes(guestFor(served, winter))) return null;
   return SWIRLS[Math.floor((served - at) / 3) % SWIRLS.length];
 }
-// ---- Favourites: each of the family has one, made only of what the shop has
-// always had. Every third time round the line they ask for it. Until she has
-// made it right twice it is shown like any order; after that the bubble shows
-// only their face and a heart, and she has to remember it.
-export const FAVORITES = {
-  mama: { base: 'cup', scoops: ['strawberry'], topping: 'cherry' },
-  daddy: { base: 'cone', scoops: ['chocolate', 'vanilla'], topping: '' },
-  dada: { base: 'cone', scoops: ['vanilla'], topping: 'sprinkles' },
-  hiralba: { base: 'cup', scoops: ['vanilla', 'strawberry'], topping: '' },
-  ishan: { base: 'cone', scoops: ['chocolate'], topping: 'sprinkles' },
-  bear: { base: 'cup', scoops: ['vanilla'], topping: 'star' },
-  ba: { base: 'cup', scoops: ['vanilla'], topping: '' },
-  'unicorn-kitty': { base: 'cone', scoops: ['strawberry', 'strawberry'], topping: 'sprinkles' },
-  veer: { base: 'cone', scoops: ['chocolate'], topping: 'star' },
-};
+// ---- Favourites: each of the family has one (the list is `shop-favorites.js`).
+// Every third time round the line they ask for it. Until she has made it right
+// twice it is shown like any order; after that the bubble shows only their face
+// and a heart, and she has to remember it.
+const FAVORITE_FLAVORS = [...FLAVORS, ...TUBS];
+/** What is wrong with one favourite as written, in plain words ('' if nothing). */
+export function favoriteProblem(id, raw) {
+  if (!queue.includes(id) || id === 'chellar') return 'not one of the family at the counter';
+  if (!raw || typeof raw !== 'object') return 'not a dish';
+  if (raw.topping != null && raw.topping !== '' && !['cherry', 'star', 'sprinkles'].includes(raw.topping)) return 'unknown topping ' + raw.topping;
+  if (raw.base === 'kulfi') return raw.scoops?.length || raw.swirl ? 'kulfi takes no scoops or swirl' : '';
+  if (!BASES.includes(raw.base)) return 'base must be cone, cup or kulfi';
+  if (raw.swirl != null) {
+    if (raw.scoops?.length) return 'soft serve or scoops, not both';
+    return validSwirl(raw.swirl) ? '' : 'swirl must be vanilla, chocolate or mango, 1 to 3 coils';
+  }
+  if (!Array.isArray(raw.scoops) || raw.scoops.length < 1 || raw.scoops.length > 3) return '1 to 3 scoops';
+  const odd = raw.scoops.find((f) => !FAVORITE_FLAVORS.includes(f));
+  return odd ? 'unknown flavour ' + odd : '';
+}
+function cleanFavorite(raw) {
+  const dish = { base: raw.base, scoops: raw.base === 'kulfi' || raw.swirl ? [] : [...raw.scoops], topping: raw.topping || '' };
+  if (raw.swirl) dish.swirl = { flavor: raw.swirl.flavor, coils: raw.swirl.coils };
+  return dish;
+}
+export const FAVORITES = Object.fromEntries(
+  Object.entries(FAMILY_FAVORITES).filter(([id, raw]) => !favoriteProblem(id, raw)).map(([id, raw]) => [id, cleanFavorite(raw)]),
+);
+/** The shop has what this dish needs: the machine for soft serve, a bought tub, the kulfi. */
+export function canMake(dish, shop) {
+  const owned = shop?.owned || [];
+  if (dish.base === 'kulfi' && !owned.includes('kulfi')) return false;
+  if (dish.swirl && !owned.includes('machine')) return false;
+  return dish.scoops.every((id) => !TUBS.includes(id) || owned.includes(id));
+}
 export const FAVORITES_KEY = 'ice-cream-shop:favorites:v1';
 /** Made right this many times, the favourite is asked for by heart. */
 export const BY_HEART_AFTER = 2;
+/** The dish a favourite was, so a favourite changed in `shop-favorites.js` is learned afresh. */
+export const favoriteSig = (d) => [d.base, d.scoops.join('+'), d.swirl ? d.swirl.flavor + d.swirl.coils : '', d.topping].join('|');
+const FAV_PEOPLE = queue.filter((id) => id !== 'chellar');
+/**
+ * Types only, kept by person: a line with a mistake in it never loses her
+ * progress on that person. When a favourite is changed, what she had made of
+ * the old one no longer counts (she is shown the new one until she knows it).
+ */
 export function cleanFavorites(raw) {
   const r = raw && typeof raw === 'object' ? raw : {};
+  const was = r.dishes && typeof r.dishes === 'object' ? r.dishes : {};
+  const same = (id) => !FAVORITES[id] || typeof was[id] !== 'string' || was[id] === favoriteSig(FAVORITES[id]);
   const made = {};
-  for (const id of Object.keys(FAVORITES)) if (Number.isSafeInteger(r.made?.[id]) && r.made[id] > 0) made[id] = Math.min(999, r.made[id]);
-  const known = Array.isArray(r.known) ? Object.keys(FAVORITES).filter((id) => r.known.includes(id)) : [];
-  return { v: 1, made, known };
+  for (const id of FAV_PEOPLE) if (same(id) && Number.isSafeInteger(r.made?.[id]) && r.made[id] > 0) made[id] = Math.min(999, r.made[id]);
+  const known = Array.isArray(r.known) ? FAV_PEOPLE.filter((id) => same(id) && r.known.includes(id)) : [];
+  const dishes = {};
+  for (const id of FAV_PEOPLE) {
+    if (FAVORITES[id]) dishes[id] = favoriteSig(FAVORITES[id]);
+    else if (typeof was[id] === 'string' && was[id].length < 200) dishes[id] = was[id];
+  }
+  return { v: 1, made, known, dishes };
 }
 /**
  * Every third time a family member comes round they ask for their favourite,
@@ -128,7 +180,8 @@ export function orderFor(served, winter, level = 1, easy = false, shop = null) {
   const guest = guestFor(served, winter);
   const step = clampLevel(level);
   // Favourites come with the shop's record of them (the counter always passes it).
-  const fav = served > 0 && !!shop?.favs && !tubDay(served, shop) && favoriteTurn(served, winter);
+  const turn = served > 0 && !!shop?.favs && !tubDay(served, shop) && favoriteTurn(served, winter);
+  const fav = turn && canMake(FAVORITES[turn], shop) ? turn : null;
   if (fav) {
     const dish = FAVORITES[fav];
     // By heart: the bubble shows only their face and a heart (Easy tonight keeps the picture).
@@ -137,8 +190,9 @@ export function orderFor(served, winter, level = 1, easy = false, shop = null) {
       guest,
       base: dish.base,
       scoops: [...dish.scoops],
+      ...(dish.swirl ? { swirl: { ...dish.swirl } } : {}),
       topping: dish.topping,
-      limit: Math.max(1, dish.scoops.length),
+      limit: Math.max(1, dish.scoops.length, dish.swirl?.coils || 0),
       memory: !easy && (recall || step >= 1),
       level: step,
       easy: !!easy,
@@ -149,6 +203,18 @@ export function orderFor(served, winter, level = 1, easy = false, shop = null) {
   const shape = easy
     ? { scoops: step >= 3 ? 2 : 1, topping: false, hides: false }
     : LEVELS[step];
+  // Kulfi on a stick: the kulfi alone, and a topping to remember (none on Easy tonight).
+  if (kulfiTurn(served, winter, shop))
+    return {
+      guest,
+      base: 'kulfi',
+      scoops: [],
+      topping: easy ? '' : guest === 'chellar' ? 'fish' : guest === 'santa' ? 'star' : TOPPINGS[served % 3],
+      limit: 1,
+      memory: shape.hides,
+      level: step,
+      easy: !!easy,
+    };
   const soft = softServed(served, winter, shop);
   if (soft)
     return {
@@ -204,7 +270,7 @@ export function legacyOrder(served, winter) {
   };
 }
 export const freshDish = () => ({ base: '', scoops: [], topping: '' });
-export const readyDish = (dish) => dish.base === 'cocoa' || dish.scoops.length > 0 || dish.swirl?.coils > 0;
+export const readyDish = (dish) => solo(dish.base) || dish.scoops.length > 0 || dish.swirl?.coils > 0;
 const swirlKey = (d) => (d.swirl ? d.swirl.flavor + ':' + d.swirl.coils : '');
 export const exactDish = (dish, order) =>
   dish.base === order.base && dish.topping === order.topping && dish.scoops.join() === order.scoops.join() && swirlKey(dish) === swirlKey(order);
@@ -225,7 +291,7 @@ export function changeDish(dish, id, order, served, winter) {
     if (dish.scoops.length) return { ...dish, scoops: dish.scoops.slice(0, -1) };
     return freshDish();
   }
-  if (BASES.includes(id) || (id === 'cocoa' && winter)) return { ...freshDish(), base: id };
+  if (BASES.includes(id) || (id === 'cocoa' && winter) || id === 'kulfi') return { ...freshDish(), base: id };
   if (!dish.base) return dish;
   if (id.startsWith?.('pour:')) {
     // One more coil from the machine; another flavour starts a new swirl.
@@ -237,7 +303,7 @@ export function changeDish(dish, id, order, served, winter) {
   }
   if (
     (flavorsFor(served).includes(id) || TUBS.includes(id) || (id === 'salmon' && order.guest === 'chellar')) &&
-    dish.base !== 'cocoa' &&
+    !solo(dish.base) &&
     !dish.swirl &&
     dish.scoops.length < order.limit
   )
@@ -257,9 +323,9 @@ export function dishFits(dish, order, served, winter) {
 function cleanDish(raw, winter) {
   const dish = freshDish();
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.scoops)) return dish;
-  if (!(BASES.includes(raw.base) || (raw.base === 'cocoa' && winter))) return dish;
+  if (!(BASES.includes(raw.base) || (raw.base === 'cocoa' && winter) || raw.base === 'kulfi')) return dish;
   dish.base = raw.base;
-  if (raw.base !== 'cocoa')
+  if (!solo(raw.base))
     dish.scoops = raw.scoops.filter((id) => FLAVORS.includes(id) || TUBS.includes(id) || id === 'salmon').slice(0, 3);
   if (BASES.includes(raw.base) && !dish.scoops.length && validSwirl(raw.swirl)) dish.swirl = { flavor: raw.swirl.flavor, coils: raw.swirl.coils };
   if (TOPPINGS.includes(raw.topping) && readyDish(dish)) dish.topping = raw.topping;
@@ -304,7 +370,7 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const known = (id) => queue.includes(id) || id === 'santa';
 function cleanOrder(raw) {
   if (!raw || typeof raw !== 'object' || !known(raw.guest)) return null;
-  if (!(BASES.includes(raw.base) || raw.base === 'cocoa')) return null;
+  if (!(BASES.includes(raw.base) || solo(raw.base))) return null;
   if (!Array.isArray(raw.scoops) || raw.scoops.length > 3) return null;
   if (!raw.scoops.every((id) => FLAVORS.includes(id) || TUBS.includes(id) || id === 'salmon')) return null;
   if (!(raw.topping === '' || TOPPINGS.includes(raw.topping))) return null;
@@ -445,7 +511,7 @@ export function mismatch(dish, order) {
     swirl: !!dish.swirl && (dish.swirl.flavor !== want?.flavor || dish.swirl.coils !== want.coils),
     topping: !!dish.topping && dish.topping !== order.topping,
     needsBase: !dish.base,
-    needsScoop: !base && order.base !== 'cocoa' && dish.scoops.length < order.scoops.length,
+    needsScoop: !base && !solo(order.base) && dish.scoops.length < order.scoops.length,
     needsSwirl: !base && !!want && !dish.swirl,
     needsTopping: !!order.topping && !dish.topping,
   };
@@ -497,6 +563,8 @@ export const ITEMS = [
   { id: 'mango', cost: 10, name: 'The mango tub' },
   { id: 'kesar', cost: 15, name: 'The kesar pista tub' },
   { id: 'rose', cost: 15, name: 'The rose tub' },
+  // Kulfi on a stick: a third kind of dish beside the cone and the cup.
+  { id: 'kulfi', cost: 20, name: 'Kulfi on a stick' },
 ];
 export const nextItem = (visit) => ITEMS.find((item) => !visit.owned.includes(item.id)) || null;
 /** The coins saved fill the next item's slots; when they are all full it comes. */

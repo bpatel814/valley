@@ -64,6 +64,10 @@ const lines = {
   arrive_kesar: 'Kesar pista ice cream!',
   arrive_rose: 'Rose ice cream!',
   with_others: 'Put it with the others!',
+  // Kulfi on a stick, the fifth thing her coins buy: a third kind of dish.
+  name_kulfi: 'Kulfi.',
+  arrive_kulfi: 'Kulfi on a stick!',
+  kulfi: 'A kulfi, please!',
   // Said as each part of the order lands in the big order picture.
   name_cocoa: 'Cocoa.',
   name_vanilla: 'Vanilla.',
