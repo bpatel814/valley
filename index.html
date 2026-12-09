@@ -17,7 +17,7 @@
     <link rel="stylesheet" href="css/theme.css?v=57638b59a1aa" />
     <link rel="stylesheet" href="css/base.css?v=cd6d7c43d7fc" />
     <link rel="stylesheet" href="css/screens.css?v=04e28ad1c318" />
-    <link rel="stylesheet" href="css/valley.css?v=8d14288d0fd3" />
+    <link rel="stylesheet" href="css/valley.css?v=82ee5449becc" />
     <link rel="stylesheet" href="css/map.css?v=e21bfd0b5fc9" />
     <link rel="stylesheet" href="css/valley-home.css?v=f1a1a9c6ef78" />
     <link rel="stylesheet" href="css/title-cast.css?v=f4217cbb0921" />
@@ -61,8 +61,10 @@
     <script id="boot-recovery">
       // Runs without the module graph: a missing dependency must not strand the loader.
       // The child only ever sees the butterfly splash. A failed start retries by itself
-      // (twice at most per tab); after about 10 seconds a wordless retry arrow appears
-      // under the butterfly. A world already open in another tab is not a failure:
+      // (twice at most per tab); after about 20 seconds a wordless retry arrow appears
+      // under the butterfly. A slow start is never reloaded by itself (Dec 9: a cold
+      // boot on a busy tablet was reloaded mid-boot); only a real failure retries.
+      // A world already open in another tab is not a failure:
       // the app shows its own protection cover and this script steps aside.
       (() => {
         let finished = false;
@@ -151,8 +153,7 @@
           if (event?.detail?.code === 'saved-world-busy') { stop(); return; }
           fail();
         };
-        later(showRetry, 10000);
-        later(() => { if (!finished) { watchUpdate(); autoRetry(); } }, 30000);
+        later(showRetry, 20000);
         window.addEventListener('error', onError, true);
         window.addEventListener('valley:boot-failed', onFailure);
         window.addEventListener('valley:ready', () => {

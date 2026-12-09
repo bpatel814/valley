@@ -50,7 +50,10 @@ html.hand-left #parent-entry { top: max(var(--gutter), env(safe-area-inset-top))
 #parent-entry[hidden] { display: none; }
 .parent-entry-button { width: 58px; height: 58px; min-width: 58px; min-height: 58px; background: #fffaf0df; color: #826b80; outline: 2px solid #b198aa; box-shadow: 0 3px 0 #7f5f7420; }
 #boot-cover { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: #eef7ff; transition: opacity .18s linear; }
-#boot-cover img { width: min(38vw, 160px); height: auto; }
+#boot-cover img { width: min(38vw, 160px); height: auto; animation: boot-float 3.2s ease-in-out infinite; }
+/* A slow start must never look frozen: Pip floats gently, as on the recovery page. */
+@keyframes boot-float { 50% { transform: translateY(-8px); } }
+@media (prefers-reduced-motion: reduce) { #boot-cover img { animation: none; } }
 #boot-cover.is-ready { opacity: 0; pointer-events: none; }
 
 @media (orientation: portrait) {

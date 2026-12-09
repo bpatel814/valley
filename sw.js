@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "78eacb8ce5af";
+const CACHE_VERSION = "55acbd56e954";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -4141,11 +4141,11 @@ const PRECACHE_REVISIONS = {
   "./css/town-tracks.css": "9fb95b992db3",
   "./css/toy-workshop.css": "0dfa3247b909",
   "./css/valley-home.css": "f1a1a9c6ef78",
-  "./css/valley.css": "8d14288d0fd3",
+  "./css/valley.css": "82ee5449becc",
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/word-alive.css": "7350f3223b80",
-  "./demo.html": "0430c41d8ef4",
-  "./index.html": "c7fb4d8dfa35",
+  "./demo.html": "bb735c022411",
+  "./index.html": "ee4367a95c4d",
   "./js/app.js": "2f875da4497f",
   "./js/audio/music.js": "28ee46dc47a9",
   "./js/audio/recorder.js": "772f7771a61d",
@@ -4444,6 +4444,31 @@ async function responseRevision(response) {
   return (await responseHash(response)).slice(0, 12);
 }
 
+// Some networks (security software, school or ISP filters) insert a script tag
+// into every web page they pass; on Dec 9 this PC's NordVPN Threat Protection
+// added one to each shell, so no install from the public site could finish. A
+// shell is still accepted when removing inserted external script tags leaves
+// exactly the declared bytes, and those clean bytes are what is stored. Anything
+// else (a captive portal's page, any other change) is refused as before. The
+// app's own pages load no script from another address.
+const INSERTED_SCRIPT = /<script\b[^>]*\bsrc\s*=\s*["']https?:\/\/[^"']*["'][^>]*>\s*<\/script>/gi;
+async function cleanShell(response, revision) {
+  try {
+    const text = await response.clone().text();
+    const stripped = text.replace(INSERTED_SCRIPT, "");
+    if (stripped === text) return null;
+    for (const clean of [stripped, stripped.replace(/\n(?=\n)/g, "")]) {
+      const bytes = await new Response(clean).arrayBuffer(); // UTF-8, as served
+      const digest = await crypto.subtle.digest("SHA-256", bytes);
+      const hex = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+      if (hex.slice(0, 12) === revision) {
+        return new Response(bytes, { status: 200, headers: { "Content-Type": response.headers.get("Content-Type") || "text/html; charset=utf-8" } });
+      }
+    }
+  } catch (_) {}
+  return null;
+}
+
 // A document can still be opening the previous shell when another tab safely
 // activates an update. Keep that document's entire graph, not just a collection
 // of old module aliases. This small lease record lives beside the verified graph
@@ -4664,6 +4689,9 @@ async function cacheDeclared(cache, paths, concurrency = 6) {
           try { res = await fetchWithRetry(path, run); } catch (_) { res = null; }
           if (res?.ok) run.refusals = 0;
           else if (++run.refusals >= 12) run.stopped = true;
+          if (res?.ok && revision && /\.html$/.test(path) && await responseRevision(res) !== revision) {
+            res = await cleanShell(res, revision) || res;
+          }
         }
         if (!res?.ok || !revision || (!reused && await responseRevision(res) !== revision)) {
           missing.push(path);
