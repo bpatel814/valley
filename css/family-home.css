@@ -86,6 +86,9 @@
 .family-home .fh-bush-target { left: 2%; bottom: 4%; width: 15%; height: 20%; z-index: 5; }
 .family-home .fh-veer { left: 8%; bottom: 11%; width: 13%; height: 47%; z-index: 6; }
 .family-home .fh-veer[data-pose="hidden"] { visibility: hidden; }
+/* The whole house answers a tap (under the door and window circles), and so does Rayna. */
+.family-home .fh-house-target { inset: 6% 2% 3% 2%; z-index: 3; min-width: 0; min-height: 0; }
+.family-home .fh-rayna-target { left: 27%; bottom: 5%; width: 12%; height: 24%; z-index: 4; }
 
 .fh-room { position: absolute; inset: 0; overflow: hidden; isolation: isolate; }
 .fh-room img { display: block; user-select: none; pointer-events: none; }

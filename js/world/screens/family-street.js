@@ -2,6 +2,13 @@
 // by side, knock-knock at the doors, peekaboo at the windows, and the cousins at
 // the picnic. Ba's room (grandma.js) opens it through showStreet() and gets back
 // in through the enterBa callback; this file owns only the street.
+//
+// FOLDED AWAY, Dec 9 2026 (round 6). The street had nothing to get better at and
+// its natural game (who went behind which door) is the one hide and seek and the
+// mandir's Kanha already play. Nothing is deleted and it saves nothing of hers.
+// To bring it back: Grown-ups > Play > "Family street outside Ba's house", or set
+// STREET_OPEN_BY_DEFAULT to true. Ba's room asks streetOpen() before its window
+// leads out here.
 
 import progress from "../../state/progress.js";
 import speech from "../../audio/speech.js";
@@ -11,6 +18,14 @@ import { personPose } from "../../data/people.js";
 import { decorateChristmasHouse } from "../family-christmas.js";
 import {christmasActive, snowySeason, halloweenActive, seasonHero, valleyLandscape} from "../../data/season.js";
 import {valleyProfile} from "../../data/valley-profiles.js";
+
+const STREET_OPEN_BY_DEFAULT = false;
+
+/** Is the street open? Only a grown-up's explicit choice overrides the default. */
+export function streetOpen(prefs = settings.get()) {
+  const choice = prefs && prefs.familyStreet;
+  return typeof choice === "boolean" ? choice : STREET_OPEN_BY_DEFAULT;
+}
 
 function reduced() {
   return settings.get().reducedMotion || document.documentElement.classList.contains("reduced-motion") ||
@@ -396,6 +411,29 @@ function keepStreetAlive(stage) {
 let host = null;
 let enterBa = () => {};
 
+// The whole house answers a tap, not only the 96 px circles on its doors and
+// windows: a roof or a wall goes to the nearest door or window, and while
+// someone is at the door, any tap on the house is for them.
+function wholeHouse(building, house, plays) {
+  const target = touchTarget("fh-house-target", house.label, event => {
+    const atDoor = plays.find(item => item.type === "door" && (item.where.dataset.phase || "ready") !== "ready");
+    if (atDoor) { atDoor.play(event); return; }
+    const box = building.getBoundingClientRect();
+    const x = box.width && Number.isFinite(event.clientX) && event.clientX > 0 ? (event.clientX - box.left) / box.width * 100 : 50;
+    plays.reduce((best, item) => Math.abs(item.hit - x) < Math.abs(best.hit - x) ? item : best).play(event);
+  });
+  target.setAttribute("tabindex", "-1");
+  building.prepend(target);
+}
+
+// Rayna herself giggles and hops when she is tapped.
+function raynaTarget(stage) {
+  return touchTarget("fh-rayna-target", "Rayna", () => {
+    sfx.play("giggle");
+    hop(stage.querySelector(".fh-rayna"));
+  });
+}
+
 /** Clear what the street remembers between visits (call when the screen mounts). */
 export function resetStreet() {
   met.clear();
@@ -420,6 +458,7 @@ export function showStreet(el, onEnterBa) {
   for (const house of HOUSES) {
     const building = node("section", `fh-house fh-house--${house.id}`);
     building.append(painted(`${HOUSE_ART}${house.id}-home.webp`, "fh-house-paint"));
+    const plays = [];
     for (const panel of house.panels) {
       const where = node("div", "fh-panel");
       Object.assign(where.style, { left: `${panel.x}%`, top: `${panel.y}%`, width: `${panel.w}%`, height: `${panel.h}%` });
@@ -440,7 +479,9 @@ export function showStreet(el, onEnterBa) {
       target.style.left = `${panel.hit}%`;
       target.style.top = `${panel.y + panel.h / 2}%`;
       building.append(target);
+      plays.push({ type, where, hit: panel.hit, play: event => play(event) });
     }
+    wholeHouse(building, house, plays);
     if (house.id === "grandparents") {
       building.append(touchTarget("fh-threshold", "step through Ba's open doorway", () => {
         sfx.play("door");
@@ -453,6 +494,7 @@ export function showStreet(el, onEnterBa) {
   stage.append(painted(HOUSE_ART + "picnic.webp", "fh-picnic"), painted(HOUSE_ART + "bush.webp", "fh-bush"));
   const hero = seasonHero(valleyProfile(settings.get().valleyProfile), settings.get());
   stage.append(painted(christmas ? personPose("rayna", "christmas-wave") : hero.costume ? ART + "halloween/rayna-trex-source-head-v3-runtime.webp" : `${ART}${hero.art}.webp`, "fh-rayna"));
+  stage.append(raynaTarget(stage));
   const seasonal = halloweenActive(settings.get());
   if (seasonal) stage.append(painted(ART + "halloween/pumpkin-paper-v1-runtime.webp", "fh-pumpkin"));
   addCousins(stage, seasonal);
