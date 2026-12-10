@@ -526,6 +526,13 @@ Object.assign(SOUNDS, {
     noiseBurst({t0:t,dur:.34,center:1600,sweepTo:590,q:.65,peak:.24,buffer:pink(),out});
     tone({f0:350,f1:430,t0:t+.09,dur:.25,peak:.055,attack:.06,out});
   },
+  // The agarbatti catches from the diya (Dec 10): a soft breath of air as the tips
+  // take the flame, two tiny ember crackles, and a warm low glow under them.
+  mandir_agarbatti(t,out) {
+    noiseBurst({t0:t,dur:.5,center:2600,sweepTo:1500,q:.7,peak:.16,buffer:pink(),out});
+    [[.07,3400],[.19,2900]].forEach(([d,f0]) => tone({f0,t0:t+d,dur:.06,peak:.035,attack:.002,out}));
+    tone({type:'triangle',f0:523,f1:587,t0:t+.04,dur:.55,peak:.05,attack:.08,out});
+  },
   mandir_aarti(t,out) {
     [294,330,370,440,370,330,294].forEach((f0,i)=>tone({f0,t0:t+i*.37,dur:.57,peak:.13,attack:.07,out}));
   },
@@ -808,7 +815,7 @@ const TRIM = {
   place: 6, success: 7, draw: 35,
   tap: 11, sparkle: 8, pop: 6, chime: 6, crack: 5, hatch: 6.5, nibble: 6.5, whoosh: 32,
   halloween_knock: 2, halloween_candy: 7, halloween_boo: 3,
-  mandir_ganpati: 4, mandir_hanuman: 4, mandir_done: 4, mandir_flute: 5, shh: 30,
+  mandir_ganpati: 4, mandir_hanuman: 4, mandir_done: 4, mandir_flute: 5, shh: 30, mandir_agarbatti: 10,
 };
 
 /** Names play() accepts. */

@@ -47,6 +47,23 @@ export function mandirArt() {
   };
 }
 
+// The agarbatti on the rug beside the diya (Astra, Dec 10): an empty brass stand
+// and its three sticks as separate layers on one 300 x 460 canvas, so the sticks
+// can lift out to the diya's flame; a wisp of smoke rises from each lit tip.
+// tip: the middle stick's tip, as a fraction of the canvas (x, y); the outer two
+// are at about (0.22, 0.06) and (0.78, 0.06). Until `ready`, the puja is the diya
+// and the aarti.
+export const AGARBATTI = Object.freeze({
+  ready: true,
+  stand: ROOT + 'mandir-agarbatti-stand.webp',
+  sticks: ROOT + 'mandir-agarbatti-sticks.webp',
+  lit: ROOT + 'mandir-agarbatti-sticks-lit.webp',
+  smoke: Object.freeze([ROOT + 'mandir-smoke-1.webp', ROOT + 'mandir-smoke-2.webp', ROOT + 'mandir-smoke-1.webp']),
+  tip: Object.freeze([0.5, 0.04]),
+});
+// Where the big diya's wick burns, as a fraction of mandir-diya-lit.webp (372 x 342).
+export const DIYA_FLAME = Object.freeze([0.87, 0.22]);
+
 // Ba and Dada taking the aarti from her (cupped hands to their eyes), barefoot.
 export const AARTI_TAKE = Object.freeze({
   ready: true,

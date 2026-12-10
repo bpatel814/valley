@@ -28,10 +28,15 @@ export function chalisaFor(day) {
   return CHALISA[((n % CHALISA.length) + CHALISA.length) % CHALISA.length];
 }
 
-/** Where to let it end: the first line end at least `lead` seconds from now. */
-export function nextPhraseEnd(clip, at, lead = 0.4) {
-  return clip.phrases.find((p) => p >= at + lead) ?? clip.seconds;
+/** Where to let it end: the first line end at least `lead` seconds from now, and
+ * never before `atLeast` seconds in (so two quick rounds of the aarti do not cut
+ * the singing off after a second and a half). */
+export function nextPhraseEnd(clip, at, lead = 0.4, atLeast = 0) {
+  return clip.phrases.find((p) => p >= at + lead && p >= atLeast) ?? clip.seconds;
 }
+
+/** The Chalisa sings at least this long before it may fade (Dec 10). */
+export const CHALISA_AT_LEAST = 8;
 
 export function openChalisa() {
   let source = null,
@@ -58,9 +63,25 @@ export function openChalisa() {
     if (document.hidden) stopNow();
   }
 
+  let starting = null;
   return {
+    /** Fetch and decode today's excerpt ahead of time, so it sings on her first touch. */
+    preload(day) {
+      const s = settings.get();
+      if (s?.muted || isMuted()) return;
+      const ctx = ensure();
+      if (ctx) void load(ctx, chalisaFor(day).file).catch(() => {});
+    },
     /** Start today's excerpt (on her first touch of the thali). */
-    async start(day) {
+    start(day) {
+      starting = this._start(day);
+      return starting;
+    },
+    /** Resolves once a start in progress has begun singing (or given up), at most `ms`. */
+    whenStarted(ms = 2500) {
+      return Promise.race([starting || Promise.resolve(), new Promise((r) => setTimeout(r, ms))]);
+    },
+    async _start(day) {
       if (source) return;
       const s = settings.get();
       const level = s?.muted || isMuted() ? 0 : volumeGain(s);
@@ -92,8 +113,9 @@ export function openChalisa() {
     get loading() {
       return loading;
     },
-    /** Let it reach the end of the line, then fade; resolves when it is quiet. */
-    finish() {
+    /** Let it reach the end of the line (and at least `atLeast` seconds in), then
+     * fade; resolves when it is quiet. */
+    finish(atLeast = 0) {
       return new Promise((resolve) => {
         // Still loading: drop it, so it cannot start singing into the next step.
         if (!source) {
@@ -103,7 +125,7 @@ export function openChalisa() {
         }
         const ctx = ensure();
         const at = ctx.currentTime - startedAt;
-        const end = nextPhraseEnd(clip, at);
+        const end = nextPhraseEnd(clip, at, 0.4, atLeast);
         const when = ctx.currentTime + Math.max(0, end - at);
         const mine = source;
         try {

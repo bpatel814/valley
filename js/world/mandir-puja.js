@@ -1,15 +1,37 @@
-// The puja at Ba and Dada's mandir as something Rayna learns: a real order
-// (bell, diya, flowers, aarti, folded hands, prasad), first shown, then asked
-// ("what comes next?"), then from memory. Pure logic, no DOM, so it is tested.
+// The puja at Ba and Dada's mandir as something Rayna learns. Since Dec 10 it is
+// short, three things she does herself in order: light the diya, light the
+// agarbatti from its flame, and circle the aarti while the Chalisa plays; then Ba
+// and Dada take the aarti. The bell, the marigolds and the prasad are hers to touch
+// whenever she likes and are never asked for (Balk, Dec 10: "just like a diya,
+// agarbati ... and then like the bell and the flowers can be like an optional
+// part"). The order is first shown, then asked ("what comes next?"), then from
+// memory. Pure logic, no DOM, so it is tested.
 
-export const PUJA_STEPS = Object.freeze(['bell', 'diya', 'flowers', 'aarti', 'namaste', 'prasad']);
+export const PUJA_STEPS = Object.freeze(['diya', 'agarbatti', 'aarti']);
+
+/** The steps in the room: the agarbatti joins once its painting is in. */
+export function stepsFor(agarbatti = true) {
+  return agarbatti ? PUJA_STEPS : PUJA_STEPS.filter((s) => s !== 'agarbatti');
+}
+
+// The Dec 9 puja had six steps and saved today's place as an index into them
+// (`today.step`). Saves keep that number meaning the same, for a build rolled back
+// to Dec 9, and say what she did by name in `today.did`.
+export const DEC9_STEPS = Object.freeze(['bell', 'diya', 'flowers', 'aarti', 'namaste', 'prasad']);
+function dec9Step(did, complete) {
+  if (complete) return DEC9_STEPS.length;
+  if (did.includes('agarbatti') || did.includes('aarti')) return DEC9_STEPS.indexOf('aarti');
+  return did.includes('diya') ? DEC9_STEPS.indexOf('flowers') : 0;
+}
 
 /** What each rung of the ladder asks of her. helpAfter: ms of quiet before the
- * next thing glows; wrongBeforeHelp: out-of-order taps before it glows. */
+ * next thing glows; wrongBeforeHelp: out-of-order taps before it glows; circles:
+ * rounds of the aarti (Neon, Dec 10: two at first so the Chalisa is not cut short,
+ * three once she knows it; Balk: "U can do more arti circle"). */
 export const PUJA_LEVELS = Object.freeze({
-  1: Object.freeze({ cue: 'show', helpAfter: 0, wrongBeforeHelp: 0, circles: 1, holdMs: 1500, nameMurti: false }),
-  2: Object.freeze({ cue: 'ask', helpAfter: 6000, wrongBeforeHelp: 1, circles: 2, holdMs: 2500, nameMurti: true }),
-  3: Object.freeze({ cue: 'none', helpAfter: 10000, wrongBeforeHelp: 2, circles: 3, holdMs: 3500, nameMurti: true }),
+  1: Object.freeze({ cue: 'show', helpAfter: 0, wrongBeforeHelp: 0, circles: 2 }),
+  2: Object.freeze({ cue: 'ask', helpAfter: 6000, wrongBeforeHelp: 1, circles: 3 }),
+  3: Object.freeze({ cue: 'none', helpAfter: 10000, wrongBeforeHelp: 2, circles: 3 }),
 });
 export const TOP_LEVEL = 3;
 
@@ -31,17 +53,22 @@ export function pujaRecord(value) {
 
 function todayRecord(value) {
   if (!value || typeof value !== 'object' || typeof value.day !== 'string' || !DAY.test(value.day)) return null;
-  const step = Math.min(PUJA_STEPS.length, Math.max(0, Math.floor(Number(value.step)) || 0));
+  const complete = value.complete === true;
+  let did;
+  if (complete) did = [...PUJA_STEPS];
+  else if (Array.isArray(value.did)) did = PUJA_STEPS.filter((s) => value.did.includes(s));
+  // A save from the Dec 9 puja: its diya was lit from the flowers step on.
+  else did = (Math.floor(Number(value.step)) || 0) > DEC9_STEPS.indexOf('diya') ? ['diya'] : [];
   const offered = (Array.isArray(value.offered) ? value.offered : []).filter((m) => m === 'ganpati' || m === 'hanuman');
   const shared = (Array.isArray(value.shared) ? value.shared : []).filter((p) => p === 'rayna' || p === 'dada' || p === 'ba');
-  return { day: value.day, step, offered: [...new Set(offered)], shared: [...new Set(shared)], complete: value.complete === true };
+  return { day: value.day, step: dec9Step(did, complete), did, offered: [...new Set(offered)], shared: [...new Set(shared)], complete };
 }
 
 /** Progress to carry back into the room on the same day (or a fresh start). */
 export function resumeFor(record, day) {
   const today = record.today;
-  if (!today || today.day !== day) return { day, step: 0, offered: [], shared: [], complete: false };
-  return { ...today, offered: [...today.offered], shared: [...today.shared] };
+  if (!today || today.day !== day) return { day, did: [], offered: [], shared: [], complete: false };
+  return { day, did: [...today.did], offered: [...today.offered], shared: [...today.shared], complete: today.complete };
 }
 
 /**
@@ -49,7 +76,7 @@ export function resumeFor(record, day) {
  * and the ladder. Two finished pujas move her from being shown to being asked;
  * two more where she needed help at most once move her to doing it from memory.
  */
-export function finishPuja(record, day, helpedSteps) {
+export function finishPuja(record, day, helpedSteps, { offered = [], shared = [] } = {}) {
   const r = pujaRecord(record);
   const helped = Math.max(0, Number(helpedSteps) || 0);
   const firstToday = !r.days.includes(day);
@@ -65,9 +92,16 @@ export function finishPuja(record, day, helpedSteps) {
   }
   const result = {
     level, clean, done: r.done + 1, days, kanha: r.kanha, surprises: r.surprises,
-    today: { day, step: PUJA_STEPS.length, offered: ['ganpati', 'hanuman'], shared: ['rayna', 'dada', 'ba'], complete: true },
+    today: todayRecord({ day, complete: true, offered, shared }),
   };
   return { record: result, firstToday, promoted, byHeart: r.level === TOP_LEVEL && helped === 0 };
+}
+
+/** Where her next marigold goes when she taps the flowers: whoever has fewer. */
+export function nextMurti(counts = {}) {
+  const g = counts.ganpati || 0,
+    h = counts.hanuman || 0;
+  return h < g ? 'hanuman' : 'ganpati';
 }
 
 /**
@@ -105,19 +139,6 @@ export function headingTurn(points, minStep = 7) {
 export function foundKanha(record) {
   const r = pujaRecord(record);
   return { ...r, kanha: { finds: r.kanha.finds + 1 } };
-}
-
-/** The step she is on, as a name, or 'done'. */
-export function stepName(index) {
-  return PUJA_STEPS[index] || 'done';
-}
-
-/** Which murti Ba asks for first on a rung that names them; alternates by day. */
-export function murtiToFind(day, offered) {
-  const left = ['ganpati', 'hanuman'].filter((m) => !offered.includes(m));
-  if (left.length < 2) return left[0] || null;
-  const n = Number(String(day).slice(-2)) || 0;
-  return n % 2 ? 'hanuman' : 'ganpati';
 }
 
 // ---------------------------------------------------------------- surprises

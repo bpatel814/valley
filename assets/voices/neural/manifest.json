@@ -1201,6 +1201,8 @@
     "mandir_say_yourself",
     "mandir_say_ring",
     "mandir_say_again",
+    "mandir_say_again_diya",
+    "mandir_say_agarbatti",
     "mandir_say_next",
     "mandir_say_bell",
     "mandir_say_diya",
@@ -23076,6 +23078,42 @@
       "rmsDbfs": -24.48,
       "tailSilenceMs": 80,
       "masterCache": "generated"
+    },
+    "mandir_say_again_diya": {
+      "file": "pack/mandir_say_again_diya.mp3",
+      "text": "We did our pooja today. Light the deeya to do it again.",
+      "textHash": "8bd29ad1998538b323e0aae78725d03977f740bc190f15c349fd79d8ce3b0dfc",
+      "synthesisText": "We did our pooja today. Light the deeya to do it again.",
+      "synthesisTextHash": "8bd29ad1998538b323e0aae78725d03977f740bc190f15c349fd79d8ce3b0dfc",
+      "pronunciationOverride": null,
+      "phonemeOverride": null,
+      "audioHash": "da77a940e0fb3275347ff011ad5ef7c6c6b3f88798fd2e11023a23316985ebbb",
+      "masterWavHash": "b8c9b9aeb623727289c214fc015e09c3ebe0b1e93dd3c3bf4002231d96640eb9",
+      "durationMs": 3625,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -7.86,
+      "rmsDbfs": -24.66,
+      "tailSilenceMs": 80,
+      "masterCache": "generated"
+    },
+    "mandir_say_agarbatti": {
+      "file": "pack/mandir_say_agarbatti.mp3",
+      "text": "Now light the uggerbuh-tee.",
+      "textHash": "af877149e77b57bd18d6092de930e3903d28c03fa859e3e27d348e35c8ffa286",
+      "synthesisText": "Now light the uggerbuh-tee.",
+      "synthesisTextHash": "af877149e77b57bd18d6092de930e3903d28c03fa859e3e27d348e35c8ffa286",
+      "pronunciationOverride": null,
+      "phonemeOverride": null,
+      "audioHash": "9beee718468a31b1bf6843a56b5f390179b55dcbdf15333865531f12e84f72d1",
+      "masterWavHash": "e17eeeea7e13d98ef187ac57522a043836d8ee97049d8c1e8ba2f67e848e2559",
+      "durationMs": 1801,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -9.33,
+      "rmsDbfs": -24.91,
+      "tailSilenceMs": 80,
+      "masterCache": "generated"
     }
   },
   "errors": {},
@@ -23483,6 +23521,14 @@
       ],
       "at": "2026-12-09T20:09:27.704840+00:00",
       "reason": "Mandir puja and Kanha narrator lines in the Heart voice (B1, round 6), and Ba's present line without the tree that is not there (A6 finding 10)"
+    },
+    {
+      "keys": [
+        "mandir_say_again_diya",
+        "mandir_say_agarbatti"
+      ],
+      "at": "2026-12-10T20:27:20.375814+00:00",
+      "reason": "The short puja (Dec 10): the agarbatti step, and lighting the diya starts another puja; exact-text Heart clips, all other clips preserved"
     }
   ]
 }

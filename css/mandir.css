@@ -161,39 +161,12 @@ html.reduced-motion .family-home .fh-room-shrine.is-calling .fh-shrine-paint {
   height: 55%;
   z-index: 5;
 }
-.mandir-ba { left: 3%; touch-action: none; }
+.mandir-ba { left: 3%; }
 .mandir-dada { right: 3%; }
 .mandir-ba img,
 .mandir-dada img {
   object-position: center bottom;
   filter: drop-shadow(0 3px 3px #462b2330);
-}
-/* Folded hands: a ring fills around Ba's hands while she holds still. */
-.mandir-hold {
-  position: absolute;
-  left: 51%;
-  top: 40%;
-  width: min(40%, 10.5vmin);
-  aspect-ratio: 1;
-  translate: -50% -50%;
-  border-radius: 50%;
-  pointer-events: none;
-  opacity: 0;
-  background: conic-gradient(#ffd85e calc(var(--held, 0) * 1turn), #fff3c433 0);
-  -webkit-mask: radial-gradient(closest-side, transparent 78%, #000 80%);
-  mask: radial-gradient(closest-side, transparent 78%, #000 80%);
-  transition: opacity 0.3s;
-}
-.mandir-holding-step .mandir-hold { opacity: 1; }
-.mandir-hands-folded .mandir-ba::after {
-  content: '';
-  position: absolute;
-  left: 24%;
-  top: 22%;
-  width: 52%;
-  height: 26%;
-  pointer-events: none;
-  background: radial-gradient(ellipse, #ffef9a77, transparent 68%);
 }
 .mandir-back {
   z-index: 9;
@@ -211,8 +184,13 @@ html.reduced-motion .family-home .fh-room-shrine.is-calling .fh-shrine-paint {
 @keyframes mandir-way-out {
   50% { box-shadow: 0 3px 0 #77573955, 0 0 0 6px #ffe48a, 0 0 18px 8px #ffd25c; }
 }
+/* The rug, left to right (Dec 10): the bell (hers any time), then the puja in its
+   order, diya, agarbatti, aarti thali, then the marigolds (hers any time). The
+   prasad waits at the foot of the mandir. Without the agarbatti painting the rug
+   is bell, diya, thali, marigolds. */
 .mandir-bell,
 .mandir-diya,
+.mandir-agarbatti,
 .mandir-flower,
 .mandir-thali,
 .mandir-prasad {
@@ -220,13 +198,84 @@ html.reduced-motion .family-home .fh-room-shrine.is-calling .fh-shrine-paint {
   z-index: 8;
   height: 15%;
 }
-.mandir-bell { left: 28%; width: 8%; }
+.mandir-bell { left: 26%; width: 8%; }
 .mandir-bell img { transform-origin: 50% 8%; }
-.mandir-diya { left: 38.5%; width: 9%; }
-.mandir-flower { left: 50%; width: 8.5%; height: 12.5%; touch-action: none; }
-.mandir-flower.mandir-lifted img { transform: translateY(-14%) scale(1.12); filter: drop-shadow(0 6px 6px #5a331855); }
-.mandir-thali { left: 61%; width: 13%; touch-action: none; }
-.mandir-prasad { left: 43%; width: 12%; bottom: 23%; height: 13%; }
+.mandir-diya { left: 35.5%; width: 9%; }
+.mandir-thali { left: 46.5%; width: 13%; touch-action: none; }
+.mandir-flower { left: 62%; width: 8.5%; height: 12.5%; touch-action: none; }
+/* Off to the side of the rangoli, where Kanha sits and the aarti goes round. */
+.mandir-prasad { left: 29.5%; width: 11%; bottom: 24%; height: 12%; }
+.mandir-has-agarbatti .mandir-bell { left: 23%; width: 7.5%; }
+.mandir-has-agarbatti .mandir-diya { left: 31%; }
+.mandir-has-agarbatti .mandir-thali { left: 52%; }
+.mandir-has-agarbatti .mandir-flower { left: 66.5%; }
+/* The agarbatti: stand and sticks share one 300 x 460 canvas, so the box keeps its
+   shape and the layers line up. */
+.mandir-agarbatti {
+  left: 41%;
+  bottom: 4.5%;
+  height: 22%;
+  width: auto;
+  aspect-ratio: 300 / 460;
+  touch-action: none;
+  display: block;
+}
+.mandir-agarbatti .mandir-stand,
+.mandir-agarbatti .mandir-sticks {
+  position: absolute;
+  inset: 0;
+}
+.mandir-agarbatti .mandir-sticks { transform-origin: 50% 100%; }
+/* One wisp from each lit tip, drawn at 1.5 times the painting's own scale. */
+.mandir-smoke {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transform-origin: 50% 0;
+  transition: opacity 1.6s ease, scale 0.6s ease-out;
+}
+.mandir-incense .mandir-smoke { opacity: 1; }
+.mandir-puff .mandir-smoke { scale: 1.3 1.2; transition-duration: 1.6s, 0.25s; }
+.mandir-smoke .mandir-wisp {
+  position: absolute;
+  left: calc(var(--tip-x, 0.5) * 100%);
+  bottom: calc((1 - var(--tip-y, 0.04)) * 100%);
+  width: 80%;
+  height: 156%;
+  translate: -50% 4%;
+  object-fit: contain;
+  object-position: 50% 100%;
+  transform-origin: 50% 100%;
+  opacity: 0;
+  filter: brightness(0.92) contrast(1.15) drop-shadow(0 0 1px #ffffffaa);
+  animation: mandir-wisp 5.6s linear infinite;
+}
+.mandir-smoke .mandir-wisp-2 { left: 78%; bottom: 94%; height: 140%; animation-duration: 6.4s; animation-delay: -3.1s; }
+.mandir-smoke .mandir-wisp-3 { left: 22%; bottom: 94%; height: 130%; scale: -1 1; animation-duration: 7.1s; animation-delay: -1.7s; }
+@keyframes mandir-wisp {
+  0% { opacity: 0; transform: translateY(8%) scale(0.75, 0.6); }
+  15% { opacity: 1; }
+  70% { opacity: 0.8; }
+  100% { opacity: 0; transform: translateY(-14%) scale(1.15, 1.05); }
+}
+html.reduced-motion .mandir-incense .mandir-wisp { opacity: 0.75; }
+@media (prefers-reduced-motion: reduce) {
+  .mandir-incense .mandir-wisp { opacity: 0.75; }
+}
+/* Round the thali, a circle started anywhere near it counts (only on the aarti step). */
+.mandir-aarti-zone {
+  position: absolute;
+  left: 38%;
+  width: 30%;
+  bottom: 0;
+  height: 40%;
+  z-index: 7;
+  pointer-events: none;
+  touch-action: none;
+}
+.mandir-has-agarbatti .mandir-aarti-zone { left: 44%; }
+.mandir-zone-on .mandir-aarti-zone { pointer-events: auto; }
 .mandir-is-lit .mandir-diya img {
   filter: drop-shadow(0 -4px 13px #ffbd3e);
   animation: mandir-glow 2.8s ease-in-out infinite alternate;
@@ -237,23 +286,53 @@ html.reduced-motion .family-home .fh-room-shrine.is-calling .fh-shrine-paint {
   filter: drop-shadow(0 0 0.5vmin #fff7c8) drop-shadow(0 0 2vmin #ffd75e);
   animation: mandir-next 1.5s ease-in-out infinite alternate;
 }
+.mandir-agarbatti.mandir-next > img {
+  filter: drop-shadow(0 0 0.5vmin #fff7c8) drop-shadow(0 0 2vmin #ffd75e);
+  animation: mandir-next 1.5s ease-in-out infinite alternate;
+}
 .mandir-ba.mandir-next > img:first-child,
 .mandir-dada.mandir-next > img:first-child {
   filter: drop-shadow(0 0 0.5vmin #fff7c8) drop-shadow(0 0 1.6vmin #ffd75e);
 }
-/* After the puja: the bell pulses gently until she rings it again. */
-.mandir-bell.mandir-again > img:first-child {
-  filter: drop-shadow(0 0 0.5vmin #fff7c8) drop-shadow(0 0 1.8vmin #ffd75e);
-  animation: mandir-again 2.6s ease-in-out infinite;
+/* A warm halo behind the puja thing that comes next, and behind the diya once the
+   puja is over (lighting it starts another): bright enough to see on the rug. */
+.mandir-diya.mandir-next::before,
+.mandir-agarbatti.mandir-next::before,
+.mandir-thali.mandir-next::before,
+.mandir-diya.mandir-again::before {
+  content: '';
+  position: absolute;
+  inset: 4% -22% -2%;
+  z-index: -1;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(closest-side, #fff1a0 0%, #ffd23fcc 38%, #ffc23a55 70%, #ffc23a00 100%);
+  animation: mandir-halo 1.6s ease-in-out infinite alternate;
+}
+.mandir-agarbatti.mandir-next::before { inset: 55% -45% -8%; }
+.mandir-target.mandir-diya.mandir-next > img:first-child,
+.mandir-target.mandir-thali.mandir-next > img:first-child,
+.mandir-agarbatti.mandir-next > img {
+  filter: drop-shadow(0 0 3px #fff3b0) drop-shadow(0 0 12px #ffbf1f) drop-shadow(0 0 22px #ffd54a);
+}
+@keyframes mandir-halo {
+  from { opacity: 0.6; scale: 0.9; }
+  to { opacity: 1; scale: 1.08; }
+}
+html.reduced-motion .mandir-room .mandir-target::before { opacity: 0.9; }
+/* After the puja and its surprises: the diya glows and breathes until she lights it
+   for another puja. */
+.mandir-diya.mandir-again > img:first-child {
+  filter: drop-shadow(0 0 3px #fff3b0) drop-shadow(0 0 12px #ffbf1f) drop-shadow(0 0 22px #ffd54a);
+  animation: mandir-again 2.4s ease-in-out infinite;
 }
 @keyframes mandir-again {
-  0%, 40%, 100% { rotate: 0deg; }
-  10% { rotate: -9deg; }
-  20% { rotate: 7deg; }
-  30% { rotate: -3deg; }
+  0%, 100% { scale: 1; translate: 0 0; }
+  50% { scale: 1.08; translate: 0 -4%; }
 }
 /* An out-of-order tap: what comes next pulses for a moment. */
-.mandir-point > img:first-child {
+.mandir-point > img:first-child,
+.mandir-agarbatti.mandir-point > img {
   filter: drop-shadow(0 0 0.6vmin #fff7c8) drop-shadow(0 0 2.2vmin #ffd75e);
   animation: mandir-point 0.55s ease-in-out 3 alternate;
 }
@@ -264,7 +343,7 @@ html.reduced-motion .family-home .fh-room-shrine.is-calling .fh-shrine-paint {
 }
 .mandir-circle-guide {
   position: absolute;
-  left: 61%;
+  left: 46.5%;
   bottom: 12%;
   width: 13%;
   height: 14%;
@@ -274,9 +353,10 @@ html.reduced-motion .family-home .fh-room-shrine.is-calling .fh-shrine-paint {
   pointer-events: none;
   z-index: 7;
 }
+.mandir-has-agarbatti .mandir-circle-guide { left: 52%; }
 .mandir-circling .mandir-circle-guide,
 .mandir-aarti-show .mandir-circle-guide,
-[data-step='aarti'] .mandir-thali.mandir-next ~ .mandir-circle-guide { opacity: 0.9; }
+.mandir-show-circle .mandir-circle-guide { opacity: 0.9; }
 /* The aarti for Ba and Dada: the thali stays lit and can be carried to them; each
    glows warm as they take it; then it comes close to her and the room warms. */
 .mandir-room[data-aarti] .mandir-circle-guide,
@@ -308,9 +388,10 @@ html.reduced-motion .family-home .fh-room-shrine.is-calling .fh-shrine-paint {
   animation: mandir-taking 2.1s ease-out both;
 }
 /* One flame per circle of the aarti, above the thali. */
+.mandir-has-agarbatti .mandir-count { left: 49%; }
 .mandir-count {
   position: absolute;
-  left: 58%;
+  left: 43.5%;
   bottom: 22%;
   width: 19%;
   height: 7%;
@@ -353,16 +434,22 @@ html.reduced-motion .family-home .fh-room-shrine.is-calling .fh-shrine-paint {
 @media (max-aspect-ratio: 1/1) {
   .mandir-ba,
   .mandir-dada { height: 38%; bottom: 18%; }
-  .mandir-bell { left: 12%; }
-  .mandir-diya { left: 32%; }
-  .mandir-flower { left: 53%; }
-  .mandir-thali { left: 73%; }
-  .mandir-bell,
-  .mandir-diya,
-  .mandir-flower,
-  .mandir-thali { width: 15%; }
-  .mandir-circle-guide { left: 73%; width: 15%; }
-  .mandir-count { left: 70%; }
+  .mandir-room .mandir-bell { left: 6%; width: 14%; }
+  .mandir-room .mandir-diya { left: 24%; width: 15%; }
+  .mandir-room .mandir-thali { left: 44%; width: 22%; }
+  .mandir-room .mandir-flower { left: 70%; width: 15%; }
+  .mandir-room .mandir-circle-guide { left: 44%; width: 22%; }
+  .mandir-room .mandir-count { left: 41%; width: 28%; }
+  .mandir-room .mandir-aarti-zone { left: 36%; width: 38%; height: 32%; }
+  .mandir-room .mandir-prasad { left: 14%; width: 18%; bottom: 22%; height: 10%; }
+  .mandir-has-agarbatti .mandir-bell { left: 2%; width: 12%; }
+  .mandir-has-agarbatti .mandir-diya { left: 15%; width: 15%; }
+  .mandir-has-agarbatti .mandir-agarbatti { left: 32%; height: 16%; }
+  .mandir-has-agarbatti .mandir-thali { left: 46%; width: 22%; }
+  .mandir-has-agarbatti .mandir-flower { left: 71%; width: 14%; }
+  .mandir-has-agarbatti .mandir-circle-guide { left: 46%; width: 22%; }
+  .mandir-has-agarbatti .mandir-count { left: 43%; width: 28%; }
+  .mandir-has-agarbatti .mandir-aarti-zone { left: 40%; width: 34%; }
 }
 @media (prefers-reduced-motion: reduce) {
   .mandir-room * { animation: none !important; }

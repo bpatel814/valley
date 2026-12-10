@@ -5,11 +5,11 @@ import db from '../state/db.js';
 import { today } from '../state/session.js';
 import { visitMandir, loadPuja, savePuja } from '../state/mandir.js';
 import { MANDIR_LINES, MANDIR_SAY } from '../data/mandir-phrases.js';
-import { PUJA_STEPS, PUJA_LEVELS, pujaRecord, resumeFor, finishPuja, foundKanha, loopCount, stepName, murtiToFind, earnSurprises, earn } from './mandir-puja.js';
-import { MANDIR_SCENE, mandirArt, AARTI_TAKE, mandirPose } from './mandir-scene.js';
+import { PUJA_LEVELS, pujaRecord, resumeFor, finishPuja, foundKanha, loopCount, stepsFor, nextMurti, earnSurprises, earn } from './mandir-puja.js';
+import { MANDIR_SCENE, mandirArt, AARTI_TAKE, AGARBATTI, DIYA_FLAME, mandirPose } from './mandir-scene.js';
 import { openKanha } from './mandir-kanha.js';
 import { openSurprises } from './mandir-surprises.js';
-import { openChalisa } from './mandir-chalisa.js';
+import { openChalisa, CHALISA_AT_LEAST } from './mandir-chalisa.js';
 
 const art = 'assets/art/final/';
 const prop = (id) => art + 'family-home/mandir-' + id + '.webp';
@@ -73,22 +73,48 @@ export function sceneBox(width, height, aspect = MANDIR_SCENE.aspect) {
   return { width: w, height: h, left: (width - w) / 2, top: (height - h) * MANDIR_SCENE.focusY };
 }
 
+/** Which way a let-go aarti thali went: toward Ba (on the left), toward Dada (on
+ * the right), or toward nobody. Anywhere in their direction is enough. */
+export function towardWhom(dx, dy, reach = 60) {
+  if (Math.abs(dx) < reach || Math.abs(dx) < Math.abs(dy) * 0.6) return null;
+  return dx < 0 ? 'ba' : 'dada';
+}
+
 const reducedMotion = () =>
   document.documentElement.classList.contains('reduced-motion') ||
   globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
+/** Where an <img> with object-fit: contain actually draws its picture. */
+function drawnRect(img) {
+  const r = img.getBoundingClientRect();
+  const nw = img.naturalWidth || r.width || 1,
+    nh = img.naturalHeight || r.height || 1;
+  const s = Math.min(r.width / nw, r.height / nh) || 1;
+  const w = nw * s,
+    h = nh * s;
+  return { left: r.left + (r.width - w) / 2, top: r.top + (r.height - h) / 2, width: w, height: h };
+}
+
+// The puja (Balk, Dec 10: "too many things she has to do ... I would rather it be
+// just like a diya, agarbati ... and then like the bell and the flowers can be like
+// an optional part"): she lights the diya, lights the agarbatti from its flame, and
+// circles the aarti while the Chalisa plays; then the aarti goes to Ba and to Dada
+// by itself and the puja is done. The bell, the marigolds and the prasad answer
+// whenever she touches them and are never asked for. After the surprises the rug
+// goes back to how she found it and the diya glows: lighting it starts another.
 export function openMandir(host, onBack, { from } = {}) {
   const day = today();
   const look = mandirArt();
+  const STEPS = stepsFor(AGARBATTI.ready);
   const stage = element('section', 'mandir-room');
   stage.setAttribute('aria-label', "Ba and Dada's mandir");
+  if (AGARBATTI.ready) stage.classList.add('mandir-has-agarbatti');
   const scene = element('div', 'mandir-scene');
   const background = image(look.room, 'mandir-background', 'Ganpati Bappa and Hanuman in the wooden home mandir');
   scene.append(background);
 
-  // Each murti is its own layer: today a copy of the painting cut to its outline
-  // (so it can glow along its edge and Kanha can hide behind it); with the new
-  // art, its own painted file and an answering pose.
+  // Each murti is its own layer: its own painted file and an answering pose, so it
+  // can glow along its edge and Kanha can hide behind it.
   const murtis = {};
   for (const id of ['ganpati', 'hanuman']) {
     const spot = MANDIR_SCENE.murtis[id];
@@ -122,36 +148,50 @@ export function openMandir(host, onBack, { from } = {}) {
 
   const ba = button('mandir-ba', 'Ba', () => baTap());
   const baPicture = image(pose('ba', 'namaste'), 'mandir-person');
-  const hold = element('span', 'mandir-hold');
-  hold.setAttribute('aria-hidden', 'true');
-  ba.append(baPicture, hold);
+  ba.append(baPicture);
   const dada = button('mandir-dada', 'Dada', () => dadaTap());
   const dadaPicture = image(pose('dada', 'bell'), 'mandir-person');
   dada.append(dadaPicture);
   const back = button('mandir-back', "Return to Ba's room", onBack);
   back.append(image(art + 'home/family-house.webp', 'mandir-back-home'));
-  const bell = button('mandir-bell', 'Ring the mandir bell', () => propTap('bell'));
+  const bell = button('mandir-bell', 'Ring the mandir bell', () => bellTap());
   bell.append(image(prop('bell'), ''));
-  const diya = button('mandir-diya', 'Light the diya', () => propTap('diya'));
+  const diya = button('mandir-diya', 'Light the diya', () => diyaTap());
   const lamp = image(prop('diya'), '');
   diya.append(lamp);
-  const flower = button('mandir-flower', 'Marigolds to offer', () => propTap('flowers'));
-  flower.append(image(prop('flower'), ''));
+  // The agarbatti: an empty brass stand, its sticks over it (they lift out to the
+  // diya's flame), and smoke that rises from the lit tips.
+  let agarbatti = null,
+    sticks = null;
+  if (AGARBATTI.ready) {
+    agarbatti = button('mandir-agarbatti', 'Light the agarbatti', () => agarbattiTap());
+    sticks = image(AGARBATTI.sticks, 'mandir-sticks');
+    const smoke = element('span', 'mandir-smoke');
+    smoke.setAttribute('aria-hidden', 'true');
+    AGARBATTI.smoke.forEach((src, i) => smoke.append(image(src, 'mandir-wisp mandir-wisp-' + (i + 1))));
+    agarbatti.style.setProperty('--tip-x', String(AGARBATTI.tip[0]));
+    agarbatti.style.setProperty('--tip-y', String(AGARBATTI.tip[1]));
+    agarbatti.append(image(AGARBATTI.stand, 'mandir-stand'), sticks, smoke);
+  }
   const thali = button('mandir-thali', 'Circle the aarti thali');
   // The thali's little diya is lit from the big one: unlit until she lights it.
   const tray = image(prop('thali-unlit'), '');
   thali.append(tray);
-  const prasad = button('mandir-prasad', 'Prasad', () => propTap('prasad'));
+  const flower = button('mandir-flower', 'Marigolds to offer', () => flowerTap());
+  flower.append(image(prop('flower'), ''));
+  const prasad = button('mandir-prasad', 'Prasad', () => prasadTap());
   prasad.append(image(prop('prasad'), ''));
-  prasad.hidden = true;
+  // Round the aarti: a circle started anywhere near the thali counts, not only on it.
+  const zone = element('div', 'mandir-aarti-zone');
+  zone.setAttribute('aria-hidden', 'true');
   const cue = element('span', 'mandir-circle-guide');
   cue.setAttribute('aria-hidden', 'true');
   const count = element('span', 'mandir-count');
   count.setAttribute('aria-hidden', 'true');
   const status = element('span', 'mandir-status');
   status.setAttribute('aria-live', 'polite');
-  stage.append(scene, ba, dada, cue, count, bell, diya, flower, thali, prasad, back, status);
-  const targets = { bell, diya, flowers: flower, aarti: thali, namaste: ba, prasad };
+  stage.append(scene, ba, dada, zone, cue, count, bell, diya, ...(agarbatti ? [agarbatti] : []), thali, flower, prasad, back, status);
+  const targets = { diya, agarbatti, aarti: thali };
 
   const previousLayer = music.currentLayer();
   music.layer('mandir');
@@ -183,6 +223,7 @@ export function openMandir(host, onBack, { from } = {}) {
     clearTimeout(t);
     timers.delete(t);
   };
+  const pause = (ms) => new Promise((resolve) => later(resolve, ms));
   const current = () => !disposed && stage.isConnected;
 
   // ------------------------------------------------------------ layout
@@ -224,6 +265,13 @@ export function openMandir(host, onBack, { from } = {}) {
     speech.cancel();
     void speech.say('digit_' + n);
   }
+  // Under the Chalisa, and inside a surprise, the things she touches freely answer
+  // with their own sound and picture but say nothing over the singing.
+  const singing = () => chalisa.playing || chalisa.loading || !!familyChalisa;
+  function sayFree(moment) {
+    if (singing() || surprises.running) return Promise.resolve();
+    return say(moment);
+  }
 
   // ------------------------------------------------------------ motion helpers
   function animate(el, frames, ms, easing = 'ease-in-out') {
@@ -248,139 +296,126 @@ export function openMandir(host, onBack, { from } = {}) {
     if (ms) animate(picture, [{ transform: 'none' }, { transform: 'translateY(-4%)' }, { transform: 'none' }], 420);
     if (ms) later(() => (picture.src = pose(person, person === 'ba' ? restingBa() : restingDada())), ms);
   }
-  const restingBa = () => (state.index === PUJA_STEPS.indexOf('prasad') ? 'prasad' : 'namaste');
+  const restingBa = () => 'namaste';
   const restingDada = () => {
-    if (state.index !== PUJA_STEPS.indexOf('aarti')) return 'bell';
-    if (state.aartiPhase === 'circle') return 'aarti';
+    if (!inPuja() || step() !== 'aarti') return 'bell';
     // Waiting for his aarti with folded hands; happy once he has had it.
-    return state.given.includes('dada') ? 'laughing' : 'namaste';
+    if (state.aartiPhase === 'give') return state.given.includes('dada') ? 'laughing' : 'namaste';
+    return 'aarti';
   };
 
   // ------------------------------------------------------------ the puja
   const state = {
     record: pujaRecord(null),
     level: PUJA_LEVELS[1],
-    index: 0,
+    did: new Set(),
     offered: [],
+    feet: { ganpati: 0, hanuman: 0 },
     shared: [],
+    prasadTurn: 0,
     circles: 0,
-    held: 0,
-    lit: false,
+    lastRound: 0,
+    // The puja is done for now (complete), and after its surprises the rug is back
+    // to how she found it, waiting for another (resting).
     complete: false,
+    resting: false,
+    lit: false,
+    incense: false,
+    lighting: false,
     wrong: 0,
     helped: new Set(),
     helping: false,
     nudges: 0,
-    flowerLifted: false,
-    asked: false,
+    againNudges: 0,
     pointer: null,
     ready: false,
-    // The aarti step: her circles, then the aarti to Ba and Dada, then her own turn.
+    // The aarti: her circles, then the Chalisa sings on, then it goes to Ba and Dada.
     aartiPhase: 'circle',
     given: [],
-    giving: null,
+    giving: false,
   };
   let nudge = 0;
 
-  function step() {
-    return stepName(state.index);
-  }
+  const step = () => STEPS.find((s) => !state.did.has(s)) || 'done';
+  const inPuja = () => state.ready && !state.complete;
+  const inCircle = () => inPuja() && step() === 'aarti' && state.aartiPhase === 'circle';
+
   function markNext() {
-    for (const [name, el] of Object.entries(targets)) el.classList.toggle('mandir-next', state.helping && name === step());
-    const findName = state.helping && step() === 'flowers' && state.level.nameMurti ? murtiToFind(day, state.offered) : null;
-    for (const id of ['ganpati', 'hanuman']) {
-      const invite = state.helping && step() === 'flowers' && !state.offered.includes(id) && (!findName || findName === id);
-      murtis[id].layer.classList.toggle('mandir-invite', invite || (state.flowerLifted && !state.offered.includes(id)));
-    }
-    dada.classList.remove('mandir-next');
-    if (step() === 'aarti' && state.aartiPhase === 'give') {
-      ba.classList.toggle('mandir-next', state.helping && !state.given.includes('ba'));
-      dada.classList.toggle('mandir-next', state.helping && !state.given.includes('dada'));
-      thali.classList.remove('mandir-next');
-    }
-    if (step() === 'aarti' && state.aartiPhase === 'self') thali.classList.add('mandir-next');
-    if (step() === 'prasad' && state.shared.includes('rayna')) {
-      dada.classList.toggle('mandir-next', state.helping && !state.shared.includes('dada'));
-      ba.classList.toggle('mandir-next', state.helping && !state.shared.includes('ba'));
-      prasad.classList.remove('mandir-next');
-    }
-    stage.dataset.step = step();
+    const s = inPuja() ? step() : null;
+    for (const [name, el] of Object.entries(targets))
+      el?.classList.toggle('mandir-next', state.helping && name === s && (name !== 'aarti' || state.aartiPhase === 'circle'));
+    diya.classList.toggle('mandir-again', state.resting);
+    stage.classList.toggle('mandir-zone-on', s === 'aarti' && state.aartiPhase === 'circle');
+    stage.classList.toggle('mandir-show-circle', state.helping && s === 'aarti' && state.aartiPhase === 'circle');
+    stage.dataset.step = state.resting ? 'again' : state.complete ? 'done' : step();
     stage.dataset.helping = String(state.helping);
   }
   /** Show the way: the next thing glows and Ba or Dada says it. */
+  let lastPointer = 0;
   function help(reason) {
-    if (state.complete || !state.ready) return;
+    if (!inPuja()) return;
     if (reason !== 'show') state.helped.add(step());
     state.helping = true;
     markNext();
+    lastPointer = performance.now();
     sayStep();
   }
   function sayStep() {
     const s = step();
-    if (s === 'flowers' && (state.level.nameMurti || state.offered.length)) {
-      const want = murtiToFind(day, state.offered);
-      state.asked = true;
-      if (want) return say('find_' + want);
-    }
-    if (s === 'prasad' && state.shared.includes('rayna')) return say('share');
-    if (s === 'aarti' && state.aartiPhase === 'give') return say('aarti_give');
-    if (s === 'aarti' && state.aartiPhase === 'self') return say('aarti_you');
-    return say(s);
+    if (s !== 'done' && !singing()) return say(s);
   }
   function quietFor(ms) {
     cancel(nudge);
-    if (state.complete || !state.ready) return;
+    if (state.resting) return quietAgain(Math.max(ms, 30000));
+    if (!inPuja()) return;
     nudge = later(() => {
-      if (state.pointer !== null || chalisa.playing || familyChalisa) return quietFor(4000);
+      if (step() === 'aarti' && state.aartiPhase !== 'circle') return;
+      if (state.pointer !== null || singing() || state.lighting) return quietFor(4000);
       if (!state.helping) return help('quiet');
       if (state.nudges >= 3) return;
       state.nudges++;
       sayStep();
-      if (step() === 'bell' || step() === 'namaste') sfx.play('mandir_bell');
+      if (inCircle()) orbit();
+      else pointTo(nextTarget());
       quietFor(12000);
     }, ms);
   }
-  function beginStep(first = false) {
+  /** A step's own counts start over the moment the one before it is done, so a quick
+   * touch before Ba has said the next step already counts for it. */
+  function resetStep() {
     state.wrong = 0;
     state.nudges = 0;
     state.circles = 0;
-    state.held = 0;
-    state.aartiEnding = false;
     state.aartiPhase = 'circle';
     state.given = [];
-    state.giving = null;
-    stage.classList.remove('mandir-aarti-lit', 'mandir-warm');
-    delete stage.dataset.aarti;
-    state.flowerLifted = false;
-    state.asked = false;
-    hold.style.setProperty('--held', '0');
+  }
+  function beginStep(first = false) {
     state.helping = state.level.cue === 'show';
-    if (step() === 'prasad') {
-      prasad.hidden = false;
-      baPicture.src = pose('ba', 'prasad');
+    if (step() === 'aarti') {
+      dadaPicture.src = pose('dada', 'aarti');
+      chalisa.preload(day);
+      showCount();
     }
-    if (step() === 'aarti') dadaPicture.src = pose('dada', 'aarti');
-    stage.classList.toggle('mandir-holding-step', step() === 'namaste');
     markNext();
-    if (first) return;
+    // Already lighting the agarbatti before Ba could ask for it: nothing to say.
+    if (first || state.lighting) return;
     if (state.level.cue === 'show') sayStep();
     else if (state.level.cue === 'ask') say('next');
     quietFor(state.level.cue === 'show' ? 9000 : state.level.helpAfter);
   }
-  function stepDone() {
-    state.index++;
+  function stepDone(name) {
+    state.did.add(name);
+    resetStep();
     saveToday();
-    if (state.index >= PUJA_STEPS.length) return finish();
-    later(() => beginStep(), 900);
+    cancel(nudge);
+    if (step() === 'done') return finish();
+    later(() => inPuja() && beginStep(), 900);
   }
-  /** Something out of order: it still answers softly, and help comes sooner. */
-  // Every out-of-order tap points at what comes next: it wiggles and pulses, and
-  // (not more than every few seconds) Ba or Dada says the step. Help for the ladder
-  // still counts only as before.
-  let lastPointer = 0;
-  function notYet(el) {
-    sfx.play('tap');
-    wobble(el);
+  /** Something done before its turn: it already answered in its own way; now what
+   * comes next shows itself, and (not more than every few seconds) is said. It is
+   * never told "not yet". For the ladder it counts as before. */
+  function redirect() {
+    if (!inPuja()) return;
     state.wrong++;
     const counts = !state.helping && state.wrong >= Math.max(1, state.level.wrongBeforeHelp);
     if (counts) help('wrong');
@@ -395,10 +430,24 @@ export function openMandir(host, onBack, { from } = {}) {
     quietFor(state.level.cue === 'show' ? 9000 : Math.max(5000, state.level.helpAfter));
   }
   function nextTarget() {
-    if (step() === 'aarti' && state.aartiPhase === 'give') return state.given.includes('ba') ? dada : ba;
-    if (step() === 'prasad' && state.shared.includes('rayna')) return state.shared.includes('dada') ? ba : dada;
-    if (step() === 'flowers' && !state.flowerLifted) return flower;
-    return targets[step()];
+    return targets[step()] || null;
+  }
+  /** While she is being shown the way: after something she touched freely has
+   * answered, what comes next in the puja pulses, and Ba says it (not more than
+   * every few seconds). From memory (levels 2 and 3) the quiet timer does this. */
+  let lastShown = 0;
+  function showNext() {
+    if (!inPuja() || !state.helping || state.lighting || (step() === 'aarti' && state.aartiPhase !== 'circle')) return;
+    if (performance.now() - lastShown < 4000) return;
+    lastShown = performance.now();
+    later(() => {
+      if (!inPuja() || state.lighting || state.pointer !== null) return;
+      pointTo(nextTarget());
+      if (performance.now() - lastPointer > 8000) {
+        lastPointer = performance.now();
+        sayStep();
+      }
+    }, 2200);
   }
   function pointTo(el) {
     if (!el) return;
@@ -408,44 +457,12 @@ export function openMandir(host, onBack, { from } = {}) {
     el.classList.add('mandir-point');
     later(() => el.classList.remove('mandir-point'), 1700);
   }
-  // After the puja and its surprises: the bell pulses until she rings it, and any
-  // other tap wiggles it, with a short "Ring the bell!" now and then.
-  let lastRing = 0;
-  function inviteAgain(speak) {
-    if (!current() || !state.complete || surprises.running) return;
-    bell.classList.add('mandir-again');
-    stage.dataset.again = 'ring';
-    if (speak) {
-      lastRing = performance.now();
-      say('again');
-    }
-  }
-  function pointAtBell(speak = true) {
-    if (!state.complete || surprises.running) return;
-    bell.classList.add('mandir-again');
-    pointTo(bell);
-    if (speak && performance.now() - lastRing > 7000) {
-      lastRing = performance.now();
-      say('ring');
-    }
-  }
-  const afterSurprises = () => inviteAgain(true);
   function wake() {
+    if (state.resting) return quietAgain(30000);
     quietFor(state.helping ? 9000 : state.level.cue === 'show' ? 9000 : state.level.helpAfter);
   }
 
-  // ------------------------------------------------------------ the props
-  function ringBell() {
-    dadaPicture.src = pose('dada', 'bell');
-    sfx.play('mandir_bell');
-    status.textContent = 'The bell rings.';
-    animate(
-      bell.firstChild,
-      [{ transform: 'rotate(-17deg)' }, { transform: 'rotate(18deg)' }, { transform: 'rotate(-7deg)' }, { transform: 'none' }],
-      720,
-    );
-    animate(dadaPicture, [{ transform: 'rotate(0)' }, { transform: 'rotate(2deg)' }, { transform: 'none' }], 520);
-  }
+  // ------------------------------------------------------------ the diya
   function lightDiya() {
     state.lit = true;
     stage.classList.add('mandir-is-lit');
@@ -455,51 +472,155 @@ export function openMandir(host, onBack, { from } = {}) {
     status.textContent = 'The diya is glowing.';
     animate(lamp, [{ filter: 'brightness(.85)' }, { filter: 'brightness(1.18)' }, { filter: 'none' }], 650);
   }
-  function propTap(name) {
+  function flicker() {
+    sfx.play('mandir_wick');
+    animate(lamp, [{ filter: 'brightness(1)' }, { filter: 'brightness(1.25)' }, { filter: 'none' }], 500);
+  }
+  function diyaTap() {
     if (!state.ready) return;
     wake();
-    if (state.complete) {
-      // After the puja everything still answers; the bell starts another one
-      // (but not in the middle of a surprise, and in Dada's bell game it is hers).
-      if (surprises.claim(name)) return;
-      if (name === 'bell') {
-        if (surprises.running) return ringRugBell();
-        return again();
-      }
-      if (name === 'diya') animate(lamp, [{ filter: 'brightness(1)' }, { filter: 'brightness(1.25)' }, { filter: 'none' }], 500);
-      if (name === 'flowers') wobble(flower);
-      if (name === 'prasad') wobble(prasad);
-      return pointAtBell();
-    }
-    const at = PUJA_STEPS.indexOf(name);
-    if (name === 'bell' && at < state.index) return ringBell();
-    if (name === 'diya' && at < state.index) return void animate(lamp, [{ filter: 'brightness(1)' }, { filter: 'brightness(1.25)' }, { filter: 'none' }], 500);
-    if (at !== state.index) return notYet(targets[name]);
-    if (name === 'bell') {
-      ringBell();
-      return stepDone();
-    }
-    if (name === 'diya') {
-      lightDiya();
-      return stepDone();
-    }
-    if (name === 'flowers') {
-      state.flowerLifted = !state.flowerLifted;
-      flower.classList.toggle('mandir-lifted', state.flowerLifted);
-      sfx.play('mandir_petals');
-      if (!state.helping && state.level.nameMurti) sayStep();
-      return markNext();
-    }
-    if (name === 'prasad') return takePrasad();
+    if (surprises.claim('diya')) return;
+    if (state.resting) return again();
+    if (state.lit) return flicker();
+    lightDiya();
+    if (inPuja()) stepDone('diya');
   }
 
-  // ------------------------------------------------------------ the murtis
+  // ------------------------------------------------------------ the agarbatti
+  function flamePoint() {
+    const r = drawnRect(lamp);
+    return { x: r.left + r.width * DIYA_FLAME[0], y: r.top + r.height * DIYA_FLAME[1] };
+  }
+  /** The sticks lift out of the stand, their tips go into the diya's flame and
+   * catch, and they go home; then the smoke rises. `from`: where her finger left them. */
+  function lightAgarbatti(from = null) {
+    state.lighting = true;
+    cancel(nudge);
+    agarbatti.classList.remove('mandir-next');
+    sfx.play('mandir_petals');
+    sticks.style.transform = '';
+    const s = sticks.getBoundingClientRect();
+    const f = flamePoint();
+    // They turn about their foot (bottom centre) so the tips meet the flame.
+    const reach = s.height * (1 - AGARBATTI.tip[1]);
+    const ox = s.left + s.width / 2,
+      oy = s.bottom;
+    const tilt = f.x < ox ? -38 : 38;
+    const rad = (tilt * Math.PI) / 180;
+    const tx = f.x - ox - reach * Math.sin(rad),
+      ty = f.y - oy + reach * Math.cos(rad);
+    const there = `translate(${tx}px, ${ty}px) rotate(${tilt}deg)`;
+    animate(
+      sticks,
+      [
+        { transform: from ? `translate(${from.x}px, ${from.y}px)` : 'none' },
+        { transform: `translate(${tx * 0.4}px, ${Math.min(ty, 0) * 0.4 - s.height * 0.35}px) rotate(${tilt * 0.4}deg)`, offset: 0.3 },
+        { transform: there, offset: 0.5 },
+        { transform: there, offset: 0.66 },
+        { transform: 'none' },
+      ],
+      1750,
+    );
+    later(() => {
+      sticks.src = AGARBATTI.lit;
+      sfx.play('mandir_agarbatti');
+      animate(lamp, [{ filter: 'brightness(1)' }, { filter: 'brightness(1.3)' }, { filter: 'none' }], 420);
+    }, 950);
+    later(() => {
+      state.lighting = false;
+      state.incense = true;
+      stage.classList.add('mandir-incense');
+      status.textContent = 'The agarbatti is lit.';
+      if (inPuja() && step() === 'agarbatti') stepDone('agarbatti');
+    }, 1800);
+  }
+  function wiggleSticks() {
+    sfx.play('mandir_petals');
+    animate(sticks, [{ transform: 'none' }, { transform: 'rotate(-5deg)' }, { transform: 'rotate(4deg)' }, { transform: 'none' }], 520);
+  }
+  function puff() {
+    sfx.play('mandir_agarbatti');
+    agarbatti.classList.remove('mandir-puff');
+    void agarbatti.offsetWidth;
+    agarbatti.classList.add('mandir-puff');
+    later(() => agarbatti.classList.remove('mandir-puff'), 1700);
+    animate(sticks, [{ transform: 'none' }, { transform: 'rotate(-3deg)' }, { transform: 'rotate(2deg)' }, { transform: 'none' }], 520);
+  }
+  function agarbattiTap() {
+    if (!state.ready || Date.now() - Number(agarbatti.dataset.dragged || 0) < 400) return;
+    wake();
+    if (surprises.claim('agarbatti') || state.lighting) return;
+    if (state.incense) return puff();
+    if (state.lit) return lightAgarbatti();
+    // No flame yet: the sticks rustle, and the diya shows itself.
+    wiggleSticks();
+    if (inPuja()) return redirect();
+    if (state.resting) pointTo(diya);
+  }
+  // The sticks carried by finger: wherever she lets go, they go to the flame.
+  let stickDrag = null;
+  if (agarbatti) {
+    agarbatti.addEventListener('pointerdown', (e) => {
+      if (!state.ready || stickDrag || !e.isPrimary || state.lighting || state.incense) return;
+      stickDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, moved: false };
+      try {
+        agarbatti.setPointerCapture(e.pointerId);
+      } catch {}
+    });
+    agarbatti.addEventListener('pointermove', (e) => {
+      if (!stickDrag || e.pointerId !== stickDrag.id) return;
+      stickDrag.dx = e.clientX - stickDrag.x;
+      stickDrag.dy = e.clientY - stickDrag.y;
+      if (Math.hypot(stickDrag.dx, stickDrag.dy) > 10) stickDrag.moved = true;
+      if (stickDrag.moved) sticks.style.transform = `translate(${stickDrag.dx}px, ${stickDrag.dy}px)`;
+    });
+    const letGo = (e) => {
+      if (!stickDrag || e.pointerId !== stickDrag.id) return;
+      const d = stickDrag;
+      stickDrag = null;
+      sticks.style.transform = '';
+      if (!d.moved || e.type !== 'pointerup') return;
+      agarbatti.dataset.dragged = String(Date.now());
+      wake();
+      if (state.lit) return lightAgarbatti({ x: d.dx, y: d.dy });
+      animate(sticks, [{ transform: `translate(${d.dx}px, ${d.dy}px)` }, { transform: 'none' }], 380);
+      wiggleSticks();
+      if (inPuja()) redirect();
+      else if (state.resting) pointTo(diya);
+    };
+    agarbatti.addEventListener('pointerup', letGo);
+    agarbatti.addEventListener('pointercancel', letGo);
+    agarbatti.addEventListener('lostpointercapture', letGo);
+  }
+
+  // ------------------------------------------------------------ the bell (hers, any time)
+  function ringBell() {
+    setPose(dadaPicture, 'dada', 'bell', 1500);
+    sfx.play('mandir_bell');
+    status.textContent = 'The bell rings.';
+    animate(
+      bell.firstChild,
+      [{ transform: 'rotate(-17deg)' }, { transform: 'rotate(18deg)' }, { transform: 'rotate(-7deg)' }, { transform: 'none' }],
+      720,
+    );
+  }
+  function bellTap() {
+    if (!state.ready) return;
+    wake();
+    // In Dada's bell game the bell is hers to echo him.
+    if (surprises.claim('bell')) return;
+    if (surprises.running) return ringRugBell();
+    ringBell();
+    showNext();
+  }
+
+  // ------------------------------------------------------------ the murtis and the marigolds
   function murtiAnswer(id) {
     blessVisual(id);
     sfx.play(id === 'ganpati' ? 'mandir_ganpati' : 'mandir_hanuman');
     status.textContent = id === 'ganpati' ? 'Ganpati Bappa Morya!' : 'Jai Hanuman!';
     stage.dataset.darshan = id;
-    say(id);
+    if (!singing()) say(id);
   }
   function blessVisual(id) {
     const m = murtis[id];
@@ -512,13 +633,19 @@ export function openMandir(host, onBack, { from } = {}) {
       later(() => (m.paint.src = look.murti[id]), 1700);
     }
   }
+  /** A marigold for him: it flies to his feet (three at most stay there). */
   function offerTo(id) {
-    state.offered.push(id);
+    if (!state.offered.includes(id)) state.offered.push(id);
+    state.feet[id]++;
+    const feet = murtis[id].feet;
+    while (feet.children.length >= 3) feet.firstElementChild.remove();
     const bloom = image(prop('flower'), 'mandir-offered');
-    bloom.style.setProperty('--tilt', (id === 'ganpati' ? -10 : 9) + 'deg');
-    murtis[id].feet.append(bloom);
+    bloom.style.setProperty('--tilt', (id === 'ganpati' ? -10 : 9) + (state.feet[id] % 3) * 7 - 7 + 'deg');
+    feet.append(bloom);
     flyFrom(flower, bloom);
     sfx.play('mandir_petals');
+    later(() => murtiAnswer(id), 420);
+    saveToday();
   }
   function flyFrom(from, to) {
     if (reducedMotion()) return;
@@ -535,43 +662,27 @@ export function openMandir(host, onBack, { from } = {}) {
         { transform: 'none', opacity: 1 },
       ],
       620,
-      'ease-out',
     );
   }
   function murtiTap(id) {
     if (!state.ready) return;
     if (kanha?.claim(id) || surprises.claim(id)) return;
     wake();
-    if (state.complete) {
-      // He answers in his own voice; the bell only wiggles.
-      murtiAnswer(id);
-      return void pointAtBell(false);
-    }
-    if (step() !== 'flowers' || state.offered.includes(id)) return murtiAnswer(id);
-    // Ba only expects one by name once she has asked for him.
-    const want = state.asked ? murtiToFind(day, state.offered) : null;
-    if (want && want !== id) {
-      // The other murti still answers with its own name, so she hears who he is;
-      // the flower stays in her hand for the one Ba asked for.
-      murtiAnswer(id);
-      state.wrong++;
-      later(() => help('wrong'), 1700);
-      return;
-    }
-    offerTo(id);
     murtiAnswer(id);
-    state.flowerLifted = false;
-    flower.classList.remove('mandir-lifted');
-    if (state.offered.length >= 2) return later(stepDone, 1200);
-    saveToday();
-    markNext();
-    if (state.helping || state.level.nameMurti) later(sayStep, 1900);
+    showNext();
+  }
+  function flowerTap() {
+    if (!state.ready) return;
+    wake();
+    if (surprises.claim('flowers')) return;
+    offerTo(nextMurti(state.feet));
+    showNext();
   }
 
-  // A marigold carried by finger onto a murti is offered too.
+  // A marigold carried by finger onto a murti, or up toward one, is offered to him.
   let carry = null;
   flower.addEventListener('pointerdown', (e) => {
-    if (!state.ready || state.complete || step() !== 'flowers' || carry || !e.isPrimary) return;
+    if (!state.ready || carry || !e.isPrimary) return;
     carry = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
     try {
       flower.setPointerCapture(e.pointerId);
@@ -586,16 +697,28 @@ export function openMandir(host, onBack, { from } = {}) {
   });
   const drop = (e) => {
     if (!carry || e.pointerId !== carry.id) return;
-    const moved = carry.moved;
+    const { moved, y } = carry;
     carry = null;
     flower.firstElementChild.style.transform = '';
     if (!moved || e.type === 'pointercancel') return;
     flower.dataset.dragged = String(Date.now());
+    wake();
     const hit = document
       .elementsFromPoint(e.clientX, e.clientY)
       .find((el) => el.classList?.contains('mandir-murti'));
-    if (hit) murtiTap(hit.dataset.murti);
-    else markNext();
+    let id = hit?.dataset.murti || null;
+    if (!id && e.clientY < y - 40) {
+      // Let go on the way up: it goes to the murti nearer where she let go.
+      const mid = (id2) => {
+        const r = murtis[id2].hit.getBoundingClientRect();
+        return Math.abs(r.left + r.width / 2 - e.clientX);
+      };
+      id = mid('ganpati') <= mid('hanuman') ? 'ganpati' : 'hanuman';
+    }
+    if (!id) return void sfx.play('mandir_petals');
+    if (kanha?.claim(id) || surprises.claim(id)) return;
+    offerTo(id);
+    showNext();
   };
   flower.addEventListener('pointerup', drop);
   flower.addEventListener('pointercancel', drop);
@@ -608,37 +731,76 @@ export function openMandir(host, onBack, { from } = {}) {
     true,
   );
 
+  // ------------------------------------------------------------ prasad (hers, any time)
+  // One for her, then one for Dada, then one for Ba, and round again.
+  const PRASAD_FOR = ['rayna', 'dada', 'ba'];
+  let prasadAt = 0;
+  function prasadTap() {
+    if (!state.ready) return;
+    wake();
+    if (surprises.claim('prasad')) return;
+    if (performance.now() - prasadAt < 900) return void wobble(prasad);
+    prasadAt = performance.now();
+    const who = PRASAD_FOR[state.prasadTurn++ % PRASAD_FOR.length];
+    if (!state.shared.includes(who)) state.shared.push(who);
+    sfx.play('munch');
+    if (who === 'rayna') {
+      animate(prasad.firstChild, [{ transform: 'none' }, { transform: 'translateY(-18%) scale(1.15)' }, { transform: 'none' }], 600);
+      status.textContent = 'Prasad for Rayna.';
+      sayFree('prasad');
+    } else {
+      const person = who === 'dada' ? dada : ba;
+      const p = person.getBoundingClientRect(),
+        b = prasad.getBoundingClientRect();
+      const dx = (p.left + p.width / 2 - (b.left + b.width / 2)) * 0.3;
+      animate(
+        prasad.firstChild,
+        [{ transform: 'none' }, { transform: `translate(${dx}px, ${-b.height * 0.25}px) rotate(${dx < 0 ? -8 : 8}deg)`, offset: 0.45 }, { transform: 'none' }],
+        700,
+      );
+      if (who === 'dada') setPose(dadaPicture, 'dada', 'laughing', 1800);
+      else setPose(baPicture, 'ba', 'clapping', 1800);
+      status.textContent = who === 'dada' ? 'Prasad for Dada.' : 'Prasad for Ba.';
+      sayFree(who === 'dada' ? 'yum_dada' : 'yum_ba');
+    }
+    saveToday();
+    showNext();
+  }
+
   // ------------------------------------------------------------ the aarti
   let path = [],
     origin = null,
-    carried = null;
+    carried = null,
+    grabbed = null;
   function aartiStart(e) {
     if (state.pointer !== null || e.button > 0 || !e.isPrimary || !state.ready) return;
+    // While the Chalisa sings on and the aarti goes to Ba and Dada, it goes by itself.
+    if (inPuja() && step() === 'aarti' && state.aartiPhase !== 'circle') return void flare();
     state.pointer = e.pointerId;
-    if (step() === 'aarti' && !state.complete && state.aartiPhase === 'circle') startChalisa();
+    grabbed = e.currentTarget;
+    if (inCircle()) startChalisa();
     const r = thali.getBoundingClientRect();
     origin = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
     path = [{ x: e.clientX, y: e.clientY }];
     stage.classList.add('mandir-circling');
     try {
-      thali.setPointerCapture(e.pointerId);
+      grabbed.setPointerCapture(e.pointerId);
     } catch {}
     e.preventDefault();
   }
   function aartiMove(e) {
-    if (e.pointerId !== state.pointer) return;
+    if (e.pointerId !== state.pointer || !origin) return;
     const p = { x: e.clientX, y: e.clientY };
     if (Math.hypot(p.x - path.at(-1).x, p.y - path.at(-1).y) < 2) return;
     path.push(p);
     if (path.length > 2400) path = path.slice(-1200);
-    // While circling it stays near its place; carrying it to Ba or Dada it goes anywhere.
-    const carrying = step() === 'aarti' && state.aartiPhase !== 'circle';
-    const limit = carrying ? Math.max(stage.clientWidth, stage.clientHeight) : stage.clientHeight * 0.32;
+    // While circling it stays near its place; carried to Ba or Dada it goes anywhere.
+    const limit = inCircle() ? stage.clientHeight * 0.32 : Math.max(stage.clientWidth, stage.clientHeight);
     const dx = Math.max(-limit, Math.min(limit, p.x - origin.x)),
       dy = Math.max(-limit, Math.min(limit, p.y - origin.y));
     tray.style.transform = `translate(${dx}px, ${dy}px)`;
     carried = { x: dx, y: dy };
-    if (step() === 'aarti' && !state.complete && !carrying) {
+    if (inCircle()) {
       const loops = loopCount(path);
       if (loops > (path.loops || 0)) {
         path.loops = loops;
@@ -646,93 +808,139 @@ export function openMandir(host, onBack, { from } = {}) {
       }
     }
   }
-  function circleMade() {
-    // However her circling began (on the thali or sliding onto it), the Chalisa starts.
-    if (step() === 'aarti' && !state.complete && state.aartiPhase === 'circle') startChalisa();
-    state.circles++;
-    dadaPicture.src = pose('dada', 'aarti');
-    count.textContent = '';
-    for (let i = 0; i < state.level.circles; i++) {
-      const flame = image(prop('diya-lit'), i < state.circles ? 'is-done' : '');
-      count.append(flame);
+  function aartiEnd(e, cancelled = false) {
+    if (e.pointerId !== state.pointer) return;
+    if (!cancelled) aartiMove(e);
+    const loops = path.loops || 0;
+    const first = path[0],
+      last = path.at(-1);
+    const travelled = first && last ? Math.hypot(last.x - first.x, last.y - first.y) : 0;
+    const dropAt = carried;
+    state.pointer = null;
+    path = [];
+    origin = null;
+    carried = null;
+    tray.style.transform = '';
+    stage.classList.remove('mandir-circling');
+    try {
+      grabbed?.releasePointerCapture(e.pointerId);
+    } catch {}
+    grabbed = null;
+    if (cancelled) return;
+    wake();
+    // Her circles finished mid-stroke: the aarti goes on by itself now.
+    if (inPuja() && step() === 'aarti' && state.aartiPhase !== 'circle') return;
+    if (inCircle()) {
+      // Every touch of the aarti goes round at least once: a tap, a push or a
+      // scribble turns it once by itself; each loop of her finger already counted.
+      if (!loops) autoRound(travelled > 12 ? dropAt : null);
+      return;
     }
+    if (surprises.claim('thali')) return;
+    // Let go anywhere toward Ba or Dada, and the lit aarti goes to them.
+    const who = state.lit && travelled > 12 ? towardWhom(last.x - first.x, last.y - first.y) : null;
+    if (who) return void freeGive(who, dropAt);
+    orbit(travelled > 12 ? dropAt : null);
+    if (inPuja()) redirect();
+  }
+  /** One round by itself (a tap, or a push that was not a loop). */
+  function autoRound(fromAt = null) {
+    if (performance.now() - state.lastRound < 650) return void flare();
+    orbit(fromAt);
+    circleMade();
+  }
+  function flare() {
+    animate(tray, [{ filter: 'none' }, { filter: 'brightness(1.25) drop-shadow(0 -4px 12px #ffbd3e)' }, { filter: 'none' }], 500);
+  }
+  function showCount() {
+    count.textContent = '';
+    for (let i = 0; i < state.level.circles; i++) count.append(image(prop('diya-lit'), i < state.circles ? 'is-done' : ''));
+  }
+  function circleMade() {
+    if (!inCircle()) return;
+    // However her circling began, the Chalisa starts.
+    startChalisa();
+    state.circles++;
+    state.lastRound = performance.now();
+    dadaPicture.src = pose('dada', 'aarti');
+    showCount();
     stage.classList.add('mandir-counting');
     sfx.play('chime');
     // Under the Chalisa the flames do the counting; nothing talks over the singing.
-    if (!chalisa.playing && !chalisa.loading && !familyChalisa) sayDigit(Math.min(9, state.circles));
+    if (!singing()) sayDigit(Math.min(9, state.circles));
     status.textContent = `The aarti thali went round ${state.circles}.`;
     stage.dataset.circles = String(state.circles);
     if (state.circles >= state.level.circles) {
-      state.index === PUJA_STEPS.indexOf('aarti') && (state.circles = state.level.circles);
-      later(aartiDone, 700);
+      state.aartiPhase = 'singing';
+      cancel(nudge);
+      markNext();
+      later(() => void aartiDone(), 700);
     }
   }
-  function aartiDone() {
-    if (step() !== 'aarti' || state.aartiEnding) return;
-    state.aartiEnding = true;
+  /** Her circles are done: the aarti keeps going round while the Chalisa sings on to
+   * the end of a line (at least eight seconds in), then it goes to Ba and Dada. */
+  async function aartiDone() {
+    if (!inPuja() || step() !== 'aarti' || state.aartiPhase !== 'singing') return;
     stage.classList.add('mandir-aarti');
-    const after = () => {
-      if (!current() || step() !== 'aarti') return;
-      stage.classList.remove('mandir-aarti', 'mandir-counting');
-      count.textContent = '';
-      startGiving();
-    };
-    // The Chalisa sings on to the end of its line, then fades, then Ba speaks.
-    // Still loading when her circles are done: let it go, and the bells play instead.
-    if (chalisa.loading) chalisa.stop();
+    const waving = reducedMotion() ? null : tray.animate?.(roundFrames(), { duration: 1800, iterations: Infinity });
+    if (chalisa.loading) await chalisa.whenStarted(2500);
+    if (!current()) return;
     if (chalisa.playing) {
       stage.dataset.chalisa = 'ending';
-      return void chalisa.finish().then(() => {
-        delete stage.dataset.chalisa;
-        after();
-      });
+      await chalisa.finish(CHALISA_AT_LEAST);
+      delete stage.dataset.chalisa;
+    } else if (familyChalisa) await familyChalisa;
+    else {
+      sfx.play('mandir_aarti');
+      await pause(2600);
     }
-    if (familyChalisa) return void familyChalisa.then(after);
-    sfx.play('mandir_aarti');
-    later(after, 1800);
+    waving?.cancel();
+    if (!current() || !inPuja() || step() !== 'aarti') return;
+    stage.classList.remove('mandir-aarti', 'mandir-counting');
+    count.textContent = '';
+    await giveAll();
+  }
+  function roundFrames(r = Math.max(14, Math.min(38, stage.clientHeight * 0.045))) {
+    return Array.from({ length: 13 }, (_, i) => ({
+      transform: `translate(${Math.sin((i * Math.PI) / 6) * r}px,${(Math.cos((i * Math.PI) / 6) - 1) * r}px)`,
+    }));
   }
 
   // ------------------------------------------------------------ the aarti for Ba and Dada
-  // Balk, Dec 9: "giving Jai from the arti to bhagavan and ba and dada". After her
-  // circles she carries the lit thali to Ba and to Dada (a tap on them, a drag onto
-  // them, or a tap on the thali all bring it); each takes the aarti and says Jai.
-  // Then it comes to her. Like the prasad, the step is done once everyone has had it.
-  function startGiving() {
-    if (!current() || step() !== 'aarti' || state.complete || state.aartiPhase !== 'circle') return;
+  // Balk, Dec 10: "you would assume you would drag the arthi there, but you actually
+  // have to tap them instead". Now it goes to them by itself after her circles: round
+  // once in front of each, their hands over the flame and to their eyes, and Jai.
+  // Carried toward either of them any other time, it goes to them too.
+  async function giveAll() {
     state.aartiPhase = 'give';
-    state.helping = state.level.cue === 'show';
+    state.given = [];
     stage.dataset.aarti = 'give';
     stage.classList.add('mandir-aarti-lit');
     dadaPicture.src = pose('dada', restingDada());
-    status.textContent = 'Bring the aarti to Ba and Dada.';
     markNext();
-    say('aarti_give');
-    quietFor(state.helping ? 9000 : Math.max(6000, state.level.helpAfter));
-  }
-  const waitingFor = () => ['ba', 'dada'].find((who) => !state.given.includes(who));
-  /** Whose picture a carried thali was let go over (a generous reach), if anyone's. */
-  function droppedOn(point) {
-    if (!point) return null;
-    for (const [who, el] of [['ba', ba], ['dada', dada]]) {
-      const r = el.getBoundingClientRect();
-      const padX = r.width * 0.2,
-        padY = r.height * 0.1;
-      if (point.x >= r.left - padX && point.x <= r.right + padX && point.y >= r.top - padY && point.y <= r.bottom + padY) return who;
+    for (const who of ['ba', 'dada']) {
+      if (!current() || !inPuja()) return;
+      giveTo(who);
+      await pause(2500);
     }
-    return null;
+    if (!current() || !inPuja()) return;
+    toHer();
+    await pause(1700);
+    stage.classList.remove('mandir-aarti-lit');
+    delete stage.dataset.aarti;
+    if (inPuja() && step() === 'aarti') stepDone('aarti');
   }
-  function giveAarti(who, from = null) {
-    if (step() !== 'aarti' || state.aartiPhase !== 'give' || state.complete) return false;
-    if (state.giving) return true;
-    if (state.given.includes(who)) return false;
-    state.giving = who;
-    state.given.push(who);
-    cancel(nudge);
+  function giveTo(who, { fromAt = null, speak = true } = {}) {
     const person = who === 'ba' ? ba : dada;
     const picture = who === 'ba' ? baPicture : dadaPicture;
+    if (!state.given.includes(who)) state.given.push(who);
     // The thali travels to them, goes round once in front of them, and comes home.
     const t = tray.getBoundingClientRect();
     const p = person.getBoundingClientRect();
+    const fx = fromAt?.x || 0,
+      fy = fromAt?.y || 0;
+    // t is the thali at home (its drag offset is already cleared); fx, fy is where
+    // her finger left it, the animation's first frame.
     const dx = p.left + p.width / 2 - (t.left + t.width / 2),
       dy = p.top + p.height * 0.6 - (t.top + t.height / 2);
     const r = Math.max(10, Math.min(26, stage.clientHeight * 0.03));
@@ -743,65 +951,47 @@ export function openMandir(host, onBack, { from } = {}) {
     animate(
       tray,
       [
-        { transform: from ? `translate(${from.x}px, ${from.y}px)` : 'none', offset: 0 },
+        { transform: fromAt ? `translate(${fx}px, ${fy}px)` : 'none', offset: 0 },
         ...round,
         { transform: `translate(${dx}px, ${dy}px)`, offset: 0.8 },
         { transform: 'none', offset: 1 },
       ],
-      2600,
+      2300,
     );
     later(() => {
-      if (step() !== 'aarti' || state.complete) return;
+      if (!current()) return;
       // They take it: hands over the flame, then to their eyes, and a happy Jai.
-      setPose(picture, who, AARTI_TAKE.ready ? AARTI_TAKE.pose : AARTI_TAKE.fallback[who], 1900);
+      setPose(picture, who, AARTI_TAKE.ready ? AARTI_TAKE.pose : AARTI_TAKE.fallback[who], 1700);
       person.classList.add('mandir-taking');
       sfx.play('chime');
       status.textContent = who === 'ba' ? 'Ba takes the aarti. Jai Shri Krishna!' : 'Dada takes the aarti. Jai Shri Krishna!';
-      say(who === 'ba' ? 'jai_ba' : 'jai_dada');
-    }, 800);
-    later(() => {
-      person.classList.remove('mandir-taking');
-      state.giving = null;
-      if (step() !== 'aarti' || state.complete) return;
-      saveToday();
-      markNext();
-      if (!waitingFor()) return void later(startSelf, 500);
-      quietFor(state.helping ? 9000 : Math.max(6000, state.level.helpAfter));
-    }, 2700);
-    return true;
+      if (speak) say(who === 'ba' ? 'jai_ba' : 'jai_dada');
+    }, 750);
+    later(() => person.classList.remove('mandir-taking'), 2500);
   }
-  function startSelf() {
-    if (!current() || step() !== 'aarti' || state.complete || state.aartiPhase !== 'give') return;
-    state.aartiPhase = 'self';
-    stage.dataset.aarti = 'self';
-    markNext();
-    say('aarti_you');
-    quietFor(9000);
-  }
-  function takeAartiSelf() {
-    if (step() !== 'aarti' || state.aartiPhase !== 'self' || state.complete) return;
-    state.aartiPhase = 'taken';
-    stage.dataset.aarti = 'taken';
-    cancel(nudge);
-    markNext();
-    // The thali comes up close, as if held out to her, and its warmth fills the room.
+  /** Last, the aarti comes close to her, and its warmth fills the room. */
+  function toHer() {
     const t = tray.getBoundingClientRect();
     const s = stage.getBoundingClientRect();
     const dx = s.left + s.width / 2 - (t.left + t.width / 2),
       dy = s.top + s.height * 0.6 - (t.top + t.height / 2);
     const near = `translate(${dx}px, ${dy}px) scale(1.9)`;
-    animate(tray, [{ transform: 'none' }, { transform: near, offset: 0.35 }, { transform: near, offset: 0.7 }, { transform: 'none' }], 2200);
+    animate(tray, [{ transform: 'none' }, { transform: near, offset: 0.35 }, { transform: near, offset: 0.7 }, { transform: 'none' }], 1700);
     stage.classList.add('mandir-warm');
     sfx.play('chime');
-    status.textContent = 'Your turn for the aarti. Jai Shri Krishna!';
-    say('jai_you');
-    setPose(baPicture, 'ba', 'clapping', 1800);
+    status.textContent = 'The aarti comes to Rayna. Jai Shri Krishna!';
+    setPose(baPicture, 'ba', 'clapping', 1600);
     later(() => stage.classList.remove('mandir-warm'), 2100);
-    later(() => {
-      stage.classList.remove('mandir-aarti-lit');
-      delete stage.dataset.aarti;
-      if (step() === 'aarti' && !state.complete) stepDone();
-    }, 2300);
+  }
+  let lastFreeGive = 0;
+  function freeGive(who, fromAt) {
+    if (state.giving) return;
+    state.giving = true;
+    later(() => (state.giving = false), 2400);
+    const speak = performance.now() - lastFreeGive > 5000 && !singing() && !surprises.running;
+    lastFreeGive = performance.now();
+    giveTo(who, { fromAt, speak });
+    if (inPuja()) later(() => pointTo(nextTarget()), 2600);
   }
   // Dada's own recording of the Chalisa line wins; otherwise the licensed recording.
   const chalisa = openChalisa();
@@ -817,192 +1007,73 @@ export function openMandir(host, onBack, { from } = {}) {
       if (chalisa.playing) stage.dataset.chalisa = 'playing';
     });
   }
-  function orbit() {
-    // Dada shows the circle with the thali.
+  function orbit(fromAt = null) {
+    // The thali goes round once (Dada shows the circle).
     stage.classList.add('mandir-aarti-show');
-    dadaPicture.src = pose('dada', 'aarti');
-    const radius = Math.max(14, Math.min(38, stage.clientHeight * 0.045));
-    const frames = Array.from({ length: 13 }, (_, i) => ({
-      transform: `translate(${Math.sin((i * Math.PI) / 6) * radius}px,${(Math.cos((i * Math.PI) / 6) - 1) * radius}px)`,
-    }));
-    animate(tray, frames, 1100);
+    if (inCircle()) dadaPicture.src = pose('dada', 'aarti');
+    const frames = roundFrames();
+    if (fromAt) frames.unshift({ transform: `translate(${fromAt.x}px, ${fromAt.y}px)` });
+    animate(tray, frames, fromAt ? 1150 : 900);
     later(() => stage.classList.remove('mandir-aarti-show'), 1150);
   }
-  function aartiEnd(e, cancelled = false) {
-    if (e.pointerId !== state.pointer) return;
-    if (!cancelled) aartiMove(e);
-    const loops = path.loops || 0;
-    const travelled = path.length > 1 ? Math.hypot(path.at(-1).x - path[0].x, path.at(-1).y - path[0].y) : 0;
-    const last = path.at(-1),
-      drop = carried;
-    state.pointer = null;
-    path = [];
-    origin = null;
-    carried = null;
-    tray.style.transform = '';
-    stage.classList.remove('mandir-circling');
-    try {
-      thali.releasePointerCapture(e.pointerId);
-    } catch {}
-    if (cancelled) return;
-    wake();
-    if (step() === 'aarti' && !state.complete && state.aartiPhase !== 'circle') {
-      if (state.aartiPhase === 'self') return takeAartiSelf();
-      if (state.aartiPhase !== 'give') return;
-      const onto = droppedOn(last);
-      if (onto && giveAarti(onto, drop)) return;
-      // A tap on the thali carries it to whoever is still waiting.
-      if (travelled < 12 && giveAarti(waitingFor())) return;
-      // Let go somewhere else: it glides home and the ones still waiting glow.
-      if (drop) animate(tray, [{ transform: `translate(${drop.x}px, ${drop.y}px)` }, { transform: 'none' }], 420);
-      state.helping = true;
-      return markNext();
-    }
-    if (state.complete) {
-      if (surprises.claim('thali')) return;
-      orbit();
-      return void pointAtBell();
-    }
-    if (step() !== 'aarti') {
-      if (PUJA_STEPS.indexOf('aarti') < state.index) return void orbit();
-      return notYet(thali);
-    }
-    if (!loops) {
-      // A tap or a straight push: Dada shows how, and it never counts against her.
-      orbit();
-      sfx.play('tap');
-      if (travelled < 12 || !state.helping) help(state.helping ? 'show' : 'wrong');
-    }
+  for (const el of [thali, zone]) {
+    el.addEventListener('pointerdown', aartiStart);
+    el.addEventListener('pointermove', aartiMove);
+    el.addEventListener('pointerup', (e) => aartiEnd(e));
+    el.addEventListener('pointercancel', (e) => aartiEnd(e, true));
+    el.addEventListener('lostpointercapture', (e) => aartiEnd(e, true));
   }
-  thali.addEventListener('pointerdown', aartiStart);
-  thali.addEventListener('pointermove', aartiMove);
-  thali.addEventListener('pointerup', (e) => aartiEnd(e));
-  thali.addEventListener('pointercancel', (e) => aartiEnd(e, true));
-  thali.addEventListener('lostpointercapture', (e) => aartiEnd(e, true));
   thali.addEventListener('click', (e) => {
-    // Keyboard and switch access: each press is one circle.
-    if (e.detail !== 0 || e.pointerType || step() !== 'aarti' || state.complete) return;
-    if (state.aartiPhase === 'circle') circleMade();
-    else if (state.aartiPhase === 'give') giveAarti(waitingFor());
-    else if (state.aartiPhase === 'self') takeAartiSelf();
+    // Keyboard and switch access: each press is one round.
+    if (e.detail !== 0 || e.pointerType || !state.ready) return;
+    if (inCircle()) autoRound();
+    else orbit();
   });
-
-  // ------------------------------------------------------------ folded hands
-  let holdFrame = 0,
-    holdFrom = 0,
-    holdId = null;
-  function holdProgress(add) {
-    state.held = Math.min(state.level.holdMs, state.held + add);
-    const p = state.held / state.level.holdMs;
-    hold.style.setProperty('--held', String(p));
-    if (p >= 1) return handsDone();
-  }
-  function holdTick(now) {
-    if (holdId === null || step() !== 'namaste') return;
-    holdProgress(now - holdFrom);
-    holdFrom = now;
-    if (step() === 'namaste' && holdId !== null) holdFrame = requestAnimationFrame(holdTick);
-  }
-  let holdTouch = 0;
-  ba.addEventListener('pointerdown', (e) => {
-    if (!state.ready || state.complete || step() !== 'namaste' || holdId !== null || !e.isPrimary) return;
-    holdTouch = performance.now();
-    holdId = e.pointerId;
-    try {
-      ba.setPointerCapture(e.pointerId);
-    } catch {}
-    stage.classList.add('mandir-hands-folded');
-    if (state.held === 0) sfx.play('mandir_petals');
-    // Each touch counts for something, so four quick taps also finish it.
-    holdProgress(state.level.holdMs * 0.25);
-    holdFrom = performance.now();
-    holdFrame = requestAnimationFrame(holdTick);
-    wake();
-  });
-  const release = (e) => {
-    if (holdId === null || e.pointerId !== holdId) return;
-    holdId = null;
-    cancelAnimationFrame(holdFrame);
-    if (step() === 'namaste') stage.classList.remove('mandir-hands-folded');
-  };
-  ba.addEventListener('pointerup', release);
-  ba.addEventListener('pointercancel', release);
-  ba.addEventListener('lostpointercapture', release);
-  function handsDone() {
-    if (step() !== 'namaste') return;
-    holdId = null;
-    cancelAnimationFrame(holdFrame);
-    stage.classList.add('mandir-hands-folded');
-    sfx.play('mandir_bell');
-    status.textContent = 'Hands folded with Ba.';
-    animate(baPicture, [{ transform: 'none' }, { transform: 'translateY(2%) rotate(1.5deg)' }, { transform: 'none' }], 780);
-    for (const id of ['ganpati', 'hanuman']) murtis[id].layer.classList.add('mandir-answer');
-    later(() => {
-      stage.classList.remove('mandir-hands-folded', 'mandir-holding-step');
-      for (const id of ['ganpati', 'hanuman']) murtis[id].layer.classList.remove('mandir-answer');
-    }, 1500);
-    stepDone();
-  }
-
-  // ------------------------------------------------------------ prasad
-  function takePrasad() {
-    if (state.shared.includes('rayna')) return void wobble(prasad);
-    state.shared.push('rayna');
-    sfx.play('munch');
-    status.textContent = 'Prasad for Rayna.';
-    animate(
-      prasad.firstChild,
-      [{ transform: 'none' }, { transform: 'translateY(-18%) scale(1.15)' }, { transform: 'none' }],
-      600,
-    );
-    state.helping = state.level.cue === 'show';
-    saveToday();
-    markNext();
-    later(() => {
-      if (step() !== 'prasad' || state.complete) return;
-      if (state.helping) say('share');
-      quietFor(state.helping ? 9000 : state.level.helpAfter);
-    }, 900);
-  }
-  function share(person) {
-    if (state.shared.includes(person)) return false;
-    state.shared.push(person);
-    sfx.play('munch');
-    if (person === 'dada') setPose(dadaPicture, 'dada', 'laughing', 1800);
-    else setPose(baPicture, 'ba', 'clapping', 1800);
-    say(person === 'dada' ? 'yum_dada' : 'yum_ba');
-    markNext();
-    saveToday();
-    if (state.shared.includes('dada') && state.shared.includes('ba')) later(stepDone, 1500);
-    return true;
-  }
 
   // ------------------------------------------------------------ Ba and Dada
   // Ba and Dada are who she asks: a tap on either shows what comes next.
   function baTap() {
-    // The click that ends a folded-hands touch is not a second tap on Ba.
-    if (!state.ready || performance.now() - holdTouch < 1500 || kanha?.claim('ba')) return;
-    if (step() === 'namaste') return;
-    if (step() === 'aarti' && state.aartiPhase === 'give' && giveAarti('ba')) return;
-    if (step() === 'prasad' && state.shared.includes('rayna') && share('ba')) return;
+    if (!state.ready || kanha?.claim('ba')) return;
     personAnswer(baPicture, 'ba');
   }
   function dadaTap() {
     if (!state.ready || kanha?.claim('dada')) return;
-    if (step() === 'aarti' && state.aartiPhase === 'give' && giveAarti('dada')) return;
-    if (step() === 'prasad' && state.shared.includes('rayna') && share('dada')) return;
-    if (step() === 'bell' && !state.complete) {
-      ringBell();
-      return stepDone();
-    }
     personAnswer(dadaPicture, 'dada');
+  }
+  // A finger dragged across Ba or Dada, or held on them, gets no click: they answer
+  // when it lifts, just as for a tap.
+  for (const [el, picture, who] of [
+    [ba, baPicture, 'ba'],
+    [dada, dadaPicture, 'dada'],
+  ]) {
+    let down = null;
+    el.addEventListener('pointerdown', (e) => {
+      if (e.isPrimary) down = { id: e.pointerId, x: e.clientX, y: e.clientY, at: performance.now() };
+    });
+    el.addEventListener('pointerup', (e) => {
+      const d = down;
+      down = null;
+      if (!d || d.id !== e.pointerId || !state.ready) return;
+      const moved = Math.hypot(e.clientX - d.x, e.clientY - d.y) > 12;
+      if (!moved && performance.now() - d.at < 650) return; // a tap: its click answers
+      el.dataset.answered = String(Date.now());
+      if (!kanha?.claim(who)) personAnswer(picture, who);
+    });
+    el.addEventListener('pointercancel', () => (down = null));
+    el.addEventListener(
+      'click',
+      (e) => {
+        if (Date.now() - Number(el.dataset.answered || 0) < 500) e.stopImmediatePropagation();
+      },
+      true,
+    );
   }
   function personAnswer(picture, who) {
     wake();
     animate(picture, [{ transform: 'none' }, { transform: 'translateY(-3%) rotate(-2deg)' }, { transform: 'none' }], 460);
     sfx.play(sfx.familyCue(who));
-    if (state.complete) return void pointAtBell();
-    help('ask');
+    if (state.resting) return pointTo(diya);
+    if (inPuja() && !(step() === 'aarti' && state.aartiPhase !== 'circle')) help('ask');
   }
 
   // ------------------------------------------------------------ the end
@@ -1012,8 +1083,7 @@ export function openMandir(host, onBack, { from } = {}) {
     cancel(nudge);
     markNext();
     stage.classList.add('mandir-complete');
-    later(() => (prasad.hidden = true), 1200);
-    const result = finishPuja(state.record, day, state.helped.size);
+    const result = finishPuja(state.record, day, state.helped.size, { offered: state.offered, shared: state.shared });
     // Each whole puja earns one or two surprises; they do not come back until the next.
     state.record = { ...result.record, surprises: earn(result.record.surprises, earnSurprises()) };
     void savePuja(state.record).catch(() => {});
@@ -1041,28 +1111,70 @@ export function openMandir(host, onBack, { from } = {}) {
     };
     later(() => void closing(), 1300);
   }
-  function again() {
-    // Another puja on the same day: everything back to the start, the diya stays.
-    state.complete = false;
-    state.index = 0;
-    state.offered = [];
-    state.shared = [];
-    state.helped = new Set();
-    stage.classList.remove('mandir-complete', 'mandir-is-lit');
-    back.classList.remove('mandir-way-out');
-    bell.classList.remove('mandir-again');
-    delete stage.dataset.again;
+  function afterSurprises() {
+    if (!current() || !state.complete || state.resting) return;
+    rest(true);
+  }
+  /** The rug goes back to how she found it: the flames go out softly, the smoke
+   * thins away, and the diya glows until she lights it for another puja. */
+  function rest(speak) {
+    state.resting = true;
+    state.againNudges = 0;
+    if (state.lit || state.incense) {
+      animate(lamp, [{ opacity: 1 }, { opacity: 0.35 }, { opacity: 1 }], 900);
+      animate(tray, [{ opacity: 1 }, { opacity: 0.5 }, { opacity: 1 }], 900);
+      stage.classList.remove('mandir-incense');
+      later(unlightAll, 450);
+    } else unlightAll();
+    markNext();
+    if (speak) say('again');
+    quietAgain(20000);
+  }
+  function unlightAll() {
+    state.lit = false;
+    state.incense = false;
+    stage.classList.remove('mandir-is-lit', 'mandir-incense');
     lamp.src = prop('diya');
     tray.src = prop('thali-unlit');
-    prasad.hidden = true;
-    baPicture.src = pose('ba', 'namaste');
-    for (const id of ['ganpati', 'hanuman']) murtis[id].feet.replaceChildren();
+    if (sticks) sticks.src = AGARBATTI.sticks;
+  }
+  function lightAll() {
+    state.lit = true;
+    stage.classList.add('mandir-is-lit');
+    lamp.src = prop('diya-lit');
+    tray.src = prop('thali');
+    if (sticks && state.did.has('agarbatti')) {
+      state.incense = true;
+      sticks.src = AGARBATTI.lit;
+      stage.classList.add('mandir-incense');
+    }
+  }
+  /** At rest after a puja: now and then the diya shows itself again (twice at most). */
+  function quietAgain(ms) {
+    cancel(nudge);
+    nudge = later(() => {
+      if (!state.resting) return;
+      if (surprises.running || state.pointer !== null) return quietAgain(8000);
+      if (++state.againNudges > 2) return;
+      pointTo(diya);
+      say('again');
+      quietAgain(40000);
+    }, ms);
+  }
+  function again() {
+    // Another puja on the same day: the diya she lights is its first step.
+    state.complete = false;
+    state.resting = false;
+    state.did = new Set();
+    state.helped = new Set();
+    // The puja she just finished may have moved her up the ladder.
+    state.level = PUJA_LEVELS[state.record.level] || state.level;
+    stage.classList.remove('mandir-complete');
+    back.classList.remove('mandir-way-out');
     surprises.stop();
     chalisa.stop();
-    ringBell();
-    state.index = 1;
-    saveToday();
-    later(() => beginStep(), 900);
+    lightDiya();
+    stepDone('diya');
   }
 
   // ------------------------------------------------------------ what grows
@@ -1085,7 +1197,7 @@ export function openMandir(host, onBack, { from } = {}) {
   function saveToday() {
     state.record = {
       ...state.record,
-      today: { day, step: state.index, offered: [...state.offered], shared: [...state.shared], complete: state.complete },
+      today: { day, did: [...state.did], offered: [...state.offered], shared: [...state.shared], complete: state.complete },
     };
     void savePuja(state.record).catch(() => {});
   }
@@ -1182,43 +1294,45 @@ export function openMandir(host, onBack, { from } = {}) {
     stage.dataset.level = String(record.level);
     showDiyas(record.days);
     const resume = resumeFor(record, day);
-    state.index = resume.complete ? PUJA_STEPS.length : resume.step;
+    state.did = new Set(resume.did.filter((s) => STEPS.includes(s)));
     state.offered = resume.offered;
     state.shared = resume.shared;
     // What she already did today is still there.
-    if (state.index > PUJA_STEPS.indexOf('diya')) {
-      state.lit = true;
-      stage.classList.add('mandir-is-lit');
-      lamp.src = prop('diya-lit');
-      tray.src = prop('thali');
+    for (const id of state.offered) {
+      murtis[id].feet.append(image(prop('flower'), 'mandir-offered'));
+      state.feet[id]++;
     }
-    for (const id of state.offered) murtis[id].feet.append(image(prop('flower'), 'mandir-offered'));
     state.ready = true;
     if (resume.complete) {
       state.complete = true;
       stage.classList.add('mandir-complete');
       back.classList.add('mandir-way-out');
-      markNext();
-      if (record.surprises.left) void surprises.run({ returning: true }).then(afterSurprises);
-      else inviteAgain(true);
+      if (record.surprises.left) {
+        state.did = new Set(STEPS);
+        lightAll();
+        markNext();
+        void surprises.run({ returning: true }).then(afterSurprises);
+      } else rest(true);
       return;
     }
+    if (state.did.has('diya')) lightAll();
     beginStep(true);
-    const greeting = state.index > 0 ? null : record.level === 1 ? 'hello' : 'yourself';
+    const before = state.did.size;
+    const greeting = before ? null : record.level === 1 ? 'hello' : 'yourself';
     (greeting ? say(greeting) : Promise.resolve()).then(() => {
-      if (!current() || state.complete) return;
-      if (state.level.cue === 'show' || state.index > 0) help('show');
+      // She may already have started while Ba was speaking.
+      if (!current() || !inPuja() || state.did.size !== before) return;
+      if (state.level.cue === 'show' || before > 0) help('show');
       quietFor(state.level.cue === 'show' ? 9000 : state.level.helpAfter);
     });
   });
 
   return {
-    holding: () => state.pointer !== null || holdId !== null || carry !== null,
+    holding: () => state.pointer !== null || carry !== null || stickDrag !== null,
     close({ to } = {}) {
       if (music.currentLayer() === 'mandir') music.layer(previousLayer);
       disposed = true;
       state.pointer = null;
-      cancelAnimationFrame(holdFrame);
       for (const t of timers) clearTimeout(t);
       timers.clear();
       resize?.disconnect();
