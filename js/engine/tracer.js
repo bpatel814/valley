@@ -510,6 +510,9 @@ export class Tracer {
     this.detectScribble = !!detectScribble;
     this.autoEvaluate = !!autoEvaluate;
     this.wordPaper = !!opts.wordPaper;
+    // Name writing's points stage: on level 2, only where each part starts, turns
+    // and ends, no line. Read exactly like the dots.
+    this.points = !!opts.points && this.level === 2;
     // A drawing on empty paper (copy, from memory) is read wherever she drew it.
     this.freePaper = !!opts.freePaper;
     this.onQuiet = opts.onQuiet;
@@ -765,8 +768,6 @@ export class Tracer {
     if (!missing.length || !strokes.length) return;
     this._tries ||= 0;
     this._tryMark ||= 0;
-    this._missFrom = t;
-    this._bufDirty = true;
     // A whole try is about a letter's worth of ink that did not finish it, so a
     // pause between the parts of a letter she is still writing never counts.
     const letterLength = targetStrokes(this.glyph).reduce((sum, path) => sum + pathLen(path), 0);
@@ -774,6 +775,11 @@ export class Tracer {
     this._tryMark = Math.min(this._tryMark, inkLength);
     const counted = inkLength - this._tryMark >= (this._tries ? TRY_AGAIN : TRY_FIRST) * letterLength;
     if (counted) { this._tries++; this._tryMark = inkLength; }
+    // With a line on the paper the missing part lights at every lift. With no line
+    // (the points, empty paper) lighting it during an ordinary pause would draw the
+    // part for her: it waits for a whole try, then stays shown for this letter.
+    if (counted) this._revealed = true;
+    if (!this._lightsOnTry() || this._revealed) { this._missFrom = t; this._bufDirty = true; }
     // A soft twinkle only when a whole try did not land, never on an ordinary pause
     // between the parts she is still drawing.
     if (counted) sfx.play?.('twinkle');
@@ -793,6 +799,17 @@ export class Tracer {
   resetTries() {
     this._tries = 0;
     this._tryMark = 0;
+  }
+
+  /** No line on the paper: the missing part lights only after a whole try. */
+  _lightsOnTry() { return this.points || this.level >= 3; }
+
+  /** Name writing's points stage on (level 2 only) or off. */
+  setPoints(on) {
+    const v = !!on && this.level === 2;
+    if (v === this.points) return;
+    this.points = v;
+    this._bufDirty = true;
   }
 
   /** The broom sweeps her ink off the paper, then the paper is clear. Resolves
@@ -950,6 +967,7 @@ export class Tracer {
 
   clear() {
     this.ink.clear();
+    this._revealed = false;
     this._matchedStrokes = new Set();
     this._traceRevision = (this._traceRevision || 0) + 1;
     this.strokeIndex = 0;
@@ -1028,7 +1046,7 @@ export class Tracer {
   _paintKey(t, reduce) {
     const b = this.box, c = this.guideCanvas;
     const lit = this._missFrom ? (t - this._missFrom > MISS_PULSE_MS || reduce ? 2 : 1) : 0;
-    return `${this.level}|${this.done ? 1 : 0}|${this.strokeIndex}|${this._traceRevision}|${this._bufDirty && this.level < 3 ? 1 : 0}|${this._missFrom}:${lit}|${this.char}|${c?.width}x${c?.height}|${b.x},${b.y},${b.w},${b.h}|${reduce ? 1 : 0}`;
+    return `${this.level}${this.points ? 'p' : ''}|${this.done ? 1 : 0}|${this.strokeIndex}|${this._traceRevision}|${this._bufDirty && this.level < 3 ? 1 : 0}|${this._missFrom}:${lit}|${this.char}|${c?.width}x${c?.height}|${b.x},${b.y},${b.w},${b.h}|${reduce ? 1 : 0}`;
   }
 
   _paintGuide(t, level = this.level) {
@@ -1048,7 +1066,7 @@ export class Tracer {
     const reduce = motionReduced();
     const nudge = !reduce && this._nudgeFrom ? Math.sin(Math.min(1, (t - this._nudgeFrom) / NUDGE_MS) * Math.PI) : 0;
     drawGuide(ctx, this.glyph, this.box, {
-      level, strokeIndex: this.strokeIndex, t: reduce ? 0 : t, done: this.done, nudge,
+      level, points: this.points, strokeIndex: this.strokeIndex, t: reduce ? 0 : t, done: this.done, nudge,
       matchedStrokes: this._matchedStrokes,
       drawStrokes: false, drawDot: true,
     });
@@ -1094,7 +1112,7 @@ export class Tracer {
     bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     bctx.clearRect(0, 0, w, h);
     drawGuide(bctx, this.glyph, this.box, {
-      level, strokeIndex: this.strokeIndex, done: this.done, drawStrokes: true, drawDot: false,
+      level, points: this.points, strokeIndex: this.strokeIndex, done: this.done, drawStrokes: true, drawDot: false,
       matchedStrokes: this._matchedStrokes,
     });
     this._bufDirty = false;
@@ -1107,6 +1125,7 @@ export class Tracer {
     const v = Math.max(0, Math.min(4, n | 0));
     if (v === this.level) return;
     this.level = v;
+    if (v !== 2) this.points = false;
     this._bufDirty = true;
   }
 

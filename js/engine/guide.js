@@ -9,6 +9,7 @@
 // 100 x 100 space and is mapped through that box.
 
 import { targetStrokes } from "./scorer.js";
+import { parsePath } from "./geom.js";
 import { P } from "../world/palette.js";
 import { art } from "../world/art.js";
 
@@ -22,6 +23,7 @@ export const GUIDE_COLORS = {
   // What is still missing after she lifts: not the dot's yellow (A2, Dec 9: lemon on
   // cream was 1.12:1 and meant three things), a warm pink that reads on the paper.
   missing: P.pinkDeep,
+  point: "#c9b8ee",    // a key point of a part she is not on yet
 };
 
 const LEVEL_WIDTH = { 0: 0.07, 1: 0.025, 2: 0.03 };
@@ -47,9 +49,67 @@ export function pixelStrokes(glyph, box) {
   return hit;
 }
 
+// The points guide (name writing's step between the dots and blank paper): no line,
+// only where each part starts, turns and ends. A curve that bows well away from its
+// chord also shows its middle, so a bowl keeps its size.
+const POINT_BULGE = 6, POINT_MERGE = 6;
+const keyPointCache = new Map();
+
+/** Each part's start, turn and end points in glyph space, shared corners once:
+ * [{ x, y, strokes: [index...], start: bool }]. Pure; cached per glyph. */
+export function keyPoints(glyph) {
+  const key = (glyph?.strokes || []).join("|");
+  let hit = keyPointCache.get(key);
+  if (hit) return hit;
+  hit = [];
+  const add = (p, stroke, start = false) => {
+    const near = hit.find(q => Math.hypot(q.x - p.x, q.y - p.y) < POINT_MERGE);
+    if (near) { if (!near.strokes.includes(stroke)) near.strokes.push(stroke); near.start ||= start; return; }
+    hit.push({ x: p.x, y: p.y, strokes: [stroke], start });
+  };
+  (glyph?.strokes || []).forEach((d, stroke) => {
+    let cur = null, first = null;
+    for (const { cmd, args } of parsePath(d)) {
+      const C = cmd.toUpperCase();
+      if (C === "M") { cur = { x: args[0], y: args[1] }; first = cur; add(cur, stroke, true); }
+      else if (C === "L" && cur) { cur = { x: args[0], y: args[1] }; add(cur, stroke); }
+      else if (C === "C" && cur) {
+        const c1 = { x: args[0], y: args[1] }, c2 = { x: args[2], y: args[3] }, end = { x: args[4], y: args[5] };
+        const mid = { x: (cur.x + 3 * c1.x + 3 * c2.x + end.x) / 8, y: (cur.y + 3 * c1.y + 3 * c2.y + end.y) / 8 };
+        if (Math.hypot(mid.x - (cur.x + end.x) / 2, mid.y - (cur.y + end.y) / 2) > POINT_BULGE) add(mid, stroke);
+        cur = end; add(cur, stroke);
+      } else if (C === "Z" && first) cur = first;
+    }
+  });
+  if (keyPointCache.size > 64) keyPointCache.delete(keyPointCache.keys().next().value);
+  keyPointCache.set(key, hit);
+  return hit;
+}
+
+function drawKeyPoints(ctx, glyph, box, { strokeIndex, matchedStrokes, done }) {
+  const r = Math.max(4, box.w * 0.024);
+  for (const p of keyPoints(glyph)) {
+    const isDone = done || p.strokes.every(i => matchedStrokes ? matchedStrokes.has(i) : i < strokeIndex);
+    const isCurrent = !done && p.strokes.includes(strokeIndex);
+    const x = box.x + p.x * box.w / 100, y = box.y + p.y * box.h / 100;
+    ctx.globalAlpha = isDone ? 0.55 : 1;
+    ctx.fillStyle = isDone ? GUIDE_COLORS.done : isCurrent ? GUIDE_COLORS.current : GUIDE_COLORS.point;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+    // A thin ink ring so a point reads on the paper as a place to go, not a smudge.
+    ctx.globalAlpha = isDone ? 0.3 : 0.55;
+    ctx.lineWidth = Math.max(1.5, r * 0.22);
+    ctx.strokeStyle = GUIDE_COLORS.arrow;
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+
 /**
  * drawGuide(ctx, glyph, box, opts)
  *   level       0 thick, 1 thin, 2 dotted, 3 and 4 draw nothing inside the box
+ *   points      on level 2: only the start, turn and end points of each part, no line
  *   strokeIndex the suggested next part; matchedStrokes explicitly tracks any drawn parts
  *   t           a timestamp in ms, for the start-dot pulse
  *   done        the whole letter is finished: everything reads as done, no dot, no arrow
@@ -59,7 +119,7 @@ export function pixelStrokes(glyph, box) {
  * arrow) from the animated half (the breathing start dot). The tracer paints the static
  * half into a buffer once and blits it, so a frame costs a blit plus one circle.
  */
-export function drawGuide(ctx, glyph, box, { level = 0, strokeIndex = 0, matchedStrokes = null, t = 0, done = false, nudge = 0, drawStrokes = true, drawDot = true } = {}) {
+export function drawGuide(ctx, glyph, box, { level = 0, points = false, strokeIndex = 0, matchedStrokes = null, t = 0, done = false, nudge = 0, drawStrokes = true, drawDot = true } = {}) {
   if (!ctx || !glyph || !box || !box.w) return;
   if (level >= 3) return;                 // level 3 shows the model beside the box; 4 is memory
 
@@ -69,6 +129,16 @@ export function drawGuide(ctx, glyph, box, { level = 0, strokeIndex = 0, matched
   ctx.save();
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
+
+  if (points && level === 2) {
+    if (drawStrokes) drawKeyPoints(ctx, glyph, box, { strokeIndex, matchedStrokes, done });
+    ctx.globalAlpha = 1;
+    if (drawDot && !done && strokes[strokeIndex] && strokes[strokeIndex].length > 1) {
+      drawStartDot(ctx, strokes[strokeIndex][0], box, t, nudge, strokeCue(strokes[strokeIndex], box));
+    }
+    ctx.restore();
+    return;
+  }
 
   if (drawStrokes) {
     for (let i = 0; i < strokes.length; i++) {
@@ -329,4 +399,4 @@ export function glyphBox(canvasW, canvasH, glyph, { pad = 0.06, gutterLeft = 0, 
   };
 }
 
-export default { drawGuide, animateHand, glyphBox, pixelStrokes, arcPoint, GUIDE_COLORS };
+export default { drawGuide, animateHand, glyphBox, pixelStrokes, arcPoint, keyPoints, GUIDE_COLORS };

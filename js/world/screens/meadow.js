@@ -20,6 +20,7 @@ import { GLYPHS } from "../../data/letters.js";
 import { WORDS, RETIRED_FAMILY_WORDS, displayWord, wordInfo, wordsForLevel, nextWordChoices, wordGlyphs } from "../../data/words.js";
 import settings from "../../state/settings.js";
 import progress from "../../state/progress.js";
+import { letterStage, stageLevel, validStage, STAGE_DOTS, STAGE_POINTS, STAGE_PAPER } from "../../state/writing-stages.js";
 import resume from "../../state/resume.js";
 import { loadMeadowLabel, loadMeadowLabelsChecked, saveMeadowLabel } from "../../state/meadow-labels.js";
 import { loadMeadowDraft, loadMeadowDrafts, saveMeadowDraft, flushMeadowDraftWrites } from "../../state/meadow-drafts.js";
@@ -91,6 +92,19 @@ function validTiers(raw, length) {
     out.push(tier);
   }
   return out;
+}
+
+/** A draft's per-letter stages (and the stage each paper opened at). A draft saved
+ * before the points stage has only guideLevels; its 3 was blank paper and now opens
+ * as points, the step in between, exactly like the letter's own stage. */
+export function draftStages(draft, length) {
+  const fit = list => Array.isArray(list) && list.length === length ? list : null;
+  const stages = fit(draft?.guideStages) || fit(draft?.guideLevels);
+  const starts = fit(draft?.guideStarts);
+  return {
+    stages: stages ? stages.map(s => validStage(s) ? s : null) : Array(length).fill(null),
+    starts: starts ? starts.map(s => validStage(s) && s >= 0 ? s : null) : Array(length).fill(null),
+  };
 }
 
 function validSnapshots(raw, length) {
@@ -284,7 +298,7 @@ export const meadow = {
     this._seenWords = new Set([this.word]);
     this.letters = this.word.split("");
     this.tiers = (restoredMode && validTiers(start.tiers, this.letters.length)) || Array(this.letters.length).fill(null);
-    this.guideLevels = (restoredMode && start.guideLevels?.slice()) || Array(this.letters.length).fill(null);
+    ({ stages: this.guideStages, starts: this.guideStarts } = draftStages(restoredMode ? start : null, this.letters.length));
     this.inkSnapshots = restoredMode ? validSnapshots(start.inkSnapshots, this.letters.length) : Array(this.letters.length).fill(null);
     const firstOpen = this.tiers.findIndex((tier) => tier == null);
     const proposed = Number.isInteger(start.index) ? start.index : firstOpen;
@@ -499,17 +513,21 @@ export const meadow = {
 
   _stepBack() {
     const tracer = this.tracer;
-    const level = this.guideLevels?.[this.index];
-    if (!tracer || level == null || level === -1) return;
-    const next = level > 0 ? level - 1 : -1;
-    this.guideLevels[this.index] = next;
-    const shown = Math.max(0, next);
-    if (shown !== tracer.level) {
-      tracer.setLevel(shown);
-      if (shown < 3) tracer.el?.querySelector?.('.meadow-copy-model')?.remove();
-      this._positionFriend();
-    }
+    const stage = this.guideStages?.[this.index];
+    if (!tracer || stage == null || stage === -1) return;
+    const next = stage > 0 ? stage - 1 : -1;
+    this.guideStages[this.index] = next;
+    this._applyStage(tracer, Math.max(0, next));
     this._saveResume(false);
+  },
+
+  // Blank paper steps back to the points, the points to the dots, and so on.
+  _applyStage(tracer, stage) {
+    const level = stageLevel(stage);
+    if (level !== tracer.level) tracer.setLevel(level);
+    tracer.setPoints?.(stage === STAGE_POINTS);
+    if (stage < STAGE_PAPER) tracer.el?.querySelector?.('.meadow-copy-model')?.remove();
+    this._positionFriend();
   },
 
   // She lifted and the letter is not finished. The tracer has already lit what is
@@ -629,15 +647,18 @@ export const meadow = {
     this.saveRetry.hidden = !failed; this.saveRetry.disabled = !!(this._savingCount || this._held() || this._moving || this._checkpointing);
   },
 
-  _level(char) {
+  // The stage a letter's paper opens at (js/state/writing-stages.js): 0 road, 1 thin,
+  // 2 dots, 3 points, 4 blank paper.
+  _stage(char) {
     const state = letterState(char);
-    const practice = [0, 1, 2, 3].includes(state.writingLevel) ? state.writingLevel : 0;
-    if (this.mode === "challenge") return Math.max(2, practice, Math.min(3, state.level || 0));
-    if (practice < 3) return Math.max(practice, this.mode === "grow" ? Math.min(1, state.level || 0) : 0);
-    // Leave one empty paper per word. Rotate the invitation across ready letters.
-    const ready = this.letters.map((letter, i) => letterState(letter).writingLevel === 3 ? i : -1).filter(i => i >= 0);
+    const practice = letterStage(state);
+    if (this.mode === "challenge") return Math.max(STAGE_DOTS, practice, Math.min(STAGE_POINTS, state.level || 0));
+    if (practice < STAGE_PAPER) return Math.max(practice, this.mode === "grow" ? Math.min(1, state.level || 0) : 0);
+    // Leave one blank paper per word. Rotate the invitation across ready letters;
+    // the word's other ready letters get the points.
+    const ready = this.letters.map((letter, i) => letterStage(letterState(letter)) === STAGE_PAPER ? i : -1).filter(i => i >= 0);
     const plays = progress.get()?.words?.[this.word]?.plays || 0;
-    return this.index === ready[plays % ready.length] ? 3 : 2;
+    return this.index === ready[plays % ready.length] ? STAGE_PAPER : STAGE_POINTS;
   },
 
   _buildRow() {
@@ -836,22 +857,27 @@ export const meadow = {
     this._layoutPaper();
     const edition = (progress.get()?.words?.[this.word]?.plays || 0) + this.word.charCodeAt(0);
     const ink = letterInk(this.word,i,progress.get()?.words?.[this.word]?.plays || 0);
-    this.guideLevels ||= Array(this.letters.length).fill(null);
-    const level = this.guideLevels[i] ?? this._level(char);
-    this.guideLevels[i] = level;
+    this.guideStages ||= Array(this.letters.length).fill(null);
+    this.guideStarts ||= Array(this.letters.length).fill(null);
+    const stage = this.guideStages[i] ?? this._stage(char);
+    this.guideStages[i] = stage;
+    // The stage this paper opened at: a clean letter is one that ends where it began.
+    if (this.guideStarts[i] == null) this.guideStarts[i] = Math.max(0, stage);
+    const shown = Math.max(0, stage), level = stageLevel(shown);
     // Per letter visit: one help step at most, one forgiven try on copy paper,
     // one spoken pointer at the model, and a quiet clock that waits for the letter.
     this._hintShown = false;
     this._helpStepTaken = false;
     this._copyForgiven = false;
     this._copyLookSaid = false;
-    this._startedOnCopy = level >= 3;
+    this._startedOnCopy = shown >= STAGE_PAPER;
     this._quietArmed = false;
     this._armPending = null;
     const tracer = this.tracer = new Tracer(this.box, {
       glyph,
       toolHost: this.toolHost,
-      level: Math.max(0, level),
+      level,
+      points: shown === STAGE_POINTS,
       wordPaper: true,
       onQuiet: () => this._onQuiet(tracer),
       handedness: settings.get().handedness,
@@ -867,7 +893,7 @@ export const meadow = {
     const guide = ['pip','chellar','unicorn-kitty','bear'][(edition + i) % 4];
     Object.assign(friend, {className: 'meadow-stroke-friend', src: TOYS.find(toy => toy.id === guide).art, alt:'', draggable:false});
     tracer.el.append(friend);
-    if (level === 3) {
+    if (shown === STAGE_PAPER) {
       const model = document.createElement('span');
       model.className = 'meadow-copy-model';
       model.innerHTML = glyphSVG(char, P.lilacDeep);
@@ -894,7 +920,12 @@ export const meadow = {
     const draft = { mode: this.mode, word: this.word, index: this.index, tiers: this.tiers.slice(),
       inkSnapshots: this.inkSnapshots.slice(), traceSnapshot: this.tracer?.snapshot?.() || null,
       attemptId: this._wordAttemptId, completed: !!completed, viewingSaved: !!this._viewingSaved };
-    if (this.guideLevels) draft.guideLevels = this.guideLevels.slice();
+    if (this.guideStages) {
+      draft.guideStages = this.guideStages.slice();
+      // The old field keeps its meaning for an older build: points read as dots there.
+      draft.guideLevels = this.guideStages.map(stage => stage == null ? null : stage < 0 ? -1 : stageLevel(stage));
+    }
+    if (this.guideStarts) draft.guideStarts = this.guideStarts.slice();
     if (this._resetRecovery) draft.resetRecovery = structuredClone(this._resetRecovery);
     return draft;
   },
@@ -1114,7 +1145,7 @@ export const meadow = {
     this._showWordResult(this.inkSnapshots, true);
     const before = (progress.get().unicorn || {}).stripes || 0;
     const modern = WORDS.some(entry => entry.word === word);
-    const recorded = modern ? await progress.recordWord(word, this.tiers.slice(), this.guideLevels) : { earned: false };
+    const recorded = modern ? await progress.recordWord(word, this.tiers.slice(), this.guideStages, this.guideStarts) : { earned: false };
     if (!active()) return;
     if (modern && this.tiers.every(tier => tier >= 1)) await progress.recordPlay("word", word, this._wordAttemptId);
     if (!active()) return;
@@ -1214,7 +1245,7 @@ export const meadow = {
       this._destroyTracer();
       this.word = next; this._seenWords.add(next); this.letters = next.split('');
       this.tiers = viewing ? Array(this.letters.length).fill(1) : restoring ? draft.tiers : Array(this.letters.length).fill(null);
-      this.guideLevels = (restoring && draft.guideLevels?.slice()) || Array(this.letters.length).fill(null);
+      ({ stages: this.guideStages, starts: this.guideStarts } = draftStages(restoring ? draft : null, this.letters.length));
       this.inkSnapshots = viewing ? saved.snapshots : restoring ? draft.inkSnapshots : Array(this.letters.length).fill(null);
       const first = this.tiers.findIndex(tier => tier == null);
       this.index = restoring ? draft.index : 0;

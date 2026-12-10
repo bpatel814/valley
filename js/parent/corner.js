@@ -623,9 +623,12 @@ function progressSection(refreshers) {
     const s = progress.get();
     const name = settings.get().valleyProfile === 'veer' ? 'VEER' : 'RAYNA';
     const record = s.words[name];
-    const labels = ['full line', 'thin line', 'dots', 'copied a model'];
-    namePractice.textContent = record?.lastGuides
-      ? 'Latest ' + name + ' · ' + record.lastGuides.map((level, i) => name[i] + ' (' +
+    // lastStages (Dec 10) has the points stage between the dots and blank paper.
+    const stages = Array.isArray(record?.lastStages);
+    const labels = stages ? ['full line', 'thin line', 'dots', 'points only', 'blank paper'] : ['full line', 'thin line', 'dots', 'copied a model'];
+    const seen = stages ? record.lastStages : record?.lastGuides;
+    namePractice.textContent = seen
+      ? 'Latest ' + name + ' · ' + seen.map((level, i) => name[i] + ' (' +
         (level === -1 ? 'shown how' : labels[level] || 'unrecorded') + ')').join(' · ')
       : 'Finish ' + name + ' with the unicorn to see the guide used for each letter.';
     const pool = showAll ? [...UPPER, ...LOWER, ...DIGITS] : UPPER;

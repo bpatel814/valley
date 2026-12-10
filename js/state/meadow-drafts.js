@@ -48,6 +48,14 @@ export function normaliseMeadowDraft(raw) {
   if (Array.isArray(raw.guideLevels) && raw.guideLevels.length === length) {
     clean.guideLevels = raw.guideLevels.map(value => [-1, 0, 1, 2, 3].includes(value) ? value : null);
   }
+  // Name writing stages (js/state/writing-stages.js), new keys beside guideLevels:
+  // where each letter stands now (-1..4) and the stage its paper opened at (0..4).
+  if (Array.isArray(raw.guideStages) && raw.guideStages.length === length) {
+    clean.guideStages = raw.guideStages.map(value => [-1, 0, 1, 2, 3, 4].includes(value) ? value : null);
+  }
+  if (Array.isArray(raw.guideStarts) && raw.guideStarts.length === length) {
+    clean.guideStarts = raw.guideStarts.map(value => [0, 1, 2, 3, 4].includes(value) ? value : null);
+  }
   if (raw.resetRecovery != null) {
     const recovery = raw.resetRecovery;
     if (!recovery || recovery.version !== 1 || !Number.isInteger(recovery.index) || recovery.index < 0 || recovery.index >= length ||

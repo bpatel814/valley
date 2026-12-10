@@ -20,6 +20,7 @@ import { today } from "./session.js";
 import settings from "./settings.js";
 import { christmasActive, seasonPreview, uttarayanActive } from "../data/season.js";
 import { RETIRED_FAMILY_WORDS, WORDS as WORD_CATALOG } from "../data/words.js";
+import { afterWord, cleanDays, stageFromWritingLevel, stageWritingLevel, letterStage, validStage, STAGE_MAX } from "./writing-stages.js";
 
 export const SCHEMA_VERSION = 2;
 
@@ -139,6 +140,7 @@ function normalise(raw) {
     letter.attempts = count(letter.attempts);
     letter.hatched = !!letter.hatched;
     letter.lastSeen = count(letter.lastSeen, Number.MAX_SAFE_INTEGER);
+    normaliseWriting(letter);
     s.letters[ch] = letter;
   }
   for (const w of WORDS) {
@@ -150,6 +152,11 @@ function normalise(raw) {
       if (Array.isArray(word.lastGuides) && word.lastGuides.length === w.length) {
         word.lastGuides = word.lastGuides.map(level => [-1, 0, 1, 2, 3].includes(level) ? level : null);
       } else delete word.lastGuides;
+    }
+    if (word.lastStages !== undefined) {
+      if (Array.isArray(word.lastStages) && word.lastStages.length === w.length) {
+        word.lastStages = word.lastStages.map(stage => validStage(stage) ? stage : null);
+      } else delete word.lastStages;
     }
     s.words[w] = word;
   }
@@ -173,6 +180,21 @@ function normalise(raw) {
   s.journey.recent = normaliseRecent(s.journey.recent);
   s.journey.attempts = normaliseAttempts(s.journey.attempts);
   return s;
+}
+
+/** Name writing stages (js/state/writing-stages.js). A letter saved before the points
+ * stage existed takes its stage from writingLevel: blank paper becomes points. Its
+ * writingLevel is then kept as the old-build reading of that stage, so if an older
+ * build changes writingLevel meanwhile, the stage follows it here. */
+function normaliseWriting(letter) {
+  const legacy = [0, 1, 2, 3].includes(letter.writingLevel) ? letter.writingLevel : null;
+  const stored = Number.isInteger(letter.writeStage) && letter.writeStage >= 0 && letter.writeStage <= STAGE_MAX ? letter.writeStage : null;
+  if (stored == null && legacy == null) { delete letter.writeStage; delete letter.writeCleans; return; }
+  let stage = stored, cleans = cleanDays(letter.writeCleans);
+  if (stage == null || (legacy != null && stageWritingLevel(stage) !== legacy)) { stage = stageFromWritingLevel(legacy); cleans = []; }
+  letter.writeStage = stage;
+  letter.writeCleans = cleans;
+  letter.writingLevel = stageWritingLevel(stage);
 }
 
 /** Older saves are migrated forward here. Every old mastery field is retained. */
@@ -402,7 +424,7 @@ async function recordTraceNow(char, tier, nowMs) {
  * restores one unicorn stripe; repeats only polish it.
  */
 export function recordWord(...args) { return enqueueWrite(() => recordWordNow(...args)); }
-async function recordWordNow(word, tiers, guideLevels) {
+async function recordWordNow(word, tiers, guideStages, guideStarts) {
   const id = String(word || "").trim().toUpperCase();
   const validTiers = Array.isArray(tiers) && tiers.length === id.length && tiers.every((t) => typeof t === "number" && Number.isInteger(t) && t >= 0 && t <= 3);
   const list = validTiers ? tiers.map((t) => Math.max(0, Math.min(3, Math.round(Number(t))))) : [];
@@ -413,17 +435,34 @@ async function recordWordNow(word, tiers, guideLevels) {
   const mean = list.length ? list.reduce((a, b) => a + b, 0) / list.length : 0;
   const done = list.length > 0 && list.every((t) => t >= 1) && mean >= 1.5;
 
-  // One observation per letter in a completed word: the guide level it was written
-  // at, one lower for each try that did not land and one lower for help (Show me,
-  // the quiet hint, the broom: once per letter). -1 is "below the full road". So a
-  // clean letter fades one step, one help or miss keeps it where it is, and nothing
-  // ordinary drops it back to the full road in one word (meadow.js _stepBack).
-  // Two A's in a single name cannot skip a step. Old saves have no observations.
-  if (Array.isArray(guideLevels) && guideLevels.length === id.length && list.every(t => t >= 1)) {
-    w.lastGuides = guideLevels.map(level => [-1, 0, 1, 2, 3].includes(level) ? level : null);
+  // One observation per letter in a completed word: the stage its paper opened at
+  // (guideStarts) and the stage recorded at the end (guideStages): one lower for each
+  // try that did not land and one lower for help (Show me, the quiet hint, the broom:
+  // once per letter). -1 is "below the full road". Two clean words at a stage climb it
+  // (from the dots up, on two different days), one trouble holds it, two step it back
+  // one stage (js/state/writing-stages.js). Two A's in a single name count once.
+  if (Array.isArray(guideStages) && guideStages.length === id.length && list.every(t => t >= 1)) {
+    const stages = guideStages.map(stage => validStage(stage) ? stage : null);
+    const starts = Array.isArray(guideStarts) && guideStarts.length === id.length ? guideStarts : [];
+    w.lastStages = stages;
+    // The old field, as an older build reads it (points read as dots there).
+    w.lastGuides = stages.map(stage => stage == null ? null : stage < 0 ? -1 : stageWritingLevel(stage));
+    const day = today();
     for (const char of new Set(id)) {
-      const seen = w.lastGuides.filter((level, i) => id[i] === char && level != null);
-      if (seen.length) state.letters[char].writingLevel = Math.min(3, 1 + Math.min(...seen));
+      const letter = state.letters[char];
+      if (!letter) continue;
+      const current = letterStage(letter);
+      const seen = [];
+      id.split('').forEach((c, i) => {
+        if (c !== char || stages[i] == null) return;
+        const start = validStage(starts[i]) && starts[i] >= 0 ? starts[i] : Math.max(current, stages[i]);
+        seen.push({ start, end: stages[i] });
+      });
+      if (!seen.length) continue;
+      const next = afterWord(letter, seen, day);
+      letter.writeStage = next.writeStage;
+      letter.writeCleans = next.writeCleans;
+      letter.writingLevel = stageWritingLevel(next.writeStage);
     }
   }
   w.plays += 1;
