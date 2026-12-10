@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "2472e600bd6c";
+const CACHE_VERSION = "d0250a57b3a8";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -4268,8 +4268,8 @@ const PRECACHE_REVISIONS = {
   "./css/valley.css": "82ee5449becc",
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/word-alive.css": "d465f988c374",
-  "./demo.html": "c65b9218453c",
-  "./index.html": "53cdf2c1cb71",
+  "./demo.html": "2a78c4dc8bbb",
+  "./index.html": "c5b12ada9e5e",
   "./js/app.js": "2f875da4497f",
   "./js/audio/music.js": "28ee46dc47a9",
   "./js/audio/recorder.js": "772f7771a61d",
@@ -4416,7 +4416,7 @@ const PRECACHE_REVISIONS = {
   "./js/state/creation-frame.js": "194b35b6c5c7",
   "./js/state/db.js": "20e22d9c1137",
   "./js/state/discovery.js": "c23d92769142",
-  "./js/state/drawing-gags.js": "86d0bf81902e",
+  "./js/state/drawing-gags.js": "5fb8156cc826",
   "./js/state/drawing-ladder.js": "ec42c00eb588",
   "./js/state/garden-bed.js": "510ea54fefa7",
   "./js/state/garden-drafts.js": "29c49d2a9062",

@@ -15,6 +15,7 @@ import db from './db.js';
 import { GAG_IDS, DRAWING_GAGS } from '../data/drawing-gags.js';
 
 export const DRAWING_GAGS_KEY = 'drawing-gags:v1';
+const GAG_POSE_OF = new Map(Object.values(DRAWING_GAGS).flat().map(gag => [gag.id, gag.pose]));
 const RECENT = 8;
 const RUNG_ROAD = 0, RUNG_HEART = 3;
 
@@ -48,6 +49,10 @@ export function pickGag(subjectId, pool, record = {}, random = Math.random) {
   if (list.length > 1) list = list.filter(gag => gag.id !== r.last[subjectId]);
   const lastShown = r.recent[r.recent.length - 1];
   if (list.length > 1 && list.some(gag => gag.id !== lastShown)) list = list.filter(gag => gag.id !== lastShown);
+  // Many pictures share a joke (on Daddy's head, on Dada's nose): not the same
+  // painting twice running when another will do, whatever she drew.
+  const lastPose = GAG_POSE_OF.get(lastShown);
+  if (lastPose && list.some(gag => gag.pose !== lastPose)) list = list.filter(gag => gag.pose !== lastPose);
   const weights = list.map(gag => {
     const at = r.recent.lastIndexOf(gag.id);
     return at < 0 ? 4 : 1 + (r.recent.length - 1 - at) * 0.5;
