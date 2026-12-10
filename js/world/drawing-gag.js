@@ -143,7 +143,11 @@ export function playDrawingGag({ stage, preview, gag, png, dressed = false, free
     const reduced = reducedMotion();
     const el = (className, parent, tag = 'div') => { const node = document.createElement(tag); node.className = className; parent?.append(node); return node; };
     const actor = el('gag-actor', stage), travel = el('gag-travel', actor), face = el('gag-face', travel), body = el('gag-body', face);
-    const person = el('gag-person', body, 'img');
+    // A jack-in-the-box gag hides the person behind her drawing: the painting sits in
+    // a window that ends at `popout` of their height, and rises into view.
+    const holder = gag.popout ? el('gag-clip', body) : body;
+    if (gag.popout) Object.assign(holder.style, { position: 'absolute', overflow: 'hidden' });
+    const person = el('gag-person', holder, 'img');
     person.alt = ''; person.draggable = false;
     const spots = (Array.isArray(gag.spot) ? gag.spot : [gag.spot]).map(() => {
       const spot = el('gag-spot', body), fly = el('gag-fly', spot), move = el('gag-move', fly);
@@ -172,26 +176,35 @@ export function playDrawingGag({ stage, preview, gag, png, dressed = false, free
       const { w, h } = size(key);
       person.src = pictures.get(key).src;
       Object.assign(actor.style, { width: w + 'px', height: h + 'px', left: (W * gag.x - w / 2) + 'px' });
+      if (gag.popout) Object.assign(person.style, { inset: 'auto', left: w + 'px', top: h + 'px', width: w + 'px', height: h + 'px' });
       state.pose = key;
       return { w, h };
     }
     function putProp(index, name, { moving = 0 } = {}) {
       const { w, h } = size(state.pose);
       const spot = GAG_POSES[state.pose].spots[name] || Object.values(GAG_POSES[state.pose].spots)[0];
-      const [sx, sy, sw, sh, turn = 0] = spot;
+      const [sx, sy, sw, sh, turn = 0, flip = 0] = spot;
       let pw = sw * w, ph = pw / aspect;
       if (ph > sh * h) { ph = sh * h; pw = ph * aspect; }
       const target = spots[index];
       target.spot.classList.toggle('is-moving', !!moving && !reduced);
       if (moving) target.spot.style.setProperty('--gag-move', moving + 'ms');
       Object.assign(target.spot.style, { left: sx * w + 'px', top: sy * h + 'px', width: pw + 'px', height: ph + 'px' });
-      target.fly.style.transform = `rotate(${turn}deg)`;
+      target.fly.style.transform = `rotate(${turn}deg)${flip ? ' scaleX(-1)' : ''}`;
       state.names[index] = name;
+      // The window ends part way down her drawing (`popout` of its height), so the
+      // person is hidden behind it whatever size she drew it.
+      if (gag.popout && index === 0) {
+        state.clip = sy * h - ph / 2 + gag.popout * ph;
+        Object.assign(holder.style, { left: -w + 'px', top: -h + 'px', width: 3 * w + 'px', height: h + state.clip + 'px' });
+      }
     }
     function setX(x) { state.x = x; travel.style.transform = `translateX(${x}px)`; }
     function setMirror(on) { state.mirrored = on; face.style.transform = on ? 'scaleX(-1)' : ''; }
+    const hidden = () => `translateY(${(state.clip || 0) + 0.04 * size(state.pose).h}px)`;
     function reset() {
       place(gag.pose); setX(0); setMirror(false);
+      if (gag.popout) person.style.transform = hidden();
       spots.forEach((s, i) => { putProp(i, (Array.isArray(gag.spot) ? gag.spot : [gag.spot])[i]); s.spot.style.opacity = '1'; });
     }
 
@@ -200,6 +213,7 @@ export function playDrawingGag({ stage, preview, gag, png, dressed = false, free
     async function arrive() {
       place(gag.pose);
       spots.forEach((s, i) => putProp(i, state.names[i]));
+      if (gag.popout) person.style.transform = hidden();
       const ex = gag.enter === 'left' ? -W * 0.12 : gag.enter === 'right' ? W * 0.12 : 0;
       const ey = gag.enter === 'up' ? H * 0.12 : 0;
       const ink = preview.querySelector('.bridge-preview-ink');
@@ -222,7 +236,7 @@ export function playDrawingGag({ stage, preview, gag, png, dressed = false, free
         ], { duration: 800, easing: 'ease-in-out' });
       });
       if (ink) ink.style.visibility = 'hidden';
-      sound(familyCue(gag.who, 'giggle'));
+      sound(gag.cue || familyCue(gag.who, 'giggle'));
       await Promise.all([...flights,
         animate(actor, [{ transform: `translate(${ex}px, ${ey}px)` }, { transform: 'none' }], { duration: 560, easing: 'ease-out' }),
         animate(person, [{ opacity: 0 }, { opacity: 1, offset: 0.5 }, { opacity: 1 }], { duration: 560 })]);
@@ -306,6 +320,10 @@ export function playDrawingGag({ stage, preview, gag, png, dressed = false, free
           steps.hop([null, 'prop', 0.07, 4, ms]),
         ]);
         setX(end);
+      },
+      rise: async ([, ms = 650]) => {
+        await animate(person, [{ transform: hidden() }, { transform: `translateY(${-0.06 * size(state.pose).h}px)`, offset: 0.6 }, { transform: 'none' }], { duration: ms, easing: 'ease-out' });
+        person.style.transform = '';
       },
       both: ([, ...list]) => Promise.all(list.map(step => perform(step))),
     };

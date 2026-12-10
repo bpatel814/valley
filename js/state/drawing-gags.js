@@ -1,14 +1,14 @@
 // drawing-gags.js - who earns a funny ending in Draw along, and which one comes.
 //
-// Earned, never chance: a clean finish (matched, no help) on the dots, the copy or
-// by heart always brings one; on the soft road, the first clean finish and then every
-// second one, so racing along the road is not what pays. A scribble, a helped finish,
-// Invent and a replay of a kept drawing bring none. Which one comes is the surprise:
+// Earned, never chance: every clean finish (matched, no help) brings one, on every
+// rung, the soft road included (her dad, Dec 10: "make it also on like the basic one
+// also, just for demoing and to get her to be excited"). A scribble, a helped
+// finish, Invent and a replay of a kept drawing bring none. Which one comes is the surprise:
 // never the one this picture brought last time, and one she has not seen lately is
 // likelier (the mandir's surprise picker, js/world/mandir-puja.js, works the same way).
 //
 // New key, rides in Grown-ups backups (BACKUP_KV_KEYS): { v, road, last, recent }.
-//   road    clean road finishes so far (whole number)
+//   road    clean road finishes so far (whole number; counted, no longer gating)
 //   last    { picture id: the gag it brought last }
 //   recent  the last eight gags shown, oldest first
 import db from './db.js';
@@ -36,9 +36,7 @@ export function gagEarned({ matched = false, helped = false, rung = null, archiv
   const r = normaliseGagRecord(record);
   const played = Number.isInteger(rung) ? rung : null;
   if (archived || !matched || helped || played == null || played < RUNG_ROAD || played > RUNG_HEART) return { earned: false, record: r };
-  if (played > RUNG_ROAD) return { earned: true, record: r };
-  const road = r.road + 1;
-  return { earned: road % 2 === 1, record: { ...r, road } };
+  return { earned: true, record: played === RUNG_ROAD ? { ...r, road: r.road + 1 } : r };
 }
 
 /** Which gag: never this picture's last one again; then not the last one shown
