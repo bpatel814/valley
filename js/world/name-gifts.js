@@ -64,10 +64,14 @@ export function nameGift(person, edition) {
 // [pose, where the gift's middle sits in that painting (fractions of its frame), the
 // gift's size as a share of the person's square, turn, 'above' or 'below' that point].
 const paintedTricks = {
-  dada: [['balance', 0.45, 0.235, 0.2, 0, 'above']],
+  dada: [['balance', 0.45, 0.235, 0.2, 0, 'above'], ['sneeze', 0.08, 0.30, 0.18, -12, 'center']],
   daddy: [['head-look', 0.52, 0.215, 0.22, -6, 'above']],
-  hiralba: [['dunk', 0.27, 0.31, 0.17, -8, 'below']],
-  ba: [['garba', 0.90, 0.09, 0.18, 0, 'above']],
+  hiralba: [['dunk', 0.27, 0.31, 0.17, -8, 'below'], ['look-up', 0.50, 0.21, 0.2, 0, 'above']],
+  ba: [['garba', 0.90, 0.09, 0.18, 0, 'above'], ['head-carry', 0.50, 0.235, 0.2, 0, 'above']],
+  mama: [['crown', 0.47, 0.205, 0.2, 0, 'above'], ['sneeze', 0.66, 0.30, 0.16, 10, 'center']],
+  veer: [['juggle', 0.50, 0.22, 0.2, 15, 'center']],
+  ishan: [['reach', 0.50, 0.26, 0.2, 0, 'center']],
+  rayna: [['hug', 0.50, 0.54, 0.22, 0, 'center']],
 };
 /** The painted trick for this person and edition, or null for the classic pose with
  * the gift on an ear, a hat or a hand. Fixed per edition, so a saved tag replays it. */
@@ -248,7 +252,7 @@ export function mountParcel({scene, visitor, picture, ink, person, winter, editi
       const dw = w * scale, dh = h * scale, ox = (box.width - dw) / 2, oy = (box.height - dh) / 2;
       const half = size * Math.min(box.width, box.height) / 2;
       // A little overlap so the gift rests on the nose or in the fingers.
-      const middle = oy + ay * dh + (side === 'below' ? half * 0.8 : -half * 0.55);
+      const middle = oy + ay * dh + (side === 'below' ? half * 0.8 : side === 'center' ? 0 : -half * 0.55);
       scene.style.setProperty('--prop-x', ((ox + ax * dw) / box.width).toFixed(3));
       scene.style.setProperty('--prop-y', (1 - middle / box.height).toFixed(3));
       scene.style.setProperty('--prop-size', String(size));

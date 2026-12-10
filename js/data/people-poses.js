@@ -8,6 +8,7 @@ export const paintedPoses = {
     "clapping",
     "counting",
     "garba",
+    "head-carry",
     "holding-gift",
     "kite-cheer",
     "looking",
@@ -36,6 +37,7 @@ export const paintedPoses = {
     "opening-gift",
     "ordering",
     "pulling",
+    "sneeze",
     "sock",
     "tasting"
   ],
@@ -64,6 +66,7 @@ export const paintedPoses = {
     "counting",
     "dunk",
     "holding-gift",
+    "look-up",
     "looking",
     "opening-gift",
     "ordering",
@@ -79,6 +82,7 @@ export const paintedPoses = {
     "opening-gift",
     "ordering",
     "rabbit",
+    "reach",
     "tasting"
   ],
   "mama": [
@@ -86,11 +90,13 @@ export const paintedPoses = {
     "christmas-wave",
     "clapping",
     "counting",
+    "crown",
     "holding-gift",
     "kite-cheer",
     "looking",
     "opening-gift",
     "ordering",
+    "sneeze",
     "tasting",
     "trumpet"
   ],
@@ -99,6 +105,7 @@ export const paintedPoses = {
     "counting",
     "giggle",
     "glasses",
+    "hug",
     "kite-cheer",
     "kite-firki"
   ],
@@ -107,6 +114,7 @@ export const paintedPoses = {
     "christmas-wave",
     "counting",
     "holding-gift",
+    "juggle",
     "kite-cheer",
     "looking",
     "opening-gift",
