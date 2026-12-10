@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "6e048630b09f";
+const CACHE_VERSION = "239fb92864d5";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -4210,7 +4210,7 @@ const PRECACHE_REVISIONS = {
   "./css/animal-friends.css": "b72197970622",
   "./css/base.css": "cd6d7c43d7fc",
   "./css/boo-hollow.css": "2e84f0d7371b",
-  "./css/bridge.css": "7e0216c3d8da",
+  "./css/bridge.css": "131947d29137",
   "./css/build-lab.css": "6450c79ca992",
   "./css/cat-toy.css": "52b4a962a9aa",
   "./css/characters-art.css": "790280a93b49",
@@ -4249,9 +4249,9 @@ const PRECACHE_REVISIONS = {
   "./css/valley-home.css": "f1a1a9c6ef78",
   "./css/valley.css": "82ee5449becc",
   "./css/water-garden.css": "d3fe8dce39f5",
-  "./css/word-alive.css": "7350f3223b80",
-  "./demo.html": "c80713f98541",
-  "./index.html": "49cca1f3f28e",
+  "./css/word-alive.css": "d465f988c374",
+  "./demo.html": "e479f65b47ac",
+  "./index.html": "5c74621e28d7",
   "./js/app.js": "2f875da4497f",
   "./js/audio/music.js": "28ee46dc47a9",
   "./js/audio/recorder.js": "772f7771a61d",
@@ -4270,7 +4270,7 @@ const PRECACHE_REVISIONS = {
   "./js/data/discovery.js": "605d227ff6f3",
   "./js/data/doctor.js": "dbe4f266c17a",
   "./js/data/drawing-gags.js": "3d224b01b771",
-  "./js/data/drawings.js": "d68a1e8196e9",
+  "./js/data/drawings.js": "398f54b4f822",
   "./js/data/dressed/balloon.js": "e63e93804362",
   "./js/data/dressed/bearfriend.js": "442846fde510",
   "./js/data/dressed/bell.js": "7097251e12c8",
@@ -4322,7 +4322,7 @@ const PRECACHE_REVISIONS = {
   "./js/data/hide-rooms.js": "a6f1c03ef0d2",
   "./js/data/ice-cream-shop.js": "afceb5c2d8a9",
   "./js/data/kite-phrases.js": "28e19c3198ec",
-  "./js/data/letters.js": "3468d49e7108",
+  "./js/data/letters.js": "81f0963aa740",
   "./js/data/living-play-phrases.js": "d52ef6fc1aa8",
   "./js/data/mandir-phrases.js": "0d852f59fe12",
   "./js/data/message-day-phrases.js": "4a87c59a8753",
@@ -4374,7 +4374,7 @@ const PRECACHE_REVISIONS = {
   "./js/engine/ink.js": "cf15d9b8564d",
   "./js/engine/pen.js": "3d9b2dfaaa54",
   "./js/engine/scorer.js": "fe161f35af41",
-  "./js/engine/tracer.js": "a7277d1b7856",
+  "./js/engine/tracer.js": "1e465f9093ff",
   "./js/engine/viewport.js": "4b130b3aff52",
   "./js/parent/corner.js": "8d5aa5aeb9b1",
   "./js/parent/gallery.js": "1955737d133b",
@@ -4399,7 +4399,7 @@ const PRECACHE_REVISIONS = {
   "./js/state/db.js": "20e22d9c1137",
   "./js/state/discovery.js": "c23d92769142",
   "./js/state/drawing-gags.js": "86d0bf81902e",
-  "./js/state/drawing-ladder.js": "3c466b9cdd38",
+  "./js/state/drawing-ladder.js": "ec42c00eb588",
   "./js/state/garden-bed.js": "510ea54fefa7",
   "./js/state/garden-drafts.js": "29c49d2a9062",
   "./js/state/mandir.js": "eb2d63d184d1",
@@ -4468,7 +4468,7 @@ const PRECACHE_REVISIONS = {
   "./js/world/scrapbook.js": "163ec81bac10",
   "./js/world/screens/animal-friends.js": "1f0186caeb03",
   "./js/world/screens/boo-hollow.js": "d7ebabcc6f94",
-  "./js/world/screens/bridge.js": "37040e610ebd",
+  "./js/world/screens/bridge.js": "5ef6883a78fd",
   "./js/world/screens/build-lab.js": "a8cdaee166cd",
   "./js/world/screens/cat-toy.js": "c489f6fbaf16",
   "./js/world/screens/discovery.js": "a26d50417f6b",
@@ -4479,7 +4479,7 @@ const PRECACHE_REVISIONS = {
   "./js/world/screens/ice-cream-shop.js": "9c4884c2a9d4",
   "./js/world/screens/mama-break.js": "40effaa08f25",
   "./js/world/screens/map.js": "6bcf3502d44a",
-  "./js/world/screens/meadow.js": "fe77c3862f10",
+  "./js/world/screens/meadow.js": "589fef34eee2",
   "./js/world/screens/music-band.js": "214e44c4bb65",
   "./js/world/screens/picnic.js": "a07903695658",
   "./js/world/screens/picture-post.js": "081006ee586d",

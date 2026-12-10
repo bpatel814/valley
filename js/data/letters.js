@@ -38,7 +38,10 @@ export const GLYPHS = {
   "O": { strokes: ["M70 22 C62 15 56 12 50 12 C33 12 20 29 20 50 C20 71 33 88 50 88 C67 88 80 71 80 50 C80 39 76 29 70 22 Z"], name: "O", sound: "ah" },
   "P": { strokes: ["M28 12 L28 88", "M28 12 L56 12 C76 12 76 52 56 52 L28 52"], name: "P", sound: "puh" },
   "Q": { strokes: ["M70 22 C62 15 56 12 50 12 C33 12 20 29 20 50 C20 71 33 88 50 88 C67 88 80 71 80 50 C80 39 76 29 70 22 Z", "M58 66 L82 92"], name: "Q", sound: "kwuh" },
-  "R": { strokes: ["M28 12 L28 88", "M28 12 L56 12 C76 12 76 52 56 52 L28 52", "M52 52 L78 88"], name: "R", sound: "ruh" },
+  "R": { strokes: ["M28 12 L28 88", "M28 12 L56 12 C76 12 76 52 56 52 L28 52", "M52 52 L78 88"], name: "R", sound: "ruh",
+    // A preschool R often starts its leg at the stem, where the bowl closes (Dec 10).
+    // The guide still teaches the leg from the bowl.
+    recognitionVariants: [{ strokes: ["M28 12 L28 88", "M28 12 L56 12 C76 12 76 52 56 52 L28 52", "M28 52 L76 88"], parts: [[0], [1], [2]] }] },
   "S": { strokes: ["M74 26 C68 14 52 9 40 15 C26 22 24 40 38 47 C48 52 60 53 68 60 C80 69 76 86 60 88 C46 90 32 84 26 74"], name: "S", sound: "sss" },
   "T": { strokes: ["M22 12 L78 12", "M50 12 L50 88"], name: "T", sound: "tuh" },
   "U": { strokes: ["M24 12 L24 60 C24 78 36 88 50 88 C64 88 76 78 76 60 L76 12"], name: "U", sound: "uh" },

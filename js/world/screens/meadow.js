@@ -34,6 +34,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 // On empty copy paper the broom waits for a third whole try: the first is forgiven,
 // the second brings the dotted guide back, the third the broom and the hand.
 const BROOM_AFTER = 2, BROOM_AFTER_ON_COPY = 3;
+const BLANK_QUIET_MS = 8000;
 const KEEP_SEARCH_MAX = 40;   // strokes; past this the broom sweeps everything, as before
 const meadowInks = [
   {kind:'crayon', color:'#873860', width:11}, {kind:'marker', color:'#146d71', width:8},
@@ -539,7 +540,9 @@ export const meadow = {
   _onMiss({ tries, counted }, tracer) {
     if (!this._alive || this.tracer !== tracer || this._blocked() || this._turnDone || this._helping) return;
     const copy = tracer.level >= 3;
-    if (copy) {
+    // Blank paper: after a whole try that did not land (the tracer lights what is
+    // missing on her letter), never during an ordinary pause between strokes.
+    if (copy && counted) {
       this._bobModel(tracer);
       if (!this._copyLookSaid) { this._copyLookSaid = true; void speech.say('ui_copy_look'); }
     }
@@ -550,6 +553,18 @@ export const meadow = {
   _bobModel(tracer = this.tracer) {
     const model = tracer?.level >= 3 && tracer.el?.querySelector?.('.meadow-copy-model');
     if (model && !reduced() && model.animate) model.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.22)' }, { transform: 'scale(1)' }], { duration: 650, iterations: 2, easing: 'ease-in-out' });
+  },
+
+  // The yellow start dot on blank paper swells a few times: start here.
+  _callCopyDot() {
+    const dot = this._copyDot;
+    if (!dot?.classList) return;
+    this._positionCopyDot();
+    dot.classList.remove('is-calling');
+    void dot.offsetWidth;
+    dot.classList.add('is-calling');
+    clearTimeout(this._dotCallTimer);
+    this._dotCallTimer = setTimeout(() => dot.classList.remove('is-calling'), 2600);
   },
 
   /** Which of her strokes (glyph space) carry the parts she has right: the smallest
@@ -830,6 +845,21 @@ export const meadow = {
     if (this.tracer !== tracer) return;
     if (!this._quietArmed) { this._restartQuiet(tracer); return; }
     if (this._blocked() || this._turnDone || this._hintShown) return;
+    // Blank paper (8 s after the voice): something gentle first that costs nothing.
+    // The small model bobs and the yellow start dot calls; mid-letter the missing
+    // part lights on her own letter instead. The hand, and a step back, come only if
+    // it stays quiet as long again.
+    if (tracer.level >= 3 && !this._gentleShown) {
+      this._gentleShown = true;
+      this._bobModel(tracer);
+      const fresh = !tracer.strokes().length;
+      if (fresh) this._callCopyDot();
+      else tracer.lightMissing?.();
+      void speech.say(fresh ? 'ui_start_at_the_dot' : 'ui_copy_look');
+      this._copyLookSaid ||= !fresh;
+      this._restartQuiet(tracer);
+      return;
+    }
     // Mid-letter there is no "start": the hand walks the part still missing.
     const fresh = !tracer.strokes().length;
     this._giveGuide();
@@ -867,6 +897,7 @@ export const meadow = {
     // Per letter visit: one help step at most, one forgiven try on copy paper,
     // one spoken pointer at the model, and a quiet clock that waits for the letter.
     this._hintShown = false;
+    this._gentleShown = false;
     this._helpStepTaken = false;
     this._copyForgiven = false;
     this._copyLookSaid = false;
@@ -878,6 +909,8 @@ export const meadow = {
       toolHost: this.toolHost,
       level,
       points: shown === STAGE_POINTS,
+      // Blank paper: the first (gentle) help 8 s after the voice, not 12 + its length.
+      quietMs: shown === STAGE_PAPER ? BLANK_QUIET_MS : undefined,
       wordPaper: true,
       onQuiet: () => this._onQuiet(tracer),
       handedness: settings.get().handedness,

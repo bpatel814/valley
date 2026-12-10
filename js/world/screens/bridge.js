@@ -1,6 +1,6 @@
 // Rainbow Bridge: choose a picture, follow a broad guide, then make it your own.
 import { targetStrokes } from "../../engine/scorer.js";
-import { Tracer } from "../../engine/tracer.js";
+import { Tracer, traceParts } from "../../engine/tracer.js";
 import { DRAWINGS, drawingById, drawingShelf, drawingHasMarks, drawingSVG, glyphForStep } from "../../data/drawings.js";
 import { showLivingDrawing, showSavedDrawing, livingDrawingPng } from "../drawing-alive.js";
 import { drawingPhoto, drawingPictureIndex, visibleDrawingPictures } from "../drawing-pictures.js";
@@ -38,6 +38,8 @@ const ICONS = {
 export const BRIDGE_SUBJECT_PAGE_SIZE = 5;
 const MODEL_LOOK_MS = 3200;   // by heart: how long the picture shows before it turns over
 const PEEK_MS = 1800;
+const FREE_QUIET_MS = 8000;   // copy and by heart: the first (gentle) help this long after the model has gone
+const KEEP_SEARCH_MAX = 40;   // strokes; past this the help sweeps the page, as before
 
 export function fitBridgePaper(width, height) {
   return Math.max(0, Math.min(Number(width) || 0, Number(height) || 0) - 8);
@@ -60,10 +62,10 @@ export function bridgePaperRung(step, mode = "") {
 }
 export const bridgeDraftSlot = (id, step, mode = "") => `${id}:${mode === "copy" || mode === "heart" ? mode : step}`;
 
-/** After a finish: the same picture one rung up when she has just climbed it,
- * otherwise the next picture on the shelf she has not drawn by heart yet. */
+/** After a finish: the next picture on the shelf she has not drawn by heart yet, on
+ * its own rung. Never the same picture a rung harder straight away (Dec 10: one clean
+ * picture had sent her onto blank paper); the same picture is the smaller "again". */
 export function bridgeNextAfter(item, climb, shelf, entryOf) {
-  if (climb?.climbed && !climb.entry?.heart) return { item, rung: climb.entry.rung };
   const list = Array.isArray(shelf) && shelf.length ? shelf : [item];
   const at = Math.max(0, list.findIndex(candidate => candidate.id === item.id));
   for (let i = 1; i <= list.length; i++) {
@@ -628,11 +630,13 @@ export const bridge = {
     const glyph = glyphForStep(item, step, this.guideRevision);
     const options = bridgeDrawingOptions(step, this.mode);
     this._helped = false;
+    const freePaper = !!options.freePaper && mode !== "watch";
     let tracer = null;
     tracer = this.tracer = new Tracer(box, {
       glyph,
       toolHost: this.main.querySelector('.bridge-tool-host'),
       ...options,
+      ...(freePaper ? { quietMs: FREE_QUIET_MS } : {}),
       handedness: settings.get().handedness,
       allowFinger: !settings.get().penOnly,
       style: { kind: "rainbow", width: step === 2 ? 12 : 10 },
@@ -647,6 +651,14 @@ export const bridge = {
       } : {}),
     });
     this._guardSceneTools();
+    // Copy paper keeps a small yellow start dot until her first line (Dec 10); by heart
+    // stays free for her to place and size, so its dot shows only as a quiet-time help.
+    if (freePaper) {
+      const dot = this._startDot = document.createElement("span");
+      dot.className = "bridge-start-dot";
+      dot.setAttribute("aria-hidden", "true");
+      tracer.el.appendChild(dot);
+    }
     if (typeof ResizeObserver !== 'undefined') {
       this._layoutObserver = new ResizeObserver(() => this._layoutPaper());
       this._layoutObserver.observe(this.paperStage);
@@ -661,9 +673,38 @@ export const bridge = {
       }
     }
     this._updateDone();
+    this._positionStartDot();
     if (this.mode === "heart") this._hideModelSoon(view, item);
-    else if (this.mode === "copy" && mode !== "watch") speech.say("ui_your_turn_rayna");
+    else if (this.mode === "copy" && mode !== "watch") this._quietAfter(speech.say("ui_your_turn_rayna"), tracer);
     else if (mode !== "watch") speech.say(stagePhrase(step));
+  },
+
+  // Her quiet time on empty paper counts from when the voice has finished.
+  _quietAfter(spoken, tracer) {
+    Promise.resolve(spoken).catch(() => {}).then(() => { if (this._alive && this.tracer === tracer) tracer.restartQuiet?.(); });
+  },
+
+  _positionStartDot() {
+    const dot = this._startDot, tracer = this.tracer;
+    if (!dot || !tracer?.box) return;
+    const p = targetStrokes(tracer.glyph)[0]?.[0];
+    const empty = !tracer.strokes().length && !this._dotsBack && !tracer.done;
+    dot.hidden = !p || !empty || (this.mode === "heart" && !dot.classList.contains("is-calling"));
+    if (dot.hidden) return;
+    dot.style.left = (tracer.box.x + p.x * tracer.box.w / 100) + "px";
+    dot.style.top = (tracer.box.y + p.y * tracer.box.h / 100) + "px";
+  },
+
+  // The start dot swells a few times: start here (by heart: shown only meanwhile).
+  _callStartDot() {
+    const dot = this._startDot;
+    if (!dot?.classList) return;
+    dot.classList.remove("is-calling");
+    void dot.offsetWidth;
+    dot.classList.add("is-calling");
+    this._positionStartDot();
+    clearTimeout(this._dotTimer);
+    this._dotTimer = setTimeout(() => { dot.classList.remove("is-calling"); if (this._startDot === dot) this._positionStartDot(); }, 2600);
   },
 
   // By heart: the picture shows for a moment, then turns over to an eye. A tap on
@@ -675,7 +716,7 @@ export const bridge = {
     this._modelTimer = setTimeout(() => {
       if (!this._alive || view !== this._workView || this.model !== model) return;
       model.classList.add("is-hidden");
-      speech.say("ui_your_turn_rayna");
+      this._quietAfter(speech.say("ui_your_turn_rayna"), this.tracer);
     }, MODEL_LOOK_MS);
   },
 
@@ -698,6 +739,7 @@ export const bridge = {
     if (!size) return;
     this.paper.style.width = `${size}px`; this.paper.style.height = `${size}px`;
     this.tracer?.resize?.();
+    this._positionStartDot?.();
   },
 
   _guardSceneTools() {
@@ -716,31 +758,101 @@ export const bridge = {
   // She lifted and parts are still undrawn: the tracer has lit them. After two
   // whole tries that did not land, the hand walks the first missing part, as
   // Show me does. That turn counts as helped. Nothing says wrong.
-  // On copy or by-heart paper nothing glows on her empty paper: the picture beside
-  // it bobs instead. After two whole tries that did not land there, the broom takes
-  // her lines and the dots come back for this turn, with the hand on the first part.
+  // On copy or by-heart paper a whole try that did not land lights the missing part
+  // on her own drawing (the tracer) and the picture beside it bobs. After two, the
+  // lines she got right stay, only the rest are swept, and the hand walks the missing
+  // part on her drawing (Dec 10). Only when nothing she drew is a part yet do her
+  // lines go and the dots come back for this turn.
   _onMiss({ tries, counted }, tracer) {
     if (!this._alive || this.tracer !== tracer || this._watching || this._blocked() || this.step >= 2) return;
     const free = (this.mode === "copy" || this.mode === "heart") && !this._dotsBack;
     if (counted && !free) this._helped = true;
-    if (free) this._nudgeModel();
+    if (free && counted) this._nudgeModel();
     if (tries < 2) return;
     this._helped = true;
     tracer.resetTries();
-    if (free) { void this._dotsComeBack(tracer); return; }
+    if (free) { void this._helpOnHerDrawing(tracer); return; }
     tracer.showMe();
     speech.say("ui_show_me");
   },
 
-  /** Twelve quiet seconds with the picture unfinished: invite her back, once a paper
-   * (B8 kid check, Dec 9: 30 s of nothing). On her own paper the picture bobs. */
+  /** A quiet paper with the picture unfinished. Road and dots: invite her back once
+   * after 12 s (B8 kid check, Dec 9). Copy and by heart, 8 s after the model has
+   * gone: something gentle first that is not help yet (the picture bobs and the start
+   * shows, or mid-picture the missing part lights on her drawing); quiet as long
+   * again, the hand walks the part (that turn counts as helped). */
   _onQuiet(tracer) {
-    if (!this._alive || this.tracer !== tracer || this._watching || this._blocked() || this.step >= 2 || this._quietAsked === tracer) return;
-    this._quietAsked = tracer;
-    if ((this.mode === "copy" || this.mode === "heart") && !this._dotsBack) { this._nudgeModel(); return; }
-    if (!tracer.strokes().length) { speech.say("ui_start_at_the_dot"); return; }
-    tracer.showMe();
+    if (!this._alive || this.tracer !== tracer || this._watching || this._blocked() || this.step >= 2) return;
+    const free = (this.mode === "copy" || this.mode === "heart") && !this._dotsBack;
+    if (!free) {
+      if (this._quietAsked === tracer) return;
+      this._quietAsked = tracer;
+      if (!tracer.strokes().length) { speech.say("ui_start_at_the_dot"); return; }
+      tracer.showMe();
+      speech.say("ui_show_me");
+      return;
+    }
+    this._quietSteps ||= new WeakMap();
+    const step = this._quietSteps.get(tracer) || 0;
+    if (step >= 2) return;
+    this._quietSteps.set(tracer, step + 1);
+    const empty = !tracer.strokes().length;
+    if (step === 0) {
+      this._nudgeModel();
+      if (empty) { this._callStartDot(); speech.say("ui_start_at_the_dot"); }
+      else if (tracer.lightMissing?.() && this.mode === "copy") speech.say("ui_copy_look");
+      tracer.restartQuiet?.();
+      return;
+    }
+    this._helped = true;
+    if (empty) { this._callStartDot(); tracer.showMe(); }
+    else { tracer.showMe({ inFrame: true }); tracer.lightMissing?.(); }
     speech.say("ui_show_me");
+  },
+
+  /** Copy or by heart, two whole tries that did not land: keep the lines she got
+   * right (the smallest set that still shows every part she has), sweep only the rest,
+   * light what is missing on her drawing and walk the first missing part there. */
+  async _helpOnHerDrawing(tracer) {
+    if (this._sweepingHelp) return false;
+    if (!tracer._matchedStrokes?.size || !tracer._frame) return this._dotsComeBack(tracer);
+    this._sweepingHelp = true;
+    const view = this._workView;
+    try {
+      const strokes = tracer.snapshot?.()?.strokes || [];
+      const keep = await this._strokesToKeep(tracer, strokes);
+      if (!this._alive || this.tracer !== tracer || view !== this._workView || this._held()) return false;
+      if (!keep.length) { this._sweepingHelp = false; return this._dotsComeBack(tracer); }
+      if (keep.length < strokes.length && !await tracer.sweepAway({ keep })) return false;
+      if (!this._alive || this.tracer !== tracer || view !== this._workView) return false;
+      // Only a stray line stood between her and a whole picture: it counts now.
+      if (!tracer.missingParts?.().length) { tracer.load?.(tracer.strokes()); return true; }
+      // The hand first (a touch, even its own, puts the light out), then the light stays.
+      tracer.showMe({ inFrame: true });
+      tracer.lightMissing?.();
+      speech.say("ui_show_me");
+      return true;
+    } finally { this._sweepingHelp = false; }
+  },
+
+  /** Which of her lines carry the parts she has on empty paper, the strokes least like
+   * the picture tried first. Only the tracer's own reading decides. */
+  async _strokesToKeep(tracer, strokes) {
+    const glyph = tracer?.glyph;
+    if (!glyph?.strokes?.length || !strokes.length || strokes.length > KEEP_SEARCH_MAX) return [];
+    const parts = list => traceParts(list, glyph, { free: true }).matched;
+    const want = parts(strokes);
+    if (!want.size) return [];
+    const all = strokes.map((_, i) => i);
+    const keep = new Set(all);
+    for (const i of [...all].reverse()) {
+      const trial = all.filter(k => keep.has(k) && k !== i);
+      if (!trial.length) break;
+      await new Promise(resolve => setTimeout(resolve, 0));
+      const got = parts(trial.map(k => strokes[k]));
+      if ([...want].every(part => got.has(part))) keep.delete(i);
+    }
+    return all.filter(i => keep.has(i));
   },
 
   _nudgeModel() {
@@ -761,6 +873,7 @@ export const bridge = {
       this.model?.classList.remove("is-hidden");
       tracer.freePaper = false;
       tracer.setLevel(2);
+      this._positionStartDot();
       tracer.showMe();
       speech.say("ui_show_me");
       return true;
@@ -801,6 +914,7 @@ export const bridge = {
     this._layoutPaper?.();
     const snapshot = this._snapshot();
     if (this._watching) return;
+    this._positionStartDot();
     void this._rememberModeDraft();
     this._updateDone(snapshot);
   },
@@ -1061,6 +1175,7 @@ export const bridge = {
   _destroyTracer() {
     this._stopDrawing?.(); this._stopDrawing=null;
     clearTimeout(this._modelTimer); this._modelTimer = 0;
+    clearTimeout(this._dotTimer); this._dotTimer = 0; this._startDot = null;
     this._workView = (this._workView || 0) + 1;
     clearTimeout(this._pipTimer); this._hintPip?.remove(); this._hintPip=null;
     this._layoutObserver?.disconnect(); this._layoutObserver = null;

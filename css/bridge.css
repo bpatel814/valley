@@ -595,6 +595,17 @@ html.reduced-motion .bridge-petals.just-earned { animation: none; }
   width:clamp(32px,6vmin,55px); position:absolute; z-index:2; pointer-events:none;
   transform:translate(-97%,-88%) rotate(-15deg);
 }
+/* Copy paper: one small yellow start dot until her first line (Dec 10). By heart it
+   shows only while it calls, after a quiet while. Below her ink, never in the way. */
+.bridge-start-dot {
+  position:absolute; z-index:1; width:6.5%; aspect-ratio:1; transform:translate(-50%,-50%);
+  border-radius:50%; background:#fff2a8; border:3px solid #4a3b34; box-shadow:0 0 0 7px #fff2a866;
+  pointer-events:none;
+}
+.bridge-start-dot[hidden] { display:none; }
+.bridge-start-dot.is-calling { animation: bridge-dot-call .8s ease-in-out 3; }
+@keyframes bridge-dot-call { 0%,100% { transform:translate(-50%,-50%) scale(1); } 50% { transform:translate(-50%,-50%) scale(1.55); box-shadow:0 0 0 12px #fff2a888; } }
+@media (prefers-reduced-motion: reduce) { .bridge-start-dot.is-calling { animation:none; box-shadow:0 0 0 12px #fff2a8aa; } }
 .bridge-preview {
   cursor:pointer; border:0; -webkit-appearance:none; touch-action:manipulation;
   background:radial-gradient(ellipse at center,#fffcf1 40%,#f7e8cb);

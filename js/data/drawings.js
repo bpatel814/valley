@@ -141,6 +141,31 @@ const LEGACY_GUIDES = {
   ] },
 };
 
+// A part whose guide is an outline of something thin is often drawn as one line (Dec
+// 10: a candy cane drawn as one hooked line was never taken). The same parts, each as
+// the line down its middle; the guide still teaches the outline. Every part is still
+// read, and a picture drawn this way must still be mostly her lines along it.
+const LINE_FORMS = {
+  // The stripes stay as taught: shorter ones would sit inside the outline's two sides.
+  candycane: ['M37 89 L37 33 C37 13 66 13 66 34 L66 41', null, null],
+  partycake: [null, null, 'M50 42 L50 27', null],
+  evergreen: [null, 'M50 77 L50 90', null],
+};
+function lineForms(subject) {
+  const form = LINE_FORMS[subject.id];
+  if (!form) return null;
+  const strokes = subject.strokes.map((d, i) => form[i] || d);
+  // One frozen variant per step (stable objects: the readers cache per glyph).
+  return [0, 1].map(step => {
+    const count = step === 0 ? Math.max(1, Math.min(subject.intro || 1, strokes.length)) : strokes.length;
+    if (strokes.slice(0, count).every((d, i) => d === subject.strokes[i])) return null;
+    // `lineParts`: the parts drawn as one line here. The form is read only when those
+    // parts are not already drawn as taught, so an outline is never read twice.
+    const lineParts = Object.freeze(strokes.slice(0, count).map((d, i) => d === subject.strokes[i] ? -1 : i).filter(i => i >= 0));
+    return Object.freeze({ strokes: Object.freeze(strokes.slice(0, count)), parts: Object.freeze(Array.from({ length: count }, (_, i) => Object.freeze([i]))), lineParts });
+  });
+}
+
 export const DRAWINGS = [...SUBJECTS, ...WINTER_DRAWINGS, ...FAMILY_DRAWINGS].map((subject) => Object.freeze({
   ...subject,
   guideDescription: subject.guideDescription || GUIDE_DESCRIPTIONS[subject.id],
@@ -149,6 +174,7 @@ export const DRAWINGS = [...SUBJECTS, ...WINTER_DRAWINGS, ...FAMILY_DRAWINGS].ma
     legacyIntro: LEGACY_GUIDES[subject.id].intro,
     legacyGlyph: Object.freeze({ name: subject.id, strokes: Object.freeze(LEGACY_GUIDES[subject.id].strokes.slice()) }),
   } : {}),
+  ...(lineForms(subject) ? { lineForms: Object.freeze(lineForms(subject)) } : {}),
   glyph: Object.freeze({ name: subject.id, strokes: Object.freeze(subject.strokes.slice()) }),
 }));
 
@@ -189,7 +215,8 @@ export function glyphForStep(subject, step, revision) {
   const glyph = legacy ? item.legacyGlyph : item.glyph;
   const intro = legacy ? item.legacyIntro : item.intro;
   const count = step === 0 ? Math.max(1, Math.min(intro || 1, glyph.strokes.length)) : glyph.strokes.length;
-  return { name: item.id, strokes: glyph.strokes.slice(0, count) };
+  const lineForm = !legacy && item.lineForms?.[step === 0 ? 0 : 1];
+  return { name: item.id, strokes: glyph.strokes.slice(0, count), ...(lineForm ? { recognitionVariants: [lineForm] } : {}) };
 }
 
 /** A tap or an empty array is not a drawing; one intentional sweeping mark is. */

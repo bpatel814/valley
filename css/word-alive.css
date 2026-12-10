@@ -151,6 +151,10 @@
   pointer-events:none;
 }
 .meadow-copy-dot[hidden] { display:none; }
+/* A quiet while on blank paper: the start dot swells a few times (no new line). */
+.meadow-copy-dot.is-calling { animation: meadow-dot-call .8s ease-in-out 3; }
+@keyframes meadow-dot-call { 0%,100% { transform:translate(-50%,-50%) scale(1); } 50% { transform:translate(-50%,-50%) scale(1.55); box-shadow:0 0 0 12px #fff2a888; } }
+@media (prefers-reduced-motion: reduce) { .meadow-copy-dot.is-calling { animation:none; box-shadow:0 0 0 12px #fff2a8aa; } }
 /* A word picture was tapped: the old page dims at once while the next one opens. */
 .meadow-stage.is-changing { opacity:.5; transition:opacity .12s ease-out; }
 .meadow.learning-screen.is-word-result .meadow-storybook { left:auto; right:84px; }

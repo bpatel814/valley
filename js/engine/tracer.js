@@ -28,6 +28,10 @@ const MISS_PULSE_MS = 2400;   // the lit parts breathe for this long, then stay 
 const BREATH_FRAME_MS = 30;   // the start dot breathes at 30 frames a second; nothing else repaints unless it changed
 const TRY_FIRST = 0.9;        // a whole try: about a letter's worth of ink that did not finish it
 const TRY_AGAIN = 0.6;        // each further try: this much more ink since the last one
+// Empty paper: half a letter's ink and then a long pause is a whole try too (an R with
+// no bowl is half an R). A pause between the parts she is still writing is shorter.
+const TRY_SOON = 0.5;
+const TRY_SOON_WAIT_MS = 2000; // after the usual MISS_DELAY_MS: about 3 s lifted in all
 const SWEEP_MS = 700;
 const BUTTON_MIN = 56;
 const BUTTON_MAX = 64;
@@ -85,14 +89,29 @@ export function traceParts(strokes, glyph, { freshStart = false, copyModel = fal
   // must be mostly her lines along the picture: a dense zigzag or round-and-round
   // colouring can cross every part without drawing any of them.
   const inkFits = (placement, form) => letter
-    ? (guided ? mostlyLetterInk(placement, form) : hasOnlyLetterInk(placement, form))
+    ? (guided ? mostlyLetterInk(placement, form) : hasOnlyLetterInk(placement, form, { runOn: copyModel }))
     : (!guided || mostlyDrawingInk(placement, form));
   // The picture reading below is for a drawing on its guide; empty paper keeps
   // the shared rules until it gets its own placement.
   const drawingPaper = !letter && guided;
+  // Blank paper fits her letter by its lines (below), which costs a moment at each
+  // lift: only once there is enough ink for it to be a whole letter, or half of one.
+  let shareMemo = null;
+  const share = () => shareMemo ??= inkShare(clean, glyph);
   let best = tracePlacement(clean, glyph, drawingPaper);
   if (best.count === glyph?.strokes?.length && inkFits(clean, glyph)) return best;
   if (best.count === glyph?.strokes?.length) best = { matched: new Set(), count: 0, next: 0 };
+  // A drawing on its guide may be drawn as single lines where the guide is an outline
+  // (a one-line candy cane): read where she drew it against that form too.
+  if (drawingPaper) for (const form of recognitionGlyphs(glyph)) {
+    if (form === glyph || drawnAsTaught(form, best.matched)) continue;
+    const read = tracePlacement(clean, form, true);
+    const whole = read.count === form.strokes.length;
+    if (whole && !mostlyDrawingInk(clean, form)) continue;
+    const matched = mapParts(read.matched, form, glyph);
+    if (whole && matched.size === glyph.strokes.length) return { matched, count: matched.size, next: glyph.strokes.length };
+    if (!whole && matched.size > best.count) best = { matched, count: matched.size, next: nextMissing(matched, glyph) };
+  }
   // While she is still writing on the guide, a leaning stem she has already drawn
   // shows as drawn, so the part that lights up as missing is really the missing one.
   // Only adds parts to what the ink as drawn already shows; never finishes a letter.
@@ -105,12 +124,11 @@ export function traceParts(strokes, glyph, { freshStart = false, copyModel = fal
   // On its guide a drawing is read where she drew it, part by part (above).
   // Stretching her whole picture onto the guide's box would let a scribble that
   // happens to fill the box, or half a line, stand in for the picture.
-  for (const form of !letter && guided ? [] : recognitionGlyphs(glyph)) {
-    const placements = recognitionPlacements(clean, form, copyModel);
-    // A preschool stem leans and her whole letter can sit a little off the road.
-    // Read one gently straightened copy too; every part is still checked in it.
-    if (letter) for (const base of [...placements]) placements.push(...leanPlacements(base, form));
-    for (const placement of placements) {
+  // Placements read a whole letter only, so on blank paper they wait until there is
+  // about a whole letter's worth of ink. The first whole reading ends the search.
+  const forms = !letter && guided ? [] : letter && copyModel && share() < 0.6 ? [] : recognitionGlyphs(glyph);
+  forms: for (const form of forms) {
+    for (const placement of placementsFor(clean, form, { letter, copyModel, share })) {
       if (form === glyph && placement === clean) continue;
       const result = tracePlacement(placement, form, drawingPaper);
       // Whole-shape fitting has no authority to move an unfinished part cue.
@@ -122,8 +140,17 @@ export function traceParts(strokes, glyph, { freshStart = false, copyModel = fal
       if (mapped.size > best.count) {
         const next = glyph.strokes.findIndex((_path, index) => !mapped.has(index));
         best = { matched: mapped, count: mapped.size, next: next < 0 ? glyph.strokes.length : next };
+        if (best.count === glyph.strokes.length) break forms;
       }
     }
+  }
+  // Blank paper: an unfinished letter is read where she wrote it as well (fitted by its
+  // lines, as above), so the part she has not drawn can light beside the parts she
+  // has, at her size. This never finishes a letter; a whole one needs the tests above.
+  if (letter && copyModel && best.count < glyph.strokes.length && share() >= 0.4) {
+    const fit = fitTransform(clean, glyph, { letter: true, even: true });
+    const partial = fit && tracePlacement(applyFit(clean, fit), glyph, false);
+    if (partial && partial.count > 0 && partial.count >= best.count && partial.count < glyph.strokes.length) best = { ...partial, frame: fitFrame(fit) };
   }
   // On guided Meadow paper she can lift her finger and write the whole letter
   // again after a false start. The new run must pass every original part test
@@ -157,51 +184,180 @@ export function traceParts(strokes, glyph, { freshStart = false, copyModel = fal
  * part by part exactly as on its guide. A scribble, a dot or half a picture is not
  * a picture. Letters never come here. */
 export function freeDrawingParts(strokes, glyph) {
-  const none = { matched: new Set(), count: 0, next: 0 };
-  const placed = fitPicture(strokes, glyph);
-  if (!placed) return none;
-  const best = tracePlacement(placed, glyph, true);
-  if (best.count === glyph.strokes.length && !mostlyDrawingInk(placed, glyph)) return none;
-  return { ...best, placed };
+  let best = readFreeDrawing(strokes, glyph);
+  // A stray line beside a half-drawn picture (a slip, a test mark) can pull the whole
+  // fit off it. Read again without each one of her lines, for the parts she has and
+  // where she drew them. This never finishes a picture: a whole one is read with all
+  // her lines, above (the help sweeps the stray line, then it finishes).
+  if (best.count < glyph.strokes.length && strokes.length > 1 && strokes.length <= FREE_LEAVE_ONE_OUT) {
+    for (let skip = 0; skip < strokes.length; skip++) {
+      const read = readFreeDrawing(strokes.filter((_path, i) => i !== skip), glyph);
+      if (read.count > best.count && read.count < glyph.strokes.length) best = read;
+    }
+  }
+  return best;
+}
+const FREE_LEAVE_ONE_OUT = 6;
+function readFreeDrawing(strokes, glyph) {
+  let best = { matched: new Set(), count: 0, next: 0 };
+  // The picture's own parts, or the same parts drawn as single lines (drawings.js).
+  for (const form of recognitionGlyphs(glyph)) {
+    if (form !== glyph && drawnAsTaught(form, best.matched)) continue;
+    const fit = fitTransform(strokes, form);
+    if (!fit) continue;
+    const placed = applyFit(strokes, fit);
+    const read = tracePlacement(placed, form, true);
+    if (read.count === form.strokes.length && !mostlyDrawingInk(placed, form)) continue;
+    const matched = mapParts(read.matched, form, glyph);
+    const whole = matched.size === glyph.strokes.length;
+    if (whole || matched.size > best.count) {
+      best = { matched, count: matched.size, next: nextMissing(matched, glyph), placed, frame: fitFrame(fit) };
+      if (whole) break;
+    }
+  }
+  return best;
+}
+/** Where to read a whole letter, in order, made only as they are needed: as drawn and
+ * by its outline; on blank paper also fitted by its lines (her letter sits wherever
+ * and is as big as she made it, and run-on ends stretch its outline: one size, a slight
+ * stretch and lean, any place); then a gently straightened copy of each (a preschool
+ * stem leans). Every part is still checked in each. */
+function* placementsFor(clean, form, { letter, copyModel, share }) {
+  const bases = recognitionPlacements(clean, form, copyModel);
+  yield* bases;
+  if (letter && copyModel && share() >= 0.7) {
+    const fitted = fitPicture(clean, form, { letter: true, whole: true });
+    if (fitted) { bases.push(fitted); yield fitted; }
+  }
+  if (letter) for (const base of bases) yield* leanPlacements(base, form);
+}
+
+/** How much of a whole letter her ink could be, at her own size: its length over its
+ * extent, against the model's. A stem alone is about a third of an R. */
+function inkShare(strokes, glyph) {
+  const points = strokes.flat();
+  if (points.length < 2) return 0;
+  const targets = targetStrokes(glyph);
+  const ink = bounds(points), model = bounds(targets.flat());
+  const length = strokes.reduce((sum, path) => sum + pathLen(path), 0);
+  const modelLength = targets.reduce((sum, path) => sum + pathLen(path), 0);
+  if (!modelLength) return 0;
+  return (length / Math.max(1, ink.w, ink.h)) / (modelLength / Math.max(1, model.w, model.h));
+}
+/** A one-line form is for parts she did not draw as taught: an outline she did draw
+ * is never read a second time as the line down its middle. */
+const drawnAsTaught = (form, matched) => Array.isArray(form.lineParts) && form.lineParts.length > 0 && form.lineParts.every(i => matched.has(i));
+/** A variant's matched parts as the guide's own part numbers. */
+function mapParts(matched, form, glyph) {
+  return form === glyph ? matched : new Set([...matched].flatMap(index => form.parts?.[index] || []));
+}
+function nextMissing(matched, glyph) {
+  const next = glyph.strokes.findIndex((_path, index) => !matched.has(index));
+  return next < 0 ? glyph.strokes.length : next;
 }
 
 const FIT_SCALES = [0.8, 0.9, 1, 1.1, 1.22], FIT_ASPECTS = [0.85, 1, 1.18];
 /** Her whole picture moved and resized onto the model's place, or null when there is
  * too little of it to be a picture. Only one size and one slight stretch for the whole
  * picture: parts out of place stay out of place. */
-export function fitPicture(strokes, glyph) {
+export function fitPicture(strokes, glyph, options = {}) {
+  const fit = fitTransform(strokes, glyph, options);
+  return fit ? applyFit(strokes, fit) : null;
+}
+const applyFit = (strokes, { sx, sy, dx, dy, ix, iy, gx, gy, h = 0 }) =>
+  strokes.map(path => path.map(p => ({ ...p, x: gx + ((p.x - ix) - h * (p.y - iy)) * sx + dx, y: gy + (p.y - iy) * sy + dy })));
+/** Where the model's 0..100 box sits on her paper (in her ink's glyph space) under a fit:
+ * the frame a missing part is shown in, beside the parts she drew (her lean aside). */
+const fitFrame = ({ sx, sy, dx, dy, ix, iy, gx, gy }) => ({ x: ix - (gx + dx) / sx, y: iy - (gy + dy) / sy, w: 100 / sx, h: 100 / sy });
+
+// A letter on blank paper also leans (a preschool stem drifts sideways as it comes
+// down) and its run-on ends make its outline up to a third bigger than the letter.
+const LETTER_FIT_SCALES = [0.8, 0.9, 1, 1.1, 1.22, 1.36], LETTER_FIT_LEANS = [-0.16, -0.08, 0, 0.08, 0.16];
+// A whole letter, fitted, is at least about as big as the model in both directions:
+// her run-on ends only make it bigger. Shrinking another letter until its extra bar is
+// short enough to hide along a line is not a fit (an H read as N).
+const WHOLE_LETTER_MIN = 0.85;
+// Nor is it more than half again as big in either direction (long run-on ends are about
+// that): stretching a V twice as tall to fill a Y is not a fit either.
+const WHOLE_LETTER_MAX = 1.6;
+const tooBig = (scaled, model) => model >= 10 && scaled > WHOLE_LETTER_MAX * model;
+const WHOLE_SHAPE_MIN = 0.6, WHOLE_SHAPE_MAX = 1.65;
+function fitTransform(strokes, glyph, { letter = false, whole = false, even = false } = {}) {
   const samples = strokes.flatMap(path => path.length > 1 ? resample(path, 3) : path);
   if (samples.length < 4) return null;
   const ink = bounds(samples), guide = bounds(targetStrokes(glyph).flat());
   const extent = Math.max(ink.w, ink.h);
   if (extent < FREE_MIN_EXTENT) return null;
+  // A whole letter keeps roughly the model's shape: a short wide V is not a tall Y.
+  if (whole && guide.w >= 10 && guide.h >= 10 && ink.h > 0) {
+    const shape = (ink.w / ink.h) / (guide.w / guide.h);
+    if (shape < WHOLE_SHAPE_MIN || shape > WHOLE_SHAPE_MAX) return null;
+  }
   const field = guideField(glyph);
   const ix = ink.x + ink.w / 2, iy = ink.y + ink.h / 2, gx = guide.x + guide.w / 2, gy = guide.y + guide.h / 2;
   const base = Math.max(guide.w, guide.h) / extent;
-  const score = (sx, sy, dx, dy) => {
+  // `even` (an unfinished letter): also how much of the model lands on her lines.
+  // Her ink alone fits better and better as it is shrunk onto the letter's busy middle
+  // (a leg read as part of a bowl); the parts she did draw are only covered whole at
+  // her real size. So the part she has not drawn yet shows at her size.
+  const back = even ? inkField(samples, ink) : null;
+  const model = even ? targetStrokes(glyph).flatMap(path => resample(path, 3)) : null;
+  const score = (points, sx, sy, dx, dy, h = 0, every = 1) => {
     let total = 0;
-    for (const p of samples) {
-      const d = fieldAt(field, gx + (p.x - ix) * sx + dx, gy + (p.y - iy) * sy + dy);
+    for (const p of points) {
+      const d = fieldAt(field, gx + ((p.x - ix) - h * (p.y - iy)) * sx + dx, gy + (p.y - iy) * sy + dy);
       if (d < 7) total += 1 - d / 7;
+    }
+    if (back) for (let i = 0; i < model.length; i += every) {
+      const g = model[i], py = iy + (g.y - gy - dy) / sy, px = ix + (g.x - gx - dx) / sx + h * (py - iy);
+      const d = inkFieldAt(back, px, py) * sx;
+      // Counted twice: her run-on ends would otherwise pull her letter smaller.
+      if (d < 7) total += 2 * (1 - d / 7);
     }
     return total;
   };
+  // The wider letter search looks at every other sample and coarser steps first.
+  const coarse = letter ? samples.filter((_p, i) => i % 2 === 0) : samples, step = letter ? 4 : 3;
   let best = null;
-  for (const k of FIT_SCALES) for (const a of FIT_ASPECTS) {
+  // `even`: an unfinished letter says nothing about the proportions of the part it
+  // lacks, so it keeps the model's own (one size both ways).
+  for (const h of letter ? LETTER_FIT_LEANS : [0]) for (const k of letter ? LETTER_FIT_SCALES : FIT_SCALES) for (const a of even ? [1] : FIT_ASPECTS) {
     const sx = base * k * Math.sqrt(a), sy = base * k / Math.sqrt(a);
-    for (let dx = -12; dx <= 12; dx += 3) for (let dy = -12; dy <= 12; dy += 3) {
-      const total = score(sx, sy, dx, dy);
-      if (!best || total > best.total) best = { total, sx, sy, dx, dy };
+    if (whole && (sx * ink.w < WHOLE_LETTER_MIN * guide.w || sy * ink.h < WHOLE_LETTER_MIN * guide.h ||
+      tooBig(sx * ink.w, guide.w) || tooBig(sy * ink.h, guide.h))) continue;
+    for (let dx = -12; dx <= 12; dx += step) for (let dy = -12; dy <= 12; dy += step) {
+      const total = score(coarse, sx, sy, dx, dy, h, 2);
+      if (!best || total > best.total) best = { total, sx, sy, dx, dy, h };
     }
   }
-  for (const k of [0.97, 1, 1.03]) for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) {
-    const total = score(best.sx * k, best.sy * k, best.dx + dx, best.dy + dy);
-    if (total > best.total) best = { total, sx: best.sx * k, sy: best.sy * k, dx: best.dx + dx, dy: best.dy + dy };
+  if (!best) return null;
+  if (letter) best.total = score(samples, best.sx, best.sy, best.dx, best.dy, best.h);
+  for (const hh of letter ? [-0.04, 0, 0.04] : [0]) for (const k of [whole ? 1 : 0.97, 1, 1.03]) for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) {
+    const total = score(samples, best.sx * k, best.sy * k, best.dx + dx, best.dy + dy, best.h + hh);
+    if (total > best.total) best = { total, sx: best.sx * k, sy: best.sy * k, dx: best.dx + dx, dy: best.dy + dy, h: best.h + hh };
   }
-  const { sx, sy, dx, dy } = best;
-  return strokes.map(path => path.map(p => ({ ...p, x: gx + (p.x - ix) * sx + dx, y: gy + (p.y - iy) * sy + dy })));
+  const { sx, sy, dx, dy, h } = best;
+  return { sx, sy, dx, dy, ix, iy, gx, gy, h };
 }
 const FREE_MIN_EXTENT = 12;
+
+/** Distance from points around her ink to her ink (every 2 units, 20 units around). */
+function inkField(samples, ink) {
+  const step = 2, margin = 20, x0 = ink.x - margin, y0 = ink.y - margin;
+  const w = Math.ceil((ink.w + 2 * margin) / step) + 1, h = Math.ceil((ink.h + 2 * margin) / step) + 1;
+  const field = new Float32Array(w * h);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const x = x0 + i * step, y = y0 + j * step;
+    let best = Infinity;
+    for (const p of samples) { const d = (p.x - x) * (p.x - x) + (p.y - y) * (p.y - y); if (d < best) best = d; }
+    field[j * w + i] = Math.sqrt(best);
+  }
+  return { x0, y0, w, h, step, field };
+}
+function inkFieldAt({ x0, y0, w, h, step, field }, x, y) {
+  const i = Math.round((x - x0) / step), j = Math.round((y - y0) / step);
+  return i < 0 || j < 0 || i >= w || j >= h ? Infinity : field[j * w + i];
+}
 
 /** Guided paper: most of her ink lies on the letter's road and most of it runs
  * along the letter rather than across it. Run-on ends, a lean, retraced lines and
@@ -359,10 +515,68 @@ function closestOnPolyline(p, poly) {
   return best;
 }
 
-function hasOnlyLetterInk(strokes, glyph) {
+// On blank paper a preschool line runs on past where the part ends (or starts before
+// it): a stem below the baseline, a leg off the corner. Ink that keeps going straight
+// on from a part's end, for this far, is still that part: at a free end, or at a
+// corner where it meets one other part's end (N, the top of A). Not where it runs into
+// the middle of another part (R's leg at the bowl) or three parts meet (the middle of
+// Y): more line there would be another letter's line (X).
+// A whole extra bar is not run-on either: it leaves sideways or runs on far longer.
+const RUN_ON = 18, JOINT = 6;
+const runOnCache = new WeakMap();
+function runOnTargets(glyph) {
+  let hit = runOnCache.get(glyph);
+  if (hit) return hit;
   const targets = targetStrokes(glyph);
+  hit = targets.map((path, index) => {
+    if (path.length < 3 || Math.hypot(path[0].x - path.at(-1).x, path[0].y - path.at(-1).y) < 1e-6) return path;
+    const others = targets.filter((_p, i) => i !== index);
+    const free = end => {
+      let ends = 0;
+      for (const other of others) {
+        if (pointToPolylineDistance(end, other) > JOINT) continue;
+        const atEnd = Math.hypot(end.x - other[0].x, end.y - other[0].y) <= JOINT || Math.hypot(end.x - other.at(-1).x, end.y - other.at(-1).y) <= JOINT;
+        if (!atEnd) return false;
+        ends++;
+      }
+      return ends <= 1;
+    };
+    const k = Math.min(path.length - 1, 4);
+    const ray = (from, toward) => {
+      const d = Math.hypot(from.x - toward.x, from.y - toward.y) || 1;
+      return { x: from.x + (from.x - toward.x) / d * RUN_ON, y: from.y + (from.y - toward.y) / d * RUN_ON };
+    };
+    return [...(free(path[0]) ? [ray(path[0], path[k])] : []), ...path, ...(free(path.at(-1)) ? [ray(path.at(-1), path.at(-1 - k))] : [])];
+  });
+  runOnCache.set(glyph, hit);
+  return hit;
+}
+
+// Blank paper: each longer line of hers runs along the letter for a good part of its
+// length. A bar across a line (the middle of an H over the slant of an N) does not,
+// however near it lies.
+const BLANK_ALONG_SHARE = 0.4, BLANK_ALONG_MIN = 20;
+function runsAlongLetter(samples, targets) {
+  let along = 0;
+  for (let at = 0; at < samples.length; at++) {
+    const point = samples[at];
+    let distance = Infinity, part = null;
+    for (const target of targets) {
+      const d = pointToPolylineDistance(point, target);
+      if (d < distance) { distance = d; part = target; }
+    }
+    if (distance > THRESHOLDS.tolerance) continue;
+    const before = samples[Math.max(0, at - LETTER_ALONG_REACH)], after = samples[Math.min(samples.length - 1, at + LETTER_ALONG_REACH)];
+    if (runsAlong(point, before, after, part)) along++;
+  }
+  return along / samples.length >= BLANK_ALONG_SHARE;
+}
+
+function hasOnlyLetterInk(strokes, glyph, { runOn = false } = {}) {
+  const targets = runOn ? runOnTargets(glyph) : targetStrokes(glyph);
   for (const path of strokes) {
     const samples = path.length > 1 ? resample(path, THRESHOLDS.sampleStep) : path;
+    if (runOn && samples.length * THRESHOLDS.sampleStep > BLANK_ALONG_MIN && !runsAlongLetter(samples, targets)) return false;
     let outside = 0, outsideTotal = 0;
     for (const point of samples) {
       outside = nearestPath(point, targets) > 7 ? outside + 1 : 0;
@@ -516,6 +730,8 @@ export class Tracer {
     // A drawing on empty paper (copy, from memory) is read wherever she drew it.
     this.freePaper = !!opts.freePaper;
     this.onQuiet = opts.onQuiet;
+    // How long a quiet paper waits before it asks onQuiet (and rechecks paused ink).
+    this.quietMs = Number.isFinite(opts.quietMs) && opts.quietMs > 0 ? opts.quietMs : SAFETY_MS;
     // Opt-in: after a lift that leaves the letter unfinished, light the parts still
     // missing and tell the host how many whole tries have not landed.
     this.onMiss = typeof opts.onMiss === 'function' ? opts.onMiss : null;
@@ -689,6 +905,7 @@ export class Tracer {
     // spacing between demonstrations.
     this._idleChecked = false;
     this._missAt = 0;
+    this._missLateAt = 0;
     if (this._missFrom) { this._missFrom = 0; this._bufDirty = true; }
   }
 
@@ -762,7 +979,7 @@ export class Tracer {
     return targetStrokes(this.glyph).map((_path, index) => index).filter(index => !this._matchedStrokes?.has(index));
   }
 
-  _showMissing(t) {
+  _showMissing(t, late = false) {
     const missing = this.missingParts();
     const strokes = this.ink.strokes();
     if (!missing.length || !strokes.length) return;
@@ -773,7 +990,11 @@ export class Tracer {
     const letterLength = targetStrokes(this.glyph).reduce((sum, path) => sum + pathLen(path), 0);
     const inkLength = toGlyphSpace(strokes, this.box).reduce((sum, path) => sum + pathLen(path), 0);
     this._tryMark = Math.min(this._tryMark, inkLength);
-    const counted = inkLength - this._tryMark >= (this._tries ? TRY_AGAIN : TRY_FIRST) * letterLength;
+    const fresh = inkLength - this._tryMark;
+    let counted = fresh >= (this._tries ? TRY_AGAIN : TRY_FIRST) * letterLength;
+    const soon = this.level >= 3 && fresh >= TRY_SOON * letterLength;
+    if (late) { if (counted || !soon) return; counted = true; }
+    else if (!counted && soon) this._missLateAt = t + TRY_SOON_WAIT_MS;
     if (counted) { this._tries++; this._tryMark = inkLength; }
     // With a line on the paper the missing part lights at every lift. With no line
     // (the points, empty paper) lighting it during an ordinary pause would draw the
@@ -799,6 +1020,18 @@ export class Tracer {
   resetTries() {
     this._tries = 0;
     this._tryMark = 0;
+  }
+
+  /** Light the parts still missing now, without counting a try (a gentle help after a
+   * quiet while). On empty paper only once her own letter or picture has been found,
+   * so they light on it. Once lit they light again at each lift on this paper. */
+  lightMissing() {
+    if (this.done || !this.ink?.strokes().length || !this.missingParts().length) return false;
+    if (this.level >= 3 && !this._frame) return false;
+    this._revealed = true;
+    this._missFrom = now();
+    this._bufDirty = true;
+    return true;
   }
 
   /** No line on the paper: the missing part lights only after a whole try. */
@@ -892,8 +1125,18 @@ export class Tracer {
     const enough = this.strokeIndex >= targets.length;
     if (!enough && !force) return;
 
-    const r = scoreTrace(toGlyphSpace(strokes.slice(this._recognizedFrom || 0), this.box), this.glyph,
-      { copyModel: this.wordPaper && this.level === 3 });
+    const copyModel = this.wordPaper && this.level === 3;
+    const marks = toGlyphSpace(strokes.slice(this._recognizedFrom || 0), this.box);
+    let r = scoreTrace(marks, this.glyph, { copyModel });
+    // Blank paper: score her letter where its lines fit the model (see traceParts),
+    // so run-on ends do not mark a whole letter down to a sparkle.
+    if (copyModel && enough && !r.scribble && r.tier < 2) {
+      for (const form of recognitionGlyphs(this.glyph)) {
+        const placed = fitPicture(marks, form, { letter: true, whole: true });
+        const fitted = placed && scoreTrace(placed, form);
+        if (fitted && fitted.tier > r.tier) r = { ...fitted, scribble: r.scribble, strokeCountDelta: r.strokeCountDelta };
+      }
+    }
     if (force && !strokes.length) return;
     // Loading saved ink and the idle safety net use this path too. They must
     // retain the same explicit refusal as lifting the pen, without changing ink.
@@ -918,6 +1161,8 @@ export class Tracer {
       guided: this.level < 3, free: this.freePaper && this.level >= 3,
     });
     this._recognizedFrom = progress.recognizedFrom || 0;
+    // Empty paper: where the model's box sits on her own letter or picture, if found.
+    this._frame = this.level >= 3 && progress.frame ? progress.frame : null;
     this._matchedStrokes = progress.matched;
     this.strokeIndex = progress.next;
     this._traceRevision = (this._traceRevision || 0) + 1;
@@ -979,14 +1224,25 @@ export class Tracer {
     this.onStrokeEnd(this.ink.strokes());
   }
 
-  /** "Show me": the soft hand walks the stroke she is on. Her pen still draws meanwhile. */
-  showMe() {
+  /** The model's box in pixels: on empty paper, where her own letter or picture sits
+   * once enough of it is read; otherwise the guide's box. */
+  frameBox() {
+    const f = this._frame, b = this.box;
+    if (!f || !b) return b;
+    return { x: b.x + f.x * b.w / 100, y: b.y + f.y * b.h / 100, w: f.w * b.w / 100, h: f.h * b.h / 100 };
+  }
+
+  /** "Show me": the soft hand walks the stroke she is on. Her pen still draws meanwhile.
+   * `inFrame`: on empty paper, walk the missing part on her own drawing, at her size,
+   * with nothing else drawn (Draw along help that keeps her lines). */
+  showMe({ inFrame = false } = {}) {
     if (this._hand) this._hand.cancel();
     this._touched();
-    const level = Math.min(this.level, 2);   // at 3 and 4 the box is empty, so show the path anyway
+    const own = inFrame && this.level >= 3 && !!this._frame;
+    const level = own ? this.level : Math.min(this.level, 2);   // at 3 and 4 the box is empty, so show the path anyway
     const count = targetStrokes(this.glyph).length;
     const index = Math.max(0, Math.min(this.strokeIndex, count - 1));
-    this._hand = animateHand(this.gctx, this.glyph, this.box, index, {
+    this._hand = animateHand(this.gctx, this.glyph, own ? this.frameBox() : this.box, index, {
       level,
       redraw: (t) => this._paintGuide(t, level),
     });
@@ -1018,7 +1274,7 @@ export class Tracer {
 
     // A paused trace gets the same shape check as a pen lift. Missing parts remain
     // editable; an obvious scribble gets the same gentle recovery in either path.
-    if (!suspended && !this.done && !this.pen?.drawing && !this._idleChecked && idle > SAFETY_MS) {
+    if (!suspended && !this.done && !this.pen?.drawing && !this._idleChecked && idle > (this.quietMs || SAFETY_MS)) {
       this._idleChecked = true;
       const strokes = this.ink.strokes();
       if (strokes.length) this._maybeFinish(strokes, targetStrokes(this.glyph), true);
@@ -1028,6 +1284,10 @@ export class Tracer {
     if (!suspended && this._missAt && t >= this._missAt && !this.done && !this.pen?.drawing && !this._sweeping) {
       this._missAt = 0;
       this._showMissing(t);
+    }
+    if (!suspended && this._missLateAt && t >= this._missLateAt && !this.done && !this.pen?.drawing && !this._sweeping) {
+      this._missLateAt = 0;
+      this._showMissing(t, true);
     }
 
     if (this._hand) { this._painted = null; return; }   // the hand animation owns the canvas while it runs
@@ -1056,7 +1316,8 @@ export class Tracer {
     ctx.clearRect(0, 0, w, h);
     // Under the guide: the parts still missing glow lemon, so the road she has not
     // covered stands out at every guide level. No glow on the empty copy paper.
-    if (this._missFrom && !this.done && level < 3) this._paintMissing(t, level);
+    // On empty paper they light on her own letter or picture, where she drew it.
+    if (this._missFrom && !this.done && (level < 3 || this._frame)) this._paintMissing(t, level);
     if (level >= 3) return;
 
     if (this._bufDirty || !this._buf || this._bufStrokeIndex !== this.strokeIndex) this._makeBuf(level, w, h);
@@ -1073,7 +1334,7 @@ export class Tracer {
   }
 
   _paintMissing(t, level) {
-    const ctx = this.gctx, box = this.box;
+    const ctx = this.gctx, box = level >= 3 ? this.frameBox() : this.box;
     if (!ctx || !box) return;
     const paths = pixelStrokes(this.glyph, box);
     const age = Math.max(0, t - this._missFrom);
@@ -1085,7 +1346,8 @@ export class Tracer {
     // side of it, on the thin and dotted guides it is the road.
     ctx.strokeStyle = GUIDE_COLORS.missing;
     ctx.globalAlpha = 0.45 + 0.35 * breathe;
-    ctx.lineWidth = box.w * (level === 0 ? 0.17 : 0.11) * (1 + 0.15 * breathe);
+    // On empty paper a slimmer band on her own letter, about as wide as her line.
+    ctx.lineWidth = box.w * (level === 0 ? 0.17 : level >= 3 ? 0.06 : 0.11) * (1 + 0.15 * breathe);
     for (const index of this.missingParts()) {
       const path = paths[index];
       if (!path || path.length < 2) continue;
