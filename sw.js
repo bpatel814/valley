@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "943dddadde78";
+const CACHE_VERSION = "26743731a1f6";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -4268,8 +4268,8 @@ const PRECACHE_REVISIONS = {
   "./css/valley.css": "82ee5449becc",
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/word-alive.css": "d465f988c374",
-  "./demo.html": "456f8ae52461",
-  "./index.html": "da05b9a9dab0",
+  "./demo.html": "43be52b5a88f",
+  "./index.html": "505e5c891b8c",
   "./js/app.js": "2f875da4497f",
   "./js/audio/music.js": "28ee46dc47a9",
   "./js/audio/recorder.js": "772f7771a61d",
@@ -4417,7 +4417,7 @@ const PRECACHE_REVISIONS = {
   "./js/state/db.js": "20e22d9c1137",
   "./js/state/discovery.js": "c23d92769142",
   "./js/state/drawing-gags.js": "5fb8156cc826",
-  "./js/state/drawing-ladder.js": "ec42c00eb588",
+  "./js/state/drawing-ladder.js": "0c448f4f509d",
   "./js/state/garden-bed.js": "510ea54fefa7",
   "./js/state/garden-drafts.js": "29c49d2a9062",
   "./js/state/mandir.js": "eb2d63d184d1",
@@ -4486,7 +4486,7 @@ const PRECACHE_REVISIONS = {
   "./js/world/scrapbook.js": "163ec81bac10",
   "./js/world/screens/animal-friends.js": "1f0186caeb03",
   "./js/world/screens/boo-hollow.js": "d7ebabcc6f94",
-  "./js/world/screens/bridge.js": "5ef6883a78fd",
+  "./js/world/screens/bridge.js": "ff6f41fea05c",
   "./js/world/screens/build-lab.js": "a8cdaee166cd",
   "./js/world/screens/cat-toy.js": "c489f6fbaf16",
   "./js/world/screens/discovery.js": "a26d50417f6b",

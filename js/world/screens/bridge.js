@@ -61,6 +61,12 @@ export function bridgePaperRung(step, mode = "") {
   return mode === "heart" ? RUNG_HEART : mode === "copy" ? RUNG_COPY : step === 0 ? RUNG_ROAD : step === 1 ? RUNG_DOTS : null;
 }
 export const bridgeDraftSlot = (id, step, mode = "") => `${id}:${mode === "copy" || mode === "heart" ? mode : step}`;
+/** The newest draft a picture card reopens (drafts newest first). A draft on harder
+ * paper than her rung, left from an old copy or by-heart rung, stays saved but does not
+ * reopen that paper. Invent drafts are not a rung and still reopen. */
+export function bridgeOpeningDraft(drafts, rung) {
+  return (Array.isArray(drafts) ? drafts : []).find(d => (bridgePaperRung(d.step, d.mode) ?? 0) <= rung);
+}
 
 /** After a finish: the next picture on the shelf she has not drawn by heart yet, on
  * its own rung. Never the same picture a rung harder straight away (Dec 10: one clean
@@ -71,7 +77,9 @@ export function bridgeNextAfter(item, climb, shelf, entryOf) {
   for (let i = 1; i <= list.length; i++) {
     const candidate = list[(at + i) % list.length];
     const entry = entryOf(candidate);
-    if (!entry.heart) return { item: candidate, rung: entry.rung };
+    // A picture drawn by heart under the old one-clean rule is back on the dots and
+    // can be offered again; only one standing on by heart is skipped.
+    if (!(entry.heart && entry.rung >= RUNG_HEART)) return { item: candidate, rung: entry.rung };
   }
   return { item, rung: entryOf(item).rung };
 }
@@ -380,7 +388,7 @@ export const bridge = {
         button.setAttribute('aria-description',"Today's drawing");
       }
       button.appendChild(this._ladderMarks(item, "bridge-choice-ladder"));
-      if (drafts.length) {
+      if (bridgeOpeningDraft(drafts, this._entry(item).rung)) {
         const pencil=document.createElement('span'); pencil.className='bridge-choice-progress';
         pencil.setAttribute('aria-hidden','true'); pencil.textContent='✎';
         button.appendChild(pencil);
@@ -389,7 +397,7 @@ export const bridge = {
         if (!this._alive || this._workView !== view) return;
         sfx.play("tap");
         speech.object(item.id);
-        const draft=drafts[0], paper=bridgeRungPaper(this._entry(item).rung);
+        const rung=this._entry(item).rung, paper=bridgeRungPaper(rung), draft=bridgeOpeningDraft(drafts, rung);
         if (draft) this._start(item,draft.step,draft.strokes,draft.attemptId,draft.coordinateSpace,draft.mode,draft.guideRevision);
         else this._start(item,paper.step,null,null,null,paper.mode);
       });

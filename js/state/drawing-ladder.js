@@ -28,6 +28,12 @@ export function rungReady(rung, cleans) {
   return rung <= RUNG_ROAD ? list.length >= CLEAN_FINISHES_TO_CLIMB : new Set(list).size >= CLEAN_FINISHES_TO_CLIMB;
 }
 
+// Every entry the two-clean rule has touched carries `rule: 2`. A picture on copy or by
+// heart without it got there on the old one-clean rule (Dec 9-10: one clean candy cane a
+// day put it on blank paper, "there's no guide at all"). It opens on the dots and climbs
+// again by the new rule. Its kept drawings, gallery, sticker and by-heart card stay.
+export const LADDER_RULE = 2;
+
 /** Always a clean `{ v: 1, subjects }`; unknown pictures and bad fields are dropped. */
 export function normaliseDrawingLadder(value) {
   const subjects = {};
@@ -40,6 +46,8 @@ export function normaliseDrawingLadder(value) {
     if (clean.heart && heartKey) clean.heartKey = heartKey;
     const cleans = days(entry.cleans);
     if (cleans.length) clean.cleans = cleans;
+    if (entry.rule === LADDER_RULE) clean.rule = LADDER_RULE;
+    else if (clean.rung > RUNG_DOTS) { clean.rung = RUNG_DOTS; clean.helped = 0; }
     subjects[id] = clean;
   }
   return { v: 1, subjects };
@@ -59,7 +67,7 @@ export function ladderEntry(ladder, id, steps = []) {
  * (or above) the picture's rung counts toward climbing it; the second on the road, or
  * the second day from the dots up, climbs one rung. */
 export function climbLadder(entry, played, { helped = false, heartKey = '', at = Date.now(), day = today(at) } = {}) {
-  const now = { rung: whole(entry?.rung, 0, 3), helped: whole(entry?.helped, 0, 1, 0), heart: entry?.heart === true, at };
+  const now = { rung: whole(entry?.rung, 0, 3), helped: whole(entry?.helped, 0, 1, 0), heart: entry?.heart === true, at, rule: LADDER_RULE };
   if (entry?.heartKey) now.heartKey = entry.heartKey;
   const cleans = days(entry?.cleans);
   if (cleans.length) now.cleans = cleans;
