@@ -14,6 +14,9 @@ import resume from "../../state/resume.js";
 import db from "../../state/db.js";
 import { saveBridgePicture, loadBridgeDrafts, saveBridgeDraft, deleteBridgeDraft, flushBridgeWrites, bridgeGuideRevision } from "../../state/bridge.js";
 import { loadDrawingLadder, ladderEntry, recordLadderFinish, RUNG_ROAD, RUNG_DOTS, RUNG_COPY, RUNG_HEART } from "../../state/drawing-ladder.js";
+import { claimDrawingGag } from "../../state/drawing-gags.js";
+import { gagsFor } from "../../data/drawing-gags.js";
+import { playDrawingGag } from "../drawing-gag.js";
 import speech from "../../audio/speech.js";
 import sfx from "../../audio/sfx.js";
 
@@ -991,6 +994,19 @@ export const bridge = {
       this._stopDrawing=showLivingDrawing(preview,item,snapshot.strokes,playSound);
     } else if (png) this._stopDrawing=showSavedDrawing(preview,item,png,playSound);
     if (drawingResult && drawingResult.earned) preview.classList.add("earned-sticker");
+    // A clean finish brings a funny ending once her drawing has played: someone she
+    // loves does a silly thing with it (js/world/drawing-gag.js). Whether is earned
+    // (js/state/drawing-gags.js); which one is the surprise.
+    const helped = !!this._helped, living = this._stopDrawing;
+    if (!archived && plan?.matched && rung != null) {
+      void claimDrawingGag(item.id, gagsFor(item.id), { matched: true, helped, rung, archived }).then(gag => {
+        if (!gag || !this._alive || this._workView !== view || !preview.isConnected) return;
+        const stage = document.createElement("div");
+        preview.after(stage);
+        const stopGag = playDrawingGag({ stage, preview, gag, png, dressed: preview.dataset.dressed === "true", freeze: () => living?.() });
+        this._stopDrawing = () => { living?.(); stopGag(); };
+      });
+    }
 
     const petals = this.main.querySelector(".bridge-petals");
     const count = Math.max(0, Math.min(2, Number(playResult && playResult.petals) || 0));

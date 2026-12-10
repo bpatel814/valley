@@ -1,0 +1,330 @@
+// The funny ending after a clean Draw along finish (Dec 10): her own drawing comes
+// alive first, as before; then someone she loves walks in, her drawing flies to them
+// and they do one silly thing with it (wear it, stir with it, get chased by it). Then
+// it is over and stays as a still picture; a tap on it plays the silly part again.
+//
+// Paintings only (assets/art/final/people/...); her drawing is her own painted PNG,
+// cut to its edges. Sounds are the game's existing effects, one at a time, and only
+// after the praise line has finished, so nothing talks over anything.
+import sfx, { familyCue } from '../audio/sfx.js';
+import speech from '../audio/speech.js';
+import { GAG_POSES } from '../data/drawing-gags.js';
+
+const ART = 'assets/art/final/';
+const PERSON_HEIGHT = 0.8;        // of the stage, for a standing grown-up
+const FIRST_PLAY_MS = 2150;       // drawing-alive.js: one play of her drawing's motion
+const DRESS_MS = 1700;            // drawing-alive.js: a dressed drawing turns painted first
+const SPEECH_WAIT_MS = 7000;      // never wait on a stuck line longer than this
+
+const art = key => ART + key + '.webp';
+const reducedMotion = () => document.documentElement?.classList.contains('reduced-motion')
+  || !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+let styled = false;
+function ensureStyles() {
+  if (styled || typeof document === 'undefined') return;
+  styled = true;
+  const style = document.createElement('style');
+  style.id = 'drawing-gag-styles';
+  style.textContent = `
+.bridge-gag { position:absolute; pointer-events:none; z-index:1; }
+.bridge-gag.is-ready { pointer-events:auto; cursor:pointer; touch-action:manipulation; }
+.bridge-gag > .gag-actor { position:absolute; bottom:0; }
+.gag-travel, .gag-face, .gag-body { position:absolute; inset:0; }
+.gag-person { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; object-position:50% 100%; pointer-events:none; user-select:none; -webkit-user-drag:none; }
+.gag-spot { position:absolute; transform:translate(-50%,-50%); }
+.gag-spot.is-moving { transition:left var(--gag-move,450ms) ease-in-out, top var(--gag-move,450ms) ease-in-out, width var(--gag-move,450ms) ease, height var(--gag-move,450ms) ease; }
+.gag-spot > div, .gag-spot > div > div { position:absolute; inset:0; }
+.gag-fly { transition:transform 300ms ease; }
+.gag-prop { width:100%; height:100%; display:block; pointer-events:none; user-select:none; -webkit-user-drag:none; filter:drop-shadow(0 3px 2px rgba(90,60,40,.25)); }
+`;
+  document.head.append(style);
+}
+
+/** Her painted drawing cut to its own edges: { src, x, y, w, h, size } in PNG pixels. */
+export async function cropDrawing(png) {
+  if (typeof png !== 'string' || !png.startsWith('data:image/png')) return null;
+  const image = new Image();
+  image.src = png;
+  try { await image.decode(); } catch { return null; }
+  const size = image.naturalWidth || 512, tall = image.naturalHeight || size;
+  const canvas = document.createElement('canvas');
+  canvas.width = size; canvas.height = tall;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return null;
+  ctx.drawImage(image, 0, 0);
+  let data;
+  try { data = ctx.getImageData(0, 0, size, tall).data; } catch { return null; }
+  let x0 = size, y0 = tall, x1 = -1, y1 = -1;
+  for (let y = 0; y < tall; y++) {
+    for (let x = 0; x < size; x++) {
+      if (data[(y * size + x) * 4 + 3] > 24) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    }
+  }
+  if (x1 < x0 || y1 < y0) return null;
+  const pad = 3;
+  x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(size - 1, x1 + pad); y1 = Math.min(tall - 1, y1 + pad);
+  const w = x1 - x0 + 1, h = y1 - y0 + 1;
+  const out = document.createElement('canvas');
+  out.width = w; out.height = h;
+  out.getContext('2d').drawImage(canvas, x0, y0, w, h, 0, 0, w, h);
+  return { src: out.toDataURL('image/png'), x: x0, y: y0, w, h, size, tall };
+}
+
+function loadPicture(src) {
+  const image = new Image();
+  image.decoding = 'async';
+  image.src = src;
+  return image.decode().then(() => image, () => null);
+}
+
+const wait = (ms, live) => new Promise(done => { const id = setTimeout(done, ms); live.timers.add(id); });
+
+/**
+ * Play one gag on `stage` (a box laid over her living drawing in `preview`).
+ * Returns stop(). Starts by itself once her drawing has played and the praise is said.
+ */
+export function playDrawingGag({ stage, preview, gag, png, dressed = false, freeze = () => {}, startAfter = null, speaking = () => speech.isSpeaking() }) {
+  ensureStyles();
+  const live = { on: true, timers: new Set(), anims: new Set() };
+  const alive = () => live.on && stage.isConnected;
+  const stop = () => {
+    live.on = false;
+    for (const id of live.timers) clearTimeout(id);
+    for (const anim of live.anims) { try { anim.cancel(); } catch { /* gone */ } }
+    live.timers.clear(); live.anims.clear();
+  };
+  stage.classList.add('bridge-gag');
+  stage.dataset.gag = gag.id;
+  stage.dataset.phase = 'waiting';
+  stage.setAttribute('aria-hidden', 'true');
+  void run().catch(() => { /* a gag must never break the reward */ });
+  return stop;
+
+  async function run() {
+    const poseKeys = [gag.pose, ...gag.act.flatMap(function keys(step) { return step[0] === 'both' ? step.slice(1).flatMap(keys) : step[0] === 'pose' ? [step[1]] : []; })];
+    const pictures = new Map();
+    const loading = Promise.all([cropDrawing(png), ...[...new Set(poseKeys)].map(key =>
+      loadPicture(art(GAG_POSES[key].art)).then(image => pictures.set(key, image)))]);
+    const first = startAfter ?? (reducedMotion() ? 600 : (dressed ? DRESS_MS : 0) + FIRST_PLAY_MS + 250);
+    await wait(first, live);
+    const [crop] = await loading;
+    if (!alive() || !crop || [...pictures.values()].some(image => !image)) return;
+    // The praise line finishes before anyone walks in.
+    for (let waited = 0; speaking() && waited < SPEECH_WAIT_MS && alive(); waited += 150) await wait(150, live);
+    if (!alive()) return;
+    await wait(200, live);
+    if (!alive()) return;
+    const scene = build(crop, pictures);
+    stage.dataset.phase = 'arrive';
+    freeze();
+    await scene.arrive();
+    if (!alive()) return;
+    stage.dataset.phase = 'act';
+    await scene.act();
+    if (!alive()) return;
+    stage.dataset.phase = 'done';
+    stage.classList.add('is-ready');
+    let playing = false;
+    stage.addEventListener('click', async () => {
+      if (playing || !alive()) return;
+      playing = true;
+      stage.dataset.phase = 'again';
+      try { scene.reset(); await scene.act(); } finally { playing = false; if (alive()) stage.dataset.phase = 'done'; }
+    });
+  }
+
+  function build(crop, pictures) {
+    // The stage sits exactly over the living drawing.
+    const host = stage.parentElement;
+    const hostBox = host.getBoundingClientRect(), box = preview.getBoundingClientRect();
+    Object.assign(stage.style, { left: (box.left - hostBox.left) + 'px', top: (box.top - hostBox.top) + 'px', width: box.width + 'px', height: box.height + 'px' });
+    const W = box.width, H = box.height;
+    const reduced = reducedMotion();
+    const el = (className, parent, tag = 'div') => { const node = document.createElement(tag); node.className = className; parent?.append(node); return node; };
+    const actor = el('gag-actor', stage), travel = el('gag-travel', actor), face = el('gag-face', travel), body = el('gag-body', face);
+    const person = el('gag-person', body, 'img');
+    person.alt = ''; person.draggable = false;
+    const spots = (Array.isArray(gag.spot) ? gag.spot : [gag.spot]).map(() => {
+      const spot = el('gag-spot', body), fly = el('gag-fly', spot), move = el('gag-move', fly);
+      const prop = el('gag-prop', move, 'img');
+      prop.src = crop.src; prop.alt = ''; prop.draggable = false;
+      spot.style.opacity = '0';
+      return { spot, fly, move, prop };
+    });
+    const state = { pose: gag.pose, names: Array.isArray(gag.spot) ? [...gag.spot] : [gag.spot], x: 0, mirrored: false };
+    const aspect = crop.w / crop.h;
+
+    function animate(node, frames, options) {
+      if (!alive()) return Promise.resolve();
+      if (reduced) return Promise.resolve();
+      const anim = node.animate(frames, { fill: 'none', ...options });
+      live.anims.add(anim);
+      return anim.finished.then(() => live.anims.delete(anim), () => live.anims.delete(anim));
+    }
+    const sound = name => { if (alive() && name) sfx.play(name); };
+    const size = key => {
+      const pose = GAG_POSES[key], image = pictures.get(key);
+      const h = H * PERSON_HEIGHT * (pose.h || 1);
+      return { w: h * image.naturalWidth / image.naturalHeight, h };
+    };
+    function place(key) {
+      const { w, h } = size(key);
+      person.src = pictures.get(key).src;
+      Object.assign(actor.style, { width: w + 'px', height: h + 'px', left: (W * gag.x - w / 2) + 'px' });
+      state.pose = key;
+      return { w, h };
+    }
+    function putProp(index, name, { moving = 0 } = {}) {
+      const { w, h } = size(state.pose);
+      const spot = GAG_POSES[state.pose].spots[name] || Object.values(GAG_POSES[state.pose].spots)[0];
+      const [sx, sy, sw, sh, turn = 0] = spot;
+      let pw = sw * w, ph = pw / aspect;
+      if (ph > sh * h) { ph = sh * h; pw = ph * aspect; }
+      const target = spots[index];
+      target.spot.classList.toggle('is-moving', !!moving && !reduced);
+      if (moving) target.spot.style.setProperty('--gag-move', moving + 'ms');
+      Object.assign(target.spot.style, { left: sx * w + 'px', top: sy * h + 'px', width: pw + 'px', height: ph + 'px' });
+      target.fly.style.transform = `rotate(${turn}deg)`;
+      state.names[index] = name;
+    }
+    function setX(x) { state.x = x; travel.style.transform = `translateX(${x}px)`; }
+    function setMirror(on) { state.mirrored = on; face.style.transform = on ? 'scaleX(-1)' : ''; }
+    function reset() {
+      place(gag.pose); setX(0); setMirror(false);
+      spots.forEach((s, i) => { putProp(i, (Array.isArray(gag.spot) ? gag.spot : [gag.spot])[i]); s.spot.style.opacity = '1'; });
+    }
+
+    // The person walks in while her drawing shrinks and flies to them, so the two
+    // never sit on top of each other.
+    async function arrive() {
+      place(gag.pose);
+      spots.forEach((s, i) => putProp(i, state.names[i]));
+      const ex = gag.enter === 'left' ? -W * 0.12 : gag.enter === 'right' ? W * 0.12 : 0;
+      const ey = gag.enter === 'up' ? H * 0.12 : 0;
+      const ink = preview.querySelector('.bridge-preview-ink');
+      const inkBox = ink?.getBoundingClientRect();
+      const side = inkBox ? Math.min(inkBox.width, inkBox.height) : 0;
+      const flights = spots.map(({ spot, fly: layer }) => {
+        spot.style.opacity = '1';
+        if (!side) return animate(layer, [{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }], { duration: 700 });
+        const ox = inkBox.left + (inkBox.width - side) / 2, oy = inkBox.top + (inkBox.height - side) / 2;
+        const scale = side / crop.size;
+        const from = { x: ox + (crop.x + crop.w / 2) * scale, y: oy + (crop.y + crop.h / 2) * scale, w: crop.w * scale };
+        const end = spot.getBoundingClientRect();
+        const to = { x: end.left + end.width / 2, y: end.top + end.height / 2, w: parseFloat(spot.style.width) || end.width };
+        const turn = layer.style.transform || 'rotate(0deg)';
+        const dx = from.x - to.x, dy = from.y - to.y;
+        return animate(layer, [
+          { transform: `translate(${dx - ex}px, ${dy - ey}px) scale(${from.w / to.w}) rotate(0deg)` },
+          { transform: `translate(${dx * 0.45}px, ${dy * 0.45 - H * 0.1}px) scale(${(from.w / to.w + 1) / 2}) rotate(0deg)`, offset: 0.5 },
+          { transform: turn },
+        ], { duration: 800, easing: 'ease-in-out' });
+      });
+      if (ink) ink.style.visibility = 'hidden';
+      sound(familyCue(gag.who, 'giggle'));
+      await Promise.all([...flights,
+        animate(actor, [{ transform: `translate(${ex}px, ${ey}px)` }, { transform: 'none' }], { duration: 560, easing: 'ease-out' }),
+        animate(person, [{ opacity: 0 }, { opacity: 1, offset: 0.5 }, { opacity: 1 }], { duration: 560 })]);
+      if (!alive()) return;
+      if (!reduced) sound(gag.land);
+      await Promise.all(spots.map(({ spot }) => animate(spot, [{ transform: 'translate(-50%,-50%) scale(1.12,.86)' }, { transform: 'translate(-50%,-50%)' }], { duration: 260, easing: 'ease-out' })));
+    }
+
+    const targets = which => which === 'person' ? [body] : spots.map(s => s.move);
+    const steps = {
+      sound: ([, name]) => sound(name),
+      say: ([, key]) => { if (alive()) void speech.say(key); },
+      wait: ([, ms]) => wait(reduced ? 0 : ms, live),
+      wiggle: ([, who, deg = 12, times = 2, ms = 700, origin]) => Promise.all(targets(who).map(node => {
+        if (origin) node.style.transformOrigin = origin; else node.style.transformOrigin = who === 'person' ? '50% 100%' : '50% 50%';
+        const frames = [{ transform: 'rotate(0deg)' }];
+        for (let i = 0; i < times; i++) frames.push({ transform: `rotate(${deg}deg)` }, { transform: `rotate(${-deg}deg)` });
+        frames.push({ transform: 'rotate(0deg)' });
+        return animate(node, frames, { duration: ms, easing: 'ease-in-out' });
+      })),
+      hop: ([, who, height = 0.04, times = 1, ms = 500]) => Promise.all(targets(who).map(node => {
+        const lift = -height * size(state.pose).h;
+        const frames = [{ transform: 'none' }];
+        for (let i = 0; i < times; i++) frames.push({ transform: `translateY(${lift}px)` }, { transform: 'none' });
+        return animate(node, frames, { duration: ms, easing: 'ease-in-out' });
+      })),
+      shake: ([, who, ms = 800]) => Promise.all(targets(who).map(node => {
+        node.style.transformOrigin = '50% 100%';
+        return animate(node, [
+          { transform: 'none' }, { transform: 'scale(1.03) rotate(-3deg)', offset: 0.2 }, { transform: 'scale(1.06) rotate(3deg)', offset: 0.4 },
+          { transform: 'scale(1.1) rotate(-5deg)', offset: 0.6 }, { transform: 'scale(1.14) rotate(5deg) translateY(-4%)', offset: 0.85 }, { transform: 'scale(1.16) translateY(-6%)' },
+        ], { duration: ms, easing: 'ease-in' });
+      })),
+      jolt: ([, who]) => Promise.all(targets(who).map(node => animate(node, [
+        { transform: 'scale(1.16) translateY(-6%)' }, { transform: 'scale(.9, 1.08) translateX(-6%)', offset: 0.3 }, { transform: 'none' },
+      ], { duration: 420, easing: 'ease-out' }))),
+      squash: ([, who]) => Promise.all(targets(who).map(node => {
+        node.style.transformOrigin = '50% 100%';
+        return animate(node, [{ transform: 'none' }, { transform: 'scale(1.14,.78)', offset: 0.45 }, { transform: 'none' }], { duration: 520, easing: 'ease-in-out' });
+      })),
+      stir: ([, who, times = 3, ms = 1200]) => Promise.all(targets(who).map(node => {
+        node.style.transformOrigin = '50% 100%';
+        const frames = [{ transform: 'none' }];
+        for (let i = 0; i < times; i++) frames.push({ transform: 'translateX(-8%) rotate(-10deg)' }, { transform: 'translateX(8%) rotate(10deg)' });
+        frames.push({ transform: 'none' });
+        return animate(node, frames, { duration: ms, easing: 'ease-in-out' });
+      })),
+      move: ([, , name, ms = 450, arc = 0]) => {
+        spots.forEach((s, i) => putProp(i, name, { moving: ms }));
+        const lift = arc ? steps.hop([null, 'prop', arc, 1, ms]) : null;
+        return Promise.all([wait(reduced ? 0 : ms, live), lift]);
+      },
+      pose: ([, key, name]) => {
+        place(key);
+        spots.forEach((s, i) => putProp(i, name || (GAG_POSES[key].spots[state.names[i]] ? state.names[i] : Object.keys(GAG_POSES[key].spots)[0]), { moving: 380 }));
+        return animate(body, [{ transform: 'scale(1.04,.95)' }, { transform: 'none' }], { duration: 260, easing: 'ease-out' });
+      },
+      mirror: async () => {
+        const on = !state.mirrored;
+        await animate(face, [{ transform: on ? 'none' : 'scaleX(-1)' }, { transform: 'scaleX(0.05)', offset: 0.5 }, { transform: on ? 'scaleX(-1)' : 'none' }], { duration: 320, easing: 'ease-in-out' });
+        setMirror(on);
+      },
+      walk: async ([, toX, count = 3]) => {
+        const start = state.x, end = (toX - gag.x) * W;
+        for (let i = 1; i <= count && alive(); i++) {
+          const x = start + (end - start) * i / count;
+          sound('knock');
+          await Promise.all([
+            animate(travel, [{ transform: `translateX(${state.x}px)` }, { transform: `translateX(${x}px)` }], { duration: 420, easing: 'ease-in-out' }),
+            animate(body, [{ transform: 'none' }, { transform: `translateY(${-0.02 * size(state.pose).h}px) rotate(-2deg)` }, { transform: 'none' }], { duration: 420 }),
+          ]);
+          setX(x);
+        }
+      },
+      run: async ([, toX, ms = 1400]) => {
+        const end = (toX - gag.x) * W;
+        sound('whoosh');
+        await Promise.all([
+          animate(travel, [{ transform: `translateX(${state.x}px)` }, { transform: `translateX(${end}px)` }], { duration: ms, easing: 'ease-in-out' }),
+          steps.hop([null, 'person', 0.03, 3, ms]),
+          steps.hop([null, 'prop', 0.07, 4, ms]),
+        ]);
+        setX(end);
+      },
+      both: ([, ...list]) => Promise.all(list.map(step => perform(step))),
+    };
+    function perform(step) {
+      if (!alive()) return Promise.resolve();
+      const doer = steps[step[0]];
+      return doer ? Promise.resolve(doer(step)) : Promise.resolve();
+    }
+    // Reduced motion: no moves and no pile of sounds, only where it ends and one giggle.
+    const quiet = step => step[0] === 'sound' || step[0] === 'say' ? null : step[0] === 'both' ? ['both', ...step.slice(1).map(quiet).filter(Boolean)] : step;
+    async function act() {
+      for (const step of reduced ? gag.act.map(quiet).filter(Boolean) : gag.act) {
+        if (!alive()) return;
+        await perform(step);
+      }
+      if (reduced) sound('giggle');
+    }
+    return { arrive, act, reset };
+  }
+}
+
+export default { playDrawingGag, cropDrawing };

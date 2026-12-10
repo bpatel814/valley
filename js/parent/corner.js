@@ -42,6 +42,7 @@ import picturePostState, { PICTURE_POST_KEY, normalizePicturePostState, postGall
 import { messageDayFields, messageDayError } from "../data/message-day.js";
 import { BRIDGE_DRAFTS_KEY, normaliseBridgeDrafts, flushBridgeWrites, resetBridgeDrafts } from "../state/bridge.js";
 import { DRAWING_LADDER_KEY, normaliseDrawingLadder } from "../state/drawing-ladder.js";
+import { DRAWING_GAGS_KEY, normaliseGagRecord } from "../state/drawing-gags.js";
 import { TOY_WORKSHOP_KEY, flushToyWorkshop, loadToyWorkshop } from "../state/toy-workshop.js";
 import { normalizeToyWorkshop } from "../data/toy-workshop.js";
 import { SAVED_WORLDS, savedWorld, savedWorldLink, savedWorldStorageKey, checkBackupWorld, rememberHomeScreenWorld } from "../state/saved-world.js";
@@ -135,6 +136,7 @@ export const BACKUP_KV_KEYS = [
   KITE_ROOF_KEY,
   TOWN_TRACKS_KEY,
   DRAWING_LADDER_KEY,
+  DRAWING_GAGS_KEY,
 ];
 
 // Town is off by default; a Town that never opened in this page has nothing pending.
@@ -247,6 +249,7 @@ function normaliseBackupKv(key, value) {
   if (key === TOY_WORKSHOP_KEY) return normalizeToyWorkshop(value);
   if (key === BRIDGE_DRAFTS_KEY) return normaliseBridgeDrafts(value);
   if (key === DRAWING_LADDER_KEY) return normaliseDrawingLadder(value);
+  if (key === DRAWING_GAGS_KEY) return normaliseGagRecord(value);
   if (key === PICNIC_KEY) return normalizePicnicStore(value);
   if (key === BUILD_LAB_KEY) return normalizeBuildLabState(value);
   if (key === WATER_GARDEN_KEY) return normalizeWaterGardenStore(value);

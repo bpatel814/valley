@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "1caf3b872ab3";
+const CACHE_VERSION = "76dfb98d69ea";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -1638,6 +1638,7 @@ const PRECACHE = [
   "./js/data/discovery-phrases.js",
   "./js/data/discovery.js",
   "./js/data/doctor.js",
+  "./js/data/drawing-gags.js",
   "./js/data/drawings.js",
   "./js/data/dressed/balloon.js",
   "./js/data/dressed/bearfriend.js",
@@ -1766,6 +1767,7 @@ const PRECACHE = [
   "./js/state/creation-frame.js",
   "./js/state/db.js",
   "./js/state/discovery.js",
+  "./js/state/drawing-gags.js",
   "./js/state/drawing-ladder.js",
   "./js/state/garden-bed.js",
   "./js/state/garden-drafts.js",
@@ -1803,6 +1805,7 @@ const PRECACHE = [
   "./js/world/discovery-size-scene.js",
   "./js/world/drawing-alive.js",
   "./js/world/drawing-dress.js",
+  "./js/world/drawing-gag.js",
   "./js/world/drawing-pictures.js",
   "./js/world/family-christmas.js",
   "./js/world/family-mural.js",
@@ -4223,8 +4226,8 @@ const PRECACHE_REVISIONS = {
   "./css/valley.css": "82ee5449becc",
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/word-alive.css": "7350f3223b80",
-  "./demo.html": "33dc62e60a94",
-  "./index.html": "7cbee805f66b",
+  "./demo.html": "3d9908b47ab6",
+  "./index.html": "9539680e447f",
   "./js/app.js": "2f875da4497f",
   "./js/audio/music.js": "28ee46dc47a9",
   "./js/audio/recorder.js": "772f7771a61d",
@@ -4242,6 +4245,7 @@ const PRECACHE_REVISIONS = {
   "./js/data/discovery-phrases.js": "3b3c24d6b468",
   "./js/data/discovery.js": "605d227ff6f3",
   "./js/data/doctor.js": "dbe4f266c17a",
+  "./js/data/drawing-gags.js": "b14ade9cbe2d",
   "./js/data/drawings.js": "d68a1e8196e9",
   "./js/data/dressed/balloon.js": "e63e93804362",
   "./js/data/dressed/bearfriend.js": "442846fde510",
@@ -4348,7 +4352,7 @@ const PRECACHE_REVISIONS = {
   "./js/engine/scorer.js": "fe161f35af41",
   "./js/engine/tracer.js": "a7277d1b7856",
   "./js/engine/viewport.js": "4b130b3aff52",
-  "./js/parent/corner.js": "6c2990e0adb7",
+  "./js/parent/corner.js": "8d5aa5aeb9b1",
   "./js/parent/gallery.js": "1955737d133b",
   "./js/parent/gate.js": "29fd9fd1cf92",
   "./js/parent/home-screen-move.js": "05b243480924",
@@ -4370,6 +4374,7 @@ const PRECACHE_REVISIONS = {
   "./js/state/creation-frame.js": "194b35b6c5c7",
   "./js/state/db.js": "20e22d9c1137",
   "./js/state/discovery.js": "c23d92769142",
+  "./js/state/drawing-gags.js": "95521d933130",
   "./js/state/drawing-ladder.js": "3c466b9cdd38",
   "./js/state/garden-bed.js": "510ea54fefa7",
   "./js/state/garden-drafts.js": "29c49d2a9062",
@@ -4407,6 +4412,7 @@ const PRECACHE_REVISIONS = {
   "./js/world/discovery-size-scene.js": "21d84b981a1b",
   "./js/world/drawing-alive.js": "eed1cb55aec4",
   "./js/world/drawing-dress.js": "da8d763fb079",
+  "./js/world/drawing-gag.js": "91d8b4309b79",
   "./js/world/drawing-pictures.js": "74806cb9048d",
   "./js/world/family-christmas.js": "b3a04950288f",
   "./js/world/family-mural.js": "354d41dac727",
@@ -4438,7 +4444,7 @@ const PRECACHE_REVISIONS = {
   "./js/world/scrapbook.js": "163ec81bac10",
   "./js/world/screens/animal-friends.js": "1f0186caeb03",
   "./js/world/screens/boo-hollow.js": "d7ebabcc6f94",
-  "./js/world/screens/bridge.js": "9dc8fc32ed22",
+  "./js/world/screens/bridge.js": "37040e610ebd",
   "./js/world/screens/build-lab.js": "a8cdaee166cd",
   "./js/world/screens/cat-toy.js": "c489f6fbaf16",
   "./js/world/screens/discovery.js": "a26d50417f6b",
