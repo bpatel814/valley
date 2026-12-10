@@ -5,7 +5,7 @@ import db from '../state/db.js';
 import { today } from '../state/session.js';
 import { visitMandir, loadPuja, savePuja } from '../state/mandir.js';
 import { MANDIR_LINES, MANDIR_SAY } from '../data/mandir-phrases.js';
-import { PUJA_LEVELS, pujaRecord, resumeFor, finishPuja, foundKanha, loopCount, stepsFor, nextMurti, earnSurprises, earn } from './mandir-puja.js';
+import { PUJA_LEVELS, pujaRecord, resumeFor, finishPuja, foundKanha, loopCount, headingTurn, stepsFor, nextMurti, earnSurprises, earn, AARTI_HELP_AFTER } from './mandir-puja.js';
 import { MANDIR_SCENE, mandirArt, AARTI_TAKE, AGARBATTI, DIYA_FLAME, mandirPose } from './mandir-scene.js';
 import { openKanha } from './mandir-kanha.js';
 import { openSurprises } from './mandir-surprises.js';
@@ -315,6 +315,9 @@ export function openMandir(host, onBack, { from } = {}) {
     prasadTurn: 0,
     circles: 0,
     lastRound: 0,
+    // Touches of the thali that were not a circle, and whether Dada's hand now helps.
+    tries: 0,
+    helpedRound: false,
     // The puja is done for now (complete), and after its surprises the rug is back
     // to how she found it, waiting for another (resting).
     complete: false,
@@ -386,6 +389,9 @@ export function openMandir(host, onBack, { from } = {}) {
     state.wrong = 0;
     state.nudges = 0;
     state.circles = 0;
+    state.tries = 0;
+    state.helpedRound = false;
+    delete stage.dataset.aartiHelp;
     state.aartiPhase = 'circle';
     state.given = [];
   }
@@ -399,6 +405,7 @@ export function openMandir(host, onBack, { from } = {}) {
     markNext();
     // Already lighting the agarbatti before Ba could ask for it: nothing to say.
     if (first || state.lighting) return;
+    if (state.level.cue !== 'none') lastPointer = performance.now();
     if (state.level.cue === 'show') sayStep();
     else if (state.level.cue === 'ask') say('next');
     quietFor(state.level.cue === 'show' ? 9000 : state.level.helpAfter);
@@ -427,6 +434,7 @@ export function openMandir(host, onBack, { from } = {}) {
       }
     }
     later(() => pointTo(nextTarget()), 420);
+    showNext();
     quietFor(state.level.cue === 'show' ? 9000 : Math.max(5000, state.level.helpAfter));
   }
   function nextTarget() {
@@ -435,19 +443,20 @@ export function openMandir(host, onBack, { from } = {}) {
   /** While she is being shown the way: after something she touched freely has
    * answered, what comes next in the puja pulses, and Ba says it (not more than
    * every few seconds). From memory (levels 2 and 3) the quiet timer does this. */
-  let lastShown = 0;
+  // It waits for her to pause: each touch puts it back, so after a burst of
+  // touches it comes once, four seconds after the last.
+  let showTimer = 0;
   function showNext() {
     if (!inPuja() || !state.helping || state.lighting || (step() === 'aarti' && state.aartiPhase !== 'circle')) return;
-    if (performance.now() - lastShown < 4000) return;
-    lastShown = performance.now();
-    later(() => {
+    cancel(showTimer);
+    showTimer = later(() => {
       if (!inPuja() || state.lighting || state.pointer !== null) return;
       pointTo(nextTarget());
       if (performance.now() - lastPointer > 8000) {
         lastPointer = performance.now();
         sayStep();
       }
-    }, 2200);
+    }, 4000);
   }
   function pointTo(el) {
     if (!el) return;
@@ -778,7 +787,6 @@ export function openMandir(host, onBack, { from } = {}) {
     if (inPuja() && step() === 'aarti' && state.aartiPhase !== 'circle') return void flare();
     state.pointer = e.pointerId;
     grabbed = e.currentTarget;
-    if (inCircle()) startChalisa();
     const r = thali.getBoundingClientRect();
     origin = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
     path = [{ x: e.clientX, y: e.clientY }];
@@ -801,6 +809,11 @@ export function openMandir(host, onBack, { from } = {}) {
     tray.style.transform = `translate(${dx}px, ${dy}px)`;
     carried = { x: dx, y: dy };
     if (inCircle()) {
+      // Half way round, she is circling: the Chalisa starts.
+      if (!path.singing && Math.abs(headingTurn(path)) > Math.PI) {
+        path.singing = true;
+        startChalisa();
+      }
       const loops = loopCount(path);
       if (loops > (path.loops || 0)) {
         path.loops = loops;
@@ -831,9 +844,10 @@ export function openMandir(host, onBack, { from } = {}) {
     // Her circles finished mid-stroke: the aarti goes on by itself now.
     if (inPuja() && step() === 'aarti' && state.aartiPhase !== 'circle') return;
     if (inCircle()) {
-      // Every touch of the aarti goes round at least once: a tap, a push or a
-      // scribble turns it once by itself; each loop of her finger already counted.
-      if (!loops) autoRound(travelled > 12 ? dropAt : null);
+      // Balk, Dec 10: "The real circles. She's fine doing the circles. She does
+      // [aarti] almost every day. She knows." Each loop of her finger already
+      // counted; a tap, a push, a scribble or a held finger is shown the circle.
+      if (!loops) notACircle(travelled > 12 ? dropAt : null);
       return;
     }
     if (surprises.claim('thali')) return;
@@ -843,8 +857,31 @@ export function openMandir(host, onBack, { from } = {}) {
     orbit(travelled > 12 ? dropAt : null);
     if (inPuja()) redirect();
   }
-  /** One round by itself (a tap, or a push that was not a loop). */
-  function autoRound(fromAt = null) {
+  /** A touch of the thali that was not a circle: Dada shows the circle with the
+   * thali and Ba says "round and round" (now and then); it never counts against
+   * her. After a few such tries his hand helps hers: each touch then goes round. */
+  function notACircle(fromAt = null) {
+    if (state.helpedRound) return helpedRound(fromAt);
+    state.tries++;
+    if (state.tries >= AARTI_HELP_AFTER) {
+      state.helpedRound = true;
+      state.helped.add('aarti');
+      stage.dataset.aartiHelp = 'dada';
+      return helpedRound(fromAt);
+    }
+    orbit(fromAt);
+    setPose(dadaPicture, 'dada', 'aarti', 0);
+    if (!state.helping) {
+      state.helping = true;
+      markNext();
+    }
+    if (performance.now() - lastPointer > 6000) {
+      lastPointer = performance.now();
+      sayStep();
+    }
+  }
+  /** One round with Dada's help (after several tries, or a key press). */
+  function helpedRound(fromAt = null) {
     if (performance.now() - state.lastRound < 650) return void flare();
     orbit(fromAt);
     circleMade();
@@ -1026,7 +1063,7 @@ export function openMandir(host, onBack, { from } = {}) {
   thali.addEventListener('click', (e) => {
     // Keyboard and switch access: each press is one round.
     if (e.detail !== 0 || e.pointerType || !state.ready) return;
-    if (inCircle()) autoRound();
+    if (inCircle()) helpedRound();
     else orbit();
   });
 

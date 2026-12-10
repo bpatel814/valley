@@ -108,11 +108,21 @@ export function nextMurti(counts = {}) {
  * How many full loops a finger path has made, from how far its heading turns.
  * A loop in either direction counts; a straight scrub, a back-and-forth scratch
  * or a zigzag turns one way and then back, so it adds up to nothing. Points are
- * CSS pixels; tiny jitter under minStep is ignored.
+ * CSS pixels; tiny jitter under minStep is ignored. Four fifths of a turn is a
+ * first loop: her circles need not close, and a small circle sampled by a finger loses
+ * some of its turn at the ends (Dec 10: 0.86 missed child-sized circles of 18 px).
  */
+export const LOOP_TURN = 0.8;
 export function loopCount(points, minStep = 7) {
-  return Math.floor(Math.abs(headingTurn(points, minStep)) / (Math.PI * 2 * 0.86));
+  const turns = Math.abs(headingTurn(points, minStep)) / (Math.PI * 2);
+  // The first loop at four fifths of a turn; each one after it needs nine tenths of a turn more.
+  return turns < LOOP_TURN ? 0 : 1 + Math.floor((turns - LOOP_TURN) / 0.9);
 }
+
+/** Touches of the thali that are not a circle (a tap, a push, a scribble, a held
+ * finger) before Dada's hand helps hers round: each is shown, none counts against
+ * her, and after this many each touch goes round with his help (Dec 10). */
+export const AARTI_HELP_AFTER = 4;
 
 export function headingTurn(points, minStep = 7) {
   const kept = [];
