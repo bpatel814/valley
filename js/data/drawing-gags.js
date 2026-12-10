@@ -25,7 +25,7 @@ export const GAG_POSES = Object.freeze({
   'ishan/kite-cheer':      { art: P + 'ishan/kite-cheer', h: 0.8, spots: { lap: [0.50, 0.64, 0.56, 0.34, 0] } },
   'ishan/christmas-wave':  { art: P + 'ishan/christmas-wave', h: 0.92, spots: { box: [0.56, 0.68, 0.92, 0.66, 0] } },
   'dada/laughing':         { art: P + 'dada/laughing', h: 0.98, spots: { head: [0.50, -0.08, 0.80, 0.27, 0], earR: [0.84, 0.28, 0.40, 0.36, 6], earL: [0.16, 0.28, 0.40, 0.36, -6, 1],
-    ringR: [0.80, 0.30, 0.24, 0.15, 0] } },
+    ringR: [0.80, 0.30, 0.24, 0.15, 0], flower: [0.82, 0.17, 0.30, 0.18, 18] } },
   'dada/looking':          { art: P + 'dada/looking', h: 0.98, spots: { stick: [0.91, 0.76, 0.26, 0.46, 0] } },
   'dada/balance':          { art: P + 'dada/balance', h: 1.25, spots: { nose: [0.45, 0.12, 0.60, 0.23, 0] } },
   'ba/top':                { art: P + 'ba/top', h: 1.05, spots: { crouch: [1.02, 0.86, 0.30, 0.24, 0], pounce: [0.78, 0.74, 0.30, 0.24, -8] } },
@@ -63,6 +63,18 @@ const chasedByVeer = id => ({ id, who: 'veer', pose: 'veer/chasing', spot: 'ahea
 const garbaWithBa = (id, spot = 'fist') => ({ id, who: 'ba', pose: 'ba/garba', spot, x: 0.40, enter: 'left', land: 'chime',
   act: [['wiggle', 'prop', 14, 2, 700, '50% 90%'], ['mirror'], ['mirror'], ['both', ['sound', 'twinkle'], ['hop', 'person', 0.03, 1, 450]],
     ['mirror'], ['mirror'], ['both', ['sound', 'giggle'], ['wiggle', 'prop', 12, 1, 500, '50% 90%']]] });
+const wornAsGlassesByRayna = (id, land = 'twinkle') => ({ id, who: 'rayna', pose: 'rayna/glasses', spot: ['lensL', 'lensR'], x: 0.44, enter: 'up', land,
+  act: [['wait', 300], ['both', ['hop', 'person', 0.03, 2, 700], ['sound', 'giggle']], ['wait', 200], ['both', ['wiggle', 'prop', 10, 2, 600], ['sound', 'sparkle']]] });
+const tootedByMama = id => ({ id, who: 'mama', pose: 'mama/trumpet', spot: 'bell', x: 0.34, enter: 'left', land: 'pop',
+  act: [['wait', 250], ['both', ['sound', 'beep'], ['hop', 'prop', 0.07, 1, 380], ['hop', 'person', 0.015, 1, 380]], ['wait', 120],
+    ['both', ['sound', 'beep'], ['hop', 'prop', 0.07, 1, 380], ['hop', 'person', 0.015, 1, 380]], ['wait', 120],
+    ['both', ['sound', 'beep'], ['hop', 'prop', 0.10, 1, 480], ['wiggle', 'prop', 14, 1, 480]], ['sound', 'giggle']] });
+const napsOnDada = id => ({ id, who: 'dada', pose: 'dada/laughing', spot: 'head', x: 0.46, enter: 'left', land: 'boing',
+  act: [['sound', 'purr'], ['squash', 'prop'], ['wait', 400], ['sound', 'snore'], ['wait', 700],
+    ['both', ['sound', 'giggle'], ['hop', 'person', 0.02, 2, 700]]] });
+const sneakedByDaddy = id => ({ id, who: 'daddy', pose: 'daddy/sneaking-cookie', spot: 'mouth', x: 0.56, enter: 'right', land: 'pop',
+  act: [['wait', 300], ['sound', 'crunch'], ['wait', 300], ['shake', 'prop', 500], ['both', ['move', 'prop', 'away', 600, 0.18], ['sound', 'boing']],
+    ['both', ['sound', 'giggle'], ['hop', 'prop', 0.05, 2, 600], ['wiggle', 'person', 3, 2, 600]]] });
 const dunkedByHiralBa = (id, from = 'pinch', into = 'mug') => ({ id, who: 'hiralba', pose: 'hiralba/dunk', spot: from, x: 0.44, enter: 'left', land: 'pop',
   act: [['wait', 300], ['move', 'prop', into, 420], ['sound', 'splash'], ['move', 'prop', from, 380], ['wait', 150],
     ['move', 'prop', into, 380], ['sound', 'drip'], ['move', 'prop', from, 380], ['sound', 'munch'], ['wait', 300],
@@ -77,9 +89,7 @@ export const DRAWING_GAGS = Object.freeze({
     balancesOnDadasNose('dada-balances-bear'),
   ],
   chellarfriend: [
-    { id: 'chellar-naps-on-dada', who: 'dada', pose: 'dada/laughing', spot: 'head', x: 0.46, enter: 'left', land: 'boing',
-      act: [['sound', 'purr'], ['squash', 'prop'], ['wait', 400], ['sound', 'snore'], ['wait', 700],
-        ['both', ['sound', 'giggle'], ['hop', 'person', 0.02, 2, 700]]] },
+    napsOnDada('chellar-naps-on-dada'),
     { id: 'chellar-pounces-on-bas-top', who: 'ba', pose: 'ba/top', spot: 'crouch', x: 0.36, enter: 'left', land: 'pop',
       act: [['wait', 300], ['squash', 'prop'], ['both', ['move', 'prop', 'pounce', 520, 0.22], ['sound', 'boing']], ['sound', 'meow'],
         ['wait', 250], ['both', ['sound', 'giggle'], ['hop', 'person', 0.02, 2, 700]]] },
@@ -87,10 +97,7 @@ export const DRAWING_GAGS = Object.freeze({
       ['both', ['sound', 'giggle'], ['hop', 'prop', 0.05, 2, 650]]] },
   ],
   mamaportrait: [
-    { id: 'mama-toots-for-your-picture', who: 'mama', pose: 'mama/trumpet', spot: 'bell', x: 0.34, enter: 'left', land: 'pop',
-      act: [['wait', 250], ['both', ['sound', 'beep'], ['hop', 'prop', 0.07, 1, 380], ['hop', 'person', 0.015, 1, 380]], ['wait', 120],
-        ['both', ['sound', 'beep'], ['hop', 'prop', 0.07, 1, 380], ['hop', 'person', 0.015, 1, 380]], ['wait', 120],
-        ['both', ['sound', 'beep'], ['hop', 'prop', 0.10, 1, 480], ['wiggle', 'prop', 14, 1, 480]], ['sound', 'giggle']] },
+    tootedByMama('mama-toots-for-your-picture'),
     { id: 'daddy-peekaboo-as-mama', who: 'daddy', pose: 'daddy/catching', spot: 'face', x: 0.48, enter: 'up', land: 'pop',
       act: [['wait', 300], ['wiggle', 'person', 3, 2, 600], ['move', 'prop', 'hands', 380], ['sound', 'giggle'], ['wait', 450],
         ['move', 'prop', 'face', 380], ['wait', 450], ['move', 'prop', 'hands', 380], ['both', ['sound', 'giggle'], ['hop', 'person', 0.02, 2, 600]]] },
@@ -108,8 +115,7 @@ export const DRAWING_GAGS = Object.freeze({
     garbaWithBa('ba-does-garba-with-ornament', 'hang'),
   ],
   star: [
-    { id: 'rayna-wears-star-glasses', who: 'rayna', pose: 'rayna/glasses', spot: ['lensL', 'lensR'], x: 0.44, enter: 'up', land: 'twinkle',
-      act: [['wait', 300], ['both', ['hop', 'person', 0.03, 2, 700], ['sound', 'giggle']], ['wait', 200], ['both', ['wiggle', 'prop', 10, 2, 600], ['sound', 'sparkle']]] },
+    wornAsGlassesByRayna('rayna-wears-star-glasses'),
     balancesOnDadasNose('dada-balances-star', 'twinkle'),
     garbaWithBa('ba-does-garba-with-star'),
   ],
@@ -141,14 +147,31 @@ export const DRAWING_GAGS = Object.freeze({
   gingerbread: [
     dunkedByHiralBa('hiralba-dunks-gingerbread'),
     chasedByVeer('veer-chases-gingerbread'),
-    { id: 'daddy-sneaks-gingerbread', who: 'daddy', pose: 'daddy/sneaking-cookie', spot: 'mouth', x: 0.56, enter: 'right', land: 'pop',
-      act: [['wait', 300], ['sound', 'crunch'], ['wait', 300], ['shake', 'prop', 500], ['both', ['move', 'prop', 'away', 600, 0.18], ['sound', 'boing']],
-        ['both', ['sound', 'giggle'], ['hop', 'prop', 0.05, 2, 600], ['wiggle', 'person', 3, 2, 600]]] },
+    sneakedByDaddy('daddy-sneaks-gingerbread'),
   ],
   reindeer: [
     hidesOnDaddysHead('reindeer-on-daddys-head'),
     balancesOnDadasNose('dada-balances-reindeer'),
   ],
+  // The everyday shelf (after Christmas it comes first after her own three).
+  sun: [wornAsGlassesByRayna('rayna-wears-sun-glasses'), balancesOnDadasNose('dada-balances-sun', 'twinkle')],
+  rainbow: [hidesOnDaddysHead('rainbow-on-daddys-head'), garbaWithBa('ba-does-garba-with-rainbow')],
+  flower: [
+    { id: 'dada-tucks-flower-behind-ear', who: 'dada', pose: 'dada/laughing', spot: 'flower', x: 0.44, enter: 'left', land: 'pop',
+      act: [['wait', 250], ['both', ['wiggle', 'prop', 12, 2, 800, '30% 90%'], ['sound', 'giggle']], ['both', ['hop', 'person', 0.02, 2, 600], ['sound', 'twinkle']]] },
+    garbaWithBa('ba-does-garba-with-flower'),
+  ],
+  house: [balancesOnDadasNose('dada-balances-house'), hidesOnDaddysHead('house-on-daddys-head')],
+  balloon: [garbaWithBa('ba-does-garba-with-balloon'), chasedByVeer('veer-chases-balloon')],
+  caterpillar: [hidesOnDaddysHead('caterpillar-on-daddys-head'), pouncedByChellar('chellar-pounces-on-caterpillar')],
+  cat: [napsOnDada('cat-naps-on-dada'), chasedByVeer('veer-chases-cat')],
+  butterfly: [pouncedByChellar('chellar-pounces-on-butterfly'), hidesOnDaddysHead('butterfly-on-daddys-head')],
+  fish: [pouncedByChellar('chellar-pounces-on-fish'), dunkedByHiralBa('hiralba-dunks-fish'), balancesOnDadasNose('dada-balances-fish', 'splash')],
+  unicorn: [hidesOnDaddysHead('unicorn-on-daddys-head'), garbaWithBa('ba-does-garba-with-unicorn')],
+  heart: [wornAsGlassesByRayna('rayna-wears-heart-glasses', 'kiss'), tootedByMama('mama-toots-for-your-heart')],
+  icecream: [sneakedByDaddy('daddy-sneaks-ice-cream'), dunkedByHiralBa('hiralba-dunks-ice-cream'), balancesOnDadasNose('dada-balances-ice-cream')],
+  tree: [hidesOnDaddysHead('big-tree-on-daddys-head'), balancesOnDadasNose('dada-balances-big-tree')],
+  veer: [chasedByVeer('veer-chases-little-veer'), balancesOnDadasNose('dada-balances-little-veer')],
 });
 
 /** The gags a picture can bring (an empty list for pictures with none yet). */

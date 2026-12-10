@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "7d094ef8b9d7";
+const CACHE_VERSION = "953282a57984";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -4236,8 +4236,8 @@ const PRECACHE_REVISIONS = {
   "./css/valley.css": "82ee5449becc",
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/word-alive.css": "7350f3223b80",
-  "./demo.html": "eb4dfc32143f",
-  "./index.html": "4a5a7a0c7c41",
+  "./demo.html": "451d8fa664f5",
+  "./index.html": "7c0118bc1cc4",
   "./js/app.js": "2f875da4497f",
   "./js/audio/music.js": "28ee46dc47a9",
   "./js/audio/recorder.js": "772f7771a61d",
@@ -4255,7 +4255,7 @@ const PRECACHE_REVISIONS = {
   "./js/data/discovery-phrases.js": "3b3c24d6b468",
   "./js/data/discovery.js": "605d227ff6f3",
   "./js/data/doctor.js": "dbe4f266c17a",
-  "./js/data/drawing-gags.js": "3eff99f1ba65",
+  "./js/data/drawing-gags.js": "3d224b01b771",
   "./js/data/drawings.js": "d68a1e8196e9",
   "./js/data/dressed/balloon.js": "e63e93804362",
   "./js/data/dressed/bearfriend.js": "442846fde510",
@@ -4444,7 +4444,7 @@ const PRECACHE_REVISIONS = {
   "./js/world/mandir-surprises.js": "a31d94376e5f",
   "./js/world/mandir.js": "cb477ade98df",
   "./js/world/mark-magic.js": "b4df884e2ac0",
-  "./js/world/name-gifts.js": "623a8b12f368",
+  "./js/world/name-gifts.js": "fecbde3326f5",
   "./js/world/palette.js": "face2cb20a96",
   "./js/world/picture-view.js": "60448bd37230",
   "./js/world/pip.js": "ad027a8abd3b",

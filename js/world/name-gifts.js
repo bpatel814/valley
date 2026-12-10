@@ -3,8 +3,11 @@ import { PEOPLE, TOYS, personPose } from '../data/people.js';
 import { christmasArt } from '../data/season.js';
 import { today } from '../state/session.js';
 
-// Each recipient starts with their own illustrated gag. A full deck goes by
-// before an object repeats. Sharing keeps the object and changes the recipient.
+// Each recipient starts with their own illustrated gag. After that the gifts come
+// from a shuffled deck (Dec 10, her dad liked the mandir's random surprises): a whole
+// deck goes by before an object repeats, never the same one twice running, and the
+// order is fixed per edition so a saved tag replays the gift it brought. Sharing
+// keeps the object and changes the recipient.
 const gifts = [
   ['trumpet', 'Toot the trumpet', 'beep', 'toot'],
   ['sock', 'Wiggle the stripy sock', 'giggle', 'swing'],
@@ -30,9 +33,49 @@ const actors = {
   rayna: ['glasses', 'giggle', 'twirl'],
 };
 
+function seed(text) {
+  let h = 2166136261;
+  for (const c of text) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+function deckOrder(id, deck) {
+  const order = gifts.map((_, i) => i);
+  let s = seed(id + ':' + deck);
+  for (let i = order.length - 1; i > 0; i--) {
+    s = (Math.imul(s, 1103515245) + 12345) >>> 0;
+    const j = (s >>> 8) % (i + 1);
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  if (deck === 0) {
+    // Her first gift for anyone is their own painted gag (Dada's socks on his ears).
+    const start = gifts.findIndex(row => row[0] === actors[id][0]);
+    const at = order.indexOf(start);
+    [order[0], order[at]] = [order[at], order[0]];
+  } else if (order[0] === deckOrder(id, deck - 1).at(-1)) [order[0], order[1]] = [order[1], order[0]];
+  return order;
+}
 export function nameGift(person, edition) {
-  const start = gifts.findIndex(row => row[0] === actors[person.id][0]);
-  return gifts[(start + Math.max(0, Math.floor(edition || 0))) % gifts.length];
+  const e = Math.max(0, Math.floor(edition || 0));
+  return gifts[deckOrder(person.id, Math.floor(e / gifts.length))[e % gifts.length]];
+}
+
+// More than one silly ending per person (Dec 10): besides their own gag and the
+// gift on an ear or a hat, some people have a painted trick done with any gift.
+// [pose, where the gift's middle sits in that painting (fractions of its frame), the
+// gift's size as a share of the person's square, turn, 'above' or 'below' that point].
+const paintedTricks = {
+  dada: [['balance', 0.45, 0.235, 0.2, 0, 'above']],
+  daddy: [['head-look', 0.52, 0.215, 0.22, -6, 'above']],
+  hiralba: [['dunk', 0.27, 0.31, 0.17, -8, 'below']],
+  ba: [['garba', 0.90, 0.09, 0.18, 0, 'above']],
+};
+/** The painted trick for this person and edition, or null for the classic pose with
+ * the gift on an ear, a hat or a hand. Fixed per edition, so a saved tag replays it. */
+export function nameGiftTrick(personId, key, edition) {
+  const tricks = paintedTricks[personId] || [];
+  if (!tricks.length || actors[personId]?.[0] === key) return null;
+  const options = [null, ...tricks];
+  return options[seed(personId + key + ':' + Math.max(0, Math.floor(edition || 0))) % options.length];
 }
 
 const art = key => './assets/art/final/' + key + '.webp';
@@ -191,17 +234,42 @@ export function mountParcel({scene, visitor, picture, ink, person, winter, editi
     });
     cat.append(img(TOYS.find(toy => toy.id === 'chellar').art)); scene.append(cat);
   }
+  /** Put the gift on a painted trick (Dada's nose, Daddy's head, Hiral Ba's fingers,
+   * Ba's raised fist), measured from the painting as it is shown. */
+  function placeOnPainting(trick) {
+    for (const name of ['--prop-x', '--prop-y', '--prop-size', '--prop-turn']) scene.style.removeProperty(name);
+    if (!trick) return;
+    const [, ax, ay, size, turn, side] = trick;
+    const apply = () => {
+      if (!active() || scene.dataset.placement !== 'painted') return;
+      const box = visitor.getBoundingClientRect(), w = picture.naturalWidth, h = picture.naturalHeight;
+      if (!box.width || !box.height || !w || !h) return;
+      const scale = Math.min(box.width / w, box.height / h);
+      const dw = w * scale, dh = h * scale, ox = (box.width - dw) / 2, oy = (box.height - dh) / 2;
+      const half = size * Math.min(box.width, box.height) / 2;
+      // A little overlap so the gift rests on the nose or in the fingers.
+      const middle = oy + ay * dh + (side === 'below' ? half * 0.8 : -half * 0.55);
+      scene.style.setProperty('--prop-x', ((ox + ax * dw) / box.width).toFixed(3));
+      scene.style.setProperty('--prop-y', (1 - middle / box.height).toFixed(3));
+      scene.style.setProperty('--prop-size', String(size));
+      scene.style.setProperty('--prop-turn', turn + 'deg');
+    };
+    if (picture.complete && picture.naturalWidth && picture.src.includes(trick[0])) apply();
+    else picture.decode?.().then(apply, () => {});
+  }
   function perform() {
     if (!active()) return;
     if (!opened) { open(); return; }
     clearTimeout(timer);
     const [favorite, alternate, gesture] = actors[guest.id];
     const favoritePose = key === 'mouse' ? 'chasing' : key;
-    picture.src = pose(guest, key === favorite ? favoritePose : alternate);
+    const trick = veerDad && guest.id === 'daddy' ? null : nameGiftTrick(guest.id, key, playingEdition);
+    picture.src = pose(guest, key === favorite ? favoritePose : trick ? trick[0] : alternate);
     scene.dataset.guest = guest.id;
     scene.dataset.signature = String(key === favorite);
     scene.dataset.placement = key === favorite ? (guest.id === 'veer' ? 'floor' : 'basket') :
-      wearableSpot(key, guest.id);
+      trick ? 'painted' : wearableSpot(key, guest.id);
+    placeOnPainting(trick);
     scene.dataset.trick = trick;
     scene.dataset.gesture = gesture;
     scene.dataset.phase = 'open';
