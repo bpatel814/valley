@@ -150,6 +150,7 @@ const LINE_FORMS = {
   candycane: ['M37 89 L37 33 C37 13 66 13 66 34 L66 41', null, null],
   partycake: [null, null, 'M50 42 L50 27', null],
   evergreen: [null, 'M50 77 L50 90', null],
+  unicorn: [null, 'M49 25 L50 5', null, null, null],
 };
 function lineForms(subject) {
   const form = LINE_FORMS[subject.id];
