@@ -51,6 +51,7 @@ const P = (text, speaker, note) => ({ text, speaker: speaker || "guide", note: n
 
 import { MANDIR_LINES } from './mandir-phrases.js';
 import { DOCTOR_LINES } from './doctor.js';
+import { GAG_PHRASES } from './gag-phrases.js';
 export const PHRASES = {
   beach_picnic_choose: P("Who wants a bite?", "guide", "Beach picnic opens"),
   beach_picnic_yum: P("Yum! Who else is hungry?", "guide", "Another toy is waiting"),
@@ -72,6 +73,7 @@ export const PHRASES = {
   ...HALLOWEEN_PHRASES,
   ...KITE_PHRASES,
   ...TREE_PHRASES,
+  ...GAG_PHRASES,
   christmas_hello: P("Merry Christmas, little star!", "guide", "Rayna taps her Christmas portrait on the title page"),
   play_stage_performance_choose: P("Choose a show, or make your own.", "guide", "choose an authored or free puppet performance"),
   play_stage_performance_gift: P("Choose your picture from the basket. Wrap it, give it to a friend, then open the surprise.", "guide", "owned picture gift performance invitation"),
