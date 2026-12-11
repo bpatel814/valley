@@ -10,14 +10,14 @@ import { today } from '../state/session.js';
 // keeps the object and changes the recipient.
 const gifts = [
   ['trumpet', 'Toot the trumpet', 'beep', 'toot'],
-  ['sock', 'Wiggle the stripy sock', 'giggle', 'swing'],
+  ['sock', 'Wiggle the stripy sock', 'boing', 'swing'],
   ['mouse', 'Wind the little mouse', 'buzz', 'scurry'],
   ['cocoa', 'Blow on the cocoa', 'whoosh', 'steam'],
   ['duck', 'Squeeze the rubber duck', 'boing', 'squash'],
   ['top', 'Spin the top', 'twinkle', 'spin'],
   ['rabbit', 'Pop up the rabbit', 'hatch', 'pop'],
   ['glasses', 'Try on the star glasses', 'sparkle', 'peek'],
-  ['bow', 'Flip the bow tie', 'giggle', 'flip'],
+  ['bow', 'Flip the bow tie', 'pop', 'flip'],
   ['accordion', 'Squeeze the accordion', 'chime', 'squeeze'],
   ['drum', 'Beat the little drum', 'knock', 'beat'],
   ['pinwheel', 'Blow the pinwheel', 'whoosh', 'spin'],
@@ -60,25 +60,34 @@ export function nameGift(person, edition) {
 }
 
 // More than one silly ending per person (Dec 10): besides their own gag and the
-// gift on an ear or a hat, some people have a painted trick done with any gift.
+// gift on an ear or a hat, each person has painted tricks done with any gift.
 // [pose, where the gift's middle sits in that painting (fractions of its frame), the
 // gift's size as a share of the person's square, turn, 'above' or 'below' that point].
+// Dec 10 night, her dad: "Make them more funny. Like the Dada with the ears, socks was
+// funny." So every trick here uses the gift where it plainly does not go (on a nose,
+// under a chin, as a phone, a mustache, a back scratcher, a seat); the balancing,
+// dancing, head-carrying and crown poses went, and so did the gift simply held in a
+// hand. Nothing to eat goes on anyone's feet.
 const paintedTricks = {
-  dada: [['balance', 0.45, 0.235, 0.2, 0, 'above'], ['sneeze', 0.08, 0.30, 0.18, -12, 'center']],
-  daddy: [['head-look', 0.52, 0.215, 0.22, -6, 'above']],
-  hiralba: [['dunk', 0.27, 0.31, 0.17, -8, 'below'], ['look-up', 0.50, 0.21, 0.2, 0, 'above']],
-  ba: [['garba', 0.90, 0.09, 0.18, 0, 'above'], ['head-carry', 0.50, 0.235, 0.2, 0, 'above']],
-  mama: [['crown', 0.47, 0.205, 0.2, 0, 'above'], ['sneeze', 0.66, 0.30, 0.16, 10, 'center']],
+  dada: [['sneeze', 0.08, 0.30, 0.18, -12, 'center'], ['puff', 0.10, 0.33, 0.2, 0, 'center'], ['mustache', 0.5, 0.315, 0.17, 0, 'center'],
+    ['slippers', 0.87, 0.53, 0.15, -20, 'center']],
+  daddy: [['head-look', 0.52, 0.215, 0.22, -6, 'above'], ['proud', 0.5, 0.43, 0.2, 0, 'center'], ['smooch', 0.5, 0.44, 0.2, 0, 'center'], ['phone', 0.17, 0.27, 0.18, -20, 'center']],
+  hiralba: [['dunk', 0.27, 0.31, 0.17, -8, 'below'], ['tada', 0.31, 0.38, 0.16, 0, 'center'], ['sweep', 0.92, 0.86, 0.17, -20, 'center']],
+  ba: [['scratch', 0.15, 0.30, 0.17, 0, 'center']],
+  mama: [['sneeze', 0.66, 0.30, 0.16, 10, 'center'], ['crosseyed', 0.53, 0.245, 0.15, 0, 'center'], ['sing', 0.79, 0.28, 0.17, -10, 'center']],
   veer: [['juggle', 0.50, 0.22, 0.2, 15, 'center']],
   ishan: [['reach', 0.50, 0.26, 0.2, 0, 'center']],
   rayna: [['hug', 0.50, 0.54, 0.22, 0, 'center']],
 };
 /** The painted trick for this person and edition, or null for the classic pose with
- * the gift on an ear, a hat or a hand. Fixed per edition, so a saved tag replays it. */
+ * the gift on an ear, a hat or the feet. Fixed per edition, so a saved tag replays it
+ * (older tags made before Dec 10 night may now show a different trick with the same gift). */
 export function nameGiftTrick(personId, key, edition) {
-  const tricks = paintedTricks[personId] || [];
+  const tricks = (paintedTricks[personId] || []).filter(trick => !(trick[0] === 'slippers' && key === 'cocoa'));
   if (!tricks.length || actors[personId]?.[0] === key) return null;
-  const options = [null, ...tricks];
+  // The classic pose is only funny when the gift goes somewhere silly.
+  const classic = ['hand', 'floor'].includes(wearableSpot(key, personId)) ? [] : [null];
+  const options = [...classic, ...tricks];
   return options[seed(personId + key + ':' + Math.max(0, Math.floor(edition || 0))) % options.length];
 }
 

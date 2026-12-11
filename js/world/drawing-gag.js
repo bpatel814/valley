@@ -5,14 +5,18 @@
 //
 // Paintings only (assets/art/final/people/...); her drawing is her own painted PNG,
 // cut to its edges. Sounds are the game's existing effects, one at a time, and only
-// after the praise line has finished, so nothing talks over anything.
+// after the praise line has finished, so nothing talks over anything. A tap replays
+// only the silly part, never the walk-in.
 import sfx, { familyCue } from '../audio/sfx.js';
 import speech from '../audio/speech.js';
 import { GAG_POSES } from '../data/drawing-gags.js';
 
 const ART = 'assets/art/final/';
 const PERSON_HEIGHT = 0.8;        // of the stage, for a standing grown-up
-const FIRST_PLAY_MS = 2150;       // drawing-alive.js: one play of her drawing's motion
+// Her drawing's own motion (drawing-alive.js) plays about 2.2 s; the person walks in
+// a little over a second into it (Dec 10 night: an outside review found the wait
+// before the joke too long), and never before the praise line has finished.
+const FIRST_PLAY_MS = 1100;
 const DRESS_MS = 1700;            // drawing-alive.js: a dressed drawing turns painted first
 const SPEECH_WAIT_MS = 7000;      // never wait on a stuck line longer than this
 
@@ -37,6 +41,8 @@ function ensureStyles() {
 .gag-spot > div, .gag-spot > div > div { position:absolute; inset:0; }
 .gag-fly { transition:transform 300ms ease; }
 .gag-prop { width:100%; height:100%; display:block; pointer-events:none; user-select:none; -webkit-user-drag:none; filter:drop-shadow(0 3px 2px rgba(90,60,40,.25)); }
+.gag-overlay { position:absolute; transform:translate(-50%,-50%); pointer-events:none; user-select:none; -webkit-user-drag:none; }
+.gag-tuck { position:absolute; overflow:hidden; pointer-events:none; }
 `;
   document.head.append(style);
 }
@@ -102,10 +108,15 @@ export function playDrawingGag({ stage, preview, gag, png, dressed = false, free
   return stop;
 
   async function run() {
-    const poseKeys = [gag.pose, ...gag.act.flatMap(function keys(step) { return step[0] === 'both' ? step.slice(1).flatMap(keys) : step[0] === 'pose' ? [step[1]] : []; })];
-    const pictures = new Map();
+    const flat = steps => steps.flatMap(step => step[0] === 'both' ? flat(step.slice(1)) : [step]);
+    const poseKeys = [gag.pose, ...flat(gag.act).filter(step => step[0] === 'pose').map(step => step[1])];
+    const pictures = new Map(), overlays = new Map();
     const loading = Promise.all([cropDrawing(png), ...[...new Set(poseKeys)].map(key =>
-      loadPicture(art(GAG_POSES[key].art)).then(image => pictures.set(key, image)))]);
+      loadPicture(art(GAG_POSES[key].art)).then(image => pictures.set(key, image))),
+      // A painted thing put on her drawing (Daddy's glasses, a cocoa mustache). If one
+      // will not load, that one step is skipped and the rest still plays.
+      ...[...new Set(flat(gag.act).filter(step => step[0] === 'overlay').map(step => step[1]))].map(key =>
+        loadPicture(art(key)).then(image => { if (image) overlays.set(key, image); }))]);
     const first = startAfter ?? (reducedMotion() ? 600 : (dressed ? DRESS_MS : 0) + FIRST_PLAY_MS + 250);
     await wait(first, live);
     const [crop] = await loading;
@@ -115,7 +126,7 @@ export function playDrawingGag({ stage, preview, gag, png, dressed = false, free
     if (!alive()) return;
     await wait(200, live);
     if (!alive()) return;
-    const scene = build(crop, pictures);
+    const scene = build(crop, pictures, overlays);
     stage.dataset.phase = 'arrive';
     freeze();
     await scene.arrive();
@@ -134,7 +145,7 @@ export function playDrawingGag({ stage, preview, gag, png, dressed = false, free
     });
   }
 
-  function build(crop, pictures) {
+  function build(crop, pictures, overlays = new Map()) {
     // The stage sits exactly over the living drawing.
     const host = stage.parentElement;
     const hostBox = host.getBoundingClientRect(), box = preview.getBoundingClientRect();
@@ -149,8 +160,14 @@ export function playDrawingGag({ stage, preview, gag, png, dressed = false, free
     if (gag.popout) Object.assign(holder.style, { position: 'absolute', overflow: 'hidden' });
     const person = el('gag-person', holder, 'img');
     person.alt = ''; person.draggable = false;
+    // `tuck`: her drawing is only seen above a line across the person (a shirt
+    // pocket), as if tucked in behind it. `back`: her drawing is behind the person
+    // (hiding behind Dada's legs), and stays put when they turn round.
+    const tuck = Number.isFinite(gag.tuck) ? el('gag-tuck', body) : null;
+    const spotParent = tuck || (gag.back ? travel : body);
     const spots = (Array.isArray(gag.spot) ? gag.spot : [gag.spot]).map(() => {
-      const spot = el('gag-spot', body), fly = el('gag-fly', spot), move = el('gag-move', fly);
+      const spot = el('gag-spot', null), fly = el('gag-fly', spot), move = el('gag-move', fly);
+      if (gag.back && !tuck) spotParent.prepend(spot); else spotParent.append(spot);
       const prop = el('gag-prop', move, 'img');
       prop.src = crop.src; prop.alt = ''; prop.draggable = false;
       spot.style.opacity = '0';
@@ -189,7 +206,9 @@ export function playDrawingGag({ stage, preview, gag, png, dressed = false, free
       const target = spots[index];
       target.spot.classList.toggle('is-moving', !!moving && !reduced);
       if (moving) target.spot.style.setProperty('--gag-move', moving + 'ms');
-      Object.assign(target.spot.style, { left: sx * w + 'px', top: sy * h + 'px', width: pw + 'px', height: ph + 'px' });
+      if (tuck) Object.assign(tuck.style, { left: -w + 'px', top: -h + 'px', width: 3 * w + 'px', height: h + gag.tuck * h + 'px' });
+      const [ox, oy] = tuck ? [w, h] : [0, 0];
+      Object.assign(target.spot.style, { left: ox + sx * w + 'px', top: oy + sy * h + 'px', width: pw + 'px', height: ph + 'px' });
       target.fly.style.transform = `rotate(${turn}deg)${flip ? ' scaleX(-1)' : ''}`;
       state.names[index] = name;
       // The window ends part way down her drawing (`popout` of its height), so the
@@ -204,6 +223,7 @@ export function playDrawingGag({ stage, preview, gag, png, dressed = false, free
     const hidden = () => `translateY(${(state.clip || 0) + 0.04 * size(state.pose).h}px)`;
     function reset() {
       place(gag.pose); setX(0); setMirror(false);
+      for (const s of spots) { s.move.querySelectorAll('.gag-overlay').forEach(node => node.remove()); s.move.style.transform = ''; }
       if (gag.popout) person.style.transform = hidden();
       spots.forEach((s, i) => { putProp(i, (Array.isArray(gag.spot) ? gag.spot : [gag.spot])[i]); s.spot.style.opacity = '1'; });
     }
@@ -236,7 +256,7 @@ export function playDrawingGag({ stage, preview, gag, png, dressed = false, free
         ], { duration: 800, easing: 'ease-in-out' });
       });
       if (ink) ink.style.visibility = 'hidden';
-      sound(gag.cue || familyCue(gag.who, 'giggle'));
+      sound(gag.cue || familyCue(gag.who, 'whoosh'));
       await Promise.all([...flights,
         animate(actor, [{ transform: `translate(${ex}px, ${ey}px)` }, { transform: 'none' }], { duration: 560, easing: 'ease-out' }),
         animate(person, [{ opacity: 0 }, { opacity: 1, offset: 0.5 }, { opacity: 1 }], { duration: 560 })]);
@@ -321,6 +341,27 @@ export function playDrawingGag({ stage, preview, gag, png, dressed = false, free
         ]);
         setX(end);
       },
+      // A painted thing lands on her drawing: [overlay, art, x, y, width] as
+      // fractions of her drawing's box (Daddy's glasses on her Bear).
+      overlay: ([, key, fx = 0.5, fy = 0.5, fw = 0.6, turn = 0]) => {
+        const image = overlays.get(key);
+        if (!image) return Promise.resolve();
+        return Promise.all(spots.map(({ move }) => {
+          const node = el('gag-overlay', move, 'img');
+          node.src = image.src; node.alt = ''; node.draggable = false;
+          Object.assign(node.style, { left: fx * 100 + '%', top: fy * 100 + '%', width: fw * 100 + '%', transform: `translate(-50%,-50%) rotate(${turn}deg)` });
+          return animate(node, [{ transform: `translate(-50%,-160%) rotate(${turn}deg) scale(.6)`, opacity: 0 },
+            { transform: `translate(-50%,-50%) rotate(${turn}deg) scale(1.12)`, opacity: 1, offset: 0.7 },
+            { transform: `translate(-50%,-50%) rotate(${turn}deg)`, opacity: 1 }], { duration: 380, easing: 'ease-out' });
+        }));
+      },
+      // Sat on: her drawing goes flat and stays flat (until a replay).
+      flat: ([, ms = 260]) => Promise.all(spots.map(({ move }) => {
+        move.style.transformOrigin = '50% 100%';
+        const done = animate(move, [{ transform: 'none' }, { transform: 'scale(1.25,.62)', offset: 0.6 }, { transform: 'scale(1.32,.42)' }], { duration: ms, easing: 'ease-in' });
+        move.style.transform = 'scale(1.32,.42)';
+        return done;
+      })),
       rise: async ([, ms = 650]) => {
         await animate(person, [{ transform: hidden() }, { transform: `translateY(${-0.06 * size(state.pose).h}px)`, offset: 0.6 }, { transform: 'none' }], { duration: ms, easing: 'ease-out' });
         person.style.transform = '';
@@ -332,14 +373,14 @@ export function playDrawingGag({ stage, preview, gag, png, dressed = false, free
       const doer = steps[step[0]];
       return doer ? Promise.resolve(doer(step)) : Promise.resolve();
     }
-    // Reduced motion: no moves and no pile of sounds, only where it ends and one giggle.
+    // Reduced motion: no moves and no pile of sounds, only where it ends and one pop.
     const quiet = step => step[0] === 'sound' || step[0] === 'say' ? null : step[0] === 'both' ? ['both', ...step.slice(1).map(quiet).filter(Boolean)] : step;
     async function act() {
       for (const step of reduced ? gag.act.map(quiet).filter(Boolean) : gag.act) {
         if (!alive()) return;
         await perform(step);
       }
-      if (reduced) sound('giggle');
+      if (reduced) sound('pop');
     }
     return { arrive, act, reset };
   }
