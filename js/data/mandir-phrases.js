@@ -5,7 +5,8 @@
 //    recording always wins. They also wait for a Gujarati voice service.
 // 2. Narrator lines (speaker 'guide'): what the room says in English today, read
 //    by the bundled Kokoro Heart narrator. Some words are spelled the way they
-//    should sound ("Gunpatee Bup-paa Mor-yaa", "Aar-tee", "pooja", "deeya", "Pruh saad") because the
+//    should sound ("Gunpatee Bup-paa Mor-yaa", "Aar-tee", "pooja", "deeya", "Pruh saad",
+//    "Mooshak", "Eeshaan": Neon heard "MUSH-ak" and "ISH-un" otherwise, Dec 10) because the
 //    narrator reads English spelling; the family lines keep the real spelling.
 //
 // MANDIR_SAY pairs each moment with its family line and its narrator line.
@@ -163,10 +164,10 @@ const NARRATOR = {
   mandir_say_bell_same: guide('Just like Dada!', 'Surprise: she rang the same number'),
   mandir_say_bell_again: guide('Listen again!', 'Surprise: Dada rings it once more'),
   mandir_say_cow_call: guide("Kaanha's flute calls the cow. Tap Kaanha to play!", "Surprise: Kanha's flute and the cow"),
-  mandir_say_mushak: guide("Look! It's Mushak, Gunpatee Bup-paa's little mouse!", 'Surprise: Mushak comes out'),
-  mandir_say_mushak_where: guide('Where is Mushak hiding?', 'Surprise: Mushak has hidden under a puja thing'),
-  mandir_say_mushak_found: guide('You found Mushak!', 'Surprise: she found him'),
-  mandir_say_mushak_home: guide('Mushak runs home to Gunpatee Bup-paa.', 'Surprise: Mushak goes back to Ganpati'),
+  mandir_say_mushak: guide("Look! It's Mooshak, Gunpatee Bup-paa's little mouse!", 'Surprise: Mushak comes out'),
+  mandir_say_mushak_where: guide('Where is Mooshak hiding?', 'Surprise: Mushak has hidden under a puja thing'),
+  mandir_say_mushak_found: guide('You found Mooshak!', 'Surprise: she found him'),
+  mandir_say_mushak_home: guide('Mooshak runs home to Gunpatee Bup-paa.', 'Surprise: Mushak goes back to Ganpati'),
   mandir_say_modak_1: guide('Gunpatee Bup-paa loves modaks! Give him one.', 'Surprise: modaks, he asks for one'),
   mandir_say_modak_2: guide('Gunpatee Bup-paa loves modaks! Give him two.', 'Surprise: modaks, he asks for two'),
   mandir_say_modak_3: guide('Gunpatee Bup-paa loves modaks! Give him three.', 'Surprise: modaks, he asks for three'),
@@ -176,10 +177,10 @@ const NARRATOR = {
   // Dec 10 night, the funnier surprises: a few words each, never over the joke (Neon).
   mandir_say_ishan_who: guide("Peekaboo! Who's that?", 'Surprise: baby Ishan peeks out the first time'),
   mandir_say_ishan_peekaboo: guide('Peekaboo! There you are.', 'Surprise: baby Ishan pops out'),
-  mandir_say_ishan_found: guide('Peekaboo, Ishan!', 'Surprise: baby Ishan pops out the last time'),
+  mandir_say_ishan_found: guide('Peekaboo, Eeshaan!', 'Surprise: baby Ishan pops out the last time'),
   mandir_say_achoo: guide('Uh oh! A tickly nose!', 'Surprise: Mushak sniffs the marigold'),
-  mandir_say_achoo_sneeze: guide('Achoo!', "Surprise: Mushak's big sneeze"),
-  mandir_say_achoo_bless: guide('Bless you, Mushak!', 'Surprise: after his big sneeze'),
+  mandir_say_achoo_sneeze: guide('Ahh-CHOO!', "Surprise: Mushak's big sneeze"),
+  mandir_say_achoo_bless: guide('Bless you, Mooshak!', 'Surprise: after his big sneeze'),
   mandir_say_vaanar: guide('A little monkey!', 'Surprise: the monkey arrives and rings the bell'),
   mandir_say_vaanar_silly: guide('Silly monkey!', "Surprise: the monkey sits on Dada's shoulder"),
   mandir_say_vaanar_cheeks: guide('Look at his cheeks!', 'Surprise: the monkey stuffs his cheeks with a laddoo'),

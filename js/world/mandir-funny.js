@@ -36,7 +36,7 @@ export const FUNNY_SPOTS = Object.freeze({
 /** Where a head or a shoulder is in Ba's and Dada's mandir poses, as a fraction of
  * the drawn picture (measured from the paintings' outlines). */
 export const BODY = Object.freeze({
-  dada: Object.freeze({ head: [0.535, 0.03], shoulder: [0.21, 0.335] }),
+  dada: Object.freeze({ head: [0.535, 0.03], shoulder: [0.26, 0.37] }),
   ba: Object.freeze({ head: [0.46, 0.03], shoulder: [0.78, 0.3] }),
 });
 
@@ -237,10 +237,10 @@ export function openFunny(kit) {
     // Marigold petals thrown up from (x, y), drifting down.
     for (let i = 0; i < n; i++) {
       const p = put(sprite('assets/art/final/family-home/mandir-flower.webp', 'mandir-burst'));
-      const size = Math.max(16, stage.clientHeight * (0.024 + Math.random() * 0.012));
+      const size = Math.max(22, stage.clientHeight * (0.04 + Math.random() * 0.015));
       Object.assign(p.style, { width: size + 'px', height: size + 'px', left: x - size / 2 + 'px', top: y - size / 2 + 'px' });
       const a = -Math.PI * (0.15 + (0.7 * i) / Math.max(1, n - 1));
-      const d = size * (2.5 + Math.random() * 2) * reach;
+      const d = size * (2.2 + Math.random() * 1.6) * reach;
       const fall = size * (2 + Math.random() * 1.5);
       p.animate?.(
         [
@@ -290,7 +290,8 @@ export function openFunny(kit) {
       hidden = { translate: `0 ${h}px` };
       peek = { translate: `0 ${h * 0.3}px` };
       lean = { translate: `0 ${h * 0.12}px` };
-      popAt = { x: c.x - c.w * 0.5 - w * 0.42, y: c.y + c.h * 0.5 };
+      // He pops straight up behind the bowl (clear of the agarbatti beside it).
+      popAt = { x: c.x, y: line, behind: true };
       side = 'ba';
     } else {
       // Behind Ba's or Dada's legs: the window's edge runs down the outside of the leg
@@ -311,7 +312,7 @@ export function openFunny(kit) {
       lean = { translate: `${-sign * Math.max(0, w * 0.2 - over)}px 0` };
       popAt = { x: edge + sign * w * 0.58, y: d.bottom };
       side = spot;
-      if (sign < 0) face(baby, -1);
+      if (sign > 0) face(baby, -1); // his picture looks to the left: from Ba's side he looks out
     }
     mark('peek:' + spot);
     // He slides by a CSS transition between hidden and peeking.
@@ -343,12 +344,14 @@ export function openFunny(kit) {
       slide(lean, 300);
       sfx.play('giggle');
     }, PEEK.nudge);
-    claimed.delete('prasad');
+    // (The bowl stays his until the surprise ends: the tap that found him must not
+    // also hand out prasad when its click lands a moment later.)
     if (!live(my)) return;
     clip.remove();
     // Peekaboo! Out he pops, clapping.
     const pop = put(hit(last ? art.wave : art.pop, 'mandir-ishan', 'Ishan'));
     standAt(pop, popAt, w, h);
+    if (popAt.behind) pop.style.zIndex = '7';
     mark('pop:' + spot);
     pop.animate?.([{ translate: '0 35%', opacity: 0 }, { translate: '0 -14%', opacity: 1, offset: 0.55 }, { translate: '0 0', opacity: 1 }], { duration: ms(480), easing: 'ease-out' });
     sfx.play('pop');
@@ -396,7 +399,8 @@ export function openFunny(kit) {
     await travel(mouse, where, sniff, size, size, 900, size * 0.15);
     where = sniff;
     if (!live(my)) return;
-    img.src = art.sit;
+    // Crouched, nose to the flower (his sitting picture holds a modak: that is for home).
+    img.src = art.run;
     face(mouse, -1);
     // Sniff, sniff.
     for (let i = 0; i < 2; i++) {
@@ -416,7 +420,7 @@ export function openFunny(kit) {
         await travel(mouse, where, sniff, size, size, 650, size * 0.12);
         where = sniff;
         if (!live(my)) return;
-        img.src = art.sit;
+        img.src = art.run;
         face(mouse, -1);
         sfx.play('mandir_sniff');
         await wait(450);
@@ -454,10 +458,14 @@ export function openFunny(kit) {
       await travel(mouse, where, land, size, size, round ? 900 : 760, size * (round ? 1.1 : 0.8), round ? 720 : 360);
       where = land;
       if (!live(my)) return;
-      img.src = art.sit;
-      face(mouse, -1);
+      // He lands still in his sneeze, dizzy, for a moment; then up on all fours.
       sfx.play('boing');
       shake(mouse, 9, 700);
+      soon(() => {
+        if (!live(my)) return;
+        img.src = art.run;
+        face(mouse, -1);
+      }, 950);
       await pose('dada', 'laughing');
       laugh('dada');
       if (round === 0) {
@@ -520,7 +528,7 @@ export function openFunny(kit) {
       // Each place: what he does there, then he waits for her tap.
       if (name === 'bell') {
         const b = centreOf(ctx.props.bell);
-        await leapTo({ x: b.x - b.w * 0.5 - s * 0.45, y: b.y + b.h * 0.48 }, 900, s * 1.2);
+        await leapTo({ x: b.x - b.w * 0.5 - s * 0.3, y: b.y + b.h * 0.42 }, 900, s * 1.2);
         if (!live(my2)) return;
         img.src = art.sit;
         face(monkey, 1);
@@ -549,7 +557,8 @@ export function openFunny(kit) {
         const c = centreOf(prasadBowl());
         s = size();
         ctx.poses('dada', null);
-        await leapTo({ x: c.x - c.w * 0.5 - s * 0.3, y: c.y + c.h * 0.48 }, 950, stage.clientHeight * 0.2);
+        // In front of the bowl's left side: clear of Ba, and of the lit agarbatti to its right.
+        await leapTo({ x: c.x - c.w * 0.45, y: c.y + c.h * 0.58 }, 950, stage.clientHeight * 0.2);
         if (!live(my2)) return;
         img.src = art.cheeks;
         face(monkey, 1);
@@ -576,14 +585,17 @@ export function openFunny(kit) {
       }
     }
     mark('vaanar:in');
+    claimed.add('prasad');
     for (const [i, name] of VAANAR.spots.entries()) {
       if (!live(my)) return;
       mark('vaanar:' + name);
       await sitAt(name, my);
       if (!live(my)) return;
       if (i === VAANAR.spots.length - 1) break;
-      // Her turn: a tap and he jumps on (after a moment for the joke to land).
-      const tapped = await tapOr([monkey], VAANAR.alone, () => {
+      // Her turn: a tap and he jumps on (after a moment for the joke to land). A tap
+      // on whatever he sits by or on counts too, for a small finger.
+      const by = name === 'bell' ? ctx.props.bell : name === 'dada' ? ctx.people.dada.parentElement : prasadBowl();
+      const tapped = await tapOr([monkey, by], VAANAR.alone, () => {
         if (!live(my)) return;
         bob(img, 0.16, 400);
         sfx.play('mandir_monkey');
@@ -667,7 +679,8 @@ export function openFunny(kit) {
       face(bird, turn);
       bob(bird, 0.05, 380);
       sfx.play('mandir_rattle');
-      if (i % 2 === 0) sfx.play('mandir_flute');
+      // The feather shimmer leads into Kanha's flute (Neon).
+      if (i % 2 === 0) soon(() => live(my) && sfx.play('mandir_flute'), 150);
       await wait(1200);
     }
     if (!live(my)) return;
@@ -679,7 +692,7 @@ export function openFunny(kit) {
     const head = body('dada', 'head');
     const fh = Math.max(64, head.d.height * 0.26),
       fw = (fh * 140) / 300;
-    const tip = { x: head.x + head.d.width * 0.06, y: head.y + fh * 0.42 };
+    const tip = { x: head.x - head.d.width * 0.04, y: head.y + fh * 0.55 };
     const feather = put(hit(art.feather, 'mandir-mor-feather', 'a peacock feather'));
     const top = { x: spot.x - w * 0.1, y: spot.y - h * 0.78 };
     standAt(feather, top, fw * 1.6, fh * 1.1);
@@ -714,12 +727,13 @@ export function openFunny(kit) {
     // It lands standing up in his hair, like Kanha's.
     standAt(feather, tip, fw, fh);
     feather.classList.add('is-worn');
-    picture(feather).style.transform = 'rotate(14deg)';
+    picture(feather).style.transformOrigin = '50% 100%';
+    picture(feather).style.transform = 'rotate(-26deg)';
     feather.disabled = true;
     mark('mor:dada');
     await pose('dada', 'laughing');
     const worn = body('dada', 'head');
-    standAt(feather, { x: worn.x + worn.d.width * 0.06, y: worn.y + fh * 0.42 }, fw, fh);
+    standAt(feather, { x: worn.x - worn.d.width * 0.04, y: worn.y + fh * 0.55 }, fw, fh);
     sfx.play('boing');
     laugh('dada');
     ctx.kanha.rest();

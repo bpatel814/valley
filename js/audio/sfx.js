@@ -239,7 +239,7 @@ function tone({ type = "sine", f0, f1, t0, dur, peak = 0.2, attack = 0.008, out 
   return o;
 }
 
-function noiseBurst({ t0, dur, center, q = 1, peak = 0.15, type = "bandpass", sweepTo = null, buffer = null, out }) {
+function noiseBurst({ t0, dur, center, q = 1, peak = 0.15, type = "bandpass", sweepTo = null, buffer = null, out, attack = null }) {
   const src = ctx.createBufferSource();
   src.buffer = buffer || noise();
   src.loop = true;
@@ -249,7 +249,8 @@ function noiseBurst({ t0, dur, center, q = 1, peak = 0.15, type = "bandpass", sw
   if (sweepTo) f.frequency.exponentialRampToValueAtTime(Math.max(40, sweepTo), t0 + dur);
   f.Q.value = q;
   const g = ctx.createGain();
-  env(g, t0, peak, Math.min(0.012, dur * 0.25), Math.max(0.02, dur));
+  // attack: a slower swell for a breath drawn in (default: a quick 12 ms onset).
+  env(g, t0, peak, attack ?? Math.min(0.012, dur * 0.25), Math.max(0.02, dur));
   src.connect(f).connect(g).connect(out || master);
   src.start(t0);
   src.stop(t0 + dur + 0.08);
@@ -822,9 +823,9 @@ const TRIM = {
 // Neon's listening advice: no synthesized laughter or shrieks; soft breaths and
 // rounded sine and triangle chirps; the "Achoo!" itself is the narrator's line.
 Object.assign(SOUNDS, {
-  // Mushak sniffs the marigold: a quick little in-breath.
+  // Mushak sniffs the marigold: a quick little in-breath that swells inward.
   mandir_sniff(t,out) {
-    noiseBurst({t0:t,dur:.11,center:800,sweepTo:1800,q:.9,peak:.14,buffer:pink(),out});
+    noiseBurst({t0:t,dur:.13,center:1100,sweepTo:2400,q:1.2,peak:.14,attack:.07,buffer:pink(),out});
   },
   // "Ah... ah... AH...": a longer, higher in-breath each time, with a tiny squeak.
   mandir_ah1(t,out) { ahBreath(t, out, 0); },
@@ -832,8 +833,8 @@ Object.assign(SOUNDS, {
   mandir_ah3(t,out) { ahBreath(t, out, 2); },
   // The sneeze's puff of air, rounded and falling (the narrator says "Achoo!").
   mandir_choo(t,out) {
-    noiseBurst({t0:t,dur:.32,center:1600,sweepTo:500,q:.6,peak:.2,buffer:pink(),out});
-    tone({type:'triangle',f0:620,f1:330,t0:t+.01,dur:.18,peak:.06,attack:.008,out});
+    noiseBurst({t0:t,dur:.38,center:2000,sweepTo:550,q:.55,peak:.2,attack:.018,buffer:pink(),out});
+    tone({type:'triangle',f0:760,f1:260,t0:t+.01,dur:.22,peak:.085,attack:.008,out});
   },
   // The little monkey: two or three bouncy toy-like "oo-oo!" glides.
   mandir_monkey(t,out) {
@@ -854,18 +855,21 @@ Object.assign(SOUNDS, {
     [1047,1175,1319,1568,1760,2093].forEach((f0,i) =>
       tone({type:'triangle',f0,t0:t+.25+i*.075,dur:.42,peak:.06,attack:.006,out}));
   },
-  // A dancing peacock shivers its feathers: a soft dry rattle.
+  // A dancing peacock shivers its feathers: soft overlapping swells of rustle and a
+  // few delicate sparkles (Neon, Dec 10: a click train sounded like a zipper).
   mandir_rattle(t,out) {
-    for (let i = 0; i < 16; i++)
-      noiseBurst({t0:t+i*.032,dur:.024,center:2800+(i%3)*400,q:1.2,peak:.09*(1-i/22),buffer:pink(),out});
+    [[0,1400,2600],[.09,1600,2900],[.18,1300,2400]].forEach(([d,c,to]) =>
+      noiseBurst({t0:t+d,dur:.28,center:c,sweepTo:to,q:.7,peak:.11,attack:.08,buffer:pink(),out}));
+    [[.05,1760],[.16,2093],[.27,2637]].forEach(([d,f0]) => tone({f0,t0:t+d,dur:.3,peak:.025,attack:.02,out}));
   },
 });
 function ahBreath(t, out, step) {
+  // A breath drawn in (swelling, then quickly gone) under a soft rising squeak.
   const dur = .34 + step * .1;
-  noiseBurst({t0:t,dur,center:800+step*100,sweepTo:1500+step*300,q:.9,peak:.12+step*.02,buffer:pink(),out});
-  tone({f0:900+step*120,f1:1250+step*180,t0:t+.04,dur:dur*.8,peak:.035,attack:.06,out});
+  noiseBurst({t0:t,dur,center:950+step*120,sweepTo:1900+step*320,q:.9,peak:.12+step*.02,attack:dur*.55,buffer:pink(),out});
+  tone({f0:680+step*95,f1:920+step*135,t0:t+.04,dur:dur*.8,peak:.022,attack:.06,out});
 }
-Object.assign(TRIM, { mandir_sniff: 23, mandir_ah1: 14, mandir_ah2: 14, mandir_ah3: 14, mandir_choo: 8.3, mandir_monkey: 5, mandir_peacock: 7.5, mandir_fan: 8.7, mandir_rattle: 33 });
+Object.assign(TRIM, { mandir_sniff: 24, mandir_ah1: 14, mandir_ah2: 14, mandir_ah3: 14, mandir_choo: 9.5, mandir_monkey: 6.2, mandir_peacock: 7.5, mandir_fan: 8.7, mandir_rattle: 13 });
 
 /** Names play() accepts. */
 export const NAMES = Object.keys(SOUNDS);
