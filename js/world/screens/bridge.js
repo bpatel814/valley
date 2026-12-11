@@ -5,6 +5,7 @@ import { DRAWINGS, drawingById, drawingShelf, drawingHasMarks, drawingSVG, glyph
 import { showLivingDrawing, showSavedDrawing, livingDrawingPng } from "../drawing-alive.js";
 import { drawingPhoto, drawingPictureIndex, visibleDrawingPictures } from "../drawing-pictures.js";
 import router, { homeButton, muteButton, tapify, recoveryAction } from "../router.js";
+import { paintWayBack } from "../way-back.js";
 import { addScenery } from "../scene.js";
 import art from "../art.js";
 import bus from "../bus.js";
@@ -255,7 +256,9 @@ export const bridge = {
 
     this._home = homeButton();
     this._mute = muteButton();
-    this._back = iconButton("back", "back to drawing choices, keeping my marks", "bridge-back", () => this.onBack());
+    // The doorway back to the drawing choices (js/world/way-back.js): while she chooses
+    // how to draw, watches or draws, it stands in the corner instead of the valley one.
+    this._back = paintWayBack(iconButton("back", "back to drawing choices, keeping my marks", "bridge-back", () => { if (!this._blocked()) sfx.play("door"); this.onBack(); }), "drawings");
     root.append(this._home, this._mute, this._back);
     this.notice = document.createElement("div"); this.notice.className = "bridge-save-status"; this.notice.setAttribute("role", "status"); this.notice.setAttribute("aria-live", "polite"); this.notice.hidden = true;
     this.saveRetry = document.createElement("button"); this.saveRetry.type = "button"; this.saveRetry.className = "bridge-save-retry tap";

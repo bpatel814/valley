@@ -9,6 +9,7 @@ import art from './art.js';
 import session from '../state/session.js';
 import resume from '../state/resume.js';
 import { isPreviewRouteEnabled } from '../data/preview-access.js';
+import { paintWayBack, noteWayBackTap, inviteWayBack } from './way-back.js';
 
 const screens = new Map();
 let root = null;
@@ -276,14 +277,17 @@ export function muteButton() {
   b.destroy = off;
   return b;
 }
+// Home is the doorway back to the valley (js/world/way-back.js): the same painted
+// doorway in every game, with the valley seen through it.
 export function homeButton() {
-  const button = makeButton({ icon: 'home', cls: 'home btn--mint', label: 'home', onTap: () => {
-    sfx.play('tap'); void go('map', {}, { dir: 'right' });
+  const button = makeButton({ icon: 'home', cls: 'home', label: 'home', onTap: () => {
+    if (button.hidden) return;
+    sfx.play('door'); noteWayBackTap('valley'); void go('map', {}, { dir: 'right' });
   } });
-  const caption = document.createElement('span');
-  caption.className = 'control-caption'; caption.textContent = 'Home';
-  button.append(caption);
-  button.destroy = installControlCue(button, { phraseKey: 'ui_home', isActive: () => !moving });
+  paintWayBack(button, 'valley');
+  const offCue = installControlCue(button, { phraseKey: 'ui_home', isActive: () => !moving });
+  inviteWayBack(button);
+  button.destroy = offCue;
   return button;
 }
 export const router = { init, register, go, back, current, currentScreen, registered, isMoving };

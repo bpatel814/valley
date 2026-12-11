@@ -1,0 +1,187 @@
+/* The way back (Dec 10 night): one painted doorway, the same in every game, its red
+   door standing open and the place it takes her seen through it. Built by
+   js/world/way-back.js. Loaded after child-targets.css; the #app selectors win over
+   each screen's older Home rules (pale mint circle, 44 px while drawing) whatever
+   order the screens' own sheets load in.
+   Art: assets/art/final/ui/way-back-*.webp (painted by Astra, Dec 10). The frame is
+   360 x 420 with its transparent doorway at x 104-316, y 64-368; the opening mask
+   is the same size. The view sits in that box and the mask trims it to the arch. */
+
+/* The doorway's width, shared so neighbours can stand clear of it. On a tablet held
+   upright, while she draws, traces or paints, it is the compact size: the same
+   doorway, a little smaller (those layouts were made for a 44-64 px Home and put the
+   unicorn and the brushes right under it). Phones get the compact size anyway. */
+#app { --wb-w: clamp(64px, 11.4vmin, 96px); }
+@media (orientation: portrait) {
+  #app :is(.meadow.learning-screen, .garden.learning-screen, .bridge.is-drawing, .studio) { --wb-w: 64px; }
+}
+#app .way-back {
+  --wb-left: var(--gutter, 12px);
+  width: var(--wb-w);
+  height: calc(var(--wb-w) * 7 / 6);
+  min-width: 64px;
+  min-height: 64px;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: 40% 40% 8% 8% / 34% 34% 6% 6%;
+  background: none;
+  outline: none;
+  box-shadow: none;
+  /* A thin cream edge and a soft ground shadow keep it clear on snow, navy paper,
+     green awnings and Ba's warm walls alike. */
+  filter: drop-shadow(0 0 1.5px #fffaf0) drop-shadow(0 4px 0 rgba(58, 34, 20, .28));
+}
+#app .way-back > .control-caption { display: none; }
+
+#app .way-back > .way-back-view {
+  position: absolute;
+  left: 28.89%;
+  top: 15.24%;
+  width: 58.89%;
+  height: 72.38%;
+  overflow: hidden;
+  background-color: #cfe6ff;
+  background-repeat: no-repeat;
+  -webkit-mask: url('../assets/art/final/ui/way-back-opening.webp') 70.27% 55.17% / 169.81% 138.16% no-repeat;
+  mask: url('../assets/art/final/ui/way-back-opening.webp') 70.27% 55.17% / 169.81% 138.16% no-repeat;
+  pointer-events: none;
+}
+#app .way-back > .way-back-view.is-paper { background-color: #fff6df; }
+#app .way-back > .way-back-frame {
+  position: absolute;
+  inset: 0;
+  background: url('../assets/art/final/ui/way-back-frame.webp') center / 100% 100% no-repeat;
+  pointer-events: none;
+}
+#app .way-back-view > img { position: absolute; display: block; pointer-events: none; }
+#app .way-back-view > .way-back-person { left: 14%; bottom: -3%; height: 84%; width: auto; }
+#app .way-back-view > .way-back-place { left: 2%; top: 30%; width: 96%; height: auto; }
+
+/* Pressed: the doorway sinks a little, at once. */
+#app .way-back.is-down { transform: translateY(2px) scale(.96); }
+#app .way-back:focus-visible { outline: 4px solid #2f6db3; outline-offset: 2px; }
+/* Reduced motion: the first-visit lean becomes a still warm glow for a moment. */
+#app .way-back.is-inviting { filter: drop-shadow(0 0 6px #ffd25c) drop-shadow(0 0 2px #ffe48a) drop-shadow(0 4px 0 rgba(58, 34, 20, .28)); }
+#app .way-back.is-control-cued { outline: 4px solid #94734c !important; outline-offset: 2px !important; }
+
+/* ---- Where it stands ----------------------------------------------------------
+   Top left in every game, a gutter in from the corner (top right beside Sound for
+   a left-handed child, as Home always was). Drawing and tracing screens used to
+   shrink Home to 44 px; there the doorway is the compact one, top 8 px, outside
+   the paper. */
+html:not(.hand-left) #app .home.way-back { left: var(--wb-left); }
+#app .bridge.is-drawing > .way-back,
+#app .meadow.learning-screen > .way-back { top: 8px; }
+/* Garden keeps Home in its header row; the doorway hangs from the row's top. */
+#app .garden.learning-screen .garden-nav { align-self: flex-start; }
+html #app .garden.learning-screen .garden-header .way-back { position: relative; left: 0; right: auto; top: 0; flex: none; align-self: flex-start; }
+/* The painting studio had Home top right in landscape; on a tablet it stands top
+   left like everywhere else, above the brushes. A phone on its side has brushes up
+   to the top of that column, so there it keeps the studio's own top-right place. */
+@media (orientation: landscape) and (min-height: 601px) {
+  html:not(.hand-left) #app .studio > .home.way-back { left: var(--wb-left); right: auto; top: 8px; }
+}
+@media (orientation: landscape) and (max-height: 600px) {
+  html:not(.hand-left) #app .studio > .home.way-back { left: auto; }
+}
+
+/* ---- One doorway per view ----------------------------------------------------
+   A view one step inside a game shows the doorway one step back, in the same
+   corner, and the valley doorway steps aside until she is back there. */
+
+/* Draw along: choosing how to draw, watching, and drawing go back to the drawing
+   choices (Draw along's own door picture); the valley doorway waits. */
+#app .bridge:is(.is-drawing, .is-choosing-mode, .is-watching) > .home { display: none; }
+#app .bridge:is(.is-drawing, .is-choosing-mode, .is-watching) > .bridge-back.way-back {
+  display: block;
+  top: var(--gutter);
+  left: var(--wb-left);
+  z-index: 20;
+}
+#app .bridge.is-drawing > .bridge-back.way-back { top: 8px; }
+#app .bridge.is-choosing-mode .bridge-mode-back { display: none; }
+
+/* Stories: inside a story the doorway goes back to the shelf of stories. */
+#app .stories:is([data-story-mode="story"], [data-story-mode="complete"]):not(.has-show-and-tell) > .home { display: none; }
+#app .stories > .story-browse.way-back {
+  top: var(--gutter);
+  left: var(--wb-left);
+  padding: 0;
+  gap: 0;
+}
+#app .stories:is([data-story-mode="story"], [data-story-mode="complete"]) > .story-browse.way-back { display: block; }
+#app .stories > .story-browse.way-back > span:not([class^="way-back"]) { display: none; }
+/* "Hear that again" stands just clear of the doorway (it was sized for the old circle). */
+html #app .stories .story-stage > .story-repeat { left: calc(var(--gutter) * 2 + var(--wb-w) + 6px); }
+html.hand-left #app .stories .story-stage > .story-repeat { left: var(--gutter); }
+
+/* Ba's room: the mandir and the Christmas presents go back to Ba's room. While
+   either is open over the room, the valley doorway steps aside. */
+#app .mandir-back.way-back,
+#app .fh-xmas-back.way-back {
+  position: absolute;
+  top: var(--gutter);
+  left: var(--wb-left);
+  bottom: auto;
+  right: auto;
+  z-index: 13;
+}
+#app .family-home:has(> .mandir-room) > .home,
+#app .family-home:has(.fh-xmas-play) > .home { display: none; }
+
+/* The Christmas tree (and January's kite roof) on the map go back to the valley. */
+#app .keepsake-back.way-back,
+#app .kite-home.way-back {
+  position: absolute;
+  top: max(var(--gutter, 12px), env(safe-area-inset-top));
+  left: max(var(--wb-left), env(safe-area-inset-left));
+  z-index: 6;
+}
+
+/* Left-handed: every doorway stands where Home stands for her, top right beside Sound. */
+html.hand-left #app :is(.bridge > .bridge-back, .stories > .story-browse, .mandir-back, .fh-xmas-back).way-back {
+  left: auto;
+  right: calc(var(--gutter) * 2 + var(--btn));
+}
+
+/* Ice cream shop on a tablet: the shelf (and the machine on it) moves a doorway's
+   width in from the corner, still clear of the customer at 22%. */
+@media (orientation: landscape) and (min-height: 600px) {
+  #app .scoop-shelf, #app .scoop-machine-home { left: max(8.2%, 116px); width: min(13.2%, calc(22% - 120px)); }
+}
+
+/* child-targets.css hides every span inside Stories' shelf button (its old caption);
+   the doorway's own two layers stay. */
+html #app .stories > .story-browse.way-back > span.way-back-view,
+html #app .stories > .story-browse.way-back > span.way-back-frame {
+  position: absolute !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  clip-path: none !important;
+  border: 0 !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+}
+html #app .stories > .story-browse.way-back > span.way-back-view { left: 28.89%; top: 15.24%; width: 58.89% !important; height: 72.38% !important; overflow: hidden !important; }
+html #app .stories > .story-browse.way-back > span.way-back-frame { left: 0; top: 0; width: 100% !important; height: 100% !important; overflow: visible !important; }
+
+/* iPad full screen: iPadOS puts its own round X in the top-left corner and every
+   corner control steps down 94 px under it (css/child-targets.css). The doorway is
+   taller than the old circle, so the two things that start just below it there stand
+   a little clear: the story shelf's first book and the top of Ba's window. */
+html[data-ipad-chrome="fullscreen"] #app .stories[data-story-mode="library"] .stories-main { padding-left: calc(var(--gutter) + var(--wb-w) + 8px); }
+html[data-ipad-chrome="fullscreen"] #app .family-home .fh-room-window { top: max(23%, calc(118px + var(--wb-w) * 7 / 6)); }
+
+/* Ba's window starts just under the doorway everywhere, so a tap on its top is never
+   a tap on the way out. */
+#app .family-home .fh-room-window { top: max(23%, calc(var(--gutter) + var(--wb-w) * 7 / 6 + 6px)); }
+
+/* Phones held upright: the doctor's waiting faces and the shop's line of customers ran
+   the full width under the old corner buttons. They shrink to fit between the
+   doorway and Sound. */
+@media (orientation: portrait) and (max-width: 500px) {
+  #app .doctor-line { gap: 8px; }
+  #app .doctor-line .doctor-face { width: 54px; height: 54px; }
+  #app .scoop-line { height: 40px; gap: 5px; }
+}

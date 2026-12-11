@@ -1,6 +1,7 @@
 // Storybook: three child-authored picture choices, spoken reactions, and a local card.
 
 import router, { homeButton, muteButton, tapify, iconSVG } from "../router.js";
+import { paintWayBack } from "../way-back.js";
 import { addScenery } from "../scene.js";
 import bus from "../bus.js";
 import { installIdleHelp } from "../idle-help.js";
@@ -200,6 +201,8 @@ export const stories = {
     browseLabel.textContent = "Stories";
     browseLabel.setAttribute("aria-hidden", "true");
     browse.appendChild(browseLabel);
+    // Inside a story this is the one way back: a doorway showing the story shelf.
+    paintWayBack(browse, "stories");
     root.appendChild(browse);
     this.root = root;
     this.main = root.querySelector(".stories-main");

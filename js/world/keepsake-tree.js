@@ -7,6 +7,7 @@ import session from '../state/session.js';
 import sfx from '../audio/sfx.js';
 import speech from '../audio/speech.js';
 import { iconSVG } from './router.js';
+import { paintWayBack } from './way-back.js';
 import { VALLEY_THINGS } from './valley-places.js';
 
 const artRoot = 'assets/art/final/';
@@ -204,8 +205,8 @@ export function keepsakeGarden({ root, field, items, doors = [], dailyVisit }) {
     dialog = view;
     view.setAttribute('aria-label', winter ? 'My Christmas tree' : 'My keepsake garden');
     root.append(view);
-    const back = button('Back to my valley', 'keepsake-back');
-    back.innerHTML = iconSVG('back');
+    // The same doorway back to the valley as in every game (js/world/way-back.js).
+    const back = paintWayBack(button('Back to my valley', 'keepsake-back'), 'valley');
     back.addEventListener('click', close);
     view.append(back);
     view.addEventListener('cancel', event => { event.preventDefault(); close(); });

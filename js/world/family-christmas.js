@@ -3,6 +3,7 @@ import { christmasArt } from '../data/season.js';
 import progress from '../state/progress.js';
 import speech from '../audio/speech.js';
 import sfx from '../audio/sfx.js';
+import { paintWayBack } from './way-back.js';
 
 function image(src, className = '') {
   const img = document.createElement('img');
@@ -96,7 +97,9 @@ export function addChristmasRoom(room, resting) {
   function clear(stage) {
     panel.dataset.stage = stage;
     clearTimeout(openNudge);
-    panel.replaceChildren(button('back to Ba’s room', 'fh-xmas-back', () => {
+    // The doorway back to Ba's room (js/world/way-back.js), where every way back stands.
+    panel.replaceChildren(paintWayBack(button('back to Ba’s room', 'fh-xmas-back', () => {
+      sfx.play('door');
       clearTimeout(openNudge);
       speech.cancel();
       panel.remove();
@@ -105,7 +108,7 @@ export function addChristmasRoom(room, resting) {
         sibling.inert = false;
         delete sibling.dataset.giftBackdrop;
       }
-    }, arrow('‹')));
+    }, arrow('‹')), 'ba-room'));
   }
   function arrow(sign) {
     const span = document.createElement('span');

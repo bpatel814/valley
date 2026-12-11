@@ -1,6 +1,7 @@
 // Ba's room: a calm family vignette built from today's real local keepsakes.
 
 import router, { homeButton, muteButton, iconSVG } from "../router.js";
+import { paintWayBack } from "../way-back.js";
 import art from "../art.js";
 import * as gallery from "../../parent/gallery.js";
 import scrapbook from "../scrapbook.js";
@@ -192,6 +193,7 @@ const pictureUrls = [];
 
 function leaveMandir() {
   if (!mandir || mandir.holding()) return;
+  sfx.play("door");
   // Back out of the mandir into the shrine on Ba's wall it came from.
   const shrine = room?.querySelector(".fh-room-shrine");
   if (room) room.hidden = false;
@@ -325,6 +327,9 @@ function addRoomChoices(destination, rest, myVisit) {
     const from = shrine.getBoundingClientRect();
     const opening = room;
     mandir=openMandir(host,leaveMandir,{ from });
+    // The mandir's one way out is the doorway back to Ba's room (css/way-back.css hides
+    // the valley doorway while the mandir is open).
+    paintWayBack(host.querySelector(".mandir-room .mandir-back"), "ba-room");
     setTimeout(() => { if (mandir && room === opening) room.hidden = true; }, reduced() ? 0 : 560);
   });
   shrine.append(painted(HOUSE_ART + "ba-room-mandir.webp","fh-shrine-paint"));

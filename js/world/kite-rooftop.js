@@ -10,7 +10,7 @@
 
 import { PEOPLE, personPose } from '../data/people.js';
 import { paintedPoses } from '../data/people-poses.js';
-import { iconSVG } from './router.js';
+import { paintWayBack } from './way-back.js';
 import progress from '../state/progress.js';
 import db from '../state/db.js';
 import settings from '../state/settings.js';
@@ -165,7 +165,7 @@ export function openKiteRoof(root, { onClose, showAlbum, date = seasonNow() }) {
   const plate = button('Take a sweet', 'kite-plate');
   const end = node('div', 'kite-end');
   const home = button('Back to my valley', 'kite-home', () => view.close());
-  home.innerHTML = iconSVG('home');
+  paintWayBack(home, 'valley');
   [mineEl, ...rivalEls, ring, falling, reel, plate, end].forEach(el => { el.hidden = true; });
   view.append(sky, cord, hung, dada, rayna, family, ...rivalEls, mineEl, ring, falling, choices, reel, plate, end, home);
   const album = showAlbum?.();
