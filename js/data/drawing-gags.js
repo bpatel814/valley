@@ -31,21 +31,21 @@ const P = 'people/';
 export const GAG_POSES = Object.freeze({
   'daddy/looking':         { art: P + 'daddy/looking', h: 1, spots: { head: [0.55, 0.0, 0.72, 0.34, 0], beside: [-0.26, 0.30, 0.50, 0.28, 0], friend: [-0.30, 0.55, 0.62, 0.70, 0] } },
   'daddy/missing-glasses': { art: P + 'daddy/missing-glasses', h: 1.08, spots: { beside: [0.02, 0.30, 0.46, 0.38, 0], friend: [-0.06, 0.55, 0.62, 0.70, 0] } },
-  'daddy/proud':           { art: P + 'daddy/proud', h: 1, spots: { face: [0.5, 0.2, 0.74, 0.32, 0], chin: [0.5, 0.425, 0.66, 0.19, 0], beard: [0.5, 0.47, 0.36, 0.20, 0], under: [0.5, 0.5, 0.5, 0.32, 180] } },
+  'daddy/proud':           { art: P + 'daddy/proud', h: 1, spots: { face: [0.5, 0.2, 0.74, 0.32, 0], chin: [0.5, 0.425, 0.66, 0.19, 0], beard: [0.5, 0.47, 0.36, 0.20, 0], under: [0.5, 0.5, 0.5, 0.32, 180], pointy: [0.5, 0.50, 0.66, 0.32, 180] } },
   'daddy/smooch':          { art: P + 'daddy/smooch', h: 1, spots: { hands: [0.5, 0.55, 0.5, 0.25, 0], kiss: [0.5, 0.43, 0.5, 0.25, 0] } },
-  'daddy/tada':            { art: P + 'daddy/tada', h: 1.2, spots: { lensL: [0.41, 0.31, 0.34, 0.18, -8], lensR: [0.61, 0.31, 0.34, 0.18, 8], box: [0.49, 0.25, 0.84, 0.30, 0] } },
+  'daddy/tada':            { art: P + 'daddy/tada', h: 1.2, spots: { lensL: [0.41, 0.31, 0.34, 0.18, -8], lensR: [0.61, 0.31, 0.34, 0.18, 8], box: [0.49, 0.25, 0.84, 0.30, 0], horn: [0.53, 0.165, 0.34, 0.28, 152] } },
   'daddy/phone':           { art: P + 'daddy/phone', h: 1, spots: { ear: [0.16, 0.34, 0.40, 0.30, 35] } },
   'daddy/tickle':          { art: P + 'daddy/tickle', h: 1, spots: { beard: [0.5, 0.37, 0.64, 0.21, 0], near: [1.0, 0.2, 0.55, 0.3, -10], cheek: [0.82, 0.21, 0.55, 0.3, -18], tip: [0.5, 0.47, 0.34, 0.2, 0] } },
   'daddy/lick':            { art: P + 'daddy/lick', h: 1, spots: { hands: [0.28, 0.53, 0.56, 0.32, 0] } },
   'dada/laughing':         { art: P + 'dada/laughing', h: 0.98, spots: { cover: [0.5, 0.33, 1.7, 0.80, 0], peekout: [0.5, 0.58, 1.6, 0.58, 0],
-    helmet: [0.5, 0.13, 1.0, 0.36, 0], band: [0.5, 0.04, 1.2, 0.26, 0], inpocket: [0.62, 0.60, 0.40, 0.30, 0], pocket: [0.62, 0.32, 0.40, 0.30, 0] } },
+    helmet: [0.5, 0.13, 1.0, 0.36, 0], band: [0.5, 0.04, 1.2, 0.26, 0], beside: [1.22, 0.58, 0.92, 0.62, 0], inpocket: [0.62, 0.60, 0.40, 0.30, 0], pocket: [0.62, 0.32, 0.40, 0.30, 0] } },
   'dada/kite-flying':      { art: P + 'dada/kite-flying', h: 0.98, spots: { up: [0.86, -0.12, 0.5, 0.3, 0] } },
   'dada/sneeze':           { art: P + 'dada/sneeze', h: 1.02, spots: { nose: [0.04, 0.24, 0.44, 0.24, -10], blown: [-0.30, 0.10, 0.44, 0.24, -30] } },
   'dada/ears':             { art: P + 'dada/ears', h: 1, spots: { earL: [0.05, 0.38, 0.58, 0.40, 22, 1], earR: [0.95, 0.38, 0.58, 0.40, -22] } },
-  'dada/slippers':         { art: P + 'dada/slippers', h: 1, spots: { shoeUp: [0.87, 0.53, 0.30, 0.20, -20], shoeDown: [0.30, 0.91, 0.30, 0.20, 0, 1] } },
-  'dada/cat':              { art: P + 'dada/cat', h: 0.6, spots: { front: [1.14, 0.50, 0.56, 0.82, 0] } },
+  'dada/slippers':         { art: P + 'dada/slippers', h: 1, spots: { shoeUp: [0.87, 0.53, 0.30, 0.20, -20], hatFoot: [0.87, 0.48, 0.56, 0.30, -14], shoeDown: [0.30, 0.91, 0.30, 0.20, 0, 1] } },
+  'dada/cat':              { art: P + 'dada/cat', h: 0.6, spots: { front: [1.14, 0.50, 0.56, 0.82, 0], back: [0.42, 0.12, 0.56, 0.62, 0] } },
   'dada/mustache':         { art: P + 'dada/mustache', h: 1, spots: { mustL: [0.34, 0.31, 0.24, 0.23, -90], mustR: [0.66, 0.31, 0.24, 0.23, 90, 1], must: [0.5, 0.32, 0.74, 0.16, 0], arch: [0.5, 0.33, 0.8, 0.2, 180] } },
-  'dada/snowman':          { art: P + 'dada/snowman', h: 1, spots: { beside: [1.25, 0.62, 0.8, 0.75, 0] } },
+  'dada/snowman':          { art: P + 'dada/snowman', h: 1, spots: { beside: [1.25, 0.62, 0.8, 0.75, 0], tummy: [0.50, 0.56, 0.48, 0.30, 0] } },
   'dada/puff':             { art: P + 'dada/puff', h: 1, spots: { mouth: [0.02, 0.33, 0.52, 0.40, -90], away: [-0.9, -0.2, 0.52, 0.40, -200] } },
   'mama/crosseyed':        { art: P + 'mama/crosseyed', h: 1, spots: { nose: [0.53, 0.24, 0.24, 0.12, 0], boop: [0.74, 0.27, 0.56, 0.30, -12] } },
   'mama/tree':             { art: P + 'mama/tree', h: 1.2, spots: { costume: [0.5, 0.63, 0.62, 0.52, 0] } },
@@ -61,6 +61,45 @@ export const GAG_POSES = Object.freeze({
   'ishan/christmas-wave':  { art: P + 'ishan/christmas-wave', h: 0.92, spots: { box: [0.56, 0.68, 0.92, 0.66, 0] } },
   'ishan/reach':           { art: P + 'ishan/reach', h: 1.15, spots: { string: [0.86, 0.08, 0.42, 0.36, 0] } },
   'rayna/glasses':         { art: P + 'rayna/glasses', h: 0.8, spots: { lensL: [0.40, 0.285, 0.27, 0.21, -8], lensR: [0.63, 0.262, 0.27, 0.21, 6] } },
+  // Dec 11 (more endings, for every picture; runs\home_dec11\d11_gags).
+  'daddy/twohead':         { art: P + 'daddy/twohead', h: 1, spots: { down: [0.66, 0.47, 0.44, 0.30, 6], collar: [0.66, 0.255, 0.44, 0.30, 6] } },
+  'mama/brush':            { art: P + 'mama/brush', h: 1.06, spots: { brush: [0.30, 0.40, 0.42, 0.26, -18] } },
+  'hiralba/brush':         { art: P + 'hiralba/brush', h: 1, spots: { brush: [0.44, 0.335, 0.22, 0.32, -90] } },
+  'mama/pancake':          { art: P + 'mama/pancake', h: 1.5, spots: { pan: [0.16, 0.50, 0.30, 0.13, -8], air: [0.21, 0.30, 0.30, 0.16, 15] } },
+  'ba/dhol':               { art: P + 'ba/dhol', h: 1.02, spots: { drum: [0.47, 0.585, 0.62, 0.27, 0] } },
+  'mama/leash':            { art: P + 'mama/leash', h: 1, spots: { dog: [0.89, 0.85, 0.26, 0.25, 0] } },
+  'ba/huh':                { art: P + 'ba/huh', h: 1.15, spots: { beside: [0.98, 0.42, 0.50, 0.34, 0] } },
+  'dada/water':            { art: P + 'dada/water', h: 1.26, spots: { sprout: [0.60, 0.17, 0.14, 0.08, 0], bloom: [0.60, 0.085, 0.40, 0.23, 0] } },
+  'daddy/brows':           { art: P + 'daddy/brows', h: 0.95, spots: { browL: [0.33, 0.275, 0.40, 0.17, -8], browR: [0.65, 0.265, 0.40, 0.17, 8] } },
+  'mama/lion':             { art: P + 'mama/lion', h: 1.35, spots: { mane: [0.50, 0.40, 1.55, 0.80, 0] } },
+  'mama/snail':            { art: P + 'mama/snail', h: 0.75, spots: { shell: [0.45, 0.56, 0.36, 0.50, 0] } },
+  'veer/jumprope':         { art: P + 'veer/jumprope', h: 1.12, spots: { rope: [0.50, 0.85, 1.02, 0.46, 180] } },
+  'dada/gallop':           { art: P + 'dada/gallop', h: 1, spots: { head: [0.87, 0.35, 0.36, 0.30, 0] } },
+  'daddy/bottom':          { art: P + 'daddy/bottom', h: 1, spots: { patch: [0.56, 0.55, 0.32, 0.18, -8] } },
+  'daddy/broccoli':        { art: P + 'daddy/broccoli', h: 1, spots: { plate: [0.84, 0.42, 0.44, 0.38, 0] } },
+  'daddy/wings':           { art: P + 'daddy/wings', h: 1.36, spots: { wings: [0.50, 0.47, 1.9, 0.62, 0] } },
+  'mama/drive':            { art: P + 'mama/drive', h: 1.08, spots: { wheel: [0.77, 0.42, 0.34, 0.28, -10] } },
+  'daddy/cow':             { art: P + 'daddy/cow', h: 0.62, spots: { bell: [0.76, 0.61, 0.30, 0.37, 0] } },
+  'dada/baby':             { art: P + 'dada/baby', h: 0.88, spots: { rattle: [0.30, 0.25, 0.26, 0.24, -8] } },
+  'mama/sack':             { art: P + 'mama/sack', h: 1.05, spots: { sack: [0.49, 0.75, 0.56, 0.44, 0] } },
+  'ba/puppet':             { art: P + 'ba/puppet', h: 1, spots: { hand: [0.74, 0.20, 0.32, 0.56, -120] } },
+  'dada/hide':             { art: P + 'dada/hide', h: 1, spots: { front: [0.50, 0.62, 0.98, 0.56, 0] } },
+  'mama/doctor':           { art: P + 'mama/doctor', h: 1.05, spots: { patient: [0.87, 0.47, 0.50, 0.58, 0] } },
+  'mama/feed':             { art: P + 'mama/feed', h: 1.05, spots: { cookie: [0.94, 0.48, 0.42, 0.50, 0] } },
+  'ba/hang':               { art: P + 'ba/hang', h: 1.05, spots: { rack: [0.80, 0.30, 0.50, 0.40, 0] } },
+  'dada/fairy':            { art: P + 'dada/fairy', h: 1.1, spots: { wand: [0.88, 0.19, 0.30, 0.22, 0] } },
+  'dada/shoulders':        { art: P + 'dada/shoulders', h: 1.2, spots: { ride: [0.50, 0.27, 0.70, 0.42, 0] } },
+  'hiralba/cape':          { art: P + 'hiralba/cape', h: 1, spots: { cape: [0.50, 0.44, 2.0, 0.86, 0] } },
+  'ba/rocket':             { art: P + 'ba/rocket', h: 0.9, spots: { pack: [0.46, 0.55, 0.26, 0.80, 90] } },
+  'daddy/row':             { art: P + 'daddy/row', h: 1.08, spots: { boat: [0.50, 0.66, 1.0, 0.50, 0] } },
+  'daddy/boothands':       { art: P + 'daddy/boothands', h: 1, spots: { bootL: [0.16, 0.24, 0.26, 0.26, 180, 1], bootR: [0.84, 0.24, 0.26, 0.26, 180] } },
+  'veer/fire':             { art: P + 'veer/fire', h: 0.95, spots: { cake: [0.94, 0.62, 0.36, 0.32, 0] } },
+  'hiralba/warm':          { art: P + 'hiralba/warm', h: 0.85, spots: { cake: [0.90, 0.72, 0.34, 0.34, 0] } },
+  'hiralba/tutu':          { art: P + 'hiralba/tutu', h: 1.05, spots: { skirt: [0.50, 0.60, 0.78, 0.30, 0] } },
+  'ba/lift':               { art: P + 'ba/lift', h: 1.15, spots: { endL: [0.11, 0.15, 0.30, 0.30, -6], endR: [0.89, 0.15, 0.30, 0.30, 6] } },
+  'mama/boo':              { art: P + 'mama/boo', h: 1, spots: { ghost: [0.98, 0.38, 0.42, 0.40, 0], startled: [1.02, 0.22, 0.44, 0.42, 16] } },
+  'ba/laundry':            { art: P + 'ba/laundry', h: 1.1, spots: { line: [0.82, 0.37, 0.42, 0.44, 0] } },
+  'veer/xylo':             { art: P + 'veer/xylo', h: 0.95, spots: { skeleton: [0.92, 0.56, 0.40, 0.66, 0] } },
   'chellar/trot':          { art: 'gags/chellar-trot', h: 0.68, spots: { back: [0.40, 0.22, 0.56, 0.66, 0] } },
   'chellar/sitting':       { art: 'stories/black-cat', h: 0.85, spots: { stocking: [0.5, 0.65, 1.1, 0.8, 0], house: [0.5, 0.66, 1.3, 0.8, 0] } },
 });
@@ -123,9 +162,108 @@ const blownByDada = id => ({ id, joke: 'whoosh', who: 'dada', pose: 'dada/puff',
 const daddysMask = (id, ring = 'pop') => ({ id, joke: 'mask', who: 'daddy', pose: 'daddy/proud', spot: 'face', x: 0.46, enter: 'left', land: 'pop',
   act: [['wait', 450], ['hop', 'person', 0.02, 2, 700], ['wait', 350], ['move', 'prop', 'chin', 360], ['sound', 'boing'], ['wait', 450], ['move', 'prop', 'face', 360], ['sound', ring], proud()] });
 
+// Dec 11, her dad: "can we come up with more? Also for like all the drawings". Each new
+// one went past an outside look first (Gemini Neon High, runs\home_dec11\d11_gags\neon):
+// her drawing is the thing in the joke, a loved grown-up is in on it, and Mama, who she
+// lights up for most, gets real jokes of her own. Each picture lists its endings
+// strongest first: one she has never seen comes first, in this order.
+const g = (id, joke, who, pose, spot, act, more = {}) => ({ id, joke, who, pose, spot, x: 0.46, enter: 'left', land: 'pop', act, ...more });
+const NEW = {
+  // Bear pops up out of Daddy's T-shirt collar beside his own head.
+  twoHeads: g('daddy-has-two-heads', 'two-heads', 'daddy', 'daddy/twohead', 'down', [['wait', 350],
+    ['both', ['move', 'prop', 'collar', 380], ['sound', 'boing']], ['wiggle', 'prop', 8, 2, 700, '50% 100%'], ['wait', 150], ['wiggle', 'person', 3, 2, 600]], { tuck: 0.385 }),
+  hairbrush: g('mama-brushes-hair-with-chellar', 'hairbrush', 'mama', 'mama/brush', 'brush', [['wait', 250],
+    ['stir', 'prop', 3, 1300], ['wait', 150], ['wiggle', 'person', 2, 2, 600]]),
+  toothbrush: g('hiralba-brushes-teeth-with-cane', 'toothbrush', 'hiralba', 'hiralba/brush', 'brush', [['wait', 250],
+    ['both', ['stir', 'prop', 4, 1200], ['wiggle', 'person', 2, 4, 1200], ['sound', 'bubble']], ['wait', 150], proud()]),
+  pancake: g('mama-flips-star-pancake', 'pancake', 'mama', 'mama/pancake', 'pan', [['wait', 300],
+    ['both', ['move', 'prop', 'air', 480], ['sound', 'whoosh']], ['both', ['move', 'prop', 'pan', 420], ['sound', 'pop']], ['squash', 'prop'],
+    ['wait', 250], ['both', ['move', 'prop', 'air', 480], ['sound', 'whoosh']], ['wiggle', 'prop', 14, 1, 500]]),
+  dhol: g('ba-plays-present-dhol', 'drum', 'ba', 'ba/dhol', 'drum', [['wait', 250],
+    ...[0, 1, 2].map(() => ['both', ['squash', 'prop'], ['sound', 'knock'], ['hop', 'person', 0.02, 1, 360]]), ['wait', 120],
+    ['both', ['squash', 'prop'], ['sound', 'boing'], ['hop', 'person', 0.035, 1, 420]]]),
+  leash: g('mama-walks-present-on-leash', 'pet', 'mama', 'mama/leash', 'dog', [['wait', 250],
+    ['both', ['walk', 0.56, 3, null], ['hop', 'prop', 0.06, 3, 1260]], ['both', ['wiggle', 'prop', 10, 3, 800, '50% 100%'], ['sound', 'boing']]], { x: 0.36 }),
+  lion: g('mama-is-a-lion', 'lion', 'mama', 'mama/lion', 'mane', [['wait', 300],
+    ['both', ['hop', 'person', 0.04, 1, 420], ['hop', 'prop', 0.04, 1, 420], ['sound', 'boing']], ['wait', 250], ['wiggle', 'person', 3, 2, 600]], { back: true }),
+  baby: g('dada-is-a-baby', 'baby', 'dada', 'dada/baby', 'rattle', [['wait', 250],
+    ['both', ['wiggle', 'prop', 22, 3, 900, '50% 100%'], ['sound', 'ding']], ['wait', 100], ['both', ['wiggle', 'prop', 22, 2, 600, '50% 100%'], ['sound', 'ding']],
+    ['hop', 'person', 0.02, 2, 600]], { land: 'ding' }),
+  cow: g('daddy-is-a-cow', 'cow', 'daddy', 'daddy/cow', 'bell', [['wait', 300],
+    ['both', ['sound', 'ding'], ['wiggle', 'prop', 16, 2, 900, '50% 0%'], ['wiggle', 'person', 2, 2, 900]], ['wait', 200],
+    ['both', ['sound', 'ding'], ['wiggle', 'prop', 12, 1, 500, '50% 0%']]], { enter: 'right', x: 0.5 }),
+  sack: g('mama-hops-in-stocking', 'sack-race', 'mama', 'mama/sack', 'sack', [['wait', 200],
+    ...[0, 1, 2].map(() => ['both', ['hop', 'person', 0.1, 1, 440], ['sound', 'boing']])]),
+  puppet: g('bas-stocking-puppet-talks', 'puppet', 'ba', 'ba/puppet', 'hand', [['wait', 300],
+    ...[0, 1, 2].map(() => ['both', ['flap', 'prop', 1, 300, 0.8], ['sound', 'pop']]), ['wait', 200], ['wiggle', 'person', 2, 2, 600]], { from: 1 }),
+  hide: g('dada-hides-behind-tree', 'hiding', 'dada', 'dada/hide', 'front', [['wait', 400],
+    ['wiggle', 'prop', 3, 2, 700, '50% 100%'], ['wait', 350], ['hop', 'person', 0.015, 2, 500]]),
+  doctor: g('mama-is-the-snowmans-doctor', 'doctor', 'mama', 'mama/doctor', 'patient', [['wait', 300],
+    ['both', ['sound', 'doctor_heartbeat'], ['squash', 'prop']], ['wait', 150], ['squash', 'prop'], ['wait', 300], ['hop', 'person', 0.02, 2, 600]]),
+  feed: g('mama-feeds-the-cookie', 'feed', 'mama', 'mama/feed', 'cookie', [['wait', 300],
+    ['both', ['sound', 'munch'], ['hop', 'prop', 0.04, 2, 600]], ['wait', 200], ['wiggle', 'person', 2, 2, 600]]),
+  fairy: g('dada-is-a-fairy', 'fairy', 'dada', 'dada/fairy', 'wand', [['wait', 250],
+    ['both', ['wiggle', 'prop', 14, 2, 800, '50% 100%'], ['sound', 'twinkle'], ['hop', 'person', 0.03, 1, 500]], ['wait', 150], proud()]),
+  shoulders: g('dada-gives-cookie-shoulder-ride', 'shoulder-ride', 'dada', 'dada/shoulders', 'ride', [['wait', 250],
+    ['both', ['hop', 'person', 0.04, 2, 700], ['hop', 'prop', 0.04, 2, 700], ['sound', 'boing']], ['wait', 150], ['wiggle', 'prop', 6, 2, 600, '50% 100%']], { back: true }),
+  cape: g('hiralba-kite-superhero-cape', 'cape', 'hiralba', 'hiralba/cape', 'cape', [['wait', 250],
+    ['both', ['wiggle', 'prop', 5, 3, 1000, '50% 0%'], ['sound', 'whoosh']], ['wait', 150], proud()], { back: true }),
+  rocket: g('ba-rocket-backpack', 'jetpack', 'ba', 'ba/rocket', 'pack', [['wait', 250],
+    ['both', ['lift', 0.1, 900], ['sound', 'rocket']], ['wiggle', 'prop', 3, 2, 500]], { x: 0.44 }),
+  row: g('daddy-rows-a-tiny-boat', 'tiny-boat', 'daddy', 'daddy/row', 'boat', [['wait', 250],
+    ...[0, 1].map(() => ['both', ['wiggle', 'person', 5, 1, 700], ['sound', 'splash']]), ['wait', 150], proud()]),
+  bootHands: g('daddy-wears-boots-on-hands', 'on-the-hands', 'daddy', 'daddy/boothands', ['bootL', 'bootR'], [['wait', 250],
+    ...[0, 1, 2].map(() => ['both', ['wiggle', 'prop', 10, 1, 360], ['sound', 'pop']]), ['wait', 150], proud()]),
+  fire: g('veer-puts-out-the-cake', 'firefighter', 'veer', 'veer/fire', 'cake', [['wait', 250],
+    ['both', ['sound', 'splash'], ['wiggle', 'prop', 4, 2, 600, '50% 100%']], ['wait', 200], ['sound', 'drip'], proud()], { x: 0.4 }),
+  campfire: g('hiralba-warms-hands-on-cake', 'campfire', 'hiralba', 'hiralba/warm', 'cake', [['wait', 300],
+    ['wiggle', 'person', 2, 2, 900], ['wait', 200], ['both', ['hop', 'prop', 0.02, 1, 300], ['sound', 'twinkle']]], { x: 0.4 }),
+  tutu: g('hiralba-umbrella-tutu', 'tutu', 'hiralba', 'hiralba/tutu', 'skirt', [['wait', 250],
+    ['both', ['mirror'], ['sound', 'twinkle']], ['mirror'], ['wait', 150], proud()]),
+  barbell: g('ba-lifts-pumpkin-weights', 'strongwoman', 'ba', 'ba/lift', ['endL', 'endR'], [['wait', 250],
+    ['both', ['hop', 'person', 0.04, 2, 800], ['sound', 'boing']], ['wait', 150], proud()]),
+  tummy: g('dadas-pumpkin-tummy', 'tummy', 'dada', 'dada/snowman', 'tummy', [['wait', 300],
+    ['both', ['squash', 'prop'], ['sound', 'boing']], ['wait', 200], proud()]),
+  boo: g('mama-scares-the-ghost', 'boo', 'mama', 'mama/boo', 'ghost', [['wait', 300],
+    ['both', ['sound', 'halloween_boo'], ['move', 'prop', 'startled', 300], ['hop', 'person', 0.03, 1, 300]], ['wiggle', 'prop', 10, 3, 600]], { x: 0.4 }),
+  laundry: g('ba-hangs-ghost-to-dry', 'laundry', 'ba', 'ba/laundry', 'line', [['wait', 300],
+    ['both', ['wiggle', 'prop', 6, 3, 1200, '50% 0%'], ['sound', 'whoosh']], ['wait', 150], proud()], { x: 0.4 }),
+  xylophone: g('veer-plays-skeleton-xylophone', 'xylophone', 'veer', 'veer/xylo', 'skeleton', [['wait', 250],
+    ...['doctor_note1', 'doctor_note3', 'doctor_note5'].map(note => ['both', ['squash', 'prop'], ['sound', note]]), ['wait', 150], proud()], { x: 0.38 }),
+  witchBeard: g('daddy-witch-hat-beard', 'beard', 'daddy', 'daddy/proud', 'pointy', [['wait', 300],
+    ['both', ['wiggle', 'prop', 8, 2, 700, '50% 0%'], ['sound', 'boing']], ['wait', 150], proud()]),
+  hang: g('ba-hangs-socks-on-reindeer', 'coat-rack', 'ba', 'ba/hang', 'rack', [['wait', 300],
+    ['both', ['overlay', 'gags/prop-socks', 0.5, 0.16, 0.86], ['sound', 'boing']], ['wait', 200], ['wiggle', 'prop', 4, 2, 600, '50% 100%'], proud()], { x: 0.40 }),
+  jumpRope: g('veer-jumps-the-rainbow', 'jump-rope', 'veer', 'veer/jumprope', 'rope', [['wait', 250],
+    ...[0, 1, 2].map(() => ['both', ['hop', 'person', 0.1, 1, 460], ['sound', 'boing']])], { back: true }),
+  eyebrows: g('daddy-rainbow-eyebrows', 'eyebrows', 'daddy', 'daddy/brows', ['browL', 'browR'], [['wait', 300],
+    ['both', ['hop', 'prop', 0.05, 3, 1000], ['sound', 'boing']], ['wait', 200], ['wiggle', 'person', 2, 2, 600]]),
+  grow: g('flower-grows-on-dadas-head', 'grow', 'dada', 'dada/water', 'sprout', [['wait', 300],
+    ['both', ['sound', 'drip'], ['wiggle', 'prop', 6, 1, 500, '50% 100%']], ['wait', 200], ['both', ['move', 'prop', 'bloom', 700], ['sound', 'boing']],
+    ['wiggle', 'prop', 6, 2, 700, '50% 100%'], proud()]),
+  snail: g('mama-is-a-snail', 'snail', 'mama', 'mama/snail', 'shell', [['wait', 300],
+    ['walk', 0.6, 2, null], ['wait', 150], ['both', ['wiggle', 'prop', 4, 2, 700, '50% 100%'], ['sound', 'boing']]], { x: 0.42 }),
+  woof: g('the-cat-says-woof', 'wrong-sound', 'ba', 'ba/huh', 'beside', [['wait', 400],
+    ['both', ['sound', 'woof'], ['hop', 'prop', 0.05, 1, 320]], ['wait', 300], ['wiggle', 'person', 3, 2, 600], ['wait', 300],
+    ['both', ['sound', 'woof'], ['hop', 'prop', 0.05, 1, 320]], ['hop', 'person', 0.02, 1, 400]], { x: 0.36 }),
+  wings: g('daddy-has-butterfly-wings', 'wings', 'daddy', 'daddy/wings', 'wings', [['wait', 250],
+    ['both', ['flap', 'prop', 3, 1100, 0.55], ['hop', 'person', 0.05, 3, 1100], ['sound', 'whoosh']], ['wait', 150], ['flap', 'prop', 1, 450, 0.7]], { back: true }),
+  hobbyHorse: g('dada-rides-unicorn-hobby-horse', 'hobby-horse', 'dada', 'dada/gallop', 'head', [['wait', 250],
+    ['walk', 0.6, 3, 'knock'], ['both', ['wiggle', 'prop', 8, 2, 600], ['sound', 'boing']]], { x: 0.4 }),
+  bottom: g('heart-on-daddys-bottom', 'bottom', 'daddy', 'daddy/bottom', 'patch', [['wait', 350],
+    ['both', ['wiggle', 'person', 4, 3, 1000, '50% 100%'], ['sound', 'boing']], ['wait', 200], ['wiggle', 'person', 3, 2, 600, '50% 100%']]),
+  steering: g('mama-drives-the-heart', 'steering-wheel', 'mama', 'mama/drive', 'wheel', [['wait', 250],
+    ['both', ['wiggle', 'prop', 28, 2, 1100], ['wiggle', 'person', 3, 2, 1100], ['sound', 'beep']], ['wait', 150], ['hop', 'person', 0.02, 1, 400]]),
+  horn: g('daddy-ice-cream-horn', 'horn', 'daddy', 'daddy/tada', 'horn', [['wait', 300],
+    ['both', ['hop', 'person', 0.03, 2, 700], ['sound', 'twinkle']], ['wait', 200], proud()], { enter: 'up' }),
+  broccoli: g('daddy-eats-tree-broccoli', 'wrong-food', 'daddy', 'daddy/broccoli', 'plate', [['wait', 300],
+    ['both', ['hop', 'person', 0.03, 1, 420], ['sound', 'boing']], ['wait', 200], ['wiggle', 'prop', 8, 3, 800, '50% 100%'], ['wait', 150], ['hop', 'person', 0.02, 1, 360]]),
+};
+
 export const DRAWING_GAGS = Object.freeze({
   // Her own three open every shelf and come round most often.
   bearfriend: [
+    NEW.twoHeads,
     // "He's on your head, Daddy!" Hide and seek, which she plays at home. He never
     // finds Bear: she gets to tell him.
     { id: 'bear-on-daddys-head', joke: 'where-is-it', who: 'daddy', pose: 'daddy/looking', spot: 'head', x: 0.46, enter: 'left', land: 'boing',
@@ -138,6 +276,7 @@ export const DRAWING_GAGS = Object.freeze({
         ['overlay', 'gags/prop-daddy-glasses', 0.5, 0.47, 0.8], ['sound', 'pop'], ['wait', 300], ['wiggle', 'person', 3, 2, 600], proud('prop')] },
   ],
   chellarfriend: [
+    NEW.hairbrush,
     { id: 'dada-is-a-cat', joke: 'copycat', who: 'dada', pose: 'dada/cat', spot: 'front', x: 0.36, enter: 'left', land: 'pop',
       act: [['wait', 300], ['wiggle', 'person', 3, 2, 700], ['wait', 300], ['hop', 'prop', 0.04, 2, 600], ['wait', 150], ['wiggle', 'person', 3, 2, 600]] },
     { id: 'chellar-bow-tie-on-daddy', joke: 'under-the-chin', who: 'daddy', pose: 'daddy/proud', spot: 'chin', x: 0.46, enter: 'left', land: 'pop',
@@ -154,6 +293,7 @@ export const DRAWING_GAGS = Object.freeze({
 
   // The Christmas shelf, in its order.
   candycane: [
+    NEW.toothbrush,
     scratchedByBa('ba-scratches-back-with-cane'),
     { id: 'dada-candy-cane-mustache', joke: 'mustache', who: 'dada', pose: 'dada/mustache', spot: ['mustL', 'mustR'], x: 0.46, enter: 'left', land: 'pop',
       act: [['wait', 300], ['both', ['wiggle', 'prop', 8, 3, 900, '50% 100%'], ['sound', 'boing']], ['wait', 200], proud()] },
@@ -165,72 +305,83 @@ export const DRAWING_GAGS = Object.freeze({
     earringsOnHiralBa('hiralba-ornament-earrings'),
   ],
   star: [
+    NEW.pancake,
     { id: 'daddy-star-shades', joke: 'glasses', who: 'daddy', pose: 'daddy/tada', spot: ['lensL', 'lensR'], x: 0.46, enter: 'up', land: 'pop',
       act: [['wait', 300], ['both', ['hop', 'person', 0.03, 2, 700], ['wiggle', 'prop', 8, 2, 700]], ['wait', 200], proud()] },
-    sneezedByDada('star-tickles-dada-sneeze'),
+    NEW.fairy,
   ],
   present: [
+    NEW.dhol,
     popsOut('ishan-pops-out-of-present', 'ishan', 'ishan/christmas-wave', 'box', 0.45),
     // The present walks in on Dada's legs, then lifts: it was Dada.
     walksIn('dada-walking-present'),
-    { ...onDaddysHead('present-box-hat-on-daddy'), from: 1 },
+    { ...NEW.leash, from: 1 },
   ],
   bell: [
+    NEW.baby,
+    NEW.cow,
     { id: 'bell-on-daddys-beard', joke: 'under-the-chin', who: 'daddy', pose: 'daddy/tickle', spot: 'tip', x: 0.46, enter: 'left', land: 'ding',
       act: [['wait', 250], ['both', ['wiggle', 'prop', 16, 3, 900, '50% 0%'], ['wiggle', 'person', 2, 3, 900], ['sound', 'ding']], ['wait', 150], ['sound', 'ding'], proud()] },
-    onDadasHead('dada-bell-helmet'),
     // Bells on her toes, as dancers wear them.
     { id: 'ba-bells-on-her-toes', joke: 'on-the-feet', who: 'ba', pose: 'ba/flap', spot: ['toeL', 'toeR'], x: 0.42, enter: 'left', land: 'ding', from: 1,
       act: [['wait', 250], ['both', ['hop', 'person', 0.03, 2, 700], ['wiggle', 'prop', 14, 2, 700, '50% 0%'], ['sound', 'ding']], ['wait', 120], ['both', ['hop', 'person', 0.03, 2, 700], ['sound', 'ding']]] },
   ],
   stocking: [
+    NEW.sack,
     { id: 'dada-wears-stockings-on-ears', joke: 'on-the-ears', who: 'dada', pose: 'dada/ears', spot: ['earL', 'earR'], x: 0.46, enter: 'left', land: 'pop',
       act: [['wait', 300], ['both', ['wiggle', 'prop', 10, 3, 900, '50% 8%'], ['sound', 'boing']], ['wait', 150], proud()] },
     // Something is wriggling in her stocking: Chellar pops out of the top.
     popsOut('chellar-pops-out-of-stocking', 'chellar', 'chellar/sitting', 'stocking', 0.4),
+    NEW.puppet,
   ],
   evergreen: [
+    NEW.hide,
     sweptByHiralBa('hiralba-sweeps-with-tree'),
     // Mama stands stiff as a tree with her tree worn as a costume, arms out like branches.
     { id: 'mama-is-a-christmas-tree', joke: 'costume', who: 'mama', pose: 'mama/tree', spot: 'costume', x: 0.46, enter: 'left', land: 'pop',
       act: [['wait', 350], ['both', ['wiggle', 'person', 2, 2, 700], ['sound', 'boing']], ['wait', 200], proud()] },
   ],
   snowman: [
+    NEW.doctor,
     copiedBy('dada-copies-snowman', 'dada', 'dada/snowman'),
     // Daddy puts his glasses on the snowman and squints: "The snowman has your glasses!"
     { id: 'snowman-wears-daddys-glasses', joke: 'swap', who: 'daddy', pose: 'daddy/looking', spot: 'friend', x: 0.64, enter: 'right', land: 'pop',
       act: [['wait', 350], ['pose', 'daddy/missing-glasses', 'friend'], ['overlay', 'gags/prop-daddy-glasses', 0.5, 0.33, 0.62], ['sound', 'pop'], ['wait', 300], ['wiggle', 'person', 3, 2, 600], proud('prop')] },
   ],
   gingerbread: [
-    inDadasPocket('gingerbread-in-dadas-pocket'),
+    NEW.feed,
+    NEW.shoulders,
     ridesChellar('gingerbread-rides-chellar'),
   ],
   reindeer: [
+    NEW.hang,
     copiedBy('veer-copies-reindeer', 'veer', 'veer/antlers'),
     earringsOnHiralBa('hiralba-reindeer-earrings', 'boing'),
   ],
 
   // The everyday shelf (after Christmas it comes first after her own three).
   sun: [
+    NEW.lion,
     { id: 'rayna-wears-sun-glasses', joke: 'glasses', who: 'rayna', pose: 'rayna/glasses', spot: ['lensL', 'lensR'], x: 0.44, enter: 'up', land: 'pop',
       act: [['wait', 300], ['hop', 'person', 0.03, 2, 700], ['wait', 200], ['wiggle', 'prop', 10, 2, 600]] },
     earringsOnHiralBa('hiralba-sun-earrings', 'boing'),
   ],
   rainbow: [
-    // Over Dada's head like a hairband.
-    { ...onDadasHead('rainbow-hairband-on-dada', 'boing'), spot: 'band' },
+    NEW.jumpRope,
+    NEW.eyebrows,
     // Upside down under his nose: a rainbow mustache.
     { ...mustacheOnDada('dada-rainbow-mustache'), spot: 'arch' },
   ],
   flower: [
+    NEW.grow,
     { id: 'mama-sniffs-flower-and-sneezes', joke: 'sneeze', who: 'mama', pose: 'mama/sneeze', spot: 'nose', x: 0.36, enter: 'left', land: 'pop',
       act: [['wait', 300], ['wiggle', 'person', 3, 3, 900], ['both', ['say', 'doctor_achoo'], ['hop', 'person', 0.03, 1, 320], ['move', 'prop', 'blown', 520, 0.12]],
         ['wiggle', 'prop', 16, 2, 600], proud()] },
     sungByMama('mama-sings-into-flower'),
   ],
   house: [
+    NEW.snail,
     walksIn('house-walks-on-dadas-legs'),
-    popsOut('chellar-pops-out-of-house', 'chellar', 'chellar/sitting', 'house', 0.35),
   ],
   balloon: [
     { id: 'ishan-floats-away-with-balloon', joke: 'float', who: 'ishan', pose: 'ishan/reach', spot: 'string', x: 0.46, enter: 'up', land: 'pop',
@@ -246,28 +397,30 @@ export const DRAWING_GAGS = Object.freeze({
     ridesChellar('cat-rides-chellar'),
   ],
   butterfly: [
+    NEW.wings,
     sneezedByDada('butterfly-makes-dada-sneeze'),
-    { ...copiedBy('ba-flaps-like-butterfly', 'ba', 'ba/flap'), x: 0.40 },
   ],
   fish: [
     phonedByDaddy('daddy-fish-phone', 'bubble'),
     copiedBy('hiralba-copies-fish', 'hiralba', 'hiralba/fishface', 'splash'),
   ],
   unicorn: [
+    NEW.hobbyHorse,
     copiedBy('mama-is-a-unicorn', 'mama', 'mama/unicorn'),
-    daddysMask('unicorn-on-daddys-face'),
   ],
   heart: [
-    smoochedByDaddy('daddy-smooches-heart', 2),
-    onMamasNose('mama-heart-on-nose', 'pop'),
+    NEW.bottom,
+    NEW.steering,
   ],
   icecream: [
+    NEW.horn,
+    // The cone is a microphone.
     sungByMama('mama-sings-into-ice-cream'),
-    onMamasNose('mama-ice-cream-on-nose', 'pop'),
   ],
   tree: [
+    NEW.broccoli,
+    // Daddy's leafy hair.
     onDaddysHead('tree-hat-on-daddy', 'boing'),
-    scratchedByBa('ba-scratches-back-with-tree'),
   ],
   veer: [
     ridesChellar('little-veer-rides-chellar'),
@@ -276,54 +429,90 @@ export const DRAWING_GAGS = Object.freeze({
 
   // Arriving Jan 2: the family shelf.
   papercraftkite: [
+    NEW.cape,
+    // Up off the ground and stays up (Dec 11: an outside look saw his feet on the ground).
     { id: 'dada-flies-with-his-kite', joke: 'float', who: 'dada', pose: 'dada/kite-flying', spot: 'up', x: 0.46, enter: 'left', land: 'whoosh',
-      act: [['wait', 300], ['both', ['hop', 'person', 0.3, 1, 2200], ['wiggle', 'prop', 8, 3, 2200, '50% 100%'], ['sound', 'whoosh']], ['wait', 150], proud()] },
-    onDaddysHead('kite-hat-on-daddy'),
+      act: [['wait', 300], ['both', ['lift', 0.32, 1600], ['wiggle', 'prop', 8, 3, 1600, '50% 100%'], ['sound', 'whoosh']], ['wait', 150], ['wiggle', 'prop', 6, 2, 900, '50% 100%']] },
   ],
   rocketship: [
+    NEW.rocket,
     walksIn('rocket-walks-on-dadas-legs'),
-    sungByMama('mama-sings-into-rocket'),
   ],
   paperboat: [
-    onDaddysHead('paper-boat-hat-on-daddy', 'splash'),
+    NEW.row,
     { id: 'dada-paper-boat-shoes', joke: 'on-the-feet', who: 'dada', pose: 'dada/slippers', spot: ['shoeUp', 'shoeDown'], x: 0.46, enter: 'left', land: 'pop',
       act: [['wait', 250], ['both', ['wiggle', 'prop', 12, 3, 900, '50% 90%'], ['sound', 'splash']], ['wait', 150], proud()] },
   ],
   rainboots: [
-    phonedByDaddy('daddy-boot-phone'),
+    NEW.bootHands,
     earringsOnHiralBa('hiralba-boot-earrings', 'boing'),
   ],
   partycake: [
-    onMamasNose('mama-cake-on-nose', 'pop'),
-    blownByDada('dada-blows-cake-away'),
+    NEW.fire,
+    NEW.campfire,
   ],
   rainshade: [
+    NEW.tutu,
     scratchedByBa('ba-scratches-back-with-umbrella'),
-    onDaddysHead('umbrella-hat-on-daddy', 'drip'),
   ],
 
   // Halloween (October).
   pumpkin: [
-    onDadasHead('dada-pumpkin-helmet', 'boing'),
-    walksIn('pumpkin-walks-on-dadas-legs'),
+    NEW.barbell,
+    NEW.tummy,
   ],
   friendlyghost: [
-    daddysMask('daddy-is-a-ghost', 'halloween_boo'),
-    inDadasPocket('ghost-in-dadas-pocket', 'halloween_boo'),
+    NEW.boo,
+    NEW.laundry,
   ],
   spider: [
-    tickledDaddy('spider-tickles-daddy'),
+    // Eight cold feet: Dada gives the spider his stripy socks (the ones from his ears).
+    g('dada-gives-spider-socks', 'socks', 'dada', 'dada/laughing', 'beside', [['wait', 300],
+      ['both', ['overlay', 'gags/prop-socks', 0.5, 0.80, 0.6], ['sound', 'boing']], ['wait', 200], ['hop', 'prop', 0.04, 2, 600], proud()], { x: 0.36 }),
     inDadasPocket('spider-in-dadas-pocket'),
   ],
   skeleton: [
+    NEW.xylophone,
     ridesChellar('skeleton-rides-chellar'),
-    walksIn('skeleton-walks-on-dadas-legs'),
   ],
   witchhat: [
-    onDadasHead('dada-witch-hat-helmet', 'boing'),
+    NEW.witchBeard,
     sungByMama('mama-sings-into-witch-hat'),
   ],
 });
+
+// Spelling mode (her dad, Dec 10: "this should be in the spelling mode and the drawing
+// mode"). When she writes a word, its painted picture comes in as before; then someone
+// she loves does one silly thing with that picture. Words that are also Draw along
+// pictures share that picture's best joke (an outside look found a callback across the
+// two fine at this age); the rest have their own. Keyed by the word as written.
+const pick = (subject, id) => DRAWING_GAGS[subject].find(gag => gag.id === id);
+export const WORD_GAGS = Object.freeze({
+  HAT: [g('dadas-hat-on-his-foot', 'on-the-feet', 'dada', 'dada/slippers', 'hatFoot', [['wait', 250],
+    ['both', ['wiggle', 'prop', 12, 3, 900, '50% 90%'], ['sound', 'boing']], ['wait', 150], proud()])],
+  CAT: [pick('chellarfriend', 'dada-is-a-cat')],
+  SUN: [NEW.lion],
+  BEAR: [NEW.twoHeads],
+  BUG: [pick('caterpillar', 'dada-caterpillar-mustache')],
+  BEE: [onMamasNose('bee-on-mamas-nose', 'boing')],
+  DOG: [{ ...pick('snowman', 'snowman-wears-daddys-glasses'), id: 'dog-wears-daddys-glasses',
+    act: [['wait', 350], ['pose', 'daddy/missing-glasses', 'friend'], ['overlay', 'gags/prop-daddy-glasses', 0.36, 0.30, 0.5], ['sound', 'woof'], ['wait', 300], ['wiggle', 'person', 3, 2, 600], proud('prop')] }],
+  PIG: [smoochedByDaddy('daddy-kisses-the-pig', 2)],
+  COW: [g('the-cow-rides-dada', 'ride', 'dada', 'dada/cat', 'back', [['wait', 300],
+    ['both', ['walk', 0.58, 3, 'knock'], ['hop', 'prop', 0.03, 3, 1260]], ['both', ['sound', 'boing'], ['wiggle', 'prop', 4, 2, 700, '50% 100%']]], { x: 0.4 })],
+  BUS: [walksIn('the-bus-walks-on-dadas-legs')],
+  UNICORNKITTY: [pick('unicorn', 'mama-is-a-unicorn')],
+  CANDY: [earringsOnHiralBa('hiralba-candy-earrings', 'boing')],
+  BOO: [NEW.boo],
+  GHOST: [NEW.laundry],
+  PUMPKIN: [NEW.barbell],
+  KITE: [NEW.cape],
+});
+
+/** The funny endings writing this word can bring (none for words without one). */
+export function wordGagsFor(word) {
+  return WORD_GAGS[String(word || '').toUpperCase()] || [];
+}
 
 /** The gags a picture can bring (an empty list for pictures with none yet). */
 export function gagsFor(subjectId) {
@@ -346,3 +535,5 @@ export function gagArt(gag) {
 }
 
 export const GAG_IDS = Object.freeze(Object.values(DRAWING_GAGS).flat().map(gag => gag.id));
+/** Endings only spelling mode brings (the rest are shared with Draw along). */
+export const WORD_GAG_IDS = Object.freeze([...new Set(Object.values(WORD_GAGS).flat().map(gag => gag.id))].filter(id => !GAG_IDS.includes(id)));

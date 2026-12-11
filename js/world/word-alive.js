@@ -32,7 +32,7 @@ export function loadWordAliveStyles() {
   document.head.append(link);
 }
 
-export function mountArrival({word, picture, ink, reduced, sound, active, winter, edition, snapshots, labels, inkLabel, speak, fresh, plays}) {
+export function mountArrival({word, picture, ink, reduced, sound, active, winter, edition, snapshots, labels, inkLabel, speak, fresh, plays, claimGag}) {
   const scene = document.createElement('div');
   scene.className = 'word-alive';
   scene.dataset.word = word;
@@ -51,7 +51,7 @@ export function mountArrival({word, picture, ink, reduced, sound, active, winter
   if (word === 'CHELLAR') return mountToyPicnic({scene, visitor, picture, word, sound, reduced, edition});
   if (!isFamilyVisitor(word)) {
     scene.classList.add('word-alive--thing');
-    return mountThing({scene, visitor, picture, word, sound, active, reduced});
+    return mountThing({scene, visitor, picture, word, sound, active, reduced, fresh, claimGag});
   }
   // Veer's own daddy has a different likeness; keep that exact portrait for his cheer.
   const cheer = document.createElement('img');

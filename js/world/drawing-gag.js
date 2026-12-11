@@ -77,6 +77,20 @@ export async function cropDrawing(png) {
   return { src: out.toDataURL('image/png'), x: x0, y: y0, w, h, size, tall };
 }
 
+/** A painted picture (the word she wrote, as the game paints it) as a PNG her
+ * drawing's own code can cut and fly, or null if it will not load. */
+export async function paintedPng(src) {
+  if (typeof Image === 'undefined' || typeof document === 'undefined') return null;
+  const image = await loadPicture(src);
+  if (!image?.naturalWidth) return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  ctx.drawImage(image, 0, 0);
+  try { return canvas.toDataURL('image/png'); } catch { return null; }
+}
+
 function loadPicture(src) {
   const image = new Image();
   image.decoding = 'async';
@@ -90,7 +104,7 @@ const wait = (ms, live) => new Promise(done => { const id = setTimeout(done, ms)
  * Play one gag on `stage` (a box laid over her living drawing in `preview`).
  * Returns stop(). Starts by itself once her drawing has played and the praise is said.
  */
-export function playDrawingGag({ stage, preview, gag, png, dressed = false, freeze = () => {}, startAfter = null, speaking = () => speech.isSpeaking() }) {
+export function playDrawingGag({ stage, preview, gag, png, dressed = false, freeze = () => {}, startAfter = null, speaking = () => speech.isSpeaking(), source = null }) {
   ensureStyles();
   const live = { on: true, timers: new Set(), anims: new Set() };
   const alive = () => live.on && stage.isConnected;
@@ -237,14 +251,15 @@ export function playDrawingGag({ stage, preview, gag, png, dressed = false, free
       if (gag.popout) person.style.transform = hidden();
       const ex = gag.enter === 'left' ? -W * 0.12 : gag.enter === 'right' ? W * 0.12 : 0;
       const ey = gag.enter === 'up' ? H * 0.12 : 0;
-      const ink = preview.querySelector('.bridge-preview-ink');
+      // Her drawing flies from where it is shown: the living drawing in Draw along, or
+      // the painted picture of the word she wrote (`source`), drawn to fit its box.
+      const ink = source || preview.querySelector('.bridge-preview-ink');
       const inkBox = ink?.getBoundingClientRect();
-      const side = inkBox ? Math.min(inkBox.width, inkBox.height) : 0;
+      const scale = inkBox ? Math.min(inkBox.width / crop.size, inkBox.height / crop.tall) : 0;
       const flights = spots.map(({ spot, fly: layer }) => {
         spot.style.opacity = '1';
-        if (!side) return animate(layer, [{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }], { duration: 700 });
-        const ox = inkBox.left + (inkBox.width - side) / 2, oy = inkBox.top + (inkBox.height - side) / 2;
-        const scale = side / crop.size;
+        if (!scale) return animate(layer, [{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }], { duration: 700 });
+        const ox = inkBox.left + (inkBox.width - crop.size * scale) / 2, oy = inkBox.top + (inkBox.height - crop.tall * scale) / 2;
         const from = { x: ox + (crop.x + crop.w / 2) * scale, y: oy + (crop.y + crop.h / 2) * scale, w: crop.w * scale };
         const end = spot.getBoundingClientRect();
         const to = { x: end.left + end.width / 2, y: end.top + end.height / 2, w: parseFloat(spot.style.width) || end.width };
@@ -298,6 +313,13 @@ export function playDrawingGag({ stage, preview, gag, png, dressed = false, free
         node.style.transformOrigin = '50% 100%';
         return animate(node, [{ transform: 'none' }, { transform: 'scale(1.14,.78)', offset: 0.45 }, { transform: 'none' }], { duration: 520, easing: 'ease-in-out' });
       })),
+      // Wings beating, a puppet's mouth: her drawing squeezes in and out across its middle.
+      flap: ([, who, times = 3, ms = 900, squeeze = 0.62]) => Promise.all(targets(who).map(node => {
+        node.style.transformOrigin = '50% 50%';
+        const frames = [{ transform: 'none' }];
+        for (let i = 0; i < times; i++) frames.push({ transform: `scaleX(${squeeze})` }, { transform: 'none' });
+        return animate(node, frames, { duration: ms, easing: 'ease-in-out' });
+      })),
       stir: ([, who, times = 3, ms = 1200]) => Promise.all(targets(who).map(node => {
         node.style.transformOrigin = '50% 100%';
         const frames = [{ transform: 'none' }];
@@ -320,11 +342,11 @@ export function playDrawingGag({ stage, preview, gag, png, dressed = false, free
         await animate(face, [{ transform: on ? 'none' : 'scaleX(-1)' }, { transform: 'scaleX(0.05)', offset: 0.5 }, { transform: on ? 'scaleX(-1)' : 'none' }], { duration: 320, easing: 'ease-in-out' });
         setMirror(on);
       },
-      walk: async ([, toX, count = 3]) => {
+      walk: async ([, toX, count = 3, step = 'knock']) => {
         const start = state.x, end = (toX - gag.x) * W;
         for (let i = 1; i <= count && alive(); i++) {
           const x = start + (end - start) * i / count;
-          sound('knock');
+          if (step) sound(step);
           await Promise.all([
             animate(travel, [{ transform: `translateX(${state.x}px)` }, { transform: `translateX(${x}px)` }], { duration: 420, easing: 'ease-in-out' }),
             animate(body, [{ transform: 'none' }, { transform: `translateY(${-0.02 * size(state.pose).h}px) rotate(-2deg)` }, { transform: 'none' }], { duration: 420 }),

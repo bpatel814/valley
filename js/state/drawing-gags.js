@@ -19,11 +19,16 @@
 //   seen    every gag she has ever been shown (added Dec 10 night; older records
 //           start from `recent`)
 import db from './db.js';
-import { GAG_IDS, DRAWING_GAGS } from '../data/drawing-gags.js';
+import { GAG_IDS, DRAWING_GAGS, WORD_GAGS, WORD_GAG_IDS } from '../data/drawing-gags.js';
 
 export const DRAWING_GAGS_KEY = 'drawing-gags:v1';
-const GAG_POSE_OF = new Map(Object.values(DRAWING_GAGS).flat().map(gag => [gag.id, gag.pose]));
-const GAG_JOKE_OF = new Map(Object.values(DRAWING_GAGS).flat().map(gag => [gag.id, gag.joke || gag.pose]));
+// Spelling mode's endings (Dec 11) ride in the same record: a word is the subject
+// `word:HAT`, and an ending shared with Draw along is seen once, wherever she met it.
+const ALL_GAGS = [...Object.values(DRAWING_GAGS).flat(), ...Object.values(WORD_GAGS).flat()];
+const ALL_IDS = [...GAG_IDS, ...WORD_GAG_IDS];
+const GAG_POSE_OF = new Map(ALL_GAGS.map(gag => [gag.id, gag.pose]));
+const GAG_JOKE_OF = new Map(ALL_GAGS.map(gag => [gag.id, gag.joke || gag.pose]));
+const knownSubject = subject => !!DRAWING_GAGS[subject] || (String(subject).startsWith('word:') && !!WORD_GAGS[String(subject).slice(5)]);
 const RECENT = 8;
 const RUNG_ROAD = 0, RUNG_HEART = 3;
 
@@ -33,11 +38,11 @@ export function normaliseGagRecord(value) {
   const last = {};
   if (v.last && typeof v.last === 'object') {
     for (const [subject, id] of Object.entries(v.last)) {
-      if (DRAWING_GAGS[subject] && GAG_IDS.includes(id)) last[subject] = id;
+      if (knownSubject(subject) && ALL_IDS.includes(id)) last[subject] = id;
     }
   }
-  const recent = (Array.isArray(v.recent) ? v.recent : []).filter(id => GAG_IDS.includes(id)).slice(-RECENT);
-  const seen = [...new Set([...(Array.isArray(v.seen) ? v.seen : []), ...recent].filter(id => GAG_IDS.includes(id)))];
+  const recent = (Array.isArray(v.recent) ? v.recent : []).filter(id => ALL_IDS.includes(id)).slice(-RECENT);
+  const seen = [...new Set([...(Array.isArray(v.seen) ? v.seen : []), ...recent].filter(id => ALL_IDS.includes(id)))];
   return { v: 1, road, last, recent, seen };
 }
 
@@ -56,19 +61,25 @@ export function gagEarned({ matched = false, helped = false, rung = null, archiv
 }
 
 /** Which gag: only those open on this rung; a newly opened one she has never seen
- * comes first; never this picture's last one again; then not the last one shown
+ * comes first, then any she has never seen; never this picture's last one again;
+ * then not the last one shown
  * anywhere, nor the same painting or kind of joke twice running; ones not seen
  * lately are likelier. Pure; `random` is injectable. */
 export function pickGag(subjectId, pool, record = {}, random = Math.random, rung = RUNG_HEART) {
   const r = normaliseGagRecord(record);
   const played = Number.isInteger(rung) ? rung : RUNG_HEART;
-  let list = (Array.isArray(pool) ? pool : []).filter(gag => gag && GAG_IDS.includes(gag.id));
+  let list = (Array.isArray(pool) ? pool : []).filter(gag => gag && ALL_IDS.includes(gag.id));
   const open = list.filter(gag => gagFrom(gag) <= played);
   if (open.length) list = open;
   if (!list.length) return null;
-  // Climbing brings something new: a joke this rung opened that she has not met.
-  const fresh = list.filter(gag => gagFrom(gag) > 0 && !r.seen.includes(gag.id));
+  // Something new first (Dec 11, her dad: "can we come up with more?"): an ending she
+  // has never been shown comes before any she has, so drawing the same picture again
+  // keeps bringing one she has not met until she has met them all. Climbing comes
+  // first of all: a joke this rung opened that she has not met.
+  const unseen = list.filter(gag => !r.seen.includes(gag.id));
+  const fresh = unseen.filter(gag => gagFrom(gag) > 0);
   if (fresh.length) list = fresh;
+  else if (unseen.length) list = unseen;
   if (list.length > 1) list = list.filter(gag => gag.id !== r.last[subjectId]);
   const lastShown = r.recent[r.recent.length - 1];
   if (list.length > 1 && list.some(gag => gag.id !== lastShown)) list = list.filter(gag => gag.id !== lastShown);
@@ -78,6 +89,9 @@ export function pickGag(subjectId, pool, record = {}, random = Math.random, rung
   if (lastPose && list.some(gag => gag.pose !== lastPose)) list = list.filter(gag => gag.pose !== lastPose);
   const lastJoke = GAG_JOKE_OF.get(lastShown);
   if (lastJoke && list.some(gag => (gag.joke || gag.pose) !== lastJoke)) list = list.filter(gag => (gag.joke || gag.pose) !== lastJoke);
+  // A new one comes best first: each picture lists its endings strongest first, so the
+  // first time she meets a picture (or climbs a rung) she gets its biggest laugh.
+  if (fresh.length || unseen.length) return list[0];
   const weights = list.map(gag => {
     const at = r.recent.lastIndexOf(gag.id);
     return at < 0 ? 4 : 1 + (r.recent.length - 1 - at) * 0.5;
@@ -111,4 +125,18 @@ export function claimDrawingGag(subjectId, pool, finish, { io = db, random = Mat
   }).catch(() => null);
 }
 
-export default { DRAWING_GAGS_KEY, normaliseGagRecord, gagEarned, gagFrom, pickGag, rememberGag, claimDrawingGag };
+/** Spelling mode: a freshly written word brings one of its endings (never a saved word
+ * looked at again). Pick and save in one go; resolves to the gag or null; never throws. */
+export function claimWordGag(word, pool, { io = db, random = Math.random } = {}) {
+  const subject = 'word:' + String(word || '').toUpperCase();
+  return enqueue(async () => {
+    let stored = null;
+    try { stored = await io.get('kv', DRAWING_GAGS_KEY); } catch { /* a fresh record */ }
+    const record = normaliseGagRecord(stored);
+    const gag = pickGag(subject, pool, record, random, RUNG_HEART);
+    if (gag) { try { await io.put('kv', DRAWING_GAGS_KEY, rememberGag(record, subject, gag.id)); } catch { /* she still sees it */ } }
+    return gag;
+  }).catch(() => null);
+}
+
+export default { DRAWING_GAGS_KEY, normaliseGagRecord, gagEarned, gagFrom, pickGag, rememberGag, claimDrawingGag, claimWordGag };

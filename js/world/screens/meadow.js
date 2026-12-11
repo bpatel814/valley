@@ -1,4 +1,5 @@
 import { mountArrival, loadWordAliveStyles } from '../word-alive.js';
+import { claimWordGag } from '../../state/drawing-gags.js';
 import { parcelPerson } from '../word-parcels.js';
 import { TOYS } from '../../data/people.js';
 import { targetStrokes } from '../../engine/scorer.js';
@@ -780,7 +781,7 @@ export const meadow = {
     this._wordFriend = mountArrival({ word, picture: subjectPicture(word, ''),
       ink: makeLabel(word, snapshots, 'meadow-ink-label--result'), active, reduced,
       winter: christmasActive(settings.get()), edition: Math.max(0, (plays[word]?.plays || 0) - (fresh ? 0 : 1)),
-      snapshots, labels: this.savedLabels || {}, inkLabel: makeLabel, fresh, plays, speak: key => speech.word(key),
+      snapshots, labels: this.savedLabels || {}, inkLabel: makeLabel, fresh, plays, speak: key => speech.word(key), claimGag: claimWordGag,
       sound: name => sfx.play(name) });
     this.stage.appendChild(this._wordFriend.element);
     this._wordFriend.enter();

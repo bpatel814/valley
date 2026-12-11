@@ -1,5 +1,12 @@
 // Each picture has its own entrance and replay. Motions end exactly on the
 // resting target so a finger can find the same friend after every trick.
+// Dec 11: then, for a word she has just written, someone she loves walks in and does
+// one silly thing with that picture (js/data/drawing-gags.js WORD_GAGS), the same
+// stage Draw along's funny endings use. A saved word looked at again brings none.
+// The meadow hands in `claimGag` (js/state/drawing-gags.js claimWordGag), which picks
+// one and saves it; without it (the grown-ups' endings page) no ending comes.
+import { wordGagsFor } from '../data/drawing-gags.js';
+import { playDrawingGag, paintedPng } from './drawing-gag.js';
 const tricks = {
   KITE: ['whoosh', 1560, ['translate(-25vw,17vh) rotate(-20deg)', 'translate(0,-12vh) rotate(20deg)', 'translate(13vw,-8vh) rotate(-12deg)', 'none']],
   WIND: ['whoosh', 1420, ['translate(-30vw,4vh) rotate(-24deg)', 'translate(-12vw,-5vh) rotate(22deg)', 'translate(8vw,3vh) rotate(-18deg)', 'none']],
@@ -24,8 +31,27 @@ const tricks = {
   PUMPKIN: ['boing', 1200, ['translateX(-55vw) rotate(-240deg)', 'translateX(-12vw) rotate(-65deg)', 'translateY(-4vh) rotate(14deg)', 'none']],
 };
 
-export function mountThing({scene, visitor, picture, word, sound, active, reduced}) {
+export function mountThing({scene, visitor, picture, word, sound, active, reduced, fresh = false, claimGag = null}) {
   const [effect, duration, path] = tricks[word];
+  let stopGag = null, gagging = false;
+  // Her word's picture plays first; then the funny ending takes it from where it stands.
+  async function funny() {
+    const pool = wordGagsFor(word);
+    if (!fresh || !pool.length || gagging || typeof claimGag !== 'function') return;
+    gagging = true;
+    const gag = await claimGag(word, pool);
+    if (!gag || !active()) return;
+    const png = await paintedPng(picture.currentSrc || picture.src);
+    if (!png || !active()) return;
+    const box = document.createElement('div');
+    box.className = 'word-gag-box';
+    Object.assign(box.style, { position: 'absolute', left: '16%', right: '10%', top: '30%', bottom: '3%', pointerEvents: 'none' });
+    const stage = document.createElement('div');
+    scene.append(box, stage);
+    stopGag = playDrawingGag({ stage, preview: box, gag, png, source: picture,
+      startAfter: reduced() ? 600 : duration + 450,
+      freeze: () => { animation?.cancel(); visitor.style.visibility = 'hidden'; } });
+  }
   if (word === 'BUG') picture.src = './assets/art/final/characters/caterpillar_nibble.webp';
   if (word === 'CAT') picture.src = './assets/art/final/stories/black-cat.webp';
   let animation, playCount = 0;
@@ -49,7 +75,8 @@ export function mountThing({scene, visitor, picture, word, sound, active, reduce
     if (event.type !== 'click' || event.detail === 0) play();
   }
   visitor.addEventListener('pointerdown', replay); visitor.addEventListener('click', replay);
-  return {element:scene, enter:play, destroy() {
+  return {element:scene, enter() { play(); funny().catch(() => { /* the word's own picture still played */ }); }, destroy() {
+    stopGag?.();
     animation?.cancel();
     visitor.removeEventListener('pointerdown', replay); visitor.removeEventListener('click', replay);
     scene.remove();
