@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "af3e05c2c818";
+const CACHE_VERSION = "109e5533bd2d";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -1657,6 +1657,7 @@ const PRECACHE = [
   "./css/creation-frame.css",
   "./css/discovery.css",
   "./css/doctor.css",
+  "./css/endings.css",
   "./css/family-home.css",
   "./css/family.css",
   "./css/garden-cafe.css",
@@ -1817,6 +1818,12 @@ const PRECACHE = [
   "./js/engine/tracer.js",
   "./js/engine/viewport.js",
   "./js/parent/corner.js",
+  "./js/parent/endings-data.js",
+  "./js/parent/endings-gallery.js",
+  "./js/parent/endings-link.js",
+  "./js/parent/endings-names.js",
+  "./js/parent/endings-sandbox/db.js",
+  "./js/parent/endings-sandbox/saved-world.js",
   "./js/parent/gallery.js",
   "./js/parent/gate.js",
   "./js/parent/home-screen-move.js",
@@ -1943,6 +1950,7 @@ const PRECACHE = [
   "./js/world/word-parcels.js",
   "./js/world/world-unlock-watch.js",
   "./manifest.webmanifest",
+  "./rayna/endings.html",
   "./rayna/index.html",
   "./rayna/listen.html",
   "./veer/index.html"
@@ -4337,6 +4345,7 @@ const PRECACHE_REVISIONS = {
   "./css/creation-frame.css": "62fbc224412a",
   "./css/discovery.css": "c09c3eddf033",
   "./css/doctor.css": "b4dee3e9423c",
+  "./css/endings.css": "22e9df6d0d72",
   "./css/family-home.css": "f0df44051753",
   "./css/family.css": "fa8d28f7726c",
   "./css/garden-cafe.css": "2b894647a81d",
@@ -4370,8 +4379,8 @@ const PRECACHE_REVISIONS = {
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/way-back.css": "7ca54a26d0ac",
   "./css/word-alive.css": "d465f988c374",
-  "./demo.html": "69a7cca33ba4",
-  "./index.html": "765fdb744a58",
+  "./demo.html": "a4e5eafe69b5",
+  "./index.html": "5ee2119a1e24",
   "./js/app.js": "2f875da4497f",
   "./js/audio/music.js": "28ee46dc47a9",
   "./js/audio/recorder.js": "772f7771a61d",
@@ -4496,7 +4505,13 @@ const PRECACHE_REVISIONS = {
   "./js/engine/scorer.js": "fe161f35af41",
   "./js/engine/tracer.js": "1e465f9093ff",
   "./js/engine/viewport.js": "4b130b3aff52",
-  "./js/parent/corner.js": "8d5aa5aeb9b1",
+  "./js/parent/corner.js": "14107cf0961f",
+  "./js/parent/endings-data.js": "1014bce857e5",
+  "./js/parent/endings-gallery.js": "74c3257d321b",
+  "./js/parent/endings-link.js": "1a2260f2998a",
+  "./js/parent/endings-names.js": "c7716c3bbe1a",
+  "./js/parent/endings-sandbox/db.js": "fb1938312e96",
+  "./js/parent/endings-sandbox/saved-world.js": "2e7b3d3c09a2",
   "./js/parent/gallery.js": "1955737d133b",
   "./js/parent/gate.js": "29fd9fd1cf92",
   "./js/parent/home-screen-move.js": "05b243480924",
@@ -4623,6 +4638,7 @@ const PRECACHE_REVISIONS = {
   "./js/world/word-parcels.js": "62d2e522a81f",
   "./js/world/world-unlock-watch.js": "859dc63d0d7f",
   "./manifest.webmanifest": "157e80a0c4db",
+  "./rayna/endings.html": "99584a33978e",
   "./rayna/index.html": "4fbdfb52a111",
   "./rayna/listen.html": "1278715958ea",
   "./veer/index.html": "4c92d7779e3c"

@@ -8,6 +8,7 @@ import { prepareToyPhoto, addToyPhoto, flushToyPhotos, withPhotoImportsPaused, p
 // Everything here is local: nothing is ever sent anywhere.
 
 import { parentShareLinks } from "./share-links.js";
+import { endingsSection } from "./endings-link.js";
 import { seasonSection } from "./season-preview.js";
 import { ROOF_KEY as KITE_ROOF_KEY, cleanRoof as cleanKiteRoof } from "../data/uttarayan.js";
 import * as progress from "../state/progress.js";
@@ -1738,6 +1739,7 @@ function build() {
     todaySection(refreshers),
     progressSection(refreshers),
     gallerySection(refreshers),
+    endingsSection(),
     toyPhotoSection(refreshers),
     onRight(playSection()),
     soundSection(),

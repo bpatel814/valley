@@ -1,0 +1,213 @@
+/* The funny endings page (rayna/endings.html): a grown-ups' page, words allowed.
+   Paper and ink like the listening room; the little screens are the game's own
+   reward screen (css/bridge.css) cut to the part where the ending plays. */
+* { box-sizing: border-box; }
+:root {
+  font: 16px/1.42 system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: light;
+  --paper: #f6f3e9;
+  --surface: #fffdf5;
+  --ink: #263b35;
+  --muted: #56655f;
+  --line: #cfd3c4;
+  --accent: #285e4b;
+  --accent-text: #fff;
+  --wash: #e3ecdf;
+  --funny: #f3c54f;
+  --funny-ink: #4a3500;
+  --not: #c9cdd6;
+  --not-ink: #2c3140;
+  --shadow: 0 1px 2px rgba(40, 50, 40, .12), 0 4px 14px rgba(40, 50, 40, .08);
+  --bar-h: 64px;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --paper: #161f1b;
+  --surface: #222d28;
+  --ink: #f3efe2;
+  --muted: #b9c4b6;
+  --line: #45554b;
+  --accent: #9fd2b5;
+  --accent-text: #10271c;
+  --wash: #2b3a32;
+  --funny: #e9b93a;
+  --funny-ink: #2a1d00;
+  --not: #59606e;
+  --not-ink: #f1f3f8;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 4px 14px rgba(0, 0, 0, .3);
+}
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  padding: 0 max(12px, env(safe-area-inset-right)) calc(var(--bar-h) + 24px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+}
+body.is-player-open { overflow: hidden; }
+h1, h2, h3, h4 { margin: 0; line-height: 1.15; }
+h1, h2, h3 { font-family: Georgia, "Times New Roman", serif; }
+[hidden] { display: none !important; }
+a { color: var(--accent); }
+
+.ep-btn, .ep-chip, .ep-tab, .ep-link {
+  font: inherit; color: var(--ink); cursor: pointer; touch-action: manipulation;
+}
+.ep-btn {
+  min-height: 44px; padding: .45rem .95rem; border-radius: 12px;
+  border: 1px solid var(--line); background: var(--surface); font-weight: 650;
+}
+.ep-btn:disabled { opacity: .5; cursor: default; }
+.ep-btn--go { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.ep-btn--quiet { background: transparent; }
+.ep-link { background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; min-height: 0; }
+:is(.ep-btn, .ep-chip, .ep-tab, .ep-link, .ep-thumb):focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.ep-head {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+  max-width: 1240px; margin: 0 auto; padding: max(16px, env(safe-area-inset-top)) 0 8px;
+}
+.ep-head h1 { font-size: clamp(1.9rem, 6vw, 2.8rem); }
+#ep-theme { flex: none; white-space: nowrap; }
+@media (max-width: 480px) {
+  .ep-intro .ep-note { font-size: .84rem; }
+  #ep-theme { padding: .4rem .7rem; font-size: .9rem; }
+}
+.ep-sub { margin: .25rem 0 0; color: var(--muted); }
+.ep-note { color: var(--muted); font-size: .9rem; margin: .4rem 0; }
+
+.ep-intro { max-width: 1240px; margin: 6px auto 4px; }
+.ep-intro .ep-btn--go { font-size: 1.08rem; padding: .6rem 1.2rem; }
+
+.ep-tabs, .ep-filters {
+  display: flex; flex-wrap: wrap; gap: 8px; max-width: 1240px; margin: 12px auto 0;
+}
+/* The filters stay in reach on a long scroll, on one line that slides sideways. */
+.ep-filters {
+  position: sticky; top: 0; z-index: 15; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
+  margin: 8px -12px 0; padding: 8px 12px; background: color-mix(in srgb, var(--paper) 94%, transparent);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+.ep-filters::-webkit-scrollbar { display: none; }
+.ep-chip { flex: none; }
+.ep-tab {
+  min-height: 44px; padding: .4rem 1rem; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--surface); font-weight: 700; font-size: 1.02rem;
+}
+.ep-tab[aria-pressed='true'] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.ep-chip {
+  min-height: 40px; padding: .3rem .85rem; border-radius: 999px; border: 1px solid var(--line);
+  background: transparent; font-weight: 600; font-size: .95rem;
+}
+.ep-chip[aria-pressed='true'] { background: var(--wash); border-color: var(--accent); }
+.ep-chip .ep-count { color: var(--muted); font-weight: 500; margin-left: .25em; }
+
+.ep-list { max-width: 1240px; margin: 4px auto 0; }
+.ep-shelf { margin-top: 26px; }
+.ep-shelf > h2 { font-size: 1.45rem; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+.ep-shelf > .ep-note { margin-top: 4px; }
+.ep-picture { margin-top: 18px; }
+.ep-picture-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.ep-picture-head .ep-model { width: 40px; height: 40px; flex: none; border-radius: 10px; background: #fffaf0; border: 1px solid var(--line); padding: 3px; }
+.ep-picture-head .ep-model svg { width: 100%; height: 100%; display: block; }
+.ep-picture-head h3 { font-size: 1.18rem; }
+.ep-picture-head .ep-note { margin: 0; }
+.ep-grid {
+  display: grid; gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(min(46%, 210px), 1fr));
+}
+.ep-empty { padding: 18px; border: 1px dashed var(--line); border-radius: 14px; color: var(--muted); }
+
+.ep-card {
+  display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line);
+  border-radius: 14px; overflow: hidden; box-shadow: var(--shadow);
+}
+.ep-card[data-mark='funny'] { border-color: var(--funny); box-shadow: 0 0 0 2px var(--funny); }
+.ep-card[data-mark='not'] { opacity: .72; }
+.ep-thumb { position: relative; display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; touch-action: manipulation; }
+.ep-play {
+  position: absolute; right: 8px; bottom: 8px; z-index: 5; display: grid; place-items: center;
+  width: 38px; height: 38px; border-radius: 50%; background: rgba(255, 253, 245, .92); color: #263b35;
+  font-size: 15px; box-shadow: 0 1px 4px rgba(0, 0, 0, .25); pointer-events: none;
+}
+.ep-card-text { padding: 8px 10px 4px; flex: 1; }
+.ep-card-text h4 { font-size: .98rem; font-weight: 700; }
+.ep-meta { margin: 3px 0 0; color: var(--muted); font-size: .82rem; }
+.ep-badge { display: inline-block; padding: 0 .45em; border-radius: 6px; background: var(--wash); color: var(--ink); font-size: .78rem; font-weight: 650; white-space: nowrap; }
+.ep-card-marks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 6px 8px 8px; }
+.ep-card-marks .ep-btn { min-height: 44px; padding: .2rem; font-size: 1.15rem; }
+.ep-mark[aria-pressed='true'][data-mark='funny'] { background: var(--funny); color: var(--funny-ink); border-color: var(--funny); }
+.ep-mark[aria-pressed='true'][data-mark='not'] { background: var(--not); color: var(--not-ink); border-color: var(--not); }
+
+/* The game's reward screen, cut to the left 76% of her iPad (1180 x 820): the right
+   part holds the "next picture" card there. Positions inside match the game's, so
+   people stand, walk and land where they do on her screen. */
+.ep-screen {
+  position: relative; width: 100%; aspect-ratio: 897 / 820; overflow: hidden;
+  background: #dfe9f7 var(--ep-scene, none) left center / auto 100% no-repeat;
+  isolation: isolate; contain: layout paint;
+}
+.ep-screen--names { aspect-ratio: 1180 / 820; background-position: center; background-size: cover; }
+.ep-screen .bridge.is-reward .bridge-preview { left: 10.5%; width: 78.9%; bottom: 16%; height: 70%; cursor: default; }
+.ep-screen .bridge.is-reward .bridge-reward { pointer-events: none; }
+.ep-screen .bridge-gag.is-ready { cursor: pointer; }
+.ep-thumb .ep-screen .bridge-gag, .ep-thumb .ep-screen .bridge-preview { pointer-events: none !important; }
+.ep-screen .ep-loading { position: absolute; inset: 0; display: grid; place-items: center; color: #4d5a54; font-size: .85rem; }
+.ep-screen .ep-failed { position: absolute; inset: auto 6px 6px; padding: 4px 6px; border-radius: 6px; background: rgba(255, 253, 245, .92); color: #6a3412; font-size: .8rem; }
+
+/* Name writing: the game's own parcel scene, in a box the shape of her iPad. Her
+   letters live only on her iPad, so the tag shows the name in plain capitals. */
+.ep-screen--names .ep-names-host { position: absolute; inset: 0; }
+.ep-screen--names .parcel-scene { position: absolute; inset: 0; }
+.ep-screen--names .ep-name-tag {
+  display: grid; place-items: center; width: 100%; height: 100%;
+  font: 800 clamp(9px, 3.2cqw, 40px)/1 "Chalkboard SE", "Comic Sans MS", "Segoe Print", system-ui, sans-serif;
+  letter-spacing: .12em; color: #8a4fb3;
+}
+.ep-screen--names { container-type: inline-size; }
+
+.ep-bar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  min-height: var(--bar-h); padding: 8px max(12px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  background: color-mix(in srgb, var(--surface) 94%, transparent); border-top: 1px solid var(--line);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+.ep-tally { font-weight: 650; font-size: .95rem; }
+.ep-foot { max-width: 1240px; margin: 36px auto 0; }
+.ep-copytext { position: fixed; left: 12px; right: 12px; bottom: calc(var(--bar-h) + 12px); height: 40vh; z-index: 25; font: 13px/1.4 ui-monospace, Menlo, monospace; background: var(--surface); color: var(--ink); border: 2px solid var(--accent); border-radius: 12px; padding: 10px; }
+
+/* The player: as big as the screen allows. Landscape puts the controls where the
+   game puts its "next picture" card; portrait stacks them under the picture. */
+.ep-player {
+  position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column;
+  background: var(--paper);
+  padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+}
+.ep-p-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ep-pos { color: var(--muted); font-size: .92rem; font-weight: 600; }
+.ep-p-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
+.ep-p-screen { flex: none; width: min(100%, calc((100dvh - 330px) * 897 / 820)); align-self: center; border-radius: 14px; overflow: hidden; box-shadow: var(--shadow); }
+.ep-p-screen.is-names { width: min(100%, calc((100dvh - 330px) * 1180 / 820)); }
+.ep-p-side { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.ep-p-title { font-size: 1.3rem; }
+.ep-p-meta { margin: 0; color: var(--muted); font-size: .92rem; }
+.ep-p-marks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ep-p-marks .ep-btn { min-height: 56px; font-size: 1.12rem; }
+.ep-p-nav { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.ep-quick { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: .92rem; color: var(--muted); cursor: pointer; }
+.ep-quick input { width: 22px; height: 22px; accent-color: var(--accent); flex: none; }
+@media (orientation: landscape) and (min-width: 640px) {
+  .ep-p-body { flex-direction: row; align-items: stretch; }
+  .ep-p-screen, .ep-p-screen.is-names { width: auto; height: 100%; max-height: calc(100dvh - 80px); aspect-ratio: 897 / 820; max-width: 72vw; align-self: flex-start; }
+  .ep-p-screen.is-names { aspect-ratio: 1180 / 820; max-width: 70vw; }
+  .ep-p-screen > .ep-screen { height: 100%; width: auto; }
+  .ep-p-side { flex: 1; justify-content: center; padding: 0 4px; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .ep-p-title { font-size: 1.05rem; }
+  .ep-p-marks .ep-btn { min-height: 46px; }
+  .ep-p-side .ep-note { display: none; }
+}
+@media (min-width: 900px) {
+  .ep-grid { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+}

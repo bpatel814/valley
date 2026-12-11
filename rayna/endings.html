@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- The game's code asks for its pictures as "assets/...", from the game's own folder. -->
+<base href="../">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="light dark">
+<title>Funny endings · Rayna’s Valley</title>
+<!-- A grown-ups' page: every funny ending the game can play, by picture, to watch with
+     its sounds and mark funny or not. It plays the game's own endings from the game's
+     own data (js/data/drawing-gags.js), so new ones appear here by themselves.
+     It saves nothing of hers: the import map below swaps the game's storage modules
+     for stand-ins that keep everything in memory, so her drawings, progress and the
+     list of endings she has seen cannot be opened or changed from here. -->
+<script type="importmap">{"imports":{
+  "./js/state/db.js": "./js/parent/endings-sandbox/db.js",
+  "./js/state/saved-world.js": "./js/parent/endings-sandbox/saved-world.js"
+}}</script>
+<script>try{var t=localStorage.getItem('valley.endings.theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t;else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';}catch(e){}document.documentElement.classList.add('reduced-motion');
+setTimeout(function(){if(!window.__endingsReady){var s=document.getElementById('ep-sub');if(s)s.textContent='The endings could not load on this device. Reload the page; if it still fails, open the game once and come back.';}},15000);</script>
+<link rel="stylesheet" href="css/bridge.css">
+<link rel="stylesheet" href="css/word-alive.css">
+<link rel="stylesheet" href="css/endings.css">
+</head>
+<body>
+<header class="ep-head">
+  <div class="ep-heading">
+    <h1>Funny endings</h1>
+    <p id="ep-sub" class="ep-sub" role="status">Loading the endings…</p>
+  </div>
+  <button id="ep-theme" class="ep-btn ep-btn--quiet" type="button" aria-pressed="false">Dark mode</button>
+</header>
+
+<section class="ep-intro" aria-label="Start">
+  <button id="ep-start" class="ep-btn ep-btn--go" type="button" disabled>▶ Watch them one by one</button>
+  <p class="ep-note">Tap 😂 or 😐 as each one ends; it moves on by itself. When you are done, <b>Copy my picks</b> and paste them into the chat. Marks stay on this device only. Nothing here changes her game.</p>
+</section>
+
+<nav class="ep-tabs" aria-label="Which endings">
+  <button type="button" class="ep-tab" data-tab="draw" aria-pressed="true">Draw along</button>
+  <button type="button" class="ep-tab" data-tab="names" aria-pressed="false">Name writing</button>
+</nav>
+<nav class="ep-filters" aria-label="Show">
+  <button type="button" class="ep-chip" data-filter="all" aria-pressed="true">All</button>
+  <button type="button" class="ep-chip" data-filter="open" aria-pressed="false">Not marked yet</button>
+  <button type="button" class="ep-chip" data-filter="funny" aria-pressed="false">😂 Funny</button>
+  <button type="button" class="ep-chip" data-filter="not" aria-pressed="false">😐 Not funny</button>
+</nav>
+
+<main id="ep-list" class="ep-list"></main>
+
+<footer class="ep-foot">
+  <p id="ep-build" class="ep-note"></p>
+  <p class="ep-note"><a href="./?world=rayna">Open Rayna’s Valley</a> · <button id="ep-clear" class="ep-link" type="button">Clear my marks</button></p>
+</footer>
+
+<div class="ep-bar" role="region" aria-label="Your picks">
+  <span id="ep-tally" class="ep-tally" role="status">No marks yet</span>
+  <button id="ep-copy" class="ep-btn ep-btn--go" type="button">Copy my picks</button>
+</div>
+
+<div id="ep-player" class="ep-player" role="dialog" aria-modal="true" aria-labelledby="ep-p-title" hidden>
+  <div class="ep-p-top">
+    <button id="ep-close" class="ep-btn ep-btn--quiet" type="button">‹ All endings</button>
+    <span id="ep-pos" class="ep-pos"></span>
+  </div>
+  <div class="ep-p-body">
+    <div id="ep-p-screen" class="ep-p-screen"></div>
+    <div class="ep-p-side">
+      <h2 id="ep-p-title" class="ep-p-title"></h2>
+      <p id="ep-p-meta" class="ep-p-meta"></p>
+      <div class="ep-p-marks">
+        <button type="button" class="ep-btn ep-mark" data-mark="funny" aria-pressed="false">😂 Funny</button>
+        <button type="button" class="ep-btn ep-mark" data-mark="not" aria-pressed="false">😐 Not funny</button>
+      </div>
+      <div class="ep-p-nav">
+        <button id="ep-prev" type="button" class="ep-btn ep-btn--quiet">‹ Back</button>
+        <button id="ep-again" type="button" class="ep-btn ep-btn--quiet">↻ Again</button>
+        <button id="ep-next" type="button" class="ep-btn ep-btn--quiet">Skip ›</button>
+      </div>
+      <label class="ep-quick"><input id="ep-quick" type="checkbox"> Start at the joke (skip her drawing’s own turn)</label>
+      <p id="ep-p-hint" class="ep-note"></p>
+    </div>
+  </div>
+</div>
+
+<textarea id="ep-copytext" class="ep-copytext" readonly hidden aria-label="Your picks as text"></textarea>
+<script type="module" src="js/parent/endings-gallery.js"></script>
+</body>
+</html>
