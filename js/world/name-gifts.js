@@ -71,19 +71,34 @@ export function nameGift(person, edition) {
 const paintedTricks = {
   dada: [['sneeze', 0.08, 0.30, 0.18, -12, 'center'], ['puff', 0.10, 0.33, 0.2, 0, 'center'], ['mustache', 0.5, 0.315, 0.17, 0, 'center'],
     ['slippers', 0.87, 0.53, 0.15, -20, 'center']],
-  daddy: [['head-look', 0.52, 0.215, 0.22, -6, 'above'], ['proud', 0.5, 0.43, 0.2, 0, 'center'], ['smooch', 0.5, 0.44, 0.2, 0, 'center'], ['phone', 0.17, 0.27, 0.18, -20, 'center']],
-  hiralba: [['dunk', 0.27, 0.31, 0.17, -8, 'below'], ['tada', 0.31, 0.38, 0.16, 0, 'center'], ['sweep', 0.92, 0.86, 0.17, -20, 'center']],
+  daddy: [['proud', 0.5, 0.43, 0.2, 0, 'center'], ['smooch', 0.5, 0.40, 0.2, 0, 'center'], ['phone', 0.17, 0.30, 0.18, -20, 'center']],
+  hiralba: [['dunk', 0.27, 0.31, 0.17, -8, 'below'], ['tada', 0.33, 0.37, 0.16, 0, 'center'], ['sweep', 0.92, 0.86, 0.17, -20, 'center']],
   ba: [['scratch', 0.15, 0.30, 0.17, 0, 'center']],
   mama: [['sneeze', 0.66, 0.30, 0.16, 10, 'center'], ['crosseyed', 0.53, 0.245, 0.15, 0, 'center'], ['sing', 0.79, 0.28, 0.17, -10, 'center']],
   veer: [['juggle', 0.50, 0.22, 0.2, 15, 'center']],
   ishan: [['reach', 0.50, 0.26, 0.2, 0, 'center']],
   rayna: [['hug', 0.50, 0.54, 0.22, 0, 'center']],
 };
+// Which gifts each trick suits (Dec 10 night outside review): no animal toy as a
+// mustache or a broom, nothing to eat on feet, a nose or near a sneeze, only long
+// things as a back scratcher, only cuddly toys get a kiss.
+const ANIMALS = ['mouse', 'duck', 'rabbit'];
+const trickSuits = {
+  mustache: key => !ANIMALS.includes(key) && key !== 'cocoa',
+  sweep: key => ['trumpet', 'pinwheel', 'drum', 'accordion'].includes(key),
+  scratch: key => ['pinwheel', 'trumpet'].includes(key),
+  smooch: key => ANIMALS.includes(key),
+  slippers: key => key !== 'cocoa',
+  sneeze: key => key !== 'cocoa' && key !== 'bow',
+  crosseyed: key => key !== 'cocoa',
+  phone: key => key !== 'cocoa',
+  tada: key => key !== 'cocoa',
+};
 /** The painted trick for this person and edition, or null for the classic pose with
  * the gift on an ear, a hat or the feet. Fixed per edition, so a saved tag replays it
  * (older tags made before Dec 10 night may now show a different trick with the same gift). */
 export function nameGiftTrick(personId, key, edition) {
-  const tricks = (paintedTricks[personId] || []).filter(trick => !(trick[0] === 'slippers' && key === 'cocoa'));
+  const tricks = (paintedTricks[personId] || []).filter(trick => trickSuits[trick[0]]?.(key) ?? true);
   if (!tricks.length || actors[personId]?.[0] === key) return null;
   // The classic pose is only funny when the gift goes somewhere silly.
   const classic = ['hand', 'floor'].includes(wearableSpot(key, personId)) ? [] : [null];

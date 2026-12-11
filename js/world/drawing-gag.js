@@ -224,6 +224,7 @@ export function playDrawingGag({ stage, preview, gag, png, dressed = false, free
     function reset() {
       place(gag.pose); setX(0); setMirror(false);
       for (const s of spots) { s.move.querySelectorAll('.gag-overlay').forEach(node => node.remove()); s.move.style.transform = ''; }
+      body.style.transform = '';
       if (gag.popout) person.style.transform = hidden();
       spots.forEach((s, i) => { putProp(i, (Array.isArray(gag.spot) ? gag.spot : [gag.spot])[i]); s.spot.style.opacity = '1'; });
     }
@@ -356,6 +357,13 @@ export function playDrawingGag({ stage, preview, gag, png, dressed = false, free
         }));
       },
       // Sat on: her drawing goes flat and stays flat (until a replay).
+      // Up off the ground and stays there (Ishan floating on his balloon).
+      lift: ([, height = 0.25, ms = 1600]) => {
+        const end = `translateY(${-height * size(state.pose).h}px)`;
+        const done = animate(body, [{ transform: 'none' }, { transform: end }], { duration: ms, easing: 'ease-in-out' });
+        body.style.transform = end;
+        return done;
+      },
       flat: ([, ms = 260]) => Promise.all(spots.map(({ move }) => {
         move.style.transformOrigin = '50% 100%';
         const done = animate(move, [{ transform: 'none' }, { transform: 'scale(1.25,.62)', offset: 0.6 }, { transform: 'scale(1.32,.42)' }], { duration: ms, easing: 'ease-in' });

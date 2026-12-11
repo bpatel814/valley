@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "df150665926d";
+const CACHE_VERSION = "4ff3a9aea16a";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -4370,8 +4370,8 @@ const PRECACHE_REVISIONS = {
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/way-back.css": "be37a3eeb234",
   "./css/word-alive.css": "d465f988c374",
-  "./demo.html": "c69bb7abd698",
-  "./index.html": "772f1ed6e3a5",
+  "./demo.html": "244fc5e3a570",
+  "./index.html": "347b2aa97997",
   "./js/app.js": "2f875da4497f",
   "./js/audio/music.js": "28ee46dc47a9",
   "./js/audio/recorder.js": "772f7771a61d",
@@ -4389,7 +4389,7 @@ const PRECACHE_REVISIONS = {
   "./js/data/discovery-phrases.js": "3b3c24d6b468",
   "./js/data/discovery.js": "605d227ff6f3",
   "./js/data/doctor.js": "dbe4f266c17a",
-  "./js/data/drawing-gags.js": "f017418745ef",
+  "./js/data/drawing-gags.js": "1ee67624b29f",
   "./js/data/drawings.js": "4ded5ba9214c",
   "./js/data/dressed/balloon.js": "e63e93804362",
   "./js/data/dressed/bearfriend.js": "442846fde510",
@@ -4556,7 +4556,7 @@ const PRECACHE_REVISIONS = {
   "./js/world/discovery-size-scene.js": "21d84b981a1b",
   "./js/world/drawing-alive.js": "eed1cb55aec4",
   "./js/world/drawing-dress.js": "da8d763fb079",
-  "./js/world/drawing-gag.js": "21d718661936",
+  "./js/world/drawing-gag.js": "1a9c5a835e6d",
   "./js/world/drawing-pictures.js": "74806cb9048d",
   "./js/world/family-christmas.js": "bbd9d80a4f3b",
   "./js/world/family-mural.js": "354d41dac727",
@@ -4579,7 +4579,7 @@ const PRECACHE_REVISIONS = {
   "./js/world/mandir-surprises.js": "0098dae4f2b8",
   "./js/world/mandir.js": "4749c2832c1b",
   "./js/world/mark-magic.js": "b4df884e2ac0",
-  "./js/world/name-gifts.js": "7ca1201da456",
+  "./js/world/name-gifts.js": "b0ea0bda761b",
   "./js/world/palette.js": "face2cb20a96",
   "./js/world/picture-view.js": "60448bd37230",
   "./js/world/pip.js": "ad027a8abd3b",
