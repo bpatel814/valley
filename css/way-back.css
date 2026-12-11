@@ -60,7 +60,9 @@
 
 /* Pressed: the doorway sinks a little, at once. */
 #app .way-back.is-down { transform: translateY(2px) scale(.96); }
-#app .way-back:focus-visible { outline: 4px solid #2f6db3; outline-offset: 2px; }
+/* Keyboard focus (and the Christmas tree dialog's own first focus): a warm ring that
+   follows the arch, not a blue box. */
+#app .way-back:focus-visible { outline: 3px solid #f2b33d; outline-offset: 3px; }
 /* Reduced motion: the first-visit lean becomes a still warm glow for a moment. */
 #app .way-back.is-inviting { filter: drop-shadow(0 0 6px #ffd25c) drop-shadow(0 0 2px #ffe48a) drop-shadow(0 4px 0 rgba(58, 34, 20, .28)); }
 #app .way-back.is-control-cued { outline: 4px solid #94734c !important; outline-offset: 2px !important; }
@@ -172,6 +174,9 @@ html #app .stories > .story-browse.way-back > span.way-back-frame { left: 0; top
    a little clear: the story shelf's first book and the top of Ba's window. */
 html[data-ipad-chrome="fullscreen"] #app .stories[data-story-mode="library"] .stories-main { padding-left: calc(var(--gutter) + var(--wb-w) + 8px); }
 html[data-ipad-chrome="fullscreen"] #app .family-home .fh-room-window { top: max(23%, calc(118px + var(--wb-w) * 7 / 6)); }
+/* Name writing in full screen: a little smaller there, so it ends above her name's
+   letter tray. */
+html[data-ipad-chrome="fullscreen"] #app .meadow.learning-screen { --wb-w: 76px; }
 
 /* Ba's window starts just under the doorway everywhere, so a tap on its top is never
    a tap on the way out. */

@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "4ff3a9aea16a";
+const CACHE_VERSION = "d7de07c10588";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -4368,10 +4368,10 @@ const PRECACHE_REVISIONS = {
   "./css/valley-home.css": "f1a1a9c6ef78",
   "./css/valley.css": "82ee5449becc",
   "./css/water-garden.css": "d3fe8dce39f5",
-  "./css/way-back.css": "be37a3eeb234",
+  "./css/way-back.css": "8ba7c49f5028",
   "./css/word-alive.css": "d465f988c374",
-  "./demo.html": "244fc5e3a570",
-  "./index.html": "347b2aa97997",
+  "./demo.html": "8de83651600d",
+  "./index.html": "65afb85cccf1",
   "./js/app.js": "2f875da4497f",
   "./js/audio/music.js": "28ee46dc47a9",
   "./js/audio/recorder.js": "772f7771a61d",
