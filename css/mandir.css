@@ -522,3 +522,18 @@ html.reduced-motion .mandir-room * { animation: none !important; }
 .mandir-cow[data-layer='front'] { z-index: 6; }
 .mandir-cow[hidden] { display: none; }
 .mandir-cow-hit { z-index: 7; }
+/* The funnier surprises (Dec 10 night, js/world/mandir-funny.js). Each is placed by
+   its bottom centre in the stage's own pixels. */
+.mandir-funny img { filter: drop-shadow(0 3px 3px #3c264030); transition: none; }
+.mandir-peek-clip { position: absolute; overflow: hidden; pointer-events: none; }
+.mandir-peek { position: absolute; pointer-events: auto; min-width: 0; min-height: 0; }
+.mandir-ishan { z-index: 9; }
+.mandir-ishan img,
+.mandir-peek img { object-position: center bottom; }
+.mandir-achoo { z-index: 9; }
+.mandir-achoo img { object-position: center bottom; }
+.mandir-vaanar { z-index: 9; }
+.mandir-vaanar img { object-position: center bottom; }
+.mandir-mor { z-index: 4; }
+.mandir-mor-feather { z-index: 9; }
+.mandir-mor-feather.is-worn { z-index: 6; pointer-events: none; }

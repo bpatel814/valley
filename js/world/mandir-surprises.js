@@ -12,10 +12,13 @@
 //   mushak      Ganpati's mouse runs and hides under a puja thing on the rug; twice.
 //   ganpati_modak  Ganpati Bappa asks for one, two or three modaks; she gives them.
 //   hanuman_leap   Hanuman leaves his seat and flies the room with the mountain; she taps him.
+// and since Dec 10 night the funnier ones in js/world/mandir-funny.js: baby Ishan's
+// peekaboo, Mushak's big sneeze, the little monkey, and the peacock's dance.
 
 import sfx from '../audio/sfx.js';
 import { SURPRISE_ART, MANDIR_SCENE } from './mandir-scene.js';
 import { SURPRISES, pickSurprise, spend } from './mandir-puja.js';
+import { openFunny } from './mandir-funny.js';
 
 export { SURPRISES };
 
@@ -542,6 +545,20 @@ export function openSurprises(ctx) {
     await wait(500);
   }
 
+  // ------------------------------------------------------------ the funnier ones (Dec 10 night)
+  const funny = openFunny({
+    ctx,
+    stage,
+    wait,
+    soon,
+    live,
+    keep: (el) => leftovers.add(el),
+    fromScene,
+    centreOf,
+    ms,
+    roomWidth,
+  });
+
   // ------------------------------------------------------------ the runner
   const RUN = {
     kanha_hide: () => ctx.kanha.playHide({ finds: ctx.getRecord().finds }),
@@ -551,6 +568,10 @@ export function openSurprises(ctx) {
     mushak,
     ganpati_modak: ganpatiModak,
     hanuman_leap: hanumanLeap,
+    ishan_peek: funny.ishan_peek,
+    mushak_achoo: funny.mushak_achoo,
+    vaanar: funny.vaanar,
+    mor: funny.mor,
   };
 
   async function run({ returning = false } = {}) {
@@ -573,6 +594,7 @@ export function openSurprises(ctx) {
         // A broken surprise must never break the mandir.
       }
       clearLeftovers();
+      funny.reset();
       ctx.murtis.hanuman.layer.getAnimations?.().forEach((a) => a.cancel());
       claimProp = claimMurti = null;
       delete stage.dataset.surprise;
@@ -599,6 +621,7 @@ export function openSurprises(ctx) {
         return true;
       }
       if (claimMurti?.(what)) return true;
+      if (running && funny.claim(what)) return true;
       return false;
     },
     get running() {
@@ -611,6 +634,7 @@ export function openSurprises(ctx) {
       for (const t of timers) cancel(t);
       timers.clear();
       clearLeftovers();
+      funny.reset();
       ctx.murtis.hanuman.layer.getAnimations?.().forEach((a) => a.cancel());
       ctx.kanha.stop();
       delete stage.dataset.surprise;

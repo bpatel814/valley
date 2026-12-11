@@ -818,6 +818,55 @@ const TRIM = {
   mandir_ganpati: 4, mandir_hanuman: 4, mandir_done: 4, mandir_flute: 5, shh: 30, mandir_agarbatti: 10,
 };
 
+// The funnier mandir surprises (Dec 10 night, js/world/mandir-funny.js). Following
+// Neon's listening advice: no synthesized laughter or shrieks; soft breaths and
+// rounded sine and triangle chirps; the "Achoo!" itself is the narrator's line.
+Object.assign(SOUNDS, {
+  // Mushak sniffs the marigold: a quick little in-breath.
+  mandir_sniff(t,out) {
+    noiseBurst({t0:t,dur:.11,center:800,sweepTo:1800,q:.9,peak:.14,buffer:pink(),out});
+  },
+  // "Ah... ah... AH...": a longer, higher in-breath each time, with a tiny squeak.
+  mandir_ah1(t,out) { ahBreath(t, out, 0); },
+  mandir_ah2(t,out) { ahBreath(t, out, 1); },
+  mandir_ah3(t,out) { ahBreath(t, out, 2); },
+  // The sneeze's puff of air, rounded and falling (the narrator says "Achoo!").
+  mandir_choo(t,out) {
+    noiseBurst({t0:t,dur:.32,center:1600,sweepTo:500,q:.6,peak:.2,buffer:pink(),out});
+    tone({type:'triangle',f0:620,f1:330,t0:t+.01,dur:.18,peak:.06,attack:.008,out});
+  },
+  // The little monkey: two or three bouncy toy-like "oo-oo!" glides.
+  mandir_monkey(t,out) {
+    const n = Math.random() < .5 ? 2 : 3, p = variation();
+    for (let i = 0; i < n; i++) {
+      tone({f0:520*p*(1+i*.06),f1:880*p*(1+i*.06),t0:t+i*.1,dur:.07,peak:.12,attack:.01,out});
+      tone({type:'triangle',f0:1040*p,f1:1700*p,t0:t+i*.1,dur:.05,peak:.025,attack:.01,out});
+    }
+  },
+  // The peacock: a soft, sweet two-note trill (never its real scream).
+  mandir_peacock(t,out) {
+    [[0,1047,1319],[.12,1319,1175],[.24,1047,1319],[.36,1319,1568]].forEach(([d,f0,f1]) =>
+      tone({f0,f1,t0:t+d,dur:.09,peak:.08,attack:.008,out}));
+  },
+  // The tail opens: a silky rustle of feathers sweeping up, and a bright pentatonic shimmer.
+  mandir_fan(t,out) {
+    noiseBurst({t0:t,dur:.6,center:700,sweepTo:2400,q:.8,peak:.16,buffer:pink(),out});
+    [1047,1175,1319,1568,1760,2093].forEach((f0,i) =>
+      tone({type:'triangle',f0,t0:t+.25+i*.075,dur:.42,peak:.06,attack:.006,out}));
+  },
+  // A dancing peacock shivers its feathers: a soft dry rattle.
+  mandir_rattle(t,out) {
+    for (let i = 0; i < 16; i++)
+      noiseBurst({t0:t+i*.032,dur:.024,center:2800+(i%3)*400,q:1.2,peak:.09*(1-i/22),buffer:pink(),out});
+  },
+});
+function ahBreath(t, out, step) {
+  const dur = .34 + step * .1;
+  noiseBurst({t0:t,dur,center:800+step*100,sweepTo:1500+step*300,q:.9,peak:.12+step*.02,buffer:pink(),out});
+  tone({f0:900+step*120,f1:1250+step*180,t0:t+.04,dur:dur*.8,peak:.035,attack:.06,out});
+}
+Object.assign(TRIM, { mandir_sniff: 23, mandir_ah1: 14, mandir_ah2: 14, mandir_ah3: 14, mandir_choo: 8.3, mandir_monkey: 5, mandir_peacock: 7.5, mandir_fan: 8.7, mandir_rattle: 33 });
+
 /** Names play() accepts. */
 export const NAMES = Object.keys(SOUNDS);
 

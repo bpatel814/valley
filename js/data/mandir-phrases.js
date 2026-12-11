@@ -173,6 +173,18 @@ const NARRATOR = {
   mandir_say_modak_yum: guide('Yum yum! Thank you, says Gunpatee Bup-paa!', 'Surprise: he eats his modaks'),
   mandir_say_hanuman_fly: guide('Whoosh! Hunumaan is flying with the mountain! Tap him!', "Surprise: Hanuman's big leap"),
   mandir_say_cow_moo: guide("Moo! The cow loves Kaanha's music.", 'Surprise: the cow arrives'),
+  // Dec 10 night, the funnier surprises: a few words each, never over the joke (Neon).
+  mandir_say_ishan_who: guide("Peekaboo! Who's that?", 'Surprise: baby Ishan peeks out the first time'),
+  mandir_say_ishan_peekaboo: guide('Peekaboo! There you are.', 'Surprise: baby Ishan pops out'),
+  mandir_say_ishan_found: guide('Peekaboo, Ishan!', 'Surprise: baby Ishan pops out the last time'),
+  mandir_say_achoo: guide('Uh oh! A tickly nose!', 'Surprise: Mushak sniffs the marigold'),
+  mandir_say_achoo_sneeze: guide('Achoo!', "Surprise: Mushak's big sneeze"),
+  mandir_say_achoo_bless: guide('Bless you, Mushak!', 'Surprise: after his big sneeze'),
+  mandir_say_vaanar: guide('A little monkey!', 'Surprise: the monkey arrives and rings the bell'),
+  mandir_say_vaanar_silly: guide('Silly monkey!', "Surprise: the monkey sits on Dada's shoulder"),
+  mandir_say_vaanar_cheeks: guide('Look at his cheeks!', 'Surprise: the monkey stuffs his cheeks with a laddoo'),
+  mandir_say_mor_tap: guide('Tap the peacock!', 'Surprise: a peacock comes to Kanha'),
+  mandir_say_mor_dada: guide('Dada looks like Kaanha!', "Surprise: the peacock's feather lands in Dada's hair"),
 };
 
 /** Every mandir line, family and narrator, merged into PHRASES by js/data/phrases.js.
@@ -230,4 +242,16 @@ export const MANDIR_SAY = Object.freeze({
   modak_3: [null, 'mandir_say_modak_3'],
   modak_yum: [null, 'mandir_say_modak_yum'],
   hanuman_fly: [null, 'mandir_say_hanuman_fly'],
+  // The funnier surprises (Dec 10 night).
+  ishan_who: [null, 'mandir_say_ishan_who'],
+  ishan_peekaboo: [null, 'mandir_say_ishan_peekaboo'],
+  ishan_found: [null, 'mandir_say_ishan_found'],
+  achoo: [null, 'mandir_say_achoo'],
+  achoo_sneeze: [null, 'mandir_say_achoo_sneeze'],
+  achoo_bless: [null, 'mandir_say_achoo_bless'],
+  vaanar: [null, 'mandir_say_vaanar'],
+  vaanar_silly: [null, 'mandir_say_vaanar_silly'],
+  vaanar_cheeks: [null, 'mandir_say_vaanar_cheeks'],
+  mor_tap: [null, 'mandir_say_mor_tap'],
+  mor_dada: [null, 'mandir_say_mor_dada'],
 });

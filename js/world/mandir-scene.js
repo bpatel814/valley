@@ -92,6 +92,24 @@ export const SURPRISE_ART = Object.freeze({
   mushak: { ready: true, sit: ROOT + 'mandir-mushak.webp', run: ROOT + 'mandir-mushak-run.webp' },
   ganpati_modak: { ready: true, modak: ROOT + 'mandir-modak.webp', plate: ROOT + 'mandir-modak-plate.webp' },
   hanuman_leap: { ready: true, fly: ROOT + 'mandir-hanuman-fly.webp' },
+  // Dec 10 night, the funnier ones (js/world/mandir-funny.js). Baby Ishan's peekaboo
+  // uses his existing barefoot pictures; the monkey, the peacock and Mushak's sneeze
+  // were painted for them by Astra (animals only: no new art of family or deities).
+  ishan_peek: {
+    ready: true,
+    peek: 'assets/art/final/people/ishan/looking.webp',
+    pop: 'assets/art/final/people/ishan/kite-cheer.webp',
+    wave: 'assets/art/final/family-home/ishan-greeting.webp',
+  },
+  mushak_achoo: { ready: true, ah: ROOT + 'mandir-mushak-ah.webp', choo: ROOT + 'mandir-mushak-choo.webp' },
+  vaanar: {
+    ready: true,
+    sit: ROOT + 'mandir-vaanar-sit.webp',
+    leap: ROOT + 'mandir-vaanar-leap.webp',
+    cheeks: ROOT + 'mandir-vaanar-cheeks.webp',
+    namaste: ROOT + 'mandir-vaanar-namaste.webp',
+  },
+  mor: { ready: true, walk: ROOT + 'mandir-mor-walk.webp', dance: ROOT + 'mandir-mor-dance.webp', feather: ROOT + 'mandir-feather.webp' },
 });
 
 // The aarti's Hanuman Chalisa: Ba and Dada singing it at home (Balk, Dec 10: "my

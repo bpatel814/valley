@@ -153,7 +153,11 @@ export function foundKanha(record) {
 
 // ---------------------------------------------------------------- surprises
 // After a whole puja, one or two surprises drawn at random (js/world/mandir-surprises.js).
-export const SURPRISES = Object.freeze(['kanha_hide', 'petals', 'bell_echo', 'kanha_cow', 'mushak', 'ganpati_modak', 'hanuman_leap']);
+// The last four are the funnier ones from Dec 10 night (js/world/mandir-funny.js).
+export const SURPRISES = Object.freeze([
+  'kanha_hide', 'petals', 'bell_echo', 'kanha_cow', 'mushak', 'ganpati_modak', 'hanuman_leap',
+  'ishan_peek', 'mushak_achoo', 'vaanar', 'mor',
+]);
 const RECENT = 8;
 
 /** How many surprises a finished puja earns: one or two. */
