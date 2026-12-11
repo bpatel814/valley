@@ -67,7 +67,6 @@ export const paintedPoses = {
   ],
   "daddy": [
     "boothands",
-    "bottom",
     "broccoli",
     "brows",
     "catching",
@@ -140,7 +139,6 @@ export const paintedPoses = {
     "counting",
     "crosseyed",
     "crown",
-    "doctor",
     "drive",
     "feed",
     "holding-gift",

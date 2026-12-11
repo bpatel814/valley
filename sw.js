@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "315f93af90a3";
+const CACHE_VERSION = "0166f5ebcdc4";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -384,7 +384,6 @@ const PRECACHE = [
   "./assets/art/final/people/dada/tasting.webp",
   "./assets/art/final/people/dada/water.webp",
   "./assets/art/final/people/daddy/boothands.webp",
-  "./assets/art/final/people/daddy/bottom.webp",
   "./assets/art/final/people/daddy/broccoli.webp",
   "./assets/art/final/people/daddy/brows.webp",
   "./assets/art/final/people/daddy/catching.webp",
@@ -444,7 +443,6 @@ const PRECACHE = [
   "./assets/art/final/people/mama/counting.webp",
   "./assets/art/final/people/mama/crosseyed.webp",
   "./assets/art/final/people/mama/crown.webp",
-  "./assets/art/final/people/mama/doctor.webp",
   "./assets/art/final/people/mama/drive.webp",
   "./assets/art/final/people/mama/feed.webp",
   "./assets/art/final/people/mama/holding-gift.webp",
@@ -2881,7 +2879,6 @@ const PRECACHE_REVISIONS = {
   "./assets/art/final/people/dada/tasting.webp": "7fcb7163f56d",
   "./assets/art/final/people/dada/water.webp": "16662744e679",
   "./assets/art/final/people/daddy/boothands.webp": "62ba8460a454",
-  "./assets/art/final/people/daddy/bottom.webp": "bea4cfff8970",
   "./assets/art/final/people/daddy/broccoli.webp": "6fa08c112ac7",
   "./assets/art/final/people/daddy/brows.webp": "39062422bc0d",
   "./assets/art/final/people/daddy/catching.webp": "1e65c57babff",
@@ -2948,7 +2945,6 @@ const PRECACHE_REVISIONS = {
   "./assets/art/final/people/mama/counting.webp": "8c8a14a4b238",
   "./assets/art/final/people/mama/crosseyed.webp": "656f6444ea36",
   "./assets/art/final/people/mama/crown.webp": "54d6cc633427",
-  "./assets/art/final/people/mama/doctor.webp": "5f4e1cf3aabf",
   "./assets/art/final/people/mama/drive.webp": "0ff4ce75be15",
   "./assets/art/final/people/mama/feed.webp": "ba1568c7a900",
   "./assets/art/final/people/mama/holding-gift.webp": "1e0b14f3a11d",
@@ -4480,8 +4476,8 @@ const PRECACHE_REVISIONS = {
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/way-back.css": "a3e26d3183df",
   "./css/word-alive.css": "d465f988c374",
-  "./demo.html": "834be53a082b",
-  "./index.html": "a5058971b7ca",
+  "./demo.html": "6a87ab10120d",
+  "./index.html": "8c611386592d",
   "./js/app.js": "2f875da4497f",
   "./js/audio/music.js": "28ee46dc47a9",
   "./js/audio/recorder.js": "772f7771a61d",
@@ -4499,7 +4495,7 @@ const PRECACHE_REVISIONS = {
   "./js/data/discovery-phrases.js": "3b3c24d6b468",
   "./js/data/discovery.js": "605d227ff6f3",
   "./js/data/doctor.js": "dbe4f266c17a",
-  "./js/data/drawing-gags.js": "bd8bf1ab4eaa",
+  "./js/data/drawing-gags.js": "aa351453373e",
   "./js/data/drawings.js": "4ded5ba9214c",
   "./js/data/dressed/balloon.js": "e63e93804362",
   "./js/data/dressed/bearfriend.js": "442846fde510",
@@ -4559,7 +4555,7 @@ const PRECACHE_REVISIONS = {
   "./js/data/message-day-phrases.js": "4a87c59a8753",
   "./js/data/message-day.js": "6663909868c3",
   "./js/data/music-band.js": "da150cc7ef67",
-  "./js/data/people-poses.js": "613579e297d7",
+  "./js/data/people-poses.js": "4e1cf37711f2",
   "./js/data/people.js": "90631e86ed5b",
   "./js/data/phrases.js": "262dfd8231ad",
   "./js/data/picnic.js": "4ceed9fe74ab",
