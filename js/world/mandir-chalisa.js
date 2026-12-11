@@ -1,8 +1,9 @@
 // The Hanuman Chalisa while Rayna circles the aarti thali (Balk, Dec 9: "add in some
-// Hanuman Chalisa ... That can be like the Arthi part"). A licensed recording, one
-// excerpt a day in turn (see CHALISA in mandir-scene.js and its credits file). It is
-// played through Web Audio so it can fade out gracefully on every device: when her
-// circles are done it carries on to the end of the sung line, then fades.
+// Hanuman Chalisa ... That can be like the Arthi part"). Since Dec 10 it is Ba and
+// Dada's own singing, one piece a day in turn (see CHALISA in mandir-scene.js and
+// its credits file). It is played through Web Audio so it can fade out gracefully
+// on every device: when her circles are done it carries on to the end of the
+// chaupai, then fades.
 
 import { ensure, isMuted } from '../audio/sfx.js';
 import { volumeGain } from '../audio/speech.js';
@@ -22,7 +23,7 @@ function load(ctx, file) {
   return buffers.get(file);
 }
 
-/** Today's excerpt: the three take turns, one a day. */
+/** Today's piece: they take turns, one a day. */
 export function chalisaFor(day) {
   const n = Math.floor(Date.parse(day + 'T12:00:00Z') / 86400000) || 0;
   return CHALISA[((n % CHALISA.length) + CHALISA.length) % CHALISA.length];

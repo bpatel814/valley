@@ -1030,7 +1030,8 @@ export function openMandir(host, onBack, { from } = {}) {
     giveTo(who, { fromAt, speak });
     if (inPuja()) later(() => pointTo(nextTarget()), 2600);
   }
-  // Dada's own recording of the Chalisa line wins; otherwise the licensed recording.
+  // A Chalisa line recorded on this device in Grown-ups wins; otherwise Ba and Dada's
+  // singing that ships with the game.
   const chalisa = openChalisa();
   let familyChalisa = null;
   function startChalisa() {

@@ -1,10 +1,16 @@
-Hanuman Chalisa excerpts used in Rayna's Valley (the aarti at Ba and Dada's mandir)
+Hanuman Chalisa pieces used in Rayna's Valley (the aarti at Ba and Dada's mandir)
 
-Recording: "Sri Hanuman Chalisa", sung by P.B. Sreenivas, music by M. Ranga Rao.
-Published by Saregama Carnatic Classical (YouTube video gNfEy_rbU4Q, "Best of P.B. Sreenivas
-Devotional Hits"), released under Creative Commons Attribution 3.0 (CC BY 3.0).
-Source file: https://commons.wikimedia.org/wiki/File:Best_of_P.B._Sreenivas_Devotional_Hits_-_Sri_Krishna_Ashtaga_-_Sri_Hanuman_Chalisa_-_Carnatic_Music.webm
-Licence: https://creativecommons.org/licenses/by/3.0/
-Changes: three short excerpts (the refrain and the first chaupais), faded in and out,
-mixed to mono, level-matched and re-encoded as MP3.
+Recording: Ba and Dada singing the Hanuman Chalisa at home, recorded on a phone on
+10 December 2026 and given by the family for this game. It is the family's own
+recording; please do not reuse it elsewhere.
+Changes: five pieces of about half a minute each, in the Chalisa's own order (the
+opening dohas; "Jai Hanuman gyan gun sagar"; "Sankat te Hanuman chhudave"; "Jai jai
+jai Hanuman gosain"; the closing chaupais and doha), each cut at the breaths between
+chaupais. Rumble filtered out, two stray claps cut, a cough turned down, the
+loudest hand claps softened, levels evened, a little room echo added. Nothing else was added: a
+drone was tried and left out because it did not sit with their singing.
 Text: Hanuman Chalisa by Goswami Tulsidas (16th century, public domain).
+
+Until 10 December 2026 the game used three excerpts of P.B. Sreenivas's recording
+(music M. Ranga Rao, Saregama Carnatic Classical, CC BY 3.0, from
+commons.wikimedia.org). Those files are no longer part of the game.

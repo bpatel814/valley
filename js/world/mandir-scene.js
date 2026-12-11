@@ -94,13 +94,18 @@ export const SURPRISE_ART = Object.freeze({
   hanuman_leap: { ready: true, fly: ROOT + 'mandir-hanuman-fly.webp' },
 });
 
-// The aarti's Hanuman Chalisa: three excerpts of P.B. Sreenivas's recording (music
-// M. Ranga Rao, Saregama Carnatic Classical, CC BY 3.0; credits in
-// assets/audio/mandir-chalisa.CREDITS.txt), one a day in turn. `phrases` are the
-// seconds where a sung line ends and the music breathes: once her circles are done
-// the chant fades out at the next of them rather than mid-word.
+// The aarti's Hanuman Chalisa: Ba and Dada singing it at home (Balk, Dec 10: "my
+// parents singing Hanuman Chalisa ... use that as the Hanuman Chalisa clips"). Five
+// pieces of their recording, tidied and levelled, one a day in turn (credits in
+// assets/audio/mandir-chalisa.CREDITS.txt). `phrases` are the seconds where a
+// chaupai ends and they breathe: once her circles are done the singing fades out
+// at the next of them rather than mid-word. The files are numbered in the
+// Chalisa's own order; the list is turned so that piece 1 fell on the day they
+// went in (Dec 10 2026) and the days after follow the Chalisa.
 export const CHALISA = Object.freeze([
-  { file: 'assets/audio/mandir-chalisa-1.mp3', seconds: 23.6, phrases: [5.7, 10.25, 14.8, 19.9] },
-  { file: 'assets/audio/mandir-chalisa-2.mp3', seconds: 22.1, phrases: [3.7, 8.85, 13.55, 17.7] },
-  { file: 'assets/audio/mandir-chalisa-3.mp3', seconds: 22.0, phrases: [4.9, 8.4, 13.95, 18.1] },
+  { file: 'assets/audio/mandir-chalisa-4.mp3', seconds: 27, phrases: [6.82, 13.32, 19.45] }, // Aur devta chitt na dharai ... Jai jai jai Hanuman gosain ... Jo sat bar path kar koi
+  { file: 'assets/audio/mandir-chalisa-5.mp3', seconds: 29.5, phrases: [6.72, 13.17, 19.66, 25.23] }, // Jo yah padhe Hanuman Chalisa ... Pavan tanay sankat haran ... Siyavar Ramchandra ki jai
+  { file: 'assets/audio/mandir-chalisa-1.mp3', seconds: 26.5, phrases: [6.6, 13.33, 19.32] }, // Opening dohas: Guru charan saroj raj ... Buddhiheen tanu janike
+  { file: 'assets/audio/mandir-chalisa-2.mp3', seconds: 27.8, phrases: [6.77, 13.53, 20.14] }, // Jai Hanuman gyan gun sagar ... Kanchan baran biraj subesa
+  { file: 'assets/audio/mandir-chalisa-3.mp3', seconds: 26.6, phrases: [6.43, 13.03, 19.29] }, // Sankat te Hanuman chhudave ... Charon jug partap tumhara
 ]);

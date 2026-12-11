@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "8f8129af90f4";
+const CACHE_VERSION = "7f3afff49e59";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -496,6 +496,8 @@ const PRECACHE = [
   "./assets/audio/mandir-chalisa-1.mp3",
   "./assets/audio/mandir-chalisa-2.mp3",
   "./assets/audio/mandir-chalisa-3.mp3",
+  "./assets/audio/mandir-chalisa-4.mp3",
+  "./assets/audio/mandir-chalisa-5.mp3",
   "./assets/icons/favicon.ico",
   "./assets/icons/icon-192.png",
   "./assets/icons/icon-512.png",
@@ -3007,9 +3009,11 @@ const PRECACHE_REVISIONS = {
   "./assets/audio-review/woof.mp3": "f77755b38b73",
   "./assets/audio/mama-break-heart.mp3": "bef716199852",
   "./assets/audio/mama-timer-heart.mp3": "1496fe3a79d5",
-  "./assets/audio/mandir-chalisa-1.mp3": "40f5d8e0d7f7",
-  "./assets/audio/mandir-chalisa-2.mp3": "9b783ab70d33",
-  "./assets/audio/mandir-chalisa-3.mp3": "d756fcbd6302",
+  "./assets/audio/mandir-chalisa-1.mp3": "e3a72d7c5592",
+  "./assets/audio/mandir-chalisa-2.mp3": "43f8795e850f",
+  "./assets/audio/mandir-chalisa-3.mp3": "d10efba0f6b4",
+  "./assets/audio/mandir-chalisa-4.mp3": "0471b47bfdf9",
+  "./assets/audio/mandir-chalisa-5.mp3": "d820763e5c12",
   "./assets/icons/favicon.ico": "e694a9da3e85",
   "./assets/icons/icon-192.png": "6a0a5942f409",
   "./assets/icons/icon-512.png": "a396ecaccbd3",
@@ -4268,8 +4272,8 @@ const PRECACHE_REVISIONS = {
   "./css/valley.css": "82ee5449becc",
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/word-alive.css": "d465f988c374",
-  "./demo.html": "58455e1d8c94",
-  "./index.html": "ce7e24b5725d",
+  "./demo.html": "f6e69e2b05e2",
+  "./index.html": "a68494adac10",
   "./js/app.js": "2f875da4497f",
   "./js/audio/music.js": "28ee46dc47a9",
   "./js/audio/recorder.js": "772f7771a61d",
@@ -4469,12 +4473,12 @@ const PRECACHE_REVISIONS = {
   "./js/world/kite-sounds.js": "14fcd43c644f",
   "./js/world/lazy-screen.js": "8647303991a8",
   "./js/world/living-guidance.js": "969ea229f963",
-  "./js/world/mandir-chalisa.js": "2c68602af746",
+  "./js/world/mandir-chalisa.js": "511206cb77db",
   "./js/world/mandir-kanha.js": "b9c599b1bc86",
   "./js/world/mandir-puja.js": "02c142586720",
-  "./js/world/mandir-scene.js": "d57bb4e691db",
+  "./js/world/mandir-scene.js": "f607954636ed",
   "./js/world/mandir-surprises.js": "a31d94376e5f",
-  "./js/world/mandir.js": "6501c44c5a5b",
+  "./js/world/mandir.js": "4749c2832c1b",
   "./js/world/mark-magic.js": "b4df884e2ac0",
   "./js/world/name-gifts.js": "309ad8668bea",
   "./js/world/palette.js": "face2cb20a96",
