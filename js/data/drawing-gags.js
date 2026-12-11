@@ -522,6 +522,11 @@ export const WORD_GAGS = Object.freeze({
   GHOST: [NEW.laundry],
   PUMPKIN: [NEW.barbell],
   KITE: [NEW.cape],
+  // From Jan 2 the Christmas scene is packed away and these three come in as plain
+  // pictures (words.js JANUARY_WINTER_ART), so they share their Draw along picture's joke.
+  STAR: [pick('star', 'mama-flips-star-pancake')],
+  BELL: [pick('bell', 'dada-is-a-baby')],
+  SNOW: [pick('snowman', 'dada-copies-snowman')],
 });
 
 /** The funny endings writing this word can bring (none for words without one). */
