@@ -33,8 +33,8 @@ export const GAG_POSES = Object.freeze({
   'daddy/missing-glasses': { art: P + 'daddy/missing-glasses', h: 1.08, spots: { beside: [-0.08, 0.30, 0.40, 0.34, 0] } },
   'daddy/proud':           { art: P + 'daddy/proud', h: 1, spots: { face: [0.5, 0.2, 0.74, 0.32, 0], chin: [0.5, 0.425, 0.66, 0.19, 0], beard: [0.5, 0.47, 0.36, 0.20, 0], under: [0.5, 0.5, 0.5, 0.32, 180] } },
   'daddy/smooch':          { art: P + 'daddy/smooch', h: 1, spots: { hands: [0.5, 0.53, 0.5, 0.25, 0], kiss: [0.5, 0.45, 0.5, 0.25, 0] } },
-  'daddy/tada':            { art: P + 'daddy/tada', h: 1.2, spots: { lensL: [0.41, 0.30, 0.28, 0.15, -8], lensR: [0.60, 0.30, 0.28, 0.15, 8], box: [0.49, 0.19, 0.62, 0.24, 0] } },
-  'daddy/phone':           { art: P + 'daddy/phone', h: 1, spots: { ear: [0.22, 0.29, 0.44, 0.15, 50] } },
+  'daddy/tada':            { art: P + 'daddy/tada', h: 1.2, spots: { lensL: [0.41, 0.30, 0.28, 0.15, -8], lensR: [0.60, 0.30, 0.28, 0.15, 8], box: [0.49, 0.22, 0.66, 0.27, 0] } },
+  'daddy/phone':           { art: P + 'daddy/phone', h: 1, spots: { ear: [0.20, 0.29, 0.40, 0.30, 45] } },
   'daddy/tickle':          { art: P + 'daddy/tickle', h: 1, spots: { beard: [0.5, 0.37, 0.52, 0.17, 0], near: [1.0, 0.2, 0.55, 0.3, -10], cheek: [0.82, 0.21, 0.55, 0.3, -18], tip: [0.5, 0.47, 0.34, 0.2, 0] } },
   'daddy/lick':            { art: P + 'daddy/lick', h: 1, spots: { hands: [0.28, 0.53, 0.56, 0.32, 0] } },
   'dada/laughing':         { art: P + 'dada/laughing', h: 0.98, spots: { cover: [0.5, 0.33, 1.7, 0.80, 0], lifted: [0.8, -0.06, 1.3, 0.5, 22],
@@ -47,13 +47,13 @@ export const GAG_POSES = Object.freeze({
   'dada/mustache':         { art: P + 'dada/mustache', h: 1, spots: { mustL: [0.34, 0.31, 0.24, 0.23, -90], mustR: [0.66, 0.31, 0.24, 0.23, 90, 1], must: [0.5, 0.315, 0.52, 0.11, 0] } },
   'dada/snowman':          { art: P + 'dada/snowman', h: 1, spots: { beside: [1.25, 0.62, 0.8, 0.75, 0] } },
   'dada/puff':             { art: P + 'dada/puff', h: 1, spots: { mouth: [0.09, 0.33, 0.40, 0.30, -90], away: [-1.0, -0.3, 0.40, 0.30, -200], head: [0.55, 0.02, 0.5, 0.24, 0] } },
-  'mama/crosseyed':        { art: P + 'mama/crosseyed', h: 1, spots: { nose: [0.53, 0.24, 0.24, 0.12, 0], boop: [0.92, 0.24, 0.5, 0.26, -12] } },
+  'mama/crosseyed':        { art: P + 'mama/crosseyed', h: 1, spots: { nose: [0.53, 0.24, 0.24, 0.12, 0], boop: [0.84, 0.25, 0.62, 0.32, -12] } },
   'mama/tree':             { art: P + 'mama/tree', h: 1.2, spots: { beside: [1.3, 0.56, 1.0, 0.84, 0] } },
   'mama/sneeze':           { art: P + 'mama/sneeze', h: 1.0, spots: { nose: [0.62, 0.22, 0.34, 0.18, 10], blown: [1.3, -0.02, 0.36, 0.2, 35] } },
   'mama/sing':             { art: P + 'mama/sing', h: 1, spots: { mic: [0.79, 0.27, 0.32, 0.25, -15] } },
   'mama/unicorn':          { art: P + 'mama/unicorn', h: 1, spots: { beside: [1.25, 0.45, 0.8, 0.6, 0] } },
   'ba/scratch':            { art: P + 'ba/scratch', h: 1, spots: { fist: [0.17, 0.17, 0.32, 0.5, -12] } },
-  'ba/flap':               { art: P + 'ba/flap', h: 1, spots: { beside: [1.12, 0.30, 0.5, 0.32, 0], toeL: [0.28, 0.86, 0.2, 0.12, -10], toeR: [0.43, 0.95, 0.2, 0.12, 10] } },
+  'ba/flap':               { art: P + 'ba/flap', h: 1, spots: { beside: [1.12, 0.30, 0.5, 0.32, 0], toeL: [0.27, 0.85, 0.28, 0.17, -10], toeR: [0.44, 0.94, 0.28, 0.17, 10] } },
   'hiralba/sweep':         { art: P + 'hiralba/sweep', h: 1, spots: { broom: [0.90, 0.74, 0.52, 0.58, -30] } },
   'hiralba/tada':          { art: P + 'hiralba/tada', h: 1, spots: { earL: [0.31, 0.38, 0.22, 0.17, 0], earR: [0.69, 0.38, 0.22, 0.17, 0] } },
   'hiralba/fishface':      { art: P + 'hiralba/fishface', h: 1, spots: { beside: [1.3, 0.40, 0.8, 0.36, 0] } },
@@ -214,7 +214,8 @@ export const DRAWING_GAGS = Object.freeze({
     onDaddysHead('sun-hat-on-daddy'),
   ],
   rainbow: [
-    mustacheOnDada('dada-rainbow-mustache'),
+    // Over Dada's head like a hairband.
+    onDadasHead('rainbow-hairband-on-dada', 'boing'),
     walksIn('rainbow-walks-on-dadas-legs'),
   ],
   flower: [
@@ -261,9 +262,8 @@ export const DRAWING_GAGS = Object.freeze({
     onMamasNose('mama-ice-cream-on-nose', 'pop'),
   ],
   tree: [
-    walksIn('tree-walks-on-dadas-legs'),
-    { id: 'daddy-tree-beard', joke: 'under-the-chin', who: 'daddy', pose: 'daddy/proud', spot: 'under', x: 0.46, enter: 'left', land: 'pop',
-      act: [['wait', 300], ['wiggle', 'prop', 4, 3, 900, '50% 0%'], ['wait', 150], proud()] },
+    onDaddysHead('tree-hat-on-daddy', 'boing'),
+    scratchedByBa('ba-scratches-back-with-tree'),
   ],
   veer: [
     ridesChellar('little-veer-rides-chellar'),
