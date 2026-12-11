@@ -1,5 +1,6 @@
 // A small persistent keepsake on the shared map, backed only by local gallery PNGs.
 import { tapify } from "./router.js";
+import { paintArrow, paintClose } from "./way-back.js";
 import sfx from "../audio/sfx.js";
 import { openShowAndTell } from "./show-and-tell.js";
 import {
@@ -174,7 +175,8 @@ class CreationFrameController {
     const dialog = this.overlay.querySelector(".creation-frame-dialog");
     dialog.replaceChildren();
 
-    const close = iconButton("close", "close picture", "creation-frame-close", () => this.close());
+    // Dec 11: the family's painted cross and arrows (Valley js/world/way-back.js).
+    const close = paintClose(iconButton("close", "close picture", "creation-frame-close", () => this.close()));
     const large = framedPicture(this._display.png, "creation-frame-wood--large", "my valley picture");
     const tray = document.createElement("div");
     tray.className = "creation-frame-tray";
@@ -202,8 +204,8 @@ class CreationFrameController {
     controls.className = "creation-frame-actions";
     if (pages > 1) {
       controls.append(
-        iconButton("back", "previous pictures", "creation-frame-page", () => this._changePage(-1)),
-        iconButton("next", "more pictures", "creation-frame-page", () => this._changePage(1)),
+        paintArrow(iconButton("back", "previous pictures", "creation-frame-page", () => this._changePage(-1)), "back"),
+        paintArrow(iconButton("next", "more pictures", "creation-frame-page", () => this._changePage(1)), "next"),
       );
     }
     controls.appendChild(iconButton("talk", "show and tell about this picture", "creation-frame-talk", () => this._openShowAndTell()));

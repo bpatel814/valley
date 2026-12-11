@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "c701f83999e9";
+const CACHE_VERSION = "c520654e12d3";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -4383,10 +4383,10 @@ const PRECACHE_REVISIONS = {
   "./css/valley-home.css": "f1a1a9c6ef78",
   "./css/valley.css": "82ee5449becc",
   "./css/water-garden.css": "d3fe8dce39f5",
-  "./css/way-back.css": "f416ddd99ccd",
+  "./css/way-back.css": "a3e26d3183df",
   "./css/word-alive.css": "d465f988c374",
-  "./demo.html": "4490e20be844",
-  "./index.html": "981225cd8621",
+  "./demo.html": "11a368881b90",
+  "./index.html": "319ef1f20fa9",
   "./js/app.js": "2f875da4497f",
   "./js/audio/music.js": "28ee46dc47a9",
   "./js/audio/recorder.js": "772f7771a61d",
@@ -4572,7 +4572,7 @@ const PRECACHE_REVISIONS = {
   "./js/world/bus.js": "87a7141da6c6",
   "./js/world/characters.js": "f261569c5849",
   "./js/world/control-cue.js": "e862f6f15de5",
-  "./js/world/creation-frame.js": "d220fd36dff6",
+  "./js/world/creation-frame.js": "042f6c250f5d",
   "./js/world/discovery-quantity-scene.js": "5e968b7e3698",
   "./js/world/discovery-size-scene.js": "21d84b981a1b",
   "./js/world/drawing-alive.js": "eed1cb55aec4",

@@ -430,3 +430,7 @@ html.hand-left #app .cat-toy-scene .picnic-back.way-back { left: auto; right: ca
   align-self: center;
   flex: none;
 }
+
+/* The valley picture frame in Boo Hollow (off by default): the cross keeps the frame's
+   own corner place; its pages turn with the arrows. */
+#app .creation-frame-close.control-disc { position: absolute; top: -14px; right: -14px; z-index: 2; }
