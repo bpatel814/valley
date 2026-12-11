@@ -259,7 +259,7 @@ export const DRAWING_GAGS = Object.freeze({
   ],
   heart: [
     smoochedByDaddy('daddy-smooches-heart', 2),
-    earringsOnHiralBa('hiralba-heart-earrings', 'pop'),
+    onMamasNose('mama-heart-on-nose', 'pop'),
   ],
   icecream: [
     sungByMama('mama-sings-into-ice-cream'),
@@ -313,7 +313,7 @@ export const DRAWING_GAGS = Object.freeze({
   ],
   spider: [
     tickledDaddy('spider-tickles-daddy'),
-    earringsOnHiralBa('hiralba-spider-earrings', 'boing'),
+    inDadasPocket('spider-in-dadas-pocket'),
   ],
   skeleton: [
     ridesChellar('skeleton-rides-chellar'),
