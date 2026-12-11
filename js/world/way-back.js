@@ -16,8 +16,7 @@
 import settings from '../state/settings.js';
 import speech from '../audio/speech.js';
 import bus from './bus.js';
-import { christmasActive, snowySeason } from '../data/season.js';
-import { personPose } from '../data/people.js';
+import { snowySeason } from '../data/season.js';
 
 const ART = 'assets/art/final/';
 
@@ -27,14 +26,14 @@ const VIEWS = {
   // The path out into her valley under its smiling sun: snowy through February,
   // green the rest of the year, like the valley she will find.
   valley: () => ({ land: [ART + 'ui/way-back-valley-' + (snowySeason() ? 'snow' : 'green') + '.webp', 'cover', '50% 0%'], things: [] }),
-  // Ba's room, with Ba in it.
-  'ba-room'(prefs) {
-    const ba = personPose('ba', christmasActive(prefs) ? 'christmas-wave' : 'looking');
-    return { land: [ART + 'family-home/room.webp', '330% auto', '16% 80%'], things: ba ? [[ba, 'way-back-person']] : [] };
-  },
-  // Draw along's and Stories' own doors from the valley map.
-  drawings: () => ({ paper: true, things: [[ART + 'home/drawing-door.webp', 'way-back-place']] }),
-  stories: () => ({ paper: true, things: [[ART + 'home/storybook-door.webp', 'way-back-place']] }),
+  // Ba's room: her green sofa by the window, the corner she sits in. A place, not Ba
+  // herself: in the mandir Ba stands right there, and a little Ba in the doorway
+  // would read as "tap Ba" (Neon's after-look, Dec 10).
+  'ba-room': () => ({ land: [ART + 'family-home/room.webp', '300% auto', '14% 74%'], things: [] }),
+  // Draw along's and Stories' own doors from the valley map, big in the doorway on a
+  // backdrop they stand out from: the snowy sky for drawing, a wooden shelf for books.
+  drawings: () => ({ backdrop: 'sky', things: [[ART + 'home/drawing-door.webp', 'way-back-place']] }),
+  stories: () => ({ backdrop: 'shelf', things: [[ART + 'home/storybook-door.webp', 'way-back-place']] }),
 };
 
 export const WAY_BACK_PLACES = Object.freeze(Object.keys(VIEWS));
@@ -62,7 +61,7 @@ export function paintWayBack(button, to = 'valley') {
   try { prefs = settings.get?.() || {}; } catch (_) { prefs = {}; }
   const view = make(prefs);
   const frame = span('way-back-frame');
-  const scene = span('way-back-view' + (view.paper ? ' is-paper' : ''));
+  const scene = span('way-back-view' + (view.backdrop ? ' is-' + view.backdrop : ''));
   if (view.land) {
     const [src, size, position] = view.land;
     scene.style.backgroundImage = `url("${src}")`;

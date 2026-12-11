@@ -47,7 +47,8 @@
   mask: url('../assets/art/final/ui/way-back-opening.webp') 70.27% 55.17% / 169.81% 138.16% no-repeat;
   pointer-events: none;
 }
-#app .way-back > .way-back-view.is-paper { background-color: #fff6df; }
+#app .way-back > .way-back-view.is-sky { background: linear-gradient(#a9d4ff, #e8f3ff 70%, #fffaf2); }
+#app .way-back > .way-back-view.is-shelf { background: linear-gradient(#8a5630, #6b3f22); }
 #app .way-back > .way-back-frame {
   position: absolute;
   inset: 0;
@@ -55,14 +56,13 @@
   pointer-events: none;
 }
 #app .way-back-view > img { position: absolute; display: block; pointer-events: none; }
-#app .way-back-view > .way-back-person { left: 14%; bottom: -3%; height: 84%; width: auto; }
-#app .way-back-view > .way-back-place { left: 2%; top: 30%; width: 96%; height: auto; }
+#app .way-back-view > .way-back-place { left: -16%; top: 24%; width: 132%; height: auto; }
 
 /* Pressed: the doorway sinks a little, at once. */
 #app .way-back.is-down { transform: translateY(2px) scale(.96); }
-/* Keyboard focus (and the Christmas tree dialog's own first focus): a warm ring that
-   follows the arch, not a blue box. */
-#app .way-back:focus-visible { outline: 3px solid #f2b33d; outline-offset: 3px; }
+/* Keyboard focus (and the Christmas tree dialog's own first focus): a warm glow
+   around the painted shape, not a drawn ring. */
+#app .way-back:focus-visible { outline: none; filter: drop-shadow(0 0 5px #ffcf4d) drop-shadow(0 0 1.5px #fffaf0) drop-shadow(0 4px 0 rgba(58, 34, 20, .28)); }
 /* Reduced motion: the first-visit lean becomes a still warm glow for a moment. */
 #app .way-back.is-inviting { filter: drop-shadow(0 0 6px #ffd25c) drop-shadow(0 0 2px #ffe48a) drop-shadow(0 4px 0 rgba(58, 34, 20, .28)); }
 #app .way-back.is-control-cued { outline: 4px solid #94734c !important; outline-offset: 2px !important; }

@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "2b5dac162cdc";
+const CACHE_VERSION = "af3e05c2c818";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -4368,10 +4368,10 @@ const PRECACHE_REVISIONS = {
   "./css/valley-home.css": "f1a1a9c6ef78",
   "./css/valley.css": "82ee5449becc",
   "./css/water-garden.css": "d3fe8dce39f5",
-  "./css/way-back.css": "8ba7c49f5028",
+  "./css/way-back.css": "7ca54a26d0ac",
   "./css/word-alive.css": "d465f988c374",
-  "./demo.html": "40d5b045447a",
-  "./index.html": "903204307e5f",
+  "./demo.html": "69a7cca33ba4",
+  "./index.html": "765fdb744a58",
   "./js/app.js": "2f875da4497f",
   "./js/audio/music.js": "28ee46dc47a9",
   "./js/audio/recorder.js": "772f7771a61d",
@@ -4616,7 +4616,7 @@ const PRECACHE_REVISIONS = {
   "./js/world/screens/welcome.js": "f54ac2265432",
   "./js/world/show-and-tell.js": "d8f05f1ff01e",
   "./js/world/valley-places.js": "a686c0e31ee1",
-  "./js/world/way-back.js": "4871e20898ae",
+  "./js/world/way-back.js": "15c7de0df2bc",
   "./js/world/welcome-entry.js": "a460adeec00f",
   "./js/world/word-alive.js": "67651475a1bc",
   "./js/world/word-friend.js": "b28cbf40e001",
