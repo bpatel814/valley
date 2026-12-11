@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "ea35f5698c01";
+const CACHE_VERSION = "fb544365d2c9";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -4484,9 +4484,9 @@ const PRECACHE_REVISIONS = {
   "./css/valley.css": "82ee5449becc",
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/way-back.css": "a3e26d3183df",
-  "./css/word-alive.css": "dca15ce39265",
-  "./demo.html": "e71a7a035c52",
-  "./index.html": "983cec8d384c",
+  "./css/word-alive.css": "39114aa4b986",
+  "./demo.html": "f4753d0bc871",
+  "./index.html": "34650043d93a",
   "./js/app.js": "2f875da4497f",
   "./js/audio/music.js": "28ee46dc47a9",
   "./js/audio/recorder.js": "772f7771a61d",
@@ -4615,7 +4615,7 @@ const PRECACHE_REVISIONS = {
   "./js/parent/corner.js": "14107cf0961f",
   "./js/parent/endings-art.js": "b06c4fef2ab7",
   "./js/parent/endings-data.js": "7705fc750c72",
-  "./js/parent/endings-gallery.js": "b72c8d23788f",
+  "./js/parent/endings-gallery.js": "a03b46a1930d",
   "./js/parent/endings-link.js": "246abe7f8b2e",
   "./js/parent/endings-names.js": "c7716c3bbe1a",
   "./js/parent/endings-sandbox/db.js": "fb1938312e96",
@@ -4623,7 +4623,7 @@ const PRECACHE_REVISIONS = {
   "./js/parent/endings-sandbox/sfx.js": "8890356aa456",
   "./js/parent/endings-sandbox/speech.js": "1cd096db8867",
   "./js/parent/endings-word-frame.js": "45ebcafef237",
-  "./js/parent/endings-word-scene.js": "3f4ab6e987dd",
+  "./js/parent/endings-word-scene.js": "d53e298aa8a4",
   "./js/parent/endings-words.js": "108b4e45f0a6",
   "./js/parent/gallery.js": "1955737d133b",
   "./js/parent/gate.js": "29fd9fd1cf92",
@@ -4751,8 +4751,8 @@ const PRECACHE_REVISIONS = {
   "./js/world/word-parcels.js": "62d2e522a81f",
   "./js/world/world-unlock-watch.js": "859dc63d0d7f",
   "./manifest.webmanifest": "157e80a0c4db",
-  "./rayna/endings-word.html": "fb266b80c828",
-  "./rayna/endings.html": "1a07ce13e9e8",
+  "./rayna/endings-word.html": "4c100273caf1",
+  "./rayna/endings.html": "9e53173244a9",
   "./rayna/index.html": "4fbdfb52a111",
   "./rayna/listen.html": "1278715958ea",
   "./veer/index.html": "4c92d7779e3c"

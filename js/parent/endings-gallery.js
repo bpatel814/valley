@@ -447,7 +447,8 @@ async function playEntry(entry) {
   host.classList.toggle('is-words', entry.kind === 'words');
   if (entry.kind === 'words') {
     // The game's own word result scene, as she sees it on her iPad; its sounds play
-    // through this page, unlocked by his tap. "Start at the joke": the word is not said.
+    // through this page, unlocked by his tap. "Start at the joke": the word is not said and its picture
+    // is already standing there.
     const frame = wordFrame({ live: true, title: entry.title });
     host.replaceChildren(frame.element);
     player.stop = () => frame.stop();

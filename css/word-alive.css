@@ -58,11 +58,12 @@
 .word-alive[data-word="BEE"] .word-alive__visitor { bottom: 22%; }
 .word-alive[data-word="SUN"] { background: rgb(255 204 104 / 13%); }
 /* Dec 11: the sun stands high in the sky, and her word sits above where the sun ends
-   up in its funny ending (on Mama's head as a mane), so the top ray never pokes into
-   the U. Upright screens keep the usual places: the word across the top, the sun under it. */
+   up in its funny ending (centred over Mama's head, as her mane), so the top ray never
+   pokes into the U. Upright screens keep the usual places: the word across the top,
+   the sun under it. */
 @media (orientation: landscape) {
   .word-alive[data-word="SUN"] .word-alive__visitor { bottom: 35%; left: 23%; }
-  .word-alive[data-word="SUN"] .word-alive__ink { left: 39%; top: 9%; width: 30%; }
+  .word-alive[data-word="SUN"] .word-alive__ink { left: 35%; top: 9%; width: 30%; }
 }
 .word-alive[data-word="HAT"] .word-alive__ink { animation: none; }
 /* Where a written word's funny ending plays (js/world/word-friend.js): over the
@@ -234,8 +235,10 @@
   .word-alive__visitor { left: 28%; bottom: 31%; --arrival-size: 60vw; }
   .word-alive .word-alive__ink { left: 10%; width: 80%; top: 24%; }
   /* Upright, the funny ending plays between her word and the next-picture cards,
-     beside the unicorn, instead of filling the screen behind the cards (Dec 11). */
-  .word-alive .word-gag-box { left: 24%; right: 2%; top: 40%; bottom: 21%; }
+     instead of filling the screen behind the cards and off its edges (Dec 11). This
+     box keeps all 20 endings on a 412 px phone; the widest (the dog, the cow) pass in
+     front of the unicorn. */
+  .word-alive .word-gag-box { left: 8%; right: 8%; top: 43%; bottom: 21%; }
 }
 /* The tag fills with her real strokes while the parcel waits beside the paper. */
 .meadow.learning-screen[data-parcel]:not([data-parcel=""]):not(.is-word-result) .word-row {

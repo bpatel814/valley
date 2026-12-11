@@ -110,7 +110,8 @@ function untilDone(run, ms) {
 
 /**
  * Play one ending. live: motion, sounds and the word said aloud, as she gets it;
- * otherwise the still (no motion, silent) of where it ends. quick: no word said first.
+ * otherwise the still (no motion, silent) of where it ends. quick: straight to the
+ * joke (no word said, the picture's own entrance skipped).
  * Returns { done: Promise<boolean> (true once the ending has finished), stop() }.
  */
 function show({ word, gagId, art, baseArt, background: scene = {}, unicorn: unicornArt = 'characters/unicorn_cheer', winter = false, live = false, quick = false } = {}) {
@@ -133,8 +134,10 @@ function show({ word, gagId, art, baseArt, background: scene = {}, unicorn: unic
     const ink = writtenWord(word);
     run.arrival = mountArrival({
       word, picture, ink: ink.label, winter, edition: 0, snapshots: null, labels: {}, plays: {}, fresh: true,
-      reduced: () => !live, active: () => run.on && current === run,
-      sound: live ? name => sfx.play(name) : () => {},
+      // quick ("Start at the joke"): the picture is already standing there, silent, and
+      // the person walks in at once; the ending itself still moves and sounds.
+      reduced: () => !live || quick, active: () => run.on && current === run,
+      sound: live && !quick ? name => sfx.play(name) : () => {},
       inkLabel: () => writtenWord(word).label, speak: () => {},
       // The ending he chose, where the meadow would pick one and save it to her seen list.
       claimGag: async () => gag,
