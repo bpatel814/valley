@@ -2,6 +2,7 @@ import { installIdleHelp } from '../idle-help.js';
 import session from '../../state/session.js';
 import { installControlCue } from '../control-cue.js';
 import router, { muteButton, tapify, iconSVG, recoveryAction } from '../router.js';
+import { paintArrow, paintClose } from '../way-back.js';
 import bus from '../bus.js';
 import settings from '../../state/settings.js';
 import speech from '../../audio/speech.js';
@@ -417,7 +418,7 @@ const screen = {
     const panel = document.createElement('section'); panel.className = 'post-choices'; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-modal', 'true');
     panel.setAttribute('aria-label', { color: 'Choose ink color', stamp: 'Choose picture stamp', 'stamp-size': 'Choose stamp size', recipient: 'Choose your friend', destination: 'Choose a place', help: 'Picture Post help', 'message-day': 'Messages that help' }[kind]);
     const sheet = document.createElement('div'); sheet.className = 'post-choice-sheet';
-    const close = button('Close choices and return to your paper', '', () => { if (this.choicePanel === panel) this.closeChoices(); }, 'post-close-choices'); close.innerHTML = iconSVG('back'); close.append(postCaption('Back')); sheet.append(close);
+    const close = paintClose(button('Close choices and return to your paper', '', () => { if (this.choicePanel === panel) this.closeChoices(); }, 'post-close-choices')); sheet.append(close);
     const choices = document.createElement('div'); choices.className = `post-choice-grid post-choice-${kind}`;
     const validChoice = () => this.alive && token === this.visit && view === this.routeView && this.choicePanel === panel && !this.checkpointing && !this.busySaving && !this.pen?.drawing;
     const choose = action => { if (!validChoice()) return; action(); this.closeChoices(); this.refreshPeople(); this.refreshTools(); };
@@ -643,7 +644,7 @@ const screen = {
       if (draft) { const preview = document.createElement('canvas'); preview.width = 270; preview.height = 180; paintPostPaper(preview.getContext('2d'), draft.paper); const b = button(`Edit draft for ${postRecipient(draft.recipient).name}`, preview, () => this.editPaper(() => state.reopenDraft(draft.id)), 'post-album-card'); const label = document.createElement('span'); label.textContent = `Draft for ${postRecipient(draft.recipient).name}`; b.append(label); wall.append(b); }
       else { const img = document.createElement('img'); img.src = message.png; img.alt = ''; const b = button(`Open sent picture for ${postRecipient(message.recipient).name}`, img, () => this.received(message.id), 'post-album-card'); const label = document.createElement('span'); label.textContent = `For ${postRecipient(message.recipient).name}`; b.append(label, portrait(message.recipient)); if (message.opened) { const mark = document.createElement('span'); mark.className = 'post-reply-keepsake'; mark.append(image(stampArt(message.reply[0]), 'Picture reply kept here')); b.append(mark); } wall.append(b); }
     }
-    if (pages > 1) { const nav = document.createElement('nav'); nav.className = 'post-album-pages'; nav.setAttribute('aria-label', `Letter album page ${index + 1} of ${pages}`); const before = button('Previous letters page', '‹', () => this.album(index - 1)); before.disabled = index === 0; const after = button('More saved letters', '›', () => this.album(index + 1)); after.disabled = index === pages - 1; nav.append(before, after); wall.append(nav); }
+    if (pages > 1) { const nav = document.createElement('nav'); nav.className = 'post-album-pages'; nav.setAttribute('aria-label', `Letter album page ${index + 1} of ${pages}`); const before = paintArrow(button('Previous letters page', '', () => this.album(index - 1)), 'back'); before.disabled = index === 0; const after = paintArrow(button('More saved letters', '', () => this.album(index + 1)), 'next'); after.disabled = index === pages - 1; nav.append(before, after); wall.append(nav); }
     this.main.append(wall); this.footer.append(button('Make a new picture message', '＋ New picture', () => this.startPaper(), 'post-primary'));
   },
   leave(route) { if (!this.alive || this.checkpointing) return false; return router.go(route); },

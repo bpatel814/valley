@@ -11,7 +11,12 @@
    upright, while she draws, traces or paints, it is the compact size: the same
    doorway, a little smaller (those layouts were made for a 44-64 px Home and put the
    unicorn and the brushes right under it). Phones get the compact size anyway. */
-#app { --wb-w: clamp(64px, 11.4vmin, 96px); }
+#app {
+  --wb-w: clamp(64px, 11.4vmin, 96px);
+  /* A crisp cream sticker edge and a soft warm glow around every painted control
+     (doorway, arrows, cross), so each stands off snow, navy paper and busy rooms. */
+  --wb-halo: drop-shadow(0 0 1.5px #fffaf0) drop-shadow(0 0 1.5px #fffaf0) drop-shadow(0 0 1px #fffaf0) drop-shadow(0 0 7px rgba(255, 246, 226, .95));
+}
 @media (orientation: portrait) {
   #app :is(.meadow.learning-screen, .garden.learning-screen, .bridge.is-drawing, .studio) { --wb-w: 64px; }
 }
@@ -28,10 +33,14 @@
   background: none;
   outline: none;
   box-shadow: none;
-  /* A thin cream edge and a soft ground shadow keep it clear on snow, navy paper,
-     green awnings and Ba's warm walls alike. */
-  filter: drop-shadow(0 0 1.5px #fffaf0) drop-shadow(0 4px 0 rgba(58, 34, 20, .28));
+  /* A thin cream edge, a soft warm-cream glow and a ground shadow keep it clear on
+     snow, navy paper, green awnings and Ba's warm walls alike. The glow (Dec 11) is
+     for the mandir, where it stood over the window and the green curtain. */
+  filter: var(--wb-halo) drop-shadow(0 4px 0 rgba(58, 34, 20, .28));
 }
+/* Ba's room seen through the doorway, a little brighter than the room around it, so
+   the opening reads as a bright way through, not one more patch of curtain. */
+#app .way-back[data-way-to="ba-room"] > .way-back-view { filter: brightness(1.12) saturate(1.06); }
 #app .way-back > .control-caption { display: none; }
 
 #app .way-back > .way-back-view {
@@ -62,7 +71,7 @@
 #app .way-back.is-down { transform: translateY(2px) scale(.96); }
 /* Keyboard focus (and the Christmas tree dialog's own first focus): a warm glow
    around the painted shape, not a drawn ring. */
-#app .way-back:focus-visible { outline: none; filter: drop-shadow(0 0 5px #ffcf4d) drop-shadow(0 0 1.5px #fffaf0) drop-shadow(0 4px 0 rgba(58, 34, 20, .28)); }
+#app .way-back:focus-visible { outline: none; filter: drop-shadow(0 0 5px #ffcf4d) var(--wb-halo) drop-shadow(0 4px 0 rgba(58, 34, 20, .28)); }
 /* Reduced motion: the first-visit lean becomes a still warm glow for a moment. */
 #app .way-back.is-inviting { filter: drop-shadow(0 0 6px #ffd25c) drop-shadow(0 0 2px #ffe48a) drop-shadow(0 4px 0 rgba(58, 34, 20, .28)); }
 #app .way-back.is-control-cued { outline: 4px solid #94734c !important; outline-offset: 2px !important; }
@@ -104,15 +113,16 @@ html #app .garden.learning-screen .garden-header .way-back { position: relative;
 #app .bridge.is-drawing > .bridge-back.way-back { top: 8px; }
 #app .bridge.is-choosing-mode .bridge-mode-back { display: none; }
 
-/* Stories: inside a story the doorway goes back to the shelf of stories. */
-#app .stories:is([data-story-mode="story"], [data-story-mode="complete"]):not(.has-show-and-tell) > .home { display: none; }
+/* Stories: inside a story, and in her own storybook (Dec 11), the doorway goes back
+   to the shelf of stories. */
+#app .stories:is([data-story-mode="story"], [data-story-mode="complete"], [data-story-mode="book"]):not(.has-show-and-tell) > .home { display: none; }
 #app .stories > .story-browse.way-back {
   top: var(--gutter);
   left: var(--wb-left);
   padding: 0;
   gap: 0;
 }
-#app .stories:is([data-story-mode="story"], [data-story-mode="complete"]) > .story-browse.way-back { display: block; }
+#app .stories:is([data-story-mode="story"], [data-story-mode="complete"], [data-story-mode="book"]) > .story-browse.way-back { display: block; }
 #app .stories > .story-browse.way-back > span:not([class^="way-back"]) { display: none; }
 /* "Hear that again" stands just clear of the doorway (it was sized for the old circle). */
 html #app .stories .story-stage > .story-repeat { left: calc(var(--gutter) * 2 + var(--wb-w) + 6px); }
@@ -189,4 +199,221 @@ html[data-ipad-chrome="fullscreen"] #app .meadow.learning-screen { --wb-w: 76px;
   #app .doctor-line { gap: 8px; }
   #app .doctor-line .doctor-face { width: 54px; height: 54px; }
   #app .scoop-line { height: 40px; gap: 5px; }
+}
+
+/* ---- The rest of the family (Dec 11): arrows and the close disc ------------------
+   Balk, Dec 11: "she understands the arrow and stuff. It's just like weirdly off
+   center". Each job has one look everywhere, built by js/world/way-back.js:
+   - .page-arrow: turn a page or see more. A painted wooden disc with a green arrow
+     (assets/art/final/ui/page-arrow-*.webp), left = the pictures before, right = more.
+   - .card-close: put a pop-up card away and stay here. The same disc with a red
+     cross (ui/close-x.webp), on the card's own top-right corner.
+   - .way-back (above): go back to another screen, top left.
+   The disc is one whole painting filling a round button: no frame, fill or glyph
+   of the button's own, so there is nothing for it to sit off centre inside. */
+#app { --disc-w: clamp(64px, 8.4vmin, 72px); }
+#app .control-disc {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: var(--disc-w);
+  height: var(--disc-w);
+  min-width: 64px;
+  min-height: 64px;
+  aspect-ratio: 1;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  box-shadow: none;
+  outline: none;
+  color: transparent;
+  font-size: 0;
+  line-height: 0;
+  overflow: visible;
+  -webkit-tap-highlight-color: transparent;
+  /* The same cream edge and soft ground shadow as the doorway. */
+  filter: var(--wb-halo) drop-shadow(0 3px 0 rgba(58, 34, 20, .26));
+}
+#app .control-disc[hidden] { display: none; }
+#app .control-disc::before,
+#app .control-disc::after { content: none; display: none; }
+#app .control-disc > .control-disc-art {
+  position: static;
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  object-fit: contain;
+  transform: none;
+  pointer-events: none;
+}
+#app .control-disc:active,
+#app .control-disc.is-down { transform: translateY(2px) scale(.96); }
+#app .control-disc:disabled,
+#app .control-disc[aria-disabled="true"] { opacity: .35; filter: grayscale(.4); }
+#app .control-disc:focus-visible { outline: none; filter: drop-shadow(0 0 5px #ffcf4d) var(--wb-halo) drop-shadow(0 3px 0 rgba(58, 34, 20, .26)); }
+/* The painted arrow inside a "more" pill that also shows what comes next. */
+#app .control-disc-art.is-inline {
+  display: block;
+  flex: none;
+  width: clamp(34px, 5vmin, 44px);
+  height: clamp(34px, 5vmin, 44px);
+  object-fit: contain;
+  pointer-events: none;
+}
+
+/* ---- Where the cross and the arrows stand, screen by screen ------------------- */
+/* Garden, "my growing garden" panel: the cross in its top-right corner, the arrow for
+   more pictures halfway down its right edge, beside the pictures it turns. */
+#app .garden-bench > .garden-bench-back { position: absolute; top: 12px; right: 12px; left: auto; }
+#app .garden-bench > .garden-bench-more { position: absolute; top: 50%; right: 1.2%; left: auto; translate: 0 -50%; }
+/* The pictures keep a disc's width clear on both sides, so the arrow never sits on one.
+   Held upright there is no room beside them: the arrow goes to the panel's bottom-right
+   corner, under the pictures, and the row of grown plants keeps clear of it. */
+@media (orientation: landscape) {
+  #app .garden-bench > .garden-bench-plots { left: max(9%, calc(var(--disc-w) + 22px)); right: max(9%, calc(var(--disc-w) + 22px)); }
+}
+@media (orientation: portrait) {
+  #app .garden-bench > .garden-bench-more { top: auto; bottom: 12px; right: 12px; translate: none; }
+  #app .garden-bench > .garden-bench-grown { right: calc(var(--disc-w) + 24px); }
+  #app .garden-bench > .garden-bench-levels { left: 3%; right: calc(var(--disc-w) + 20px); }
+}
+
+/* Cat game, beach picnic: the one way back is the doorway to the beach's hide and
+   seek (it used to be a small turned-round arrow half under the valley doorway). */
+#app .cat-toy-scene .picnic-back.way-back {
+  position: absolute;
+  top: var(--gutter, 12px);
+  left: var(--wb-left);
+  right: auto;
+  bottom: auto;
+  z-index: 16;
+  background: none;
+  border: 0;
+  border-radius: 40% 40% 8% 8% / 34% 34% 6% 6%;
+}
+#app .cat-toy-scene[data-phase="picnic"] > .home { display: none; }
+html.hand-left #app .cat-toy-scene .picnic-back.way-back { left: auto; right: calc(var(--gutter) * 2 + var(--btn)); }
+
+/* Painting studio: "my pictures" (and its could-not-open card) close with the cross
+   on the card's top-right corner; more pictures and more colours are the arrow. While
+   any studio card is open the valley doorway steps aside, so the card's own choices
+   (or its cross) are the only way on. */
+#app .studio .studio-dialog { position: relative; }
+#app .studio .studio-dialog > .studio-dialog-close { position: absolute; top: 10px; right: 10px; z-index: 2; }
+#app .studio .studio-pictures-dialog { padding-top: calc(var(--disc-w) + 14px); }
+#app .studio:has(.studio-overlay) > .home { display: none; }
+#app .studio .studio-tray > .studio-page.control-disc { width: 100%; height: auto; min-width: 0; min-height: 0; }
+
+/* Doctor, a thank-you picture: the close cross on the picture's top-right corner
+   (the picture is min(48vw, 55vh) square in the middle), the arrow for another
+   picture where it was. The valley doorway steps aside while the picture is up. */
+#app .doctor-viewer > .doctor-put-back {
+  position: absolute;
+  left: calc(50% + min(24vw, 27.5vh) - var(--disc-w) * .62);
+  top: calc(50% - min(24vw, 27.5vh) - var(--disc-w) * .3);
+  z-index: 2;
+}
+#app .doctor-viewer > .doctor-older.control-disc { position: absolute; left: calc(50% + min(24vw, 27.5vh) + 18px); top: 50%; translate: 0 -50%; }
+#app :has(> .doctor-room .doctor-viewer:not([hidden])) > .home { display: none; }
+
+/* The valley, "see my picture": the close cross in the top-right corner. */
+#app .valley-picture-view > .valley-picture-close {
+  position: fixed;
+  top: max(var(--gutter, 12px), env(safe-area-inset-top));
+  right: max(var(--gutter, 12px), env(safe-area-inset-right));
+}
+
+/* "More" pills: what comes next, beside the family's painted arrow, on a cream face
+   in a honey-wood rim (Draw along's pictures, the story shelf, the next story). */
+#app .more-pill {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-sizing: border-box;
+  height: var(--disc-w);
+  min-height: 48px;
+  padding: 4px 8px;
+  border: 3px solid #5c341e;
+  border-radius: 999px;
+  background: #fff6e2;
+  box-shadow: inset 0 0 0 4px #e0a55a, 0 3px 0 rgba(58, 34, 20, .26);
+  color: #5c341e;
+}
+#app .more-pill > :is(.bridge-next-preview, .story-following-cover) { flex: 1 1 auto; min-width: 0; height: 100%; }
+#app .story-library__tools .more-pill,
+#app .story-complete__actions .more-pill { height: clamp(64px, 10vmin, 86px); background: #fff6e2; }
+#app .bridge-picker-pages > .bridge-page-back.control-disc { background: none; }
+
+/* Show and tell card: its two arrows side by side, its cross on the card's corner. */
+#app .show-and-tell { --disc-w: 64px; }
+#app .show-and-tell__card { position: relative; }
+#app .show-and-tell__actions { grid-template-columns: repeat(2, var(--disc-w)); gap: 12px; }
+#app .show-and-tell__card > .show-and-tell__close { position: absolute; top: -12px; right: -10px; z-index: 2; }
+
+/* The Christmas tree picture (January's roof and the summer garden): its cross on the
+   picture's top-right corner, not a back arrow top left. */
+#app .kite-memory > .kite-memory-close.control-disc {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  left: auto;
+  width: var(--disc-w);
+  background: none !important;
+  border: 0 !important;
+  box-shadow: none;
+}
+/* Name gifts: "more saved tags" shows the next tag beside the painted arrow. */
+#app .parcel-history-more > .control-disc-art.is-inline { width: 46%; height: auto; max-width: 44px; }
+
+/* Play stage (off by default): its Home is the valley doorway; its picker and tool
+   cards close with the cross on their top-right corner; their choices turn with the
+   arrows. */
+/* The stage lays its controls out itself (inline sizes): the doorway keeps its shape in
+   Home's 64 px slot (js/world/screens/play-stage.js), so no minimum width here. */
+#app .play-stage .play-stage-home.way-back { min-width: 0 !important; background: none; }
+#app .play-stage .play-stage-overlay { position: absolute; }
+#app .play-stage .play-stage-overlay > .play-stage-overlay-back.control-disc { position: absolute; top: 10px; right: 10px; z-index: 2; grid-row: auto; }
+#app .play-stage .play-stage-overlay:has(> .play-stage-overlay-back) { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; padding-top: calc(var(--disc-w) + 12px); }
+#app .play-stage .play-stage-overlay:has(> .play-stage-overlay-back) > :is(.play-stage-picker-grid, .play-stage-picker-nav) { grid-column: 1; }
+#app .play-stage .play-stage-tools-heading { justify-content: space-between; }
+#app .play-stage .play-stage-tools-heading > .control-disc { position: static; width: var(--disc-w); height: var(--disc-w); }
+#app .play-stage .play-stage-guide-close.control-disc { width: var(--disc-w); height: var(--disc-w); border-radius: 50%; padding: 0; }
+#app .play-stage:has(.play-stage-overlay) .play-stage-home.way-back { visibility: hidden; }
+
+/* Boo Hollow (Halloween, off by default): in the hollow the valley doorway; in every
+   view inside it, the doorway back to the hollow's lantern path instead. */
+#app .boo-hollow .boo-header > .boo-back.way-back { padding: 0; background: none; border: 0; }
+#app .boo-hollow:is([data-boo-view="hollow"], :not([data-boo-view])) .boo-header > .boo-back { display: none; }
+#app .boo-hollow[data-boo-view]:not([data-boo-view="hollow"]) .boo-header > .home { display: none; }
+
+/* Water garden (off by default): its Home in the header row is the valley doorway;
+   the choice drawers and the saved gardens close with the cross, top right. */
+#app .water-garden .wg-nav > .way-back { position: relative; left: 0; top: 0; flex-basis: auto; }
+#app .water-garden .wg-drawer-sheet { position: relative; padding-top: calc(var(--disc-w) + 14px); }
+#app .water-garden .wg-drawer-sheet > .wg-drawer-close { position: absolute; top: 10px; right: 10px; }
+#app .water-garden .wg-gallery > .wg-gallery-close { grid-column: 1 / -1; justify-self: end; }
+
+/* Treehouse scrapbook (off by default): a full picture closes with the cross on its
+   top-right corner; the pages turn with the arrows. */
+#app .family-picture-view { position: relative; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+#app .family-picture-view > .family-picture-back { position: absolute; top: 12px; right: 12px; }
+
+/* Picture post (off by default): its choice sheet's cross sits at the sheet's right. */
+#app .picture-post .post-choice-sheet > .post-close-choices { align-self: flex-end; padding: 0; }
+
+/* A doorway standing in a screen's own header row (Boo Hollow's 64 px row, the water
+   garden's button row) is as tall as that row and keeps its painted shape. */
+#app .boo-hollow .boo-header > .way-back,
+#app .water-garden .wg-nav > .way-back {
+  width: 55px !important;
+  height: 64px !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  align-self: center;
+  flex: none;
 }

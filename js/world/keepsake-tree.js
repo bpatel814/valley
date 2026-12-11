@@ -6,8 +6,7 @@ import settings from '../state/settings.js';
 import session from '../state/session.js';
 import sfx from '../audio/sfx.js';
 import speech from '../audio/speech.js';
-import { iconSVG } from './router.js';
-import { paintWayBack } from './way-back.js';
+import { paintWayBack, paintClose } from './way-back.js';
 import { VALLEY_THINGS } from './valley-places.js';
 
 const artRoot = 'assets/art/final/';
@@ -632,8 +631,8 @@ export function keepsakeGarden({ root, field, items, doors = [], dailyVisit }) {
         mark.style.backgroundPosition = ((tile%4)*100/3)+'% '+(Math.floor(tile/4)*100)+'%';
         setPosition(mark,row.x,row.y); board.append(mark);
       }
-      const back = button('Back from my tree picture','kite-memory-close');
-      back.innerHTML = iconSVG('back');
+      // Dec 11: put the picture away with the family's close cross, top right.
+      const back = paintClose(button('Back from my tree picture','kite-memory-close'));
       back.addEventListener('click',() => photo.close());
       photo.addEventListener('close',() => { photo.remove(); if (album.isConnected) album.focus(); },{once:true});
       photo.append(board,back); (album.closest('dialog') || root).append(photo); photo.showModal();

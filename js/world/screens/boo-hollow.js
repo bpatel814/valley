@@ -4,6 +4,7 @@ import { installIdleHelp } from '../idle-help.js';
 import { installControlCue } from '../control-cue.js';
 import session from '../../state/session.js';
 import router, { homeButton, muteButton, iconSVG, tapify } from '../router.js';
+import { paintWayBack, paintArrow } from '../way-back.js';
 import { addScenery } from '../scene.js';
 import art from '../art.js';
 import bus from '../bus.js';
@@ -63,6 +64,11 @@ export function finishBooFaceStroke(tracer, info = {}) {
 
 export class BooHollowScreen {
   constructor() { this.id = 'boo-hollow'; this.visit = new WorkshopVisit(); this._view = 0; }
+  // Which view is showing, also on the root so the one doorway per view can follow it
+  // (css/way-back.css): the hollow itself shows the valley doorway, every view inside
+  // it shows the doorway back to the hollow.
+  get view() { return this._viewName; }
+  set view(name) { this._viewName = name; if (this.root) this.root.dataset.booView = name; }
 
   async mount(host) {
     const token = this.visit.begin();
@@ -75,6 +81,7 @@ export class BooHollowScreen {
     const header = document.createElement('header'); header.className = 'boo-header';
     this.back = this._button('back to Boo Hollow', iconSVG('back'), () => this.onBack());
     this.back.className = 'btn btn--peach boo-back';
+    paintWayBack(this.back, 'boo');
     this.home = homeButton(); this.mute = muteButton();
     const title = document.createElement('h1'); title.textContent = 'Boo Hollow';
     header.append(this.home, this.back, title, this.mute);
@@ -832,8 +839,8 @@ export class BooHollowScreen {
     });
     const nav = document.createElement('footer'); nav.className = 'boo-door-caption';
     if (pages > 1) {
-      const previous = this._button('previous ghost drawings', iconSVG('back'), () => this._showCompanions(current - 1)); previous.disabled = current === 0;
-      const next = this._button('more ghost drawings', iconSVG('next'), () => this._showCompanions(current + 1)); next.disabled = current === pages - 1;
+      const previous = paintArrow(this._button('previous ghost drawings', iconSVG('back'), () => this._showCompanions(current - 1)), 'back'); previous.disabled = current === 0;
+      const next = paintArrow(this._button('more ghost drawings', iconSVG('next'), () => this._showCompanions(current + 1)), 'next'); next.disabled = current === pages - 1;
       const count = document.createElement('span'); count.textContent = `${current + 1} / ${pages}`;
       nav.append(previous, count, next);
     }

@@ -3,6 +3,7 @@ import settings from '../state/settings.js';
 import progress from '../state/progress.js';
 import speech from '../audio/speech.js';
 import sfx from '../audio/sfx.js';
+import { paintWayBack } from './way-back.js';
 
 const base = 'assets/art/final/hide/picnic-';
 const snacks = [['berry','strawberry'],['biscuit','fish biscuit'],['melon','watermelon']];
@@ -114,8 +115,9 @@ export function openPicnic(host, back) {
   }
   replay=control('Pack another picnic','picnic-repeat',start);
   replay.append(sprite(base+'shell.webp'));
-  const leave=control('Back to beach hide and seek','picnic-back',back);
-  leave.append(sprite('assets/art/final/ui/arrow_right.webp'));
+  // Dec 11: the one way back from the picnic is the doorway, showing the beach where
+  // hide and seek waits; the valley doorway steps aside meanwhile (css/way-back.css).
+  const leave=paintWayBack(control('Back to beach hide and seek','picnic-back',back),'beach');
   view.append(blanket,friends,tray,shells,replay,leave);
   host.append(view);start();
   return ()=>view.remove();

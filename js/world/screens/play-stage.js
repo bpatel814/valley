@@ -31,6 +31,7 @@ import { PLAY_STAGE_PHRASES } from '../../data/play-stage-phrases.js';
 import discoveryState from "../../state/discovery.js";
 import { discoveryBuildPreview } from "./discovery.js";
 import router, { iconSVG, muteButton, tapify } from "../router.js";
+import { paintWayBack, paintArrow, paintClose } from "../way-back.js";
 import art from "../art.js";
 import bus from "../bus.js";
 import { installIdleHelp } from "../idle-help.js";
@@ -1079,7 +1080,9 @@ export class PlayStageController {
     this.overlayHost = document.createElement("div"); this.overlayHost.className = "play-stage-overlay-host";
     this.root.append(this.surface, this.controls, this.castDock, this.overlayHost); this.host.appendChild(this.root);
 
-    this.home = button("home", "home", "play-stage-home", () => this._goHome());
+    // Dec 11: the stage's way home is the valley doorway every game has; its cards
+    // close with the painted cross and its choices turn with the painted arrows.
+    this.home = paintWayBack(button("home", "home", "play-stage-home", () => this._goHome()), "valley");
     this.back = button("back", this.enteredFromMap ? "back to the valley" : "back to the Treehouse", "play-stage-back", () => this._goBack());
     this.back.hidden = true; // Home already goes back to the valley; one way out is clearer.
     this.undo = button("undo", "undo", "play-stage-undo", () => this._undo());
@@ -1273,7 +1276,7 @@ export class PlayStageController {
     const selected = this.scene.actors.find((actor) => actor.id === this.selectedActorId);
     words.innerHTML = selected?.hidden ? "Open Friends.<br>Tap Come out."
       : this.selectedPropId ? "Drag your picture,<br>or tap it, then a spot." : "Drag a friend,<br>or tap then tap a spot.";
-    const close = button("close", "close stage help", "play-stage-guide-close", () => this._dismissGuide());
+    const close = paintClose(button("close", "close stage help", "play-stage-guide-close", () => this._dismissGuide()));
     guide.append(hand, words, close);
     const story = stageStoryContext(this.scene);
     const cue = story?.story.phase==='waiting' && STAGE_STORY_EPISODES.find(row=>row.id===story.story.episode)?.cue;
@@ -1330,7 +1333,9 @@ export class PlayStageController {
     this.root.dataset.chromeCompact = String(!!chrome.compact);
     for (const [name, r] of Object.entries(chrome.controls)) {
       const node = this[name]; if (!node) continue;
-      Object.assign(node.style, { position: "absolute", left: `${r.x}px`, top: `${r.y}px`, right: "auto", bottom: "auto", width: `${r.width}px`, height: `${r.height}px` });
+      // The doorway keeps its painted shape (6 wide to 7 tall) inside Home's square slot.
+      const width = node.classList?.contains("way-back") ? Math.round(r.height * 6 / 7) : r.width;
+      Object.assign(node.style, { position: "absolute", left: `${r.x + (r.width - width) / 2}px`, top: `${r.y}px`, right: "auto", bottom: "auto", width: `${width}px`, height: `${r.height}px` });
     }
     const r = chrome.surface;
     Object.assign(this.surface.style, { left: `${r.x}px`, top: `${r.y}px`, right: `${chrome.width - r.x - r.width}px`, bottom: `${chrome.height - r.y - r.height}px` });
@@ -1915,7 +1920,7 @@ export class PlayStageController {
     pane.dataset.stagePanel = kind; pane.setAttribute('role', 'dialog'); pane.setAttribute('aria-label', label);
     const heading = document.createElement('div'); heading.className = 'play-stage-tools-heading';
     const words = document.createElement('span'); words.textContent = label;
-    heading.append(button('back', 'back to my stage', '', () => { if (this.overlay === pane && this._canUseTools()) this._closeOverlay(); }), words);
+    heading.append(words, paintClose(button('back', 'back to my stage', 'play-stage-tools-close', () => { if (this.overlay === pane && this._canUseTools()) this._closeOverlay(); })));
     pane.appendChild(heading); this.overlayHost.appendChild(pane); this.overlay = pane;
     return pane;
   }
@@ -2597,7 +2602,7 @@ export class PlayStageController {
     if (!this.alive || this.saving || this.preparing || this.checkpointing || this.gesture) return;
     this._closeOverlay(); this.surface.inert = true;
     const overlay = document.createElement("div"); overlay.className = "play-stage-overlay"; overlay.setAttribute("role", "dialog"); overlay.setAttribute("aria-label", label);
-    const close = button("back", "back to the stage", "play-stage-overlay-back", () => { if(this.overlay===overlay && close.isConnected!==false && this._canUseTools())this._closeOverlay(); });
+    const close = paintClose(button("back", "back to the stage", "play-stage-overlay-back", () => { if(this.overlay===overlay && close.isConnected!==false && this._canUseTools())this._closeOverlay(); }));
     const grid = document.createElement("div"); grid.className = "play-stage-picker-grid";
     const question=document.createElement('div'); question.className='play-stage-picker-question'; question.textContent=label; grid.appendChild(question);
     const pages = Math.max(1, Math.ceil(choices.length / 4)); const index = ((page % pages) + pages) % pages;
@@ -2621,8 +2626,8 @@ export class PlayStageController {
     }
     const nav = document.createElement("div"); nav.className = "play-stage-picker-nav";
     if (pages > 1) {
-      const previous=button('back','previous choices','',()=> { if(this.overlay===overlay && previous.isConnected!==false && this._canUseTools())this._openPicker(label,choices,'',onChoose,index-1); });
-      const next=button('next','more choices','',()=> { if(this.overlay===overlay && next.isConnected!==false && this._canUseTools())this._openPicker(label,choices,'',onChoose,index+1); });
+      const previous=paintArrow(button('back','previous choices','',()=> { if(this.overlay===overlay && previous.isConnected!==false && this._canUseTools())this._openPicker(label,choices,'',onChoose,index-1); }),'back');
+      const next=paintArrow(button('next','more choices','',()=> { if(this.overlay===overlay && next.isConnected!==false && this._canUseTools())this._openPicker(label,choices,'',onChoose,index+1); }),'next');
       nav.append(previous,next);
     }
     overlay.append(close, grid, nav); this.overlayHost.appendChild(overlay); this.overlay = overlay;

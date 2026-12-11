@@ -34,6 +34,12 @@ const VIEWS = {
   // backdrop they stand out from: the snowy sky for drawing, a wooden shelf for books.
   drawings: () => ({ backdrop: 'sky', things: [[ART + 'home/drawing-door.webp', 'way-back-place']] }),
   stories: () => ({ backdrop: 'shelf', things: [[ART + 'home/storybook-door.webp', 'way-back-place']] }),
+  // The cat game's beach, where hide and seek waits after the picnic (Dec 11): its
+  // little red hut by the water, the cat game's own painting.
+  // Boo Hollow (Halloween, off by default): its own door picture from the valley map
+  // (the hollow tree and its path), big on the sky like Draw along's, from a view inside.
+  boo: () => ({ backdrop: 'sky', things: [[ART + 'halloween/boo-path-v1-runtime.webp', 'way-back-place']] }),
+  beach: () => ({ land: [ART + (snowySeason() ? 'winter/beach.webp' : 'hide/beach.webp'), '300% auto', '12% 30%'], things: [] }),
 };
 
 export const WAY_BACK_PLACES = Object.freeze(Object.keys(VIEWS));
@@ -81,6 +87,54 @@ export function paintWayBack(button, to = 'valley') {
   return button;
 }
 
+// ---- The rest of the family: arrows and the close disc (Dec 11) -------------------
+// Balk, Dec 11: "she understands the arrow and stuff. It's just like weirdly off
+// center". Inside a game there are three more jobs, each with one look everywhere:
+//   - turn a page or see more: a painted wooden disc with a green arrow
+//     (left = the pictures before, right = more);
+//   - put a pop-up card away and stay here: the same disc with a red cross, on the
+//     card's own top-right corner (Neon's pick: a doorway on a pop-up would read as
+//     "leave", and a left arrow already means "the page before");
+//   - go back to another screen: the doorway above, top left.
+// The disc is a whole painted picture centred in a round button: no second frame
+// around it, so nothing can sit off centre inside something else.
+const DISC = {
+  back: ART + 'ui/page-arrow-left.webp',
+  next: ART + 'ui/page-arrow-right.webp',
+  close: ART + 'ui/close-x.webp',
+};
+function paintDisc(button, kind, cls) {
+  if (!button) return button;
+  const img = document.createElement('img');
+  img.src = DISC[kind]; img.alt = ''; img.draggable = false;
+  img.className = 'control-disc-art';
+  img.setAttribute?.('aria-hidden', 'true');
+  // Whatever the button wore before (a glyph, an icon, a caption) goes: the painting
+  // is the whole button.
+  if (typeof button.replaceChildren === 'function') button.replaceChildren(img);
+  else { button.innerHTML = ''; button.append?.(img); }
+  button.classList?.add('control-disc', cls);
+  if (button.dataset) button.dataset.disc = kind;
+  if (kind === 'close') installGuard();
+  return button;
+}
+/** A page turner: `dir` 'back' (the pictures before) or 'next' (more). */
+export function paintArrow(button, dir = 'next') {
+  return paintDisc(button, dir === 'back' ? 'back' : 'next', 'page-arrow');
+}
+/** Put a pop-up card away: the painted cross, for the card's top-right corner. */
+export function paintClose(button) {
+  return paintDisc(button, 'close', 'card-close');
+}
+/** The painted arrow alone, for a "more" pill that also shows what comes next. */
+export function arrowArt(dir = 'next') {
+  const img = document.createElement('img');
+  img.src = DISC[dir === 'back' ? 'back' : 'next']; img.alt = ''; img.draggable = false;
+  img.className = 'control-disc-art is-inline';
+  img.setAttribute('aria-hidden', 'true');
+  return img;
+}
+
 // ---- She must not leave by accident mid-drawing ---------------------------------
 // A tap on a doorway counts unless another finger (or the pen) is moving on the
 // page right now, or a stroke ended a moment ago: that is a hand sweeping or a
@@ -100,9 +154,28 @@ export function wayBackAllowed(at = now()) {
   return true;
 }
 
+// A five-year-old double-taps. When a card's cross puts the card away, the second
+// tap of the pair must not land on what was under it (a dot on her painting, Sound
+// turned off). For a moment after a cross is tapped, other touches are let go.
+const AFTER_CLOSE_MS = 450;
+let shieldUntil = -Infinity;
+const onCross = target => !!target?.closest?.('.card-close');
+export function noteCardClosed(at = now()) { shieldUntil = at + AFTER_CLOSE_MS; }
+export function closeEchoBlocked(target, at = now()) { return at < shieldUntil && !onCross(target); }
+
 function installGuard() {
   if (guarded || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
   guarded = true;
+  const shield = e => {
+    if (!closeEchoBlocked(e.target)) return;
+    e.stopImmediatePropagation();
+    e.preventDefault();
+  };
+  document.addEventListener('pointerdown', shield, true);
+  document.addEventListener('click', e => {
+    if (onCross(e.target)) { noteCardClosed(); return; }
+    shield(e);
+  }, true);
   document.addEventListener('pointerdown', e => {
     contacts.set(e.pointerId, { x: e.clientX, y: e.clientY, moved: 0, lastMove: -Infinity, door: onDoor(e.target) });
   }, true);

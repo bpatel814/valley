@@ -2,6 +2,7 @@ import { GARDEN_SUBJECTS, GARDEN_PATHS } from '../data/garden-paths.js';
 import { getPrewritingGlyph } from '../data/prewriting.js';
 import speech from '../audio/speech.js';
 import sfx from '../audio/sfx.js';
+import { paintArrow, paintClose } from './way-back.js';
 
 const ns = 'http://www.w3.org/2000/svg';
 function img(key) {
@@ -46,13 +47,15 @@ export function openGardenBench(host, plots, current, choose, close) {
     window.removeEventListener('resize',render);
     dialog.close(); dialog.remove(); close();
   }
+  // Dec 11: the panel's own close cross (top right) and a painted arrow for more
+  // pictures (right edge), the same discs as every other panel and page.
   const back = control('back to tracing',dismiss);
-  back.className = 'garden-bench-back'; back.textContent = '‹';
+  back.className = 'garden-bench-back'; paintClose(back);
   const header = document.createElement('div'); header.className = 'garden-bench-levels';
   const grid = document.createElement('div'); grid.className = 'garden-bench-plots';
   const raised = document.createElement('div'); raised.className = 'garden-bench-grown';
   const next = control('more garden pictures',() => { page = (page+1) % Math.ceil(GARDEN_SUBJECTS.length/pageSize()); render(); });
-  next.className = 'garden-bench-more'; next.textContent = '›';
+  next.className = 'garden-bench-more'; paintArrow(next,'next');
   function render() {
     header.replaceChildren(); grid.replaceChildren(); raised.replaceChildren();
     for (const [i,label] of ['short broad trails','longer narrow trails','long winding trails'].entries()) {

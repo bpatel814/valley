@@ -5,7 +5,7 @@ import { DRAWINGS, drawingById, drawingShelf, drawingHasMarks, drawingSVG, glyph
 import { showLivingDrawing, showSavedDrawing, livingDrawingPng } from "../drawing-alive.js";
 import { drawingPhoto, drawingPictureIndex, visibleDrawingPictures } from "../drawing-pictures.js";
 import router, { homeButton, muteButton, tapify, recoveryAction } from "../router.js";
-import { paintWayBack } from "../way-back.js";
+import { paintWayBack, paintArrow, arrowArt } from "../way-back.js";
 import { addScenery } from "../scene.js";
 import art from "../art.js";
 import bus from "../bus.js";
@@ -407,11 +407,12 @@ export const bridge = {
       subjects.appendChild(button);
     }
     const pages = this.main.querySelector(".bridge-picker-pages");
-    pages.append(iconButton("back", "previous drawing pictures", "bridge-page bridge-page-back", () => {
+    // Dec 11: the family's painted arrows turn the pages (was a thin line arrow).
+    pages.append(paintArrow(iconButton("back", "previous drawing pictures", "bridge-page bridge-page-back", () => {
       if (!this._alive || this._workView !== view) return;
       sfx.play("tap");
       this._showPicker(model.page - 1);
-    }));
+    }), "back"));
     const dots = document.createElement("div");
     dots.className = "bridge-page-dots";
     dots.setAttribute("aria-hidden", "true");
@@ -420,7 +421,7 @@ export const bridge = {
       if (index === model.page) dot.className = "is-current";
       dots.appendChild(dot);
     }
-    const more = iconButton("next", "more drawing pictures", "bridge-page bridge-page-next", () => {
+    const more = iconButton("next", "more drawing pictures", "bridge-page bridge-page-next more-pill", () => {
       if (!this._alive || this._workView !== view) return;
       sfx.play("tap");
       this._showPicker(model.page + 1);
@@ -429,7 +430,7 @@ export const bridge = {
     preview.className = "bridge-next-preview";
     preview.setAttribute("aria-hidden", "true");
     appendSubjectArt(preview, bridgeSubjectPage(model.page + 1, this._shelf).items[0], "bridge-choice-art");
-    more.prepend(preview);
+    more.replaceChildren(preview, arrowArt("next"));
     pages.append(dots, more);
     picker.dataset.page = String(model.page + 1);
   },

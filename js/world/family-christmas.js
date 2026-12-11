@@ -3,7 +3,7 @@ import { christmasArt } from '../data/season.js';
 import progress from '../state/progress.js';
 import speech from '../audio/speech.js';
 import sfx from '../audio/sfx.js';
-import { paintWayBack } from './way-back.js';
+import { paintWayBack, paintArrow } from './way-back.js';
 
 function image(src, className = '') {
   const img = document.createElement('img');
@@ -108,13 +108,7 @@ export function addChristmasRoom(room, resting) {
         sibling.inert = false;
         delete sibling.dataset.giftBackdrop;
       }
-    }, arrow('‹')), 'ba-room'));
-  }
-  function arrow(sign) {
-    const span = document.createElement('span');
-    span.textContent = sign;
-    span.setAttribute('aria-hidden', 'true');
-    return span;
+    }), 'ba-room'));
   }
   function choosePresent() {
     clear('choose');
@@ -148,10 +142,11 @@ export function addChristmasRoom(room, resting) {
       group.append(choice);
     }
     panel.append(group);
-    if (people.length > 3) panel.append(button('more family', 'fh-xmas-next', () => {
+    // More family: the painted arrow every page turner uses (Dec 11), not a "›".
+    if (people.length > 3) panel.append(paintArrow(button('more family', 'fh-xmas-next', () => {
       page = (page + 1) % Math.ceil(people.length / 3);
       choosePerson(cookie, false);
-    }, arrow('›')));
+    }), 'next'));
     // A small child can tap the person or carry the parcel/plate to them.
     const carry = button(cookie ? 'carry cookies to a cousin' : 'carry the present to someone', 'fh-xmas-carry', () => {
       if (speak) void speech.say(cookie ? 'christmas_cookies' : 'christmas_give');

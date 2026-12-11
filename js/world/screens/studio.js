@@ -1,6 +1,7 @@
 import { installIdleHelp } from '../idle-help.js';
 import session from '../../state/session.js';
 import { installControlCue } from '../control-cue.js';
+import { paintArrow, paintClose } from '../way-back.js';
 // Open Rainbow Studio: blank paper, child-led marks, stamps, undo, save, and remix.
 import { strokeWidthAt } from "../../engine/ink.js";
 import { rainbowAt } from "../palette.js";
@@ -743,7 +744,7 @@ export const studio = {
       cells.push(gap);
     }
     if (page.pages > 1) {
-      this._pager ||= this._button("next", "more", "studio-page", () => this._turnTrayPage());
+      this._pager ||= paintArrow(this._button("next", "more", "studio-page", () => this._turnTrayPage()), 'next');
       this._pager.setAttribute("aria-label", isBrush ? "more colors" : "more stamps");
       this._pager.dataset.page = `${page.page + 1} of ${page.pages}`;
       cells.push(this._pager);
@@ -1472,7 +1473,9 @@ export const studio = {
     pictureNotice(message, "Pictures could not be opened. Your current paper is still here. Try again, or ask a grown-up for help.");
     const actions = dialog.querySelector(".studio-dialog-actions"); dialog.insertBefore(message, actions);
     const retry=this._button("next", "try opening my pictures again", "studio-dialog-retry", () => { this._closeOverlay(); void this._showPictures(); });
-    actions.append(this._button("back", "back to my paper", "studio-dialog-keep", () => this._closeOverlay()), retry);
+    // Dec 11: back to her paper is the card's own close cross, top right.
+    dialog.prepend(paintClose(this._button("back", "back to my paper", "studio-dialog-close", () => this._closeOverlay())));
+    actions.append(retry);
   },
 
   _renderPicturesOverlay() {
@@ -1507,14 +1510,17 @@ export const studio = {
       gallery.appendChild(empty);
     }
     const actions = overlay.querySelector(".studio-dialog-actions");
-    const close = this._button("back", "back to my paper", "studio-dialog-keep", () => this._closeOverlay());
-    actions.append(...[close, this._workshopButton()].filter(Boolean));
+    // Dec 11: back to her paper is the card's own close cross, top right (a left
+    // arrow here used to mean "back to my paper" beside a right arrow meaning "more").
+    const close = paintClose(this._button("back", "back to my paper", "studio-dialog-close", () => this._closeOverlay()));
+    overlay.prepend(close);
+    actions.append(...[this._workshopButton()].filter(Boolean));
     if (rows.length > 4) {
-      const next = this._button("next", "more pictures", "studio-dialog-next", () => {
+      const next = paintArrow(this._button("next", "more pictures", "studio-dialog-next", () => {
         const pages = Math.ceil(rows.length / 4);
         this._picturePage = (this._picturePage + 1) % pages;
         this._renderPicturesOverlay();
-      });
+      }), 'next');
       actions.appendChild(next);
     }
     overlay.insertBefore(gallery, actions);

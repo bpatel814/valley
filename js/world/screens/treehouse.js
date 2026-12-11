@@ -3,6 +3,7 @@
 import { installIdleHelp } from '../idle-help.js';
 import session from '../../state/session.js';
 import router, { homeButton, muteButton, tapify, iconSVG } from "../router.js";
+import { paintArrow, paintClose } from "../way-back.js";
 
 // Destinations available on the map remain intact; only duplicate tabs are hidden.
 export function treehouseTabVisible(kind) { return ['decorate','drawings','mural','family'].includes(kind); }
@@ -130,15 +131,15 @@ function pager(row, page, total, repaint) {
   const controls = document.createElement("div");
   controls.className = "family-pager";
   controls.append(
-    button("family-round tap", "previous page", "‹", () => { sfx.play("tap"); repaint((page - 1 + total) % total); }),
-    button("family-round tap", "next page", "›", () => { sfx.play("tap"); repaint((page + 1) % total); }),
+    // Dec 11: the family's painted arrows, not "‹ ›" text.
+    paintArrow(button("family-round tap", "previous page", "", () => { sfx.play("tap"); repaint((page - 1 + total) % total); }), "back"),
+    paintArrow(button("family-round tap", "next page", "", () => { sfx.play("tap"); repaint((page + 1) % total); }), "next"),
   );
   row.appendChild(controls);
 }
 
 const EMPTY_ALBUM_ART = '<svg viewBox="0 0 620 350" aria-hidden="true"><path d="M28 66c90-30 184-18 282 35 98-53 192-65 282-35v241c-91-27-185-16-282 34-97-50-191-61-282-34Z" fill="#fff9df" stroke="#6d5149" stroke-width="12" stroke-linejoin="round"/><path d="M310 101v240" stroke="#ce987a" stroke-width="8"/><path d="M75 116h182v132H75Zm288 0h182v132H363Z" fill="#fff" stroke="#dfc8a8" stroke-width="5"/><path d="M75 146v-30h30m122 0h30v30M75 218v30h30m122 0h30v-30m106-72v-30h30m122 0h30v30m-182 72v30h30m122 0h30v-30" fill="none" stroke="#ef9eb9" stroke-width="10" stroke-linecap="round"/><path d="M83 274h150m154 0h150" stroke="#e7d1b2" stroke-width="11" stroke-linecap="round"/><path d="m310 42 22 34-22 31-22-31Z" fill="#f4cd6e" stroke="#6d5149" stroke-width="6"/></svg>';
 const MAKE_PICTURE_ART = '<svg viewBox="0 0 96 96" aria-hidden="true"><path d="M50 9C27 8 10 25 10 46c0 23 22 38 40 34 12-3-3-15 8-20h14C94 55 87 12 50 9Z" fill="#ffe4a1" stroke="#634c45" stroke-width="5"/><circle cx="31" cy="31" r="7" fill="#ef9ab6"/><circle cx="50" cy="23" r="7" fill="#83bfd8"/><circle cx="70" cy="33" r="7" fill="#a88ed8"/><circle cx="28" cy="55" r="7" fill="#7ac89f"/><path d="m67 67 15 15" stroke="#634c45" stroke-width="7" stroke-linecap="round"/></svg>';
-const VIEW_BACK_ART = '<svg viewBox="0 0 72 72" aria-hidden="true"><path d="M31 15 10 36l21 21M12 36h48" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M51 18v36" stroke="#ef9ab6" stroke-width="5" stroke-linecap="round"/></svg>';
 
 function firstCreationDestination() {
   return ["studio", "bridge", "garden"].find((id) => settings.isRegionEnabled(id)) || null;
@@ -354,10 +355,11 @@ export function makeDrawingPage(rows, initialPage = 0, { unavailable = false, te
     image.src = row.png;
     image.alt = "full saved " + String(row.id || "picture") + " picture";
     image.draggable = false;
-    const close = button("family-picture-back tap", "back to my drawings", VIEW_BACK_ART, () => {
+    // Put the picture away with the family's close cross (Dec 11).
+    const close = paintClose(button("family-picture-back tap", "back to my drawings", "", () => {
       sfx.play("tap");
       paint(returnPage);
-    });
+    }));
     viewer.append(image, close);
     page.appendChild(viewer);
   };

@@ -181,7 +181,7 @@ export async function go(id, params = {}, opts = {}) {
     recovery.className = 'game-recovery';
     const message = document.createElement('p');
     message.textContent = "Let's go back to our valley.";
-    recovery.append(message, makeButton({ icon: 'home', label: 'Back to the valley', cls: 'btn--mint', onTap: () => go('map', {}, { force: true }) }));
+    recovery.append(message, paintWayBack(makeButton({ icon: 'home', label: 'Back to the valley', cls: 'btn--mint', onTap: () => go('map', {}, { force: true }) })));
     el.append(recovery);
     entry.screen = { id, onBack: () => go('map', {}, { force: true }) };
   } finally {
@@ -234,7 +234,9 @@ export function recoveryAction(icon, label, onClick) {
   const action = document.createElement('button'); action.type = 'button'; action.setAttribute('aria-label', label);
   const picture = document.createElement('span'); picture.className = 'load-recovery-icon'; picture.setAttribute('aria-hidden', 'true'); picture.innerHTML = iconSVG(icon);
   const caption = document.createElement('span'); caption.textContent = label; action.append(picture, caption);
-  action.addEventListener('click', onClick); return action;
+  action.addEventListener('click', onClick);
+  // A way home from a screen that could not open is the same doorway as every other.
+  return icon === 'home' ? paintWayBack(action) : action;
 }
 
 export function tapify(el, onTap) {

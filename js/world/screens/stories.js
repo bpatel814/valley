@@ -1,7 +1,7 @@
 // Storybook: three child-authored picture choices, spoken reactions, and a local card.
 
 import router, { homeButton, muteButton, tapify, iconSVG } from "../router.js";
-import { paintWayBack } from "../way-back.js";
+import { paintWayBack, paintArrow, arrowArt } from "../way-back.js";
 import { addScenery } from "../scene.js";
 import bus from "../bus.js";
 import { installIdleHelp } from "../idle-help.js";
@@ -633,14 +633,15 @@ export const stories = {
     const tools = document.createElement("div");
     tools.className = "story-library__tools";
     const following = (this._libraryPage + 1) % pages;
-    const more = this._button(following === 0 ? "first story pictures" : "more story pictures", iconSVG("next"), "story-page", () => {
+    const more = this._button(following === 0 ? "first story pictures" : "more story pictures", "", "story-page more-pill", () => {
         sfx.play("tap");
         this._libraryPage = following;
         this._showLibrary({ flip: true });
       });
     const nextCover = this._titles[following * PAGE_SIZE];
     const preview = pictureNode(nextCover.cover[0], nextCover.label, "story-following-cover");
-    more.appendChild(preview);
+    // The next shelf's first cover beside the family's painted arrow (Dec 11).
+    more.replaceChildren(arrowArt("next"), preview);
     tools.append(
       this._bookButton(),
       this._repeatButton(),
@@ -988,11 +989,11 @@ export const stories = {
     }
     const following = this._followingTitle(item);
     if (following) {
-      const onward = this._button("next story", iconSVG("next"), "story-page story-next-story", () => {
+      const onward = this._button("next story", "", "story-page story-next-story more-pill", () => {
         sfx.play("tap");
         this._start(following.id, false);
       });
-      onward.appendChild(pictureNode(following.cover[0], following.label, "story-following-cover"));
+      onward.replaceChildren(arrowArt("next"), pictureNode(following.cover[0], following.label, "story-following-cover"));
       actions.appendChild(onward);
     }
     controls.append(done, actions);
@@ -1085,24 +1086,26 @@ export const stories = {
     const actions = document.createElement("div");
     actions.className = "story-book__actions";
     if (totalPages > 1) {
-      const previous = this._button("previous saved stories", iconSVG("replay"), "story-book-previous", () => {
+      // Dec 11: the book's pages turn with the family's arrows (the "before" button
+      // used to wear the replay circle).
+      const previous = this._button("previous saved stories", "", "story-book-previous", () => {
         if (this._bookPage <= 0) return;
         this._bookPage--;
         this._showBook();
       });
+      paintArrow(previous, "back");
       previous.disabled = this._bookPage === 0;
-      const next = this._button("next saved stories", iconSVG("next"), "story-book-next", () => {
+      const next = paintArrow(this._button("next saved stories", "", "story-book-next", () => {
         if (this._bookPage >= totalPages - 1) return;
         this._bookPage++;
         this._showBook();
-      });
+      }), "next");
       next.disabled = this._bookPage >= totalPages - 1;
       actions.append(previous, dots(this._bookPage, totalPages), next);
     }
-    actions.append(
-      this._button("choose a story", SHELF_ICON, "story-library-button", () => this._showLibrary()),
-      this._repeatButton(),
-    );
+    // Back to the shelf is the doorway in the corner now (css/way-back.css shows the
+    // shelf doorway in the book, as inside a story), not a second book picture here.
+    actions.append(this._repeatButton());
     shell.appendChild(actions);
     this.main.appendChild(shell);
     resume.save({ screen: "stories", params: { view: "book", bookPage: this._bookPage } });

@@ -3,6 +3,7 @@ import { Character, glyphSVG } from '../characters.js';
 import { keepsakeGarden } from '../keepsake-tree.js';
 import { christmasActive, snowySeason, uttarayanActive } from '../../data/season.js';
 import router, { tapify, muteButton, iconSVG } from '../router.js';
+import { paintArrow, paintClose } from '../way-back.js';
 import { addScenery, picture } from '../scene.js';
 import bus from '../bus.js';
 import settings from '../../state/settings.js';
@@ -286,8 +287,8 @@ export const map = {
 
     this._mute = muteButton();
     root.append(this._mute);
-    this._pan = paintedButton('assets/art/final/ui/arrow_right.webp','More meadow');
-    this._pan.className = 'valley-pan-cue'; this._pan.hidden = true;
+    this._pan = paintArrow(paintedButton('assets/art/final/ui/arrow_right.webp','More meadow'),'next');
+    this._pan.classList.add('valley-pan-cue'); this._pan.hidden = true;
     this._pan.dataset.paintedTouch = 'true';
     this._pan.addEventListener('pointerdown', e => { if (e.button === 0) paintReaction(this._pan,'puff','tap'); });
     this._pan.addEventListener('click', () => {
@@ -450,6 +451,10 @@ export const map = {
     const view = document.createElement('dialog'); view.className = 'valley-picture-view';
     view.setAttribute('aria-label','My picture'); view.tabIndex = -1;
     const image = document.createElement('img'); image.src = src; image.alt = ''; view.append(image);
+    // Dec 11: the family's close cross, top right, so there is something to see that
+    // puts the picture away (a tap anywhere still does).
+    const shut = paintClose(document.createElement('button')); shut.type = 'button';
+    shut.className += ' valley-picture-close'; shut.setAttribute('aria-label','Put my picture away'); view.append(shut);
     const close = () => { if (!view.isConnected) return; view.close(); view.remove(); button.focus({preventScroll:true}); };
     sfx.play('chime'); this.root.append(view); view.showModal(); view.focus({preventScroll:true});
     // Keep the dialog above the doors until the whole tap has been consumed.
@@ -531,7 +536,7 @@ export const map = {
     const direction = viewport.scrollLeft >= viewport.scrollWidth-viewport.clientWidth-2 ? 'left' : 'right';
     if (this._pan.dataset.direction === direction) return;
     this._pan.dataset.direction = direction; this._pan.setAttribute('aria-label',direction === 'left' ? 'Back across the meadow' : 'More meadow');
-    this._pan.firstElementChild.src = 'assets/art/final/ui/arrow_'+direction+'.webp';
+    paintArrow(this._pan, direction === 'left' ? 'back' : 'next');
   },
   parkPip(target) {
     if (!this._alive || router.current() !== 'map') return;

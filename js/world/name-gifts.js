@@ -2,6 +2,7 @@ import { familyCue } from '../audio/sfx.js';
 import { PEOPLE, TOYS, personPose } from '../data/people.js';
 import { christmasArt } from '../data/season.js';
 import { today } from '../state/session.js';
+import { arrowArt } from './way-back.js';
 
 // Each recipient starts with their own illustrated gag. After that the gifts come
 // from a shuffled deck (Dec 10, her dad liked the mandir's random surprises): a whole
@@ -247,7 +248,7 @@ export function mountParcel({scene, visitor, picture, ink, person, winter, editi
         const next = start+8<tags.length ? start+8 : 0;
         const more = control('parcel-history-tag parcel-history-more','More saved tags',()=>page(next));
         more.append(img(giftArt(nameGift(person,tags[next].giftEdition ?? 0)[0])));
-        const arrow = document.createElement('span'); arrow.textContent='›'; arrow.setAttribute('aria-hidden','true'); more.append(arrow);
+        more.append(arrowArt('next')); // the family's painted arrow (Dec 11), not a "›"
         shelf.append(more);
       }
       shelf.scrollTop=0; shelf.scrollLeft=0;

@@ -4,6 +4,7 @@
 // by her own choice bring new friends and tools over days. Data and rules are
 // in js/data/doctor.js.
 import router, { homeButton, muteButton } from '../router.js';
+import { paintArrow, paintClose } from '../way-back.js';
 import progress from '../../state/progress.js';
 import speech from '../../audio/speech.js';
 import sfx from '../../audio/sfx.js';
@@ -117,10 +118,11 @@ function open(host) {
   const viewed = node('img', 'doctor-view-card', dismiss);
   viewed.alt = '';
   const stamp = picture('bandage', 'doctor-paper-stamp', dismiss);
-  const older = control('doctor-older', 'See another thank-you picture', cardViewer);
-  const arrow = node('img', '', older);
-  arrow.src = 'assets/art/final/ui/arrow_right.webp';
-  arrow.alt = '';
+  const older = paintArrow(control('doctor-older', 'See another thank-you picture', cardViewer), 'next');
+  // Dec 11: the picture also has the family's close cross on its top-right corner
+  // (tapping the picture itself still puts it back).
+  const putBack = paintClose(control('doctor-put-back', 'Put the thank-you picture back', cardViewer));
+  putBack.addEventListener('click', () => dismiss.click());
   const home = homeButton(),
     mute = muteButton();
   host.append(home, mute);

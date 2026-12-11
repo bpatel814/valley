@@ -8,6 +8,7 @@ import {
   showAndTellPrompt,
 } from "../data/show-and-tell.js";
 import { showAndTellIntroKey } from "../data/show-and-tell-phrases.js";
+import { paintArrow, paintClose } from './way-back.js';
 
 const ICONS = Object.freeze({
   talk: '<path d="M12 15h40v29H29L18 53v-9h-6Z" fill="#fff7cc"/><circle cx="25" cy="30" r="3" fill="#725a4f"/><circle cx="32" cy="30" r="3" fill="#725a4f"/><circle cx="39" cy="30" r="3" fill="#725a4f"/>',
@@ -162,11 +163,14 @@ export function openShowAndTell({ host, context = "picture", preview = null, onC
     onClose();
   }
 
-  const back = control("previous show and tell idea", "back", () => shift(-1), controller.signal);
-  const next = control("next show and tell idea", "next", () => shift(1), controller.signal);
-  const closeButton = control("close show and tell", "close", close, controller.signal);
-  actions.append(back, next, closeButton);
-  card.append(prompt, actions);
+  // Dec 11: the ideas turn with the family's painted arrows, and the card closes with
+  // the painted cross on its own top-right corner.
+  const back = paintArrow(control("previous show and tell idea", "back", () => shift(-1), controller.signal), "back");
+  const next = paintArrow(control("next show and tell idea", "next", () => shift(1), controller.signal), "next");
+  const closeButton = paintClose(control("close show and tell", "close", close, controller.signal));
+  closeButton.classList.add("show-and-tell__close");
+  actions.append(back, next);
+  card.append(prompt, actions, closeButton);
   root.appendChild(card);
   target.appendChild(root);
   root.addEventListener("keydown", (event) => {

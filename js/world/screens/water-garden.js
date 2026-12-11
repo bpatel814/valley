@@ -3,6 +3,7 @@ import { WATER_BEDS, WATER_SOURCE, WATER_SITUATIONS, WATER_GARDEN_MODES, normali
   editWaterGarden, commitGardenEdit, undoGardenEdit, pourWater, waterShadeAreas, waterFriendOutcome, waterPathAt, waterDecorationAt, WATER_CANOPY_WIDTH } from '../../data/water-garden.js';
 import { loadWaterGarden, saveWaterGarden, flushWaterGarden, keepWaterGarden, reopenWaterGarden, waterGardenStorageStatus, waterGardenKeepPlan, waterGardenGalleryPage } from '../../state/water-garden.js';
 import router, { muteButton, recoveryAction } from '../router.js';
+import { paintWayBack, paintArrow, paintClose } from '../way-back.js';
 import art from '../art.js';
 import speech from '../../audio/speech.js';
 import settings from '../../state/settings.js';
@@ -90,7 +91,9 @@ export const waterGarden = {
     for (const type of ['pointerdown', 'click', 'keydown']) this.root.addEventListener(type, this.checkpointInput, true);
     const back = button('back', this.enteredFromMap ? 'Back to the valley' : 'Back to Explore activities', () => this.onBack());
     back.hidden = this.enteredFromMap; // Home already goes to the valley (work order item 7).
-    this.root.querySelector('.wg-nav').append(back, button('home', 'Home: return to the valley', () => this.leave('map')), button('help', 'Show how to plant and connect water', () => this.help()));
+    // Dec 11: Home is the valley doorway every game has; drawers and the saved gardens
+    // close with the painted cross; saved gardens turn with the painted arrows.
+    this.root.querySelector('.wg-nav').append(back, paintWayBack(button('home', 'Home: return to the valley', () => this.leave('map'))), button('help', 'Show how to plant and connect water', () => this.help()));
     this.mute = muteButton(); this.root.querySelector('.wg-sound').append(this.mute);
     this.canvas = this.root.querySelector('canvas'); this.stage = this.root.querySelector('.wg-stage');
     this.canopies = document.createElement('div'); this.canopies.className = 'wg-canopies'; this.stage.insertBefore(this.canopies, this.canvas);
@@ -143,7 +146,7 @@ export const waterGarden = {
     chooseGarden.classList.add('wg-mode-launcher'); chooseGarden.setAttribute('aria-expanded', 'false');
     this.root.querySelector('.wg-nav').append(chooseGarden);
     this.root.querySelectorAll('.wg-drawer').forEach(drawer => {
-      const close = button('back', 'Close choices and return to the garden', () => this.closeDrawer()); close.classList.add('wg-drawer-close');
+      const close = paintClose(button('back', 'Close choices and return to the garden', () => this.closeDrawer())); close.classList.add('wg-drawer-close');
       drawer.querySelector('.wg-drawer-sheet').prepend(close);
       drawer.addEventListener('keydown', event => {
         if (event.key === 'Escape') { event.preventDefault(); this.closeDrawer(); }
@@ -609,7 +612,7 @@ export const waterGarden = {
   showGalleryPage(panel, page) {
     const visit = this.visit, store = this.store;
     panel.replaceChildren();
-    const close = button('back', 'Close saved gardens', () => panel.remove()); panel.append(close);
+    const close = paintClose(button('back', 'Close saved gardens', () => panel.remove())); close.classList.add('wg-gallery-close'); panel.append(close);
     if (!this.store.gallery.length) { const p = document.createElement('p'); p.textContent = 'Tap the heart to keep your garden here.'; panel.append(p); }
     const model = waterGardenGalleryPage(this.store.gallery, page);
     model.items.forEach((row, i) => {
@@ -619,8 +622,8 @@ export const waterGarden = {
     });
     if (model.pages > 1) {
       const pager = document.createElement('div'); pager.className = 'wg-gallery-pages';
-      const previous = button('back', 'Previous saved gardens', () => this.showGalleryPage(panel, model.page - 1)); previous.disabled = model.page === 0;
-      const next = button('back', 'Next saved gardens', () => this.showGalleryPage(panel, model.page + 1)); next.classList.add('wg-page-next'); next.disabled = model.page === model.pages - 1;
+      const previous = paintArrow(button('back', 'Previous saved gardens', () => this.showGalleryPage(panel, model.page - 1)), 'back'); previous.disabled = model.page === 0;
+      const next = paintArrow(button('back', 'Next saved gardens', () => this.showGalleryPage(panel, model.page + 1)), 'next'); next.classList.add('wg-page-next'); next.disabled = model.page === model.pages - 1;
       const count = document.createElement('span'); count.textContent = `${model.page + 1} / ${model.pages}`;
       pager.append(previous, count, next); panel.append(pager);
     }

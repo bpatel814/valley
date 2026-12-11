@@ -10,6 +10,7 @@ import speech from "../audio/speech.js";
 import sfx from "../audio/sfx.js";
 import { openShowAndTell } from "./show-and-tell.js";
 import { recoveryAction } from "./router.js";
+import { paintArrow } from "./way-back.js";
 
 export const MURAL_KEY = "family_mural_draft";
 export const MURAL_SIZE = { width: 768, height: 512 };
@@ -521,7 +522,7 @@ export class FamilyMural {
     const grid=document.createElement("div");grid.className="mural-people";
     roster.slice(this.rosterPage*pageSize,this.rosterPage*pageSize+pageSize).forEach((person)=>{grid.appendChild(makeButton("mural-person",`draw together with ${person.name}`,portrait(person),()=>{sfx.play("chime");this.pickPartner(person.id);}));});
     shell.appendChild(grid);
-    if(total>1){const nav=document.createElement("div");nav.className="mural-mini-nav";nav.append(makeButton("mural-icon","previous family choices","‹",()=>{this.rosterPage=(this.rosterPage-1+total)%total;this.renderPartner();}),makeButton("mural-icon","next family choices","›",()=>{this.rosterPage=(this.rosterPage+1)%total;this.renderPartner();}));shell.appendChild(nav);}
+    if(total>1){const nav=document.createElement("div");nav.className="mural-mini-nav";nav.append(paintArrow(makeButton("mural-icon","previous family choices","",()=>{this.rosterPage=(this.rosterPage-1+total)%total;this.renderPartner();}),"back"),paintArrow(makeButton("mural-icon","next family choices","",()=>{this.rosterPage=(this.rosterPage+1)%total;this.renderPartner();}),"next"));shell.appendChild(nav);}
     this.host.appendChild(shell);
   }
 
