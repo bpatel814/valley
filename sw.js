@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "324261ef0ff2";
+const CACHE_VERSION = "20d68ad8f3e2";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -4272,8 +4272,8 @@ const PRECACHE_REVISIONS = {
   "./css/valley.css": "82ee5449becc",
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/word-alive.css": "d465f988c374",
-  "./demo.html": "fa0f364a6068",
-  "./index.html": "acae252e7cf4",
+  "./demo.html": "c9eb223230cf",
+  "./index.html": "aa482e472b85",
   "./js/app.js": "2f875da4497f",
   "./js/audio/music.js": "28ee46dc47a9",
   "./js/audio/recorder.js": "772f7771a61d",
@@ -4342,7 +4342,7 @@ const PRECACHE_REVISIONS = {
   "./js/data/halloween-phrases.js": "a90e641b2327",
   "./js/data/hide-phrases.js": "14fea1ca7537",
   "./js/data/hide-rooms.js": "a6f1c03ef0d2",
-  "./js/data/ice-cream-shop.js": "afceb5c2d8a9",
+  "./js/data/ice-cream-shop.js": "301d8e641234",
   "./js/data/kite-phrases.js": "28e19c3198ec",
   "./js/data/letters.js": "81f0963aa740",
   "./js/data/living-play-phrases.js": "d52ef6fc1aa8",

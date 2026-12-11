@@ -366,7 +366,13 @@ export function restoredShop(raw, winter) {
 
 // ---- Memory level: a key beside the shop save, so the older build keeps loading.
 export const MEMORY_KEY = 'ice-cream-shop:memory:v1';
-/** A new visit (one level gentler) is a new local day, or a long gap on the same day. */
+/** The ladder's rules as of Dec 10 (see judgeOrder); a save from before carries no mark. */
+export const TUNE = 2;
+/** Where a child who has served a few orders is lifted to, once, when the rules changed. */
+export const TUNE_LIFT = 3;
+/** A new visit is a new local day, or a long gap on the same day. Until Dec 10 a new
+ * visit started one level gentler; with one more drop for any struggle and two clean
+ * orders to climb, that kept her on one scoop (Balk, Dec 10: "too simple now"). */
 export const VISIT_GAP_MS = 3 * 60 * 60 * 1000;
 // 'fixed': wrong the first time, put right after "look again". The build before
 // the second chance drops the mark it does not know, and keeps the rest.
@@ -417,6 +423,7 @@ export function cleanMemory(raw) {
     v: 1,
     level: Number.isSafeInteger(r.level) && r.level >= 1 && r.level <= TOP_LEVEL ? r.level : null,
     run: r.run === 1 ? 1 : 0,
+    tune: r.tune === TUNE ? TUNE : 0,
     day: DAY.test(r.day) ? r.day : '',
     at: Number.isFinite(r.at) ? r.at : 0,
     results: Array.isArray(r.results) ? r.results.filter((mark) => MARKS.includes(mark)).slice(-5) : [],
@@ -425,10 +432,18 @@ export function cleanMemory(raw) {
     log: cleanLog(r.log),
   };
 }
-/** Every save from before this key starts at 2 (1 for a beginner) with no new-day drop today. */
+/** Every save from before this key starts at 2 (1 for a beginner). A save from before
+ * the Dec 10 rules is lifted once to two scoops and a topping if she has served six
+ * or more (the old rules had worn her down to one scoop); from there the ladder
+ * finds her level again, both ways. */
 export function restoredMemory(raw, served, day, at) {
   const memory = cleanMemory(raw);
   if (memory.level == null) Object.assign(memory, { level: served >= 2 ? 2 : 1, run: 0, day, at });
+  if (memory.tune !== TUNE) {
+    if (served >= 6) memory.level = Math.max(memory.level, TUNE_LIFT);
+    memory.run = 0;
+    memory.tune = TUNE;
+  }
   return memory;
 }
 export const easyTonight = (memory, day) => memory.easy === day;
@@ -449,11 +464,8 @@ export function planOrder(memory, served, winter, day, at, dish, shop = null) {
     }
   }
   const easy = easyTonight(m, day);
-  // Easy tonight holds the level still, so a run of easy nights never wears it down.
-  if (served > 0 && !easy && (m.day !== day || !(at - m.at < VISIT_GAP_MS))) {
-    m.level = Math.max(1, m.level - 1);
-    m.run = 0;
-  }
+  // A new visit starts where she left off, with any struggle forgotten.
+  if (served > 0 && !easy && (m.day !== day || !(at - m.at < VISIT_GAP_MS))) m.run = 0;
   m.day = day;
   m.at = at;
   const order = served === 0 ? orderFor(0, winter, 0) : orderFor(served, winter, m.level, easy, shop);
@@ -461,11 +473,12 @@ export function planOrder(memory, served, winter, day, at, dish, shop = null) {
   return m;
 }
 /**
- * Judged when she rings the bell. Two clean orders in a row move up one level;
- * one struggled order (two looks or a surprise dish) moves down one at once
- * (never below 1). One look and the right dish holds, and so does a dish she
- * fixed after "look again". A copy order (level 0) or an Easy tonight order
- * leaves the level where it is.
+ * Judged when she rings the bell. One clean order (right, with no look) moves up
+ * one level; two struggled orders in a row (two looks, or a surprise dish) move
+ * down one (never below 1), and `run` is 1 after the first of them. One look and
+ * the right dish holds, and so does a dish she fixed after "look again". A copy
+ * order (level 0) or an Easy tonight order leaves the level where it is.
+ * (Until Dec 10: two clean to climb, one struggle to drop.)
  */
 export function judgeOrder(memory, dish, day, at) {
   const m = { ...memory, results: [...memory.results], log: [...(memory.log || [])], current: null, day, at };
@@ -483,13 +496,14 @@ export function judgeOrder(memory, dish, day, at) {
   const clean = matched && !fixed && looks === 0;
   const struggled = !matched || looks >= 2;
   m.results = [...m.results, !matched ? 'surprise' : fixed ? 'fixed' : clean ? 'remembered' : 'peeked'].slice(-5);
-  if (struggled) {
+  if (struggled && m.run === 1) {
     m.level = Math.max(1, m.level - 1);
     m.run = 0;
-  } else if (clean && m.run + 1 >= 2) {
-    m.level = Math.min(TOP_LEVEL, m.level + 1);
+  } else if (struggled) m.run = 1;
+  else {
+    if (clean) m.level = Math.min(TOP_LEVEL, m.level + 1);
     m.run = 0;
-  } else m.run = clean ? m.run + 1 : 0;
+  }
   return m;
 }
 /**
