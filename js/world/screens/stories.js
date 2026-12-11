@@ -641,7 +641,7 @@ export const stories = {
     const nextCover = this._titles[following * PAGE_SIZE];
     const preview = pictureNode(nextCover.cover[0], nextCover.label, "story-following-cover");
     // The next shelf's first cover beside the family's painted arrow (Dec 11).
-    more.replaceChildren(arrowArt("next"), preview);
+    more.replaceChildren(preview, arrowArt("next"));
     tools.append(
       this._bookButton(),
       this._repeatButton(),
@@ -993,7 +993,7 @@ export const stories = {
         sfx.play("tap");
         this._start(following.id, false);
       });
-      onward.replaceChildren(arrowArt("next"), pictureNode(following.cover[0], following.label, "story-following-cover"));
+      onward.replaceChildren(pictureNode(following.cover[0], following.label, "story-following-cover"), arrowArt("next"));
       actions.appendChild(onward);
     }
     controls.append(done, actions);

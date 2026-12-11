@@ -115,9 +115,9 @@ export function openPicnic(host, back) {
   }
   replay=control('Pack another picnic','picnic-repeat',start);
   replay.append(sprite(base+'shell.webp'));
-  // Dec 11: the one way back from the picnic is the doorway, showing the beach where
-  // hide and seek waits; the valley doorway steps aside meanwhile (css/way-back.css).
-  const leave=paintWayBack(control('Back to beach hide and seek','picnic-back',back),'beach');
+  // Dec 11: the one way back from the picnic is the doorway, showing the cat game's
+  // own door (her cat in its basket); the valley doorway steps aside meanwhile.
+  const leave=paintWayBack(control('Back to beach hide and seek','picnic-back',back),'cat');
   view.append(blanket,friends,tray,shells,replay,leave);
   host.append(view);start();
   return ()=>view.remove();

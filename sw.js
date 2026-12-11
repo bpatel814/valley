@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "c3e871e6011f";
+const CACHE_VERSION = "c701f83999e9";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -4383,10 +4383,10 @@ const PRECACHE_REVISIONS = {
   "./css/valley-home.css": "f1a1a9c6ef78",
   "./css/valley.css": "82ee5449becc",
   "./css/water-garden.css": "d3fe8dce39f5",
-  "./css/way-back.css": "497f2934fad2",
+  "./css/way-back.css": "f416ddd99ccd",
   "./css/word-alive.css": "d465f988c374",
-  "./demo.html": "a0587c18b9e7",
-  "./index.html": "1de22bca763d",
+  "./demo.html": "4490e20be844",
+  "./index.html": "981225cd8621",
   "./js/app.js": "2f875da4497f",
   "./js/audio/music.js": "28ee46dc47a9",
   "./js/audio/recorder.js": "772f7771a61d",
@@ -4568,7 +4568,7 @@ const PRECACHE_REVISIONS = {
   "./js/state/water-garden.js": "05fbd210fc35",
   "./js/state/writing-stages.js": "9cd0070b363a",
   "./js/world/art.js": "fae8cb691a13",
-  "./js/world/beach-picnic.js": "16a772aac7ff",
+  "./js/world/beach-picnic.js": "6625c81dd569",
   "./js/world/bus.js": "87a7141da6c6",
   "./js/world/characters.js": "f261569c5849",
   "./js/world/control-cue.js": "e862f6f15de5",
@@ -4628,7 +4628,7 @@ const PRECACHE_REVISIONS = {
   "./js/world/screens/play-stage.js": "00ac1f58aeec",
   "./js/world/screens/river-run.js": "46d8e28964f0",
   "./js/world/screens/rolling-run.js": "7e7d6143bd71",
-  "./js/world/screens/stories.js": "cfea1e8c2249",
+  "./js/world/screens/stories.js": "01c40c97551b",
   "./js/world/screens/studio.js": "b19a8a8296d2",
   "./js/world/screens/town-tracks.js": "4fb097b58f1c",
   "./js/world/screens/toy-workshop.js": "b7baabc6196c",
@@ -4637,7 +4637,7 @@ const PRECACHE_REVISIONS = {
   "./js/world/screens/welcome.js": "f54ac2265432",
   "./js/world/show-and-tell.js": "75d318c3acb1",
   "./js/world/valley-places.js": "a686c0e31ee1",
-  "./js/world/way-back.js": "8dd4b17b3484",
+  "./js/world/way-back.js": "c6fc6bc2e852",
   "./js/world/welcome-entry.js": "a460adeec00f",
   "./js/world/word-alive.js": "67651475a1bc",
   "./js/world/word-friend.js": "b28cbf40e001",

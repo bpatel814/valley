@@ -64,8 +64,12 @@
   background: url('../assets/art/final/ui/way-back-frame.webp') center / 100% 100% no-repeat;
   pointer-events: none;
 }
-#app .way-back-view > img { position: absolute; display: block; pointer-events: none; }
+#app .way-back-view > img { position: absolute; display: block; margin: 0; padding: 0; transform: none; pointer-events: none; }
 #app .way-back-view > .way-back-place { left: -16%; top: 24%; width: 132%; height: auto; }
+/* The cat game's door: her cat sitting in its basket, as on the valley map. */
+#app .way-back > .way-back-view.is-room { background: linear-gradient(#ffe7c4, #f1c48f 75%, #d99a5e); }
+#app .way-back-view > .way-back-cat-basket { left: -5%; bottom: 6%; width: 110%; height: auto; }
+#app .way-back-view > .way-back-cat { left: 15%; bottom: 19%; width: 70%; height: auto; clip-path: inset(0 0 18%); }
 
 /* Pressed: the doorway sinks a little, at once. */
 #app .way-back.is-down { transform: translateY(2px) scale(.96); }
@@ -269,20 +273,17 @@ html[data-ipad-chrome="fullscreen"] #app .meadow.learning-screen { --wb-w: 76px;
 /* Garden, "my growing garden" panel: the cross in its top-right corner, the arrow for
    more pictures halfway down its right edge, beside the pictures it turns. */
 #app .garden-bench > .garden-bench-back { position: absolute; top: 12px; right: 12px; left: auto; }
-#app .garden-bench > .garden-bench-more { position: absolute; top: 50%; right: 1.2%; left: auto; translate: 0 -50%; }
-/* The pictures keep a disc's width clear on both sides, so the arrow never sits on one.
-   Held upright there is no room beside them: the arrow goes to the panel's bottom-right
-   corner, under the pictures, and the row of grown plants keeps clear of it. */
-@media (orientation: landscape) {
-  #app .garden-bench > .garden-bench-plots { left: max(9%, calc(var(--disc-w) + 22px)); right: max(9%, calc(var(--disc-w) + 22px)); }
-}
+/* The arrow for more pictures sits in the panel's bottom-right corner, under the
+   pictures it turns, the same on a tablet and a phone either way up; the pictures and
+   the row of grown plants keep clear of it. */
+#app .garden-bench > .garden-bench-more { position: absolute; top: auto; left: auto; bottom: 12px; right: 12px; }
+#app .garden-bench > .garden-bench-plots { bottom: max(16%, calc(var(--disc-w) + 22px)); }
+#app .garden-bench > .garden-bench-grown { right: calc(var(--disc-w) + 24px); }
 @media (orientation: portrait) {
-  #app .garden-bench > .garden-bench-more { top: auto; bottom: 12px; right: 12px; translate: none; }
-  #app .garden-bench > .garden-bench-grown { right: calc(var(--disc-w) + 24px); }
   #app .garden-bench > .garden-bench-levels { left: 3%; right: calc(var(--disc-w) + 20px); }
 }
 
-/* Cat game, beach picnic: the one way back is the doorway to the beach's hide and
+/* Cat game, beach picnic: the one way back is the doorway to the cat game's hide and
    seek (it used to be a small turned-round arrow half under the valley doorway). */
 #app .cat-toy-scene .picnic-back.way-back {
   position: absolute;
@@ -318,6 +319,11 @@ html.hand-left #app .cat-toy-scene .picnic-back.way-back { left: auto; right: ca
   z-index: 2;
 }
 #app .doctor-viewer > .doctor-older.control-disc { position: absolute; left: calc(50% + min(24vw, 27.5vh) + 18px); top: 50%; translate: 0 -50%; }
+/* Upright, there is no room beside the picture: the arrow waits under it instead of
+   standing just below the cross. */
+@media (orientation: portrait) {
+  #app .doctor-viewer > .doctor-older.control-disc { left: 50%; top: calc(50% + min(24vw, 27.5vh) + 16px); translate: -50% 0; }
+}
 #app :has(> .doctor-room .doctor-viewer:not([hidden])) > .home { display: none; }
 
 /* The valley, "see my picture": the close cross in the top-right corner. */
@@ -327,33 +333,40 @@ html.hand-left #app .cat-toy-scene .picnic-back.way-back { left: auto; right: ca
   right: max(var(--gutter, 12px), env(safe-area-inset-right));
 }
 
-/* "More" pills: what comes next, beside the family's painted arrow, on a cream face
-   in a honey-wood rim (Draw along's pictures, the story shelf, the next story). */
+/* "More" pills: what comes next, on a soft cream tab that ends in the very same arrow
+   disc as every page turner (same size as the "before" disc beside it, Neon's after-
+   look: no second wooden ring around a smaller disc). */
 #app .more-pill {
   display: flex;
+  flex-direction: row;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
+  justify-content: flex-end;
+  gap: 4px;
   box-sizing: border-box;
-  height: var(--disc-w);
-  min-height: 48px;
-  padding: 4px 8px;
+  --pill-h: var(--disc-w);
+  width: calc(var(--pill-h) * 2.1 + 10px);
+  height: var(--pill-h);
+  min-width: 0;
+  min-height: 64px;
+  padding: 0 0 0 10px;
   border: 3px solid #5c341e;
   border-radius: 999px;
   background: #fff6e2;
-  box-shadow: inset 0 0 0 4px #e0a55a, 0 3px 0 rgba(58, 34, 20, .26);
+  box-shadow: 0 3px 0 rgba(58, 34, 20, .26);
   color: #5c341e;
+  overflow: visible;
 }
-#app .more-pill > :is(.bridge-next-preview, .story-following-cover) { flex: 1 1 auto; min-width: 0; height: 100%; }
+#app .more-pill > .control-disc-art.is-inline { width: auto; height: calc(100% + 6px); aspect-ratio: 1; margin: -3px -3px -3px 0; }
+#app .more-pill > :is(.bridge-next-preview, .story-following-cover) { flex: 1 1 auto; min-width: 0; height: 84%; }
 #app .story-library__tools .more-pill,
-#app .story-complete__actions .more-pill { height: clamp(64px, 10vmin, 86px); background: #fff6e2; }
+#app .story-complete__actions .more-pill { --pill-h: clamp(64px, 10vmin, 86px); background: #fff6e2; padding: 0 0 0 10px; }
 #app .bridge-picker-pages > .bridge-page-back.control-disc { background: none; }
 
 /* Show and tell card: its two arrows side by side, its cross on the card's corner. */
 #app .show-and-tell { --disc-w: 64px; }
 #app .show-and-tell__card { position: relative; }
 #app .show-and-tell__actions { grid-template-columns: repeat(2, var(--disc-w)); gap: 12px; }
-#app .show-and-tell__card > .show-and-tell__close { position: absolute; top: -12px; right: -10px; z-index: 2; }
+#app .show-and-tell__card > .show-and-tell__close { position: absolute; top: -8px; right: -6px; z-index: 2; }
 
 /* The Christmas tree picture (January's roof and the summer garden): its cross on the
    picture's top-right corner, not a back arrow top left. */

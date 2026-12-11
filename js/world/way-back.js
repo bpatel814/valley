@@ -34,12 +34,14 @@ const VIEWS = {
   // backdrop they stand out from: the snowy sky for drawing, a wooden shelf for books.
   drawings: () => ({ backdrop: 'sky', things: [[ART + 'home/drawing-door.webp', 'way-back-place']] }),
   stories: () => ({ backdrop: 'shelf', things: [[ART + 'home/storybook-door.webp', 'way-back-place']] }),
-  // The cat game's beach, where hide and seek waits after the picnic (Dec 11): its
-  // little red hut by the water, the cat game's own painting.
+  // The cat game, where hide and seek waits after the picnic (Dec 11): its own door
+  // picture from the valley map, the cat in her basket, on the warm room it plays in.
+  // (The beach itself was tried first; Neon: the picnic is on that beach already, so
+  // the doorway looked like the place she was in, not where it goes.)
+  cat: () => ({ backdrop: 'room', things: [[ART + 'home/basket.webp', 'way-back-cat-basket'], [ART + 'stories/black-cat.webp', 'way-back-cat']] }),
   // Boo Hollow (Halloween, off by default): its own door picture from the valley map
   // (the hollow tree and its path), big on the sky like Draw along's, from a view inside.
   boo: () => ({ backdrop: 'sky', things: [[ART + 'halloween/boo-path-v1-runtime.webp', 'way-back-place']] }),
-  beach: () => ({ land: [ART + (snowySeason() ? 'winter/beach.webp' : 'hide/beach.webp'), '300% auto', '12% 30%'], things: [] }),
 };
 
 export const WAY_BACK_PLACES = Object.freeze(Object.keys(VIEWS));
