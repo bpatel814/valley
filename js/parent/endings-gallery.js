@@ -19,7 +19,12 @@ import { valleyLandscape } from '../data/season.js';
 import sfx, { setMuted } from '../audio/sfx.js';
 import speech from '../audio/speech.js';
 import { nameEndings, mountNameEnding } from './endings-names.js';
-import { RUNGS, pictureName, drawAlongShelves, drawAlongEntries, picksText } from './endings-data.js';
+import { RUNGS, pictureName, drawAlongShelves, drawAlongEntries, picksText, KIND_NAMES } from './endings-data.js';
+// Spelling mode's endings (Dec 11): each written word's ending in the game's own word
+// result scene, in a little screen of her iPad's size (js/parent/endings-word-frame.js).
+import { wordEndings } from './endings-words.js';
+import { wordFrame, shareAudio } from './endings-word-frame.js';
+import { artFile } from './endings-art.js';
 
 const MARKS_STORE = 'valley.endings.marks.v1';
 const THEME_STORE = 'valley.endings.theme';
@@ -139,6 +144,17 @@ async function drawStill(job) {
   const { card } = job;
   const entry = card._entry;
   card._still = 'drawing';
+  if (entry.kind === 'words') {
+    // The still stays in its frame where the ending stops (silent, no motion).
+    const frame = wordFrame();
+    card._host.replaceChildren(frame.element);
+    job.stop = () => frame.stop();
+    const ok = await frame.play(entry);
+    if (job.cancelled) return;
+    if (!ok) frame.element.append(el('div', 'ep-failed', 'This one did not finish here: tap to try it.'));
+    card._still = 'done'; card._w = card._host.clientWidth;
+    return;
+  }
   if (entry.kind === 'names') {
     const { screen, stop } = mountNameEnding(entry, { live: false, scene });
     card._host.replaceChildren(screen);
@@ -169,7 +185,8 @@ async function drawStill(job) {
 
 // ------------------------------------------------------------------ the list
 
-let entries = { draw: [], names: [] };
+let entries = { draw: [], names: [], words: [] };
+const TAB_NAMES = { draw: KIND_NAMES.draw, names: KIND_NAMES.names, words: KIND_NAMES.words };
 let tab = 'draw', filter = 'all';
 let observer = null;
 const cards = new Map();
@@ -200,6 +217,7 @@ function makeCard(entry, index) {
   host.append(el('div', 'ep-screen ep-screen--blank'));
   host.firstChild.append(el('div', 'ep-loading', '…'));
   if (entry.kind === 'names') host.firstChild.classList.add('ep-screen--names');
+  if (entry.kind === 'words') host.firstChild.classList.add('ep-screen--words');
   card._host = host;
   thumb.append(host, el('span', 'ep-play', '▶'));
   thumb.addEventListener('click', () => openPlayer(entry));
@@ -271,12 +289,46 @@ function renderNames(list) {
   return frag;
 }
 
+function renderWords(list) {
+  const frag = document.createDocumentFragment();
+  let index = 0;
+  const shelves = [...new Set(list.map(entry => entry.shelf))];
+  shelves.forEach((shelfId, at) => {
+    const mine = list.filter(entry => entry.shelf === shelfId);
+    const section = el('section', 'ep-shelf');
+    section.dataset.shelf = 'words-' + shelfId;
+    section.append(el('h2', '', mine[0].shelfTitle));
+    if (at === 0) section.append(el('p', 'ep-note', 'When she writes one of these words, its picture comes in and then someone does one silly thing with it. Only a word she has just written brings one; a saved word looked at again does not. Below, her letters are stand-ins; hers live only on her iPad.'));
+    section.append(el('p', 'ep-note', mine[0].when));
+    for (const word of [...new Set(mine.map(entry => entry.word))]) {
+      const theirs = mine.filter(entry => entry.word === word);
+      const block = el('div', 'ep-picture');
+      block.dataset.picture = 'word-' + word;
+      const head = el('div', 'ep-picture-head');
+      const model = el('div', 'ep-model');
+      const image = el('img');
+      image.alt = ''; image.draggable = false;
+      void artFile(theirs[0].art, theirs[0].baseArt).then(src => { if (src) image.src = src; });
+      model.append(image);
+      const words = el('div');
+      words.append(el('h3', '', theirs[0].display), el('p', 'ep-note', `${theirs.length} ending${theirs.length === 1 ? '' : 's'}`));
+      head.append(model, words);
+      const grid = el('div', 'ep-grid');
+      for (const entry of theirs) grid.append(makeCard(entry, index++));
+      block.append(head, grid);
+      section.append(block);
+    }
+    frag.append(section);
+  });
+  return frag;
+}
+
 function renderList() {
   pauseStills();
   cards.clear();
   observer?.disconnect();
   const list = $('ep-list');
-  list.replaceChildren(tab === 'draw' ? renderDrawAlong(entries.draw) : renderNames(entries.names));
+  list.replaceChildren(tab === 'draw' ? renderDrawAlong(entries.draw) : tab === 'words' ? renderWords(entries.words) : renderNames(entries.names));
   applyFilter();
   resumeStills();
 }
@@ -308,13 +360,15 @@ function paintMarks() {
     for (const button of card.querySelectorAll('.ep-mark')) button.setAttribute('aria-pressed', String(button.dataset.mark === mark));
   }
   for (const button of document.querySelectorAll('.ep-p-marks .ep-mark')) button.setAttribute('aria-pressed', String(!!player.entry && button.dataset.mark === marks[player.entry.id]));
-  // The tally counts the tab he is on; Copy my picks takes both tabs.
+  // The tally counts the tab he is on; Copy my picks takes every tab.
   const all = entries[tab];
   const funny = all.filter(entry => marks[entry.id] === 'funny').length;
   const not = all.filter(entry => marks[entry.id] === 'not').length;
-  const other = (tab === 'draw' ? entries.names : entries.draw).filter(entry => marks[entry.id]).length;
+  const others = Object.keys(entries).filter(key => key !== tab)
+    .map(key => [key, entries[key].filter(entry => marks[entry.id]).length]).filter(([, count]) => count)
+    .map(([key, count]) => `+${count} in ${TAB_NAMES[key]}`);
   $('ep-tally').textContent = (funny + not ? `😂 ${funny} · 😐 ${not} · ${all.length - funny - not} to go` : `0 of ${all.length} marked`)
-    + (other ? ` (+${other} in ${tab === 'draw' ? 'Name writing' : 'Draw along'})` : '');
+    + (others.length ? ` (${others.join(', ')})` : '');
   if (!player.open) applyFilter();
 }
 
@@ -383,11 +437,23 @@ async function playEntry(entry) {
   $('ep-p-meta').textContent = [entry.group, entry.meta, entry.from ? RUNGS[entry.from] : ''].filter(Boolean).join(' · ');
   $('ep-p-hint').textContent = (entry.kind === 'names'
     ? 'Tap the person to play the gift again, as she can.'
-    : 'Tap the picture when it ends to see the silly part again, as she can.') + ' No sound? Check the volume and the silent switch.';
+    : entry.kind === 'words'
+      ? 'Her letters here are stand-ins. Tap the person when it ends to see the silly part again, as she can.'
+      : 'Tap the picture when it ends to see the silly part again, as she can.') + ' No sound? Check the volume and the silent switch.';
   paintMarks();
   const quick = $('ep-quick').checked;
   const host = $('ep-p-screen');
   host.classList.toggle('is-names', entry.kind === 'names');
+  host.classList.toggle('is-words', entry.kind === 'words');
+  if (entry.kind === 'words') {
+    // The game's own word result scene, as she sees it on her iPad; its sounds play
+    // through this page, unlocked by his tap. "Start at the joke": the word is not said.
+    const frame = wordFrame({ live: true, title: entry.title });
+    host.replaceChildren(frame.element);
+    player.stop = () => frame.stop();
+    void frame.play(entry, { quick });
+    return;
+  }
   if (entry.kind === 'names') {
     const { screen, stop } = mountNameEnding(entry, { live: true, quick, scene, sound: name => sfx.play(name) });
     host.replaceChildren(screen);
@@ -456,7 +522,7 @@ function toast(text) {
   toast.timer = setTimeout(() => { bar.textContent = was; paintMarks(); }, 4200);
 }
 async function copyPicks() {
-  const text = picksText([...entries.draw, ...entries.names], marks, build);
+  const text = picksText([...entries.draw, ...entries.words, ...entries.names], marks, build);
   const area = $('ep-copytext');
   try {
     if (!navigator.clipboard?.writeText) throw new Error('no clipboard');
@@ -506,9 +572,11 @@ function start() {
     setTheme(next);
     try { localStorage.setItem(THEME_STORE, next); } catch { /* this visit only */ }
   });
-  entries = { draw: drawAlongEntries(), names: nameEndings() };
+  shareAudio();
+  entries = { draw: drawAlongEntries(), names: nameEndings(), words: wordEndings() };
   const pictureCount = new Set(entries.draw.map(entry => entry.pictureId)).size;
-  $('ep-sub').textContent = `${entries.draw.length} Draw along endings over ${pictureCount} pictures · ${entries.names.length} name writing endings`;
+  const wordCount = new Set(entries.words.map(entry => entry.word)).size;
+  $('ep-sub').textContent = `${entries.draw.length} Draw along endings over ${pictureCount} pictures · ${entries.words.length} spelling endings over ${wordCount} words · ${entries.names.length} name writing endings`;
   observer = 'IntersectionObserver' in window ? new IntersectionObserver(seen => {
     for (const item of seen) if (item.isIntersecting && !player.open) queueStill(item.target);
   }, { rootMargin: '400px 0px' }) : null;
@@ -562,6 +630,8 @@ function start() {
       lastWidth = innerWidth;
       if (player.open && player.entry) { playEntry(player.entry); return; }
       for (const card of cards.values()) {
+        // A written word's still is a frame that scales itself; the others redraw.
+        if (card._entry.kind === 'words') continue;
         if (card._still === 'done' && Math.abs(card._host.clientWidth - card._w) > card._w * 0.08) { card._still = null; card._host.replaceChildren(el('div', 'ep-loading', '…')); }
       }
       resumeStills();

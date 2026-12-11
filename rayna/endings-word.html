@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- The game's code asks for its pictures as "assets/...", from the game's own folder. -->
+<base href="../">
+<meta name="robots" content="noindex, nofollow">
+<title>A written word's funny ending · Rayna’s Valley</title>
+<!-- The little screen the funny endings page (rayna/endings.html) shows a written word's
+     ending in: the game's own word result scene (js/world/word-alive.js), laid out at
+     the size of her iPad (1180 x 820) and scaled down by the page, because that scene
+     is laid out in screen units (vw, vh, landscape or upright).
+     It saves nothing of hers, like the page itself: the import map swaps the game's
+     storage modules for stand-ins that keep everything in memory. Its sounds play
+     through the endings page that holds it (a phone lets a page make sound only after
+     a tap on that page). -->
+<script type="importmap">{"imports":{
+  "./js/state/db.js": "./js/parent/endings-sandbox/db.js",
+  "./js/state/saved-world.js": "./js/parent/endings-sandbox/saved-world.js",
+  "./js/audio/sfx.js": "./js/parent/endings-sandbox/sfx.js",
+  "./js/audio/speech.js": "./js/parent/endings-sandbox/speech.js"
+}}</script>
+<link rel="stylesheet" href="css/word-alive.css">
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #dfe9f7; }
+  /* The game's screen is the whole iPad; its padding (word-alive.css) is for the
+     writing paper, which this screen does not have. */
+  #scene { position: fixed; inset: 0; overflow: hidden; padding: 0; }
+  #scene > .ep-ws-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center bottom; user-select: none; pointer-events: none; }
+  #scene .meadow-unicorn img { width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; pointer-events: none; user-select: none; }
+  #scene .meadow-stage { position: static; }
+</style>
+</head>
+<body>
+<div id="scene" class="meadow learning-screen is-word-result" aria-hidden="true">
+  <img class="ep-ws-bg" alt="" draggable="false">
+  <div class="word-row-wrap"><div class="meadow-unicorn"><img alt="" draggable="false" src="assets/art/final/characters/unicorn_cheer.webp"></div></div>
+  <div class="meadow-stage"></div>
+</div>
+<script type="module" src="js/parent/endings-word-scene.js"></script>
+</body>
+</html>

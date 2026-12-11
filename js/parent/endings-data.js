@@ -68,11 +68,14 @@ export function drawAlongEntries(gags = DRAWING_GAGS) {
   return out;
 }
 
+/** Each kind of ending as the page names it (its tabs, and the copied picks). */
+export const KIND_NAMES = Object.freeze({ draw: 'Draw along', words: 'Spelling', names: 'Name writing' });
+
 /** The text he pastes into a chat: his funny and not-funny picks, each with its id. */
 export function picksText(entries, marks = {}, build = '') {
   const funny = entries.filter(e => marks[e.id] === 'funny');
   const not = entries.filter(e => marks[e.id] === 'not');
-  const line = e => `- ${e.kind === 'names' ? 'Name writing' : 'Draw along'}, ${e.group}: ${e.title} [${e.id}]`;
+  const line = e => `- ${KIND_NAMES[e.kind] || KIND_NAMES.draw}, ${e.group}: ${e.title} [${e.id}]`;
   const out = [`Funny endings: my picks (${funny.length + not.length} of ${entries.length} marked)`];
   if (funny.length) out.push('', `😂 Funny (${funny.length})`, ...funny.map(line));
   if (not.length) out.push('', `😐 Not funny (${not.length})`, ...not.map(line));

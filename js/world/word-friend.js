@@ -43,9 +43,10 @@ export function mountThing({scene, visitor, picture, word, sound, active, reduce
     if (!gag || !active()) return;
     const png = await paintedPng(picture.currentSrc || picture.src);
     if (!png || !active()) return;
+    // Its place is in css/word-alive.css (.word-gag-box): beside the unicorn, and on an
+    // upright screen between her word and the next-picture cards.
     const box = document.createElement('div');
     box.className = 'word-gag-box';
-    Object.assign(box.style, { position: 'absolute', left: '16%', right: '10%', top: '30%', bottom: '3%', pointerEvents: 'none' });
     const stage = document.createElement('div');
     scene.append(box, stage);
     stopGag = playDrawingGag({ stage, preview: box, gag, png, source: picture,

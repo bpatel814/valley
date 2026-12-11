@@ -11,6 +11,8 @@
 <!-- A grown-ups' page: every funny ending the game can play, by picture, to watch with
      its sounds and mark funny or not. It plays the game's own endings from the game's
      own data (js/data/drawing-gags.js), so new ones appear here by themselves.
+     A written word's ending plays in a little screen of her iPad's size,
+     rayna/endings-word.html, which swaps in the same storage stand-ins.
      It saves nothing of hers: the import map below swaps the game's storage modules
      for stand-ins that keep everything in memory, so her drawings, progress and the
      list of endings she has seen cannot be opened or changed from here. -->
@@ -40,6 +42,7 @@ setTimeout(function(){if(!window.__endingsReady){var s=document.getElementById('
 
 <nav class="ep-tabs" aria-label="Which endings">
   <button type="button" class="ep-tab" data-tab="draw" aria-pressed="true">Draw along</button>
+  <button type="button" class="ep-tab" data-tab="words" aria-pressed="false">Spelling</button>
   <button type="button" class="ep-tab" data-tab="names" aria-pressed="false">Name writing</button>
 </nav>
 <nav class="ep-filters" aria-label="Show">

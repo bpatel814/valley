@@ -15,7 +15,7 @@ export function endingsSection({ doc = document, clipboard = globalThis.navigato
   };
   const section = make('section', 'rv-card rv-endings-card');
   section.append(make('h2', 'rv-h2', 'Funny endings'));
-  section.append(make('p', 'rv-note', 'Every funny ending from Draw along and name writing, by picture. Play any of them with its sounds, mark the funny ones, and copy your picks to send. It opens in its own tab and changes nothing in her game.'));
+  section.append(make('p', 'rv-note', 'Every funny ending from Draw along, spelling words and name writing, by picture. Play any of them with its sounds, mark the funny ones, and copy your picks to send. It opens in its own tab and changes nothing in her game.'));
   const row = make('div', 'rv-btn-row');
   const open = make('a', 'rv-btn rv-btn-go', 'Open funny endings');
   open.href = ENDINGS_PAGE;

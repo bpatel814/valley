@@ -56,10 +56,18 @@
 
 .word-alive--thing { --arrival-size: min(53vh, 42vw); }
 .word-alive[data-word="BEE"] .word-alive__visitor { bottom: 22%; }
-.word-alive[data-word="SUN"] .word-alive__visitor { bottom: 35%; left: 23%; }
 .word-alive[data-word="SUN"] { background: rgb(255 204 104 / 13%); }
-.word-alive[data-word="SUN"] .word-alive__ink { left: 39%; top: 20%; width: 30%; }
+/* Dec 11: the sun stands high in the sky, and her word sits above where the sun ends
+   up in its funny ending (on Mama's head as a mane), so the top ray never pokes into
+   the U. Upright screens keep the usual places: the word across the top, the sun under it. */
+@media (orientation: landscape) {
+  .word-alive[data-word="SUN"] .word-alive__visitor { bottom: 35%; left: 23%; }
+  .word-alive[data-word="SUN"] .word-alive__ink { left: 39%; top: 9%; width: 30%; }
+}
 .word-alive[data-word="HAT"] .word-alive__ink { animation: none; }
+/* Where a written word's funny ending plays (js/world/word-friend.js): over the
+   grass beside the unicorn, sized from this box. */
+.word-alive .word-gag-box { position: absolute; left: 16%; right: 10%; top: 30%; bottom: 3%; pointer-events: none; }
 
 .meadow.learning-screen .word-row-wrap .meadow-unicorn {
   position: absolute; left: 2%; bottom: max(111px, 16%); z-index: 2;
@@ -187,13 +195,24 @@
   .meadow.learning-screen.is-word-result .meadow-current-word,
   .meadow.learning-screen.is-word-result .word-row,
   .meadow.learning-screen.is-word-result .meadow-entry-choices { display: none; }
-  .meadow.learning-screen.is-word-result .meadow-actions { flex-direction: column; top: max(80px, 17%); }
+  /* The next-picture cards start below the storybook and Sound (on a phone held
+     sideways they were 8 px under them). */
+  .meadow.learning-screen.is-word-result .meadow-actions { flex-direction: column; top: max(88px, 17%); }
   .meadow.learning-screen .meadow-subject-cue, .meadow.learning-screen .word-row,
   .meadow.learning-screen .meadow-entry-choices, .meadow.learning-screen.is-word-result .meadow-actions {
     position: fixed; grid-area: auto; z-index: 2;
   }
+  /* Her word stands clear below the doorway and the "write it again" card: on a
+     phone held sideways it was 7 px under them (Dec 11); on her iPad 20% is lower anyway. */
   .word-alive:not([data-word="HAT"]):not([data-word="SUN"]) .word-alive__ink {
-    left: 4%; top: max(80px, 20%); width: 32%;
+    left: 4%; top: max(calc(8px + var(--wb-w, 64px) * 7 / 6 + 18px), 20%); width: 32%;
+  }
+  /* A written word with a picture reads as its title: one band across the open sky,
+     over the picture, clear of the corners and of the funny ending below (Dec 11,
+     after an outside look: on the left it sat under the corner controls and over
+     the branches). Wider than before, so a long word's letters are bigger too. */
+  .word-alive--thing:not([data-word="HAT"]):not([data-word="SUN"]) .word-alive__ink {
+    left: 25%; top: 16%; width: 46%;
   }
   .word-alive[data-word="HAT"] .word-alive__ink { left: 52%; top: 27%; width: 25%; }
 }
@@ -214,6 +233,9 @@
   .meadow.learning-screen.is-word-result:has(.word-alive[data-word="HAT"]) .meadow-unicorn { left: 15%; }
   .word-alive__visitor { left: 28%; bottom: 31%; --arrival-size: 60vw; }
   .word-alive .word-alive__ink { left: 10%; width: 80%; top: 24%; }
+  /* Upright, the funny ending plays between her word and the next-picture cards,
+     beside the unicorn, instead of filling the screen behind the cards (Dec 11). */
+  .word-alive .word-gag-box { left: 24%; right: 2%; top: 40%; bottom: 21%; }
 }
 /* The tag fills with her real strokes while the parcel waits beside the paper. */
 .meadow.learning-screen[data-parcel]:not([data-parcel=""]):not(.is-word-result) .word-row {
@@ -355,6 +377,9 @@
 @keyframes parcel-squeeze { 33%,76% {transform:scaleX(.57);} 51% {transform:scaleX(1.12);} }
 @keyframes parcel-beat { 18%,52%,82% {transform:translateY(7%) scale(1.05,.9);} }
 .meadow.is-word-result .meadow-rewrite-choice { left:8%; width:74px; height:74px; padding:5px; }
+/* The "write it again" card stands beside the doorway, not under it (Dec 11: since the
+   doorway grew, it hid 17 px of the card on her iPad and most of it on an upright phone). */
+html:not(.hand-left) .meadow.is-word-result .meadow-rewrite-choice { left: calc(var(--gutter, 12px) + var(--wb-w, 64px) + 10px); }
 .meadow.is-word-result .meadow-rewrite-choice .meadow-word-choice__picture { display:block; }
 .meadow.is-word-result .meadow-rewrite-choice__mark { position:absolute; bottom:0; right:0; width:27px; height:27px; border-radius:50%; background:#ffe1a2; }
 @media (orientation:portrait) {
