@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "7f3afff49e59";
+const CACHE_VERSION = "324261ef0ff2";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -4272,8 +4272,8 @@ const PRECACHE_REVISIONS = {
   "./css/valley.css": "82ee5449becc",
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/word-alive.css": "d465f988c374",
-  "./demo.html": "f6e69e2b05e2",
-  "./index.html": "a68494adac10",
+  "./demo.html": "fa0f364a6068",
+  "./index.html": "acae252e7cf4",
   "./js/app.js": "2f875da4497f",
   "./js/audio/music.js": "28ee46dc47a9",
   "./js/audio/recorder.js": "772f7771a61d",
@@ -4475,7 +4475,7 @@ const PRECACHE_REVISIONS = {
   "./js/world/living-guidance.js": "969ea229f963",
   "./js/world/mandir-chalisa.js": "511206cb77db",
   "./js/world/mandir-kanha.js": "b9c599b1bc86",
-  "./js/world/mandir-puja.js": "02c142586720",
+  "./js/world/mandir-puja.js": "adfdb4300077",
   "./js/world/mandir-scene.js": "f607954636ed",
   "./js/world/mandir-surprises.js": "a31d94376e5f",
   "./js/world/mandir.js": "4749c2832c1b",

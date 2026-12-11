@@ -161,13 +161,19 @@ export function earnSurprises(random = Math.random) {
   return random() < 0.5 ? 1 : 2;
 }
 
-/** The next surprise: never the last one again; unseen ones are likelier, then the
- * ones seen longest ago. */
+/** How many of the latest surprises sit out (Balk, Dec 10: "the last like 2 to 3
+ * surprises won't repeat. Because it repeats even after skipping one"). */
+export const SURPRISE_REST = 3;
+
+/** The next surprise: never one of the last three again (fewer only when there are
+ * too few to choose from: two are always left to pick between); among the rest,
+ * unseen ones are likelier, then the ones seen longest ago. */
 export function pickSurprise(available, recent = [], random = Math.random) {
   const list = [...available];
   if (!list.length) return null;
-  const last = recent[recent.length - 1];
-  const pool = list.length > 1 ? list.filter((id) => id !== last) : list;
+  const rest = Math.min(SURPRISE_REST, Math.max(1, list.length - 2));
+  const resting = new Set(recent.slice(-rest));
+  const pool = list.length > 1 ? list.filter((id) => !resting.has(id)) : list;
   const weights = pool.map((id) => {
     const at = recent.lastIndexOf(id);
     return at < 0 ? 4 : 1 + (recent.length - 1 - at) * 0.5;
