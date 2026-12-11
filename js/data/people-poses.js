@@ -84,6 +84,7 @@ export const paintedPoses = {
     "lick",
     "looking",
     "missing-glasses",
+    "mwah",
     "opening-gift",
     "ordering",
     "phone",

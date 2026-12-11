@@ -31,7 +31,7 @@ const P = 'people/';
 export const GAG_POSES = Object.freeze({
   'daddy/looking':         { art: P + 'daddy/looking', h: 1, spots: { head: [0.55, 0.0, 0.72, 0.34, 0], beside: [-0.26, 0.30, 0.50, 0.28, 0], friend: [-0.30, 0.55, 0.62, 0.70, 0] } },
   'daddy/missing-glasses': { art: P + 'daddy/missing-glasses', h: 1.08, spots: { beside: [0.02, 0.30, 0.46, 0.38, 0], friend: [-0.06, 0.55, 0.62, 0.70, 0] } },
-  'daddy/proud':           { art: P + 'daddy/proud', h: 1, spots: { face: [0.5, 0.2, 0.74, 0.32, 0], chin: [0.5, 0.425, 0.66, 0.19, 0], beard: [0.5, 0.47, 0.36, 0.20, 0], under: [0.5, 0.5, 0.5, 0.32, 180], pointy: [0.5, 0.435, 0.72, 0.32, 180] } },
+  'daddy/proud':           { art: P + 'daddy/proud', h: 1, spots: { face: [0.5, 0.2, 0.74, 0.32, 0], chin: [0.5, 0.425, 0.66, 0.19, 0], beard: [0.5, 0.47, 0.36, 0.20, 0], under: [0.5, 0.5, 0.5, 0.32, 180], pointy: [0.5, 0.47, 0.86, 0.34, 180] } },
   'daddy/smooch':          { art: P + 'daddy/smooch', h: 1, spots: { hands: [0.5, 0.55, 0.5, 0.25, 0], kiss: [0.5, 0.43, 0.5, 0.25, 0] } },
   'daddy/tada':            { art: P + 'daddy/tada', h: 1.2, spots: { lensL: [0.41, 0.31, 0.34, 0.18, -8], lensR: [0.61, 0.31, 0.34, 0.18, 8], box: [0.49, 0.25, 0.84, 0.30, 0] } },
   'daddy/phone':           { art: P + 'daddy/phone', h: 1, spots: { ear: [0.16, 0.34, 0.40, 0.30, 35] } },
@@ -47,7 +47,7 @@ export const GAG_POSES = Object.freeze({
   'dada/mustache':         { art: P + 'dada/mustache', h: 1, spots: { mustL: [0.34, 0.31, 0.24, 0.23, -90], mustR: [0.66, 0.31, 0.24, 0.23, 90, 1], must: [0.5, 0.32, 0.74, 0.16, 0], arch: [0.5, 0.33, 0.8, 0.2, 180] } },
   'dada/snowman':          { art: P + 'dada/snowman', h: 1, spots: { beside: [1.25, 0.62, 0.8, 0.75, 0], tummy: [0.50, 0.56, 0.48, 0.30, 0] } },
   'dada/puff':             { art: P + 'dada/puff', h: 1, spots: { mouth: [0.02, 0.33, 0.52, 0.40, -90], away: [-0.9, -0.2, 0.52, 0.40, -200] } },
-  'mama/crosseyed':        { art: P + 'mama/crosseyed', h: 1, spots: { nose: [0.53, 0.24, 0.24, 0.12, 0], boop: [0.74, 0.27, 0.56, 0.30, -12] } },
+  'mama/crosseyed':        { art: P + 'mama/crosseyed', h: 1, spots: { nose: [0.53, 0.24, 0.24, 0.12, 0], boop: [0.74, 0.27, 0.56, 0.30, -12], cheek: [0.88, 0.25, 0.44, 0.24, -10] } },
   'mama/tree':             { art: P + 'mama/tree', h: 1.2, spots: { costume: [0.5, 0.63, 0.62, 0.52, 0] } },
   'mama/sneeze':           { art: P + 'mama/sneeze', h: 1.0, spots: { nose: [0.66, 0.22, 0.44, 0.24, 10], blown: [1.12, 0.06, 0.44, 0.24, 30] } },
   'mama/sing':             { art: P + 'mama/sing', h: 1, spots: { mic: [0.80, 0.26, 0.40, 0.31, -15] } },
@@ -80,6 +80,7 @@ export const GAG_POSES = Object.freeze({
   'mama/drive':            { art: P + 'mama/drive', h: 0.92, spots: { wheel: [0.70, 0.43, 0.40, 0.33, -20] } },
   'ba/cradle':             { art: P + 'ba/cradle', h: 1, spots: { face: [0.665, 0.25, 0.42, 0.25, 12] } },
   'dada/givesock':         { art: P + 'dada/givesock', h: 0.85, spots: { floor: [1.08, 0.84, 0.52, 0.32, 0] } },
+  'daddy/mwah':            { art: P + 'daddy/mwah', h: 1.38, spots: { kiss: [0.48, 0.33, 0.16, 0.10, 0], above: [0.48, 0.14, 0.44, 0.24, 0] } },
   'daddy/horn':            { art: P + 'daddy/horn', h: 1.05, spots: { horn: [0.66, 0.10, 0.30, 0.26, -135] } },
   'ba/purse':              { art: P + 'ba/purse', h: 1, spots: { bag: [0.76, 0.53, 0.36, 0.30, 0] } },
   'daddy/cow':             { art: P + 'daddy/cow', h: 0.62, spots: { bell: [0.76, 0.61, 0.30, 0.37, 0], beside: [1.22, 0.46, 0.62, 0.95, 0] } },
@@ -206,6 +207,10 @@ const NEW = {
     ['both', ['wiggle', 'prop', 14, 2, 800, '50% 100%'], ['sound', 'twinkle'], ['hop', 'person', 0.03, 1, 500]], ['wait', 150], proud()]),
   shoulders: g('dada-gives-cookie-shoulder-ride', 'shoulder-ride', 'dada', 'dada/shoulders', 'ride', [['wait', 250],
     ['both', ['hop', 'person', 0.04, 2, 700], ['hop', 'prop', 0.04, 2, 700], ['sound', 'boing']], ['wait', 150], ['wiggle', 'prop', 6, 2, 600, '50% 100%']], { back: true }),
+  // Mama kisses Daddy's cheek and her heart pops up out of the kiss. "Ewww!"
+  mwah: g('mama-kisses-daddy-heart-pops', 'kiss', 'daddy', 'daddy/mwah', 'kiss', [['wait', 250],
+    ['both', ['move', 'prop', 'above', 600], ['sound', 'pop']], ['wait', 120],
+    ['both', ['squash', 'prop'], ['sound', 'boing']], ['wait', 160], ['squash', 'prop'], ['wait', 200], ['hop', 'person', 0.02, 1, 400]], { x: 0.44 }),
   cape: g('hiralba-kite-superhero-cape', 'cape', 'hiralba', 'hiralba/cape', 'cape', [['wait', 250],
     ['both', ['wiggle', 'prop', 5, 3, 1000, '50% 0%'], ['sound', 'whoosh']], ['wait', 150], proud()], { back: true }),
   rocket: g('ba-rocket-backpack', 'jetpack', 'ba', 'ba/rocket', 'pack', [['wait', 250],
@@ -415,9 +420,7 @@ export const DRAWING_GAGS = Object.freeze({
     copiedBy('mama-is-a-unicorn', 'mama', 'mama/unicorn'),
   ],
   heart: [
-    // Stand-in until the kiss painting lands: the same glasses joke as the star's.
-    { id: 'daddy-heart-glasses', joke: 'glasses', who: 'daddy', pose: 'daddy/tada', spot: ['lensL', 'lensR'], x: 0.46, enter: 'up', land: 'pop',
-      act: [['wait', 300], ['both', ['hop', 'person', 0.03, 2, 700], ['wiggle', 'prop', 8, 2, 700]], ['wait', 200], proud()] },
+    NEW.mwah,
     NEW.steering,
   ],
   icecream: [
@@ -506,7 +509,7 @@ export const WORD_GAGS = Object.freeze({
   SUN: [NEW.lion],
   BEAR: [NEW.twoHeads],
   BUG: [{ ...pick('caterpillar', 'caterpillar-tickles-daddy'), spot: 'cheek' }],
-  BEE: [{ ...onMamasNose('bee-on-mamas-nose', 'boing'), spot: 'boop' }],
+  BEE: [{ ...onMamasNose('bee-on-mamas-nose', 'boing'), spot: 'cheek' }],
   DOG: [{ ...pick('snowman', 'snowman-wears-daddys-glasses'), id: 'dog-wears-daddys-glasses',
     act: [['wait', 350], ['pose', 'daddy/missing-glasses', 'friend'], ['overlay', 'gags/prop-daddy-glasses', 0.36, 0.30, 0.5], ['sound', 'woof'], ['wait', 300], ['wiggle', 'person', 3, 2, 600], proud('prop')] }],
   PIG: [smoochedByDaddy('daddy-kisses-the-pig', 2)],
