@@ -219,8 +219,8 @@ a { color: var(--accent); }
 /* A written word's screen is her whole iPad scaled down: it keeps its own shape,
    as wide as the side panel allows, never cut. */
 @media (orientation: landscape) and (min-width: 640px) {
-  .ep-p-screen.is-words { height: auto; max-height: none; width: min(70vw, calc((100dvh - 80px) * 1180 / 820)); }
-  .ep-p-screen.is-words > .ep-screen { width: 100%; height: auto; }
+  .ep-p-screen:is(.is-words, .is-names) { height: auto; max-height: none; width: min(70vw, calc((100dvh - 80px) * 1180 / 820)); }
+  .ep-p-screen:is(.is-words, .is-names) > .ep-screen { width: 100%; height: auto; }
 }
 @media (orientation: landscape) and (max-height: 500px) {
   .ep-p-title { font-size: 1.05rem; }

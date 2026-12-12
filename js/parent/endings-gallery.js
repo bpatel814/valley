@@ -159,7 +159,7 @@ async function drawStill(job) {
     const { screen, stop } = mountNameEnding(entry, { live: false, scene });
     card._host.replaceChildren(screen);
     job.stop = stop;
-    await new Promise(r => setTimeout(r, 500));
+    await new Promise(r => setTimeout(r, 950));
     if (job.cancelled) return;
     stop();
     card._still = 'done'; card._w = card._host.clientWidth;
@@ -175,7 +175,7 @@ async function drawStill(job) {
   preview.dataset.dressed = 'false';
   const stage = document.createElement('div');
   preview.after(stage);
-  job.stop = playDrawingGag({ stage, preview, gag: entry.gag, png: art.png, startAfter: 0, speaking: () => false });
+  job.stop = playDrawingGag({ stage, preview, gag: entry.gag, png: art.png, still: true, startAfter: 0, speaking: () => false });
   const ok = await phaseDone(stage, 8000);
   if (job.cancelled) return;
   job.stop();
@@ -260,8 +260,7 @@ function renderDrawAlong(list) {
       block.append(head, grid);
       section.append(block);
     }
-    if (shelf.bare.length) section.append(el('p', 'ep-note', 'No ending yet: ' + shelf.bare.map(pictureName).join(', ') + '.'));
-    frag.append(section);
+    if (shelf.pictures.length) frag.append(section);
   }
   return frag;
 }
@@ -270,7 +269,7 @@ function renderNames(list) {
   const frag = document.createDocumentFragment();
   const section = el('section', 'ep-shelf');
   section.append(el('h2', '', 'Name writing'));
-  section.append(el('p', 'ep-note', 'Write a name to get a new surprise until you’ve seen all of theirs. Tap the person to watch again or the gift to play with it.'));
+  section.append(el('p', 'ep-note', 'Write the name to see the surprise. Tap the person to watch again or the gift to play with it.'));
   let index = 0;
   for (const person of [...new Set(list.map(entry => entry.person))]) {
     const mine = list.filter(entry => entry.person === person);
@@ -298,7 +297,7 @@ function renderWords(list) {
     const section = el('section', 'ep-shelf');
     section.dataset.shelf = 'words-' + shelfId;
     section.append(el('h2', '', mine[0].shelfTitle));
-    if (at === 0) section.append(el('p', 'ep-note', 'When she writes one of these words, its picture comes in and then someone does one silly thing with it. Only a word she has just written brings one; a saved word looked at again does not. Below, her letters are stand-ins; hers live only on her iPad.'));
+    if (at === 0) section.append(el('p', 'ep-note', 'When she writes one of these words, its picture comes in and plays with her letters. Only a word she has just written brings one; a saved word looked at again does not. Below, her letters are stand-ins; hers live only on her iPad.'));
     section.append(el('p', 'ep-note', mine[0].when));
     for (const word of [...new Set(mine.map(entry => entry.word))]) {
       const theirs = mine.filter(entry => entry.word === word);
@@ -579,9 +578,7 @@ function start() {
   });
   shareAudio();
   entries = { draw: drawAlongEntries(), names: nameEndings(), words: wordEndings() };
-  const pictureCount = new Set(entries.draw.map(entry => entry.pictureId)).size;
-  const wordCount = new Set(entries.words.map(entry => entry.word)).size;
-  $('ep-sub').textContent = `${entries.draw.length} Draw along endings over ${pictureCount} pictures · ${entries.words.length} spelling endings over ${wordCount} words · ${entries.names.length} name writing endings`;
+  $('ep-sub').textContent = [entries.draw.length + ' Draw along', entries.words.length + ' Spelling', entries.names.length + ' Name writing'].join(' · ');
   observer = 'IntersectionObserver' in window ? new IntersectionObserver(seen => {
     for (const item of seen) if (item.isIntersecting && !player.open) queueStill(item.target);
   }, { rootMargin: '400px 0px' }) : null;

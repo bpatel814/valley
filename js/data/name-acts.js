@@ -28,7 +28,8 @@ const baby = 'people/dada/baby', fish = 'stickers/draw_fish', sleeping = 'hide/r
 const flower = 'stickers/draw_flower', pig = 'stickers/meadow_pig', ghost = 'stickers/draw_friendlyghost-v2';
 const drum = 'meadow-gifts/drum', heart = 'stickers/draw_heart', rabbit = 'stories/rabbit';
 
-export const NAME_ACTS = {
+// The first staged tags remain playable from history only.
+const past = {
   mama: [
     act('mouse-car', 'Mama rides a wind-up mouse', [[0,'stretch'],[310,'beep'],[885,'squeak']], [
       ['people/mama/drive',44,41,63,[[830],[955,3,-1,11],[1200]]], [mouse,48,65,87],
@@ -231,14 +232,22 @@ const retired = {
       ['people/rayna/glasses', 50, 51, 92], [bear, 44, 33, 17, 'peek', -12], [bear, 60, 30, 17, 'peek', 9, true]),
   ],
 };
+export const NAME_ACTS = Object.fromEntries(Object.keys(past).map(id => [id, []]));
+NAME_ACTS.mama.push({ id:'joystick', title:'Who’s driving Mama?', play:'mouse' });
+NAME_ACTS.ba.push({ id:'featherweight', title:'Who can lift Ba?', play:'lift' });
+
+// New tags without a special performance keep the normal present and play.
+const gift = { id:'gift-only', giftOnly:true };
 export function savedNameAct(personId, id) {
-  return NAME_ACTS[personId].find(act => act.id === id) || retired[personId]?.find(act => act.id === id);
+  if (id === gift.id) return gift;
+  return NAME_ACTS[personId].find(act => act.id === id) || past[personId].find(act => act.id === id) || retired[personId]?.find(act => act.id === id);
 }
 
 // Keep the first encounter predictable. Later releases can add a new act to
 // any row. The next new tag gets the first unseen one, then the oldest seen.
 export function nextNameAct(personId, last) {
   const acts = NAME_ACTS[personId];
+  if (!acts.length) return gift;
   const recent = new Set();
   for (const tag of last ? [last, ...(last.pastTags || [])] : []) {
     const act = acts.find(candidate => candidate.id === tag.nameAct);

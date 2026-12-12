@@ -1,3 +1,4 @@
+import { preparePlay, performPlay } from './picture-play.js';
 import { savedNameAct, nextNameAct } from '../data/name-acts.js';
 import { familyCue } from '../audio/sfx.js';
 import { PEOPLE, TOYS, personPose } from '../data/people.js';
@@ -135,8 +136,9 @@ export function mountParcel({scene, visitor, picture, ink, person, winter, editi
   visitor.append(stage);
   // Offset layers in stage coordinates, independent of painting size, tilt
   // or mirror. The same clock drives both the action and its sound cues.
-  let cues = [], motions = [];
+  let cues = [], motions = [], frames, takeId = 0;
   function stopAct() {
+    takeId++;
     cues.forEach(clearTimeout);
     motions.forEach(motion => motion.cancel());
     cues = []; motions = [];
@@ -155,6 +157,16 @@ export function mountParcel({scene, visitor, picture, ink, person, winter, editi
     motions.push(node.animate(frames, {duration, fill:'both'}));
   }
   function playAct() {
+    if (act.play) {
+      const run = takeId;
+      const alive = () => run === takeId && active() && stage.isConnected;
+      const play = act.play;
+      frames.then(images => {
+        if (alive() && images) performPlay({ stage, play, images, tag, sound, alive, still:reduced() });
+        else if (alive()) delete scene.dataset.act;
+      });
+      return;
+    }
     sound(act.sound);
     if (!act.cues || reduced()) return;
     move(stage, act.group);
@@ -165,7 +177,8 @@ export function mountParcel({scene, visitor, picture, ink, person, winter, editi
   }
   function dressStage() {
     stage.replaceChildren();
-    if (!act) return;
+    if (!act || act.giftOnly) return;
+    if (act.play) { frames = preparePlay(act.play); return; }
     for (const [src, x, y, size, motion, tilt = 0, flip] of act.layers) {
       const piece = document.createElement('span');
       piece.className = 'parcel-act__piece';
@@ -350,7 +363,7 @@ export function mountParcel({scene, visitor, picture, ink, person, winter, editi
     if (!opened) { open(); return; }
     clearTimeout(timer);
     stopAct();
-    const show = !playTrick && guest === person && act;
+    const show = !playTrick && guest === person && act && !act.giftOnly;
     if (show) scene.dataset.act = act.id;
     else delete scene.dataset.act;
     const [favorite, alternate, gesture] = actors[guest.id];
@@ -368,7 +381,7 @@ export function mountParcel({scene, visitor, picture, ink, person, winter, editi
     scene.dataset.gesture = gesture;
     scene.dataset.phase = 'open';
     scene.dataset.take = String(++take);
-    visitor.setAttribute('aria-label', guest === person && act ? 'Play again: ' + act.title : action + ' with ' + guest.name);
+    visitor.setAttribute('aria-label', guest === person && act && !act.giftOnly ? 'Play again: ' + act.title : action + ' with ' + guest.name);
     gathering.querySelectorAll('button').forEach(node =>
       node.setAttribute('aria-pressed', String(node.dataset.person === guest.id)));
     scene.classList.remove('is-playing');

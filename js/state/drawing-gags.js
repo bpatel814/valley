@@ -1,17 +1,5 @@
-// drawing-gags.js - who earns a funny ending in Draw along, and which one comes.
-//
-// Earned, never chance: every clean finish (matched, no help) brings one, on every
-// rung, the soft road included (her dad, Dec 10: "make it also on like the basic one
-// also, just for demoing and to get her to be excited"). A scribble, a helped
-// finish, Invent and a replay of a kept drawing bring none. Which one comes is the surprise:
-// never the one this picture brought last time, and one she has not seen lately is
-// likelier (the mandir's surprise picker, js/world/mandir-puja.js, works the same way).
-//
-// Endings grow with her (Dec 10 night): some of a picture's endings only come once she
-// draws it on a harder rung (`from` on the gag, js/data/drawing-gags.js), and the
-// first clean finish on that rung brings one she has never seen. So climbing the
-// ladder is how she meets the next joke.
-//
+// A clean finish on any rung earns the selected scene where one exists.
+// Other pictures still come alive. History includes the retired catalogue.
 // New key, rides in Grown-ups backups (BACKUP_KV_KEYS): { v, road, last, recent, seen }.
 //   road    clean road finishes so far (whole number; counted, no longer gating)
 //   last    { picture id: the gag it brought last }
@@ -19,16 +7,16 @@
 //   seen    every gag she has ever been shown (added Dec 10 night; older records
 //           start from `recent`)
 import db from './db.js';
-import { GAG_IDS, DRAWING_GAGS, WORD_GAGS, WORD_GAG_IDS } from '../data/drawing-gags.js';
+import { PAST_ENDINGS, GAG_IDS, DRAWING_GAGS, WORD_GAGS, WORD_GAG_IDS } from '../data/drawing-gags.js';
 
 export const DRAWING_GAGS_KEY = 'drawing-gags:v1';
-// Spelling mode's endings (Dec 11) ride in the same record: a word is the subject
-// `word:HAT`, and an ending shared with Draw along is seen once, wherever she met it.
+// Spelling and drawing use one history, keyed separately by subject.
 const ALL_GAGS = [...Object.values(DRAWING_GAGS).flat(), ...Object.values(WORD_GAGS).flat()];
 const ALL_IDS = [...GAG_IDS, ...WORD_GAG_IDS];
+const SAVED_IDS = new Set([...ALL_IDS, ...Object.values(PAST_ENDINGS).flat()]);
 const GAG_POSE_OF = new Map(ALL_GAGS.map(gag => [gag.id, gag.pose]));
 const GAG_JOKE_OF = new Map(ALL_GAGS.map(gag => [gag.id, gag.joke || gag.pose]));
-const knownSubject = subject => !!DRAWING_GAGS[subject] || (String(subject).startsWith('word:') && !!WORD_GAGS[String(subject).slice(5)]);
+const knownSubject = subject => Object.hasOwn(PAST_ENDINGS, subject) || !!DRAWING_GAGS[subject] || (String(subject).startsWith('word:') && !!WORD_GAGS[String(subject).slice(5)]);
 const RECENT = 8;
 const RUNG_ROAD = 0, RUNG_HEART = 3;
 
@@ -38,11 +26,11 @@ export function normaliseGagRecord(value) {
   const last = {};
   if (v.last && typeof v.last === 'object') {
     for (const [subject, id] of Object.entries(v.last)) {
-      if (knownSubject(subject) && ALL_IDS.includes(id)) last[subject] = id;
+      if (knownSubject(subject) && SAVED_IDS.has(id)) last[subject] = id;
     }
   }
-  const recent = (Array.isArray(v.recent) ? v.recent : []).filter(id => ALL_IDS.includes(id)).slice(-RECENT);
-  const seen = [...new Set([...(Array.isArray(v.seen) ? v.seen : []), ...recent].filter(id => ALL_IDS.includes(id)))];
+  const recent = (Array.isArray(v.recent) ? v.recent : []).filter(id => SAVED_IDS.has(id)).slice(-RECENT);
+  const seen = [...new Set([...(Array.isArray(v.seen) ? v.seen : []), ...recent].filter(id => SAVED_IDS.has(id)))];
   return { v: 1, road, last, recent, seen };
 }
 

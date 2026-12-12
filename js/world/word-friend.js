@@ -7,7 +7,6 @@
 // one and saves it; without it (the grown-ups' endings page) no ending comes.
 import { wordGagsFor } from '../data/drawing-gags.js';
 import { playDrawingGag, paintedPng } from './drawing-gag.js';
-import { playWordAntic } from './word-antics.js';
 const tricks = {
   KITE: ['whoosh', 1560, ['translate(-25vw,17vh) rotate(-20deg)', 'translate(0,-12vh) rotate(20deg)', 'translate(13vw,-8vh) rotate(-12deg)', 'none']],
   WIND: ['whoosh', 1420, ['translate(-30vw,4vh) rotate(-24deg)', 'translate(-12vw,-5vh) rotate(22deg)', 'translate(8vw,3vh) rotate(-18deg)', 'none']],
@@ -52,11 +51,9 @@ export function mountThing({scene, visitor, picture, word, sound, active, reduce
     scene.append(box, stage);
     stopGag = playDrawingGag({ stage, preview: box, gag, png, source: picture,
       startAfter: reduced() ? 600 : duration + 450,
-      wordAct: gag.antic ? controls => playWordAntic(gag.antic, controls) : null,
       freeze: () => {
         animation?.cancel();
         visitor.style.visibility = 'hidden';
-        if (gag.antic === 'hat') stage.querySelector('.gag-person').style.visibility = 'hidden';
       } });
   }
   if (word === 'BUG') picture.src = './assets/art/final/characters/caterpillar_nibble.webp';
