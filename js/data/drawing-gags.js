@@ -67,11 +67,18 @@ export const PAST_ENDINGS = Object.freeze({
 // Keep the id when the same ending is repainted.
 const show = (id, play, who, title) => [{ id, play, who, title, joke:play, pose:play }];
 export const DRAWING_GAGS = Object.freeze({
+  spider: show("dada-gives-spider-socks","darn","dada","Dada gives the spider socks"),
+  snowman: show("dada-copies-snowman","frost","dada","Dada copies the snowman"),
+  reindeer: show("veer-copies-reindeer","antler","veer","Veer copies reindeer"),
+  sun: [...show("rayna-wears-sun-glasses","shades","rayna","Rayna wears sun glasses"), ...show("mama-is-a-lion","mane","mama","Mama is a lion")],
+  unicorn: [...show("dada-rides-unicorn-hobby-horse","gallop","dada","Dada rides a unicorn hobby horse"), ...show("mama-is-a-unicorn","bubbles","mama","Mama is a unicorn")],
+  gingerbread: [...show("mama-feeds-the-cookie","pudding","mama","Mama feeds the cookie"), ...show("dada-gives-cookie-shoulder-ride","ride","dada","Dada gives the cookie a shoulder ride")],
+  balloon: [...show("ishan-floats-away-with-balloon","flight","ishan","Ishan floats away with a balloon"), ...show("dada-blows-balloon-away","inflate","dada","Dada blows the balloon away")],
   bearfriend: show('bear-roars-daddy-shrinks','bear','daddy','Who has the biggest roar?'),
-  paperboat: show('captain-raynas-banana-spyglass','captain','rayna','Captain Rayna’s banana spyglass'),
-  star: show('mama-flips-star-pancake','pan','mama','Mama flips a star pancake'),
+  paperboat: [...show('captain-raynas-banana-spyglass','captain','rayna','Captain Rayna’s banana spyglass'), ...show("daddy-rows-a-tiny-boat","scull","daddy","Daddy rows a tiny boat")],
+  star: [...show('mama-flips-star-pancake','pan','mama','Mama flips a star pancake'), ...show("dada-is-a-fairy","fairy","dada","Dada is a fairy")],
   present: show('mama-walks-present-on-leash','sled','mama','Mama takes a present for a walk'),
-  stocking: show('dada-wears-stockings-on-ears','dadap','dada','Dada wears stockings on his ears'),
+  stocking: [...show('dada-wears-stockings-on-ears','dadap','dada','Dada wears stockings on his ears'), ...show("mama-hops-in-stocking","sackhop","mama","Mama hops in a stocking"), ...show("chellar-pops-out-of-stocking","peeker","chellar","Chellar pops out of a stocking")],
   icecream: show('the-ice-cream-licks-daddy-back','lick','daddy','The ice cream licks Daddy back'),
   flower: show('flower-grows-on-dadas-head','garden','dada','Dada waters his hair'),
   heart: show('mama-kisses-daddy-heart-pops','kiss','mama','Just one kiss'),
@@ -86,6 +93,21 @@ export const gagsFor = id => DRAWING_GAGS[id] || [];
 export const wordGagsFor = word => WORD_GAGS[String(word || '').toUpperCase()] || [];
 // Exposure order in picture-scenes.js. Load only the paintings the cut uses.
 const reels = {
+  darn:["darn1","darn2","darn3","darn4","darn5","darn6","knit1","knit2","knit3","knit4","knit5","knit6"],
+  frost:["frost1","frost2","frost3","frost4","frost5","frost6","thaw1","thaw2","thaw3","thaw4","thaw5","thaw6"],
+  peeker:["peeker1","peeker2","peeker3","peeker4","peeker5","peeker6","sproing1","sproing2","sproing3","sproing4","sproing5","sproing6"],
+  sackhop:["sackhop1","sackhop2","sackhop3","sackhop4","sackhop5","sackhop6","joey1","joey2","joey3","joey4","joey5","joey6"],
+  scull:["scull1","scull2","scull3","scull4","scull5","scull6","bathtime1","bathtime2","bathtime3","bathtime4","bathtime5","bathtime6"],
+  bubbles:["bubbles1","bubbles2","bubbles3","bubbles4","bubbles5","bubbles6","suds1","suds2","suds3","suds4","suds5","suds6"],
+  mane:["mane1","mane2","mane3","mane4","mane5","mane6","scratch1","scratch2","scratch3","scratch4","scratch5","scratch6"],
+  antler:["antler1","antler2","antler3","antler4","antler5","antler6","bauble1","bauble2","bauble3","bauble4","bauble5","bauble6"],
+  shades:["shades1","shades2","shades3","shades4","shades5","shades6","bedhead1","bedhead2","bedhead3","bedhead4","bedhead5","bedhead6"],
+  fairy:["fairy1","fairy2","fairy3","fairy4","fairy5","fairy6","minuet1","minuet2","minuet3","minuet4","minuet5","minuet6"],
+  gallop:["ponyrace1","ponyrace2","ponyrace3","ponyrace4","ponyrace5","ponyrace6","giddy1","giddy2","giddy3","giddy4","giddy5","giddy6"],
+  ride:["ride1","ride2","ride3","ride4","ride5","ride6","icing1","icing2","icing3","icing4","icing5","icing6"],
+  pudding:["babychef1","babychef2","babychef3","babychef4","babychef5","babychef6","belch1","belch2","belch3","belch4","belch5","belch6"],
+  inflate:["air1","air2","air3","air4","air5","air6","sputter1","sputter2","sputter3","sputter4","sputter5","sputter6"],
+  flight:["float1","float2","float3","float4","float5","float6","santa1","santa2","santa3","santa4","santa5","santa6"],
   cat:["pursuit1","pursuit2","pursuit3","pursuit4","pursuit5","pursuit6","nanny1","nanny2","nanny3","nanny4","nanny5","nanny6"],
   pig:["dive1","dive2","dive3","dive4","dive5","dive6","window1","window2","window3","window4","window5","window6"],
   presto:["presto1","presto2","presto3","presto4","presto5","presto6","abracadabra1","abracadabra2","abracadabra3","abracadabra4","abracadabra5","abracadabra6","flourish1","flourish2","flourish3","flourish4","flourish5","flourish6"],

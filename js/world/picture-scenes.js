@@ -1,8 +1,14 @@
+import { winter } from './picture-winter.js';
+import { costumes } from './picture-costumes.js';
+import { parade } from './picture-parade.js';
 import { wash, cat, pig } from './word-antics.js';
 
 // Each cue belongs to a visible action. Timings in milliseconds.
 // A body is pinned at the feet, the child's picture at its centre unless specified.
 export const scenes = {
+  ...winter,
+  ...costumes,
+  ...parade,
   bear: {
     duration:4380,
     cues:[[160,'stretch'],[380,'big_inhale'],[690,'tiny_peep'],[1130,'shop_hmm'],[1490,'big_inhale'],[1680,'cub_roar'],[2140,'fall_whistle'],[2520,'shop_plop'],[2920,'squeak'],[3420,'snuffle'],[4050,'lip_pop']],
