@@ -651,6 +651,7 @@ export const bridge = {
       ...(freePaper ? { quietMs: FREE_QUIET_MS } : {}),
       handedness: settings.get().handedness,
       allowFinger: !settings.get().penOnly,
+      restingTouch: mode !== "watch",
       style: { kind: "rainbow", width: step === 2 ? 12 : 10 },
       onResult: (result) => this._handleResult(result),
       onStroke: () => {},
@@ -1180,6 +1181,13 @@ export const bridge = {
     choose.innerHTML='';
     const cup=document.createElement('img'); cup.src='assets/art/final/places/art.webp'; cup.alt=''; choose.append(cup);
     actions.append(primary, again, choose);
+    if (png && settings.isActivityEnabled('stories') && settings.get().valleyProfile==='rayna') {
+      const sail = document.createElement('button');
+      sail.type='button'; sail.className='bridge-voyage'; sail.setAttribute('aria-label','Sail with my drawing');
+      sail.innerHTML='<img src="assets/art/final/riverlight/door.webp" alt="">';
+      sail.addEventListener('click',()=>void router.go('riverlight',{ink:png}));
+      this.main.querySelector('.bridge-reward').append(sail);
+    }
     this.main.querySelector('.bridge-reward').dataset.archived=String(archived);
     void this._hangPictures(this.main.querySelector('.bridge-reward'),drawingResult?.galleryKey);
   },

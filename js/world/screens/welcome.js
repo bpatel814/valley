@@ -105,6 +105,9 @@ export const welcome = {
       enter: () => {
         if (!this._alive || router.isMoving()) return false;
         sfx.play('chime');
+        if (location.hash==='#stowaway' && profile.id==='rayna' && settings.enabledActivities().includes('stories')) {
+          return router.go('riverlight', {}, { dir: 'up' });
+        }
         return router.go('map', {}, { dir: 'up' });
       },
       paint: state => {

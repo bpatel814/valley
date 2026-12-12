@@ -13,6 +13,7 @@ const pass = (name, quiet) => (...args) => {
   return typeof fn === 'function' ? fn(...args) : quiet;
 };
 
+export const effectsInput = pass('effectsInput', null);
 export const effectsGain = pass('effectsGain', 0);
 export const unlock = pass('unlock');
 export const context = pass('context', null);

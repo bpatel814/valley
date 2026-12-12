@@ -82,6 +82,14 @@ export const DRAWING_GAGS = Object.freeze({
   icecream: show('the-ice-cream-licks-daddy-back','lick','daddy','The ice cream licks Daddy back'),
   flower: show('flower-grows-on-dadas-head','garden','dada','Dada waters his hair'),
   heart: show('mama-kisses-daddy-heart-pops','kiss','mama','Just one kiss'),
+  butterfly: show("the-butterfly-out-snores-bear", "snorelift", "bear", "Who snores louder?"),
+  chellarfriend: show("chellar-rides-his-own-snore", "snoozebubble", "chellar", "Chellar rides his own snore"),
+  fish: show("the-fish-catches-chellar", "finflip", "chellar", "The fish catches Chellar"),
+  house: show("the-mouse-takes-the-house", "movingday", "chellar", "The mouse takes the house"),
+  partycake: show("the-cake-blows-dada-onto-the-frosting", "topper", "dada", "The cake blows back!"),
+  rainboots: show("the-smallest-duck-makes-the-biggest-splash", "duckstomp", "bear", "The smallest duck makes the biggest splash"),
+  rainbow: show("chellar-borrows-dadas-rainbow-moustache", "whiskers", "dada", "One moustache for two"),
+  rocketship: show("dada-blasts-off-instead-of-the-rocket", "wrongastronaut", "dada", "Dada blasts off instead"),
   friendlyghost: show('mama-scares-the-ghost','ghost','mama','Mama scares the ghost'),
 });
 export const WORD_GAGS = Object.freeze({
@@ -125,7 +133,106 @@ const reels = {
   pan:['pan1','pan2','pan3','batter1','batter2','batter3','batter4','batter5','batter6','breathe6','props4'],
   garden:['garden1','garden2','garden3','garden4','chick1','chick2','chick3','nest1','nest2','nest3','props2','props6','yum6','nest4','nest5','nest6'],
 };
-export const gagArt = ({play}) => (reels[play] || Array.from({length:6}, (_,i)=>play+(i+1)))
+const encoreArt = {
+  "snorelift": [
+    "riverlight/bear-sleep0",
+    "riverlight/bear-sleep1",
+    "riverlight/bear-sleep2",
+    "riverlight/bear-sleep3",
+    "riverlight/bear-sleep4",
+    "riverlight/bear-sleep5",
+    "riverlight/bear-wow",
+    "riverlight/bear-laugh",
+    "marks/bubble"
+  ],
+  "snoozebubble": [
+    "riverlight/cat-sleep6",
+    "riverlight/cat-sleep7",
+    "riverlight/cat-wow",
+    "riverlight/cat-sleep1",
+    "riverlight/cat-sleep2",
+    "riverlight/cat-sleep3",
+    "riverlight/cat-sleep4",
+    "riverlight/cat-sleep5",
+    "riverlight/cat-land",
+    "gags/plays/yum5"
+  ],
+  "finflip": [
+    "riverlight/cat-sit",
+    "riverlight/cat-crouch",
+    "riverlight/cat-leap",
+    "riverlight/cat-wow",
+    "riverlight/cat-land",
+    "riverlight/cat-laugh",
+    "riverlight/splash",
+    "riverlight/drops"
+  ],
+  "movingday": [
+    "gags/plays/pursuit1",
+    "gags/plays/pursuit2",
+    "gags/plays/pursuit3",
+    "gags/plays/pursuit4",
+    "gags/plays/pursuit5",
+    "gags/plays/pursuit6",
+    "gags/plays/nanny1",
+    "gags/plays/nanny2",
+    "gags/plays/nanny3",
+    "gags/plays/nanny4",
+    "riverlight/cat-land"
+  ],
+  "topper": [
+    "gags/plays/air1",
+    "gags/plays/air2",
+    "gags/plays/air3",
+    "gags/plays/air4",
+    "gags/plays/sputter4",
+    "gags/plays/sputter5",
+    "gags/plays/sputter6",
+    "gags/plays/belch5",
+    "gags/plays/belch6",
+    "riverlight/bear-sit",
+    "riverlight/bear-wow",
+    "riverlight/bear-laugh",
+    "gags/plays/yum2"
+  ],
+  "duckstomp": [
+    "riverlight/bear-sit",
+    "riverlight/bear-reach",
+    "riverlight/bear-wow",
+    "riverlight/bear-land",
+    "riverlight/bear-laugh",
+    "gags/plays/bathtime2",
+    "riverlight/splash",
+    "riverlight/drops",
+    "gags/plays/yum6"
+  ],
+  "whiskers": [
+    "gags/plays/land2",
+    "gags/plays/land1",
+    "gags/plays/land3",
+    "riverlight/cat-sit",
+    "riverlight/cat-crouch",
+    "riverlight/cat-reach",
+    "riverlight/cat-wow",
+    "riverlight/cat-laugh"
+  ],
+  "wrongastronaut": [
+    "gags/plays/air1",
+    "gags/plays/frost1",
+    "gags/plays/air4",
+    "gags/plays/land4",
+    "gags/plays/land5",
+    "gags/plays/land6",
+    "gags/plays/breathe2",
+    "gags/plays/land1",
+    "gags/plays/land2",
+    "gags/plays/land3",
+    "gags/plays/santa3",
+    "stories/moon",
+    "riverlight/star"
+  ]
+};
+export const gagArt = ({play}) => encoreArt[play] || (reels[play] || Array.from({length:6}, (_,i)=>play+(i+1)))
   .map(frame => 'gags/plays/'+frame);
 export const GAG_IDS = Object.freeze(Object.values(DRAWING_GAGS).flat().map(gag => gag.id));
 export const WORD_GAG_IDS = Object.freeze(Object.values(WORD_GAGS).flat().map(gag => gag.id));

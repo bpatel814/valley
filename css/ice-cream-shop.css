@@ -61,6 +61,19 @@
 .scoop-guest.is-staying {
   animation: none;
 }
+.scoop-guest.is-reaching img {
+  filter: drop-shadow(0 2px 4px #ffe9ad);
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.reduced-motion) .scoop-guest.is-reaching img {
+    animation: scoop-lean-in 320ms ease-out both;
+  }
+}
+@keyframes scoop-lean-in {
+  from { translate: 0 0; }
+  72% { translate: 2% 3.5%; }
+  to { translate: 1.5% 2.5%; }
+}
 .scoop-guest[data-tall='true'] img {
   height: 177%;
 }
@@ -460,7 +473,7 @@
 }
 @keyframes scoop-deliver {
   0% {
-    transform: none;
+    transform: var(--offered-from, none);
   }
   63% {
     transform: translate(-45%, -98%) scale(0.52) rotate(-8deg);
@@ -885,7 +898,7 @@ html.dark-paper .scoop-present { background: #535653; }
   animation: scoop-ponder 2.4s ease-in-out both;
 }
 @keyframes scoop-offer {
-  0% { transform: none; }
+  0% { transform: var(--offered-from, none); }
   22%, 70% { transform: translate(-30%, -58%) scale(0.8) rotate(-5deg); }
   100% { transform: none; }
 }

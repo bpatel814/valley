@@ -37,13 +37,15 @@ function newTrack() {
 }
 
 export class PenInput {
-  constructor(canvasEl, { onStrokeStart, onStrokeMove, onStrokeEnd, onHover, allowFinger = true } = {}) {
+  constructor(canvasEl, { onStrokeStart, onStrokeMove, onStrokeEnd, onHover, allowFinger = true, restingTouch = false } = {}) {
     this.el = canvasEl;
     this.onStrokeStart = onStrokeStart || (() => {});
     this.onStrokeMove = onStrokeMove || (() => {});
     this.onStrokeEnd = onStrokeEnd || (() => {});
     this.onHover = onHover || (() => {});
     this.allowFinger = allowFinger;
+    this.restingTouch = restingTouch;
+    this._waitingTouch = null;
 
     this.activeId = null;      // only one pointer draws at a time
     this.activeType = null;
@@ -143,7 +145,17 @@ export class PenInput {
         this._finish(e, true, true, this.activeId);
       }
     }
-    if (this.activeId !== null) return;      // ignore every other secondary pointer
+    if (this.activeId !== null) {
+      // Draw Along only. Wait for movement before deciding which finger
+      // is drawing. A second tap must never interrupt a line or a small dot.
+      if (this.restingTouch && !this._waitingTouch && this.activeType === "touch" &&
+          e.pointerType === "touch" && e.pointerId !== this.activeId &&
+          !(e.button > 0) && this._accepts(e) && this._tipStill()) {
+        this._waitingTouch = e;
+        e.preventDefault();
+      }
+      return;
+    }
     if (!this._accepts(e)) return;
     if (e.button !== undefined && e.button > 0) return; // right/middle mouse does not draw
 
@@ -167,7 +179,26 @@ export class PenInput {
     this.onStrokeStart(pt, e);
   }
 
+  _tipStill() {
+    const start = this.points[0];
+    // Check the entire stroke once at handoff. A loop may end at its start.
+    return start && this.points.every(p => Math.hypot(p.x-start.x, p.y-start.y) < 10);
+  }
+
+  _tryHandoff(e) {
+    const down = this._waitingTouch;
+    if (!down || down.pointerId !== e.pointerId ||
+        Math.hypot(e.clientX-down.clientX, e.clientY-down.clientY) < 14) return;
+    this._waitingTouch = null;
+    if (this.activeType !== "touch" || !this._accepts(down) || !this._tipStill()) return;
+    // Discard just the live wrist mark. Replay the drawing finger's own
+    // touchdown so there is no line between the two contacts.
+    this._finish(e, true, true, this.activeId);
+    this._onDown(down);
+  }
+
   _onMove(e) {
+    if (this._waitingTouch) this._tryHandoff(e);
     if (e.pointerId !== this.activeId) {
       // S Pen hover: the tip is above the glass, no button down. Friends look toward it.
       if (e.pointerType === "pen" && this.activeId === null && (e.buttons === 0 || e.buttons === undefined)) {
@@ -192,11 +223,16 @@ export class PenInput {
   }
 
   _onUp(e) {
+    if (this._waitingTouch?.pointerId === e.pointerId) {
+      this._tryHandoff(e); // a fast stroke may have no intermediate event
+      this._waitingTouch = null;
+    }
     if (e.pointerId !== this.activeId) return;
     this._finish(e, false);
   }
 
   _onCancel(e) {
+    if (this._waitingTouch?.pointerId === e.pointerId) this._waitingTouch = null;
     if (e.pointerId !== this.activeId) return;
     // The OS took the pointer away (palm gesture, system edge swipe). Keep the ink that
     // exists rather than losing the child's work; just end the stroke.
@@ -216,6 +252,7 @@ export class PenInput {
       }
       if (this.activeType === "pen") this.lastPenAt = this._now();
     }
+    this._waitingTouch = null;
     // Retire ownership before release, which may synchronously dispatch loss.
     this._strokeRect = null;
     this.activeId = null;
@@ -231,6 +268,7 @@ export class PenInput {
   get drawing() { return this.activeId !== null; }
 
   destroy() {
+    this._waitingTouch = null;
     this.el.removeEventListener("pointerdown", this._down);
     this.el.removeEventListener("pointermove", this._move);
     this.el.removeEventListener("pointerup", this._up);

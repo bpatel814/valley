@@ -23,7 +23,7 @@ function control(label, cls, activate) {
 function say(key) {
   if (!settings.get().muted && speech.isUnlocked()) void speech.say(key);
 }
-export function openPicnic(host, back) {
+export function openPicnic(host, back, packSnack) {
   const view = document.createElement('section');
   view.className = 'beach-picnic';
   view.setAttribute('aria-label','A beach picnic with my toys');
@@ -38,7 +38,7 @@ export function openPicnic(host, back) {
   let pending = false;
   let mealId;
   let replay;
-  let suppress = false;
+  let carry;
   const live = () => view.isConnected;
   function showShells() {
     shells.replaceChildren();
@@ -53,6 +53,7 @@ export function openPicnic(host, back) {
   function start() {
     mealId = 'picnic-'+(globalThis.crypto?.randomUUID?.() || Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));
     servings=new Map(); replay.hidden=true; tray.hidden=false;
+    view.querySelector('.shore-packed')?.remove();
     for (const [id,toyId] of guests) {
       const el=party.get(id);
       el.dataset.fed='false';
@@ -63,6 +64,7 @@ export function openPicnic(host, back) {
   }
   async function feed(id,toyId) {
     const el=party.get(id);
+    if(carry || !live())return;
     if(servings.has(id)) {
       sfx.play(id==='cat'?'purr':'giggle');
       return;
@@ -72,6 +74,15 @@ export function openPicnic(host, back) {
     el.dataset.fed='true';
     el.firstElementChild.src=base+id+'.webp';
     const bite=sprite(base+chosen+'.webp'); bite.className='picnic-bite'; el.append(bite);
+    if(id==='cat' && packSnack) {
+      // One for Chellar, one to take along. Leave her choice visible while
+      // she serves the others, without adding another button or another task.
+      packSnack(chosen);
+      const packed=document.createElement('span');
+      packed.className='shore-packed';
+      packed.append(sprite('assets/art/final/riverlight/basket.webp'),sprite(base+chosen+'.webp'));
+      view.append(packed);
+    }
     el.setAttribute('aria-label','Greet '+toy(toyId).name);
     sfx.play(id==='cat'?'purr':id==='bear'?'giggle':'chime');
     if(servings.size<guests.length) { say('beach_picnic_yum'); return; }
@@ -90,28 +101,39 @@ export function openPicnic(host, back) {
     el.dataset.guest=id;friends.append(el);party.set(id,el);
   }
   for(const [id,name] of snacks) {
-    const el=control('Choose the '+name,'picnic-snack',()=>{if(!suppress){choose(id);sfx.play('tap');}});
+    const el=control('Choose the '+name,'picnic-snack',()=>{if(!carry){choose(id);sfx.play('tap');}});
     el.dataset.snack=id;el.append(sprite(base+'plate.webp'),sprite(base+id+'.webp'));tray.append(el);
-    let startAt=null;
+    // The first finger may be resting on the glass. Whichever finger (or
+    // pen) actually moves carries this bite until it lets go.
+    const starts=new Map();
     el.addEventListener('pointerdown',e=>{
-      if(e.button>0||e.isPrimary===false)return;
-      choose(id);startAt=[e.clientX,e.clientY];el.setPointerCapture?.(e.pointerId);
+      if(e.button>0||carry)return;
+      starts.set(e.pointerId,[e.clientX,e.clientY]);
+      try { el.setPointerCapture?.(e.pointerId); } catch { /* the finger has already lifted */ }
     });
     el.addEventListener('pointermove',e=>{
-      if(startAt)el.lastElementChild.style.translate=(e.clientX-startAt[0])+'px '+(e.clientY-startAt[1])+'px';
+      const start=starts.get(e.pointerId);
+      if(!start || (carry && carry.pointer!==e.pointerId))return;
+      const dx=e.clientX-start[0],dy=e.clientY-start[1];
+      if(!carry) {
+        if(Math.hypot(dx,dy)<9)return;
+        carry={pointer:e.pointerId};choose(id);el.classList.add('is-carrying');
+      }
+      el.lastElementChild.style.translate=dx+'px '+dy+'px';
     });
-    el.addEventListener('pointercancel',()=>{el.lastElementChild.style.translate='';startAt=null;});
-    el.addEventListener('pointerup',e=>{
-      if(!startAt)return;
-      const moved=Math.hypot(e.clientX-startAt[0],e.clientY-startAt[1])>9;
-      startAt=null;el.lastElementChild.style.translate='';
+    function release(e) {
+      if(!starts.delete(e.pointerId) || carry?.pointer!==e.pointerId)return;
+      carry=null;el.classList.remove('is-carrying');el.lastElementChild.style.translate='';
+      if(e.type!=='pointerup')return;
       const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-guest]');
-      if(moved && target && friends.contains(target)) {
-        suppress=true;setTimeout(()=>{suppress=false;},0);
+      if(target && friends.contains(target)) {
         const [key,toyId]=guests.find(([k])=>k===target.dataset.guest);
         void feed(key,toyId);
       }
-    });
+    }
+    el.addEventListener('pointerup',release);
+    el.addEventListener('pointercancel',release);
+    el.addEventListener('lostpointercapture',release);
   }
   replay=control('Pack another picnic','picnic-repeat',start);
   replay.append(sprite(base+'shell.webp'));

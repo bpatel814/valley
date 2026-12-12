@@ -34,6 +34,8 @@ const garden = lazyScreen('garden', () => import('./world/screens/garden.js'));
 const meadow = lazyScreen('meadow', () => import('./world/screens/meadow.js'));
 const bridge = lazyScreen('bridge', () => import('./world/screens/bridge.js'));
 const studio = lazyScreen('studio', () => import('./world/screens/studio.js'));
+const moonpath = lazyScreen('moonpath', () => import('./world/screens/moonpath.js'));
+const riverlight = lazyScreen('riverlight', () => import('./world/screens/riverlight.js'));
 const stories = lazyScreen('stories', () => import('./world/screens/stories.js'));
 const discovery = lazyScreen('discovery', () => import('./world/screens/discovery.js'));
 const treehouse = lazyScreen('treehouse', () => import('./world/screens/treehouse.js'));
@@ -140,7 +142,7 @@ function updateChrome({ id } = {}) {
     session.startNewSession();
     sessionStarted = true;
   }
-  if (['welcome', 'parent', 'doctor', 'grandma', 'treehouse', 'play-stage', 'toy-workshop', 'rolling-run', 'town-tracks', 'music-band', 'animal-friends', 'river-run', 'mama-break'].includes(id)) {
+  if (['welcome', 'parent', 'moonpath', 'riverlight', 'doctor', 'grandma', 'treehouse', 'play-stage', 'toy-workshop', 'rolling-run', 'town-tracks', 'music-band', 'animal-friends', 'river-run', 'mama-break'].includes(id)) {
     pip.cancelOnboard();
     pip.hide();
   } else if (!progress.get().firstRunDone) {
@@ -243,7 +245,7 @@ async function boot() {
   window.addEventListener('pointerdown', unlockAudio, true);
   window.addEventListener('keydown', unlockAudio, true);
   router.init(document.getElementById('app'));
-  for (const screen of [welcome, map, doctor, garden, meadow, bridge, studio, stories, discovery, treehouse, playStage, picnic, shop, buildLab, waterGarden, picturePost, toyWorkshop, rollingRun, townTracks, riverRun, musicBand, animalFriends, booHollow, grandma, mamaBreak, parent]) { if (!temporaryDemo || screen !== parent) router.register(screen); }
+  for (const screen of [welcome, map, moonpath, riverlight, doctor, garden, meadow, bridge, studio, stories, discovery, treehouse, playStage, picnic, shop, buildLab, waterGarden, picturePost, toyWorkshop, rollingRun, townTracks, riverRun, musicBand, animalFriends, booHollow, grandma, mamaBreak, parent]) { if (!temporaryDemo || screen !== parent) router.register(screen); }
   if (!temporaryDemo) for (const type of ['pointerdown', 'click']) {
     document.getElementById('parent-entry')?.addEventListener(type, () => void parent.preload(), { passive: true });
   }
@@ -283,6 +285,8 @@ async function boot() {
     await router.go('map');
   } else if (showWelcome) {
     await router.go('welcome');
+  } else if (launchURL.hash === '#stowaway' && available.includes('stories') && settings.get().valleyProfile==='rayna') {
+    await router.go('riverlight');
   } else if (requestedWord && available.includes('meadow')) {
     await router.go('meadow', { word: requestedWord.word, mode: settings.get().learningLevel || 'explore' });
   } else if (raw && available.includes(saved.screen)) {

@@ -1,10 +1,12 @@
 import router, { homeButton, muteButton } from '../router.js';
 import { openPicnic } from '../beach-picnic.js';
+import { paintKit } from '../river-paint.js';
 import sfx from '../../audio/sfx.js';
 import speech from '../../audio/speech.js';
 import settings from '../../state/settings.js';
 import progress from '../../state/progress.js';
 import db from '../../state/db.js';
+import { readVoyage, patchVoyage } from '../../state/voyage.js';
 import {
   HIDE_ROOMS as scenes,
   roomSpots,
@@ -26,6 +28,36 @@ import { christmasActive, christmasArt, snowySeason } from '../../data/season.js
 
 const ART = 'assets/art/final/';
 const hideArt = (name) => ART + 'hide/' + name + '.webp';
+const riverArt = (name) => ART + 'riverlight/' + name + '.webp';
+// The same rooms, hit areas and ids that the family remembers. At home she
+// drapes her sail over the armchair. Outside it travels with the game.
+const clothPlaces = {
+  hearth: ['chair'], garden: ['can', 'snowman'], meadow: ['den'], beach: ['castle'],
+};
+function voyageNook(spot, room, page) {
+  if (!page || !clothPlaces[room]?.includes(spot.id)) return spot;
+  const basket = room === 'hearth' && page.spot === 'basket';
+  return { ...spot, cloth: true, basket, label: 'my sail on ' + (basket ? 'the picnic basket' : spot.label) };
+}
+const propArt = (src) => src.startsWith('winter/') ? ART + src + '.webp' : hideArt(src);
+function dressSail(page, { basket, prop: stand }) {
+  const prop = document.createElement('span');
+  prop.className = 'hide-prop shore-fort' + (basket ? ' shore-basket' : '');
+  if (basket) prop.append(image(riverArt('basket')));
+  if (stand) prop.append(image(propArt(stand)));
+  const cloth = document.createElement('span');
+  cloth.className = 'shore-cloth';
+  cloth.append(image(riverArt('sail')));
+  if (page.ink?.startsWith('data:image/png;base64,')) cloth.append(image(page.ink, 'shore-ink'));
+  const marks = document.createElement('canvas');
+  marks.width = marks.height = 384;
+  // Same thread texture and stroke widths as on the water. The painted
+  // sail and the optional picture are the two image layers underneath.
+  paintKit(marks.getContext('2d'), {}).cloth(192, 192, 384, page.strokes, false);
+  cloth.append(marks);
+  prop.append(cloth);
+  return prop;
+}
 const winterArt = (name) => christmasArt('hide/' + name);
 const storyArt = (name) => ART + 'stories/' + name + '.webp';
 const sticker = (name) => ART + 'stickers/draw_' + name + '.webp';
@@ -186,6 +218,12 @@ export function createCatToy() {
     winter = false,
     drawFriend;
   let nextTimer, tickTimer, drag, closePicnic, round, search, lastPickNudge = 0;
+  let page, snack, visitCloth;
+  function packSnack(choice) {
+    if (snack === choice) return;
+    snack = choice;
+    void patchVoyage({ snack: choice });
+  }
   let idleLoop, lastTouch = 0, phaseSince = 0, lastNudge = 0;
   let memory = freshHideMemory(),
     saving = Promise.resolve();
@@ -237,11 +275,12 @@ export function createCatToy() {
       .forEach((n) => n.remove());
     places.forEach((p) => {
       p.nook.classList.remove('is-hint', 'is-searched', 'is-moved');
+      if (p.cloth) p.nook.classList.remove('shore-open');
       p.button.disabled = false;
       p.button.setAttribute('aria-label', 'Look in ' + p.label);
     });
     dim.hidden = true;
-    root.classList.remove('is-counting');
+    root.classList.remove('is-counting', 'shore-tucked');
     trail.replaceChildren();
     prompt.replaceChildren();
     tracks.replaceChildren();
@@ -304,7 +343,8 @@ export function createCatToy() {
       void saveMemory();
     }
     places.forEach((p) => p.nook.remove());
-    places = roomSpots(room, winter || (room !== 'hearth' && snowySeason())).map((p, i) => {
+    places = roomSpots(room, winter || (room !== 'hearth' && snowySeason())).map((spot, i) => {
+      const p = voyageNook(spot, room, page);
       const nook = document.createElement('div');
       nook.className = 'hide-nook';
       nook.dataset.slot = i;
@@ -317,11 +357,11 @@ export function createCatToy() {
       const b = button('cat-toy-place', 'Look in ' + p.label, () => tapPlace(i));
       b.dataset.place = p.id;
       let art;
-      if (p.prop) {
-        art = image(
-          p.prop.startsWith('winter/') ? ART + p.prop + '.webp' : hideArt(p.prop),
-          'hide-prop',
-        );
+      if (p.cloth) {
+        art = dressSail(page, p);
+        b.append(art);
+      } else if (p.prop) {
+        art = image(propArt(p.prop), 'hide-prop');
         b.append(art);
       } else {
         // A matching crop moves with the tap so the painted object itself stirs.
@@ -414,7 +454,9 @@ export function createCatToy() {
     }
     const head = document.createElement('span');
     head.className = 'hide-peek';
-    head.append(image(t.id === 'santa' ? christmasArt('santa-peek') : friend(t.id).art));
+    const underSail = t.id === 'cat' && p.cloth;
+    head.append(image(underSail ? riverArt('cat-peek') : t.id === 'santa' ? christmasArt('santa-peek') : friend(t.id).art));
+    if (p.cloth) head.classList.add('shore-peek');
     p.nook.append(head);
     p.nook.classList.add('is-hint');
     const part = stage.querySelector(`.hide-part[data-slot="${t.slot}"]`);
@@ -520,7 +562,18 @@ export function createCatToy() {
     );
     const ids = [lead, ...extras].slice(0, plan.hiders);
     const placeIds = places.map((p) => p.id);
-    const chosen = pickHidingPlaces(ids, placeIds, memory.rooms[roomName()], places[lastSlot]?.id);
+    const history = memory.rooms[roomName()];
+    const last = places[lastSlot]?.id;
+    const chosen = pickHidingPlaces(ids, placeIds, history, last);
+    // Chellar remembers their secret on the first visit. Respect the usual
+    // no-repeat rule and leave all later turns to the regular hide game.
+    if (visitCloth && ids.includes('cat')) {
+      const nest = places.find((p) => p.cloth);
+      if (nest && nest.id !== last && nest.id !== history?.hid.cat && !chosen.includes(nest.id)) {
+        chosen[ids.indexOf('cat')] = nest.id;
+      }
+      visitCloth = false;
+    }
     targets = ids.map((id, i) => ({ id, slot: placeIds.indexOf(chosen[i]) }));
     lastSlot = targets[0].slot;
     const tracking = plan.seen !== 'none' && (lead === 'santa' || (n % 4 === 2 && memory.level <= 3));
@@ -607,6 +660,8 @@ export function createCatToy() {
     const p = places[slot],
       f = friend(id),
       r = HIDE_REACTIONS[id];
+    const stowaway = id === 'cat' && p.cloth && phase === 'hidden';
+    const portrait = image(art || (stowaway ? riverArt('cat-crouch') : reactionArt(id, 'found')));
     let pets = 0,
       second = false;
     const b = button('hide-friend cat-toy-cat', 'Pet ' + f.label, () => {
@@ -620,9 +675,10 @@ export function createCatToy() {
       later(() => h.remove(), 950);
       b.classList.remove('is-running');
       if (id === 'cat') {
-        jiggle(b.firstChild);
+        jiggle(portrait);
         if (++pets >= PETS_TO_NAP) {
-          b.firstChild.src = CAT_ART.rest;
+          portrait.src = CAT_ART.rest;
+          b.querySelector('.shore-snack')?.remove();
           if (pets === PETS_TO_NAP) say('living_animal_rest');
         }
         return;
@@ -635,14 +691,65 @@ export function createCatToy() {
       jiggle(b.firstChild);
     });
     b.dataset.friend = id;
-    b.append(image(art || reactionArt(id, 'found')));
+    b.append(portrait);
     b.style.setProperty('--origin-x', (p.x - 50) * 0.8 + 'vw');
     b.style.setProperty('--origin-y', (p.y - 60) * 0.7 + 'vh');
     if (id === 'veer' && !art) b.classList.add('is-running');
     cast.replaceChildren(b);
+    if (p.cloth) p.nook.classList.add('shore-open');
+    if (stowaway) {
+      if (!snack) packSnack('biscuit');
+      springOut(b, portrait, p);
+    }
     sfx.play(sfx.familyCue(id, f.sound));
     remember(id);
     return b;
+  }
+  function springOut(actor, cat, place) {
+    // The snack bounces a beat later than he does and comes to rest in
+    // his paws. Use the actual two frames; wide phones letterbox the room.
+    const bite = image(hideArt('picnic-' + snack), 'shore-snack');
+    actor.classList.add('shore-friend');
+    actor.append(bite);
+    const pose = (name) => {
+      if (bite.isConnected) cat.src = riverArt('cat-' + name);
+    };
+    if (calm() || !actor.animate) return pose('hug');
+    const start = place.art.getBoundingClientRect();
+    const end = actor.getBoundingClientRect();
+    const dx = start.left + start.width / 2 - end.left - end.width / 2;
+    const dy = start.bottom - end.bottom;
+    if (dx > 0) actor.classList.add('shore-left');
+    const scale = Math.min(0.55, start.height / end.height);
+    const frame = (x, y, s, offset, easing = 'linear') => ({
+      transform: 'translate(' + x + 'px,' + y + 'px) scale(' + s + ')', offset, easing,
+    });
+    const height = end.height;
+    actor.animate([
+      frame(dx, dy, scale, 0, 'ease-in'),
+      frame(dx, dy + 0.035 * height, scale, 0.18, 'ease-out'),
+      frame(dx * 0.45, dy * 0.45 - 0.44 * height, 0.8, 0.53, 'ease-in'),
+      frame(0, 0, 1, 0.87),
+      frame(0, 0, 1, 1),
+    ], { duration: 800 });
+    bite.animate([
+      { opacity: 0, transform: 'translate(-60%, 90%) rotate(-20deg)' },
+      { opacity: 0, offset: 0.34 },
+      { opacity: 1, transform: 'translate(30%, -60%) rotate(20deg)', offset: 0.58 },
+      { transform: 'translate(18%, -145%) rotate(40deg)', offset: 0.78, easing: 'ease-in' },
+      { opacity: 1, transform: 'none' },
+    ], { duration: 1320 });
+    later(() => pose('leap'), 145);
+    later(() => {
+      pose('land');
+      if (bite.isConnected) sfx.play('tap');
+    }, 690);
+    later(() => pose('wow'), 875);
+    later(() => pose('reach'), 1090);
+    later(() => {
+      pose('hug');
+      if (bite.isConnected) sfx.play('purr');
+    }, 1320);
   }
   function next() {
     if (completed && completed % 6 === 0) return gather();
@@ -727,9 +834,10 @@ export function createCatToy() {
     if (first) say('hide_tuck');
   }
   function dragToy(b, id) {
+    const starts = new Map();
     b.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || drag) return;
-      drag = { pointer: e.pointerId, x: e.clientX, y: e.clientY };
+      starts.set(e.pointerId, [e.clientX, e.clientY]);
       try {
         b.setPointerCapture?.(e.pointerId);
       } catch {
@@ -737,24 +845,22 @@ export function createCatToy() {
       }
     });
     b.addEventListener('pointermove', (e) => {
-      if (
-        drag?.pointer !== e.pointerId ||
-        (!drag.ghost && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 10)
-      )
-        return;
-      if (!drag.ghost) {
+      const start = starts.get(e.pointerId);
+      if (!start || (drag && drag.pointer !== e.pointerId)) return;
+      if (!drag) {
+        if (Math.hypot(e.clientX - start[0], e.clientY - start[1]) < 10) return;
         pick(id);
-        drag.ghost = image(friend(id).art, 'hide-drag');
+        drag = { pointer: e.pointerId, ghost: image(friend(id).art, 'hide-drag') };
         root.append(drag.ghost);
       }
       Object.assign(drag.ghost.style, { left: e.clientX + 'px', top: e.clientY + 'px' });
     });
     const release = (e) => {
+      starts.delete(e.pointerId);
       if (drag?.pointer !== e.pointerId) return;
-      const moving = !!drag.ghost;
-      drag.ghost?.remove();
+      drag.ghost.remove();
       drag = null;
-      if (moving && e.type === 'pointerup') {
+      if (e.type === 'pointerup') {
         const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest('.hide-nook, .hide-part');
         if (hit) tuck(Number(hit.dataset.slot));
         else {
@@ -771,13 +877,21 @@ export function createCatToy() {
     };
     b.addEventListener('pointerup', release);
     b.addEventListener('pointercancel', release);
+    b.addEventListener('lostpointercapture', release);
   }
   function tuck(slot) {
     if (phase !== 'tuck' || tucked.some((t) => t.slot === slot)) return;
     tucked.push({ id: selected, slot, found: false });
     sfx.play('pop');
-    const p = places[slot],
-      peekEl = image(friend(selected).art, 'hide-tucked');
+    const p = places[slot];
+    const packing = selected === 'cat' && p.cloth;
+    if (packing && !snack) packSnack('biscuit');
+    const peekEl = image(packing ? riverArt('cat-peek') : friend(selected).art, 'hide-tucked');
+    if (p.cloth) {
+      root.classList.add('shore-tucked');
+      peekEl.classList.add('shore-tuck');
+      jiggle(p.art);
+    }
     p.button.append(peekEl);
     later(() => peekEl.remove(), 850);
     if (tucked.length === 1 && tuckCount % 3 === 2) return chooseToy(true);
@@ -996,6 +1110,31 @@ export function createCatToy() {
     sfx.play(low && winter ? 'snow' : 'twinkle');
     later(() => el.remove(), 950);
   }
+  // Browsers synthesize a click only for the primary touch. If that finger
+  // is resting, a deliberate second tap still works. A drag (even one that
+  // comes back to the start) must never turn into a tap.
+  function listenForSecondTap() {
+    let tap;
+    root.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'touch' || e.isPrimary || drag || root.querySelector('.is-carrying')) return;
+      const button = e.target.closest('button');
+      if (!button || button.matches('.home,.mute,.fullscreen-control')) return;
+      tap = { button, id: e.pointerId, x: e.clientX, y: e.clientY };
+    }, true);
+    root.addEventListener('pointermove', (e) => {
+      if (tap?.id === e.pointerId && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) >= 9) tap = null;
+    }, true);
+    root.addEventListener('pointercancel', (e) => {
+      if (tap?.id === e.pointerId) tap = null;
+    }, true);
+    root.addEventListener('pointerup', (e) => {
+      if (tap?.id !== e.pointerId) return;
+      const { button, x, y } = tap;
+      tap = null;
+      if (!drag && !root.querySelector('.is-carrying') && button.isConnected &&
+          Math.hypot(e.clientX - x, e.clientY - y) < 9) button.click();
+    }, true);
+  }
   return {
     id: 'animal-friends',
     async mount(host, params = {}) {
@@ -1057,6 +1196,7 @@ export function createCatToy() {
         for (const t of tucked.filter((x) => !x.found)) {
           jiggle(places[t.slot].art);
           const el = image(friend(t.id).art, 'hide-tucked');
+          if (places[t.slot].cloth) el.classList.add('shore-tuck');
           places[t.slot].button.append(el);
           later(() => el.remove(), 600);
         }
@@ -1070,7 +1210,7 @@ export function createCatToy() {
       picnicDoor = button('hide-picnic-door', 'Have a beach picnic with my toys', () => {
         clearTurn();
         setPhase('picnic');
-        closePicnic = openPicnic(root, seek);
+        closePicnic = openPicnic(root, seek, packSnack);
       });
       picnicDoor.append(image(hideArt('picnic-blanket')), image(hideArt('hiding-basket-v1')));
       home = homeButton();
@@ -1078,6 +1218,7 @@ export function createCatToy() {
       root.append(cast, trail, prompt, mode, roomDoor, doors, tease, picnicDoor, home, mute);
       host.append(root);
       root.addEventListener('pointerdown', () => (lastTouch = now()), true);
+      listenForSecondTap();
       idleLoop = setInterval(nudge, 1000);
       // For checks that play it like a child (read-only).
       root._hide = () => ({
@@ -1089,6 +1230,7 @@ export function createCatToy() {
       });
       // The room she left, how good a finder she is, and where everyone hid.
       const mine = root;
+      const voyage = readVoyage().catch(() => null);
       try {
         const saved = await Promise.race([
           db.getStrict('kv', HIDE_MEMORY_KEY),
@@ -1098,7 +1240,16 @@ export function createCatToy() {
       } catch {
         memory = freshHideMemory(past.length);
       }
+      const trip = await Promise.race([voyage, new Promise((resolve) => setTimeout(resolve, 500))]);
       if (root !== mine) return;
+      page = trip?.book?.[0];
+      snack = trip?.snack;
+      visitCloth = !!page;
+      if (page) {
+        for (const pose of ['crouch', 'leap', 'land', 'wow', 'peek', 'reach', 'hug']) {
+          new Image().src = riverArt('cat-' + pose);
+        }
+      }
       changeRoom(Math.max(0, scenes.indexOf(memory.room)), false);
       // She has to see the room before anyone hides in it (a cached painting decodes at once).
       await Promise.race([

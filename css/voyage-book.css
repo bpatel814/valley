@@ -1,0 +1,151 @@
+/* The illustrated keepsake is tucked beside the storybook, out of the grid
+   of stories. It only exists when there is a completed trip to remember. */
+.stories .story-library__tools .voyage-cover {
+  position: relative;
+  width: clamp(80px, 13vmin, 116px);
+  padding: 0;
+  border: none;
+  box-shadow: none;
+  background: transparent;
+}
+.voyage-cover img {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%; object-fit: contain;
+  filter: drop-shadow(0 3px 2px #733c243d);
+}
+@media (max-width: 560px) {
+  #app .story-library__tools:has(.voyage-cover) { gap: 5px; }
+  #app .story-library__tools .voyage-cover { width: 64px; }
+  #app .story-library__tools:has(.voyage-cover) .more-pill { width: 108px; }
+}
+
+.voyage-book {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+  container-type: size;
+  background: #ebcdac url("../assets/art/final/riverlight/bay.webp") center center/cover;
+  --vb-size: clamp(64px, 11vmin, 112px);
+}
+.voyage-book img, .voyage-book canvas { pointer-events: none; }
+.voyage-book [hidden] { display: none !important; }
+.vb-cloth {
+  display: block;
+  position: relative;
+  aspect-ratio: 1;
+  background: url("../assets/art/final/riverlight/sail.webp") center/100% 100% no-repeat;
+}
+.vb-cloth canvas {
+  position: absolute;
+  left: 0; top: 0;
+  width: 100%; height: 100%;
+}
+.vb-stamp { position: absolute; width: 36%; height: 36%; left: 32%; top: 55%; }
+.vb-sheet {
+  position: absolute;
+  width: min(43cqw, 69cqh);
+  left: 25%; top: 46%;
+  transform: translate(-50%, -50%);
+  touch-action: none;
+  cursor: crosshair;
+  filter: drop-shadow(1px 6px 5px rgba(84, 38, 12, .25));
+  z-index: 2;
+}
+.vb-crayon {
+  position: absolute;
+  width: 15%;
+  transform: translate(-5%, -4%);
+  filter: drop-shadow(1px 4px 3px #40200c4a);
+}
+.vb-stage {
+  position: absolute;
+  width: min(55cqw, 93cqh);
+  left: 72%; top: 56%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -55%);
+  pointer-events: none;
+}
+.vb-puppet {
+  display: block;
+  position: absolute;
+  transform-origin: 50% 100%;
+  filter: drop-shadow(0 3px 2px #622e1e38);
+}
+.vb-puppet img { display: block; height: 100%; width: auto; max-width: none; }
+.vb-boat {
+  display: block;
+  position: absolute;
+  top: 7%;
+  width: 37%;
+  height: 48%;
+  transform-origin: 50% 90%;
+  filter: drop-shadow(0 4px 1px #45352850);
+}
+.vb-hull { position: absolute; bottom: 0; width: 100%; }
+.vb-mast { position: absolute; height: 78%; left: 39%; top: 0; }
+.vb-flying { position: absolute; width: 66%; top: 18%; left: 9%; }
+.vb-tabs, .vb-actions {
+  position: absolute;
+  bottom: max(2.4%, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(12px, 2vmin, 22px);
+  z-index: 3;
+  transform: translateX(-50%);
+}
+.vb-tabs { left: 25%; }
+.vb-actions { left: 79%; }
+.vb-tab {
+  position: relative;
+  width: var(--vb-size); height: var(--vb-size);
+  padding: 0;
+  filter: drop-shadow(0 4px 3px #6b392499);
+}
+.vb-kept { width: 100%; }
+.vb-tab[aria-pressed="true"] { top: -1.3vmin; filter: drop-shadow(0 0 5px #ffe68a) drop-shadow(0 3px 1px #8e4d29); }
+.vb-flavor { position: absolute; width: 37%; right: -4%; bottom: 0; }
+#app .voyage-book .more-pill { --pill-h: clamp(64px, 9vmin, 86px); }
+.vb-launch > img:first-child { height: 92%; min-width: 0; object-fit: contain; }
+.vb-replay {
+  position: relative;
+  padding: 0;
+  width: clamp(72px, 11vmin, 110px);
+  filter: drop-shadow(0 3px 2px #6c4332a8);
+}
+.vb-replay > svg {
+  position: absolute; z-index: 1;
+  right: -4%; bottom: -4%;
+  width: 44%; height: 44%;
+  padding: 4%;
+  color: #603721; border: 2px solid currentColor; border-radius: 50%; background: #fce49b;
+}
+
+@media (max-height: 470px) and (orientation: landscape) {
+  .vb-sheet { width: min(37cqw, 67cqh); top: 42%; }
+  .vb-stage { top: 53%; left: 66%; }
+  .vb-actions { left: auto; right: 2%; bottom: 3%; transform: none; }
+}
+@media (orientation: portrait) {
+  .voyage-book { background-size: auto 70%; background-position: 52% top; background-repeat: no-repeat; }
+  /* Continue the foreground picnic rug to the foot of the page. */
+  .voyage-book::before {
+    content: ""; position: absolute; inset: 62% 0 0;
+    background: url("../assets/art/final/riverlight/bay.webp") center 92% / auto 475% no-repeat;
+    -webkit-mask-image: linear-gradient(transparent, black 17%);
+    mask-image: linear-gradient(transparent, black 17%);
+  }
+  .vb-stage { top: 31%; left: 50%; width: min(88cqw, 54cqh); }
+  .vb-sheet { width: min(73cqw, 39cqh); top: 68%; left: 50%; }
+  .vb-tabs { left: 22%; }
+  .vb-actions { left: 76%; }
+}
+@media (max-width: 560px) and (orientation: portrait) {
+  .vb-tabs { left: 50%; bottom: 1.7%; }
+  .vb-actions { left: auto; right: 2%; bottom: 1.7%; transform: none; }
+  .vb-tabs:has(> button) { left: 3%; transform: none; gap: 5px; }
+  .vb-replay { position: absolute; bottom: calc(100% + 9px); right: 0; width: 64px; }
+  #app .voyage-book .more-pill { width: 129px; }
+  .vb-sheet { top: 65%; width: min(69cqw, 36cqh); }
+}

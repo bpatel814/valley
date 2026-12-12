@@ -176,6 +176,7 @@ export function isRegionEnabled(region) {
 
 // The puppet stage belongs to Together and follows that parent's place switch.
 export function activityRegion(route) {
+  if (route === "riverlight" || route === "moonpath") return "stories";
   if (route === "doctor") return "grandma";
   if (route === "boo-hollow") return "discovery";
   if (route === "toy-workshop") return "studio";

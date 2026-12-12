@@ -316,7 +316,7 @@ function noteOrder(game, change) {
 function beginOrder(game, returning = false) {
   const { served, dish } = game.state;
   // Each order gets its own two "show me the way" taps and a fresh-sized catch.
-  Object.assign(game, { taps: 0, misses: 0, gap: null, sprinkles: null, machine: null, idleHints: 0, fixHints: 0, quietHints: 0 });
+  Object.assign(game, { taps: 0, misses: 0, offers: 0, gap: null, sprinkles: null, machine: null, idleHints: 0, fixHints: 0, quietHints: 0 });
   game.memory = planOrder(game.memory, served, game.winter, session.today(), Date.now(), dish, shopNow(game));
   const pin = game.memory.current, order = orderNow(game);
   if (!dishFits(dish, pin.order, served, game.winter))
@@ -667,13 +667,21 @@ function ringBell(game, bell, touch) {
   bell.classList.add('is-pressed');
   void serve(game, true);
 }
-async function serve(game, rung = false) {
+async function serve(game, rung = false, offeredFrom = '') {
   if (game.busy || game.state.last || game.phase || current !== game || !readyDish(game.state.dish)) return;
   const { state } = game,
     order = orderNow(game);
   const matched = exactDish(state.dish, order);
   // The first time a dish is not what they asked for, she gets to look again and fix it.
-  if (!matched && !fixing(game)) return lookAgain(game, rung);
+  if (!matched && !fixing(game)) {
+    if (offeredFrom) {
+      const stack = game.scene.querySelector('.scoop-plate .scoop-stack');
+      stack.style.setProperty('--offered-from', offeredFrom);
+      stack.style.transform = '';
+    }
+    return lookAgain(game, rung);
+  }
+  game.offeredFrom = offeredFrom;
   const last = {
     guest: order.guest,
     id: 'shop-' + (crypto.randomUUID?.() || Date.now() + '-' + Math.random().toString(16).slice(2)),
@@ -747,6 +755,11 @@ async function finishOrder(game) {
   try {
     await persist(game);
     await credit(game);
+    // The last scoop she actually served comes to the shore, even after checkout.
+    const flavor = last.dish?.scoops?.at(-1)?.replace(/^swirl-/, '');
+    if (flavor) void import('../../state/voyage.js').then(({flavors,patchVoyage})=>{
+      if (flavors.includes(flavor)) return patchVoyage({flavor});
+    }).catch(()=>{});
     if (current !== game) return;
     const coin = game.coinFlight;
     game.coinFlight = false;
@@ -1158,6 +1171,8 @@ function render(game, editing = false, coinIncoming = false) {
   if (last && !away && previousPhase === 'ordering') {
     const delivery = dishPicture(last.dish);
     delivery.classList.add('scoop-delivery');
+    if (game.offeredFrom) delivery.style.setProperty('--offered-from', game.offeredFrom);
+    game.offeredFrom = '';
     scene.append(delivery);
     delivery.addEventListener('animationend', () => delivery.remove(), { once: true });
   }
@@ -1869,10 +1884,73 @@ async function shakeOver(game, carry, home, times = 3) {
   await glide(carry, home, { ms: 340, lift: 40, shrink: 0.4 });
   carry.remove();
 }
+// Carry the dish she actually made. A missed hand-off is never a wrong
+// order. Aiming toward the guest again gives a little extra room for a lift
+// just short of their hands. Neither the recipe nor her memory score changes.
+function liftPlate(game, plate, e) {
+  const guest = game.scene.querySelector('.scoop-guest');
+  const stack = plate.querySelector('.scoop-stack');
+  if (!guest || !stack || !game.state.dish.base) return null;
+  const face = guest.querySelector('img');
+  const who = game.scene.dataset.customer;
+  const reaching = ['mama','daddy'].includes(who) ? guestArt(who, 'catching') : '';
+  const rect = guest.getBoundingClientRect();
+  const original = face.getAttribute('src');
+  const order = game.state.dish;
+  const hand = {
+    id: e.pointerId, plate: true, moved: 0, last: { x: e.clientX, y: e.clientY },
+    x: e.clientX, y: e.clientY, held: false, near: false,
+  };
+  const reach = (on) => {
+    if (hand.near === on) return;
+    hand.near = on;
+    guest.classList.toggle('is-reaching', on);
+    if (reaching) face.src = on ? reaching : original;
+  };
+  const padding = Math.min(52, rect.height * (game.offers ? .22 : .065));
+  function move(x, y) {
+    const dx = x - hand.x, dy = y - hand.y;
+    if (!hand.held && Math.hypot(dx, dy) < 9) return;
+    if (!hand.held) {
+      hand.held = true;
+      stack.getAnimations?.().forEach(anim => anim.cancel());
+      stack.style.transformOrigin = 'center bottom';
+    }
+    const far = Math.min(1, Math.max(0, -dy / rect.height));
+    stack.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(' + (1 - far * .24) + ')';
+    reach(!!readyDish(order) && dy < -12 && x >= rect.left - padding && x <= rect.right + padding &&
+      y >= rect.top - padding && y <= rect.bottom + padding);
+  }
+  function release(e) {
+    const valid = current === game && stack.isConnected && order === game.state.dish && !game.busy && !game.presenting;
+    if (valid && e) move(e.clientX, e.clientY);
+    const target = valid && e && document.elementFromPoint(e.clientX, e.clientY);
+    const over = hand.near || target?.closest?.('.scoop-guest,.scoop-bell,.scoop-ticket');
+    const from = stack.style.transform;
+    reach(false);
+    if (!valid) return;
+    if (!hand.held) {
+      if (e) {
+        const part = partAt(game.scene, e.clientX, e.clientY);
+        if (part) takeOff(game, part);
+      }
+      return;
+    }
+    if (e && over && readyDish(order)) return void serve(game, false, from);
+    stack.style.transform = '';
+    if (!e) return;
+    if (readyDish(order)) game.offers++;
+    if (!calmMotion()) stack.animate?.([{ transform: from }, { transform: 'none' }],
+      { duration: 320, easing: 'cubic-bezier(.24,.7,.34,1)' });
+    sfx.play('place');
+  }
+  return Object.assign(hand, { move, release });
+}
 function handsInteractions(game) {
   const scene = game.scene;
   let drag = null, swallowUntil = 0;
   const clear = () => {
+    if (drag?.plate) drag.release(null);
     drag?.carry?.remove();
     drag?.ghost?.remove();
     scene.querySelector('.is-target')?.classList.remove('is-target');
@@ -1880,7 +1958,7 @@ function handsInteractions(game) {
   };
   const target = (on) => workArea(game)?.classList.toggle('is-target', on);
   scene.addEventListener('pointerdown', (e) => {
-    if (!e.isPrimary || e.button !== 0 || drag || game.busy || game.presenting || game.state.last || game.phase) return;
+    if (e.button !== 0 || drag || game.busy || game.presenting || game.state.last || game.phase || game.pour) return;
     const pot = e.target.closest('[data-ingredient]');
     const plate = !pot && e.target.closest('.scoop-plate');
     if (pot?.disabled) {
@@ -1893,27 +1971,32 @@ function handsInteractions(game) {
     }
     if (!pot && !plate) return;
     game.pointerAt = performance.now();
-    if (plate) return void (drag = { id: e.pointerId, x: e.clientX, y: e.clientY, plate: true });
+    if (plate) {
+      drag = liftPlate(game, plate, e);
+      if (drag && e.isTrusted) try { scene.setPointerCapture(e.pointerId); } catch { /* already lifted */ }
+      return;
+    }
     const id = pot.dataset.ingredient, kind = kindOf(id);
     const home = centre(pot);
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, at: performance.now(), ingredient: id, kind, home, moved: 0, last: { x: e.clientX, y: e.clientY }, rects: catchRects(game), over: false };
+    if (e.isTrusted) try { scene.setPointerCapture(e.pointerId); } catch { /* already lifted */ }
     if (kind === 'base') return;
     // It comes up under her finger at once: the scoop curls up on the scooper with a scrape.
     drag.carry = carryFor(id, kind);
     place(drag.carry, e.clientX, e.clientY);
     drag.carry.classList.add('is-lifting');
     sfx.play(kind === 'scoop' ? 'shop_scrape' : kind === 'shaker' ? 'shop_rattle' : 'shop_pick');
-    if (e.isTrusted && scene.hasPointerCapture?.(e.pointerId) === false) scene.setPointerCapture(e.pointerId);
   });
   scene.addEventListener('pointermove', (e) => {
     if (!drag || e.pointerId !== drag.id) return;
+    if (drag.plate) return drag.move(e.clientX, e.clientY);
     const dx = e.clientX - drag.last.x, dy = e.clientY - drag.last.y;
     drag.moved += Math.hypot(dx, dy);
-    if (drag.plate || drag.kind === 'base') {
-      // The dish itself, or a cone or cup, carried as a picture.
+    if (drag.kind === 'base') {
+      // A cone or cup carried as a picture.
       if (!drag.ghost && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 8) {
-        drag.ghost = drag.plate ? dishPicture(game.state.dish) : node('span', 'scoop-drag-ingredient');
-        if (!drag.plate) drag.ghost.append(image(shopArt(drag.ingredient)));
+        drag.ghost = node('span', 'scoop-drag-ingredient');
+        drag.ghost.append(image(shopArt(drag.ingredient)));
         drag.ghost.classList.add('scoop-flying');
         document.body.append(drag.ghost);
       }
@@ -1951,18 +2034,7 @@ function handsInteractions(game) {
     // Whatever her finger did is handled here: the click that follows must not
     // press a button that has just appeared under it (the counter re-renders).
     swallowUntil = performance.now() + 450;
-    if (d.plate) {
-      d.ghost?.remove();
-      if (d.ghost) {
-        const over = document.elementFromPoint(e.clientX, e.clientY);
-        if (over?.closest('.scoop-guest,.scoop-bell,.scoop-ticket')) void serve(game);
-      } else {
-        // A tap on her dish takes off the part under her finger (top-most first).
-        const part = partAt(scene, e.clientX, e.clientY);
-        if (part) takeOff(game, part);
-      }
-      return;
-    }
+    if (d.plate) return d.release(e);
     if (d.kind === 'base') {
       d.ghost?.remove();
       if (tapped || inCatch(game, e.clientX, e.clientY, d.home)) select(game, d.ingredient);
@@ -2009,15 +2081,18 @@ function handsInteractions(game) {
       e.stopImmediatePropagation();
     }
   }, true);
-  scene.addEventListener('pointercancel', (e) => {
+  const cancelDrag = (e) => {
     if (!drag || e.pointerId !== drag.id) return;
     const d = drag;
     drag = null;
+    if (d.plate) return d.release(null);
     target(false);
     d.ghost?.remove();
     if (d.kind === 'shaker') settleSprinkles(game);
     if (d.carry) void rollBack(d.carry, d.home);
-  });
+  };
+  scene.addEventListener('pointercancel', cancelDrag);
+  scene.addEventListener('lostpointercapture', cancelDrag);
   game.clearDrag = clear;
 }
 export async function mount(host) {

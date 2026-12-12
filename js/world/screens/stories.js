@@ -13,6 +13,7 @@ import sfx from "../../audio/sfx.js";
 import resume from "../../state/resume.js";
 import settings from "../../state/settings.js";
 import { openShowAndTell } from "../show-and-tell.js";
+import { picnicShelf, openPicnicBook } from "../voyage-book.js";
 import progress from "../../state/progress.js";
 import { christmasActive, christmasArt } from "../../data/season.js";
 import storyState from "../../state/stories.js";
@@ -174,6 +175,7 @@ export const stories = {
     this._busy = false;
     this._saveProblem = null;
     this._heldPointers = new Set();
+    this._picnics = null;
     this._narrationToken = 0;
     this._idleVoiceLeft = 0;
     this._pageTalkId = 0;
@@ -239,8 +241,9 @@ export const stories = {
     });
     const mount = this._mountVisit;
     try {
-      await storyState.load();
+      const [, picnics] = await Promise.all([storyState.load(), picnicShelf()]);
       if (!this._alive || mount !== this._mountVisit) return;
+      this._picnics = picnics;
       return this._openEntry(params);
     } catch (error) {
       if (this._alive && mount === this._mountVisit) this._showProblem(error, () => this._openEntry(params), { reading: true });
@@ -249,7 +252,8 @@ export const stories = {
 
   _openEntry(params = {}) {
     const saved = storyState.get();
-    if (params.view === "book") this._showBook();
+    if (params.picnic && this._picnics) this._showPicnics();
+    else if (params.view === "book") this._showBook();
     else if (getStory(params.storyId)) return this._start(params.storyId, !!params.fresh);
     else {
       // Browsing and reloading the shelf never force an unfinished story open.
@@ -567,6 +571,8 @@ export const stories = {
   },
 
   _showLibrary({ flip = false } = {}) {
+    this._closePicnic?.();
+    this._closePicnic = null;
     if (this.story) this._libraryPage = Math.max(0, Math.floor(this._titles.indexOf(this.story) / PAGE_SIZE));
     this._destroyShowAndTell();
     this._stopNarration();
@@ -642,6 +648,11 @@ export const stories = {
     const preview = pictureNode(nextCover.cover[0], nextCover.label, "story-following-cover");
     // The next shelf's first cover beside the family's painted arrow (Dec 11).
     more.replaceChildren(preview, arrowArt("next"));
+    if (this._picnics) {
+      const cover = this._button("our picnic voyages", "", "voyage-cover", () => this._showPicnics());
+      this._picnics.illustrate(cover);
+      tools.appendChild(cover);
+    }
     tools.append(
       this._bookButton(),
       this._repeatButton(),
@@ -655,6 +666,21 @@ export const stories = {
     else { this._sayPage("story_ui_choose"); this._idleVoiceLeft = 1; }
     this._questionKey = null;
     this._markIdle("library");
+  },
+
+  _showPicnics() {
+    this._stopNarration();
+    this._closePicnic?.();
+    this.mode = "picnics";
+    this.story = null;
+    // Share the book's way back to this shelf. Never replace the story draft.
+    this.root.dataset.storyMode = "book";
+    this._closePicnic = openPicnicBook(this.main, this._picnics, {
+      tap: (button, action) => this._tap(button, action),
+      active: () => !this._busy && !this._saveProblem && !session.isBreakLocked(),
+      sail: trip => router.go("riverlight", { trip, from: "stories" }),
+    });
+    this._markIdle("picnics");
   },
 
   async _start(storyId, fresh) {
@@ -1168,6 +1194,7 @@ export const stories = {
     if (!this._alive) return;
     if (this.mode === "complete" && this._card) return this._showComplete(this._card, false);
     if (this.mode === "book") return this._showBook();
+    if (this.mode === "picnics") return this._showPicnics();
     const draft = storyState.get().draft;
     if (this.mode === "story" && this.story && draft?.storyId === this.story.id) {
       return draft.choices.length >= this.story.encounters.length ? this._renderRecoveredChoice() : this._renderBeat(false);
@@ -1218,6 +1245,8 @@ export const stories = {
   beforeBreak() { return this._busy || this._heldPointers?.size ? false : this.beforeLeave(); },
 
   unmount() {
+    this._closePicnic?.();
+    this._closePicnic = this._picnics = null;
     clearTimeout(this._pageTurn);
     this._idleHelp?.(); this._idleHelp = null;
     this._alive = false;
@@ -1242,7 +1271,7 @@ export const stories = {
   async onBack() {
     if (!this._alive || this._busy || this._heldPointers?.size) return;
     if (this._saveProblem && !await this.beforeLeave()) return;
-    if (this.mode === "story" || this.mode === "complete" || this.mode === "book") this._showLibrary();
+    if (this.mode === "story" || this.mode === "complete" || this.mode === "book" || this.mode === "picnics") this._showLibrary();
     else router.go("map", {}, { dir: "right" });
   },
   breakBusy() { return !!(this._busy || this._heldPointers?.size); },

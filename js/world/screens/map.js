@@ -281,6 +281,24 @@ export const map = {
     this._bigs = BIG_ROUTES.map(id => buttons.find(b => b.dataset.destination === id)).filter(Boolean);
     this._hints = MAP_HINT_ROUTES.map(id => buttons.find(b => b.dataset.destination === id)).filter(Boolean);
     for (const el of buttons) this._items.push({id:el.dataset.destination, el});
+    if (isOpen('stories') && profile.id==='rayna') {
+      const boat=paintedButton('assets/art/final/riverlight/door.webp','The Stowaway Picnic');
+      boat.className='valley-local river-door';
+      boat.addEventListener('click',()=>{ if (!this._leaving) void router.go('riverlight'); });
+      field.append(boat);
+      this._items.push({id:'stowaway',el:boat,habitat:'pond'});
+      // Once her first sail has come ashore, the little bedroom lantern
+      // hangs in the sky. Use the same reserved sky slot on a narrow phone.
+      void import('../../state/voyage.js').then(m=>m.readVoyage()).then(v=>{
+        if(!v.book.length||!this._alive||this.root!==root)return;
+        const sky=this._items.find(it=>it.id==='cloud-west');
+        if(!sky)return;
+        const moon=paintedButton('assets/art/final/riverlight/moon.webp','Walk Bear home');
+        moon.className='valley-sky';moon.dataset.sky='moon';
+        moon.addEventListener('click',()=>void router.go('moonpath'));
+        sky.el.replaceWith(moon);sky.el=moon;this.arrange();
+      }).catch(()=>{});
+    }
     const journey = progress.get().journey || {};
     const suggested = this._hints[(journey.plays || 0) % Math.max(1, this._hints.length)] || null;
     if (suggested) { suggested.classList.add('is-suggested'); this._due = suggested; }
@@ -480,7 +498,7 @@ export const map = {
     // iPad fullscreen: the system exit sits in the corner and the gear steps below it.
     if (document.documentElement.dataset.ipadChrome === 'fullscreen') controls.push({x:0,y:0,w:112,h:196});
     const doors = this._items.filter(item => item.el.dataset.destination);
-    const priority = ['keepsake-tree', ...BIG_ROUTES, 'doctor', 'family-visitor', ...doors.map(item => item.id),
+    const priority = ['keepsake-tree', 'stowaway', ...BIG_ROUTES, 'doctor', 'family-visitor', ...doors.map(item => item.id),
       'hero', 'gallery', 'flowers', 'friends', 'visitor', 'perch', 'sun', 'cloud-west', 'cloud-east'];
     const rank = id => priority.includes(id) ? priority.indexOf(id) : priority.length;
     const specs = this._items.map(item => {
@@ -489,6 +507,7 @@ export const map = {
       if (BIG_ROUTES.includes(id)) w = h = base;
       if (['grandma','piano'].includes(id)) w = h = base + (tablet ? 42 : 14);
       if (height <= 350 && ['grandma','piano'].includes(id)) h = 125;
+      if (id === 'stowaway') w = h = tablet ? 122 : 78;
       if (id === 'doctor') w = h = tablet ? 151 : 105;
       if (id === 'hero') { h = tablet ? 130 : 96; w = Math.max(66, Math.ceil(h * .70)); }
       if (id === 'keepsake-tree') {

@@ -1,0 +1,41 @@
+.goodnight {
+  position: absolute; inset: 0; z-index: 2;
+  overflow: hidden; isolation: isolate; touch-action: none;
+  background: #3e354e url("../assets/art/final/riverlight/bedroom.webp") center 24% / cover no-repeat;
+}
+.goodnight > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.goodnight::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(150deg, #20113829, #19154eac);
+  opacity: 0; transition: opacity 2.8s ease-in-out;
+}
+.goodnight[data-tucked="true"]::after { opacity: .52; }
+.goodnight button { position: absolute; padding: 0; min-height: 64px; }
+.gn-again {
+  width: clamp(72px, 15vmin, 132px); aspect-ratio: 1;
+  bottom: max(2%, env(safe-area-inset-bottom)); left: 4%;
+  background: url("../assets/art/final/riverlight/door.webp") center / contain no-repeat;
+  filter: drop-shadow(0 4px 3px #3423426b);
+}
+.gn-tag {
+  width: min(21%, 30vmin);
+  left: 30%; top: 37%; transform: translate(-50%,-50%) rotate(-4deg);
+  display: grid; place-items: center;
+}
+.gn-tag canvas {
+  width: 100%; height: auto;
+  background: url("../assets/art/final/riverlight/sail.webp") center / 100% 100% no-repeat;
+  filter: drop-shadow(0 3px 2px #44203980);
+}
+@media (min-aspect-ratio: 17/10) {
+  .gn-tag { top: 39%; }
+}
+@media (orientation: portrait) {
+  .gn-tag { width: 34%; left: 28%; top: 33%; }
+}
+@media (max-aspect-ratio: 70/100) {
+  .gn-tag { width: 39%; left: 42%; top: 35%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .goodnight::after { transition: none; }
+}

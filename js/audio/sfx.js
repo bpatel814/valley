@@ -115,6 +115,7 @@ export function unlock() {
 }
 
 /** The shared AudioContext, or null before unlock(). music.js uses this. */
+export function effectsInput() { return master; }
 export function context() {
   return ctx;
 }

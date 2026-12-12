@@ -1,0 +1,156 @@
+/* Her own sail in Chellar's four rooms. All dimensions follow the original
+   painted 3:2 stage, including when the room is letterboxed on a phone. */
+.cat-toy-scene .shore-fort,
+.cat-toy-scene .shore-cloth {
+  position: absolute;
+  height: 100%;
+  aspect-ratio: 459 / 440;
+  bottom: 0;
+  left: 50%;
+  translate: -50% 0;
+  pointer-events: none;
+  transform-origin: 50% 98%;
+  rotate: -5deg;
+  z-index: 1;
+}
+.cat-toy-scene .shore-cloth {
+  aspect-ratio: 1;
+  rotate: 0deg;
+  transform-origin: 10% 5%;
+}
+.cat-toy-scene .shore-cloth img {
+  object-fit: fill;
+}
+.cat-toy-scene [data-place='chair'] .shore-fort {
+  height: 83%;
+  bottom: 2%;
+}
+.cat-toy-scene :is([data-place='can'], [data-place='snowman'], [data-place='castle'], [data-place='den']) .shore-fort {
+  width: 100%;
+  rotate: 0deg;
+}
+.cat-toy-scene [data-place='can'] .shore-cloth {
+  height: 64%;
+  left: 55%;
+  rotate: -4deg;
+}
+.cat-toy-scene [data-place='snowman'] .shore-cloth {
+  height: 55%;
+  bottom: 8%;
+  rotate: 4deg;
+}
+.cat-toy-scene [data-place='den'] .shore-cloth {
+  height: 72%;
+  bottom: 9%;
+  rotate: -2deg;
+}
+.cat-toy-scene [data-place='castle'] .shore-cloth {
+  height: 60%;
+  rotate: -5deg;
+}
+.cat-toy-scene .shore-basket .shore-cloth {
+  height: 64%;
+  bottom: 1%;
+  rotate: 9deg;
+}
+.cat-toy-scene .shore-cloth canvas {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+}
+.cat-toy-scene .shore-cloth img.shore-ink {
+  position: absolute;
+  width: 36%;
+  height: 36%;
+  left: 32%;
+  top: 55%;
+}
+.cat-toy-scene .shore-fort ~ .hide-mark {
+  top: 78%;
+  left: 80%;
+  z-index: 2;
+}
+.cat-toy-scene .hide-nook .shore-peek {
+  bottom: 79%;
+  height: 50%;
+}
+.cat-toy-scene .hide-nook .shore-tuck {
+  bottom: 65%;
+  height: 86%;
+  width: 75%;
+}
+.cat-toy-scene.shore-tucked[data-phase='choose-seeker'] .hide-picks {
+  top: 25%;
+}
+.cat-toy-scene.shore-tucked[data-phase='choose-seeker'][data-room='hearth'] .hide-picks {
+  top: 80%;
+}
+.cat-toy-scene button.hide-friend.shore-friend {
+  animation: none;
+  transform-origin: center bottom;
+  height: min(53vh, 47.7vw);
+}
+.cat-toy-scene .shore-left img:first-child,
+.cat-toy-scene .shore-left img.shore-snack {
+  scale: -1 1;
+}
+.cat-toy-scene .shore-left img.shore-snack {
+  left: 8%;
+  right: auto;
+}
+.cat-toy-scene .shore-friend img.shore-snack {
+  position: absolute;
+  width: 28%;
+  height: 23%;
+  bottom: 36%;
+  right: 8%;
+  rotate: -14deg;
+}
+.cat-toy-scene .beach-picnic .picnic-snack.is-carrying {
+  z-index: 2;
+}
+.cat-toy-scene .shore-packed {
+  pointer-events: none;
+  position: absolute;
+  left: 37%;
+  bottom: 22%;
+  width: min(12vw, 18vh);
+  translate: -50% 0;
+  aspect-ratio: 489 / 470;
+  filter: drop-shadow(0 3px 2px #4d2e2355);
+}
+.cat-toy-scene .shore-packed img:last-child {
+  position: absolute;
+  width: 48%;
+  height: 48%;
+  left: 25%;
+  top: 31%;
+  rotate: -19deg;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.reduced-motion) .shore-open .shore-cloth {
+    animation: shore-uncover 810ms ease-in-out;
+  }
+  html:not(.reduced-motion) .cat-toy-scene .shore-tuck {
+    animation: shore-duck 800ms ease-in forwards;
+  }
+  html:not(.reduced-motion) .shore-packed img:last-child {
+    animation: shore-pack 890ms ease-in-out;
+  }
+}
+@keyframes shore-pack {
+  from { transform: rotate(19deg) translate(-13vw,-24vh) scale(0.65); }
+  42% { transform: rotate(19deg) translate(-7vw,-32vh); }
+  85% { transform: translateY(6%); }
+}
+@keyframes shore-uncover {
+  25% { rotate: -37deg; }
+  68% { rotate: 7deg; }
+  88% { rotate: -3deg; }
+}
+@keyframes shore-duck {
+  40% { translate: 0 -11%; }
+  90% { opacity: 1; }
+  to { translate: 0 64%; opacity: 0; }
+}

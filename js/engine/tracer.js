@@ -759,6 +759,7 @@ export class Tracer {
     this.ink = new InkLayer(this.inkCanvas, { style: { kind: "rainbow", width: 10, ...(style || {}) } });
     this.pen = new PenInput(this.inkCanvas, {
       allowFinger,
+      restingTouch: opts.restingTouch,
       onStrokeStart: (pt, event) => this._onStart(pt, event?.pointerType),
       onStrokeMove: (pt) => this._onMove(pt),
       onStrokeEnd: (pts, info) => this._onEnd(pts, info),

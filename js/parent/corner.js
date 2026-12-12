@@ -54,6 +54,7 @@ import { normalizeMusicBand } from "../data/music-band.js";
 import { MUSIC_BAND_KEY, flushMusicBand, loadMusicBand } from "../state/music-band.js";
 import { ANIMAL_FRIENDS_KEY, flushAnimalFriends, loadAnimalFriends } from "../state/animal-friends.js";
 import { normalizeAnimalFriends } from "../data/animal-friends.js";
+import { VOYAGE_KEY, cleanVoyage } from "../state/voyage.js";
 import { HIDE_MEMORY_KEY, cleanHideMemory } from "../data/hide-rooms.js";
 import { MEADOW_DRAFTS_KEY, normaliseMeadowDrafts, flushMeadowDraftWrites } from "../state/meadow-drafts.js";
 import { RIVER_RUN_KEY, flushRiverRun, loadRiverRun } from "../state/river-run.js";
@@ -131,7 +132,7 @@ export const MAX_BACKUP_GALLERY_RECORDS = 10000;
 export const BACKUP_KV_KEYS = [
   MANDIR_KEY, DOCTOR_KEY, MANDIR_PUJA_KEY,
   "scrapbook", "family_mural_draft", "studio:draft:v1", "discovery", "stories.v1",
-  HIDE_MEMORY_KEY,
+  HIDE_MEMORY_KEY, VOYAGE_KEY,
   "valley:display:v1", "valley-home:v1", MEADOW_LABELS_KEY, PLAY_STAGE_CURRENT_KEY,
   SHOP_KEY, SHOP_MEMORY_KEY, SHOP_VISIT_KEY, SHOP_FAVORITES_KEY, PICNIC_KEY, BUILD_LAB_KEY, WATER_GARDEN_KEY, PICTURE_POST_KEY, BRIDGE_DRAFTS_KEY, TOY_WORKSHOP_KEY, ROLLING_RUN_KEY, MUSIC_BAND_KEY, ANIMAL_FRIENDS_KEY, MEADOW_DRAFTS_KEY, RIVER_RUN_KEY, GARDEN_DRAFTS_KEY,
   KITE_ROOF_KEY,
@@ -243,6 +244,7 @@ function normaliseBackupKv(key, value) {
   if (key === RIVER_RUN_KEY) return normalizeRiverRun(value);
   if (key === MEADOW_DRAFTS_KEY) return normaliseMeadowDrafts(value);
   if (key === ANIMAL_FRIENDS_KEY) return normalizeAnimalFriends(value);
+  if (key === VOYAGE_KEY) return cleanVoyage(value);
   if (key === HIDE_MEMORY_KEY) return cleanHideMemory(value);
   if (key === MUSIC_BAND_KEY) return normalizeMusicBand(value);
   if (key === SCRAPBOOK_KEY) return normaliseScrapbook(value);
