@@ -88,7 +88,7 @@ export function playDrawingGag({ stage, preview, gag, png, dressed = false, free
     const box = preview.getBoundingClientRect(), host = stage.parentElement.getBoundingClientRect();
     Object.assign(stage.style,{ left:box.left-host.left+'px', top:box.top-host.top+'px', width:box.width+'px', height:box.height+'px' });
     const ink = source || preview.querySelector('.bridge-preview-ink');
-    const letter = source && stage.parentElement.querySelectorAll('.word-alive__ink canvas')[1];
+    const letter = source && stage.parentElement.querySelectorAll('.word-alive__ink canvas')[gag.play === 'cat' ? 0 : 1];
     if (source && !letter) return;
     freeze();
     if (ink) ink.style.visibility = 'hidden';

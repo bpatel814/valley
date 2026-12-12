@@ -39,6 +39,26 @@ function tagCopy(tag) {
   return copy;
 }
 
+// For copies of letters with a physical contact point, retain all ink and
+// move just the surrounding blank paper. Never modify the word she wrote.
+export function fitLetter(source) {
+  if (!source?.getContext) return source;
+  const {width:w,height:h}=source;
+  if (!w || !h) return source;
+  const rgba=source.getContext('2d').getImageData(0,0,w,h).data;
+  let left=w,right=-1,top=h,bottom=-1;
+  for (let y=0;y<h;y++) for (let x=0;x<w;x++) if (rgba[(y*w+x)*4+3]>30) {
+    left=Math.min(left,x); right=Math.max(right,x);
+    top=Math.min(top,y); bottom=Math.max(bottom,y);
+  }
+  if (right<0) return source;
+  const side=Math.ceil(Math.max(right-left+1,bottom-top+1)/.74);
+  const copy=document.createElement('canvas');
+  copy.width=copy.height=side;
+  copy.getContext('2d').drawImage(source,Math.floor((side-1-right-left)/2),Math.floor((side-1-bottom-top)/2));
+  return copy;
+}
+
 export function at(ms, ...keys) {
   const i = keys.findIndex(k => k[0] > ms);
   if (i <= 0) return keys[i === 0 ? 0 : keys.length - 1].slice(1);
@@ -61,7 +81,7 @@ export async function performPlay({ stage, play, images, art, letter, tag, sound
   ctx.translate(60,0);
   ctx.imageSmoothingQuality = 'high';
   // The tag stays tappable. A copy of her O leaves DOG intact.
-  const prop = tag ? tagCopy(tag) : letter || art;
+  const prop = tag ? tagCopy(tag) : (play==='pig'||play==='cat') ? fitLetter(letter) : letter || art;
   const draw = (img,x,y,h,angle=0,ax=.5,ay=.5,flip=false) => {
     if (!img || h <= 0) return;
     const w = h * img.width / img.height;

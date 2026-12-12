@@ -123,6 +123,68 @@ export function endingSounds({ bend, noiseBurst, tone, voiced }) {
   });
   effects.chuckle = (t,out) => call(t,out,'laugh',.72);
   effects.baby_laugh = (t,out) => call(t,out,'laugh',1.24);
+  cue('magic_tap',({note,air})=>{
+    air(0,.06,2850,800,1.1,.004);
+    [688,1032,1376,2064].forEach((f,i)=>note(.055*i,f,.28,.47-i*.065));
+  });
+  cue('magic_tada',({slide,note})=>{
+    slide(0,168,[301,384,412,532,601],.54,'triangle');
+    for (const f of [523,659,784]) note(.14,f,.44,.37);
+    note(.24,1568,.38,.21);
+  });
+  cue('sticky',({air,slide,drops})=>{
+    air(.03,.084,1960,520,1.4,.006);
+    slide(0,164,[122,263,545,206,90],.63);
+    drops(.08,2,.046,320);
+  });
+  cue('rubber_pull',({air,slide})=>{
+    slide(0,469,[201,237,320,265,339,315,582,558,690],.46,'triangle');
+    air(.1,.37,760,1740,1.13,.19);
+    slide(.41,116,[690,836,276,85],.64);
+  });
+  cue('cat_scamp',({air,note})=>{
+    for(let i=0;i<8;i++){
+      const d=i*.05;
+      air(d,.047,2500,810,1.18,.008);
+      note(d,310+i*33,.06,.38,180);
+    }
+  });
+  cue('cat_zip',({slide,air})=>{
+    slide(0,365,[153,176,255,374,599,986,1590],.53,'triangle');
+    air(0,.32,550,2900,1.18,.12);
+  });
+  cue('cat_mew',({throat,slide})=>{
+    throat(0,.5,[304,477,1060],[980,2100],.53);
+    slide(0,530,[325,410,558,842,1080,941,812],.34);
+  });
+  cue('cat_binky',({slide,air})=>{
+    for(const d of [0,.24]){
+      slide(d,175,[325,666,890,1104,419],.46);
+      air(d+.13,.09,1460,630,1.5,.005);
+      slide(d+.14,89,[781,425,123],.56);
+    }
+  });
+  cue('pig_board',({slide,air})=>{
+    slide(0,440,[361,134,271,190,457,314,556,495,711,690,780],.6,'triangle');
+    air(0,.26,580,2040,1.3,.085);
+  });
+  cue('pig_mud',({air,drops,slide})=>{
+    air(0,.26,2800,346,1.6,.008,.47);
+    slide(0,260,[372,215,125,91,72],.68,'triangle');
+    drops(.088,7,.061,235);
+  });
+  cue('pig_wipe',({slide,air})=>{
+    air(0,.35,440,3020,1.3,.09);
+    slide(0,364,[330,410,563,505,784,1016,978,1120,893],.44,'triangle');
+  });
+  cue('pig_snort',({throat,air,drops})=>{
+    for(const d of [0,.275]){
+      throat(d,.235,[178,340,151],[1210,500],.65,34);
+      air(d,.2,780,1540,1.2,.06);
+      drops(d+.11,2,.047,290);
+    }
+  });
+
   return effects;
 }
 

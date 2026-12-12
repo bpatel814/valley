@@ -78,12 +78,18 @@ export const DRAWING_GAGS = Object.freeze({
   friendlyghost: show('mama-scares-the-ghost','ghost','mama','Mama scares the ghost'),
 });
 export const WORD_GAGS = Object.freeze({
+  CAT: show('chellar-chases-the-c','cat','chellar','Chellar catches a mouse?'),
+  PIG: show('piglet-dives-from-the-i','pig','piglet','The cleanest little pig'),
   DOG: show('dog-fetches-her-o','dog','puppy','The puppy fetches her O'),
 });
 export const gagsFor = id => DRAWING_GAGS[id] || [];
 export const wordGagsFor = word => WORD_GAGS[String(word || '').toUpperCase()] || [];
 // Exposure order in picture-scenes.js. Load only the paintings the cut uses.
 const reels = {
+  cat:["pursuit1","pursuit2","pursuit3","pursuit4","pursuit5","pursuit6","nanny1","nanny2","nanny3","nanny4","nanny5","nanny6"],
+  pig:["dive1","dive2","dive3","dive4","dive5","dive6","window1","window2","window3","window4","window5","window6"],
+  presto:["presto1","presto2","presto3","presto4","presto5","presto6","abracadabra1","abracadabra2","abracadabra3","abracadabra4","abracadabra5","abracadabra6","flourish1","flourish2","flourish3","flourish4","flourish5","flourish6"],
+  stuck:["stuck1","stuck2","stuck3","stuck4","stuck5","stuck6","tentacles1","tentacles2","tentacles3","tentacles4","tentacles5","tentacles6","peel1","peel2","peel3","peel4","peel5","peel6"],
   lift:['lift1','lift2','lift3','lift4','lift5','lift6','power1','power2','power3','power4','power5','power6'],
   kiss:['kiss1','kiss2','kiss3','kiss4','kiss5','kiss6','retake1','retake2','retake3','props3'],
   ghost:['ghost1','ghost2','ghost3','ghost4','ghost5','ghost6','breathe4','breathe5'],
