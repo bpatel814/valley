@@ -344,12 +344,15 @@ export function openMore(kit) {
       face(cat, dir);
     };
     // The marigold she plays with, on the floor.
-    const bloomSize = Math.max(40, catW * 0.22);
+    // A big target for a finger of three going on four: the flower shows at 60% of
+    // it, resting on the floor.
+    const bloomSize = Math.max(92, catW * 0.42);
     const toy = put(hit('assets/art/final/family-home/mandir-flower.webp', 'mandir-chellar-toy', 'a marigold for Chellar'));
-    let ball = { x: left + (right - left) * 0.3, y: floor - bloomSize * 0.1 };
+    toy.style.padding = bloomSize * 0.2 + 'px';
+    let ball = { x: left + (right - left) * 0.3, y: floor + bloomSize * 0.15 };
     const placeToy = (p, time = 0) => {
       const from = ball;
-      ball = { x: Math.max(left, Math.min(right, p.x)), y: floor - bloomSize * 0.1 };
+      ball = { x: Math.max(left, Math.min(right, p.x)), y: floor + bloomSize * 0.15 };
       standAt(toy, ball, bloomSize, bloomSize);
       if (time)
         toy.animate?.([{ translate: `${from.x - ball.x}px 0`, rotate: '0deg' }, { translate: '0 0', rotate: (ball.x < from.x ? -1 : 1) * 300 + 'deg' }], {
