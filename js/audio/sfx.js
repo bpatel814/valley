@@ -871,6 +871,33 @@ function ahBreath(t, out, step) {
 }
 Object.assign(TRIM, { mandir_sniff: 24, mandir_ah1: 14, mandir_ah2: 14, mandir_ah3: 14, mandir_choo: 9.5, mandir_monkey: 6.2, mandir_peacock: 7.5, mandir_fan: 8.7, mandir_rattle: 13 });
 
+// Round two of the mandir surprises (Dec 11, js/world/mandir-more.js).
+Object.assign(SOUNDS, {
+  // Two dandiya sticks struck together: a bright wooden "tok-tok".
+  mandir_dandiya(t,out) {
+    for (const [d, f] of [[0, 1180], [.1, 1040]]) {
+      noiseBurst({t0:t+d,dur:.035,center:f*2,q:3.5,peak:.16,out});
+      tone({type:'triangle',f0:f,f1:f*.9,t0:t+d,dur:.06,peak:.12,attack:.002,out});
+    }
+  },
+  // The dhol under the garba: a round low "dhum" with a light slap on top, so a
+  // tablet speaker still carries it.
+  mandir_dhol(t,out) {
+    tone({f0:150,f1:72,t0:t,dur:.32,peak:.24,attack:.004,out});
+    // The drum-skin overtone a tablet speaker can carry (Neon, Dec 11).
+    tone({type:'triangle',f0:340,f1:210,t0:t,dur:.2,peak:.2,attack:.004,out});
+    tone({f0:260,f1:190,t0:t,dur:.14,peak:.1,attack:.004,out});
+    noiseBurst({t0:t,dur:.06,center:1600,q:1,peak:.22,buffer:pink(),out});
+  },
+  // The baby elephant: a short, soft, rounded toot rising and falling (never a blare).
+  mandir_trumpet(t,out) {
+    // Rising at the end, with a little bubbly flutter: a happy baby toot (Neon, Dec 11).
+    voiced(t, out, { pitch: [340, 430, 600], vowel: [1300, 1700], dur: .42, attack: .05, pulse: 30, level: .14 });
+    tone({type:'triangle',f0:680,f1:900,t0:t+.08,dur:.3,peak:.03,attack:.04,out});
+  },
+});
+Object.assign(TRIM, { mandir_dandiya: 7.5, mandir_dhol: 4, mandir_trumpet: 5 });
+
 /** Names play() accepts. */
 export const NAMES = Object.keys(SOUNDS);
 

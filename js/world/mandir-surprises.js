@@ -13,12 +13,15 @@
 //   ganpati_modak  Ganpati Bappa asks for one, two or three modaks; she gives them.
 //   hanuman_leap   Hanuman leaves his seat and flies the room with the mountain; she taps him.
 // and since Dec 10 night the funnier ones in js/world/mandir-funny.js: baby Ishan's
-// peekaboo, Mushak's big sneeze, the little monkey, and the peacock's dance.
+// peekaboo, Mushak's big sneeze, the little monkey, and the peacock's dance; since
+// Dec 11 round two in js/world/mandir-more.js: garba with Ba and Dada, the baby
+// elephant, Chellar and the marigold, and Dada's lost glasses.
 
 import sfx from '../audio/sfx.js';
 import { SURPRISE_ART, MANDIR_SCENE } from './mandir-scene.js';
 import { SURPRISES, pickSurprise, spend, tapAnswers, HANUMAN_TRICKS } from './mandir-puja.js';
 import { openFunny } from './mandir-funny.js';
+import { openMore } from './mandir-more.js';
 
 export { SURPRISES };
 
@@ -624,12 +627,16 @@ export function openSurprises(ctx) {
       }, 1350);
     }
     async function jai() {
-      // Big in the middle of the room, the mountain held high: Jai Hanuman!
-      await fly({ x: W / 2, y: lane(0.3), s: 1 }, 700, 0, { stoppable: false });
+      // Big, in front of his own niche (never over Ganpati Bappa's face: Neon), the
+      // mountain held high: Jai Hanuman!
+      const g = fromScene(MANDIR_SCENE.murtis.ganpati.centre).x,
+        hx = fromScene(MANDIR_SCENE.murtis.hanuman.centre).x;
+      const mid = edge(hx + (hx - g) * 0.18);
+      await fly({ x: mid, y: lane(0.3), s: 1 }, 700, 0, { stoppable: false });
       if (!live(my)) return;
       sfx.play('mandir_hanuman');
       flyer.classList.add('is-jai');
-      await fly({ x: W / 2, y: lane(0.32), s: 1.3 }, 600, 0, { stoppable: false });
+      await fly({ x: mid, y: lane(0.32), s: 1.15 }, 600, 0, { stoppable: false });
       if (!live(my)) return;
       void ctx.poses('dada', 'namaste');
       void ctx.poses('ba', 'namaste');
@@ -706,6 +713,9 @@ export function openSurprises(ctx) {
     roomWidth,
   });
 
+  // ------------------------------------------------------------ round two (Dec 11)
+  const more = openMore({ ctx, stage, wait, soon, live, fromScene, centreOf, ms, roomWidth, T: funny.tools });
+
   // ------------------------------------------------------------ the runner
   const RUN = {
     kanha_hide: () => ctx.kanha.playHide({ finds: ctx.getRecord().finds }),
@@ -719,6 +729,10 @@ export function openSurprises(ctx) {
     mushak_achoo: funny.mushak_achoo,
     vaanar: funny.vaanar,
     mor: funny.mor,
+    garba: more.garba,
+    haathi: more.haathi,
+    chellar: more.chellar,
+    chashma: more.chashma,
   };
 
   async function run({ returning = false } = {}) {
@@ -742,6 +756,7 @@ export function openSurprises(ctx) {
         console.error('[mandir surprise]', id, e);
       }
       clearLeftovers();
+      more.reset();
       funny.reset();
       ctx.murtis.hanuman.layer.getAnimations?.().forEach((a) => a.cancel());
       claimProp = claimMurti = null;
@@ -782,6 +797,7 @@ export function openSurprises(ctx) {
       for (const t of timers) cancel(t);
       timers.clear();
       clearLeftovers();
+      more.reset();
       funny.reset();
       ctx.murtis.hanuman.layer.getAnimations?.().forEach((a) => a.cancel());
       ctx.kanha.stop();

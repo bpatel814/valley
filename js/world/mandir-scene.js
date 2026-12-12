@@ -75,8 +75,9 @@ export const AARTI_TAKE = Object.freeze({
 // with shoes for other rooms show their barefoot versions here (Astra, Dec 9);
 // looking around, Ba and Dada fold their hands instead.
 export const BAREFOOT = Object.freeze({
-  ba: ['namaste', 'prasad', 'aarti-take', 'clapping-barefoot'],
-  dada: ['bell', 'aarti', 'aarti-take', 'namaste', 'laughing-barefoot'],
+  // Dec 11 (Astra): garba with dandiya; Dada dizzy; Dada without his glasses.
+  ba: ['namaste', 'prasad', 'aarti-take', 'clapping-barefoot', 'dandiya', 'dandiya-clack'],
+  dada: ['bell', 'aarti', 'aarti-take', 'namaste', 'laughing-barefoot', 'dandiya', 'dandiya-clack', 'dizzy', 'squint', 'squint-laugh'],
 });
 export const MANDIR_POSE = Object.freeze({
   ba: Object.freeze({ clapping: 'clapping-barefoot', looking: 'namaste' }),
@@ -110,6 +111,39 @@ export const SURPRISE_ART = Object.freeze({
     namaste: ROOT + 'mandir-vaanar-namaste.webp',
   },
   mor: { ready: true, walk: ROOT + 'mandir-mor-walk.webp', dance: ROOT + 'mandir-mor-dance.webp', feather: ROOT + 'mandir-feather.webp' },
+  // Dec 11, round two (js/world/mandir-more.js), painted by Astra: Ba and Dada with
+  // dandiya, Dada dizzy and Dada without his glasses (new family paintings, listed
+  // for Balk on a check sheet), the baby elephant, and Chellar crouching and rolling.
+  garba: {
+    ready: true,
+    ba: 'assets/art/final/people/ba/dandiya.webp',
+    baClack: 'assets/art/final/people/ba/dandiya-clack.webp',
+    dada: 'assets/art/final/people/dada/dandiya.webp',
+    dadaClack: 'assets/art/final/people/dada/dandiya-clack.webp',
+    dizzy: 'assets/art/final/people/dada/dizzy.webp',
+  },
+  haathi: {
+    ready: true,
+    walk: ROOT + 'mandir-haathi-walk.webp',
+    sniff: ROOT + 'mandir-haathi-sniff.webp',
+    flower: ROOT + 'mandir-haathi-flower.webp',
+    bow: ROOT + 'mandir-haathi-bow.webp',
+  },
+  chellar: {
+    ready: true,
+    trot: 'assets/art/final/gags/chellar-trot.webp',
+    crouch: 'assets/art/final/gags/chellar-crouch.webp',
+    pounce: 'assets/art/final/gags/chellar-pounce.webp',
+    roll: 'assets/art/final/gags/chellar-roll.webp',
+  },
+  chashma: {
+    ready: true,
+    looking: 'assets/art/final/people/ishan/looking.webp',
+    cheer: 'assets/art/final/people/ishan/kite-cheer.webp',
+    glasses: ROOT + 'mandir-dada-glasses.webp',
+    squint: 'assets/art/final/people/dada/squint.webp',
+    squintLaugh: 'assets/art/final/people/dada/squint-laugh.webp',
+  },
 });
 
 // The aarti's Hanuman Chalisa: Ba and Dada singing it at home (Balk, Dec 10: "my

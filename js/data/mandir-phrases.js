@@ -120,6 +120,19 @@ const FAMILY = {
     reading: 'Kano kya gayo?',
     meaning: 'Where did Kanha go?',
   },
+  // Dec 11, round two of the surprises: recorded, these play instead of the narrator.
+  mandir_garba: {
+    speaker: 'grandma',
+    text: 'ચાલો, ગરબા રમીએ!',
+    reading: 'Chalo, garba ramiye!',
+    meaning: "Come on, let's dance garba! (Ba, as the garba starts)",
+  },
+  mandir_chashma: {
+    speaker: 'grandpa',
+    text: 'મારા ચશ્મા ક્યાં ગયા?',
+    reading: 'Mara chashma kya gaya?',
+    meaning: 'Where did my glasses go? (Dada, squinting)',
+  },
 };
 
 const guide = (text, meaning) => ({ speaker: 'guide', text, reading: '', meaning });
@@ -186,6 +199,17 @@ const NARRATOR = {
   mandir_say_vaanar_cheeks: guide('Look at his cheeks!', 'Surprise: the monkey stuffs his cheeks with a laddoo'),
   mandir_say_mor_tap: guide('Tap the peacock!', 'Surprise: a peacock comes to Kanha'),
   mandir_say_mor_dada: guide('Dada looks like Kaanha!', "Surprise: the peacock's feather lands in Dada's hair"),
+  // Dec 11, round two: a few words each, never over the joke.
+  mandir_say_garba: guide("Let's dance gar-baa! Tap, tap!", 'Surprise: Ba and Dada dance garba with dandiya sticks'),
+  mandir_say_garba_dizzy: guide('Dizzy Dada!', 'Surprise: Dada twirls once too often'),
+  mandir_say_haathi: guide('A baby elephant!', 'Surprise: a baby elephant walks in'),
+  mandir_say_haathi_sniff: guide('Sniff, sniff! Hello, Dada!', 'Surprise: the elephant sniffs Dada with its trunk'),
+  mandir_say_haathi_flower: guide('A flower for Gunpatee Bup-paa!', 'Surprise: the elephant picks up the marigold for Ganpati Bappa'),
+  mandir_say_chellar: guide('Chellar wants the flower!', 'Surprise: Chellar the cat and the marigold'),
+  mandir_say_chellar_got: guide('Chellar got it!', 'Surprise: Chellar catches the marigold'),
+  mandir_say_chashma: guide("Where are Dada's glasses?", 'Surprise: Dada has lost his glasses'),
+  mandir_say_chashma_ishan: guide('Eeshaan has them!', 'Surprise: baby Ishan is wearing Dada’s glasses'),
+  mandir_say_chashma_found: guide('There they are!', 'Surprise: the glasses go back to Dada'),
 };
 
 /** Every mandir line, family and narrator, merged into PHRASES by js/data/phrases.js.
@@ -255,4 +279,15 @@ export const MANDIR_SAY = Object.freeze({
   vaanar_cheeks: [null, 'mandir_say_vaanar_cheeks'],
   mor_tap: [null, 'mandir_say_mor_tap'],
   mor_dada: [null, 'mandir_say_mor_dada'],
+  // Round two (Dec 11).
+  garba: ['mandir_garba', 'mandir_say_garba'],
+  garba_dizzy: [null, 'mandir_say_garba_dizzy'],
+  haathi: [null, 'mandir_say_haathi'],
+  haathi_sniff: [null, 'mandir_say_haathi_sniff'],
+  haathi_flower: [null, 'mandir_say_haathi_flower'],
+  chellar: [null, 'mandir_say_chellar'],
+  chellar_got: [null, 'mandir_say_chellar_got'],
+  chashma: ['mandir_chashma', 'mandir_say_chashma'],
+  chashma_ishan: [null, 'mandir_say_chashma_ishan'],
+  chashma_found: [null, 'mandir_say_chashma_found'],
 });

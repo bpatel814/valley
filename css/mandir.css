@@ -539,3 +539,17 @@ html.reduced-motion .mandir-room * { animation: none !important; }
 .mandir-mor { z-index: 4; }
 .mandir-mor-feather { z-index: 9; }
 .mandir-mor-feather.is-worn { z-index: 6; pointer-events: none; }
+/* Round two (Dec 11, js/world/mandir-more.js). */
+.mandir-garba .mandir-ba,
+.mandir-garba .mandir-dada { width: 25%; }
+.mandir-garba .mandir-ba img,
+.mandir-garba .mandir-dada img { transition: none; }
+.mandir-haathi { z-index: 4; }
+.mandir-haathi.is-near { z-index: 6; }
+.mandir-haathi img,
+.mandir-chellar img { object-position: center bottom; }
+.mandir-chellar { z-index: 4; }
+.mandir-chellar-toy { z-index: 7; touch-action: none; }
+.mandir-chellar-toy img { filter: drop-shadow(0 3px 3px #5a331850); }
+.mandir-chashma { position: absolute; z-index: 10; pointer-events: none; object-fit: contain; filter: drop-shadow(0 1px 1px #3c264040); }
+.mandir-chashma[hidden] { display: none; }
