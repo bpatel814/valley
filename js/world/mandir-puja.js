@@ -153,17 +153,56 @@ export function foundKanha(record) {
 
 // ---------------------------------------------------------------- surprises
 // After a whole puja, one or two surprises drawn at random (js/world/mandir-surprises.js).
-// The last four are the funnier ones from Dec 10 night (js/world/mandir-funny.js).
+// Then the funnier ones from Dec 10 night (js/world/mandir-funny.js).
 export const SURPRISES = Object.freeze([
   'kanha_hide', 'petals', 'bell_echo', 'kanha_cow', 'mushak', 'ganpati_modak', 'hanuman_leap',
   'ishan_peek', 'mushak_achoo', 'vaanar', 'mor',
 ]);
 const RECENT = 8;
 
-/** How many surprises a finished puja earns: one or two. */
+/** How many surprises a finished puja earns: one or two, 50/50 (Balk, Dec 11,
+ * after first asking for two to be likelier: "Okay, if the project gives 1 or 2
+ * surprises, 50-50 chance, that's fine."). */
 export function earnSurprises(random = Math.random) {
   return random() < 0.5 ? 1 : 2;
 }
+
+/** Who each surprise is about, where two share a star: two in a row never share one
+ * when another will do, so the pair after a puja is two different things. */
+export const SURPRISE_STAR = Object.freeze({
+  kanha_hide: 'kanha',
+  kanha_cow: 'kanha',
+  mor: 'kanha',
+  mushak: 'mushak',
+  mushak_achoo: 'mushak',
+});
+const starOf = (id) => SURPRISE_STAR[id] || id;
+
+/** Repeated taps on one thing in a surprise (Balk, Dec 11: "make them not as spammy
+ * also, like the Hanuman flying around where she just keeps tapping and it just keeps
+ * doing a flip"): a tap earns the next answer in turn, never two closer than `gap` ms,
+ * and after the last one a tap earns nothing. take(now) gives the answer's index, or
+ * -1 when this tap earns nothing. */
+export function tapAnswers(count, gap = 0) {
+  let given = 0;
+  let at = -Infinity;
+  return {
+    take(now) {
+      if (given >= count || now - at < gap) return -1;
+      at = now;
+      return given++;
+    },
+    get given() {
+      return given;
+    },
+    get spent() {
+      return given >= count;
+    },
+  };
+}
+
+/** Hanuman's three tricks, one per tap, in turn; after the third he flies home. */
+export const HANUMAN_TRICKS = Object.freeze(['flip', 'swoop', 'jai']);
 
 /** How many of the latest surprises sit out (Balk, Dec 10: "the last like 2 to 3
  * surprises won't repeat. Because it repeats even after skipping one"). */
@@ -177,7 +216,11 @@ export function pickSurprise(available, recent = [], random = Math.random) {
   if (!list.length) return null;
   const rest = Math.min(SURPRISE_REST, Math.max(1, list.length - 2));
   const resting = new Set(recent.slice(-rest));
-  const pool = list.length > 1 ? list.filter((id) => !resting.has(id)) : list;
+  let pool = list.length > 1 ? list.filter((id) => !resting.has(id)) : list;
+  // Not the same star as the one just before, when another will do.
+  const last = recent[recent.length - 1];
+  const fresh = last ? pool.filter((id) => starOf(id) !== starOf(last)) : pool;
+  if (fresh.length) pool = fresh;
   const weights = pool.map((id) => {
     const at = recent.lastIndexOf(id);
     return at < 0 ? 4 : 1 + (recent.length - 1 - at) * 0.5;

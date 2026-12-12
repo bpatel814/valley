@@ -20,6 +20,7 @@
 
 import sfx from '../audio/sfx.js';
 import { MANDIR_SCENE, SURPRISE_ART } from './mandir-scene.js';
+import { tapAnswers } from './mandir-puja.js';
 
 export const FUNNY = Object.freeze(['ishan_peek', 'mushak_achoo', 'vaanar', 'mor']);
 
@@ -42,7 +43,7 @@ export const BODY = Object.freeze({
 
 /** Peekaboo, beat by beat: how long she has before he waves bigger, and before he
  * pops out by himself. Taps on him, or on whoever he hides behind, all count. */
-export const PEEK = Object.freeze({ spots: Object.freeze(['ba', 'prasad', 'dada']), nudge: 5500, alone: 9000, hold: 1600, lastHold: 2200 });
+export const PEEK = Object.freeze({ spots: Object.freeze(['ba', 'prasad', 'dada']), nudge: 5500, alone: 9000, hold: 1600, lastHold: 2200, tapped: 700 });
 /** The sneeze: "ah"s before each "Achoo!", and how long each waits for her tap. */
 export const ACHOO = Object.freeze({ rounds: Object.freeze([3, 2]), alone: 3200, hold: 1800 });
 /** The monkey: how long he sits before chattering, and before he jumps on by himself. */
@@ -221,6 +222,10 @@ export function openFunny(kit) {
           }, time);
         });
       },
+      /** Forget taps made while something else played (a tumble is not an "ah"). */
+      clear() {
+        queued = 0;
+      },
       stop() {
         waiter = null;
         for (const el of els) el?.removeEventListener('pointerdown', onTap);
@@ -360,11 +365,15 @@ export function openFunny(kit) {
     if (side === 'dada' || last) void pose('dada', 'laughing');
     laugh(side);
     const said = ctx.say(last ? 'ishan_found' : 'ishan_peekaboo');
-    pop.addEventListener('pointerdown', () => {
+    // One tap on him out in the open: a giggle and a bounce, and he is off to hide
+    // again a little sooner. More taps earn nothing (Balk, Dec 11: "not as spammy").
+    const held = tapOr([pop], last ? PEEK.lastHold : PEEK.hold).then(async (how) => {
+      if (how !== 'tap' || !live(my)) return;
       bob(picture(pop), 0.1, 380);
       sfx.play('giggle');
+      await wait(PEEK.tapped);
     });
-    await Promise.all([said, wait(last ? PEEK.lastHold : PEEK.hold)]);
+    await Promise.all([said, held]);
     if (!live(my)) return;
     await fadeOut(pop, 300);
     pop.remove();
@@ -414,6 +423,8 @@ export function openFunny(kit) {
     for (const [round, ahs] of ACHOO.rounds.entries()) {
       if (!live(my)) return;
       if (round > 0) {
+        // Taps made while he tumbled were not "ah"s: this round starts from her next.
+        taps.clear();
         // Back to the flower for another sniff: one petal lands on his nose.
         img.src = art.run;
         face(mouse, -1);
@@ -507,9 +518,12 @@ export function openFunny(kit) {
     standAt(monkey, where, s, s);
     let busy = false;
     let landed = 0;
-    // A touch elsewhere: he hops where he is and chatters, teasing.
+    let teased = false;
+    // A touch elsewhere: he hops where he is and chatters, teasing, once at each
+    // place he sits; more touches elsewhere earn nothing (Balk, Dec 11: "not as spammy").
     onRoomTouch((e) => {
-      if (busy || monkey.contains(e.target)) return;
+      if (busy || teased || monkey.contains(e.target)) return;
+      teased = true;
       bob(img, 0.14, 360);
       sfx.play('mandir_monkey');
     });
@@ -522,6 +536,7 @@ export function openFunny(kit) {
       await travel(monkey, where, p, s, s, time, lift);
       where = p;
       busy = false;
+      teased = false;
       landed = performance.now();
     }
     async function sitAt(name, my2) {
@@ -668,10 +683,19 @@ export function openFunny(kit) {
     // He dances: turns this way and that with a shiver of his feathers.
     mark('mor:dance');
     let turn = 1;
+    // Her taps while he dances lead somewhere: the first, a shimmer and Kanha's trill;
+    // the second, the feather comes now. Nothing more (Neon, Dec 11).
+    const dance = tapAnswers(2, 450);
+    let featherNow = null;
+    const early = new Promise((resolve) => (featherNow = resolve));
     onRoomTouch((e) => {
       if (!bird.contains(e.target)) return;
-      shake(bird, 4, 360);
-      sfx.play('sparkle');
+      const n = dance.take(performance.now());
+      if (n === 0) {
+        shake(bird, 4, 360);
+        sfx.play('sparkle');
+        soon(() => live(my) && sfx.play('mandir_flute'), 120);
+      } else if (n === 1) featherNow();
     });
     for (let i = 0; i < MOR.turns; i++) {
       if (!live(my)) return;
@@ -681,7 +705,7 @@ export function openFunny(kit) {
       sfx.play('mandir_rattle');
       // The feather shimmer leads into Kanha's flute (Neon).
       if (i % 2 === 0) soon(() => live(my) && sfx.play('mandir_flute'), 150);
-      await wait(1200);
+      if ((await Promise.race([wait(1200).then(() => 'time'), early.then(() => 'tap')])) === 'tap') break;
     }
     if (!live(my)) return;
     face(bird, 1);
@@ -755,6 +779,9 @@ export function openFunny(kit) {
     mushak_achoo: mushakAchoo,
     vaanar,
     mor,
+    /** The helpers, for the round-two surprises (js/world/mandir-more.js); what they
+     * put in the room, claim or pose is undone by reset() as for these. */
+    tools: { sprite, hit, put, standAt, travel, bob, shake, fadeOut, face, picture, drawn, body, pose, laugh, tapOr, tapQueue, onRoomTouch, petals, mark, prasadBowl, claim: (what) => claimed.add(what) },
     /** A tap on a room thing the running surprise uses: true when it is the surprise's. */
     claim(what) {
       return claimed.has(what);

@@ -290,6 +290,15 @@ export function openMandir(host, onBack, { from } = {}) {
       380,
     );
   }
+  /** While a surprise plays, the room's own things only stir when touched, at most
+   * now and then: no sound, no voice, nothing flying, nobody's pose taken (Neon, Dec 11;
+   * Balk: "make them not as spammy"). */
+  const quietAt = new WeakMap();
+  const murtiGlowAt = {};
+  function quietly(el) {
+    if (performance.now() - (quietAt.get(el) ?? -Infinity) > 700) wobble(el);
+    quietAt.set(el, performance.now());
+  }
   function setPose(picture, person, id, ms) {
     picture.src = pose(person, id);
     // A happy little bounce, so a stand-in pose still answers.
@@ -618,7 +627,7 @@ export function openMandir(host, onBack, { from } = {}) {
     wake();
     // In Dada's bell game the bell is hers to echo him.
     if (surprises.claim('bell')) return;
-    if (surprises.running) return ringRugBell();
+    if (surprises.running) return quietly(bell);
     ringBell();
     showNext();
   }
@@ -676,6 +685,12 @@ export function openMandir(host, onBack, { from } = {}) {
   function murtiTap(id) {
     if (!state.ready) return;
     if (kanha?.claim(id) || surprises.claim(id)) return;
+    // While a surprise plays he glows, without a word over the joke, and only now and then.
+    if (surprises.running) {
+      if (performance.now() - (murtiGlowAt[id] || -Infinity) > 1200) blessVisual(id);
+      murtiGlowAt[id] = performance.now();
+      return;
+    }
     wake();
     murtiAnswer(id);
     showNext();
@@ -684,6 +699,7 @@ export function openMandir(host, onBack, { from } = {}) {
     if (!state.ready) return;
     wake();
     if (surprises.claim('flowers')) return;
+    if (surprises.running) return quietly(flower);
     offerTo(nextMurti(state.feet));
     showNext();
   }
@@ -726,6 +742,7 @@ export function openMandir(host, onBack, { from } = {}) {
     }
     if (!id) return void sfx.play('mandir_petals');
     if (kanha?.claim(id) || surprises.claim(id)) return;
+    if (surprises.running) return quietly(flower);
     offerTo(id);
     showNext();
   };
@@ -748,6 +765,7 @@ export function openMandir(host, onBack, { from } = {}) {
     if (!state.ready) return;
     wake();
     if (surprises.claim('prasad')) return;
+    if (surprises.running) return quietly(prasad);
     if (performance.now() - prasadAt < 900) return void wobble(prasad);
     prasadAt = performance.now();
     const who = PRASAD_FOR[state.prasadTurn++ % PRASAD_FOR.length];
@@ -1108,6 +1126,13 @@ export function openMandir(host, onBack, { from } = {}) {
   }
   function personAnswer(picture, who) {
     wake();
+    // While a surprise plays: a small happy bounce now and then, no sound over the joke.
+    if (surprises.running) {
+      if (performance.now() - (quietAt.get(picture) ?? -Infinity) > 700)
+        animate(picture, [{ transform: 'none' }, { transform: 'translateY(-3%)' }, { transform: 'none' }], 420);
+      quietAt.set(picture, performance.now());
+      return;
+    }
     animate(picture, [{ transform: 'none' }, { transform: 'translateY(-3%) rotate(-2deg)' }, { transform: 'none' }], 460);
     sfx.play(sfx.familyCue(who));
     if (state.resting) return pointTo(diya);

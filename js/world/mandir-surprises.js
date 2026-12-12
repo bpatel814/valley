@@ -17,7 +17,7 @@
 
 import sfx from '../audio/sfx.js';
 import { SURPRISE_ART, MANDIR_SCENE } from './mandir-scene.js';
-import { SURPRISES, pickSurprise, spend } from './mandir-puja.js';
+import { SURPRISES, pickSurprise, spend, tapAnswers, HANUMAN_TRICKS } from './mandir-puja.js';
 import { openFunny } from './mandir-funny.js';
 
 export { SURPRISES };
@@ -168,8 +168,12 @@ export function openSurprises(ctx) {
   }
 
   // ------------------------------------------------------------ Dada's bell, echoed
+  // While Dada rings, and between turns, the rug bell only wobbles: she listens, and
+  // a finger on it cannot muddle his count (Neon, Dec 11).
+  const listening = () => ctx.wobble(ctx.bellButton);
   async function bellEcho(my) {
     const first = Math.random() < 0.5 ? 1 : 2;
+    claimBell = listening;
     await ctx.say('bell_echo');
     for (const n of [first, first + 1]) {
       let tries = 0;
@@ -198,6 +202,7 @@ export function openSurprises(ctx) {
         if (taps) await ctx.say('bell_again');
       }
     }
+    claimBell = null;
   }
   async function dadaRings(n, my) {
     ctx.poses('dada', 'bell');
@@ -215,7 +220,7 @@ export function openSurprises(ctx) {
       let taps = 0;
       let settle = later(() => finish(), 8000);
       function finish() {
-        claimBell = null;
+        claimBell = listening;
         ctx.bellButton.classList.remove('mandir-next');
         resolve(taps);
       }
@@ -380,8 +385,12 @@ export function openSurprises(ctx) {
         claimProp = null;
         resolve();
       }
+      // A wrong place answers once, then rests a moment: mashing it gives nothing more.
+      let wrongAt = -Infinity;
       claimProp = (name) => {
         if (!live(my) || name === spot) return finish();
+        if (performance.now() - wrongAt < 700) return;
+        wrongAt = performance.now();
         ctx.wobble(ctx.props[name]);
         sfx.play('tap');
         soon(hint, 600);
@@ -408,9 +417,15 @@ export function openSurprises(ctx) {
     let finished;
     const done = new Promise((resolve) => (finished = resolve));
     const feet = ctx.murtis.ganpati.feet;
+    let wobbledAt = -Infinity;
     plate.addEventListener('pointerdown', (e) => {
       if (!live(my)) return;
-      if (given.length >= want) return void ctx.wobble(plate);
+      if (given.length >= want) {
+        // Enough for him: the plate only wobbles, at most now and then.
+        if (performance.now() - wobbledAt > 700) ctx.wobble(plate);
+        wobbledAt = performance.now();
+        return;
+      }
       const n = given.length + 1;
       const s = stage.getBoundingClientRect();
       const f = feet.getBoundingClientRect();
@@ -462,6 +477,12 @@ export function openSurprises(ctx) {
   }
 
   // ------------------------------------------------------------ Hanuman's big leap
+  // He leaves his seat and flies the room with the mountain. Her taps are his three
+  // tricks, one each, in turn: a somersault; a swoop low over the rug that showers
+  // marigolds on Ba and Dada; then "Jai Hanuman!", big in the middle of the room, and
+  // home to his seat. A tap while a trick plays, or after the third, earns nothing
+  // (Balk, Dec 11: "not as spammy ... she just keeps tapping and it just keeps doing a
+  // flip"). With no taps he flies his laps and goes home by himself.
   async function hanumanLeap(my) {
     const art = SURPRISE_ART.hanuman_leap;
     const seatLayer = ctx.murtis.hanuman.layer;
@@ -473,15 +494,20 @@ export function openSurprises(ctx) {
       h = (w * 480) / 700;
     const flyer = hitButton(art.fly, 'mandir-flyer', 'Hanuman flying');
     Object.assign(flyer.style, { width: w + 'px', height: h + 'px' });
-    let taps = 0;
+    const tricks = tapAnswers(HANUMAN_TRICKS.length);
+    let busy = false;
+    let homeward = false;
+    let asked = -1;
+    let wake = null;
     flyer.addEventListener('pointerdown', (e) => {
-      if (!live(my)) return;
-      taps++;
-      sfx.play('sparkle');
-      sfx.play('whoosh');
+      if (!live(my) || busy || homeward || asked >= 0) return;
+      const n = tricks.take(performance.now());
+      if (n < 0) return;
+      asked = n;
       const s = stage.getBoundingClientRect();
       burst(e.clientX - s.left, e.clientY - s.top);
-      flyer.firstChild.animate?.([{ rotate: '0deg' }, { rotate: '-360deg' }], { duration: ms(650), easing: 'ease-in-out' });
+      sfx.play('sparkle');
+      wake?.();
     });
     // He answers, then leaves his seat.
     ctx.bless('hanuman');
@@ -495,9 +521,11 @@ export function openSurprises(ctx) {
     let at = { x: seat.x, y: seat.y, s: 0.45, f: 1 };
     const tf = (p) => `translate(${p.x - w / 2}px, ${p.y - h / 2}px) scale(${p.s * p.f}, ${p.s})`;
     flyer.style.transform = tf(at);
-    async function fly(to, time, wave = 0) {
+    let flight = null;
+    /** Fly to `to`; a tap that asks for a trick stops him where he is (true). */
+    async function fly(to, time, wave = 0, { stoppable = true } = {}) {
       const from = at;
-      const f = to.x < from.x ? -1 : 1;
+      const f = Math.abs(to.x - from.x) < 2 ? from.f : to.x < from.x ? -1 : 1;
       const frames = [];
       for (let i = 0; i <= 8; i++) {
         const k = i / 8;
@@ -511,38 +539,157 @@ export function openSurprises(ctx) {
         });
       }
       at = { ...to, f };
-      flyer.animate?.(frames, { duration: ms(time), easing: 'linear' });
+      flight = flyer.animate?.(frames, { duration: ms(time), easing: 'linear' }) || null;
       flyer.style.transform = tf(at);
-      await wait(time);
+      if (stoppable && asked >= 0) return stopHere();
+      await new Promise((resolve) => {
+        const t = soon(resolve, reduced() ? 1 : time);
+        wake = stoppable
+          ? () => {
+              cancel(t);
+              timers.delete(t);
+              resolve();
+            }
+          : null;
+      });
+      wake = null;
+      if (stoppable && asked >= 0) return stopHere();
+      return false;
     }
-    void ctx.say('hanuman_fly');
+    /** Where he is this moment, mid-flight, becomes where he is. */
+    function stopHere() {
+      const m = new globalThis.DOMMatrixReadOnly(getComputedStyle(flyer).transform);
+      if (flight && Number.isFinite(m.d) && m.d > 0) at = { x: m.e + w / 2, y: m.f + h / 2, s: m.d, f: m.a < 0 ? -1 : 1 };
+      flight?.cancel();
+      flight = null;
+      flyer.style.transform = tf(at);
+      return true;
+    }
     // He stays below the buttons along the top and inside the room's edges.
     const hud = stage.querySelector('.mandir-back')?.getBoundingClientRect();
     const top = (hud ? hud.bottom - stage.getBoundingClientRect().top : 90) + 10;
     const lane = (k) => Math.max(H * k, top + h / 2);
     const edge = (x) => Math.max(w / 2 + 8, Math.min(W - w / 2 - 8, x));
-    await fly({ x: edge(W * 0.78), y: lane(0.17), s: 1 }, 1100);
-    for (const [x, y, time] of [
+
+    async function flip() {
+      sfx.play('whoosh');
+      flyer.firstChild.animate?.([{ rotate: '0deg' }, { rotate: '-360deg' }], { duration: ms(650), easing: 'ease-in-out' });
+      await wait(800);
+    }
+    async function swoop() {
+      // Low over the rug, below the murtis, from Ba's side to Dada's, marigolds
+      // falling from him onto the rug in front of them.
+      const low = Math.min(H * 0.6, H - h / 2 - 8);
+      const baSide = edge(W * 0.28),
+        dadaSide = edge(W * 0.72);
+      const first = Math.abs(at.x - baSide) <= Math.abs(at.x - dadaSide) ? baSide : dadaSide;
+      const second = first === baSide ? dadaSide : baSide;
+      sfx.play('whoosh');
+      await fly({ x: first, y: low, s: 1 }, 900, 0, { stoppable: false });
+      if (!live(my)) return;
+      sfx.play('mandir_petals');
+      const shower = setInterval(() => {
+        if (!live(my) || !flyer.isConnected) return;
+        const r = flyer.getBoundingClientRect(),
+          s = stage.getBoundingClientRect();
+        drop(r.left - s.left + r.width * 0.5, r.top - s.top + r.height * 0.7);
+      }, ms(120));
+      void ctx.poses('ba', 'clapping');
+      void ctx.poses('dada', 'laughing');
+      await fly({ x: second, y: low, s: 1 }, 1800, H * 0.025, { stoppable: false });
+      clearInterval(shower);
+      if (!live(my)) return;
+      sfx.play(sfx.familyCue(first === baSide ? 'dada' : 'ba'));
+      await fly({ x: edge(W * 0.5), y: lane(0.24), s: 1 }, 1000, 0, { stoppable: false });
+      ctx.poses('ba', null);
+      ctx.poses('dada', null);
+    }
+    function drop(x, y) {
+      const petal = sprite('assets/art/final/family-home/mandir-flower.webp', 'mandir-burst');
+      const size = Math.max(26, stage.clientHeight * (0.04 + Math.random() * 0.015));
+      Object.assign(petal.style, { width: size + 'px', height: size + 'px', left: x - size / 2 + 'px', top: y - size / 2 + 'px' });
+      stage.append(petal);
+      leftovers.add(petal);
+      const fall = Math.max(40, H * 0.86 - y);
+      petal.animate?.(
+        [
+          { translate: '0 0', rotate: '0deg', opacity: 1 },
+          { translate: `${(Math.random() - 0.5) * size * 2}px ${fall}px`, rotate: `${Math.random() < 0.5 ? -200 : 200}deg`, opacity: 0.2 },
+        ],
+        { duration: ms(1300), easing: 'ease-in', fill: 'forwards' },
+      );
+      soon(() => {
+        petal.remove();
+        leftovers.delete(petal);
+      }, 1350);
+    }
+    async function jai() {
+      // Big in the middle of the room, the mountain held high: Jai Hanuman!
+      await fly({ x: W / 2, y: lane(0.3), s: 1 }, 700, 0, { stoppable: false });
+      if (!live(my)) return;
+      sfx.play('mandir_hanuman');
+      flyer.classList.add('is-jai');
+      await fly({ x: W / 2, y: lane(0.32), s: 1.3 }, 600, 0, { stoppable: false });
+      if (!live(my)) return;
+      void ctx.poses('dada', 'namaste');
+      void ctx.poses('ba', 'namaste');
+      await Promise.all([ctx.say('hanuman'), wait(1600)]);
+      flyer.classList.remove('is-jai');
+      ctx.poses('dada', null);
+      ctx.poses('ba', null);
+    }
+    const TRICK = { flip, swoop, jai };
+    /** If she asked for a trick, play it; true when it was the last one. */
+    async function trick() {
+      if (asked < 0) return false;
+      busy = true;
+      const name = HANUMAN_TRICKS[asked];
+      stage.dataset.hanuman = 'trick:' + name;
+      await TRICK[name]();
+      busy = false;
+      asked = -1;
+      return name === 'jai';
+    }
+
+    void ctx.say('hanuman_fly');
+    stage.dataset.hanuman = 'fly';
+    let ended = false;
+    if (await fly({ x: edge(W * 0.78), y: lane(0.17), s: 1 }, 1100)) ended = await trick();
+    const laps = [
       [W * 0.18, lane(0.24), 3600],
       [W * 0.8, lane(0.36), 3200],
       [W * 0.22, lane(0.2), 2800],
       [W * 0.75, lane(0.3), 2600],
-    ]) {
+    ];
+    for (let i = 0; i < laps.length && !ended; i++) {
       if (!live(my)) return;
-      await fly({ x: edge(x), y: Math.max(lane(0), y), s: 1 }, time, Math.min(H * 0.04, Math.max(0, y - lane(0))));
+      const [x, y, time] = laps[i];
+      const to = { x: edge(x), y: Math.max(lane(0), y), s: 1 };
+      const far = Math.hypot(to.x - at.x, to.y - at.y) || 1;
+      // A trick stops him mid-lap; after it he finishes that lap, at the same speed.
+      let left = time;
+      while (!ended && (await fly(to, left, Math.min(H * 0.04, Math.max(0, y - lane(0)))))) {
+        if (!live(my)) return;
+        ended = await trick();
+        if (!live(my)) return;
+        left = Math.max(900, (time * Math.hypot(to.x - at.x, to.y - at.y)) / far);
+      }
     }
     if (!live(my)) return;
     // Home to his seat.
-    await fly({ x: seat.x, y: seat.y, s: 0.45 }, 1300);
+    homeward = true;
+    stage.dataset.hanuman = 'home';
+    await fly({ x: seat.x, y: seat.y, s: 0.45 }, 1300, 0, { stoppable: false });
     flyer.remove();
     leftovers.delete(flyer);
     seatLayer.getAnimations?.().forEach((a) => a.cancel());
     claimMurti = null;
     ctx.bless('hanuman');
     sfx.play('mandir_hanuman');
-    stage.dataset.hanumanTaps = String(taps);
-    await ctx.say('hanuman');
-    await wait(500);
+    stage.dataset.hanumanTaps = String(tricks.given);
+    // After "Jai Hanuman!" in the middle of the room, his seat answers without words.
+    if (!ended) await ctx.say('hanuman');
+    await wait(ended ? 900 : 500);
   }
 
   // ------------------------------------------------------------ the funnier ones (Dec 10 night)
@@ -590,8 +737,9 @@ export function openSurprises(ctx) {
       stage.dataset.surprise = id;
       try {
         await RUN[id](my);
-      } catch {
-        // A broken surprise must never break the mandir.
+      } catch (e) {
+        // A broken surprise must never break the mandir (but say so, for the checks).
+        console.error('[mandir surprise]', id, e);
       }
       clearLeftovers();
       funny.reset();

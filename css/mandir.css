@@ -516,7 +516,9 @@ html.reduced-motion .mandir-room * { animation: none !important; }
 .mandir-modak-plate img { filter: drop-shadow(0 4px 5px #5a331840); }
 .mandir-modak { position: absolute; z-index: 7; pointer-events: none; object-fit: contain; filter: drop-shadow(0 2px 2px #5a331850); }
 .mandir-flyer { left: 0; top: 0; z-index: 9; transform-origin: 50% 50%; }
-.mandir-flyer img { filter: drop-shadow(0 6px 8px #3c264030); }
+.mandir-flyer img { filter: drop-shadow(0 6px 8px #3c264030); transition: filter 0.4s ease-out; }
+/* "Jai Hanuman!": big in the middle of the room, a steady warm glow (never flashing). */
+.mandir-flyer.is-jai img { filter: drop-shadow(0 0 0.5vmin #fff6c4) drop-shadow(0 0 2.6vmin #ff9d2e); }
 .mandir-burst { position: absolute; z-index: 9; pointer-events: none; object-fit: contain; }
 .mandir-cow { position: absolute; z-index: 4; pointer-events: none; object-fit: contain; filter: drop-shadow(0 3px 3px #3c264030); }
 .mandir-cow[data-layer='front'] { z-index: 6; }

@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "fb544365d2c9";
+const CACHE_VERSION = "2cce1e2a7ae2";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -4460,7 +4460,7 @@ const PRECACHE_REVISIONS = {
   "./css/learning.css": "444033c591a9",
   "./css/listening-room.css": "df75233903a9",
   "./css/mama-break.css": "0cebb2c5e6c1",
-  "./css/mandir.css": "1307776de2db",
+  "./css/mandir.css": "b47149e1b180",
   "./css/map.css": "e21bfd0b5fc9",
   "./css/mark-magic.css": "5b458669d032",
   "./css/music-band.css": "403e79e386f1",
@@ -4485,8 +4485,8 @@ const PRECACHE_REVISIONS = {
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/way-back.css": "a3e26d3183df",
   "./css/word-alive.css": "39114aa4b986",
-  "./demo.html": "f4753d0bc871",
-  "./index.html": "34650043d93a",
+  "./demo.html": "be4b6105fd33",
+  "./index.html": "1b9d8c7aea5b",
   "./js/app.js": "2f875da4497f",
   "./js/audio/music.js": "28ee46dc47a9",
   "./js/audio/recorder.js": "772f7771a61d",
@@ -4700,12 +4700,12 @@ const PRECACHE_REVISIONS = {
   "./js/world/lazy-screen.js": "8647303991a8",
   "./js/world/living-guidance.js": "969ea229f963",
   "./js/world/mandir-chalisa.js": "511206cb77db",
-  "./js/world/mandir-funny.js": "5b966927a00c",
-  "./js/world/mandir-kanha.js": "b9c599b1bc86",
-  "./js/world/mandir-puja.js": "93f71d5ef6bf",
+  "./js/world/mandir-funny.js": "c5c69f07ff07",
+  "./js/world/mandir-kanha.js": "699d9b749ddb",
+  "./js/world/mandir-puja.js": "a5f1f9c00b6b",
   "./js/world/mandir-scene.js": "2b6185122b2f",
-  "./js/world/mandir-surprises.js": "0098dae4f2b8",
-  "./js/world/mandir.js": "4749c2832c1b",
+  "./js/world/mandir-surprises.js": "48269544deba",
+  "./js/world/mandir.js": "ed564e344fa8",
   "./js/world/mark-magic.js": "b4df884e2ac0",
   "./js/world/name-gifts.js": "35d225330e3f",
   "./js/world/palette.js": "face2cb20a96",

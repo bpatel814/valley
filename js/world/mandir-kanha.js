@@ -229,6 +229,9 @@ export function openKanha(opts) {
       void found();
       return true;
     }
+    // Mashing the same wrong place: its first touch answers, the rest wait a moment.
+    if (performance.now() - (state.missAt || 0) < 600) return true;
+    state.missAt = performance.now();
     state.misses++;
     // Not there: that place answers softly, a giggle comes from where he really
     // is, and from the second try his peacock feather pokes out.
@@ -314,6 +317,9 @@ export function openKanha(opts) {
   }
 
   function settle() {
+    // Each time he sits down again his teasing faces and flute notes start afresh.
+    state.teases = 0;
+    state.notes = 0;
     state.phase = 'rest';
     stage.dataset.kanha = 'rest';
     pose('flute');
@@ -325,8 +331,15 @@ export function openKanha(opts) {
   async function teaseAgain() {
     if (state.phase === 'cow') return state.cowTap?.();
     if (state.phase !== 'rest' && state.phase !== 'found') return;
-    // A few teasing faces a visit; after that he just keeps playing his flute.
-    if ((state.teases = (state.teases || 0) + 1) > 3) return void sfx.play('mandir_flute');
+    // A few teasing faces each time he sits; then two flute notes at most, a breath
+    // apart, then he just smiles and plays on quietly (Balk, Dec 11: "not as spammy").
+    if ((state.teases = (state.teases || 0) + 1) > 3) {
+      const now = performance.now();
+      if ((state.notes || 0) >= 2 || now - (state.noteAt || -Infinity) < 1500) return;
+      state.notes = (state.notes || 0) + 1;
+      state.noteAt = now;
+      return void sfx.play('mandir_flute');
+    }
     const my = state.token;
     const back = kanha.dataset.pose;
     pose('tease');
@@ -346,9 +359,18 @@ export function openKanha(opts) {
   cowHit.className = 'mandir-target mandir-cow-hit';
   cowHit.setAttribute('aria-label', 'the cow');
   cowHit.hidden = true;
+  // Once she has come: a tap and she moos, a second and she nuzzles Kanha; then she rests.
+  let cowTaps = 0;
   cowHit.addEventListener('click', () => {
-    sfx.play('moo');
-    cowEl.animate?.([{ rotate: '0deg' }, { rotate: '-5deg' }, { rotate: '4deg' }, { rotate: '0deg' }], { duration: 480 });
+    if (++cowTaps === 1) {
+      sfx.play('moo');
+      cowEl.animate?.([{ rotate: '0deg' }, { rotate: '-5deg' }, { rotate: '4deg' }, { rotate: '0deg' }], { duration: 480 });
+    } else if (cowTaps === 2) {
+      sfx.play('giggle');
+      cowEl.animate?.([{ translate: '0 0' }, { translate: '-12% -3%', offset: 0.5 }, { translate: '0 0' }], { duration: 700, easing: 'ease-in-out' });
+      pose('giggle');
+      hop();
+    }
   });
   stage.append(cowEl, cowHit);
   function placeCow(t, ms) {
@@ -365,6 +387,7 @@ export function openKanha(opts) {
     Object.assign(cowHit.style, { left: x - h * 0.45 + 'px', top: y - h * 0.9 + 'px', width: h * 0.9 + 'px', height: h * 0.85 + 'px' });
   }
   async function cow(cowArt, my) {
+    cowTaps = 0;
     state.phase = 'cow';
     stage.dataset.kanha = 'cow';
     cowEl.src = cowArt;
