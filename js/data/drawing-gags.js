@@ -84,13 +84,18 @@ export const gagsFor = id => DRAWING_GAGS[id] || [];
 export const wordGagsFor = word => WORD_GAGS[String(word || '').toUpperCase()] || [];
 // Exposure order in picture-scenes.js. Load only the paintings the cut uses.
 const reels = {
-  sled:['sled1','sled2','sled3','shoes1','shoes2','shoes3','shoes4','shoes5','shoes6'],
-  dog:['dog1','dog2','dog3','dog4','fluff1','fluff2','fluff3','fluff4','fluff5','fluff6'],
-  mouse:['mouse1','mouse2','mouse3','mouse5','mouse6','rat1','rat2','rat3','rat4','rat5','rat6'],
-  captain:['captain1','captain2','captain3','mutiny2','mutiny3','mutiny4','mutiny5','mutiny6'],
-  dadap:['dadap1','dadap2','dadap3','land4','land5','land6','land1','land2','land3'],
-  pan:['pan1','pan2','pan3','batter1','batter2','batter3','batter4','batter5','batter6'],
-  garden:['garden1','garden2','garden3','garden4','chick1','chick2','chick3','chick4','chick5','chick6'],
+  lift:['lift1','lift2','lift3','lift4','lift5','lift6','power1','power2','power3','power4','power5','power6'],
+  kiss:['kiss1','kiss2','kiss3','kiss4','kiss5','kiss6','retake1','retake2','retake3','props3'],
+  ghost:['ghost1','ghost2','ghost3','ghost4','ghost5','ghost6','breathe4','breathe5'],
+  lick:['lick1','lick2','lick3','lick4','lick5','lick6','brave4','brave5','brave6','yum1','yum2','yum3'],
+  bear:['bear1','bear2','bear3','bear4','bear5','bear6','brave1','brave2','brave3','yum4','belch6','yum5'],
+  sled:['sled1','sled2','sled3','shoes1','shoes2','shoes3','shoes4','shoes5','shoes6','retake5'],
+  dog:['dog1','dog2','dog3','dog4','fluff1','fluff2','fluff3','fluff4','fluff5','fluff6','retake6','yum5','yum6'],
+  mouse:['mouse1','mouse2','mouse3','mouse5','mouse6','rat1','rat2','rat3','rat4','rat5','rat6','retake4','props5','switcheroo1','switcheroo2','switcheroo3','switcheroo4','switcheroo5','switcheroo6'],
+  captain:['captain1','captain2','captain3','mutiny2','mutiny3','mutiny4','mutiny5','mutiny6','props1','yum6'],
+  dadap:['dadap1','dadap2','dadap3','land4','land5','land6','land1','land2','land3','breathe1','breathe2','breathe3'],
+  pan:['pan1','pan2','pan3','batter1','batter2','batter3','batter4','batter5','batter6','breathe6','props4'],
+  garden:['garden1','garden2','garden3','garden4','chick1','chick2','chick3','nest1','nest2','nest3','props2','props6','yum6','nest4','nest5','nest6'],
 };
 export const gagArt = ({play}) => (reels[play] || Array.from({length:6}, (_,i)=>play+(i+1)))
   .map(frame => 'gags/plays/'+frame);

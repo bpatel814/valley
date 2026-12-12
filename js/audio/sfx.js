@@ -14,6 +14,7 @@
 // the one sound she makes on purpose to call the customer, so it rings at the voice's
 // level (about -10 dBFS at the default sliders) instead of 10 dB under it.
 
+import { endingSounds } from './ending-sounds.js';
 import bus from "../world/bus.js";
 import * as settingsMod from "../state/settings.js";
 
@@ -980,6 +981,8 @@ Object.assign(SOUNDS, {
 Object.assign(TRIM, {
   stretch:4.3, spring:4.3, slide_up:4, deflate:5, patter:4, paddle:3.8, squeak:5.1, roar:3, chomp:3.35, mwah:4.6,
 });
+
+Object.assign(SOUNDS, endingSounds({ bend, noiseBurst, tone, voiced }));
 
 /** Names play() accepts. */
 export const NAMES = Object.keys(SOUNDS);
