@@ -465,3 +465,57 @@ html:not(.hand-left) .meadow.is-word-result .meadow-rewrite-choice { left: calc(
 @media (orientation:portrait) {
   .parcel-scene .parcel-duet { left:67%; bottom:43%; width:29%; height:23%; }
 }
+
+/* Name surprises. Hold the last pose until she taps. Keep her handwriting and
+   the parcel still, and move only the things doing the silly part. */
+.parcel-act { display:none; pointer-events:none; }
+.parcel-scene[data-act] .word-alive__visitor { container-type:size; animation:none; }
+@media (orientation:landscape) {
+  .parcel-scene[data-act] .word-alive__visitor { left:21%; }
+}
+.parcel-scene[data-act] .word-alive__standing { visibility:hidden; }
+.parcel-scene[data-act] .parcel-act {
+  display:block; position:absolute; inset:0; margin:auto; width:100cqmin; height:100cqmin;
+}
+.parcel-act__piece { position:absolute; }
+.parcel-scene[data-act].is-playing .parcel-act__piece img {
+  transform-origin:center;
+  animation:var(--act-motion,none) .82s ease-in-out both;
+}
+.parcel-scene[data-act].is-playing .parcel-toy img { animation:none; }
+@keyframes act-zip {
+  from { transform:translateX(-38%); }
+  55% { transform:translateX(5%) rotate(4deg); }
+  78% { transform:translateX(-2%); }
+}
+@keyframes act-toss {
+  45% { transform:translateY(-90%) rotate(185deg); }
+  to { transform:rotate(360deg); }
+}
+@keyframes act-hop {
+  35% { transform:translateY(-24%) rotate(7deg); }
+  60% { transform:translateY(4%) scale(1.06,.94); }
+  80% { transform:translateY(-6%); }
+}
+@keyframes act-drop {
+  from { transform:translateY(-45%); }
+  48% { transform:translateY(4%) scale(1.08,.92); }
+  72% { transform:translateY(-5%); }
+}
+@keyframes act-wiggle {
+  from { transform:scale(.18); }
+  30% { transform:scale(1.08) rotate(-14deg); }
+  54% { transform:rotate(13deg); }
+  78% { transform:rotate(-6deg); }
+}
+@keyframes act-peek {
+  from { transform:translateY(40%) scale(.1); }
+  54% { transform:translateY(-7%) scale(1.1); }
+  78% { transform:translateY(2%) rotate(-6deg); }
+}
+@keyframes act-rock { 25% { transform:rotate(-10deg); } 72% { transform:rotate(9deg); } }
+@keyframes act-flap { from { transform:scaleX(.15); } 35%,80% { transform:scaleX(1); } 55% { transform:scaleX(.55); } }
+@keyframes act-kiss { from { transform:translateX(45%); } 45%,82% { transform:translateX(-6%) scaleX(.9); } 63% { transform:translateX(10%); } }
+@keyframes act-scrub { 20%,60% { transform:translateX(-17%); } 40%,80% { transform:translateX(7%); } }
+@keyframes act-swing { from,65% { transform:rotate(-14deg); } 30%,85% { transform:rotate(11deg); } }
+@keyframes act-spin { to { transform:rotate(360deg); } }

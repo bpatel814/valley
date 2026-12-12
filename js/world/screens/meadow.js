@@ -1177,6 +1177,7 @@ export const meadow = {
     const edition = progress.get()?.words?.[word]?.plays || 0;
     const inkColors = this.letters.map((_,i) => letterInk(word,i,edition).color);
     this._showWordResult(this.inkSnapshots, true);
+    const nameAct = this._wordFriend?.nameAct;
     const before = (progress.get().unicorn || {}).stripes || 0;
     const modern = WORDS.some(entry => entry.word === word);
     const recorded = modern ? await progress.recordWord(word, this.tiers.slice(), this.guideStages, this.guideStarts) : { earned: false };
@@ -1188,7 +1189,7 @@ export const meadow = {
     if (!active()) return;
     let savedLabel = null;
     try { savedLabel = await saveMeadowLabel({ word, snapshots: this.inkSnapshots, inkColors,
-      ...(parcelPerson(word) ? {giftEdition:edition, attemptId:this._wordAttemptId} : {}) }); }
+      ...(parcelPerson(word) ? {giftEdition:edition, nameAct, attemptId:this._wordAttemptId} : {}) }); }
     catch (error) { if (active()) { this._draftIssue = error.code || 'write'; this._paintSaveStatus(); } }
     if (!active()) return;
     if (savedLabel) {

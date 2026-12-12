@@ -47,6 +47,7 @@ function cleanTag(raw) {
     word,
     snapshots,
     ...(Number.isSafeInteger(raw.giftEdition) && raw.giftEdition >= 0 ? {giftEdition:raw.giftEdition} : {}),
+    ...(typeof raw.nameAct === 'string' && /^[a-z0-9-]{1,64}$/.test(raw.nameAct) ? {nameAct:raw.nameAct} : {}),
     ...(typeof raw.attemptId === 'string' ? {attemptId:raw.attemptId.slice(0,160)} : {}),
     ...(Array.isArray(raw.inkColors) && raw.inkColors.length === word.length &&
       raw.inkColors.every(color => typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color))

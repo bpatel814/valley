@@ -270,7 +270,7 @@ function renderNames(list) {
   const frag = document.createDocumentFragment();
   const section = el('section', 'ep-shelf');
   section.append(el('h2', '', 'Name writing'));
-  section.append(el('p', 'ep-note', 'When she writes a name, a parcel comes for that person and they do something silly with the gift. Below: each person’s silly things, with the gift she first gets for it. The gift that comes is the game’s choice, so each trick can come with other gifts too.'));
+  section.append(el('p', 'ep-note', 'Writing a name brings a surprise she hasn’t seen for that person yet. After all four, they take turns again. Tap the person for an encore or the gift for its own trick. Each person’s gift tricks follow their surprises below.'));
   let index = 0;
   for (const person of [...new Set(list.map(entry => entry.person))]) {
     const mine = list.filter(entry => entry.person === person);
@@ -436,7 +436,7 @@ async function playEntry(entry) {
   $('ep-p-title').textContent = entry.title;
   $('ep-p-meta').textContent = [entry.group, entry.meta, entry.from ? RUNGS[entry.from] : ''].filter(Boolean).join(' · ');
   $('ep-p-hint').textContent = (entry.kind === 'names'
-    ? 'Tap the person to play the gift again, as she can.'
+    ? 'Tap the person to play the ending again, as she can.'
     : entry.kind === 'words'
       ? 'Her letters here are stand-ins. Tap the person when it ends to see the silly part again, as she can.'
       : 'Tap the picture when it ends to see the silly part again, as she can.') + ' No sound? Check the volume and the silent switch.';

@@ -3,9 +3,10 @@
 // silly with the gift inside (js/world/name-gifts.js). Which gift and which trick come
 // depends on how many times she has written that name (the "edition"), so the list here
 // is each person's distinct endings, each shown with the first edition that brings it:
-// their own gift first, then each painted trick, then each gift worn the classic way.
+// the new surprises, then their own gift, painted tricks and classic gifts.
 // The scene is the game's own (js/world/word-alive.js mountArrival); her written name
 // is a stand-in tag, since her letters live only on her iPad.
+import { NAME_ACTS } from '../data/name-acts.js';
 import { PEOPLE } from '../data/people.js';
 import { nameGift, nameGiftTrick } from '../world/name-gifts.js';
 import { mountArrival } from '../world/word-alive.js';
@@ -27,6 +28,14 @@ const giftWord = action => String(action || '').split(/\bthe\b/i).pop().trim() |
 export function nameEndings({ people = PEOPLE, editions = EDITIONS } = {}) {
   const out = [];
   for (const person of people) {
+    // Show a new player's first cycle, then all the ordinary parcel tricks
+    // still available on a tap. A gallery entry selects its own exact replay.
+    for (const [edition, act] of NAME_ACTS[person.id].entries()) {
+      if (edition >= editions) break;
+      out.push({ kind:'names', id:'name-' + person.id + '-act-' + act.id, nameAct:act.id,
+        person:person.id, word:person.word, edition, gift:nameGift(person, edition)[0],
+        group:person.name, title:act.title, meta:'Name surprise ' + (edition + 1) });
+    }
     const [own] = nameGift(person, 0);
     const seen = new Set();
     const mine = [];
@@ -77,7 +86,8 @@ export function mountNameEnding(entry, { live = false, quick = false, sound = ()
     word: entry.word, picture, ink: tag(entry.word), reduced: () => !live, sound: live ? sound : () => {},
     // No snapshots: her small name tags under the friends need her own letters.
     active: () => on && screen.isConnected, winter: christmasActive({}), edition: entry.edition,
-    snapshots: null, labels: {}, inkLabel: word => tag(word), speak: () => {}, fresh: true, plays: {},
+    snapshots: null, labels: { [entry.word]: { nameAct:entry.nameAct, giftEdition:entry.edition, updatedAt:0 } },
+    inkLabel: word => tag(word), speak: () => {}, fresh: false, plays: {},
   });
   host.append(arrival.element);
   arrival.enter();

@@ -1,3 +1,4 @@
+import { NAME_ACTS, nextNameAct } from '../data/name-acts.js';
 import { familyCue } from '../audio/sfx.js';
 import { PEOPLE, TOYS, personPose } from '../data/people.js';
 import { christmasArt } from '../data/season.js';
@@ -123,12 +124,38 @@ function control(className, name, action) {
 export function mountParcel({scene, visitor, picture, ink, person, winter, edition, sound, reduced,
   active, veerDad, labels, inkLabel, snapshots, speak, fresh, plays}) {
   const currentEdition = !fresh && labels[person.word]?.giftEdition !== undefined ? labels[person.word].giftEdition : edition;
-  let [key, action, effect, trick] = nameGift(person, currentEdition);
+  let [key, action, effect, giftMotion] = nameGift(person, currentEdition);
   scene.classList.add('parcel-scene');
   scene.dataset.season = winter ? 'christmas' : 'garden';
   scene.dataset.surprise = key;
   const pose = (who, name) => veerDad && who.id === 'daddy'
     ? art('characters/family_veer_dad_idle') : personPose(who.id, name);
+  const last = labels[person.word];
+  // A tag without an act is a real older tag. Leave its exact gift and
+  // trick alone. Veer's world has a different portrait for his daddy.
+  const useActs = !(veerDad && person.id === 'daddy');
+  const savedAct = tag => useActs && NAME_ACTS[person.id].find(candidate => candidate.id === tag?.nameAct);
+  let act = useActs && fresh ? nextNameAct(person.id, last) : savedAct(last);
+  const stage = document.createElement('span');
+  stage.className = 'parcel-act';
+  stage.setAttribute('aria-hidden', 'true');
+  visitor.append(stage);
+  function dressStage() {
+    stage.replaceChildren();
+    if (!act) return;
+    for (const [src, x, y, size, motion, tilt = 0, flip] of act.layers) {
+      const piece = document.createElement('span');
+      piece.className = 'parcel-act__piece';
+      Object.assign(piece.style, {
+        left: (x - size/2) + '%', top: (y - size/2) + '%', width: size + '%', height: size + '%',
+        transform: 'rotate(' + tilt + 'deg) scaleX(' + (flip ? -1 : 1) + ')',
+      });
+      if (motion) piece.style.setProperty('--act-motion', 'act-' + motion);
+      piece.append(img(art(src)));
+      stage.append(piece);
+    }
+  }
+  dressStage();
   let guest = person, opened = false, take = 0, timer = 0;
   let playingEdition = currentEdition, partner, beats = [], echoes = [];
   function quiet() {
@@ -158,8 +185,8 @@ export function mountParcel({scene, visitor, picture, ink, person, winter, editi
     echoes = phrase.map(t => setTimeout(echo, 30+t-phrase[0]));
     beats = [];
   }
-  function tapGift() {
-    perform();
+  function tapGift(playTrick) {
+    perform(playTrick);
     if (!opened || !partner) return;
     const now = performance.now();
     if (now - (beats.at(-1) ?? now) > 1300) beats = [];
@@ -171,7 +198,7 @@ export function mountParcel({scene, visitor, picture, ink, person, winter, editi
     clearTimeout(timer);
     timer = setTimeout(() => { if (active()) fn(); }, ms);
   }
-  const toy = control('parcel-toy', action, tapGift);
+  const toy = control('parcel-toy', action, () => tapGift(true));
   const prop = img(giftArt(key)); toy.append(prop);
   const box = control('parcel-box', 'Open the parcel for ' + person.name, open);
   const wrap = img(winter ? christmasArt('gift-closed') : art('stories/basket'), 'parcel-wrapping');
@@ -180,7 +207,7 @@ export function mountParcel({scene, visitor, picture, ink, person, winter, editi
   const tag = control('parcel-tag', 'Hear your ' + person.name + ' tag', () => speak(person.word));
   tag.append(ink);
   visitor.setAttribute('aria-label', action + ' with ' + guest.name);
-  visitor.addEventListener('click', () => opened ? tapGift() : open());
+  visitor.addEventListener('click', () => opened ? tapGift(false) : open());
   const gathering = document.createElement('div');
   gathering.className = 'parcel-guests';
   gathering.setAttribute('role', 'group');
@@ -211,20 +238,21 @@ export function mountParcel({scene, visitor, picture, ink, person, winter, editi
   }
   pickPartner();
   scene.append(box, toy, tag, gathering, duet);
-  const last = labels[person.word];
   const earlier = last ? [...(fresh ? [last] : []), ...(last.pastTags || [])] : [];
   if (earlier.length) {
     const shelf = document.createElement('div');
     shelf.className = 'parcel-tag-shelf'; shelf.setAttribute('role','group');
     shelf.setAttribute('aria-label','Gifts you have written for ' + person.name);
-    const tags = [{snapshots, giftEdition:currentEdition}, ...earlier];
+    const tags = [{snapshots, giftEdition:currentEdition, nameAct:act?.id}, ...earlier];
     let selected=0;
     function show(index) {
       if (!active()) return;
       selected=index;
       const item = tags[index];
+      act = savedAct(item);
+      dressStage();
       playingEdition = item.giftEdition ?? Math.max(0,currentEdition-index);
-      [key, action, effect, trick] = nameGift(person, playingEdition);
+      [key, action, effect, giftMotion] = nameGift(person, playingEdition);
       scene.dataset.surprise = key;
       prop.src = giftArt(key); toy.setAttribute('aria-label',action);
       if (winter) wrap.src = christmasArt('gift-open');
@@ -286,24 +314,27 @@ export function mountParcel({scene, visitor, picture, ink, person, winter, editi
     if (picture.complete && picture.naturalWidth && picture.src.includes(trick[0])) apply();
     else picture.decode?.().then(apply, () => {});
   }
-  function perform() {
+  function perform(playTrick = false) {
     if (!active()) return;
     if (!opened) { open(); return; }
     clearTimeout(timer);
+    const show = !playTrick && guest === person && act;
+    if (show) scene.dataset.act = act.id;
+    else delete scene.dataset.act;
     const [favorite, alternate, gesture] = actors[guest.id];
     const favoritePose = key === 'mouse' ? 'chasing' : key;
     const trick = veerDad && guest.id === 'daddy' ? null : nameGiftTrick(guest.id, key, playingEdition);
     picture.src = pose(guest, key === favorite ? favoritePose : trick ? trick[0] : alternate);
     scene.dataset.guest = guest.id;
     scene.dataset.signature = String(key === favorite);
-    scene.dataset.placement = key === favorite ? (guest.id === 'veer' ? 'floor' : 'basket') :
+    scene.dataset.placement = show ? 'basket' : key === favorite ? (guest.id === 'veer' ? 'floor' : 'basket') :
       trick ? 'painted' : wearableSpot(key, guest.id);
-    placeOnPainting(trick);
-    scene.dataset.trick = trick;
+    placeOnPainting(show ? null : trick);
+    scene.dataset.trick = giftMotion;
     scene.dataset.gesture = gesture;
     scene.dataset.phase = 'open';
     scene.dataset.take = String(++take);
-    visitor.setAttribute('aria-label', action + ' with ' + guest.name);
+    visitor.setAttribute('aria-label', guest === person && act ? 'Play again: ' + act.title : action + ' with ' + guest.name);
     gathering.querySelectorAll('button').forEach(node =>
       node.setAttribute('aria-pressed', String(node.dataset.person === guest.id)));
     scene.classList.remove('is-playing');
@@ -311,7 +342,7 @@ export function mountParcel({scene, visitor, picture, ink, person, winter, editi
       void scene.offsetWidth;
       scene.classList.add('is-playing');
     }
-    sound(effect);
+    sound(show ? act.sound : effect);
   }
   function open() {
     if (!active()) return;
@@ -323,11 +354,11 @@ export function mountParcel({scene, visitor, picture, ink, person, winter, editi
     sound(winter ? 'unwrap' : 'pop');
     after(perform, reduced() ? 150 : 480);
   }
-  return {element: scene, enter() {
+  return {element: scene, nameAct:act?.id, enter() {
     picture.src = pose(person, winter ? 'holding-gift' : 'standing');
     scene.dataset.phase = 'delivery';
     sound(familyCue(person.id, 'whoosh'));
-    after(open, reduced() ? 1000 : 2000);
+    after(open, act ? 950 : reduced() ? 1000 : 2000);
   }, destroy() { clearTimeout(timer); quiet(); scene.remove(); }};
 }
 
