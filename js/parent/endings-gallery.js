@@ -270,7 +270,7 @@ function renderNames(list) {
   const frag = document.createDocumentFragment();
   const section = el('section', 'ep-shelf');
   section.append(el('h2', '', 'Name writing'));
-  section.append(el('p', 'ep-note', 'Writing a name brings a surprise she hasn’t seen for that person yet. After all four, they take turns again. Tap the person for an encore or the gift for its own trick. Each person’s gift tricks follow their surprises below.'));
+  section.append(el('p', 'ep-note', 'Write a name to get a new surprise until you’ve seen all of theirs. Tap the person to watch again or the gift to play with it.'));
   let index = 0;
   for (const person of [...new Set(list.map(entry => entry.person))]) {
     const mine = list.filter(entry => entry.person === person);
@@ -367,8 +367,12 @@ function paintMarks() {
   const others = Object.keys(entries).filter(key => key !== tab)
     .map(key => [key, entries[key].filter(entry => marks[entry.id]).length]).filter(([, count]) => count)
     .map(([key, count]) => `+${count} in ${TAB_NAMES[key]}`);
+  // Keep votes on retired IDs on this device. A replacement starts unmarked.
+  const active = new Set(Object.values(entries).flat().map(entry => entry.id));
+  const retired = Object.keys(marks).filter(id => !active.has(id)).length;
   $('ep-tally').textContent = (funny + not ? `😂 ${funny} · 😐 ${not} · ${all.length - funny - not} to go` : `0 of ${all.length} marked`)
-    + (others.length ? ` (${others.join(', ')})` : '');
+    + (others.length ? ` (${others.join(', ')})` : '')
+    + (retired ? ` · ${retired} saved on retired endings` : '');
   if (!player.open) applyFilter();
 }
 

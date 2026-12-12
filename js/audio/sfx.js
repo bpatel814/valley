@@ -898,6 +898,89 @@ Object.assign(SOUNDS, {
 });
 Object.assign(TRIM, { mandir_dandiya: 7.5, mandir_dhol: 4, mandir_trumpet: 5 });
 
+// Picture, word and name finales. Follow a moving prop with one continuous
+// pitch bend. Each point gives elapsed ms, pitch (Hz) and gain. Drift the
+// pitch a little on replays, but keep each contact on its animation beat.
+function bend(t, out, points, type = "sine") {
+  const o = ctx.createOscillator(), g = ctx.createGain(), p = variation();
+  o.type = type;
+  o.frequency.setValueAtTime(points[0][1] * p, t);
+  g.gain.setValueAtTime(0, t);
+  for (let i = 1; i < points.length; i++) {
+    const [ms, hz, level] = points[i];
+    o.frequency.exponentialRampToValueAtTime(hz * p, t + ms / 1000);
+    g.gain.linearRampToValueAtTime(level, t + ms / 1000);
+  }
+  o.connect(g).connect(out);
+  o.start(t);
+  o.stop(t + points[points.length - 1][0] / 1000);
+}
+
+Object.assign(SOUNDS, {
+  // Pull tight over 300 ms. A little slip, then a much tighter pull.
+  stretch(t, out) {
+    bend(t, out, [[0,215,0],[42,275,.09],[125,430,.14],[146,385,.08],
+      [240,645,.13],[277,670,.09],[300,660,0]], "triangle");
+    noiseBurst({ t0:t, dur:.21, attack:.08, center:580, sweepTo:1650, peak:.13, out });
+  },
+  // Snap loose. The rubber band swings past its resting pitch and settles.
+  spring(t, out) {
+    bend(t, out, [[0,620,0],[8,375,.2],[35,156,.17],[86,580,.12],[131,225,.09],
+      [176,458,.066],[217,280,.044],[253,395,.026],[306,320,.016],[360,342,0]], "triangle");
+    noiseBurst({ t0:t, dur:.06, center:1250, peak:.14, attack:.004, out });
+  },
+  slide_up(t, out) {
+    bend(t, out, [[0,295,0],[55,284,.1],[210,502,.13],[325,965,.078],[400,1050,0]]);
+    noiseBurst({ t0:t, dur:.27, attack:.12, center:500, sweepTo:2300, peak:.105, out });
+  },
+  // Air escaping around a fluttering balloon neck.
+  deflate(t, out) {
+    voiced(t, out, { pitch:[495,285,106], vowel:[1430,450], pulse:23, dur:.56, level:.13 });
+    noiseBurst({ t0:t, dur:.45, attack:.08, center:2650, sweepTo:680, peak:.18, out });
+    bend(t+.34, out, [[0,275,0],[65,217,.06],[113,246,.055],[220,150,0]]);
+  },
+  patter(t, out) {
+    for (const [d, hz] of [[0,355],[.135,290]]) {
+      bend(t+d, out, [[0,hz*1.6,0],[6,hz,.16],[33,hz*.65,.038],[110,hz*.53,0]]);
+      noiseBurst({ t0:t+d, dur:.09, center:hz*5, sweepTo:720, q:.7, peak:.2, attack:.016, out });
+    }
+  },
+  // Oar entering the water, then a pair of bubbles breaking behind it.
+  paddle(t, out) {
+    noiseBurst({ t0:t, dur:.26, center:2100, sweepTo:380, q:.55, peak:.3, attack:.06, out });
+    bend(t+.075, out, [[0,220,0],[13,255,.16],[61,515,.046],[90,610,0]]);
+    bend(t+.208, out, [[0,358,0],[9,395,.1],[48,760,.04],[78,890,0]]);
+    noiseBurst({ t0:t+.13, dur:.15, center:1220, sweepTo:2510, peak:.21, attack:.05, out });
+  },
+  squeak(t, out) {
+    bend(t, out, [[0,535,0],[32,825,.11],[62,975,.073],[92,718,.016],
+      [126,860,.07],[190,522,0]]);
+  },
+  // Mama's pretend lion. Round "raaawr" that ends in a small purr.
+  roar(t, out) {
+    bend(t, out, [[0,132,0],[83,189,.09],[170,224,.124],[324,143,.09],[510,98,.042],[620,88,0]], "triangle");
+    bend(t, out, [[0,268,0],[85,378,.06],[175,452,.078],[340,284,.055],[510,196,0]]);
+    voiced(t+.23, out, { pitch:[158,116,88], vowel:[460,280], pulse:18, dur:.39, attack:.08, level:.075 });
+    noiseBurst({ t0:t, dur:.43, attack:.165, center:1180, sweepTo:390, q:.65, peak:.21, out });
+  },
+  // A single bite. Crumbs break away after the jaw shuts.
+  chomp(t, out) {
+    bend(t, out, [[0,525,0],[8,440,.09],[44,245,.065],[103,192,0]], "triangle");
+    for (const [d, hz, peak] of [[0,1830,.38],[.032,2810,.32],[.082,1540,.29],[.125,2140,.18]]) {
+      noiseBurst({ t0:t+d, dur:.075, center:hz, q:.75, peak, attack:.012, out });
+    }
+  },
+  // Pucker, then the actual kiss at +185 ms.
+  mwah(t, out) {
+    voiced(t, out, { pitch:[220,325,450], vowel:[350,880], dur:.185, attack:.08, level:.135 });
+    noiseBurst({ t0:t+.185, dur:.083, center:2320, sweepTo:880, q:.75, peak:.31, attack:.004, out });
+    bend(t+.185, out, [[0,1130,0],[6,865,.082],[25,430,.028],[100,270,0]]);
+  },
+});
+Object.assign(TRIM, {
+  stretch:4.3, spring:4.3, slide_up:4, deflate:5, patter:4, paddle:3.8, squeak:5.1, roar:3, chomp:3.35, mwah:4.6,
+});
+
 /** Names play() accepts. */
 export const NAMES = Object.keys(SOUNDS);
 

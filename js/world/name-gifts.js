@@ -1,4 +1,4 @@
-import { NAME_ACTS, nextNameAct } from '../data/name-acts.js';
+import { savedNameAct, nextNameAct } from '../data/name-acts.js';
 import { familyCue } from '../audio/sfx.js';
 import { PEOPLE, TOYS, personPose } from '../data/people.js';
 import { christmasArt } from '../data/season.js';
@@ -61,15 +61,8 @@ export function nameGift(person, edition) {
   return gifts[deckOrder(person.id, Math.floor(e / gifts.length))[e % gifts.length]];
 }
 
-// More than one silly ending per person (Dec 10): besides their own gag and the
-// gift on an ear or a hat, each person has painted tricks done with any gift.
-// [pose, where the gift's middle sits in that painting (fractions of its frame), the
-// gift's size as a share of the person's square, turn, 'above' or 'below' that point].
-// Dec 10 night, her dad: "Make them more funny. Like the Dada with the ears, socks was
-// funny." So every trick here uses the gift where it plainly does not go (on a nose,
-// under a chin, as a phone, a mustache, a back scratcher, a seat); the balancing,
-// dancing, head-carrying and crown poses went, and so did the gift simply held in a
-// hand. Nothing to eat goes on anyone's feet.
+// Compatibility for a tag written before the staged name jokes. Keep the
+// original choice of toy, pose, and placement for those older tags.
 const paintedTricks = {
   dada: [['sneeze', 0.08, 0.30, 0.18, -12, 'center'], ['puff', 0.10, 0.33, 0.2, 0, 'center'], ['mustache', 0.5, 0.315, 0.17, 0, 'center'],
     ['slippers', 0.87, 0.53, 0.15, -20, 'center']],
@@ -134,12 +127,42 @@ export function mountParcel({scene, visitor, picture, ink, person, winter, editi
   // A tag without an act is a real older tag. Leave its exact gift and
   // trick alone. Veer's world has a different portrait for his daddy.
   const useActs = !(veerDad && person.id === 'daddy');
-  const savedAct = tag => useActs && NAME_ACTS[person.id].find(candidate => candidate.id === tag?.nameAct);
+  const savedAct = tag => useActs && savedNameAct(person.id, tag?.nameAct);
   let act = useActs && fresh ? nextNameAct(person.id, last) : savedAct(last);
   const stage = document.createElement('span');
   stage.className = 'parcel-act';
   stage.setAttribute('aria-hidden', 'true');
   visitor.append(stage);
+  // Offset layers in stage coordinates, independent of painting size, tilt
+  // or mirror. The same clock drives both the action and its sound cues.
+  let cues = [], motions = [];
+  function stopAct() {
+    cues.forEach(clearTimeout);
+    motions.forEach(motion => motion.cancel());
+    cues = []; motions = [];
+  }
+  function move(node, track, size = 100) {
+    if (!Array.isArray(track)) return;
+    const duration = track.at(-1)[0];
+    const frames = track.map(([time, x = 0, y = 0, degrees = 0, scale = 1]) => ({
+      offset: time / duration,
+      transform: `translate(${100*x/size}%,${100*y/size}%) rotate(${degrees}deg) scale(${scale})`,
+      easing:'ease-in-out',
+    }));
+    // A delayed entrance starts hidden. Avoid an implicit transition
+    // from the visible still to the hidden first keyframe.
+    if (frames[0].offset) frames.unshift({...frames[0], offset:0});
+    motions.push(node.animate(frames, {duration, fill:'both'}));
+  }
+  function playAct() {
+    sound(act.sound);
+    if (!act.cues || reduced()) return;
+    move(stage, act.group);
+    act.layers.forEach(([, , , size, track], i) => move(stage.children[i], track, size));
+    for (const [ms, key] of act.cues.slice(1)) {
+      cues.push(setTimeout(() => { if (active()) sound(key); }, ms));
+    }
+  }
   function dressStage() {
     stage.replaceChildren();
     if (!act) return;
@@ -148,10 +171,18 @@ export function mountParcel({scene, visitor, picture, ink, person, winter, editi
       piece.className = 'parcel-act__piece';
       Object.assign(piece.style, {
         left: (x - size/2) + '%', top: (y - size/2) + '%', width: size + '%', height: size + '%',
-        transform: 'rotate(' + tilt + 'deg) scaleX(' + (flip ? -1 : 1) + ')',
       });
-      if (motion) piece.style.setProperty('--act-motion', 'act-' + motion);
-      piece.append(img(art(src)));
+      const painting = img(art(src));
+      const tiltAndFlip = 'rotate(' + tilt + 'deg) scaleX(' + (flip ? -1 : 1) + ')';
+      if (typeof motion === 'string') {
+        piece.style.transform = tiltAndFlip;
+        piece.style.setProperty('--act-motion', 'act-' + motion);
+      } else {
+        painting.style.transform = tiltAndFlip;
+        // A departing prop is absent in the settled, motion-free picture.
+        if (motion?.at(-1)[4] === 0) piece.style.transform = 'scale(0)';
+      }
+      piece.append(painting);
       stage.append(piece);
     }
   }
@@ -318,16 +349,19 @@ export function mountParcel({scene, visitor, picture, ink, person, winter, editi
     if (!active()) return;
     if (!opened) { open(); return; }
     clearTimeout(timer);
+    stopAct();
     const show = !playTrick && guest === person && act;
     if (show) scene.dataset.act = act.id;
     else delete scene.dataset.act;
     const [favorite, alternate, gesture] = actors[guest.id];
     const favoritePose = key === 'mouse' ? 'chasing' : key;
-    const trick = veerDad && guest.id === 'daddy' ? null : nameGiftTrick(guest.id, key, playingEdition);
+    // Current tags let her play with the toy separately. Older plain tags
+    // still put their gift exactly where she remembers it.
+    const trick = act || veerDad && guest.id === 'daddy' ? null : nameGiftTrick(guest.id, key, playingEdition);
     picture.src = pose(guest, key === favorite ? favoritePose : trick ? trick[0] : alternate);
     scene.dataset.guest = guest.id;
     scene.dataset.signature = String(key === favorite);
-    scene.dataset.placement = show ? 'basket' : key === favorite ? (guest.id === 'veer' ? 'floor' : 'basket') :
+    scene.dataset.placement = act ? 'basket' : key === favorite ? (guest.id === 'veer' ? 'floor' : 'basket') :
       trick ? 'painted' : wearableSpot(key, guest.id);
     placeOnPainting(show ? null : trick);
     scene.dataset.trick = giftMotion;
@@ -342,7 +376,8 @@ export function mountParcel({scene, visitor, picture, ink, person, winter, editi
       void scene.offsetWidth;
       scene.classList.add('is-playing');
     }
-    sound(show ? act.sound : effect);
+    if (show) playAct();
+    else sound(effect);
   }
   function open() {
     if (!active()) return;
@@ -359,7 +394,7 @@ export function mountParcel({scene, visitor, picture, ink, person, winter, editi
     scene.dataset.phase = 'delivery';
     sound(familyCue(person.id, 'whoosh'));
     after(open, act ? 950 : reduced() ? 1000 : 2000);
-  }, destroy() { clearTimeout(timer); quiet(); scene.remove(); }};
+  }, destroy() { clearTimeout(timer); stopAct(); quiet(); scene.remove(); }};
 }
 
 function wearableSpot(key, guest) {
