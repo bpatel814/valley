@@ -549,7 +549,7 @@ html.reduced-motion .mandir-room * { animation: none !important; }
 .mandir-haathi img,
 .mandir-chellar img { object-position: center bottom; }
 .mandir-chellar { z-index: 4; }
-.mandir-chellar-toy { z-index: 7; touch-action: none; }
+.mandir-chellar-toy { z-index: 9; touch-action: none; }
 .mandir-chellar-toy img { filter: drop-shadow(0 3px 3px #5a331850); }
 .mandir-chashma { position: absolute; z-index: 10; pointer-events: none; object-fit: contain; filter: drop-shadow(0 1px 1px #3c264040); }
 .mandir-chashma[hidden] { display: none; }
