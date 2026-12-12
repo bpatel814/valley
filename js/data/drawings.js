@@ -182,12 +182,9 @@ export const DRAWINGS = [...SUBJECTS, ...WINTER_DRAWINGS, ...FAMILY_DRAWINGS].ma
 export const DRAWING_BY_ID = Object.freeze(Object.fromEntries(DRAWINGS.map((item) => [item.id, item])));
 
 const halloweenIds = new Set(['pumpkin','friendlyghost','spider','skeleton','witchhat']);
-// Her own first, all year: Bear, Chellar and Mama open every shelf. Round 3 brought
-// the family drawings in on Jan 2 so the calendar flip adds rather than takes away;
-// the rest of that set (Dada's kite, the rocket, the boat, boots, cake, Ba's
-// umbrella) still arrives then. Mama's finished drawing is her own painted face
-// inside the outline (js/data/dressed/mamaportrait.js), never a face drawn in code.
-export const HER_OWN_DRAWINGS = Object.freeze(['bearfriend', 'chellarfriend', 'mamaportrait']);
+// Her family, toys and Captain Rayna's paper boat open every shelf. The other
+// family pictures still arrive January 2.
+export const HER_OWN_DRAWINGS = Object.freeze(['bearfriend', 'chellarfriend', 'mamaportrait', 'paperboat']);
 export function drawingShelf(preferences = {}, date = seasonNow()) {
   const own = HER_OWN_DRAWINGS.map(id => DRAWING_BY_ID[id]);
   const notOwn = item => !HER_OWN_DRAWINGS.includes(item.id);

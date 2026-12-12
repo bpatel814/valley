@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "0b544a2119e9";
+const CACHE_VERSION = "e734ef4e2f74";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -475,6 +475,7 @@ const PRECACHE = [
   "./assets/art/final/people/mama/tree.webp",
   "./assets/art/final/people/mama/trumpet.webp",
   "./assets/art/final/people/mama/unicorn.webp",
+  "./assets/art/final/people/rayna/captain.webp",
   "./assets/art/final/people/rayna/counting.webp",
   "./assets/art/final/people/rayna/giggle.webp",
   "./assets/art/final/people/rayna/glasses.webp",
@@ -3011,6 +3012,7 @@ const PRECACHE_REVISIONS = {
   "./assets/art/final/people/mama/tree.webp": "c43810f1cf5f",
   "./assets/art/final/people/mama/trumpet.webp": "2ea4aef79068",
   "./assets/art/final/people/mama/unicorn.webp": "258c1a5d2246",
+  "./assets/art/final/people/rayna/captain.webp": "e26d7cd0fd44",
   "./assets/art/final/people/rayna/christmas-wave.webp": "287565047b4f",
   "./assets/art/final/people/rayna/counting.webp": "abccff04d678",
   "./assets/art/final/people/rayna/giggle.webp": "c2b7dacb647d",
@@ -4534,8 +4536,8 @@ const PRECACHE_REVISIONS = {
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/way-back.css": "a3e26d3183df",
   "./css/word-alive.css": "39114aa4b986",
-  "./demo.html": "3aeda5eddd3f",
-  "./index.html": "41d4bd834baf",
+  "./demo.html": "03d4cca6f510",
+  "./index.html": "4f8e98b2aa6b",
   "./js/app.js": "2f875da4497f",
   "./js/audio/music.js": "28ee46dc47a9",
   "./js/audio/recorder.js": "772f7771a61d",
@@ -4553,8 +4555,8 @@ const PRECACHE_REVISIONS = {
   "./js/data/discovery-phrases.js": "3b3c24d6b468",
   "./js/data/discovery.js": "605d227ff6f3",
   "./js/data/doctor.js": "dbe4f266c17a",
-  "./js/data/drawing-gags.js": "3da2d0c6f93d",
-  "./js/data/drawings.js": "4ded5ba9214c",
+  "./js/data/drawing-gags.js": "0eb4a23104d9",
+  "./js/data/drawings.js": "a953e329e60a",
   "./js/data/dressed/balloon.js": "e63e93804362",
   "./js/data/dressed/bearfriend.js": "442846fde510",
   "./js/data/dressed/bell.js": "7097251e12c8",
@@ -4613,7 +4615,7 @@ const PRECACHE_REVISIONS = {
   "./js/data/message-day-phrases.js": "4a87c59a8753",
   "./js/data/message-day.js": "6663909868c3",
   "./js/data/music-band.js": "da150cc7ef67",
-  "./js/data/people-poses.js": "20a03eb4de91",
+  "./js/data/people-poses.js": "bd17db29034d",
   "./js/data/people.js": "90631e86ed5b",
   "./js/data/phrases.js": "262dfd8231ad",
   "./js/data/picnic.js": "4ceed9fe74ab",

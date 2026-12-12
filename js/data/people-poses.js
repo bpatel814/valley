@@ -167,6 +167,7 @@ export const paintedPoses = {
     "unicorn"
   ],
   "rayna": [
+    "captain",
     "christmas-wave",
     "counting",
     "giggle",

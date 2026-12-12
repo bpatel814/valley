@@ -61,6 +61,7 @@ export const GAG_POSES = Object.freeze({
   'ishan/christmas-wave':  { art: P + 'ishan/christmas-wave', h: 0.92, spots: { box: [0.56, 0.68, 0.92, 0.66, 0] } },
   'ishan/reach':           { art: P + 'ishan/reach', h: 1.15, spots: { string: [0.86, 0.08, 0.42, 0.36, 0] } },
   'rayna/glasses':         { art: P + 'rayna/glasses', h: 0.8, spots: { lensL: [0.40, 0.285, 0.27, 0.21, -8], lensR: [0.63, 0.262, 0.27, 0.21, 6] } },
+  'rayna/captain':         { art: P + 'rayna/captain', h: 0.98, spots: { hat: [0.46, -0.035, 1.18, 0.42, -5] } },
   // Dec 11 (more endings, for every picture; runs\home_dec11\d11_gags).
   'daddy/twohead':         { art: P + 'daddy/twohead', h: 1, spots: { down: [0.66, 0.47, 0.44, 0.30, 6], collar: [0.66, 0.255, 0.44, 0.30, 6] } },
   'mama/brush':            { art: P + 'mama/brush', h: 1.06, spots: { brush: [0.30, 0.40, 0.42, 0.26, -18] } },
@@ -454,6 +455,9 @@ export const DRAWING_GAGS = Object.freeze({
     walksIn('rocket-walks-on-dadas-legs'),
   ],
   paperboat: [
+    { id: 'captain-raynas-banana-spyglass', title: 'Captain Rayna’s banana spyglass', joke: 'banana-spyglass',
+      who: 'rayna', pose: 'rayna/captain', spot: 'hat', x: 0.50, enter: 'left', land: 'pop',
+      act: [['wait', 300], ['mirror'], ['wait', 400], ['mirror']] },
     NEW.row,
     { id: 'dada-paper-boat-shoes', joke: 'on-the-feet', who: 'dada', pose: 'dada/slippers', spot: ['shoeUp', 'shoeDown'], x: 0.46, enter: 'left', land: 'pop',
       act: [['wait', 250], ['both', ['wiggle', 'prop', 12, 3, 900, '50% 90%'], ['sound', 'splash']], ['wait', 150], proud()] },
