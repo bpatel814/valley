@@ -79,22 +79,23 @@ let lastPraiseKey = null;
 let lastRetryKey = null;
 let lastResolutionInfo = { key: null, path: null, speaker: null, voice: null };
 let sayingDepth = 0;
+let primeNeeded = true, returned = false;
 
 // ------------------------------------------------------------------ unlock
 
-/** Call from the first pointerdown. Primes WebAudio and the reusable audio element. */
+/** Each gesture may be Safari's first permission to play again. */
 export function unlock() {
-  if (unlocked) return;
-  unlocked = true;
   try { sfx.unlock(); } catch { /* no WebAudio on this device */ }
+  if (!unlocked) { unlocked = true; narratorIndexOnce(); }
+  if (!primeNeeded || active || sayingDepth) return;
+  primeNeeded = false;
   try {
-    el();
+    const a = el();
     // A tiny silent wav, so the element counts as "played by a gesture" on Android.
     audioEl.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA=";
-    const p = audioEl.play();
-    if (p && p.catch) p.catch(() => {});
-  } catch { /* fine */ }
-  narratorIndexOnce();
+    const p = a.play();
+    p?.catch(() => { if (audioEl === a && a.src.startsWith("data:")) primeNeeded = true; });
+  } catch { primeNeeded = true; }
 }
 
 export function isUnlocked() { return unlocked; }
@@ -143,7 +144,49 @@ export function voiceName() { return null; }
 
 // ------------------------------------------------------------------ clip playback
 
-function playSrc(src, revoke) {
+// A media element can lose its own playback permission independently of
+// Web Audio. On return, route the *same verified recording* through the
+// recovered graph. Preserve element playback for unsupported codecs.
+async function playSrc(src, revoke) {
+  const my = token, ctx = sfx.context();
+  try {
+    if (returned && ctx?.state === "running" && ctx.decodeAudioData) {
+      try {
+        const clip = await fetch(src);
+        if (!clip.ok) throw new Error("missing clip");
+        const buffer = await ctx.decodeAudioData(await clip.arrayBuffer());
+        if (my !== token) return "cancelled";
+        if (ctx === sfx.context() && ctx.state === "running") {
+          return await new Promise((resolve) => {
+            const player = ctx.createBufferSource(), level = ctx.createGain();
+            player.buffer = buffer;
+            level.gain.value = voiceGain();
+            player.connect(level);
+            level.connect(ctx.destination);
+            const finish = (status) => {
+              player.onended = null;
+              player.disconnect();
+              level.disconnect();
+              resolve(status);
+            };
+            player.onended = () => finish("ended");
+            active = { key: "buffer", level, stop() {
+              try { player.stop(); } catch {}
+              finish("cancelled");
+            } };
+            player.start();
+          });
+        }
+      } catch { /* the element may support this recording format */ }
+    }
+    if (my !== token) return "cancelled";
+    return await playElement(src);
+  } finally {
+    if (revoke) { try { URL.revokeObjectURL(src); } catch {} }
+  }
+}
+
+function playElement(src) {
   return new Promise((resolve) => {
     const a = el();
     a.volume = voiceGain();
@@ -153,11 +196,18 @@ function playSrc(src, revoke) {
       done = true;
       a.removeEventListener("ended", ended);
       a.removeEventListener("error", failed);
-      if (revoke) { try { URL.revokeObjectURL(src); } catch { /* fine */ } }
+      clearTimeout(timeout);
       resolve(result);
     };
     const ended = () => finish("ended");
-    const failed = () => finish("error");
+    const failed = () => {
+      if (done) return;
+      primeNeeded = returned = true;
+      a.pause();
+      finish("error");
+    };
+    // A media promise can remain pending across an interruption.
+    const timeout = setTimeout(() => { if (!a.currentTime) failed(); }, 4000);
     a.addEventListener("ended", ended);
     a.addEventListener("error", failed);
     active = {
@@ -262,7 +312,7 @@ function pump() {
  * vars interpolate {name} and friends: say('ui_hi_rayna', {name:'Rayna'}).
  */
 export function say(key, vars) {
-  if (!PHRASES[key] || voiceGain() === 0) return Promise.resolve();
+  if (!PHRASES[key] || voiceGain() === 0 || (typeof document !== "undefined" && document.hidden)) return Promise.resolve();
   // New guidance replaces stale speech instead of building a queue of old prompts.
   cancel();
   return new Promise((resolve) => {
@@ -288,10 +338,17 @@ bus.on("screen:leave", () => cancel());
 
 // A hidden tab (or the parent stepping away) must never leave a line playing where
 // no one can hear it end: stop outright, same as leaving a screen.
+function restVoice() {
+  cancel();
+  primeNeeded = returned = true;
+  audioEl = null;
+}
+bus.on("audio:replaced", restVoice);
 if (typeof document !== "undefined") {
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) cancel();
+    if (document.hidden) restVoice();
   });
+  if (typeof window !== "undefined") window.addEventListener?.("pagehide", restVoice);
 }
 
 // ------------------------------------------------------------------ live volume/mute
@@ -302,6 +359,7 @@ if (typeof document !== "undefined") {
 function refreshVoiceVolume() {
   const g = voiceGain();
   if (audioEl && active && active.key === "clip") audioEl.volume = g;
+  if (active?.key === "buffer") active.level.gain.value = g;
   if (g === 0) cancel();
 }
 

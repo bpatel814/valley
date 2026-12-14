@@ -1,5 +1,5 @@
 /*
- * The river has no loop. A moving hand makes the wind, pencil and wake.
+ * A moving hand makes the wind, pencil and wake above the shared score.
  * The tune is four marks on the sail, in the Valley bed's D pentatonic.
  * All times inside a gesture are milliseconds from visual contact.
  */
@@ -10,7 +10,7 @@ const gaps = {
   rub: 47, stroke: 106, motif: 740, flutter: 240, launch: 900,
   plip: 97, wake: 101, knock: 82, fish: 385, mew: 665, purr: 1030,
   leap: 263, catch: 232, stretch: 78, pop: 225, splat: 310,
-  cherry: 61, land: 274, hug: 1320, page: 330,
+  cherry: 61, land: 274, hug: 1320, page: 330, wicker: 245, paws: 223, gulp: 360,
 };
 
 const ratio = steps => 2 ** (steps / 12);
@@ -41,7 +41,7 @@ export function createRiverSound(priorPitches = []) {
     ? priorPitches.filter(Number.isFinite).slice(-4).map(note) : [];
   const played = new Map();
   let disposed = false, stillUntil = 0;
-  let line;
+  let line, clock;
   function hush() {
     if (!line) return;
     const { output, sources } = line;
@@ -73,15 +73,23 @@ export function createRiverSound(priorPitches = []) {
     if (!Object.hasOwn(gaps, name) || !(strength > 0)) return;
     const p = Number.isFinite(pitch) ? Math.max(-12, Math.min(12, pitch)) : 0;
     try {
-      const current = context();
-      if (current && current.currentTime - played.get(name) < gaps[name] / 1000) return;
       if (name === 'stroke') {
         tune.push(note(p));
         if (tune.length > 4) tune.shift();
       }
       if (globalThis.document?.hidden || isMuted() || !effectsGain()) return;
+      const current = context();
       const ctx = current?.state === 'running' ? current : ensure();
       if (ctx?.state !== 'running' || isMuted()) return;
+      // A replacement iPad context starts at zero, even if we already
+      // hushed every source. Retire both the old graph and its timestamps.
+      if (ctx !== clock) {
+        clock = ctx;
+        played.clear();
+        stillUntil = 0;
+        hush();
+      }
+      if (ctx.currentTime - played.get(name) < gaps[name] / 1000) return;
       if (ctx.currentTime < stillUntil && ['rub', 'wake', 'stretch'].includes(name)) return;
       if (!line) {
         const output = ctx.createGain();
@@ -214,6 +222,20 @@ function gesture(ctx, { output, sources }, name, level, key, tune) {
       break;
     }
     case 'knock': wood(0, 354 * key * wobble, .65); break;
+    case 'wicker':
+      // A hollow basket, then the handle rocking back to its rim.
+      wood(0, 245 * key, .61);
+      brush(6, 205, [490, 2080, 865], 1.02, 23, .38, 1.23);
+      wood(108, 463 * key * wobble, .29);
+      wood(196, 442 * key * wobble, .19);
+      break;
+    case 'paws':
+      // Forepaws touch the picnic rug a fraction before the back paws.
+      for (const [d, f, v] of [[0, 326, 1], [94, 255, .81]]) {
+        tone(d, 142, [f * 1.15, f * .74, f * .62], .44 * v, 8, .22);
+        brush(d, 138, [1502, 620, 384], 1.12 * v, 9, .22);
+      }
+      break;
     case 'fish':
       brush(0, 178, [550, 1970, 1120], 1.36, 23, .42);
       drop(9, 370 * key, .55);
@@ -285,6 +307,15 @@ function gesture(ctx, { output, sources }, name, level, key, tune) {
       drop(73, 618, .31);
       drop(141, 346, .34);
       drop(348, 495, .39);
+      break;
+    case 'gulp':
+      // A soft lip smack, the scoop sliding down, then a tiny hiccup.
+      brush(0, 97, [2410, 740, 551], 1.4, 6, .21);
+      tone(0, 97, [815, 460, 233, 172], .52, 4, .25);
+      tone(69, 222, [233, 318, 294, 165, 139], .42, 21, .48);
+      tone(70, 178, [473, 636, 581, 334], .16, 19, .47);
+      brush(87, 172, [490, 854, 340], .72, 33);
+      tone(319, 106, [286, 319, 436, 419], .27, 16, .43);
       break;
     case 'cherry':
       tone(0, 121, [600, 751, 714, 653].map(f => f * key), .59, 4, .2);

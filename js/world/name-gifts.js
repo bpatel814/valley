@@ -162,17 +162,17 @@ export function mountParcel({scene, visitor, picture, ink, person, winter, editi
       const alive = () => run === takeId && active() && stage.isConnected;
       const play = act.play;
       frames.then(images => {
-        if (alive() && images) performPlay({ stage, play, images, tag, sound, alive, still:reduced() });
+        if (alive() && images) performPlay({ stage, play, images, tag, sound:key => sound(key, 'ending'), alive, still:reduced() });
         else if (alive()) delete scene.dataset.act;
       });
       return;
     }
-    sound(act.sound);
+    sound(act.sound, 'ending');
     if (!act.cues || reduced()) return;
     move(stage, act.group);
     act.layers.forEach(([, , , size, track], i) => move(stage.children[i], track, size));
     for (const [ms, key] of act.cues.slice(1)) {
-      cues.push(setTimeout(() => { if (active()) sound(key); }, ms));
+      cues.push(setTimeout(() => { if (active()) sound(key, 'ending'); }, ms));
     }
   }
   function dressStage() {

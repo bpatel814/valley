@@ -19,6 +19,7 @@ import { SHOW_AND_TELL_PHRASES } from "./show-and-tell-phrases.js";
 import { STUDIO_PHRASES } from "./studio-phrases.js";
 import { SHOP_PHRASES } from "./shop-phrases.js";
 import { STORY_PHRASES } from "./story-phrases.js";
+import { VOYAGE_PHRASES } from "./voyage-phrases.js";
 import { DISCOVERY_PHRASES } from "./discovery-phrases.js";
 import { PLAY_STAGE_PHRASES } from "./play-stage-phrases.js";
 import { CHRISTMAS_HOME_PHRASES } from "./christmas-home-phrases.js";
@@ -62,6 +63,7 @@ export const PHRASES = {
   ...SHOW_AND_TELL_PHRASES,
   ...STUDIO_PHRASES,
   ...STORY_PHRASES,
+  ...VOYAGE_PHRASES,
   ...SHOP_PHRASES,
   ...DISCOVERY_PHRASES,
   ...PLAY_STAGE_PHRASES,

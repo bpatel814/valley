@@ -10,7 +10,7 @@
 // dBFS, pen scratch at full speed -21.0, a three-sound celebration -12.6, all eight at
 // once -12.4. Music sits at -20 and voice above both.
 //
-// One exception, on its own identical soft-clip chain: the ice cream counter bell. It is
+// A second, voice-level soft-clip chain starts with the ice cream counter bell. It is
 // the one sound she makes on purpose to call the customer, so it rings at the voice's
 // level (about -10 dBFS at the default sliders) instead of 10 dB under it.
 
@@ -73,11 +73,44 @@ let pinkBuf = null;
 
 // ------------------------------------------------------------------ context
 
-/** Create (or resume) the shared AudioContext. Safe to call many times. */
-export function unlock() {
-  if (!AC) return null;
-  if (!ctx) {
-    try { ctx = new AC({ latencyHint: "interactive" }); } catch { return null; }
+let away = false, lastClock = null, probe = 0, rebuildOnTap = false;
+const hidden = () => away || (typeof document !== "undefined" && document.hidden);
+
+function resumeAudio() {
+  if (!ctx || hidden() || ctx.state === "running" || ctx.state === "closed") return;
+  const current = ctx;
+  const failed = () => {
+    if (ctx === current && !hidden() && ctx.state !== "running") rebuildOnTap = true;
+  };
+  try { current.resume()?.catch(failed); } catch { failed(); }
+}
+
+// WebKit can say "running" on a wedged output. Observe audio time, not
+// the resume promise. Retry inside a gesture, never in a background loop.
+function checkClock() {
+  const now = performance.now(), time = ctx.currentTime;
+  if (!lastClock || time !== lastClock.time) {
+    lastClock = { time, now };
+    if (ctx.state === "running") rebuildOnTap = false;
+  } else if (now - lastClock.now > 500) rebuildOnTap = true;
+}
+
+function createGraph() {
+    const old = ctx;
+    let fresh;
+    try { fresh = new AC({ latencyHint: "interactive" }); } catch { return; }
+    if (old) {
+      clearTimeout(scrStopTimer);
+      scrStopTimer = 0;
+      scr = null;
+      stopHum(true);
+      try { ceiling.disconnect(); bellCeiling.disconnect(); } catch {}
+      try { old.close()?.catch(() => {}); } catch {}
+      noiseBuf = pinkBuf = bellCeiling = null;
+    }
+    ctx = fresh;
+    rebuildOnTap = false;
+    lastClock = null;
     // Master chain: sum -> soft clip -> ceiling.
     // Not a DynamicsCompressorNode: Chrome's adds its own makeup gain, so cascading one
     // actually raises the peak (measured). A tanh shaper is arithmetic, not a guess:
@@ -107,10 +140,21 @@ export function unlock() {
     bellMaster = ctx.createGain();
     bellMaster.gain.value = 0.5;
     bellMaster.connect(bellLimiter);
-    applyCeiling(0);
-  }
-  if (ctx.state === "suspended") ctx.resume().catch(() => {});
-  syncMuteFromSettings();
+    syncMuteFromSettings();
+    if (typeof performance !== "undefined") {
+      checkClock();
+      clearTimeout(probe);
+      probe = setTimeout(() => { if (!hidden() && ctx === fresh) checkClock(); }, 650);
+    }
+    if (old) bus.emit("audio:replaced");
+}
+
+/** Also called in the capture phase on later gestures, before a game makes sound. */
+export function unlock() {
+  if (!AC || hidden()) return null;
+  if (ctx && typeof performance !== "undefined") checkClock();
+  if (!ctx || ctx.state === "closed" || rebuildOnTap) createGraph();
+  resumeAudio();
   return ctx;
 }
 
@@ -125,19 +169,32 @@ export function ensure() {
   return unlock();
 }
 
+function leaveAudio() {
+  if (away) return;
+  away = true;
+  clearTimeout(probe);
+  if (!ctx) return;
+  stopScratch();
+  stopHum(true);
+  try { ctx.suspend()?.catch(() => {}); } catch {}
+}
+function returnAudio() {
+  if (typeof document !== "undefined" && document.hidden) return;
+  const returning = away;
+  away = false;
+  if (!ctx) return;
+  // A progressing clock cannot tell us if the hardware route survived.
+  // Renew it once per actual absence, not on every focus, tap or key.
+  if (returning && typeof ctx.close === "function") createGraph();
+  resumeAudio();
+}
 if (typeof document !== "undefined") {
-  document.addEventListener("visibilitychange", () => {
-    if (!ctx) return;
-    if (document.hidden) {
-      // A hidden tab (or the parent stepping away) must never leave a sound playing
-      // silently in the background: cut the loop and suspend the context outright.
-      stopScratch();
-      stopHum(true);
-      try { ctx.suspend(); } catch { /* fine */ }
-    } else if (ctx.state === "suspended") {
-      ctx.resume().catch(() => {});
-    }
-  });
+  document.addEventListener("visibilitychange", () => document.hidden ? leaveAudio() : returnAudio());
+  if (typeof window !== "undefined") {
+    window.addEventListener?.("pagehide", leaveAudio);
+    window.addEventListener?.("pageshow", returnAudio);
+    window.addEventListener?.("focus", returnAudio);
+  }
 }
 
 // ------------------------------------------------------------------ mute and volume
@@ -984,29 +1041,43 @@ Object.assign(TRIM, {
 });
 
 Object.assign(SOUNDS, endingSounds({ bend, noiseBurst, tone, voiced }));
+// Only the short, foreground picture/word/tag performances use this mix.
+// Keep identical effects in the shop, drawing tools and other rooms quiet.
+// Auditioned in 100 ms windows, allowing for a small speaker's bass rolloff.
+// Bring breath, cloth and tiny contacts forward without pushing the laughs
+// and whistles through hard saturation. The existing bell shaper limits sums.
+const STAGE_TRIM = {
+  baby_laugh: 1, chuckle: 1, cub_roar: 1.15, giggles: 1.15, boo_answer: 1.2,
+  fall_whistle: 1.25, slide_up: 1.25, sock_fizz: 1.25, ding: 1.25, hatch: 1.25,
+  wool_flap: 3, whoosh: 2.6, velvet_scritch: 3, purr: 2.4, heel_tap: 2.6,
+  frost_pick: 2.6, frost_pose: 2.6, oar_lock: 2.7, antler_jingle: 2.6,
+  shop_pick: 4, shop_plop: 2.6, shop_pop: 2.6, shop_cookie: 2.6, shop_hop: 2.3,
+  shop_rattle: 3, shop_scrape: 3, shop_lever: 2.5, shop_coil: 2.5, shop_cherry: 3,
+};
 
 /** Names play() accepts. */
 export const NAMES = Object.keys(SOUNDS);
 
 function readyForEffect() {
-  if (muted || effectsGain() === 0 || (typeof document !== "undefined" && document.hidden)) return false;
-  if (!ctx && !unlock()) return false;
+  if (muted || effectsGain() === 0 || hidden()) return false;
+  if ((!ctx || ctx.state === "closed") && !unlock()) return false;
   // unlock() can discover a persisted mute. resume() is asynchronous and may
   // remain blocked by the browser: do not queue sources whose scheduled stops
   // cannot advance on a suspended audio clock, or replay old taps upon resume.
   if (muted) return false;
-  if (ctx.state === "suspended") ctx.resume().catch(() => {});
+  resumeAudio();
   return ctx.state === "running";
 }
 
 /** Play a one-shot sound effect by name. Never throws, never blocks. */
-export function play(name) {
+export function play(name, scene) {
   if (!readyForEffect()) return;
   const fn = SOUNDS[name];
   if (!fn) return;
   const trim = ctx.createGain();
-  trim.gain.value = TRIM[name] || 1;
-  trim.connect(BELLS.has(name) && bellMaster ? bellMaster : master);
+  const onStage = scene === "ending";
+  trim.gain.value = (TRIM[name] || 1) * (onStage ? (STAGE_TRIM[name] ?? 1.85) : 1);
+  trim.connect((onStage || BELLS.has(name)) && bellMaster ? bellMaster : master);
   try { fn(ctx.currentTime + 0.001, trim); } catch { /* never let a sound break a frame */ }
   setTimeout(() => { try { trim.disconnect(); } catch { /* already gone */ } }, 4000);
 }

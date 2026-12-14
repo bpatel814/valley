@@ -6,6 +6,7 @@
 // is not established by the gain values below. The bed ducks within 70 ms for speech and cheers, with
 // the plucked melody receding further to leave the foreground clear.
 //
+// Riverlight has its own 6/8 score, sharing the same mixer and scheduler.
 // Scheduled with a lookahead scheduler (25 ms tick, 100 ms lookahead) so the loop is
 // seamless and a throttled tab cannot tear it. Pauses on document.hidden, resumes on
 // visible without a click.
@@ -92,6 +93,7 @@ let muteG = null;    // mute
 let padG = null, pluckG = null, bassG = null;
 
 let started = false;
+let startWhenVisible = false;
 let running = false;
 let timer = 0;
 let step = 0;            // position across three 128-step passes
@@ -105,10 +107,10 @@ const SCHEDULE_AHEAD = 0.1;   // 100 ms
 
 // ------------------------------------------------------------------ graph
 
-function build() {
-  ctx = sfx.unlock();
-  if (!ctx) return false;
-  if (mix) return true;
+function build(shared = sfx.unlock()) {
+  if (!shared) return false;
+  if (ctx === shared && mix) return true;
+  ctx = shared;
 
   muteG = ctx.createGain();
   muteG.gain.value = muted ? 0 : 1;
@@ -135,8 +137,8 @@ function build() {
 // Stop owns already-scheduled notes as well as the lookahead timer. Without
 // this registry a long pad can ring beneath Music Band after the bed is stopped.
 const activeVoices = new Set();
-function trackVoice(oscillator, envelope) {
-  const voice = { oscillator, envelope };
+function trackVoice(oscillator, envelope, onset) {
+  const voice = { oscillator, envelope, onset };
   activeVoices.add(voice);
   oscillator.onended = () => {
     activeVoices.delete(voice);
@@ -146,12 +148,20 @@ function trackVoice(oscillator, envelope) {
   };
 }
 
-function stopVoices() {
+function stopVoices(fade = .02) {
   if (!ctx) return;
-  const t = ctx.currentTime, end = t + 0.02;
+  const t = ctx.currentTime, end = t + fade;
   for (const voice of activeVoices) {
     const { oscillator, envelope } = voice;
     try {
+      // A suspended or replaced context may never advance far enough for a
+      // tail or onended. Retire these voices before a later resume.
+      // Don't ramp a future note from the GainNode's default value of 1.
+      if (!fade || ctx.state !== 'running' || voice.onset >= t) {
+        oscillator.stop();
+        oscillator.onended?.();
+        continue;
+      }
       const gain = envelope.gain;
       if (typeof gain.cancelAndHoldAtTime === 'function') gain.cancelAndHoldAtTime(t);
       else { const value = gain.value; gain.cancelScheduledValues(t); gain.setValueAtTime(value, t); }
@@ -178,7 +188,7 @@ function pad(freq, t, dur) {
   g.gain.setValueAtTime(PAD_PEAK, t + dur - 1.6);
   g.gain.linearRampToValueAtTime(0.0001, t + dur);
   o.connect(g).connect(padG);
-  trackVoice(o, g);
+  trackVoice(o, g, t);
   o.start(t);
   o.stop(t + dur + 0.05);
 }
@@ -192,7 +202,7 @@ function pluck(freq, t, peak) {
   g.gain.linearRampToValueAtTime(peak, t + 0.012);
   g.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
   o.connect(g).connect(pluckG);
-  trackVoice(o, g);
+  trackVoice(o, g, t);
   o.start(t);
   o.stop(t + 1.0);
 }
@@ -206,7 +216,7 @@ function bass(freq, t) {
   g.gain.linearRampToValueAtTime(BASS_PEAK, t + 0.15);
   g.gain.exponentialRampToValueAtTime(0.0001, t + 2.2);
   o.connect(g).connect(bassG);
-  trackVoice(o, g);
+  trackVoice(o, g, t);
   o.start(t);
   o.stop(t + 2.3);
 }
@@ -222,7 +232,7 @@ function seasonalNote(freq, t, { type = "sine", peak, attack, decay }) {
   g.gain.linearRampToValueAtTime(peak, t + attack);
   g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
   o.connect(g).connect(pluckG);
-  trackVoice(o, g);
+  trackVoice(o, g, t);
   o.start(t);
   o.stop(t + attack + decay + 0.05);
 }
@@ -237,6 +247,150 @@ function seasonalPluck(freq, t, onBeat, i) {
     seasonalNote(freq, t, { type: "triangle", peak: 0.07 * (onBeat ? 1 : 0.75), attack: 0.018, decay: 0.35 });
   }
 }
+
+// ------------------------------------------------------- Riverlight, "Two Paws Aboard"
+// A B D A is the call in river-sound's launch and night-sound's goodnight.
+// Six eighths per bar. Lower case is the upper octave, '-' holds a note,
+// '.' breathes, and 1..4 let her last four sail marks answer the call.
+const call = [
+  'ABdA-.', 'F-E.D.', 'E-.AB.', 'A--...',
+  '1.23.4', '...FE.', 'D--...', '......',
+];
+const crossing = [
+  'd-.ABd', 'B-.A.F', 'E.FA-B', 'A--..F',
+  'ABd.e.', 'f-.edB', 'A--.FE', 'D--...',
+];
+const paws = [
+  'A.B.d.', 'A...FA', 'B.B..d', '...A..',
+  '12.34.', '...F.A', 'E.D..B', 'A.....',
+];
+const moon = [
+  'A-Bd--', 'A--.F.', 'E--.D.', 'F--...',
+  '1--2..', '3--4..', 'E-.F-E', 'D---..',
+];
+const tuck = [
+  'd--.BA', 'F---..', 'E--.F.', 'A--...',
+  'A--B..', 'd--A..', 'F-.E..', 'D----.',
+];
+const answer = [
+  'F--.AB', 'd--...', 'B-.A.F', 'E--...',
+  '...DEF', 'A-.F..', 'D---..', '......',
+];
+const reflection = [
+  '......', '1-2.34', '......', 'A--.B.',
+  'd---..', 'A--...', 'F--E..', 'D---..',
+];
+// Vary the orchestration and tempo at page turns, never on each scribble.
+// One circuit is four eight-bar phrases, roughly 50 to 90 seconds.
+const movements = {
+  draw:   { pulse: .327, level: .90, phrases: [call, answer, moon, reflection] },
+  lake:   { pulse: .254, level: 1,   phrases: [crossing, call, paws, answer], rocking: true },
+  invite: { pulse: .336, level: .89, phrases: [answer, call, moon, reflection] },
+  picnic: { pulse: .271, level: .94, phrases: [paws, call, crossing, reflection], rocking: true },
+  end:    { pulse: .354, level: .84, phrases: [answer, reflection, call, moon] },
+  walk:   { pulse: .388, level: .83, phrases: [moon, answer, call, reflection], night: true },
+  sleep:  { pulse: .462, level: .72, phrases: [tuck, reflection, moon, reflection], night: true },
+};
+const melodyHz = { D:N.D4, E:N.E4, F:N.FS4, A:N.A4, B:N.B4, d:N.D5, e:N.E5, f:N.FS5 };
+const harmony = {
+  D: [146.83, N.A3, N.FS4],
+  B: [N.B2, 185, N.D4],
+  E: [164.81, N.B3, N.D4],
+  A: [N.A2, N.E4 / 2, N.D4],
+};
+const chords = ['DBEADBAD', 'DBEABADD', 'DDEABADD', 'DBAABADD'];
+const markScale = [-12, -10, -7, -5, -3, 0, 2, 5, 7, 9, 12];
+let marks = [];
+let movement = null;
+
+// The low string speaks a little sharp then settles. The upper string of
+// each pair arrives a few milliseconds behind, as if brushed with a thumb.
+function string(out, t, hz, level, attack, hold, length, bend = 0) {
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.frequency.setValueAtTime(hz * (1 + bend), t);
+  if (bend) o.frequency.exponentialRampToValueAtTime(hz, t + attack + .033);
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(level, t + attack);
+  g.gain.linearRampToValueAtTime(level * .64, t + hold);
+  g.gain.exponentialRampToValueAtTime(level * .005, t + length - .012);
+  g.gain.linearRampToValueAtTime(0, t + length);
+  o.connect(g).connect(out);
+  trackVoice(o, g, t);
+  o.start(t);
+  o.stop(t + length);
+}
+
+function sailStep(i, time) {
+  const part = movements[movement];
+  if (!part) return; // ice cream in flight, or the final snore
+  const phrase = Math.floor(i / 48), bar = Math.floor(i / 6) % 8, beat = i % 6;
+  const { pulse, night, rocking } = part;
+  const short = movement === 'picnic' && phrase % 2 === 0;
+  const t = time + [0,.017,.003,.009,.021,.005][beat];
+  const loud = part.level * [1,.88,.95,.72][phrase];
+  const [root, fifth, top] = harmony[chords[phrase][bar]];
+  if (!beat && (bar !== 7 || phrase === 1)) {
+    const length = pulse * (short ? 3 : 6);
+    string(bassG, t, root, .24*loud, .029, .13, length, .008);
+    string(bassG, t+.007, root*2, .083*loud, .016, .065, length*.54);
+    if (!short) {
+      // In the lullaby the dyad rises and falls with the blanket.
+      string(padG, t+.023, fifth, .108*loud, .27, length*.56, length*1.16);
+      string(padG, t+.058, top, .089*loud, .34, length*.58, length*1.12, -.004);
+    }
+  }
+  if (rocking && phrase !== 3 && bar !== 7 && (beat === 3 || (beat === 2 && bar % 2 === 0))) {
+    const hz = beat === 3 ? top : fifth;
+    string(bassG, t, hz, .155*loud, .016, .063, short ? .29 : .53, .009);
+    string(bassG, t+.006, hz*2, .037*loud, .009, .031, .19);
+  }
+  const notes = part.phrases[phrase][bar], key = notes[beat];
+  if (key === '.' || key === '-') return;
+  const f = (melodyHz[key] || marks[key-1] || [N.A4,N.B4,N.D5,N.A4][key-1]);
+  const hz = night ? f / 2 : f;
+  let held = 1;
+  while (notes[beat+held] === '-') held++;
+  const length = pulse * held;
+  const level = loud * [.37,.26,.31,.34,.27,.25][beat] * (f > N.D5 ? .84 : 1);
+  const ring = length + (short ? .12 : night ? 1.1 : .61);
+  const attack = short ? .011 : night ? .055 : .023;
+  string(pluckG, t, hz, level, attack, length * (short ? .24 : .55), ring, short ? .013 : -.006);
+  string(pluckG, t+.005, hz*2.003, level*(night ? .22 : .17), .009, .042, ring*.51);
+  if (short) string(pluckG, t, hz*3.96, level*.09, .007, .023, .147);
+  else string(pluckG, t+.037, hz*.997, level*.17, .094, length*.59, ring*1.05);
+}
+
+function resting() { return movement === 'pause' || movement === 'asleep'; }
+
+function score(name) {
+  if (movement === name) return;
+  stopVoices(name === 'pause' ? .024 : .14);
+  movement = name;
+  step = 0;
+  if (resting()) { haltLoop(); return; }
+  // Let the hand-played launch/hug sing the marks first. The final sleep
+  // cue is a complete arrangement of this theme by night-sound.
+  const delay = name === 'lake' ? 1.03 : name === 'end' ? 2.4 : .08;
+  if (running) nextTime = ctx.currentTime + delay;
+  else if (started) runLoop(delay);
+}
+
+bus.on('voyage:marks', pitches => {
+  marks = pitches.slice(-4).map(pitch => {
+    const note = markScale.reduce((a, b) => Math.abs(pitch-a) < Math.abs(pitch-b) ? a : b);
+    return 440 * 2 ** (note / 12);
+  });
+});
+bus.on('voyage:score', stage => {
+  const name = ['hide','guess','serve'].includes(stage) ? 'picnic' : stage;
+  if (Object.hasOwn(movements, name) || name === 'pause' || name === 'asleep') score(name);
+});
+bus.on('screen:leave', ({ id, next } = {}) => {
+  if (id !== 'riverlight' && id !== 'moonpath') return;
+  if (next === 'moonpath' || next === 'riverlight') return;
+  marks = [];
+  score(null);
+});
 
 // ------------------------------------------------------------------ scheduler
 
@@ -297,17 +451,23 @@ function tick() {
   if (!ctx || !running || ctx.state !== "running" || hidden()) return;
   while (nextTime < ctx.currentTime + SCHEDULE_AHEAD) {
     if (nextTime < ctx.currentTime) nextTime = ctx.currentTime + 0.02;  // woken from a throttle
-    scheduleStep(step, nextTime);
-    nextTime += STEP;
-    step = (step + 1) % (LOOP_STEPS * FIGURES.length);
+    if (movement) {
+      sailStep(step, nextTime);
+      nextTime += movements[movement]?.pulse || STEP;
+      step = (step + 1) % 192;
+    } else {
+      scheduleStep(step, nextTime);
+      nextTime += STEP;
+      step = (step + 1) % (LOOP_STEPS * FIGURES.length);
+    }
   }
 }
 
 // While muted the scheduler is parked: no 40 Hz timer and no silent notes to render.
-function runLoop() {
-  if (running || !ctx || hidden() || muted) return;
+function runLoop(delay = .06) {
+  if (running || !ctx || hidden() || muted || resting()) return;
   running = true;
-  nextTime = ctx.currentTime + 0.06;
+  nextTime = ctx.currentTime + delay;
   timer = setInterval(tick, LOOKAHEAD_MS);
   tick();
 }
@@ -322,6 +482,8 @@ function haltLoop() {
 /** Start the bed. Idempotent, and only ever after a user gesture (sfx.unlock()). */
 export function start() {
   if (started) { if (!running && !hidden()) runLoop(); return; }
+  if (hidden()) { startWhenVisible = true; return; }
+  startWhenVisible = false;
   // The first graph must start at zero for a persisted mute. Applying a fade
   // after building it lets the first scheduled notes escape during that fade.
   const s = currentSettings();
@@ -418,10 +580,11 @@ export function mute(on) {
 export function isMuted() { return muted; }
 // A muted bed still counts as playing, as it did before the scheduler parked:
 // Music Band restores the bed on exit from this, then the mute keeps it quiet.
-export function isPlaying() { return running || (started && muted && !hidden()); }
+export function isPlaying() { return running || (started && (muted || resting()) && !hidden()); }
 
 /** Stop the bed and fade any active/future voices within 20 ms. */
 export function stop() {
+  startWhenVisible = false;
   clearTimeout(muteHalt); muteHalt = 0;
   haltLoop();
   stopVoices();
@@ -433,6 +596,28 @@ export function stop() {
 function hidden() {
   return typeof document !== "undefined" && document.hidden;
 }
+
+function parkForReturn() {
+  haltLoop();
+  stopVoices(0);
+  // Begin a fresh bar with its accompaniment, even if the interrupted
+  // phrase ended on a long rest. Never catch up missing notes.
+  if (movement) step = Math.floor(step / 6) * 6;
+  else if (current !== 'mandir') step = Math.floor(step / 32) * 32;
+  cheerUntil = 0;
+}
+
+bus.on('audio:replaced', () => {
+  const shared = sfx.context();
+  if (!ctx || !shared || ctx === shared) return;
+  parkForReturn();
+  muteG.disconnect();
+  ctx = mix = muteG = duckG = melodyDuck = padG = pluckG = bassG = null;
+  if (started && build(shared)) {
+    applyLayer(0);
+    runLoop();
+  }
+});
 
 bus.on("sfx:cheer", ({ end }) => {
   cheerUntil = end;
@@ -451,11 +636,13 @@ bus.on("settings:changed", () => applyVolume(0.3));
 
 if (typeof document !== "undefined") {
   document.addEventListener("visibilitychange", () => {
+    if (startWhenVisible && !document.hidden) { start(); return; }
     if (!started) return;
     if (document.hidden) {
-      haltLoop();
+      parkForReturn();
     } else if (ctx) {
-      if (ctx.state === "suspended") ctx.resume().catch(() => {});
+      // sfx owns recovery, including WebKit interruption and replacement.
+      applyDuck();
       runLoop();
     }
   });

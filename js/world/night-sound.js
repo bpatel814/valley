@@ -1,10 +1,11 @@
-// A single crossing, no ambient loop. The hand draws in D pentatonic.
+// The hand draws in D pentatonic above the shared score.
 import { context, ensure, effectsInput, effectsGain, isMuted } from '../audio/sfx.js';
 import { on } from './bus.js';
 
 const gap = {
   thread: .058, step: .112, hop: .19, land: .19, star: .119,
   yawn: 1.25, snore: 1.36, bubble: .146, kiss: .32, sleep: 4,
+  quilt: .18, nestle: .65,
 };
 const scale = [-12, -10, -7, -5, -3, 0, 2, 5, 7, 9, 12];
 const hz = n => 440 * 2 ** (n / 12);
@@ -24,7 +25,7 @@ function fibre(ctx) {
 
 export function createNightSound() {
   const last = new Map();
-  let line, closed = false, foot = false, lastNote = -1;
+  let line, clock, closed = false, foot = false, lastNote = -1;
   function hush() {
     if (!line) return;
     const { out, active } = line;
@@ -53,11 +54,18 @@ export function createNightSound() {
   function play(name, strength = 1, pitch = 0) {
     if (closed || !Object.hasOwn(gap, name) || !(strength > 0)) return;
     try {
-      const current = context();
-      if (current && current.currentTime - last.get(name) < gap[name]) return;
       if (quiet()) return;
+      const current = context();
       const ctx = current?.state === 'running' ? current : ensure();
       if (ctx?.state !== 'running' || isMuted()) return;
+      if (clock !== ctx) {
+        // The replacement context also replaces the effect clock.
+        clock = ctx;
+        last.clear();
+        lastNote = -1;
+        hush();
+      }
+      if (ctx.currentTime - last.get(name) < gap[name]) return;
       if (!line) {
         const out = ctx.createGain();
         out.connect(effectsInput());
@@ -126,6 +134,17 @@ export function createNightSound() {
           tone(0, 85, [794, 611, 367, 222, 185], .39, 5);
           tone(13, 112, [568, 337, 224], .2, 9);
           air(64, 198, [440, 1150, 590], .49, 33);
+          break;
+        case 'quilt':
+          // A gentler echo of the fluttering canvas beneath her crayon.
+          air(0, 245, [447, 1070 + Math.random() * 250, 504], .92, 42, .5);
+          air(63, 180, [1430, 830, 407], .53, 30, .42, 1.54);
+          break;
+        case 'nestle':
+          // The duvet gives under Chellar, then a paw lifts the edge.
+          tone(0, 201, [273, 151, 128], .37, 17, .32);
+          air(0, 239, [1115, 481, 327], 1.22, 18);
+          air(111, 311, [417, 1030, 391], .84, 68, .49);
           break;
         case 'sleep':
           // Riverlight's A B D A, with a slower answering line that finds D.

@@ -3,6 +3,7 @@
 import settings from "../state/settings.js";
 import { loadMeadowLabel } from "../state/meadow-labels.js";
 import router from "./router.js";
+import bus from "./bus.js";
 
 const art = "assets/art/final/";
 const river = art + "riverlight/";
@@ -64,7 +65,7 @@ function sew(sail, ink, trip, ratio) {
   return cloth;
 }
 
-export function openGoodnight(host, { trip = {}, sound, again, calm = false, souvenir, quilt: initialPull = 0, remember = () => {} }) {
+export function openGoodnight(host, { trip = {}, sound, voice, again, calm = false, souvenir, quilt: initialPull = 0, remember = () => {} }) {
   const root = document.createElement("div"), canvas = document.createElement("canvas");
   const boat = document.createElement("button");
   root.className = "goodnight";
@@ -83,6 +84,7 @@ export function openGoodnight(host, { trip = {}, sound, again, calm = false, sou
   const frames = {};
   let W, H, U, frame, start, previous, quilt, end, alive = true;
   let pull = initialPull, target = initialPull, hand = .5, lift = 0, lastHint = 0;
+  let opening = true, landed = false;
   let kiss = -1e5, breath = -1e5, blink = -1e5, lastSound = -1e5;
   const fingers = new Map();
   const play = (name, vol = .75) => { if (alive && !document.hidden) sound?.play(name,vol); };
@@ -173,6 +175,10 @@ export function openGoodnight(host, { trip = {}, sound, again, calm = false, sou
     previous = now;
     const elapsed = now-start;
     const after = end ? now-end : -1;
+    if (opening && elapsed > 495 && voice?.ready()) {
+      opening = false;
+      if (!end) voice.say("voyage_quilt");
+    }
     const k = calm ? 1 : 1-Math.exp(-dt/82);
     pull += (target-pull)*k;
     lift += ((fingers.size && !end ? 1 : 0)-lift)*k;
@@ -214,17 +220,23 @@ export function openGoodnight(host, { trip = {}, sound, again, calm = false, sou
     if (sending && !calm) draw("heart",mix(parentX-adultH*.105,bearX,fling),
       mix(parentY-adultH*.57,bearY-U*.238,fling)-arc(fling)*U*.094,
       U*(.044+.044*arc(fling)),.19*arc(fling),false,phase(kissing,225,475)*(1-phase(kissing,975,1175)));
+    if (end && !landed && after>=1110) {
+      landed = true;
+      if (!calm && after<1420) play("nestle",.86);
+    }
     if (end && after>1840 && !root.dataset.asleep) {
       root.dataset.asleep = "true"; breath=now; play("snore",.65);
     }
     if (end && after>3700 && !root.dataset.kissed) {
       root.dataset.kissed = "true"; kiss=now; play("kiss",.65);
+      voice?.say("grandma_goodnight");
     }
     if (fingers.size || Math.abs(target-pull)>.001 || lift>.001 || (!end && hintTime<7600) ||
         end && after<5100 || sleep<1700 || kissing<1200 || now-blink<700) request();
   }
   function tuck(now) {
     target=1; remember(1); end=now; fingers.clear(); root.dataset.tucked="true";
+    bus.emit("voyage:score","asleep");
     play("sleep"); request();
   }
   const point = e => {
@@ -258,7 +270,7 @@ export function openGoodnight(host, { trip = {}, sound, again, calm = false, sou
     target = clamp(target+delta/(U*.215));
     const now=performance.now();
     if (target>=.96) tuck(now);
-    else if (now-lastSound>190) { play("thread",.48);lastSound=now; }
+    else if (now-lastSound>190) { play("quilt",.8);lastSound=now; }
     request();
   };
   canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture = e => {

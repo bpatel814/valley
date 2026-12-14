@@ -123,10 +123,10 @@ function applySettings() {
 }
 
 function unlockAudio() {
+  const first = !speech.isUnlocked();
   speech.unlock();
-  music.start();
-  window.removeEventListener('pointerdown', unlockAudio, true);
-  window.removeEventListener('keydown', unlockAudio, true);
+  // Music Band and other quiet rooms can deliberately stop the bed.
+  if (first) music.start();
 }
 
 function updateChrome({ id } = {}) {
@@ -242,8 +242,9 @@ async function boot() {
   }
   applySettings();
   sessionStarted = session.restore();
-  window.addEventListener('pointerdown', unlockAudio, true);
-  window.addEventListener('keydown', unlockAudio, true);
+  for (const type of ['pointerdown', 'touchend', 'keydown']) {
+    window.addEventListener(type, unlockAudio, { capture: true, passive: true });
+  }
   router.init(document.getElementById('app'));
   for (const screen of [welcome, map, moonpath, riverlight, doctor, garden, meadow, bridge, studio, stories, discovery, treehouse, playStage, picnic, shop, buildLab, waterGarden, picturePost, toyWorkshop, rollingRun, townTracks, riverRun, musicBand, animalFriends, booHollow, grandma, mamaBreak, parent]) { if (!temporaryDemo || screen !== parent) router.register(screen); }
   if (!temporaryDemo) for (const type of ['pointerdown', 'click']) {

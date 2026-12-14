@@ -5,6 +5,7 @@ import {readVoyage,patchVoyage,cleanTrip,completeTrip} from '../../state/voyage.
 import {progressFor,tryLine} from '../sail-lines.js';
 import {loadArt,paintKit,palette,clamp,lerp,ease} from '../river-paint.js';
 import {createRiverSound} from '../river-sound.js';
+import {voyageVoice} from '../voyage-voice.js';
 
 const sin=Math.sin, pi=Math.PI;
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -27,6 +28,7 @@ function makeVisit(host,state,images,d,sideTrip){
   const ctx=canvas.getContext('2d',{alpha:false});
   const {draw,toy,shadow,stroke,cloth,water,boat}=paintKit(ctx,images);
   const sound=createRiverSound(d.strokes.slice(-4).map(s=>pitch(s.points)));
+  const voice=voyageVoice(root);
   const play=(...args)=>sound.play(...args);
   let W,H,U,S,portrait,dpr,frame,alive=true;
   let time=0,entered=0,lastAction=0,prior=0,calm=reduced(),penDown=false;
@@ -39,6 +41,8 @@ function makeVisit(host,state,images,d,sideTrip){
   const hit=(p,n)=>targets[n]&&distance(p,targets[n])<=targets[n].r;
   const target=(n,x,y,r)=>targets[n]={x,y,r:Math.max(30,r)};
   const a11y=()=> {
+    bus.emit('voyage:marks',d.strokes.slice(-4).map(s=>pitch(s.points)));
+    bus.emit('voyage:score',d.stage);
     root.dataset.phase=d.stage;
     canvas.setAttribute('aria-label',({
       draw:'Draw on the sail with Chellar',lake:'Steer to Bear, then choose a shore',
@@ -61,11 +65,27 @@ function makeVisit(host,state,images,d,sideTrip){
     if(sideTrip||inScene('end')||toss)return;
     save=patchVoyage({draft:d}).then(ok=>{root.dataset.saved=ok?'yes':'session';});
   }
+  // A restored visit can start on any of these pages. Use the same scene
+  // clock as the leap and the reveal so Back also retires delayed lines.
+  let opening=true;
+  function welcome(){
+    if(drawing(d)){
+      if(guide.done)return;
+      const key=keyOf(d);
+      voice.say(({arc:'voyage_sail_arc',R:'voyage_sail_r',D:'voyage_daddy',M:'voyage_mama'})[key]);
+    }else if(inScene('lake')){
+      voice.say(d.bear?'living_message_invitation':'voyage_bear');
+    }else if(inScene('hide'))voice.say('voyage_hide');
+    else if(inScene('guess'))voice.say('hide_chellar');
+    else if(inScene('serve')&&!toss)voice.say('beach_picnic_choose');
+  }
   function scene(stage){
     active=null;pointers.clear();miss=guess=leap=toss=drift=null;errors=0;
     entered=lastAction=time;waitSounds.length=0;
     d.stage=stage;targets={};
     a11y();remember();paint();
+    opening=false;
+    if(stage!=='serve')later(stage==='guess'?810:stage==='lake'?740:245,welcome);
   }
   function measure(){
     W=root.clientWidth;H=root.clientHeight;if(!W||!H)return;
@@ -175,6 +195,9 @@ function makeVisit(host,state,images,d,sideTrip){
     if(next===d[n]){
       if(a.points.length>1){
         miss={...a,at:time}; errors++;if(errors>=2)d.helped=true;
+        if(errors===2&&!before.done)later(1350,()=>{
+          if(miss&&!active&&time-lastAction>=1300)voice.say('retry_2');
+        });
       }
       return;
     }
@@ -182,7 +205,14 @@ function makeVisit(host,state,images,d,sideTrip){
     const color=swatch;a11y();
     if(guide.part===before.part)swatch=color;
     play('stroke',.94,pitch(a.points));
-    if(guide.done&&!before.done)later(330,()=>play('flutter',.8));
+    if(guide.done&&!before.done){
+      later(330,()=>{if(guide.done)play('flutter',.8);});
+      later(850,()=>{
+        if(!guide.done)return;
+        if(errors>=2)voice.say('praise_1_6');
+        else if(inScene('draw'))voice.say('praise_1_2');
+      });
+    }
     remember();
   }
   function startSail(){
@@ -199,7 +229,7 @@ function makeVisit(host,state,images,d,sideTrip){
     const loading=time-boarding,arriving=loading<1080;
     const scale=clamp((time-launch)/850);
     const t=calm?0:time;
-    const wasX=d.bearing;
+    const wasX=d.bearing,wasY=d.depth;
     if(drift&&!arriving){
       const amount=1-Math.exp(-dt/118);
       d.bearing=lerp(d.bearing,clamp(drift.x/W,.155,.845),amount);
@@ -207,7 +237,8 @@ function makeVisit(host,state,images,d,sideTrip){
       if(distance(point(d.bearing*W,d.depth*H),drift)<9)drift=null;
     }
     boatSpeed=lerp(boatSpeed,clamp((d.bearing-wasX)*40,-1,1),clamp(dt/84));
-    if(Math.abs(boatSpeed)>.12)play('wake',Math.abs(boatSpeed)*.65);
+    const speed=Math.min(1,Math.hypot(boatSpeed,(d.depth-wasY)*35));
+    if(speed>.12)play('wake',speed*.91);
     if(!calm)rowing+=dt*(Math.min(1,Math.abs(boatSpeed)*2)*.008+.0004);
     const bx=W*d.bearing,by=H*d.depth;
     target('boat',bx,by-w*.45,w*.65);
@@ -261,6 +292,8 @@ function makeVisit(host,state,images,d,sideTrip){
     if(!arriving&&!d.bear&&scale===1&&Math.hypot((bx-ax)/W,(by-ay)/H)<.177){
       boarding=time;d.bear=true;drift=null;
       play('knock');later(245,()=>play('leap'));later(815,()=>{play('catch');remember();});
+      later(1110,()=>voice.say('object_bearfriend'));
+      later(4200,()=>{if(!active&&time-lastAction>2300)voice.say('living_message_invitation');});
       a11y();remember();
     }
     if(open&&drift?.who && (Math.abs(d.bearing-(drift.who==='mama'?.2:.8))<.16 && d.depth<.57)){
@@ -272,7 +305,7 @@ function makeVisit(host,state,images,d,sideTrip){
         const z=fish.points[Math.floor(f*(fish.points.length-1))];
         draw('fish',fish.x+(z[0]-.5)*w,fish.y+(z[1]-.66)*w*.6,w*.225,null,(f-.5)*1.9);
       }else draw('splash',fish.x,fish.y,w*.29);
-      if(f>=1)fish=null;
+      if(f>=1){play('plip',.72,-4);fish=null;}
     }
     if(!arriving&&!active?.moved&&time-lastAction>1350){
       const to=open?targets[sin((time-lastAction)/1200)>.1?'daddy':'mama']:targets.bear;
@@ -416,13 +449,19 @@ function makeVisit(host,state,images,d,sideTrip){
   }
   function hide(spot,from){
     d.spot=spot;scene('guess');
-    leap={at:time,into:true,from};play('leap');later(675,()=>{play('knock');leap=null;});
+    leap={at:time,into:true,from};play('leap');later(675,()=>{
+      play(spot==='basket'?'wicker':'flutter');leap=null;
+    });
   }
   function find(spot){
     if(leap||time-entered<580)return;
-    if(spot!==d.spot){guess={at:time,id:spot};play('knock',.7,-5);return;}
+    if(spot!==d.spot){guess={at:time,id:spot};play(spot==='basket'?'wicker':'flutter',.7,-5);return;}
     scene('serve');leap={at:time,into:false};play('mew');
-    later(180,()=>play('pop',.55));later(670,()=>{play('catch');wiggle=time;leap=null;});
+    later(180,()=>play('pop',.55));later(670,()=>{play('paws');wiggle=time;leap=null;});
+    // A quick hand can already be flinging the scoop. Leave room for the
+    // comic pause and the sound of her chosen landing in that case.
+    later(1250,()=>{if(!active&&!toss)voice.say('hide_found_chellar');});
+    later(3790,()=>{if(!active&&!toss)voice.say('beach_picnic_choose');});
   }
   function serve(a,p){
     if(toss||leap)return;
@@ -435,8 +474,8 @@ function makeVisit(host,state,images,d,sideTrip){
     let from=a.kind==='food'?a.from:targets.scoop;
     if(a.kind==='food'&&a.moved)from={x:p.x,y:Math.max(p.y,H*.185)};
     d.gag=silly?'hat':'taste';toss={at:time,hat:silly,from:{...from}};
-    play('pop');later(silly?338:260,()=>play('pause'));
-    later(silly?880:570,()=>play(silly?'splat':'catch'));
+    play('pop');later(silly?338:260,()=>{play('pause');bus.emit('voyage:score','pause');});
+    later(silly?880:570,()=>play(silly?'splat':'gulp'));
     if(silly){
       later(1465,()=>play('cherry'));later(1805,()=>play('cherry',.57,6));
     }
@@ -445,6 +484,7 @@ function makeVisit(host,state,images,d,sideTrip){
     save=patchVoyage({book:state.book,counts:state.counts,...(sideTrip?{}:{draft:null})});
     later(silly?1620:930,()=>{
       finish=time;d.stage='end';a11y();
+      later(365,()=>voice.say(silly?'voyage_hat':'picnic_enjoy'));
       later(1000,()=>play('hug'));
     });
   }
@@ -461,6 +501,7 @@ function makeVisit(host,state,images,d,sideTrip){
     const dt=clamp(now-prior,0,55);
     if(document.hidden||dt<14)return;
     prior=now;time+=dt;
+    if(opening&&time>355&&voice.ready()){opening=false;welcome();}
     for(const task of waitSounds.slice())if(task[0]<=time&&waitSounds.includes(task)){
       waitSounds.splice(waitSounds.indexOf(task),1);task[1]();
     }
@@ -547,7 +588,7 @@ function makeVisit(host,state,images,d,sideTrip){
       const hull=!portrait&&inScene('draw')&&Math.abs(p.x-W*.5)<S*.49&&p.y>H*.804;
       if(guide.done&&(hit(p,'go')||hull)){
         if(inScene('invite')){play('land');scene('hide');}else startSail();
-      }else if(hit(p,'change')){d.letter=d.letter?'':'R';a11y();play('page');remember();}
+      }else if(hit(p,'change')){d.letter=d.letter?'':'R';a11y();play('page');remember();welcome();}
     }else if(inScene('lake')&&time-boarding>1080){
       if(!a.moved){
         const who=['mama','daddy'].find(id=>hit(p,id));

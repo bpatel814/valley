@@ -95,7 +95,7 @@ export function playDrawingGag({ stage, preview, gag, png, dressed = false, free
     async function act() {
       if (!alive() || ['act','again'].includes(stage.dataset.phase)) return;
       stage.dataset.phase = stage.dataset.phase === 'done' ? 'again' : 'act';
-      await performPlay({ stage, play:gag.play, images, art, letter, alive, still:quiet, sound:key => sfx.play(key) });
+      await performPlay({ stage, play:gag.play, images, art, letter, alive, still:quiet, sound:key => sfx.play(key, 'ending') });
       if (alive()) stage.dataset.phase = 'done';
     }
     await act();

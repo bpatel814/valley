@@ -459,7 +459,7 @@ async function playEntry(entry) {
     return;
   }
   if (entry.kind === 'names') {
-    const { screen, stop } = mountNameEnding(entry, { live: true, quick, scene, sound: name => sfx.play(name) });
+    const { screen, stop } = mountNameEnding(entry, { live: true, quick, scene, sound: (name, stage) => sfx.play(name, stage) });
     host.replaceChildren(screen);
     player.stop = stop;
     return;

@@ -782,7 +782,7 @@ export const meadow = {
       ink: makeLabel(word, snapshots, 'meadow-ink-label--result'), active, reduced,
       winter: christmasActive(settings.get()), edition: Math.max(0, (plays[word]?.plays || 0) - (fresh ? 0 : 1)),
       snapshots, labels: this.savedLabels || {}, inkLabel: makeLabel, fresh, plays, speak: key => speech.word(key), claimGag: claimWordGag,
-      sound: name => sfx.play(name) });
+      sound: (name, scene) => sfx.play(name, scene) });
     this.stage.appendChild(this._wordFriend.element);
     this._wordFriend.enter();
   },

@@ -3,6 +3,7 @@ import {paintArrow} from '../way-back.js';
 import bus from '../bus.js';
 import {readVoyage,patchVoyage} from '../../state/voyage.js';
 import {createNightSound} from '../night-sound.js';
+import {voyageVoice} from '../voyage-voice.js';
 import {paintKit,clamp,ease,lerp} from '../river-paint.js';
 import {start,door,tip,treasures,gap,buildThread,keepRun,measurePath} from '../moon-thread.js';
 
@@ -43,6 +44,10 @@ function walkHome(host,trip,remembered,images){
   const {draw,shadow,cloth,water,stroke}=kit;
   const calm=matchMedia('(prefers-reduced-motion:reduce)').matches||document.documentElement.classList.contains('reduced-motion');
   const sound=createNightSound();
+  const voice=voyageVoice(root);
+  let opening=true;
+  bus.emit('voyage:marks',trip.strokes.slice(-4).map(({points})=>Math.round((.5-points[Math.floor(points.length/2)][1])*12)));
+  bus.emit('voyage:score','walk');
   const play=(...a)=>sound.play(...a);
   let runs=remembered && remembered.quilt<1 ? remembered.runs : [];
   let quilt=runs.length ? remembered.quilt : 0;
@@ -95,6 +100,10 @@ function walkHome(host,trip,remembered,images){
   }
   function paint(dt){
     if(!cache)buildBackdrop();
+    if(opening&&clock>355&&voice.ready()){
+      opening=false;
+      if(!path.home)voice.say('prewrite_plot_beartrail');
+    }
     ctx.drawImage(cache,0,0,w,h);
     const time=calm?0:clock, motion=Math.sin(time/550);
     const size=u*(w/h<.92?.221:.232), from=walked;
@@ -110,6 +119,7 @@ function walkHome(host,trip,remembered,images){
       if(got&&walked>=got.at){
         if(got.at>from){
           souvenir=id;root.dataset.souvenir=id;
+          if(id==='lotus')play('bubble',.8,3);
           play('star',.98,id==='star'?7:3);
         }
       }else{
@@ -168,7 +178,8 @@ function walkHome(host,trip,remembered,images){
       const {openGoodnight}=await import('../goodnight.js');
       if(!alive)return;
       root.dataset.phase='sleep';
-      sleep=openGoodnight(root,{trip,sound,calm,souvenir,quilt,remember:v=>{quilt=v;write(true);},again:()=>router.go('riverlight',{trip})});
+      sleep=openGoodnight(root,{trip,sound,voice,calm,souvenir,quilt,remember:v=>{quilt=v;write(true);},again:()=>router.go('riverlight',{trip})});
+      bus.emit('voyage:score','sleep');
     }catch(err){
       console.error('[moonpath]',err);depart=0;nightfall=null;previous();
     }
