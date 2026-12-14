@@ -86,8 +86,15 @@ export const MANDIR_POSE = Object.freeze({
 export const mandirPose = (person, id) => MANDIR_POSE[person]?.[id] ?? id;
 
 // Surprises that need their own pictures. Each turns on (ready: true) once its art
-// is in assets/art/final/family-home/ under these names.
+// is in assets/art/final/ under these names.
+const visitors = (...poses) => Object.freeze({
+  ready: true,
+  ...Object.fromEntries(poses.map(name => [name, 'assets/art/final/mandir-visitors/' + name + '.webp'])),
+});
 export const SURPRISE_ART = Object.freeze({
+  razai: visitors('yawn', 'nap', 'baby', 'wake', 'cuddle'),
+  dahaad: visitors('cub', 'puff', 'peep', 'wind', 'chick', 'roar'),
+  dhol: visitors('drum', 'step', 'squat', 'soar', 'flip'),
   // A white Indian gau comes to Kanha's flute (Neon's check: not a Holstein).
   kanha_cow: { ready: true, cow: ROOT + 'mandir-gau.webp' },
   mushak: { ready: true, sit: ROOT + 'mandir-mushak.webp', run: ROOT + 'mandir-mushak-run.webp' },

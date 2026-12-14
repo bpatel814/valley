@@ -22,6 +22,7 @@ import { SURPRISE_ART, MANDIR_SCENE } from './mandir-scene.js';
 import { SURPRISES, pickSurprise, spend, tapAnswers, HANUMAN_TRICKS } from './mandir-puja.js';
 import { openFunny } from './mandir-funny.js';
 import { openMore } from './mandir-more.js';
+import { openVisitors } from './mandir-visitors.js';
 
 export { SURPRISES };
 
@@ -717,7 +718,9 @@ export function openSurprises(ctx) {
   const more = openMore({ ctx, stage, wait, soon, live, fromScene, centreOf, ms, roomWidth, T: funny.tools });
 
   // ------------------------------------------------------------ the runner
+  const visitorAudio = {};
   const RUN = {
+    ...openVisitors({ ctx, soon, live, reduced, T: funny.tools, audio: visitorAudio }),
     kanha_hide: () => ctx.kanha.playHide({ finds: ctx.getRecord().finds }),
     petals,
     bell_echo: bellEcho,
@@ -791,6 +794,7 @@ export function openSurprises(ctx) {
       return running;
     },
     stop() {
+      visitorAudio.track?.stop();
       token++;
       running = false;
       claimBell = claimProp = claimMurti = null;

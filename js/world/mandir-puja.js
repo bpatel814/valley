@@ -159,6 +159,7 @@ export const SURPRISES = Object.freeze([
   'kanha_hide', 'petals', 'bell_echo', 'kanha_cow', 'mushak', 'ganpati_modak', 'hanuman_leap',
   'ishan_peek', 'mushak_achoo', 'vaanar', 'mor',
   'garba', 'haathi', 'chellar', 'chashma',
+  'razai', 'dahaad', 'dhol',
 ]);
 const RECENT = 8;
 
