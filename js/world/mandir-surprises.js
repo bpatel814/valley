@@ -9,7 +9,7 @@
 //   petals      Marigolds fall from the toran; she catches five, counting aloud.
 //   bell_echo   Dada rings the bell one, two or three times; she rings it back.
 //   kanha_cow   Kanha's flute calls a cow; each tap on Kanha brings it closer.
-//   mushak      Ganpati's mouse runs and hides under a puja thing on the rug; twice.
+//   mushak      Mushak hides by the bell and marigolds, away from the lights.
 //   ganpati_modak  Ganpati Bappa asks for one, two or three modaks; she gives them.
 //   hanuman_leap   Hanuman leaves his seat and flies the room with the mountain; she taps him.
 // and since Dec 10 night the funnier ones in js/world/mandir-funny.js: baby Ishan's
@@ -311,7 +311,7 @@ export function openSurprises(ctx) {
     await ctx.say('mushak');
     if (!live(my)) return;
     await wait(300);
-    const places = ['bell', 'diya', 'flowers', 'thali'].filter((name) => ctx.props[name] && !ctx.props[name].hidden);
+    const places = ['bell', 'flowers'].filter((name) => ctx.props[name] && !ctx.props[name].hidden);
     let last = null;
     for (let round = 0; round < 2; round++) {
       if (!live(my)) return;
@@ -421,6 +421,12 @@ export function openSurprises(ctx) {
     let finished;
     const done = new Promise((resolve) => (finished = resolve));
     const feet = ctx.murtis.ganpati.feet;
+    // Accept a quick first offering immediately. Let the invitation finish,
+    // then speak the count in order even if she offered all three together.
+    // Speech follows the audio clock even when reduced motion shortens travel.
+    const pause = ms => new Promise(resolve => soon(resolve, ms));
+    const invite = () => Promise.race([ctx.say('modak_' + want), pause(5500)]);
+    let spoken = invite();
     let wobbledAt = -Infinity;
     plate.addEventListener('pointerdown', (e) => {
       if (!live(my)) return;
@@ -453,40 +459,39 @@ export function openSurprises(ctx) {
         { duration: ms(650), easing: 'ease-in-out' },
       );
       sfx.play('pop');
-      soon(() => {
-        sfx.play('chime');
+      const landed = wait(650).then(() => { if (live(my)) sfx.play('chime'); });
+      spoken = Promise.all([spoken, landed]).then(() => {
+        if (!live(my)) return;
         ctx.sayDigit(n);
-      }, 650);
-      if (n >= want) soon(finished, 1700);
+        return pause(970);
+      });
+      if (n >= want) spoken.then(finished);
     });
-    void ctx.say('modak_' + want);
     const again = soon(() => {
-      if (!given.length) void ctx.say('modak_' + want);
+      if (!given.length) spoken = invite();
     }, 12000);
     const cap = soon(finished, 40000);
     await done;
     cancel(again);
     cancel(cap);
+    plate.disabled = true;
+    await spoken;
     if (!live(my)) return;
-    // He eats them up, very happy.
+    // A glow and chime acknowledge the offering. Keep the modaks in place.
     ctx.bless('ganpati');
     sfx.play('mandir_ganpati');
     await wait(600);
-    sfx.play('munch');
-    for (const m of given) m.animate?.([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.4)' }], { duration: ms(600), fill: 'forwards' });
-    await ctx.say('modak_yum');
+    if (given.length) sfx.play('chime');
+    await Promise.all([ctx.say('ganpati'), wait(1600)]);
+    if (!live(my)) return;
     plate.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: ms(400), fill: 'forwards' });
     await wait(450);
     delete stage.dataset.modaks;
   }
 
   // ------------------------------------------------------------ Hanuman's big leap
-  // He leaves his seat and flies the room with the mountain. Her taps are his three
-  // tricks, one each, in turn: a somersault; a swoop low over the rug that showers
-  // marigolds on Ba and Dada; then "Jai Hanuman!", big in the middle of the room, and
-  // home to his seat. A tap while a trick plays, or after the third, earns nothing
-  // (Balk, Dec 11: "not as spammy ... she just keeps tapping and it just keeps doing a
-  // flip"). With no taps he flies his laps and goes home by himself.
+  // The mountain stays upright throughout. Her three taps guide the ascent,
+  // a shower of marigolds, and the return to Hanuman's own niche.
   async function hanumanLeap(my) {
     const art = SURPRISE_ART.hanuman_leap;
     const seatLayer = ctx.murtis.hanuman.layer;
@@ -494,7 +499,7 @@ export function openSurprises(ctx) {
     const seat = fromScene([(x0 + x1) / 2, (y0 + y1) / 2]);
     const W = stage.clientWidth,
       H = stage.clientHeight;
-    const w = Math.max(220, roomWidth() * 0.3),
+    const w = Math.min(W * 0.236, H * 0.39, roomWidth() * 0.26),
       h = (w * 480) / 700;
     const flyer = hitButton(art.fly, 'mandir-flyer', 'Hanuman flying');
     Object.assign(flyer.style, { width: w + 'px', height: h + 'px' });
@@ -575,19 +580,25 @@ export function openSurprises(ctx) {
     const lane = (k) => Math.max(H * k, top + h / 2);
     const edge = (x) => Math.max(w / 2 + 8, Math.min(W - w / 2 - 8, x));
 
-    async function flip() {
-      sfx.play('whoosh');
-      flyer.firstChild.animate?.([{ rotate: '0deg' }, { rotate: '-360deg' }], { duration: ms(650), easing: 'ease-in-out' });
-      await wait(800);
+    // Stay on Hanuman's side of the shrine. The lower passage across the
+    // drawers is below Ganpati's face even on a short landscape phone.
+    const highX = edge(Math.max(seat.x, W * 0.63));
+    const passage = Math.min(H - h / 2 - 8, fromScene([50, 58]).y);
+    async function rise() {
+      sfx.play('mandir_petals');
+      await fly({ x: highX, y: lane(0.24), s: 1 }, 950, 0, { stoppable: false });
+      if (!live(my)) return;
+      flyer.classList.add('is-jai');
+      await wait(640);
+      flyer.classList.remove('is-jai');
     }
     async function swoop() {
       // Low over the rug, below the murtis, from Ba's side to Dada's, marigolds
       // falling from him onto the rug in front of them.
-      const low = Math.min(H * 0.6, H - h / 2 - 8);
+      const low = passage;
       const baSide = edge(W * 0.28),
         dadaSide = edge(W * 0.72);
-      const first = Math.abs(at.x - baSide) <= Math.abs(at.x - dadaSide) ? baSide : dadaSide;
-      const second = first === baSide ? dadaSide : baSide;
+      const first = dadaSide, second = baSide;
       sfx.play('whoosh');
       await fly({ x: first, y: low, s: 1 }, 900, 0, { stoppable: false });
       if (!live(my)) return;
@@ -599,12 +610,12 @@ export function openSurprises(ctx) {
         drop(r.left - s.left + r.width * 0.5, r.top - s.top + r.height * 0.7);
       }, ms(120));
       void ctx.poses('ba', 'clapping');
-      void ctx.poses('dada', 'laughing');
+      void ctx.poses('dada', 'namaste');
       await fly({ x: second, y: low, s: 1 }, 1800, H * 0.025, { stoppable: false });
       clearInterval(shower);
       if (!live(my)) return;
-      sfx.play(sfx.familyCue(first === baSide ? 'dada' : 'ba'));
-      await fly({ x: edge(W * 0.5), y: lane(0.24), s: 1 }, 1000, 0, { stoppable: false });
+      await fly({ x: highX, y: passage, s: 0.9 }, 1350, 0, { stoppable: false });
+      if (!live(my)) return;
       ctx.poses('ba', null);
       ctx.poses('dada', null);
     }
@@ -646,7 +657,7 @@ export function openSurprises(ctx) {
       ctx.poses('dada', null);
       ctx.poses('ba', null);
     }
-    const TRICK = { flip, swoop, jai };
+    const TRICK = { rise, swoop, jai };
     /** If she asked for a trick, play it; true when it was the last one. */
     async function trick() {
       if (asked < 0) return false;
@@ -662,12 +673,11 @@ export function openSurprises(ctx) {
     void ctx.say('hanuman_fly');
     stage.dataset.hanuman = 'fly';
     let ended = false;
-    if (await fly({ x: edge(W * 0.78), y: lane(0.17), s: 1 }, 1100)) ended = await trick();
+    if (await fly({ x: edge(W * 0.705), y: lane(0.17), s: 1 }, 1100)) ended = await trick();
     const laps = [
-      [W * 0.18, lane(0.24), 3600],
-      [W * 0.8, lane(0.36), 3200],
-      [W * 0.22, lane(0.2), 2800],
-      [W * 0.75, lane(0.3), 2600],
+      [highX, lane(0.40), 2700],
+      [W * 0.705, lane(0.28), 2400],
+      [highX, lane(0.22), 2600],
     ];
     for (let i = 0; i < laps.length && !ended; i++) {
       if (!live(my)) return;

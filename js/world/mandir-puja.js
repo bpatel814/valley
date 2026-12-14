@@ -206,8 +206,8 @@ export function tapAnswers(count, gap = 0) {
   };
 }
 
-/** Hanuman's three tricks, one per tap, in turn; after the third he flies home. */
-export const HANUMAN_TRICKS = Object.freeze(['flip', 'swoop', 'jai']);
+/** Three moments in Hanuman’s flight. He returns to his seat after the third. */
+export const HANUMAN_TRICKS = Object.freeze(['rise', 'swoop', 'jai']);
 
 /** How many of the latest surprises sit out (Balk, Dec 10: "the last like 2 to 3
  * surprises won't repeat. Because it repeats even after skipping one"). */

@@ -192,8 +192,7 @@ export function openVisitors({ ctx, soon, live, reduced, T, audio = {} }) {
       await hold(1530);
     }
 
-    // The drummer becomes the drumstick. A light toe tap, a bounce, then
-    // a tumbling drum roll. The last soft beat is from the tail, feet up.
+    // Three little rhythm phrases. The family answers his final pair of beats.
     async function dhol() {
       const bird = actor('Little green drummer', 'step', 61, 31, 41, 39);
       const drum = actor('Play the drum', 'drum', 61, 0, 52, 41);
@@ -223,7 +222,7 @@ export function openVisitors({ ctx, soon, live, reduced, T, audio = {} }) {
       crouch();
       strike();
       await hold(170);
-      sound('spring');
+      sound('mandir_flute');
       bird.show('soar', 61, 30, 39, 42);
       move(bird.el, [
         { translate: '0 0' }, { translate: '-5% -28%' }, { translate: '-8% -36%' },
@@ -237,40 +236,29 @@ export function openVisitors({ ctx, soon, live, reduced, T, audio = {} }) {
       stand();
       await hold(360);
       await turn(3, bird);
-      mark('roll');
-      void T.pose('dada', 'laughing');
+      mark('duet');
       crouch();
-      sound('patter');
-      move(bird.img, { rotate: ['0deg', '-9deg', '8deg', '0deg'], scale: ['1', '1.06 0.88', '1.1 0.81'] }, 410);
-      await hold(410);
+      await hold(290);
       strike();
-      await hold(100);
-      bird.show('soar', 61, 30, 39, 42);
-      sound('slide_up');
-      // Tuck over the center of the belly so the head lands on the skin.
-      move(bird.el, [
-        { translate: '0 0', rotate: '0deg' }, { translate: '8% -46%', rotate: '22deg' },
-        { translate: '14% -64%', rotate: '65deg' }, { translate: '13% -60%', rotate: '120deg' },
-        { translate: '7% -38%', rotate: '166deg' }, { translate: '0 0', rotate: '180deg' },
-      ].map(frame => ({ ...frame, transformOrigin: '50% 50%' })), 1060, 'linear');
-      await hold(560);
-      sound('fall_whistle');
-      await hold(500);
-      bird.show('flip', 61, 31, 41, 39);
+      settle(bird, 0.08);
+      await hold(320);
+      stand();
+      await hold(260);
+      crouch();
       strike();
-      settle(bird, 0.14);
-      mark('payoff');
+      await hold(240);
+      stand();
       void T.pose('ba', 'clapping');
-      await hold(510);
+      mark('payoff');
+      await hold(370);
+      sound('mandir_dandiya');
       wiggle(bird);
-      sound('squeak');
-      await hold(820);
-      // One last involuntary upside-down hop.
-      move(bird.el, { translate: ['0 0', '0 -12%', '0 0'] }, 340);
-      await hold(340);
-      strike();
-      settle(bird, 0.06);
-      await hold(1030);
+      await hold(580);
+      sound('mandir_dandiya');
+      await hold(420);
+      // One quiet bow and the drum falls silent.
+      move(bird.img, { rotate: ['0deg', '-14deg', '-14deg', '0deg'] }, 890);
+      await hold(1100);
     }
 
     mark('in');

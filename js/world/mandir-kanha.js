@@ -4,7 +4,7 @@
 // finds him. At first he walks slowly behind one of the two murtis; later he runs
 // and may hide behind Ba or Dada; later still he hides and then dashes somewhere
 // else while she watches. A wrong guess gets a giggle from the right place, then
-// his peacock feather, so she is never stuck. Found, he makes his teasing face.
+// his peacock feather, so she is never stuck. Found, he plays his flute.
 
 import sfx from '../audio/sfx.js';
 import { MANDIR_SCENE, kanhaArt } from './mandir-scene.js';
@@ -61,9 +61,9 @@ export function openKanha(opts) {
   tapMe.className = 'mandir-target mandir-kanha-hit';
   tapMe.setAttribute('aria-label', 'Kanha');
   tapMe.hidden = true;
-  tapMe.addEventListener('click', () => teaseAgain());
+  tapMe.addEventListener('click', () => answerTap());
   stage.append(kanha, pot, feather, tapMe);
-  for (const pose of ['peek', 'sneak', 'run', 'makhan', 'tease', 'giggle', 'flute']) new Image().src = kanhaArt(pose);
+  for (const pose of ['peek', 'sneak', 'run', 'makhan', 'giggle', 'flute']) new Image().src = kanhaArt(pose);
 
   const state = { phase: 'off', round: 0, level: 1, spot: null, last: null, misses: 0, at: null, scale: 1, timers: [] };
   let idle = 0;
@@ -147,7 +147,8 @@ export function openKanha(opts) {
     if (!live(my)) return;
     stand(spotFeet(from, true), { ms: 520, layer: 'hidden', face: S.hides[from].lean });
     sfx.play('shh');
-    if (state.round === 1) say('kanha_shh');
+    // The soft hush alone leaves space to spot him. The recorded introduction
+    // spells out the letters S H H here.
     await wait(1500);
     if (!live(my)) return;
     // He tiptoes to the pot, grabs it and runs to his hiding place.
@@ -271,7 +272,7 @@ export function openKanha(opts) {
     delete stage.dataset.clue;
     opts.poses('ba', 'clapping');
     opts.poses('dada', 'laughing');
-    // He hops out in front, giggling, then the teasing face she loves.
+    // He hops out in front, giggling.
     const out = state.spot === 'ganpati' || state.spot === 'hanuman' ? spotFeet(state.spot, true) : spotFeet(state.spot);
     pose('giggle');
     kanha.hidden = false;
@@ -281,14 +282,14 @@ export function openKanha(opts) {
     opts.onFound?.(state.spot);
     await say('kanha_found');
     if (!live(my)) return;
-    // Down onto the rangoli in front of everyone, big, with the teasing face she loves.
+    // A flute phrase before he sits with the makhan.
     pose('run');
     const rest = fromScene(S.rest.at);
     stand(rest, { ms: 520, layer: 'front', face: rest.x >= state.at.x ? 1 : -1, scale: S.rest.scale });
     await wait(560);
     if (!live(my)) return;
-    pose('tease');
-    stand(rest, { layer: 'front', face: 1, scale: S.rest.scale * 1.4 });
+    pose('flute');
+    stand(rest, { layer: 'front', face: 1, scale: S.rest.scale });
     hop();
     sfx.play('mandir_flute');
     await wait(1900);
@@ -317,8 +318,7 @@ export function openKanha(opts) {
   }
 
   function settle() {
-    // Each time he sits down again his teasing faces and flute notes start afresh.
-    state.teases = 0;
+    // Allow two spaced notes each time he sits down.
     state.notes = 0;
     state.phase = 'rest';
     stage.dataset.kanha = 'rest';
@@ -328,25 +328,14 @@ export function openKanha(opts) {
     stand(fromScene(S.rest.at), { layer: 'front', face: 1, scale: S.rest.scale });
     sfx.play('mandir_flute');
   }
-  async function teaseAgain() {
+  function answerTap() {
     if (state.phase === 'cow') return state.cowTap?.();
     if (state.phase !== 'rest' && state.phase !== 'found') return;
-    // A few teasing faces each time he sits; then two flute notes at most, a breath
-    // apart, then he just smiles and plays on quietly (Balk, Dec 11: "not as spammy").
-    if ((state.teases = (state.teases || 0) + 1) > 3) {
-      const now = performance.now();
-      if ((state.notes || 0) >= 2 || now - (state.noteAt || -Infinity) < 1500) return;
-      state.notes = (state.notes || 0) + 1;
-      state.noteAt = now;
-      return void sfx.play('mandir_flute');
-    }
-    const my = state.token;
-    const back = kanha.dataset.pose;
-    pose('tease');
-    hop();
-    sfx.play('giggle');
-    await wait(1300);
-    if (live(my) && kanha.dataset.pose === 'tease') pose(back === 'tease' ? 'flute' : back);
+    const now = performance.now();
+    if ((state.notes || 0) >= 2 || now - (state.noteAt || -Infinity) < 1500) return;
+    state.notes = (state.notes || 0) + 1;
+    state.noteAt = now;
+    sfx.play('mandir_flute');
   }
   // ---------------------------------------------------------- the cow
   const cowEl = document.createElement('img');
@@ -472,7 +461,7 @@ export function openKanha(opts) {
         void cow(cowArt, state.token);
       });
     },
-    /** He sits on the rangoli playing his flute; a tap gets his teasing face. */
+    /** He sits on the rangoli playing his flute; she can hear two more notes. */
     rest: () => settle(),
     stop() {
       state.phase = 'off';

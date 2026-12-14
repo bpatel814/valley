@@ -94,7 +94,7 @@ const visitors = (...poses) => Object.freeze({
 export const SURPRISE_ART = Object.freeze({
   razai: visitors('yawn', 'nap', 'baby', 'wake', 'cuddle'),
   dahaad: visitors('cub', 'puff', 'peep', 'wind', 'chick', 'roar'),
-  dhol: visitors('drum', 'step', 'squat', 'soar', 'flip'),
+  dhol: visitors('drum', 'step', 'squat', 'soar'),
   // A white Indian gau comes to Kanha's flute (Neon's check: not a Holstein).
   kanha_cow: { ready: true, cow: ROOT + 'mandir-gau.webp' },
   mushak: { ready: true, sit: ROOT + 'mandir-mushak.webp', run: ROOT + 'mandir-mushak-run.webp' },
@@ -114,7 +114,6 @@ export const SURPRISE_ART = Object.freeze({
     ready: true,
     sit: ROOT + 'mandir-vaanar-sit.webp',
     leap: ROOT + 'mandir-vaanar-leap.webp',
-    cheeks: ROOT + 'mandir-vaanar-cheeks.webp',
     namaste: ROOT + 'mandir-vaanar-namaste.webp',
   },
   mor: { ready: true, walk: ROOT + 'mandir-mor-walk.webp', dance: ROOT + 'mandir-mor-dance.webp', feather: ROOT + 'mandir-feather.webp' },
@@ -127,7 +126,6 @@ export const SURPRISE_ART = Object.freeze({
     baClack: 'assets/art/final/people/ba/dandiya-clack.webp',
     dada: 'assets/art/final/people/dada/dandiya.webp',
     dadaClack: 'assets/art/final/people/dada/dandiya-clack.webp',
-    dizzy: 'assets/art/final/people/dada/dizzy.webp',
   },
   haathi: {
     ready: true,

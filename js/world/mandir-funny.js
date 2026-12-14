@@ -1,22 +1,6 @@
-// The funnier surprises after a puja (Balk, Dec 10 night: "And make more fun and
-// funny surprises. Ishan's favorite."), run by js/world/mandir-surprises.js. The plan
-// was reviewed by Gemini Neon High before building
-// (runs/home_dec10/n10_surprises/neon/REVIEW1.md):
-//   ishan_peek    Baby Ishan plays peekaboo from behind Ba, the prasad bowl and Dada;
-//                 a tap on him, or on whoever he hides behind, and out he pops.
-//   mushak_achoo  Mushak sniffs a marigold: each tap is a bigger "ah...", then
-//                 "Achoo!" tumbles him head over heels in a burst of petals; twice.
-//   vaanar        A little monkey, Hanuman's small friend: he rings the bell, sits on
-//                 Dada's shoulder, sits by the prasad with his cheeks full of laddoo,
-//                 and last folds his hands to Hanuman. Each tap and he jumps on.
-//   mor           A peacock comes to Kanha's flute: three taps and its tail bursts
-//                 open; it dances; one feather floats down into Dada's hair.
-// Each goes on by itself when she does nothing, so no one is ever stuck; each holds
-// its funny moment for a second or two, says a few words at most, and is over in
-// about twenty to thirty seconds. Nobody's feet go on anyone's head, nothing goes
-// into the prasad, and the lit diya and agarbatti are left alone (Neon's respect
-// check). Ba and Dada laugh in their barefoot poses with their own musical cue: no
-// synthesized laughter.
+// Family moments after puja. Ishan peeks out from behind his grandparents,
+// Mushak sniffs a flower, a little monkey joins Dada in namaste, and a
+// peacock leaves a feather beside Kanha. The offerings stay untouched.
 
 import sfx from '../audio/sfx.js';
 import { MANDIR_SCENE, SURPRISE_ART } from './mandir-scene.js';
@@ -43,11 +27,11 @@ export const BODY = Object.freeze({
 
 /** Peekaboo, beat by beat: how long she has before he waves bigger, and before he
  * pops out by himself. Taps on him, or on whoever he hides behind, all count. */
-export const PEEK = Object.freeze({ spots: Object.freeze(['ba', 'prasad', 'dada']), nudge: 5500, alone: 9000, hold: 1600, lastHold: 2200, tapped: 700 });
+export const PEEK = Object.freeze({ spots: Object.freeze(['ba', 'dada']), nudge: 5500, alone: 9000, hold: 1600, lastHold: 2200, tapped: 700 });
 /** The sneeze: "ah"s before each "Achoo!", and how long each waits for her tap. */
-export const ACHOO = Object.freeze({ rounds: Object.freeze([3, 2]), alone: 3200, hold: 1800 });
+export const ACHOO = Object.freeze({ rounds: Object.freeze([2]), alone: 3200, hold: 1800 });
 /** The monkey: how long he sits before chattering, and before he jumps on by himself. */
-export const VAANAR = Object.freeze({ spots: Object.freeze(['bell', 'dada', 'prasad', 'namaste']), nudge: 4000, alone: 7000, least: 1400 });
+export const VAANAR = Object.freeze({ spots: Object.freeze(['bell', 'dada', 'namaste']), nudge: 4000, alone: 7000, least: 1400 });
 /** The peacock: taps to open the tail; how long before Kanha's flute moves it on alone. */
 export const MOR = Object.freeze({ taps: 3, alone: 4000, turns: 3 });
 
@@ -259,7 +243,6 @@ export function openFunny(kit) {
     }
   }
   const mark = (beat) => (stage.dataset.funny = beat);
-  const prasadBowl = () => stage.querySelector('.mandir-prasad');
 
   // ---------------------------------------------------------- Ishan's peekaboo
   async function ishanPeek(my) {
@@ -275,30 +258,14 @@ export function openFunny(kit) {
       first = false;
     }
   }
-  /** He hides behind Ba's or Dada's legs, or down behind the prasad bowl, and peeks
-   * out: a window cut at the edge of whoever hides him shows only what peeks past it. */
+  // Only Ba and Dada hide him.
   async function peekFrom(spot, { first, last, w, h, art, my }) {
     const clip = put(document.createElement('div'));
     clip.className = 'mandir-peek-clip';
     const baby = hit(art.peek, 'mandir-peek', 'Ishan peeking');
     clip.append(baby);
     let cover, hidden, peek, lean, popAt, side;
-    if (spot === 'prasad') {
-      // Down behind the bowl: the window's lower edge runs across the bowl's middle.
-      const bowl = prasadBowl();
-      cover = bowl;
-      claimed.add('prasad');
-      const c = centreOf(bowl);
-      const line = c.y - c.h * 0.05;
-      Object.assign(clip.style, { left: c.x - w / 2 + 'px', top: line - h + 'px', width: w + 'px', height: h + 'px', zIndex: 7 });
-      Object.assign(baby.style, { left: '0px', top: '0px', width: w + 'px', height: h + 'px' });
-      hidden = { translate: `0 ${h}px` };
-      peek = { translate: `0 ${h * 0.3}px` };
-      lean = { translate: `0 ${h * 0.12}px` };
-      // He pops straight up behind the bowl (clear of the agarbatti beside it).
-      popAt = { x: c.x, y: line, behind: true };
-      side = 'ba';
-    } else {
+    {
       // Behind Ba's or Dada's legs: the window's edge runs down the outside of the leg
       // nearer the middle of the room (read from the painting itself), so he leans
       // out past her leg, under her dupatta, or past his trouser leg.
@@ -349,14 +316,11 @@ export function openFunny(kit) {
       slide(lean, 300);
       sfx.play('giggle');
     }, PEEK.nudge);
-    // (The bowl stays his until the surprise ends: the tap that found him must not
-    // also hand out prasad when its click lands a moment later.)
     if (!live(my)) return;
     clip.remove();
     // Peekaboo! Out he pops, clapping.
     const pop = put(hit(last ? art.wave : art.pop, 'mandir-ishan', 'Ishan'));
     standAt(pop, popAt, w, h);
-    if (popAt.behind) pop.style.zIndex = '7';
     mark('pop:' + spot);
     pop.animate?.([{ translate: '0 35%', opacity: 0 }, { translate: '0 -14%', opacity: 1, offset: 0.55 }, { translate: '0 0', opacity: 1 }], { duration: ms(480), easing: 'ease-out' });
     sfx.play('pop');
@@ -386,9 +350,7 @@ export function openFunny(kit) {
     const art = { ...SURPRISE_ART.mushak, ...SURPRISE_ART.mushak_achoo };
     for (const src of [art.ah, art.choo, art.run, art.sit]) new Image().src = src;
     const size = Math.max(84, roomWidth() * 0.12);
-    // He sits on the rug between the marigold and Dada, facing the marigold (to our
-    // left), so his sneeze goes into the flower and tumbles him back toward Dada's
-    // feet: away from the diya, the agarbatti, the prasad and the murtis.
+    // One tickle. He turns away from the flower before he sneezes.
     const f = centreOf(ctx.props.flowers);
     const dadaBox = drawn('dada');
     const sniff = { x: f.x + f.w * 0.5 + size * 0.32, y: f.y + f.h * 0.45 };
@@ -420,73 +382,31 @@ export function openFunny(kit) {
     if (!live(my)) return;
     void ctx.say('achoo');
     const taps = tapQueue([mouse, ctx.props.flowers]);
-    for (const [round, ahs] of ACHOO.rounds.entries()) {
+    for (let n = 1; n <= ACHOO.rounds[0]; n++) {
+      mark('achoo:ah' + n);
+      await taps.next(n === 1 ? ACHOO.alone + 1200 : ACHOO.alone);
       if (!live(my)) return;
-      if (round > 0) {
-        // Taps made while he tumbled were not "ah"s: this round starts from her next.
-        taps.clear();
-        // Back to the flower for another sniff: one petal lands on his nose.
-        img.src = art.run;
-        face(mouse, -1);
-        await travel(mouse, where, sniff, size, size, 650, size * 0.12);
-        where = sniff;
-        if (!live(my)) return;
-        img.src = art.run;
-        face(mouse, -1);
-        sfx.play('mandir_sniff');
-        await wait(450);
-      }
-      for (let n = 1; n <= ahs; n++) {
-        if (!live(my)) return;
-        mark(`achoo:ah${n}`);
-        await taps.next(n === 1 && round === 0 ? ACHOO.alone + 1200 : ACHOO.alone);
-        if (!live(my)) return;
-        img.src = art.ah;
-        face(mouse, -1);
-        const grow = 1 + 0.07 * (n + round);
-        img.style.transformOrigin = '50% 100%';
-        img.style.transform = `scaleX(-1) scale(${1 / Math.sqrt(grow)}, ${grow})`;
-        sfx.play('mandir_ah' + Math.min(3, n + round));
-        shake(mouse, 2 + n, 300);
-        // However fast she taps, each "ah" gets its moment.
-        await wait(480);
-      }
-      // The biggest "AH..." hangs for a beat...
-      await wait(300);
+      img.src = art.ah;
+      face(mouse, 1);
+      sfx.play('mandir_ah' + n);
+      bob(img, 0.04, 360);
+      await wait(540);
       if (!live(my)) return;
-      // ...ACHOO!
-      mark('achoo:choo' + (round + 1));
-      img.src = art.choo;
-      img.style.transform = 'scaleX(-1)';
-      void ctx.say('achoo_sneeze');
-      sfx.play('mandir_choo');
-      petals(f.x, f.y - f.h * 0.1, round ? 12 : 9, round ? 1.3 : 1);
-      ctx.props.flowers.firstElementChild?.animate?.([{ rotate: '0deg' }, { rotate: '-14deg' }, { rotate: '8deg' }, { rotate: '0deg' }], { duration: ms(500) });
-      await wait(150);
-      if (!live(my)) return;
-      // Head over heels, backwards, all the way to Dada's feet.
-      const land = round ? { x: bump.x + size * 0.15, y: bump.y } : bump;
-      await travel(mouse, where, land, size, size, round ? 900 : 760, size * (round ? 1.1 : 0.8), round ? 720 : 360);
-      where = land;
-      if (!live(my)) return;
-      // He lands still in his sneeze, dizzy, for a moment; then up on all fours.
-      sfx.play('boing');
-      shake(mouse, 9, 700);
-      soon(() => {
-        if (!live(my)) return;
-        img.src = art.run;
-        face(mouse, -1);
-      }, 950);
-      await pose('dada', 'laughing');
-      laugh('dada');
-      if (round === 0) {
-        void pose('ba', 'clapping');
-        await Promise.all([wait(ACHOO.hold), wait(700).then(() => live(my) && ctx.say('achoo_bless'))]);
-      } else {
-        sfx.play('giggle');
-        await wait(ACHOO.hold);
-      }
     }
+    mark('achoo:choo1');
+    img.src = art.choo;
+    face(mouse, 1);
+    void ctx.say('achoo_sneeze');
+    bob(mouse, 0.1, 400);
+    await wait(550);
+    if (!live(my)) return;
+    img.src = art.run;
+    await travel(mouse, where, bump, size, size, 680, size * 0.12);
+    if (!live(my)) return;
+    where = bump;
+    img.src = art.sit;
+    face(mouse, -1);
+    await Promise.all([wait(ACHOO.hold), ctx.say('achoo_bless')]);
     taps.stop();
     if (!live(my)) return;
     // A little bow, and home to Ganpati Bappa.
@@ -509,9 +429,9 @@ export function openFunny(kit) {
   // ---------------------------------------------------------- the little monkey
   async function vaanar(my) {
     const art = SURPRISE_ART.vaanar;
-    for (const src of [art.sit, art.leap, art.cheeks, art.namaste]) new Image().src = src;
+    for (const src of [art.sit, art.leap, art.namaste]) new Image().src = src;
     const size = () => Math.max(84, roomWidth() * 0.115);
-    let s = size();
+    const s = size();
     const monkey = put(hit(art.leap, 'mandir-vaanar', 'the little monkey'));
     const img = picture(monkey);
     let where = { x: -s, y: stage.clientHeight * 0.8 };
@@ -547,46 +467,23 @@ export function openFunny(kit) {
         if (!live(my2)) return;
         img.src = art.sit;
         face(monkey, 1);
-        sfx.play('boing');
         void ctx.say('vaanar');
-        // He swats the bell: ting, ting.
-        for (let i = 0; i < 2; i++) {
-          await wait(420);
-          if (!live(my2)) return;
-          shake(monkey, 7, 300);
-          ctx.ringBell();
-        }
-      } else if (name === 'dada') {
-        await pose('dada', 'laughing');
+        // One soft ring. Dada shows the little visitor how to fold his hands.
+        await wait(460);
         if (!live(my2)) return;
-        const sh = body('dada', 'shoulder');
-        s = Math.max(70, sh.d.width * 0.58);
-        await leapTo({ x: sh.x, y: sh.y }, 1000, stage.clientHeight * 0.22);
+        ctx.ringBell();
+      } else if (name === 'dada') {
+        await pose('dada', 'namaste');
+        if (!live(my2)) return;
+        const d = drawn('dada');
+        await leapTo({ x: d.left - s * 0.32, y: d.bottom }, 1320, s * 0.54);
         if (!live(my2)) return;
         img.src = art.sit;
         face(monkey, 1);
-        sfx.play('boing');
-        laugh('dada');
-        void ctx.say('vaanar_silly');
-      } else if (name === 'prasad') {
-        const c = centreOf(prasadBowl());
-        s = size();
-        ctx.poses('dada', null);
-        // In front of the bowl's left side: clear of Ba, and of the lit agarbatti to its right.
-        await leapTo({ x: c.x - c.w * 0.45, y: c.y + c.h * 0.58 }, 950, stage.clientHeight * 0.2);
+        await wait(700);
         if (!live(my2)) return;
-        img.src = art.cheeks;
-        face(monkey, 1);
-        sfx.play('munch');
-        void pose('ba', 'clapping');
-        laugh('ba');
-        void ctx.say('vaanar_cheeks');
-        for (let i = 0; i < 2; i++) {
-          await wait(520);
-          if (!live(my2)) return;
-          img.animate?.([{ scale: '1' }, { scale: '1.08 0.95' }, { scale: '1' }], { duration: ms(300) });
-          sfx.play('munch');
-        }
+        img.src = art.namaste;
+        sfx.play('chime');
       } else {
         const p = fromScene(FUNNY_SPOTS.namaste);
         ctx.poses('ba', null);
@@ -600,7 +497,6 @@ export function openFunny(kit) {
       }
     }
     mark('vaanar:in');
-    claimed.add('prasad');
     for (const [i, name] of VAANAR.spots.entries()) {
       if (!live(my)) return;
       mark('vaanar:' + name);
@@ -609,7 +505,7 @@ export function openFunny(kit) {
       if (i === VAANAR.spots.length - 1) break;
       // Her turn: a tap and he jumps on (after a moment for the joke to land). A tap
       // on whatever he sits by or on counts too, for a small finger.
-      const by = name === 'bell' ? ctx.props.bell : name === 'dada' ? ctx.people.dada.parentElement : prasadBowl();
+      const by = name === 'bell' ? ctx.props.bell : ctx.people.dada.parentElement;
       const tapped = await tapOr([monkey, by], VAANAR.alone, () => {
         if (!live(my)) return;
         bob(img, 0.16, 400);
@@ -709,14 +605,13 @@ export function openFunny(kit) {
     }
     if (!live(my)) return;
     face(bird, 1);
-    // A feather floats down from his tail, into Dada's hair.
+    // The feather comes to rest beside Kanha, near the rangoli.
     mark('mor:feather');
     await pose('dada', 'namaste');
     if (!live(my)) return;
-    const head = body('dada', 'head');
-    const fh = Math.max(64, head.d.height * 0.26),
-      fw = (fh * 140) / 300;
-    const tip = { x: head.x - head.d.width * 0.04, y: head.y + fh * 0.55 };
+    const fh = Math.max(46, Math.min(stage.clientHeight * 0.115, roomWidth() * 0.088));
+    const fw = (fh * 140) / 300;
+    const tip = fromScene(at(886, 790));
     const feather = put(hit(art.feather, 'mandir-mor-feather', 'a peacock feather'));
     const top = { x: spot.x - w * 0.1, y: spot.y - h * 0.78 };
     standAt(feather, top, fw * 1.6, fh * 1.1);
@@ -748,20 +643,14 @@ export function openFunny(kit) {
       zig?.cancel();
     }
     if (!live(my)) return;
-    // It lands standing up in his hair, like Kanha's.
     standAt(feather, tip, fw, fh);
-    feather.classList.add('is-worn');
-    picture(feather).style.transformOrigin = '50% 100%';
-    picture(feather).style.transform = 'rotate(-26deg)';
     feather.disabled = true;
-    mark('mor:dada');
-    await pose('dada', 'laughing');
-    const worn = body('dada', 'head');
-    standAt(feather, { x: worn.x - worn.d.width * 0.04, y: worn.y + fh * 0.55 }, fw, fh);
-    sfx.play('boing');
-    laugh('dada');
-    ctx.kanha.rest();
-    await Promise.all([ctx.say('mor_dada'), wait(2200)]);
+    picture(feather).style.transformOrigin = '50% 100%';
+    picture(feather).style.transform = 'rotate(38deg)';
+    mark('mor:gift');
+    void pose('ba', 'namaste');
+    sfx.play('mandir_flute');
+    await wait(2050);
     if (!live(my)) return;
     // The fan folds and he walks off the way he came.
     img.src = art.walk;
@@ -781,7 +670,7 @@ export function openFunny(kit) {
     mor,
     /** The helpers, for the round-two surprises (js/world/mandir-more.js); what they
      * put in the room, claim or pose is undone by reset() as for these. */
-    tools: { sprite, hit, put, standAt, travel, bob, shake, fadeOut, face, picture, drawn, body, pose, laugh, tapOr, tapQueue, onRoomTouch, petals, mark, prasadBowl, claim: (what) => claimed.add(what) },
+    tools: { sprite, hit, put, standAt, travel, bob, shake, fadeOut, face, picture, drawn, body, pose, laugh, tapOr, tapQueue, onRoomTouch, petals, mark, claim: (what) => claimed.add(what) },
     /** A tap on a room thing the running surprise uses: true when it is the surprise's. */
     claim(what) {
       return claimed.has(what);

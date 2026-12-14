@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "5114a3db4d2e";
+const CACHE_VERSION = "ba4bed85908d";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -4343,8 +4343,8 @@ const PRECACHE_REVISIONS = {
   "./assets/audio/endings/dahaad3.mp3": "d26dd0fe570f",
   "./assets/audio/endings/darn.mp3": "79f9b7cedc91",
   "./assets/audio/endings/dhol1.mp3": "670b6ee50fd8",
-  "./assets/audio/endings/dhol2.mp3": "5d3e8fa310ab",
-  "./assets/audio/endings/dhol3.mp3": "b1e7fedb3b24",
+  "./assets/audio/endings/dhol2.mp3": "b122d210232e",
+  "./assets/audio/endings/dhol3.mp3": "6190d4dc4050",
   "./assets/audio/endings/dog.mp3": "b72160a2b2c5",
   "./assets/audio/endings/duckstomp.mp3": "6c55c6089933",
   "./assets/audio/endings/dunk.mp3": "7f395080e773",
@@ -5696,8 +5696,8 @@ const PRECACHE_REVISIONS = {
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/way-back.css": "a3e26d3183df",
   "./css/word-alive.css": "9263bf27c94d",
-  "./demo.html": "ce7661c135c9",
-  "./index.html": "0d66c7446f2d",
+  "./demo.html": "4c381c7d411c",
+  "./index.html": "aad6d76c1100",
   "./js/app.js": "60d194222027",
   "./js/audio/ending-sounds.js": "064c60f489fd",
   "./js/audio/music.js": "b1e523427c62",
@@ -5920,13 +5920,13 @@ const PRECACHE_REVISIONS = {
   "./js/world/lazy-screen.js": "8647303991a8",
   "./js/world/living-guidance.js": "969ea229f963",
   "./js/world/mandir-chalisa.js": "511206cb77db",
-  "./js/world/mandir-funny.js": "c5c69f07ff07",
-  "./js/world/mandir-kanha.js": "699d9b749ddb",
-  "./js/world/mandir-more.js": "06c1d672f171",
-  "./js/world/mandir-puja.js": "f336123681a7",
-  "./js/world/mandir-scene.js": "478c622577fa",
-  "./js/world/mandir-surprises.js": "c7646aa9f742",
-  "./js/world/mandir-visitors.js": "73e6fa8f2679",
+  "./js/world/mandir-funny.js": "60835898a1e6",
+  "./js/world/mandir-kanha.js": "e659b4297ba5",
+  "./js/world/mandir-more.js": "ffb7c10fd3cc",
+  "./js/world/mandir-puja.js": "c49d9825180a",
+  "./js/world/mandir-scene.js": "f26a1c1ba350",
+  "./js/world/mandir-surprises.js": "5fad2ba01798",
+  "./js/world/mandir-visitors.js": "faee8b4ecc7e",
   "./js/world/mandir.js": "ed564e344fa8",
   "./js/world/mark-magic.js": "b4df884e2ac0",
   "./js/world/moon-thread.js": "0e34a9005740",

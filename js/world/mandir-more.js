@@ -2,16 +2,12 @@
 // arty thing, like different surprises ... And make them not as spammy also"), run by
 // js/world/mandir-surprises.js with the helpers of js/world/mandir-funny.js. Chosen
 // with Gemini Neon High (runs/home_dec11/d11_surprises/neon/plan1.json):
-//   garba    Ba and Dada dance garba with dandiya sticks. Each tap is a clack and a
-//            step, a little quicker each time; on the sixth Dada twirls once too
-//            often and wobbles, dizzy and laughing, while Ba laughs.
+//   garba    Ba and Dada keep six beats together and end in namaste.
 //   haathi   A baby elephant wanders in, sniffs Dada with its trunk, picks up a
 //            marigold and offers it to Ganpati Bappa, and bows.
 //   chellar  Chellar, her black cat, chases a marigold she slides along the floor
 //            (or taps to toss): a miss, an overshoot, then the catch.
-//   chashma  Dada has lost his glasses and squints about. Baby Ishan, at his feet,
-//            is wearing them. Her taps: they slip down Ishan's nose, go back to Dada,
-//            and back to Ishan again.
+//   chashma  Ishan helps find and return Dada's glasses.
 // Each tap moves the joke on; a tap while a beat plays, or after the end, earns
 // nothing; each goes on by itself if she only watches. Nobody stands on anyone, the
 // lit diya and agarbatti are left alone, nothing touches the prasad, Ba and Dada are
@@ -24,7 +20,7 @@ import { tapAnswers } from './mandir-puja.js';
 export const MORE = Object.freeze(['garba', 'haathi', 'chellar', 'chashma']);
 
 /** Garba: six beats; a tap is a beat (never two closer than `gap`); with no taps a
- * beat comes by itself, sooner each time. The sixth is Dada's twirl. */
+ * beat comes by itself, sooner each time. They finish together. */
 export const GARBA = Object.freeze({ beats: 6, gap: 420, clack: 450, alone: Object.freeze([2600, 2300, 2000, 1800, 1600, 1400]), hold: 2200 });
 /** The elephant: how long each beat waits for her, and how long its funny bit holds. */
 export const HAATHI = Object.freeze({ alone: 4500, hold: 2000 });
@@ -33,11 +29,9 @@ export const CHELLAR = Object.freeze({ pounces: 3, alone: 4000, hold: 2000 });
 /** Dada's glasses: three beats, each waiting this long for her. */
 export const CHASHMA = Object.freeze({ beats: 3, alone: 5000, nudge: 2600, hold: 1800 });
 
-// Where Ishan's eyes are in his pictures (fraction of the picture), how wide Dada's
-// glasses sit on him (fraction of the picture's width), and their tilt in degrees.
+// The glasses rest beside Ishan's hand, below his face.
 export const ON_ISHAN = Object.freeze({
-  looking: Object.freeze({ at: Object.freeze([0.405, 0.345]), w: 0.5, tilt: 7 }),
-  cheer: Object.freeze({ at: Object.freeze([0.423, 0.34]), w: 0.47, tilt: 4 }),
+  looking: Object.freeze({ at: Object.freeze([0.67, 0.73]), w: 0.64, tilt: -8 }),
 });
 // Where Dada's glasses are in his standing pictures (fraction of the picture).
 const DADA_EYES = [0.52, 0.135];
@@ -65,7 +59,7 @@ export function openMore(kit) {
     // Every dancing picture loaded before the first beat, so each clack shows at once.
     const art = SURPRISE_ART.garba;
     await Promise.all(
-      [art.ba, art.baClack, art.dada, art.dadaClack, art.dizzy].map((src) => {
+      [art.ba, art.baClack, art.dada, art.dadaClack].map((src) => {
         const im = new Image();
         im.src = src;
         return Promise.race([im.decode?.().catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
@@ -127,38 +121,27 @@ export function openMore(kit) {
       locked = false;
     }
     if (!live(my)) return;
-    // The sixth: Dada twirls, once, twice, three times... and is dizzy.
+    // The sixth beat belongs to both dancers.
     locked = true;
-    mark('garba:twirl');
+    mark('garba:together');
     sfx.play('mandir_dandiya');
-    sfx.play('whoosh');
-    people.ba.style.scale = '';
-    ctx.poses('ba', 'dandiya-clack');
-    for (let i = 0; i < 6; i++) {
-      people.dada.style.scale = i % 2 ? '1 1' : '-1 1';
-      await wait(120);
-      if (!live(my)) return;
+    sfx.play('mandir_dhol');
+    for (const who of ['ba', 'dada']) {
+      people[who].style.scale = '';
+      ctx.poses(who, 'dandiya-clack');
+      bob(people[who], 0.045, GARBA.clack);
     }
-    people.dada.style.scale = '';
-    await pose('dada', 'dizzy');
+    await wait(GARBA.clack);
     if (!live(my)) return;
-    mark('garba:dizzy');
-    sfx.play('boing');
-    people.dada.style.transformOrigin = '50% 100%';
-    people.dada.animate?.(
-      [{ rotate: '0deg' }, { rotate: '-5deg' }, { rotate: '4deg' }, { rotate: '-3deg' }, { rotate: '2deg' }, { rotate: '0deg' }],
-      { duration: ms(1800), easing: 'ease-in-out' },
-    );
-    void pose('ba', 'clapping');
-    laugh('ba');
-    soon(() => live(my) && laugh('dada'), 500);
-    await Promise.all([ctx.say('garba_dizzy'), wait(GARBA.hold)]);
+    for (const who of ['ba', 'dada']) ctx.poses(who, 'dandiya');
+    await wait(520);
     if (!live(my)) return;
+    mark('garba:namaste');
     // Then, a happy namaste, both of them.
     ctx.poses('dada', 'namaste');
     ctx.poses('ba', 'namaste');
     sfx.play('chime');
-    await wait(1300);
+    await wait(GARBA.hold);
   }
 
   // ---------------------------------------------------------- the baby elephant
@@ -530,35 +513,30 @@ export function openMore(kit) {
     const d = drawn('dada');
     const h = Math.max(110, drawn('ba').height * 0.37);
     const sizes = { looking: [(h * 392) / 524, h], cheer: [(h * 351) / 524, h] };
-    // Ishan sits at Dada's feet, copying him, in his glasses.
+    // Ishan has spotted the glasses by his hand.
     const seat = { x: d.left + d.width * 0.22, y: d.bottom + 2 };
     const ishan = put(hit(art.looking, 'mandir-ishan', 'Ishan'));
     const img = picture(ishan);
-    let look = 'looking';
     const showIshan = (name) => {
-      look = name;
       img.src = art[name];
       standAt(ishan, seat, ...sizes[name]);
     };
     showIshan('looking');
     const specs = put(sprite(art.glasses, 'mandir-chashma'));
-    const specsAt = (box, at, w, tilt) => {
+    const wear = ({p: box, w, tilt}) => {
       const gh = (w * 96) / 240;
       Object.assign(specs.style, { width: w + 'px', height: gh + 'px', left: box.x - w / 2 + 'px', top: box.y - gh / 2 + 'px', rotate: tilt + 'deg' });
-      void at;
     };
-    const onIshan = (slip = 0) => {
-      const r = { left: parseFloat(ishan.style.left), top: parseFloat(ishan.style.top), w: sizes[look][0], h: sizes[look][1] };
-      const g = ON_ISHAN[look];
-      const p = { x: r.left + r.w * g.at[0], y: r.top + r.h * (g.at[1] + slip) };
-      return { p, w: r.w * g.w, tilt: g.tilt + slip * 120 };
+    const besideIshan = () => {
+      const g = ON_ISHAN.looking;
+      return { p: { x: seat.x + sizes.looking[0] * (g.at[0] - 0.5), y: seat.y - h * (1 - g.at[1]) },
+        w: sizes.looking[0] * g.w, tilt: g.tilt };
     };
     const onDada = () => {
       const dd = drawn('dada');
       return { p: { x: dd.left + dd.width * DADA_EYES[0], y: dd.top + dd.height * DADA_EYES[1] }, w: dd.width * 0.42, tilt: 0 };
     };
-    const wear = (spot) => specsAt(spot.p, null, spot.w, spot.tilt);
-    wear(onIshan());
+    wear(besideIshan());
     ishan.animate?.([{ opacity: 0, translate: '0 20%' }, { opacity: 1, translate: '0 0' }], { duration: ms(420), easing: 'ease-out' });
     specs.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: ms(420) });
     sfx.play('giggle');
@@ -572,20 +550,20 @@ export function openMore(kit) {
     });
     ctx.people.dada.style.transformOrigin = '50% 100%';
     sfx.play(sfx.familyCue('dada'));
-    void ctx.say('chashma');
+    const question = Promise.race([ctx.say('chashma'), new Promise(resolve => soon(resolve, 5000))]);
     const els = () => [ishan, ctx.people.dada.parentElement];
     const nudge = () => {
       if (!live(my)) return;
       bob(img, 0.08, 380);
       sfx.play('giggle');
     };
-    /** Fly the glasses from one face to the other. */
+    /** Carry the glasses up beside Ishan, then over to Dada. */
     async function fly(from, to, time = 650) {
       wear(to);
       specs.animate?.(
         [
           { translate: `${from.p.x - to.p.x}px ${from.p.y - to.p.y}px`, scale: String(from.w / to.w) },
-          { translate: `${(from.p.x - to.p.x) / 2}px ${(from.p.y - to.p.y) / 2 - stage.clientHeight * 0.1}px`, offset: 0.5 },
+          { translate: `${(from.p.x - to.p.x) / 2 + from.w * 0.48}px ${(from.p.y - to.p.y) / 2 - stage.clientHeight * 0.1}px`, offset: 0.5 },
           { translate: '0 0', scale: '1' },
         ],
         { duration: ms(time), easing: 'ease-in-out' },
@@ -593,61 +571,39 @@ export function openMore(kit) {
       await wait(time);
     }
 
-    // 1. A tap: they slip down Ishan's nose, and he giggles.
+    // Find them beside his hand, pass them back, then wave together.
     await turn(els(), CHASHMA.alone, nudge, CHASHMA.nudge);
     if (!live(my)) return;
-    mark('chashma:slip');
-    const slipped = onIshan(0.07);
-    specs.animate?.([{ translate: '0 0' }, { translate: `0 ${slipped.p.y - onIshan().p.y}px` }], { duration: ms(350), easing: 'ease-in' });
-    wear(slipped);
-    sfx.play('boing');
-    sfx.play('giggle');
-    bob(img, 0.06, 380);
-    void ctx.say('chashma_ishan');
-    await wait(CHASHMA.hold);
+    mark('chashma:found');
+    sfx.play('chime');
+    bob(specs, 0.38, 650);
+    await question;
     if (!live(my)) return;
-
-    // 2. A tap: back to Dada they fly, and Dada laughs; Ishan claps.
+    await Promise.all([ctx.say('chashma_ishan'), wait(CHASHMA.hold)]);
+    if (!live(my)) return;
     await turn(els(), CHASHMA.alone, nudge, CHASHMA.nudge);
     if (!live(my)) return;
     mark('chashma:dada');
     peer?.cancel();
-    sfx.play('whoosh');
-    await fly(slipped, onDada());
+    await fly(besideIshan(), onDada(), 820);
     if (!live(my)) return;
     specs.hidden = true;
     await pose('dada', 'laughing');
     if (!live(my)) return;
-    laugh('dada');
-    void pose('ba', 'clapping');
-    showIshan('cheer');
-    sfx.play('giggle');
+    sfx.play(sfx.familyCue('dada'));
     void ctx.say('chashma_found');
     await wait(CHASHMA.hold);
     if (!live(my)) return;
-
-    // 3. A tap: Dada puts them back on Ishan, and squints, laughing.
     await turn(els(), CHASHMA.alone, nudge, CHASHMA.nudge);
     if (!live(my)) return;
-    mark('chashma:again');
-    const onHim = onDada();
-    await pose('dada', 'squint-laugh');
-    if (!live(my)) return;
-    specs.hidden = false;
-    sfx.play('pop');
-    await fly(onHim, onIshan(), 600);
-    if (!live(my)) return;
+    mark('chashma:thanks');
+    showIshan('cheer');
+    void pose('ba', 'clapping');
+    bob(img, 0.06, 430);
     sfx.play('giggle');
-    bob(img, 0.1, 400);
-    laugh('dada');
-    await wait(2200);
+    await wait(1550);
     if (!live(my)) return;
-
-    // Ishan hands them back with a wave, and off he goes.
     mark('chashma:out');
-    await fly(onIshan(), onDada(), 500);
-    if (!live(my)) return;
-    specs.hidden = true;
     ctx.poses('dada', null);
     ctx.poses('ba', null);
     await fadeOut(ishan, 400);
