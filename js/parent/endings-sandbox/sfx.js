@@ -28,5 +28,5 @@ export const stopScratch = pass('stopScratch');
 export const startHum = pass('startHum');
 export const humLevel = pass('humLevel');
 export const stopHum = pass('stopHum');
-export const sfx = { unlock, context, ensure, play, familyCue, scratch, stopScratch, startHum, humLevel, stopHum, setMuted, isMuted, NAMES, MASTER_GAIN: host?.sfx?.MASTER_GAIN };
+export const sfx = { unlock, context, ensure, play, endingTrack: host?.sfx?.endingTrack, familyCue, scratch, stopScratch, startHum, humLevel, stopHum, setMuted, isMuted, NAMES, MASTER_GAIN: host?.sfx?.MASTER_GAIN };
 export default sfx;

@@ -20,7 +20,7 @@ function button(label, className, onClick, ...images) {
   btn.className = className;
   btn.setAttribute('aria-label', label);
   btn.append(...images);
-  btn.addEventListener('click', onClick);
+  if (onClick) btn.addEventListener('click', onClick);
   return btn;
 }
 
@@ -42,6 +42,148 @@ const parcels = [
 ];
 const recipients = PEOPLE.filter(person => person.id !== 'rayna');
 const cousins = recipients.filter(person => ['veer', 'ishan'].includes(person.id));
+const cookieGuests = [...cousins, { id:'santa', name:'Santa' }];
+
+// A shared plate, never a second order or a way to earn another keepsake.
+// Mouth coordinates are fractions of the painted image, not the tap area.
+export function shareMilk(scene, guests, cookie = 'choc-cookie') {
+  const tray = document.createElement('div');
+  tray.className = 'milk-tray';
+  const glass = image(christmasArt('milk'), 'milk-glass');
+  const biscuit = image(christmasArt(cookie), 'milk-biscuit');
+  const plate = image('assets/art/final/hide/picnic-plate.webp', 'milk-saucer');
+  const cup = button('Offer a sip of milk to ' + guests[0].name, 'milk-cup', null, glass);
+  const dipLabel = 'Dip a cookie in the milk for ' + guests[0].name;
+  const snack = button(dipLabel, 'milk-cookie', null, plate, biscuit);
+  tray.append(cup, snack);
+  scene.append(tray);
+  const calm = () => document.documentElement.classList.contains('reduced-motion') ||
+    matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const anchor = (art, x, y, align = .5) => {
+    const r = art.getBoundingClientRect();
+    const aspect = art.naturalWidth / art.naturalHeight || 1;
+    const height = Math.min(r.height, r.width / aspect);
+    return { x:r.left + r.width / 2 + (x - .5) * height * aspect,
+      y:r.top + (r.height - height) * align + y * height, height };
+  };
+  const over = (el, e) => {
+    const r = el.getBoundingClientRect(), pad = 14;
+    return e.clientX > r.left-pad && e.clientX < r.right+pad && e.clientY > r.top-pad && e.clientY < r.bottom+pad;
+  };
+  const starts = new Map(), said = new Set();
+  let carried = null;
+  function serve(art, guest, dip, dx = 0, dy = 0) {
+    if (!tray.isConnected || tray.dataset.busy) return;
+    const sip = art === glass, santa = guest.name === 'Santa';
+    const still = calm();
+    const from = anchor(art, .5, sip ? .1 : .5);
+    const face = guest.el.querySelector('img') || guest.el;
+    const mouth = anchor(face, guest.x, guest.y, guest.align);
+    const scale = Math.min(1, mouth.height * (sip ? .25 : .15) / from.height);
+    const x = mouth.x - from.x, y = mouth.y - from.y;
+    const tilt = x < 0 ? -31 : 31;
+    const key = sip ? (santa ? 'milk_santa_sip' : 'milk_sip') : dip ? (santa ? 'milk_santa_dunk' : 'milk_dunk') : '';
+    if (key && !said.has(key)) { said.add(key); void speech.say(key); }
+    tray.dataset.busy = sip ? 'sip' : dip ? 'dip' : 'bite';
+    const later = (ms, act) => setTimeout(() => {
+      if (tray.isConnected && !document.hidden) act();
+    }, ms);
+    const pose = (offset, x, y, a = 0, s = 1) => ({
+      offset, opacity:1, transform:'translate(' + x + 'px,' + y + 'px) rotate(' + a + 'deg) scale(' + s + ')',
+      easing:'ease-in-out'
+    });
+    const frames = [pose(0,dx,dy)];
+    let duration = sip ? 1660 : 950;
+    if (dip) {
+      duration = 2120;
+      const rim = anchor(glass, .5, .13), h = from.height;
+      const overCup = rim.x - from.x, top = rim.y - from.y;
+      // The front wall of the glass hides the bottom of the cookie on each dip.
+      const lip = glass.cloneNode();
+      lip.classList.add('milk-lip');
+      cup.append(lip);
+      frames.push(pose(.19,overCup,top-h*.58,-15,.83), pose(.29,overCup,top-h*.06,-8,.78),
+        pose(.39,overCup,top-h*.52,7,.82),pose(.49,overCup,top-h*.06,13,.78),
+        pose(.61,overCup,top-h*.62,7,.8));
+      if (!still) {
+        later(570, () => sfx.play('drip'));
+        later(990, () => sfx.play('drip'));
+      }
+    }
+    if (sip) {
+      frames.push(pose(.24,x*.77+dx*.23,y*.86+dy*.14,tilt*.15,scale),
+        pose(.34,x,y,tilt*.25,scale),pose(.53,x,y,tilt,scale),
+        pose(.64,x,y,tilt*.85,scale),pose(.75,x,y,tilt,scale),pose(1,0,0));
+    } else {
+      frames.push(pose(dip ? .8 : .57,x,y,-12,scale),pose(.9,x,y,7,scale*.5),
+        {...pose(1,x,y,12,.08),opacity:0});
+    }
+    const contact = still ? 200 : Math.round(duration * (sip ? .49 : dip ? .81 : .59));
+    later(contact, () => {
+      sfx.play(sip ? 'gulp' : 'munch');
+      if (!still) face.animate?.([{translate:'0 0'},{translate:'0 -1.7%'},{translate:'0 .7%'},{translate:'0 0'}],{duration:450});
+      if (santa && !scene.classList.contains('scoop-scene')) face.src = christmasArt('santa-laugh');
+    });
+    // With reduced motion the sip is a still pose at the mouth.
+    const hold = pose(0,x,y,sip ? tilt*.7 : 0,scale);
+    const animation = art.animate(still ? [hold,{...hold,offset:1}] : frames, {duration:still ? 720 : duration,fill:'forwards'});
+    animation.onfinish = () => {
+      cup.querySelector('.milk-lip')?.remove();
+      delete tray.dataset.busy;
+      if (!sip) {
+        biscuit.hidden = true;
+        snack.setAttribute('aria-label','Put another cookie on the plate');
+      }
+      animation.cancel();
+    };
+  }
+  for (const [el,art] of [[cup,glass],[snack,biscuit]]) {
+    const tap = () => {
+      if (tray.dataset.busy || carried != null) return;
+      starts.clear();
+      if (art === biscuit && biscuit.hidden) {
+        biscuit.hidden = false;
+        snack.setAttribute('aria-label',dipLabel);
+        sfx.play('shop_cookie');
+      } else serve(art,guests[0],art === biscuit);
+    };
+    el.addEventListener('click', e => { if (!e.detail) tap(); });
+    el.addEventListener('pointerdown', e => {
+      if (e.button > 0 || carried != null || tray.dataset.busy) return;
+      starts.set(e.pointerId, [e.clientX,e.clientY]);
+      try { el.setPointerCapture(e.pointerId); } catch { /* lifted */ }
+    });
+    el.addEventListener('pointermove', e => {
+      const start = starts.get(e.pointerId);
+      if (!start || art.hidden || (carried != null && carried !== e.pointerId)) return;
+      const dx = e.clientX-start[0], dy = e.clientY-start[1];
+      if (carried == null) {
+        if (Math.hypot(dx,dy) < 9) return;
+        carried = e.pointerId;
+        // A finger resting on the other treat doesn't make a second choice.
+        starts.clear(); starts.set(carried,start);
+      }
+      art.style.translate = dx + 'px ' + dy + 'px';
+    });
+    const release = e => {
+      const start = starts.get(e.pointerId);
+      if (!start) return;
+      starts.delete(e.pointerId);
+      if (carried !== e.pointerId) {
+        if (e.type === 'pointerup') tap();
+        return;
+      }
+      carried = null;
+      art.style.translate = '';
+      if (e.type !== 'pointerup') return;
+      const dip = art === biscuit && over(cup,e);
+      const guest = dip ? guests[0] : guests.find(g => over(g.el,e));
+      if (guest) serve(art,guest,dip,e.clientX-start[0],e.clientY-start[1]);
+    };
+    for (const event of ['pointerup','pointercancel','lostpointercapture']) el.addEventListener(event,release);
+  }
+  return tray;
+}
 
 // The stocking on Ba's wall jingles and shows a different little treat each time.
 const STOCKING_TREATS = ['candy-cane', 'star', 'home/gingerbread', 'ornament-red', 'cookie'];
@@ -133,11 +275,12 @@ export function addChristmasRoom(room, resting) {
     clear(cookie ? 'cookie-choice' : 'recipient');
     const giver = image(christmasArt(cookie ? 'home/give-cookies' : 'home/give-present'), 'fh-xmas-host');
     panel.append(giver);
-    const people = cookie ? cousins : recipients;
+    const people = cookie ? cookieGuests : recipients;
     const group = document.createElement('div');
     group.className = 'fh-xmas-people';
     for (const person of people.slice(page * 3, page * 3 + 3)) {
-      const choice = button(person.name, 'fh-xmas-person', () => receive(person, cookie), image(personPose(person.id, 'christmas-wave')));
+      const choice = button(person.name, 'fh-xmas-person', () => receive(person, cookie),
+        image(person.id === 'santa' ? christmasArt('santa-wave') : personPose(person.id, 'christmas-wave')));
       choice.dataset.recipient = person.id;
       group.append(choice);
     }
@@ -148,8 +291,9 @@ export function addChristmasRoom(room, resting) {
       choosePerson(cookie, false);
     }), 'next'));
     // A small child can tap the person or carry the parcel/plate to them.
-    const carry = button(cookie ? 'carry cookies to a cousin' : 'carry the present to someone', 'fh-xmas-carry', () => {
-      if (speak) void speech.say(cookie ? 'christmas_cookies' : 'christmas_give');
+    const invitation = cookie ? (kept.has('cookie') ? 'christmas_cookies' : 'milk_cousins') : 'christmas_give';
+    const carry = button(cookie ? 'carry cookies to a cousin or Santa' : 'carry the present to someone', 'fh-xmas-carry', () => {
+      if (speak) void speech.say(invitation);
     }, image(christmasArt(cookie ? 'home/cookie-plate' : 'gift-closed')));
     if (!cookie) carry.dataset.parcel = parcel.id;
     carry.onpointerdown = e => {
@@ -169,7 +313,7 @@ export function addChristmasRoom(room, resting) {
       carry.onpointerup = carry.onpointercancel = release;
     };
     panel.append(carry);
-    if (speak) void speech.say(cookie ? 'christmas_cookies' : 'christmas_give');
+    if (speak) void speech.say(invitation);
   }
 
   function receive(person, cookie) {
@@ -186,8 +330,10 @@ export function addChristmasRoom(room, resting) {
       again();
       record('present-' + parcel.id);
     };
+    const santa = person.id === 'santa';
     const receiver = button(cookie ? person.name + ' eating a cookie' : 'open the present with ' + person.name,
-      'fh-xmas-receiver', openGift, image(cookie ? christmasArt('home/' + person.id + '-cookie') : personPose(person.id, 'holding-gift')));
+      'fh-xmas-receiver', openGift, image(santa ? christmasArt('santa-wave') :
+        cookie ? christmasArt('home/' + person.id + '-cookie') : personPose(person.id, 'holding-gift')));
     receiver.dataset.person = person.id;
     if (cookie && person.id === 'ishan') receiver.classList.add('fh-xmas-baby');
     panel.append(receiver);
@@ -207,8 +353,13 @@ export function addChristmasRoom(room, resting) {
       return;
     }
     receiver.disabled = true;
-    sfx.play('munch');
-    void speech.say('word_' + person.word);
+    sfx.play(santa ? 'hoho' : 'munch');
+    void speech.say(santa ? 'milk_santa' : 'word_' + person.word);
+    const mouth = santa ? [.49,.42] : person.id === 'ishan' ? [.39,.52] : [.42,.42];
+    shareMilk(panel, [
+      { el:receiver, name:person.name, x:mouth[0], y:mouth[1] },
+      { el:panel.querySelector('.fh-xmas-host'), name:'Rayna', x:.58, y:.39, align:1 }
+    ]);
     again();
     record('cookie');
     function again() {
@@ -226,6 +377,7 @@ export function addChristmasRoom(room, resting) {
 
   room.append(
     button('choose a Christmas present', 'fh-xmas-gifts', () => open('presents'), image(christmasArt('gift-closed'))),
-    button('share cookies with Veer and Ishan', 'fh-xmas-cookies', () => open('cookies'), image(christmasArt('home/cookie-plate')))
+    button('share cookies and milk with Veer, Ishan and Santa', 'fh-xmas-cookies', () => open('cookies'),
+      image(christmasArt('home/cookie-plate')), image(christmasArt('milk'), 'milk-invitation'))
   );
 }

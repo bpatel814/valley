@@ -1,4 +1,5 @@
 import { encore } from './picture-encore.js';
+import { santa } from './picture-santa.js';
 import { winter } from './picture-winter.js';
 import { costumes } from './picture-costumes.js';
 import { parade } from './picture-parade.js';
@@ -7,6 +8,7 @@ import { wash, cat, pig } from './word-antics.js';
 // Each cue belongs to a visible action. Timings in milliseconds.
 // A body is pinned at the feet, the child's picture at its centre unless specified.
 export const scenes = {
+  ...santa,
   ...winter,
   ...costumes,
   ...parade,

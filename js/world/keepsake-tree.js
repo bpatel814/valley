@@ -8,6 +8,7 @@ import sfx from '../audio/sfx.js';
 import speech from '../audio/speech.js';
 import { paintWayBack, paintClose } from './way-back.js';
 import { VALLEY_THINGS } from './valley-places.js';
+import { shareMilk } from './family-christmas.js';
 
 const artRoot = 'assets/art/final/';
 const ornaments = ['ornament-red', 'ornament-blue', 'ornament-gold', 'ornament-heart'];
@@ -188,7 +189,7 @@ export function keepsakeGarden({ root, field, items, doors = [], dailyVisit }) {
     if (!dialog) return;
     dialogEnd?.();
     dialogEnd = null;
-    if (/^(tree|garden|morning)_|^christmas_hello$/.test(speech.lastResolution().key || '') && speech.isSpeaking()) speech.cancel();
+    if (/^(tree|garden|morning|milk)_|^christmas_hello$/.test(speech.lastResolution().key || '') && speech.isSpeaking()) speech.cancel();
     dialog.close();
     dialog.remove();
     dialog = null;
@@ -606,6 +607,7 @@ export function keepsakeGarden({ root, field, items, doors = [], dailyVisit }) {
     santa.append(image(christmasArt('santa-wave')));
     santa.addEventListener('click', () => { santa.firstChild.src = christmasArt('santa-laugh'); sfx.play('hoho'); });
     scene.append(santa, pile, cast, gift, treasure);
+    shareMilk(scene, [{ el:santa, name:'Santa', x:.49, y:.42 }], 'cookie');
     view.append(scene);
     if (index < 0) { finish(false); return; }
     paintGift();

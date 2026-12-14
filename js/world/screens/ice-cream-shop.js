@@ -6,6 +6,7 @@ import db from '../../state/db.js';
 import speech from '../../audio/speech.js';
 import sfx from '../../audio/sfx.js';
 import { installIdleHelp } from '../idle-help.js';
+import { shareMilk } from '../family-christmas.js';
 import { christmasActive, christmasArt, snowySeason } from '../../data/season.js';
 import {
   SHOP_KEY,
@@ -1134,9 +1135,13 @@ function render(game, editing = false, coinIncoming = false) {
     away = closing || delivering || game.reopened,
     order = orderNow(game);
   const customer = away ? '' : last?.guest || order.guest;
+  // Keep the same plate through every edit to the cocoa. A mistaken cone
+  // needs the whole space for its scoop cabinet until she undoes it.
+  const offerMilk = customer === 'santa' && !last && (!state.dish.base || state.dish.base === 'cocoa');
+  const milk = scene.querySelector('.milk-tray');
   const previousPhase = scene.dataset.phase;
   delete scene.dataset.ringing;
-  for (const child of [...scene.children]) if (!child.dataset.keep) child.remove();
+  for (const child of [...scene.children]) if (!child.dataset.keep && !(offerMilk && child === milk)) child.remove();
   scene.dataset.edit = String(editing);
   const arriving = scene.dataset.customer !== customer;
   scene.dataset.customer = customer;
@@ -1167,6 +1172,10 @@ function render(game, editing = false, coinIncoming = false) {
     character.dataset.tall = String(customer === 'dada' && !!last);
     character.append(image(guestArt(customer, last ? 'tasting' : 'ordering')));
     scene.append(character);
+    // His milk is a side treat. The cocoa order, bell and memory score stay his.
+    if (offerMilk && !milk) {
+      shareMilk(scene, [{ get el() { return scene.querySelector('.scoop-guest'); }, name:'Santa', x:.54, y:.40, align:0 }]);
+    }
   }
   if (last && !away && previousPhase === 'ordering') {
     const delivery = dishPicture(last.dish);

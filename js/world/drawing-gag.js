@@ -6,6 +6,7 @@
 import sfx from '../audio/sfx.js';
 import speech from '../audio/speech.js';
 import { preparePlay, performPlay } from './picture-play.js';
+import { endingReplays } from './ending-replays.js';
 
 const FIRST_PLAY_MS = 1100;
 const DRESS_MS = 1700;            // drawing-alive.js: a dressed drawing turns painted first
@@ -70,6 +71,7 @@ export function playDrawingGag({ stage, preview, gag, png, dressed = false, free
   startAfter = null, speaking = () => speech.isSpeaking(), source = null, still = false }) {
   let on = true, timer;
   const alive = () => on && stage.isConnected;
+  const replays = endingReplays(() => alive() && stage.dataset.phase === 'done');
   const wait = ms => new Promise(resolve => { timer = setTimeout(resolve, ms); });
   stage.classList.add('bridge-gag');
   Object.assign(stage.style, { position:'absolute', pointerEvents:'none', zIndex:1, touchAction:'manipulation' });
@@ -102,9 +104,15 @@ export function playDrawingGag({ stage, preview, gag, png, dressed = false, free
     if (!alive() || still) return;
     stage.classList.add('is-ready');
     Object.assign(stage.style,{ pointerEvents:'auto', cursor:'pointer' });
-    stage.addEventListener('click', act);
+    stage.removeAttribute('aria-hidden');
+    stage.setAttribute('role', 'button');
+    stage.setAttribute('aria-label', 'Play again: ' + gag.title);
+    stage.tabIndex = 0;
+    if (preview.tagName === 'BUTTON') preview.disabled = true;
+    replays.shown(gag.id);
+    replays.bind(stage, () => gag.id, act);
   }
   void run().catch(() => { /* A missing picture must never break a reward. */ });
-  return () => { on = false; clearTimeout(timer); };
+  return () => { on = false; clearTimeout(timer); replays.cancel(); };
 }
 export default { playDrawingGag, cropDrawing };

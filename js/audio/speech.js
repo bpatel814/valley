@@ -145,12 +145,17 @@ export function voiceName() { return null; }
 // ------------------------------------------------------------------ clip playback
 
 // A media element can lose its own playback permission independently of
-// Web Audio. On return, route the *same verified recording* through the
-// recovered graph. Preserve element playback for unsupported codecs.
+// Web Audio. Keep iPad narration on its known-working media route and
+// retry the same verified recording on the graph if playback is denied.
 async function playSrc(src, revoke) {
   const my = token, ctx = sfx.context();
+  const mediaFirst = sfx.default?.preferMedia || !returned;
   try {
-    if (returned && ctx?.state === "running" && ctx.decodeAudioData) {
+    if (mediaFirst) {
+      const result = await playElement(src);
+      if (result !== "error" || my !== token) return result;
+    }
+    if (ctx?.state === "running" && ctx.decodeAudioData) {
       try {
         const clip = await fetch(src);
         if (!clip.ok) throw new Error("missing clip");
@@ -180,6 +185,7 @@ async function playSrc(src, revoke) {
       } catch { /* the element may support this recording format */ }
     }
     if (my !== token) return "cancelled";
+    if (mediaFirst) return "error";
     return await playElement(src);
   } finally {
     if (revoke) { try { URL.revokeObjectURL(src); } catch {} }

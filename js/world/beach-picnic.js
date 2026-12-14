@@ -4,6 +4,7 @@ import progress from '../state/progress.js';
 import speech from '../audio/speech.js';
 import sfx from '../audio/sfx.js';
 import { paintWayBack } from './way-back.js';
+import { shareMilk } from './family-christmas.js';
 
 const base = 'assets/art/final/hide/picnic-';
 const snacks = [['berry','strawberry'],['biscuit','fish biscuit'],['melon','watermelon']];
@@ -21,7 +22,7 @@ function control(label, cls, activate) {
   return el;
 }
 function say(key) {
-  if (!settings.get().muted && speech.isUnlocked()) void speech.say(key);
+  if (!settings.get().muted && speech.isUnlocked()) return speech.say(key);
 }
 export function openPicnic(host, back, packSnack) {
   const view = document.createElement('section');
@@ -39,6 +40,7 @@ export function openPicnic(host, back, packSnack) {
   let mealId;
   let replay;
   let carry;
+  let invited = false;
   const live = () => view.isConnected;
   function showShells() {
     shells.replaceChildren();
@@ -53,6 +55,7 @@ export function openPicnic(host, back, packSnack) {
   function start() {
     mealId = 'picnic-'+(globalThis.crypto?.randomUUID?.() || Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));
     servings=new Map(); replay.hidden=true; tray.hidden=false;
+    view.querySelector('.milk-tray')?.remove();
     view.querySelector('.shore-packed')?.remove();
     for (const [id,toyId] of guests) {
       const el=party.get(id);
@@ -87,13 +90,27 @@ export function openPicnic(host, back, packSnack) {
     sfx.play(id==='cat'?'purr':id==='bear'?'giggle':'chime');
     if(servings.size<guests.length) { say('beach_picnic_yum'); return; }
     pending=true;
+    let shellLine;
     try {
       const order=guests.map(([k])=>servings.get(k)).join('-');
       await progress.recordPlay('beach-picnic',order,mealId);
-      if(live()) {showShells();sfx.play('twinkle');say('beach_picnic_shell');}
+      if(live()) {showShells();sfx.play('twinkle');shellLine=say('beach_picnic_shell');}
     } finally {
       pending=false;
-      if(live()){tray.hidden=true;replay.hidden=false;}
+      if(live()){
+        tray.hidden=true;replay.hidden=false;
+        const dessert = shareMilk(view, [
+          { el:party.get('bear'), name:'Bear', x:.62, y:.39, align:1 },
+          { el:party.get('kitty'), name:'Unicorn Kitty', x:.34, y:.47, align:1 },
+        ]);
+        // Leave the shell line intact. No late question if she's already sharing.
+        dessert.addEventListener('pointerdown', () => { invited = true; }, { once:true });
+        shellLine?.then(() => {
+          if (invited || !dessert.isConnected || document.hidden || speech.isSpeaking()) return;
+          invited = true;
+          void say('milk_picnic');
+        });
+      }
     }
   }
   for(const [id,toyId] of guests) {

@@ -107,7 +107,9 @@ export function showLivingDrawing(button,item,strokes,onPlay,{still=false,plain=
     const color=part?.fill || ((i===0 || (bodyColor && i===1)) && item.color ? item.color : familyInk[item.id]?.[i-1] || palette[i%palette.length]);
     const coords=stroke.map((p,j)=>(j?'L':'M')+p.x.toFixed(2)+' '+p.y.toFixed(2)).join(' ');
     path.setAttribute('d',coords+(stroke.length===1?' l.01 0':''));
-    path.setAttribute('fill',closed?color:'none');
+    // A second loop on top of a matched part is still her ink. Filling the
+    // entire loop again can hide the painted face under a solid disk.
+    path.setAttribute('fill',closed && !(plan && role===undefined) ? color : 'none');
     path.setAttribute('stroke',closed?'#695049':part?.ink || color);
     path.setAttribute('stroke-width',closed?'2.1':'3.4');
     path.setAttribute('stroke-linecap','round'); path.setAttribute('stroke-linejoin','round');
@@ -125,7 +127,7 @@ export function showLivingDrawing(button,item,strokes,onPlay,{still=false,plain=
     const reach=renderDressing({plan,svg,paper,add,strokePaths});
     minX=Math.min(minX,reach.loX); minY=Math.min(minY,reach.loY); maxX=Math.max(maxX,reach.hiX); maxY=Math.max(maxY,reach.hiY);
   }
-  if (!plan && shape) {
+  if (!plain && !plan && shape) {
     const {loX:x,loY:y,w,h}=shape, mid=x+w/2;
     // Mama is never given a face drawn in code (her painted face fills her outline
     // when it fits; otherwise her outline keeps its plain fill).
@@ -217,11 +219,11 @@ export function showLivingDrawing(button,item,strokes,onPlay,{still=false,plain=
 
 // Keep the same painted ink for the gallery and the home ornament. The
 // unmodified point data stays alongside it for resizing and backup.
-export async function livingDrawingPng(item,strokes) {
+export async function livingDrawingPng(item,strokes,{plain=false}={}) {
   if (typeof Image==='undefined' || typeof XMLSerializer==='undefined') return null;
   try {
     const holder=document.createElement('button');
-    showLivingDrawing(holder,item,strokes,()=>{},{still:true});
+    showLivingDrawing(holder,item,strokes,()=>{},{still:true,plain});
     const svg=holder.querySelector('svg'); if (!svg) return null;
     await inlineDressArt(svg);
     // WebKit says an SVG picture has loaded before the paintings inside it are
@@ -283,7 +285,11 @@ function animateDrawing({button,item,motion,paper,svg,shapes,bounds,add,onPlay,d
   if(motion==='lights' && !bulbs.length) {
     for(const p of [.27,.5,.73]) bulbs.push(add('circle',{cx:x+w*p,cy:y+h*(.62-(p%0.2)),r:Math.max(1.2,w*.036),fill:'#f8c344'},paper));
   }
-  for(let i=0;i<4;i++) dots.push(add('circle',{r:Math.max(.8,w*.022),fill:palette[i],opacity:0},over));
+  if(motion==='rock') {
+    for(let i=0;i<3;i++) dots.push(add('circle',{r:Math.max(.8,w*(.023+i*.008)),fill:'#fffdf6',stroke:'#70bfc8','stroke-width':.65,opacity:0},over));
+  } else if(motion!=='roll') {
+    for(let i=0;i<4;i++) dots.push(add('circle',{r:Math.max(.8,w*.022),fill:palette[i],opacity:0},over));
+  }
   svg.appendChild(over);
   let frame=0, wake=0, replay=0;
   const rad=Math.PI;
@@ -291,6 +297,16 @@ function animateDrawing({button,item,motion,paper,svg,shapes,bounds,add,onPlay,d
     const arc=Math.sin(rad*t), beat=Math.sin(rad*4*t)*arc, sway=Math.sin(rad*2*t)*arc;
     let dx=0,dy=0,angle=0,sx=1,sy=1, pivotX=cx,pivotY=cy;
     switch(motion) {
+      case 'rock':
+        // Tip the whole glass from one corner of its foot to the other.
+        angle=12*Math.sin(rad*4*t)*Math.sin(rad*Math.sqrt(t))*(1-.60*t);
+        pivotX=cx+Math.sign(angle)*w*.29; pivotY=y+h;
+        break;
+      case 'roll':
+        // Roll back to her starting spot. Turn by the distance travelled.
+        dx=w*.20*Math.sin(rad*3*t)*Math.sin(rad*t);
+        angle=dx/(w/2)*180/rad;
+        break;
       case 'swing': case 'ring': pivotY=y-h*.12; angle=beat*(motion==='ring'?25:29); break;
       case 'twirl': angle=subject==='candycane'?sway*48:t*360; dy=-h*.11*arc; break;
       case 'nod': pivotY=y+h; angle=beat*10; sy=1-.12*arc; break;
@@ -313,6 +329,13 @@ function animateDrawing({button,item,motion,paper,svg,shapes,bounds,add,onPlay,d
     if(anchored) anchored.setAttribute('transform',`rotate(${angle} ${pivotX} ${pivotY})`);
     bulbs.forEach((b,i)=>{b.setAttribute('opacity',String(.30+.70*(.5+.5*Math.sin(t*rad*5-i)))); b.setAttribute('r',String(Math.max(1.4,w*.035)*(1+.4*Math.max(0,beat))));});
     dots.forEach((dot,i)=>{
+      if(motion==='rock') {
+        const u=Math.max(0,Math.min(1,(t-.12-i*.14)*2.15));
+        dot.setAttribute('cx',String(cx+h*Math.sin(angle*rad/180)*(1-u)+w*(i-1)*.125));
+        dot.setAttribute('cy',String(y+h*(.14-.31*u)));
+        dot.setAttribute('opacity',String(Math.sin(rad*u)*.92));
+        return;
+      }
       const u=(t+i*.19)%1;
       const swim=motion==='swim'||motion==='sail';
       dot.setAttribute('cx',String(swim?x-w*.12-w*.16*u:cx+w*(i-1.5)*.23));
@@ -330,7 +353,8 @@ function animateDrawing({button,item,motion,paper,svg,shapes,bounds,add,onPlay,d
     function tick(now) {
       if(!button.isConnected) return;
       began??=now;
-      const t=Math.min(1,(now-began)/2150);
+      // Settle the pair before the family scene picks up her picture.
+      const t=Math.min(1,(now-began)/(motion==='rock'||motion==='roll'?1320:2150));
       pose(t);
       if(t<1) frame=requestAnimationFrame(tick);
       else if(remaining>0) wake=setTimeout(()=>{if(button.isConnected && !document.hidden) play(remaining-1);},1400);

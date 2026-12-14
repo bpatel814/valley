@@ -67,6 +67,8 @@ export const PAST_ENDINGS = Object.freeze({
 // Keep the id when the same ending is repainted.
 const show = (id, play, who, title) => [{ id, play, who, title, joke:play, pose:play }];
 export const DRAWING_GAGS = Object.freeze({
+  milk: show('santa-grows-out-of-his-trousers','longlegs','santa','Santa grows out of his trousers'),
+  cookie: show('the-cookie-dunks-santa','dunk','santa','The cookie dunks Santa'),
   spider: show("dada-gives-spider-socks","darn","dada","Dada gives the spider socks"),
   snowman: show("dada-copies-snowman","frost","dada","Dada copies the snowman"),
   reindeer: show("veer-copies-reindeer","antler","veer","Veer copies reindeer"),
@@ -134,6 +136,17 @@ const reels = {
   garden:['garden1','garden2','garden3','garden4','chick1','chick2','chick3','nest1','nest2','nest3','props2','props6','yum6','nest4','nest5','nest6'],
 };
 const encoreArt = {
+  longlegs: [
+    'gags/plays/sip1','gags/plays/sip2','gags/plays/sip3','gags/plays/sip4',
+    'gags/plays/sip5','gags/plays/sip6','gags/plays/cuff1','gags/plays/cuff6',
+    'christmas/choc-cookie',
+  ],
+  dunk: [
+    'gags/plays/dunk1','gags/plays/dunk2','gags/plays/dunk3','gags/plays/dunk4',
+    'gags/plays/dunk5','gags/plays/dunk6','gags/plays/sip1','gags/plays/sip2',
+    'gags/plays/cuff2','gags/plays/cuff3','gags/plays/cuff4','gags/plays/cuff5',
+    'christmas/milk','gags/plays/dunk7','gags/plays/dunk8','gags/plays/dunk9',
+  ],
   "snorelift": [
     "riverlight/bear-sleep0",
     "riverlight/bear-sleep1",

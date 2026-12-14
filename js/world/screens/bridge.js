@@ -399,7 +399,7 @@ export const bridge = {
       tapify(button, () => {
         if (!this._alive || this._workView !== view) return;
         sfx.play("tap");
-        speech.object(item.id);
+        if (item.id !== 'milk' && item.id !== 'cookie') speech.object(item.id);
         const rung=this._entry(item).rung, paper=bridgeRungPaper(rung), draft=bridgeOpeningDraft(drafts, rung);
         if (draft) this._start(item,draft.step,draft.strokes,draft.attemptId,draft.coordinateSpace,draft.mode,draft.guideRevision);
         else this._start(item,paper.step,null,null,null,paper.mode);
@@ -453,9 +453,10 @@ export const bridge = {
       tapify(picture,()=>{
         if(!this._alive || view!==this._workView || this._blocked()) return;
         this.item=item;
+        const partial = [0,1,2,3].includes(row.partialRung);
         this._showReward({item,step:row.step||0,png:row.png,
           snapshot:{strokes:row.strokes,coordinateSpace:row.coordinateSpace}, drawingResult:{galleryKey:key},
-          plan:{matched:true}, archived:true});
+          plan:{matched:!partial}, archived:true, rung:partial ? row.partialRung : null, revision:row.guideRevision});
       });
       line.append(picture);
     }
@@ -689,6 +690,7 @@ export const bridge = {
     this._positionStartDot();
     if (this.mode === "heart") this._hideModelSoon(view, item);
     else if (this.mode === "copy" && mode !== "watch") this._quietAfter(speech.say("ui_your_turn_rayna"), tracer);
+    else if (mode !== "watch" && step===0 && (item.id==='milk'||item.id==='cookie')) speech.object(item.id);
     else if (mode !== "watch") speech.say(stagePhrase(step));
   },
 
@@ -1048,10 +1050,12 @@ export const bridge = {
     try {
       if (!await this._rememberModeDraft()) { if (this._active(visit)) this.tracer?.continueDrawing?.(); return false; }
       if (!this._active(visit)) return false;
-      const painted = snapshot.coordinateSpace === 'glyph' ? await livingDrawingPng(item,snapshot.strokes) : null;
+      const painted = snapshot.coordinateSpace === 'glyph'
+        ? await livingDrawingPng(item,snapshot.strokes,{plain:rung != null && !plan.matched}) : null;
       if (!this._active(visit)) return false;
       const png = painted || this.tracer.ink?.toPNG?.(512,512) || null;
-      const savedPicture = await saveBridgePicture({ id: item.id, step, png, strokes: snapshot.strokes, coordinateSpace:snapshot.coordinateSpace, attemptId });
+      const savedPicture = await saveBridgePicture({ id: item.id, step, png, strokes: snapshot.strokes,
+        coordinateSpace:snapshot.coordinateSpace, attemptId, partialRung:plan.matched ? null : rung, guideRevision:this.guideRevision });
       if (!savedPicture) throw new Error("picture refused");
       if (!this._active(visit)) return false;
       const prior = this._pictureIndex?.get(item.id) || [];
@@ -1099,7 +1103,7 @@ export const bridge = {
     }
   },
 
-  _showReward({ item, step, png, snapshot, drawingResult, playResult, plan, climb=null, rung=null, archived=false }) {
+  _showReward({ item, step, png, snapshot, drawingResult, playResult, plan, climb=null, rung=null, archived=false, revision=this.guideRevision }) {
     this._destroyTracer();
     const view = this._workView;
     this._finishing = false;
@@ -1116,12 +1120,13 @@ export const bridge = {
 
     const preview = this.main.querySelector(".bridge-preview");
     preview.setAttribute('aria-label', `play with your drawing of ${item.label}`);
-    const playSound=motion => sfx.play(({ring:'ding',open:'unwrap',lights:'chime',wave:'snow',twirl:'sparkle',swing:'ding',swim:'bubble',sail:'splash',fly:'whoosh',hop:'boing',dance:'giggle',nod:'twinkle'})[motion] || 'tap');
+    const playSound=motion => sfx.play(({rock:'bubble',roll:'shop_cookie',ring:'ding',open:'unwrap',lights:'chime',wave:'snow',twirl:'sparkle',swing:'ding',swim:'bubble',sail:'splash',fly:'whoosh',hop:'boing',dance:'giggle',nod:'twinkle'})[motion] || 'tap');
+    const unfinished = rung != null && !plan?.matched && snapshot?.strokes?.length > 0;
     if (snapshot?.coordinateSpace === 'glyph' && snapshot.strokes?.length) {
-      this._stopDrawing=showLivingDrawing(preview,item,snapshot.strokes,playSound);
+      this._stopDrawing=showLivingDrawing(preview,item,snapshot.strokes,playSound,{plain:unfinished});
     } else if (png) this._stopDrawing=showSavedDrawing(preview,item,png,playSound);
     if (drawingResult && drawingResult.earned) preview.classList.add("earned-sticker");
-    // A clean finish brings a funny ending once her drawing has played: someone she
+    // A matched finish brings a funny ending once her drawing has played: someone she
     // loves does a silly thing with it (js/world/drawing-gag.js). Whether is earned
     // (js/state/drawing-gags.js); which one is the surprise.
     const helped = !!this._helped, living = this._stopDrawing;
@@ -1152,10 +1157,15 @@ export const bridge = {
       : bridgeNextAfter(item, climb, shelf, candidate => this._entry(candidate));
     const nextPaper = bridgeRungPaper(next.rung);
     const rungName = ["on the road", "on the dots", "beside the picture", "by heart"][next.rung];
-    const primary = iconButton("next","Draw "+next.item.label+" "+rungName,"bridge-primary", () => {
+    const primary = iconButton("next",(unfinished ? "Continue drawing " : "Draw ")+next.item.label+" "+rungName,"bridge-primary", () => {
       if (!this._alive || this._workView !== view) return;
       sfx.play("tap");
-      this._start(next.item,nextPaper.step,null,null,null,nextPaper.mode);
+      if (unfinished) {
+        // The kept picture is safe. Continue the actual lines in a new attempt.
+        const newer = this._modeDrafts.get(bridgeDraftSlot(item.id,step,nextPaper.mode));
+        if (newer) this._start(item,step,null,null,null,nextPaper.mode);
+        else this._start(item,step,snapshot.strokes,null,snapshot.coordinateSpace,nextPaper.mode,revision);
+      } else this._start(next.item,nextPaper.step,null,null,null,nextPaper.mode);
     });
     primary.innerHTML='';
     primary.dataset.nextId=next.item.id; primary.dataset.nextStep=String(nextPaper.step); primary.dataset.nextRung=String(next.rung);

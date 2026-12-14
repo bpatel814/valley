@@ -1,4 +1,5 @@
-// A clean finish on any rung earns the selected scene where one exists.
+// A matched finish on any rung earns a scene, including after a retry.
+// The ladder still records independent finishes separately.
 // Other pictures still come alive. History includes the retired catalogue.
 // New key, rides in Grown-ups backups (BACKUP_KV_KEYS): { v, road, last, recent, seen }.
 //   road    clean road finishes so far (whole number; counted, no longer gating)
@@ -44,8 +45,8 @@ export function gagFrom(gag) {
 export function gagEarned({ matched = false, helped = false, rung = null, archived = false } = {}, record = {}) {
   const r = normaliseGagRecord(record);
   const played = Number.isInteger(rung) ? rung : null;
-  if (archived || !matched || helped || played == null || played < RUNG_ROAD || played > RUNG_HEART) return { earned: false, record: r };
-  return { earned: true, record: played === RUNG_ROAD ? { ...r, road: r.road + 1 } : r };
+  if (archived || !matched || played == null || played < RUNG_ROAD || played > RUNG_HEART) return { earned: false, record: r };
+  return { earned: true, record: !helped && played === RUNG_ROAD ? { ...r, road: r.road + 1 } : r };
 }
 
 /** Which gag: only those open on this rung; a newly opened one she has never seen

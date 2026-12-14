@@ -1,4 +1,5 @@
 import { preparePlay, performPlay } from './picture-play.js';
+import { endingReplays } from './ending-replays.js';
 import { savedNameAct, nextNameAct } from '../data/name-acts.js';
 import { familyCue } from '../audio/sfx.js';
 import { PEOPLE, TOYS, personPose } from '../data/people.js';
@@ -111,7 +112,7 @@ function control(className, name, action) {
   const node = document.createElement('button');
   node.type = 'button'; node.className = className;
   node.setAttribute('aria-label', name);
-  node.addEventListener('click', action);
+  if (action) node.addEventListener('click', action);
   return node;
 }
 
@@ -156,24 +157,27 @@ export function mountParcel({scene, visitor, picture, ink, person, winter, editi
     if (frames[0].offset) frames.unshift({...frames[0], offset:0});
     motions.push(node.animate(frames, {duration, fill:'both'}));
   }
-  function playAct() {
+  async function playAct() {
     if (act.play) {
       const run = takeId;
       const alive = () => run === takeId && active() && stage.isConnected;
       const play = act.play;
-      frames.then(images => {
-        if (alive() && images) performPlay({ stage, play, images, tag, sound:key => sound(key, 'ending'), alive, still:reduced() });
-        else if (alive()) delete scene.dataset.act;
-      });
+      const images = await frames;
+      if (alive() && images) await performPlay({ stage, play, images, tag, sound:key => sound(key, 'ending'), alive, still:reduced() });
+      else if (alive()) delete scene.dataset.act;
       return;
     }
     sound(act.sound, 'ending');
-    if (!act.cues || reduced()) return;
-    move(stage, act.group);
-    act.layers.forEach(([, , , size, track], i) => move(stage.children[i], track, size));
-    for (const [ms, key] of act.cues.slice(1)) {
-      cues.push(setTimeout(() => { if (active()) sound(key, 'ending'); }, ms));
+    if (reduced()) return;
+    if (act.cues) {
+      move(stage, act.group);
+      act.layers.forEach(([, , , size, track], i) => move(stage.children[i], track, size));
+      for (const [ms, key] of act.cues.slice(1)) {
+        cues.push(setTimeout(() => { if (active()) sound(key, 'ending'); }, ms));
+      }
     }
+    // Older saved surprises animate with keyframes or CSS instead of a canvas.
+    await Promise.allSettled(stage.getAnimations({subtree:true}).map(m => m.finished));
   }
   function dressStage() {
     stage.replaceChildren();
@@ -201,6 +205,10 @@ export function mountParcel({scene, visitor, picture, ink, person, winter, editi
   }
   dressStage();
   let guest = person, opened = false, take = 0, timer = 0;
+  let selected = 0, playing = false;
+  const replays = endingReplays(() => active() && !playing && scene.dataset.phase !== 'unwrap');
+  const joke = (who, item, index = selected) => who === person && item && !item.giftOnly ? index : null;
+  const current = () => opened ? joke(guest, act) : null;
   let playingEdition = currentEdition, partner, beats = [], echoes = [];
   function quiet() {
     echoes.forEach(clearTimeout);
@@ -242,16 +250,18 @@ export function mountParcel({scene, visitor, picture, ink, person, winter, editi
     clearTimeout(timer);
     timer = setTimeout(() => { if (active()) fn(); }, ms);
   }
-  const toy = control('parcel-toy', action, () => tapGift(true));
+  const toy = control('parcel-toy', action);
+  replays.bind(toy, () => null, () => tapGift(true));
   const prop = img(giftArt(key)); toy.append(prop);
-  const box = control('parcel-box', 'Open the parcel for ' + person.name, open);
+  const box = control('parcel-box', 'Open the parcel for ' + person.name);
+  replays.bind(box, current, open);
   const wrap = img(winter ? christmasArt('gift-closed') : art('stories/basket'), 'parcel-wrapping');
   box.append(wrap);
   if (!winter) box.append(img(art('stories/ribbon'), 'parcel-ribbon'));
   const tag = control('parcel-tag', 'Hear your ' + person.name + ' tag', () => speak(person.word));
   tag.append(ink);
   visitor.setAttribute('aria-label', action + ' with ' + guest.name);
-  visitor.addEventListener('click', () => opened ? tapGift(false) : open());
+  replays.bind(visitor, current, () => opened ? tapGift(false) : open());
   const gathering = document.createElement('div');
   gathering.className = 'parcel-guests';
   gathering.setAttribute('role', 'group');
@@ -262,9 +272,10 @@ export function mountParcel({scene, visitor, picture, ink, person, winter, editi
     || PEOPLE.find(who => who !== person && !labels[who.word]);
   const friends = [person, ...sorted, ...(newFriend ? [newFriend] : [])];
   for (const who of friends) {
-    const node = control('parcel-guest', 'Give the ' + key + ' to ' + who.name, () => {
+    const node = control('parcel-guest', 'Give the ' + key + ' to ' + who.name);
+    replays.bind(node, () => joke(who, act), () => {
       if (!active()) return;
-      if (!opened) open();
+      if (!opened) { open(); return; }
       guest = who; pickPartner();
       speak(who.word); perform();
     });
@@ -288,7 +299,6 @@ export function mountParcel({scene, visitor, picture, ink, person, winter, editi
     shelf.className = 'parcel-tag-shelf'; shelf.setAttribute('role','group');
     shelf.setAttribute('aria-label','Gifts you have written for ' + person.name);
     const tags = [{snapshots, giftEdition:currentEdition, nameAct:act?.id}, ...earlier];
-    let selected=0;
     function show(index) {
       if (!active()) return;
       selected=index;
@@ -307,7 +317,8 @@ export function mountParcel({scene, visitor, picture, ink, person, winter, editi
     function addHistoryTag(index) {
       const item = tags[index];
       const oldKey = nameGift(person, item.giftEdition ?? Math.max(0,currentEdition-index))[0];
-      const button = control('parcel-history-tag', 'Replay ' + person.name + ' gift ' + (tags.length-index) + ', ' + oldKey, () => show(index));
+      const button = control('parcel-history-tag', 'Replay ' + person.name + ' gift ' + (tags.length-index) + ', ' + oldKey);
+      replays.bind(button, () => joke(person, savedAct(item), index), () => show(index));
       button.dataset.tagIndex = String(index);
       button.setAttribute('aria-pressed',String(index===selected));
       button.append(img(giftArt(oldKey)), inkLabel(person.word,item.snapshots,'parcel-history-ink',index===0 ? undefined : item.inkColors || []));
@@ -389,7 +400,12 @@ export function mountParcel({scene, visitor, picture, ink, person, winter, editi
       void scene.offsetWidth;
       scene.classList.add('is-playing');
     }
-    if (show) playAct();
+    if (show) {
+      replays.shown(selected);
+      playing = true;
+      const run = takeId;
+      void playAct().finally(() => { if (run === takeId) playing = false; });
+    }
     else sound(effect);
   }
   function open() {
@@ -407,7 +423,7 @@ export function mountParcel({scene, visitor, picture, ink, person, winter, editi
     scene.dataset.phase = 'delivery';
     sound(familyCue(person.id, 'whoosh'));
     after(open, act ? 950 : reduced() ? 1000 : 2000);
-  }, destroy() { clearTimeout(timer); stopAct(); quiet(); scene.remove(); }};
+  }, destroy() { clearTimeout(timer); replays.cancel(); stopAct(); quiet(); scene.remove(); }};
 }
 
 function wearableSpot(key, guest) {

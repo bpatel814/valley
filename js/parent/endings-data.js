@@ -33,7 +33,8 @@ export function drawAlongShelves(gags = DRAWING_GAGS) {
   const christmasShelf = drawingShelf({}, new Date(2026, 11, 20)).map(item => item.id).filter(id => !own.includes(id));
   const winter = new Set(WINTER_DRAWINGS.map(item => item.id));
   const lastWinter = christmasShelf.reduce((at, id, i) => winter.has(id) ? i : at, -1);
-  const christmas = christmasShelf.slice(0, lastWinter + 1);
+  // The star joins the winter row. The snack pair stays on Every day.
+  const christmas = christmasShelf.slice(0, lastWinter + 1).filter(id => winter.has(id) || id === 'star');
   const halloween = drawingShelf({}, new Date(2026, 9, 31)).map(item => item.id).filter(id => !july.includes(id) && !own.includes(id));
   const family = FAMILY_DRAWINGS.map(item => item.id).filter(id => !own.includes(id));
   const placed = new Set([...own, ...christmas, ...halloween, ...family]);
@@ -44,7 +45,7 @@ export function drawAlongShelves(gags = DRAWING_GAGS) {
   return [
     { id: 'own', title: 'Her own', note: 'All year, first on every shelf.', ids: own },
     { id: 'christmas', title: 'Christmas', note: 'December.', ids: christmas },
-    { id: 'everyday', title: 'Every day', note: 'All year (after the Christmas pictures in December).', ids: everyday },
+    { id: 'everyday', title: 'Every day', note: 'All year. Milk and cookies open the second page.', ids: everyday },
     { id: 'family', title: 'Family shelf', note: 'Arrives January 2.', ids: family },
     { id: 'halloween', title: 'Halloween', note: 'October 15 to November 3.', ids: halloween },
     { id: 'other', title: 'Other pictures', note: '', ids: other },

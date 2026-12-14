@@ -167,7 +167,39 @@ function lineForms(subject) {
   });
 }
 
-export const DRAWINGS = [...SUBJECTS, ...WINTER_DRAWINGS, ...FAMILY_DRAWINGS].map((subject) => Object.freeze({
+// A complete glass and rim, or a cookie with one chip, on her first try.
+// The dots revisit those same turns and add two details she can make her own.
+const SNACK_DRAWINGS = [
+  {
+    id: 'milk', label: 'glass of milk', art: 'christmas/milk', color: '#ceecf4', motion: 'rock', intro: 2,
+    guideDescription: 'Down, round the bottom, up and over. Curve the rim, then add a glint and the foot of the glass.',
+    strokes: [
+      'M20 19 L29 83 C30 92 70 92 71 83 L80 19 C80 7 20 7 20 19 Z',
+      'M20 19 C24 30 76 30 80 19',
+      'M30 34 L33 58',
+      'M29 77 C36 84 64 84 71 77',
+    ],
+  },
+  {
+    id: 'cookie', label: 'chocolate chip cookie', art: 'christmas/choc-cookie', color: '#f5bd63', motion: 'roll', intro: 2,
+    guideDescription: 'One big round cookie and a little loop for chocolate. Add two more chocolate chips.',
+    strokes: [
+      'M50 12 C29 12 12 29 12 50 C12 71 29 88 50 88 C71 88 88 71 88 50 C88 29 71 12 50 12 Z',
+      'M47 41 C34 41 34 61 47 61 C60 61 60 41 47 41 Z',
+      'M64 24 C54 24 54 39 64 39 C74 39 74 24 64 24 Z',
+      'M34 61 C24 61 24 76 34 76 C44 76 44 61 34 61 Z',
+    ],
+  },
+].map(item => ({
+  ...item,
+  // Scrapbook stickers and parent thumbnails use this SVG directly. Keep
+  // the simple guide under the illustration if the art cannot load.
+  model: '<g transform="translate(6 6) scale(.88)" stroke="#62483b" stroke-width="2.5" stroke-linecap="round">' +
+    item.strokes.map((d,i) => `<path d="${d}" fill="${!i ? item.color : item.id === 'cookie' ? '#773f2c' : 'none'}"/>`).join('') +
+    `</g><image width="100" height="100" href="assets/art/final/${item.art}.webp"/>`,
+}));
+
+export const DRAWINGS = [...SUBJECTS, ...WINTER_DRAWINGS, ...FAMILY_DRAWINGS, ...SNACK_DRAWINGS].map((subject) => Object.freeze({
   ...subject,
   guideDescription: subject.guideDescription || GUIDE_DESCRIPTIONS[subject.id],
   guideRevision: LEGACY_GUIDES[subject.id] ? 2 : 1,
@@ -187,16 +219,20 @@ const halloweenIds = new Set(['pumpkin','friendlyghost','spider','skeleton','wit
 export const HER_OWN_DRAWINGS = Object.freeze(['bearfriend', 'chellarfriend', 'mamaportrait', 'paperboat']);
 export function drawingShelf(preferences = {}, date = seasonNow()) {
   const own = HER_OWN_DRAWINGS.map(id => DRAWING_BY_ID[id]);
+  // Keep the first page familiar. Milk peeks out of its next arrow and the
+  // pair sit together at the beginning of page two, even with holidays off.
+  const snacks = SNACK_DRAWINGS.map(item => DRAWING_BY_ID[item.id]);
+  const shelf = ([first, ...rest]) => [...own, first, ...snacks, ...rest];
   const notOwn = item => !HER_OWN_DRAWINGS.includes(item.id);
   const everyday = DRAWINGS.filter(item => !item.art && !halloweenIds.has(item.id));
   if (christmasActive(preferences,date)) {
     const winter = WINTER_DRAWINGS.map(item => DRAWING_BY_ID[item.id]);
     winter.splice(2,0,DRAWING_BY_ID.star);
-    return [...own, ...winter, ...everyday.filter(item => item.id !== 'star')];
+    return shelf([...winter, ...everyday.filter(item => item.id !== 'star')]);
   }
-  if (halloweenActive(preferences,date)) return [...own, ...DRAWINGS.filter(item => halloweenIds.has(item.id)), ...everyday];
+  if (halloweenActive(preferences,date)) return shelf([...DRAWINGS.filter(item => halloweenIds.has(item.id)), ...everyday]);
   const family = FAMILY_DRAWINGS.map(item => DRAWING_BY_ID[item.id]).filter(notOwn);
-  return [...own, ...family.slice(0,1), DRAWING_BY_ID.icecream, ...family.slice(1), ...everyday.filter(item => item.id !== 'icecream')];
+  return shelf([family[0], DRAWING_BY_ID.icecream, ...family.slice(1), ...everyday.filter(item => item.id !== 'icecream')]);
 }
 
 export function drawingById(id) {

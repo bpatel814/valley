@@ -124,6 +124,10 @@ function applySettings() {
 
 function unlockAudio() {
   const first = !speech.isUnlocked();
+  try {
+    if (!settings.get().muted && navigator.audioSession && navigator.audioSession.type === 'auto')
+      navigator.audioSession.type = 'playback';
+  } catch { /* Safari versions without a writable media session */ }
   speech.unlock();
   // Music Band and other quiet rooms can deliberately stop the bed.
   if (first) music.start();

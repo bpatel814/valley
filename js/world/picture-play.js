@@ -3,14 +3,22 @@
 // clock as the soundtrack. No change to a saved drawing, tag or letter.
 import { scenes } from './picture-scenes.js';
 import { gagArt } from '../data/drawing-gags.js';
+import sfx from '../audio/sfx.js';
 
 export async function preparePlay(play) {
   try {
     return await Promise.all(gagArt({play}).map(async key => {
-      const image = new Image();
-      image.src = 'assets/art/final/' + key + '.webp';
-      await image.decode();
-      return image;
+      // One transient decode failure must not discard all the other poses.
+      for (let attempt = 0; ; attempt++) {
+        const image = new Image();
+        image.src = 'assets/art/final/' + key + '.webp';
+        try { await image.decode(); return image; }
+        catch (error) {
+          if (image.complete && image.naturalWidth) return image;
+          if (attempt) throw error;
+          await new Promise(resolve => setTimeout(resolve, 240));
+        }
+      }
     }));
   } catch { return null; }
 }
@@ -95,6 +103,7 @@ export async function performPlay({ stage, play, images, art, letter, tag, sound
   const body = (pose,x,y,h,angle=0,flip=false) => draw(images[pose-1],x,y,h,angle,.5,1,flip);
   const ink = (x,y,size,angle=0,ax=.5,ay=.5,flip=false) =>
     draw(prop,x,y,size/Math.max(1,prop.width/prop.height),angle,ax,ay,flip);
+  const track = !still && alive() && sfx.endingTrack?.(play);
   const start = performance.now();
   let cue = 0;
   stage.dataset.play = play;
@@ -103,9 +112,13 @@ export async function performPlay({ stage, play, images, art, letter, tag, sound
     const t = still ? duration : Math.min(duration,performance.now()-start);
     ctx.clearRect(-61,0,122,102);
     paint({t, body, ink, ctx, track:(...keys)=>at(t,...keys)});
-    if (!still) while (cue < cues.length && cues[cue][0] <= t) sound(cues[cue++][1]);
+    if (!still) while (cue < cues.length && cues[cue][0] <= t) {
+      const key = cues[cue++][1];
+      if (!track?.active) sound(key);
+    }
     if (t === duration) break;
     await new Promise(requestAnimationFrame);
   }
   if (alive()) stage.dataset.finished = 'true';
+  else if (track) track.stop();
 }

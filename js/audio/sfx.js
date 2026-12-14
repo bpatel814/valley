@@ -50,6 +50,53 @@ const BELLS = new Set(["shop_bell", "shop_coin", "shop_count", "shop_jar", "shop
 const AC = typeof window !== "undefined"
   ? (window.AudioContext || window.webkitAudioContext)
   : null;
+// On iPad the narrator's media route may work even when an apparently
+// running AudioContext is inaudible. Each short soundtrack below is a
+// bounce of the exact same timed effects, with the default sliders baked in.
+const appleTouch = typeof navigator !== "undefined" &&
+  (/iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
+let player = null, soundtrack = null;
+function primePlayer() {
+  if (player || (!appleTouch && AC) || typeof Audio !== "function") return;
+  try {
+    const a = player = new Audio();
+    a.preload = "auto";
+    a.src = "data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA==";
+    a.play()?.catch(() => { if (a === player && a.src.startsWith("data:")) player = null; });
+  } catch { player = null; }
+}
+function stageVolume() {
+  if (!soundtrack) return;
+  if (muted || !effectsGain()) { soundtrack.stop(); return; }
+  try { player.volume = Math.min(1, effectsGain() / .56); } catch {}
+}
+function endingTrack(play) {
+  soundtrack?.stop();
+  if (muted || currentSettings().muted || hidden() || !effectsGain() || !/^[a-z]+[0-9]*$/i.test(play)) return null;
+  primePlayer();
+  const a = player;
+  if (!a) return null;
+  let timer;
+  const track = soundtrack = { active: true, stop() {
+    if (track !== soundtrack) return;
+    track.active = false;
+    soundtrack = null;
+    clearTimeout(timer);
+    a.onerror = a.onended = null;
+    a.pause();
+  } };
+  stageVolume();
+  try {
+    a.src = "assets/audio/endings/" + play + ".mp3";
+    a.onerror = a.onended = track.stop;
+    // Never layer the two paths. If media is denied or does not begin,
+    // subsequent actions use their individual live cues, without catch-up.
+    timer = setTimeout(() => { if (!a.currentTime) track.stop(); }, 450);
+    a.play()?.catch(track.stop);
+  } catch { track.stop(); }
+  return track;
+}
 
 // out(u) = tanh(2u) for u in [-1, 1]: the WaveShaper's input range maps to +/- 2 of
 // signal, and |out| < 1 always.
@@ -151,7 +198,9 @@ function createGraph() {
 
 /** Also called in the capture phase on later gestures, before a game makes sound. */
 export function unlock() {
-  if (!AC || hidden()) return null;
+  if (hidden()) return null;
+  if (!muted && !currentSettings().muted) primePlayer();
+  if (!AC) return null;
   if (ctx && typeof performance !== "undefined") checkClock();
   if (!ctx || ctx.state === "closed" || rebuildOnTap) createGraph();
   resumeAudio();
@@ -172,6 +221,8 @@ export function ensure() {
 function leaveAudio() {
   if (away) return;
   away = true;
+  soundtrack?.stop();
+  player = null;
   clearTimeout(probe);
   if (!ctx) return;
   stopScratch();
@@ -216,6 +267,7 @@ function applyCeiling(seconds) {
 export function setMuted(v) {
   explicitMute = true;
   muted = !!v;
+  stageVolume();
   applyCeiling(0.08);
   if (muted) { stopScratch(); stopHum(true); }
 }
@@ -230,7 +282,8 @@ bus.on("mute:changed", (d) => {
 // A volume slider move (settings.volume / settings.effectsVolume) must be heard right
 // away, including mid-sound: ramp the shared ceiling, which every sound already runs
 // through, so nothing needs to touch each voice individually.
-bus.on("settings:changed", () => applyCeiling(0.08));
+bus.on("settings:changed", () => { applyCeiling(0.08); stageVolume(); });
+bus.on("screen:leave", () => soundtrack?.stop());
 
 // Pick up a persisted mute once, at unlock. A later settings read must never undo a
 // mute the child just tapped, so an explicit setMuted() or a bus event wins forever.
@@ -1207,7 +1260,7 @@ export function stopHum(now = false) {
 }
 
 export const sfx = {
-  unlock, context, ensure, play, familyCue, scratch, stopScratch, startHum, humLevel, stopHum,
+  unlock, context, ensure, play, endingTrack, preferMedia: appleTouch, familyCue, scratch, stopScratch, startHum, humLevel, stopHum,
   setMuted, isMuted, NAMES, MASTER_GAIN,
 };
 export default sfx;

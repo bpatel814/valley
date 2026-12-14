@@ -121,6 +121,42 @@ body:has(.valley-home,.welcome-world) #parent-entry .rv-parent-entry.is-compact 
 .keepsake-workshop.is-morning .keepsake-board { left:40%; }
 .morning-family { position:absolute; inset:0; z-index:3; pointer-events:none; }
 .morning-family > button { pointer-events:auto; }
+/* Shared milk and cookies. Pictures float out of the tray, but the two
+   large touch areas stay put so a finger can change direction or let go. */
+.milk-tray {
+  position:absolute; display:flex; align-items:flex-end; z-index:6; pointer-events:none;
+  width:clamp(110px,25vmin,218px); height:clamp(68px,16vmin,140px);
+}
+#app .milk-tray > button {
+  position:relative; box-sizing:border-box; min-width:48px; min-height:48px;
+  padding:0; border:0; background:transparent; touch-action:none; pointer-events:auto;
+  -webkit-touch-callout:none; cursor:pointer; height:100%; width:46%;
+}
+#app .milk-tray > button.milk-cookie { width:54%; height:75%; }
+#app .milk-tray img {
+  position:absolute; inset:0; width:100%; height:100%; object-fit:contain;
+  pointer-events:none; user-select:none; filter:drop-shadow(0 3px 2px #6c412850);
+}
+#app .milk-tray .milk-glass { transform-origin:50% 10%; z-index:1; }
+#app .milk-tray .milk-biscuit { inset:9% 15% auto; width:70%; height:71%; z-index:2; }
+#app .milk-tray .milk-biscuit[hidden] { display:none; }
+#app .milk-tray .milk-lip {
+  z-index:3; clip-path:polygon(0 10%,12% 15%,30% 18%,70% 18%,88% 15%,100% 10%,100% 100%,0 100%); filter:none;
+}
+.fh-xmas-play .milk-tray { left:44%; bottom:4%; transform:translateX(-50%); }
+#app .fh-room .fh-xmas-cookies { left:45%; width:15%; display:flex; align-items:center; }
+#app .fh-xmas-cookies img { width:60%; }
+#app .fh-xmas-cookies .milk-invitation { order:-1; width:40%; margin-bottom:9%; }
+.beach-picnic .milk-tray { left:calc(50% + min(22vw, 29vmin)); bottom:7%; transform:translateX(-50%); }
+.morning-family .milk-tray {
+  left:1.3%; bottom:9%; width:clamp(100px,13vw,160px); height:clamp(60px,13dvh,105px);
+}
+.scoop-scene .milk-tray { left:17%; bottom:26%; height:clamp(50px,13vmin,116px); }
+.scoop-scene[data-presenting] .milk-tray { visibility:hidden; }
+@media (orientation:portrait) {
+  .morning-family .milk-tray { left:22%; bottom:22%; }
+  .fh-xmas-play .milk-tray { left:43%; bottom:6%; }
+}
 .morning-person { position:absolute; right:1%; bottom:5%; width:30%; height:70%; object-position:center bottom; }
 .morning-family.is-done .morning-person { right:3%; width:25%; height:58%; }
 .morning-parcel { position:absolute; left:51%; bottom:3%; width:15%; height:21%; }
