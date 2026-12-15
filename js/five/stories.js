@@ -1,4 +1,5 @@
 import { outdoorArt } from '../data/outdoor-art.js';
+import { scene as jingle } from './jingle.js';
 import { scene as cone } from './cone.js';
 import { scene as coat } from './coat.js';
 import { scene as glove } from './glove.js';
@@ -8,6 +9,7 @@ import { scene as dunk } from './dunk.js';
 import { scene as dadap } from './dadap.js';
 import { scene as pudding } from './pudding.js';
 export const stories = {
+  jingle: {scene:jingle,place:'room',files:outdoorArt.jingle},
   cone: {scene:cone,place:'hill',files:outdoorArt.cone},
   coat: {scene:coat,place:'hill',files:outdoorArt.coat},
   glove: {scene:glove,place:'kitchen',files:outdoorArt.glove},

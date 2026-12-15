@@ -223,8 +223,8 @@ export function drawingShelf(preferences = {}, date = seasonNow()) {
   // Keep the first page familiar. Milk peeks out of its next arrow and the
   // pair sit together at the beginning of page two, even with holidays off.
   const snacks = SNACK_DRAWINGS.map(item => DRAWING_BY_ID[item.id]);
-  const [pinecone, jacket, gloves] = OUTSIDE_DRAWINGS.map(item => DRAWING_BY_ID[item.id]);
-  const shelf = rest => [...own, pinecone, ...snacks, jacket, gloves, ...rest];
+  const [pinecone, jacket, gloves, jinglehat] = OUTSIDE_DRAWINGS.map(item => DRAWING_BY_ID[item.id]);
+  const shelf = rest => [...own, pinecone, ...snacks, jacket, gloves, jinglehat, ...rest];
   const notOwn = item => !HER_OWN_DRAWINGS.includes(item.id);
   const everyday = DRAWINGS.filter(item => !item.art && !halloweenIds.has(item.id));
   if (christmasActive(preferences,date)) {

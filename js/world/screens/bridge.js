@@ -165,7 +165,8 @@ function iconButton(icon, label, className, onTap) {
 function appendSubjectArt(host, item, className = "") {
   if (item.art) {
     const picture=document.createElement('img');
-    picture.src='assets/art/final/'+item.art+'.webp'; picture.className=className;
+    const showDog = item.id === 'jinglehat' && className === 'bridge-choice-art';
+    picture.src='assets/art/final/'+(showDog ? 'gags/five/jingle/pick' : item.art)+'.webp'; picture.className=className;
     picture.alt=item.label; picture.draggable=false;
     picture.onerror=()=>{host.innerHTML=drawingSVG(item,{className,title:item.label});};
     host.appendChild(picture); return;
@@ -188,7 +189,7 @@ function stagePhrase(step) {
   return ["ui_trace_the_ghost", "ui_dot_to_dot", "ui_now_you_draw"][step] || "ui_now_you_draw";
 }
 
-const outdoor = {pinecone:'cone', jacket:'coat', gloves:'glove'};
+const outdoor = {jinglehat:'jingle', pinecone:'cone', jacket:'coat', gloves:'glove'};
 const remakes = {star:'pan', balloon:'flight', cookie:'dunk', stocking:'dadap', gingerbread:'pudding'};
 
 export const bridge = {

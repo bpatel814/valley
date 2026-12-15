@@ -1,5 +1,16 @@
 // Frame order used by the full-page outdoor stories.
 export const outdoorArt = {
+  "jingle": [
+    "gags/five/jingle/look",
+    "gags/five/jingle/wave",
+    "gags/five/jingle/nose",
+    "gags/five/jingle/duck",
+    "gags/five/jingle/jump",
+    "gags/five/jingle/grin",
+    "gags/five/jingle/hat",
+    "gags/five/jingle/tail",
+    "gags/five/jingle/bell"
+  ],
   "cone": [
     "gags/five/cone/look",
     "gags/five/cone/point",

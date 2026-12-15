@@ -5,6 +5,7 @@
 export const ART_SIZES = Object.freeze({
   'gags/five/cone/shell': [404, 458],
   'gags/five/coat/coat': [406, 482],
+  'gags/five/jingle/hat': [606, 456],
   'models/draw_gloves': [500, 270],
   'characters/family_adult1_idle': [504, 589],
   'christmas/bell': [361, 420],

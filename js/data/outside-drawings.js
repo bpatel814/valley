@@ -18,12 +18,20 @@ const left = 'M16 78 L13 51 C2 40 2 28 13 35 C8 24 15 17 21 28 C20 15 29 12 30 2
 const mirror = d => { let i = 0; return d.replace(/\d+/g, s => i++ % 2 ? s : String(100 - Number(s))); };
 const cuff = 'M16 68 C21 70 29 70 35 68';
 const gloves = [left, mirror(left), cuff, mirror(cuff)];
+// Follow the whole soft hat, then add the brim. The dotted paper adds the bobble and fold.
+const jingleHat = [
+  'M10 59 C13 40 32 21 53 18 C73 16 84 34 86 59 C100 62 96 84 82 82 C75 81 72 76 73 70 C72 81 65 83 56 80 C41 77 29 78 17 81 C4 84 1 66 10 59 Z',
+  'M10 59 C24 51 56 49 71 60',
+  'M74 70 C74 62 79 58 86 59',
+  'M70 58 C67.33 49.33 62.67 42.67 56 38',
+];
 export const OUTSIDE_DRAWINGS = [
   ['pinecone', 'pinecone', cones, '#c98246', 'rock', 'Round the bumpy sides and make a hill across the middle. Add another row and a little stem.'],
   ['jacket', 'jacket', puffer, '#cfbee2', 'rock', 'Round the hood, down each sleeve and around the bottom. Zip down the middle. Add the waist and hood seams.'],
   ['gloves', 'gloves', gloves, '#ab4777', 'swing', 'Sweep over the fingers and round each thumb. Add the cuffs.'],
+  ['jinglehat', 'Jingle Doggy’s Santa hat', jingleHat, '#ce343c', 'rock', 'Follow the soft hat and sweep across the white brim. Add the pompom and fold.'],
 ].map(([id,label,strokes,color,motion,guideDescription]) => ({
-  id, label, strokes, color, motion, guideDescription, intro: 2, art: { pinecone: 'gags/five/cone/shell', jacket: 'gags/five/coat/coat', gloves: 'models/draw_gloves' }[id],
+  id, label, strokes, color, motion, guideDescription, intro: 2, art: { jinglehat: 'gags/five/jingle/hat', pinecone: 'gags/five/cone/shell', jacket: 'gags/five/coat/coat', gloves: 'models/draw_gloves' }[id],
   model: '<g stroke="#674736" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">' +
     strokes.map(d => '<path d="' + d + '" fill="' + (d.endsWith('Z') ? color : 'none') + '"/>').join('') + '</g>',
 }));

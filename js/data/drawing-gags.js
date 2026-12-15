@@ -85,6 +85,7 @@ export const DRAWING_GAGS = Object.freeze({
   milk: show('santa-grows-out-of-his-trousers','longlegs','santa','Santa grows out of his trousers'),
   pinecone: show('rayna-pretends-to-be-a-pinecone','cone','rayna','I’m a pinecone!'),
   jacket: show('chellar-zips-himself-away','coat','chellar','Where did Chellar go?'),
+  jinglehat: show('jingle-doggy-gets-his-hat-back','jingle','jingle','Jingle Doggy gets his hat back'),
   gloves: show('dada-tickled-by-his-gloves','glove','dada','The tickly gloves'),
   cookie: show('the-cookie-dunks-santa','dunk','santa','The cookie dunks Santa'),
   spider: show("dada-gives-spider-socks","darn","dada","Dada gives the spider socks"),
