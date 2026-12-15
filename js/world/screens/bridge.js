@@ -188,6 +188,7 @@ function stagePhrase(step) {
   return ["ui_trace_the_ghost", "ui_dot_to_dot", "ui_now_you_draw"][step] || "ui_now_you_draw";
 }
 
+const outdoor = {pinecone:'cone', jacket:'coat', gloves:'glove'};
 const remakes = {star:'pan', balloon:'flight', cookie:'dunk', stocking:'dadap', gingerbread:'pudding'};
 
 export const bridge = {
@@ -255,11 +256,13 @@ export const bridge = {
     host.appendChild(root);
     addScenery(root, "bridge", { foreground: false });
     this.root = root;
-    if (settings.get().valleyProfile === 'rayna') {
+    {
+      const stories = settings.get().valleyProfile === 'rayna' ? {...remakes,...outdoor} : outdoor;
+      this._stories = stories;
       // Start loading while she chooses a picture. Prime on her drawing gesture.
       this._five = import('../../five/game.js').then(mod => {
         if (!this._alive || this.root !== root) return null;
-        mod.arm(root, () => !!remakes[this.item?.id]);
+        mod.arm(root, () => !!stories[this.item?.id]);
         return mod;
       }).catch(() => null);
     }
@@ -410,7 +413,7 @@ export const bridge = {
       tapify(button, () => {
         if (!this._alive || this._workView !== view) return;
         sfx.play("tap");
-        if (item.id !== 'milk' && item.id !== 'cookie') speech.object(item.id);
+        if (!outdoor[item.id] && item.id !== 'milk' && item.id !== 'cookie') speech.object(item.id);
         const rung=this._entry(item).rung, paper=bridgeRungPaper(rung), draft=bridgeOpeningDraft(drafts, rung);
         if (draft) this._start(item,draft.step,draft.strokes,draft.attemptId,draft.coordinateSpace,draft.mode,draft.guideRevision);
         else this._start(item,paper.step,null,null,null,paper.mode);
@@ -1147,8 +1150,8 @@ export const bridge = {
       const pool = gagsFor(item.id);
       const review = typeof location !== 'undefined' && new URLSearchParams(location.search).get('five') === '1';
       const show = async () => {
-        const key = this._five && remakes[item.id];
-        const pinned = review && key && pool.find(gag => gag.play === key);
+        const key = this._five && this._stories[item.id];
+        const pinned = review && remakes[item.id] && key && pool.find(gag => gag.play === key);
         const gag = pinned || await claimDrawingGag(item.id, pool, { matched: true, helped, rung, archived });
         const five = key && gag?.play === key ? await this._five : null;
         if (!gag || !this._alive || this._workView !== view || !preview.isConnected) return;
@@ -1158,6 +1161,7 @@ export const bridge = {
           this._stopDrawing=()=>{ living?.();stop(); };
           return;
         }
+        if (outdoor[item.id]) return; // A missing story leaves her living drawing playable.
         const stage = document.createElement("div");
         preview.after(stage);
         const stopGag = playDrawingGag({ stage, preview, gag, png, dressed: preview.dataset.dressed === "true", freeze: () => living?.() });

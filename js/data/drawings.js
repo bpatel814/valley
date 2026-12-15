@@ -1,6 +1,7 @@
 // Rainbow Bridge teaching paths use the same 0..100 space as letters. Colored
 // models are separate illustrations so the finished activity does not look like
 // a worksheet.
+import { OUTSIDE_DRAWINGS } from './outside-drawings.js';
 import { FAMILY_DRAWINGS } from './family-drawings.js';
 import { WINTER_DRAWINGS } from './winter-drawings.js';
 import { christmasActive, halloweenActive, seasonNow } from './season.js';
@@ -199,7 +200,7 @@ const SNACK_DRAWINGS = [
     `</g><image width="100" height="100" href="assets/art/final/${item.art}.webp"/>`,
 }));
 
-export const DRAWINGS = [...SUBJECTS, ...WINTER_DRAWINGS, ...FAMILY_DRAWINGS, ...SNACK_DRAWINGS].map((subject) => Object.freeze({
+export const DRAWINGS = [...SUBJECTS, ...WINTER_DRAWINGS, ...FAMILY_DRAWINGS, ...SNACK_DRAWINGS, ...OUTSIDE_DRAWINGS].map((subject) => Object.freeze({
   ...subject,
   guideDescription: subject.guideDescription || GUIDE_DESCRIPTIONS[subject.id],
   guideRevision: LEGACY_GUIDES[subject.id] ? 2 : 1,
@@ -222,7 +223,8 @@ export function drawingShelf(preferences = {}, date = seasonNow()) {
   // Keep the first page familiar. Milk peeks out of its next arrow and the
   // pair sit together at the beginning of page two, even with holidays off.
   const snacks = SNACK_DRAWINGS.map(item => DRAWING_BY_ID[item.id]);
-  const shelf = ([first, ...rest]) => [...own, first, ...snacks, ...rest];
+  const [pinecone, jacket, gloves] = OUTSIDE_DRAWINGS.map(item => DRAWING_BY_ID[item.id]);
+  const shelf = rest => [...own, pinecone, ...snacks, jacket, gloves, ...rest];
   const notOwn = item => !HER_OWN_DRAWINGS.includes(item.id);
   const everyday = DRAWINGS.filter(item => !item.art && !halloweenIds.has(item.id));
   if (christmasActive(preferences,date)) {

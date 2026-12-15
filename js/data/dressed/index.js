@@ -39,7 +39,10 @@ import paperboat from './paperboat.js';
 import rainboots from './rainboots.js';
 import partycake from './partycake.js';
 import rainshade from './rainshade.js';
+import pinecone from './pinecone.js';
+import jacket from './jacket.js';
+import gloves from './gloves.js';
 import milk from './milk.js';
 import cookie from './cookie.js';
 
-export const DRESSINGS = Object.freeze({ sun, rainbow, flower, house, balloon, caterpillar, cat, butterfly, fish, unicorn, star, heart, icecream, tree, veer, pumpkin, friendlyghost, spider, skeleton, witchhat, candycane, ornament, present, bell, stocking, evergreen, snowman, gingerbread, reindeer, papercraftkite, bearfriend, rocketship, chellarfriend, mamaportrait, paperboat, rainboots, partycake, rainshade, milk, cookie });
+export const DRESSINGS = Object.freeze({ sun, rainbow, flower, house, balloon, caterpillar, cat, butterfly, fish, unicorn, star, heart, icecream, tree, veer, pumpkin, friendlyghost, spider, skeleton, witchhat, candycane, ornament, present, bell, stocking, evergreen, snowman, gingerbread, reindeer, papercraftkite, bearfriend, rocketship, chellarfriend, mamaportrait, paperboat, rainboots, partycake, rainshade, milk, cookie, pinecone, jacket, gloves });

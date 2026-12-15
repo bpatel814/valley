@@ -1,3 +1,4 @@
+import { outdoorArt } from './outdoor-art.js';
 // Old ids remain valid for marks, backups and seen history. They don't earn new plays.
 export const PAST_ENDINGS = Object.freeze({
   "bearfriend": ["bear-roars-daddy-shrinks","bear-on-daddys-head","dada-wears-bear-slippers","bear-plays-peekaboo-with-rayna"],
@@ -82,6 +83,9 @@ export const DRAWING_GAGS = Object.freeze({
   tree: [{"id": "a-basket-for-two","title": "Who caught the apple?","play": "applecatch","who": "dada","pose": "applecatch","joke": "applecatch"}],
   veer: [{"id": "a-dinosaur-in-veers-shoes","title": "Whose sneakers are those?","play": "dinostep","who": "veer","pose": "dinostep","joke": "dinostep"}],
   milk: show('santa-grows-out-of-his-trousers','longlegs','santa','Santa grows out of his trousers'),
+  pinecone: show('rayna-pretends-to-be-a-pinecone','cone','rayna','I’m a pinecone!'),
+  jacket: show('chellar-zips-himself-away','coat','chellar','Where did Chellar go?'),
+  gloves: show('dada-tickled-by-his-gloves','glove','dada','The tickly gloves'),
   cookie: show('the-cookie-dunks-santa','dunk','santa','The cookie dunks Santa'),
   spider: show("dada-gives-spider-socks","darn","dada","Dada gives the spider socks"),
   snowman: show("dada-copies-snowman","frost","dada","Dada copies the snowman"),
@@ -323,7 +327,7 @@ const encoreArt = {
     "riverlight/star"
   ]
 };
-export const gagArt = ({play}) => encoreArt[play] || (reels[play] || Array.from({length:6}, (_,i)=>play+(i+1)))
+export const gagArt = ({play}) => outdoorArt[play] || encoreArt[play] || (reels[play] || Array.from({length:6}, (_,i)=>play+(i+1)))
   .map(frame => 'gags/plays/'+frame);
 export const GAG_IDS = Object.freeze(Object.values(DRAWING_GAGS).flat().map(gag => gag.id));
 export const WORD_GAG_IDS = Object.freeze(Object.values(WORD_GAGS).flat().map(gag => gag.id));
