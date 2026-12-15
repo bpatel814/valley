@@ -662,11 +662,18 @@ export function createCatToy() {
       r = HIDE_REACTIONS[id];
     const stowaway = id === 'cat' && p.cloth && phase === 'hidden';
     const portrait = image(art || (stowaway ? riverArt('cat-crouch') : reactionArt(id, 'found')));
-    let pets = 0,
-      second = false;
+    let pets = 0, second = false;
+    const greet = isPerson(id) ? familyGreeting() : null;
     const b = button('hide-friend cat-toy-cat', 'Pet ' + f.label, () => {
-      sfx.play(id === 'cat' ? 'purr' : r?.sound || f.sound);
-      if (phase === 'found' || phase === 'family-found') {
+      // A flurry of taps on Dada used to restart the laugh and hold
+      // off her turn indefinitely. Let each greeting finish in place.
+      const turn = greet ? greet(now()) : 1;
+      if (!turn) return;
+      if (turn === 1) {
+        const cue = id === 'cat' ? 'purr' : r?.sound || f.sound;
+        sfx.play(greet && cue === 'giggle' ? sfx.familyCue(id, 'chime') : cue);
+      }
+      if (!greet && (phase === 'found' || phase === 'family-found')) {
         cancel(nextTimer);
         nextTimer = later(next, HIDE_TIMING.stay);
       }
@@ -1288,3 +1295,14 @@ export function createCatToy() {
   };
 }
 export default createCatToy();
+
+// Each find gets its own greetings. Only the first has a sound.
+// Resting fingers and repeated taps cannot spend the next greeting early.
+export function familyGreeting() {
+  let count = 0, ready = 0;
+  return (time) => {
+    if (count >= 3 || time < ready) return 0;
+    ready = time + 1100;
+    return ++count;
+  };
+}

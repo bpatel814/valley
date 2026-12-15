@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "935194afa3a7";
+const CACHE_VERSION = "7eb66b0cf57e";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -6789,8 +6789,8 @@ const PRECACHE_REVISIONS = {
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/way-back.css": "a3e26d3183df",
   "./css/word-alive.css": "3d0370737445",
-  "./demo.html": "161230acb816",
-  "./index.html": "204cc1ead946",
+  "./demo.html": "a00ab3cc61fb",
+  "./index.html": "e2aff6efac6d",
   "./js/app.js": "60d194222027",
   "./js/audio/ending-sounds.js": "440e239d6aac",
   "./js/audio/music.js": "b1e523427c62",
@@ -7074,7 +7074,7 @@ const PRECACHE_REVISIONS = {
   "./js/world/screens/boo-hollow.js": "662ce0e53b06",
   "./js/world/screens/bridge.js": "fe0a8805e1bf",
   "./js/world/screens/build-lab.js": "a8cdaee166cd",
-  "./js/world/screens/cat-toy.js": "fd80236f6492",
+  "./js/world/screens/cat-toy.js": "3d82988be389",
   "./js/world/screens/discovery.js": "a26d50417f6b",
   "./js/world/screens/doctor.js": "23fa2e0d947b",
   "./js/world/screens/family-street.js": "8310363c362d",
