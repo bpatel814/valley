@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "950045e48777";
+const CACHE_VERSION = "e39865c686c4";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -6789,8 +6789,8 @@ const PRECACHE_REVISIONS = {
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/way-back.css": "a3e26d3183df",
   "./css/word-alive.css": "3d0370737445",
-  "./demo.html": "32ca1e6c4d61",
-  "./index.html": "c5a1e7f0c92e",
+  "./demo.html": "6654dea1ab0b",
+  "./index.html": "9c2bee01155b",
   "./js/app.js": "60d194222027",
   "./js/audio/ending-sounds.js": "440e239d6aac",
   "./js/audio/music.js": "b1e523427c62",
@@ -6934,12 +6934,12 @@ const PRECACHE_REVISIONS = {
   "./js/five/dadap.js": "00480a3a54a6",
   "./js/five/dunk.js": "6050f59cdecb",
   "./js/five/flight.js": "771d158382d7",
-  "./js/five/game.js": "0089564c5702",
+  "./js/five/game.js": "f3f5608372c1",
   "./js/five/glove.js": "4e1b9f35722c",
   "./js/five/jingle.js": "3bc4a78a3b73",
   "./js/five/pan.js": "0f989f48b0a2",
   "./js/five/pudding.js": "550e834350fc",
-  "./js/five/stage.js": "e02b9ee8e43f",
+  "./js/five/stage.js": "0e381fa49214",
   "./js/five/stories.js": "04f8b33f8230",
   "./js/parent/corner.js": "10a8ef402a14",
   "./js/parent/endings-art.js": "b06c4fef2ab7",

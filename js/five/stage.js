@@ -16,27 +16,34 @@ function between(ms,keys) {
   return a.slice(1).map((n,j)=>n+(b[j+1]-n)*u);
 }
 
-export async function loadStory(key, inkURL) {
+export async function loadStory(key, inkURL, {inline=false}={}) {
   const {scene,files,place} = stories[key];
-  const [art,back,...images]=await Promise.all([
-    image(inkURL),image(root+'gags/five/'+place+'.webp'),...files.map(f=>image(root+f+'.webp'))
+  // Only the separate theatre has scenery. Draw along contributes the landscape.
+  const seated=inline && (key==='pan'||key==='glove');
+  const [art,back,table,...images]=await Promise.all([
+    image(inkURL),inline ? null : image(root+'gags/five/'+place+'.webp'),
+    seated ? image(root+'family-home/room-table.webp') : null,...files.map(f=>image(root+f+'.webp'))
   ]);
+  // One transform for live play, the resting picture and the pancake target.
+  function layout(w,h) {
+    const page=seated ? 132 : 100;
+    const scale=Math.min(w/(seated?126:120), h/page);
+    return {scale,top:(h-scale*page)/2};
+  }
   function paint(canvas,t,light=0) {
     const ctx=canvas.getContext('2d');
     const {width:w,height:h}=canvas;
-    // The paintings meet the bottom edge of the page. Keep that edge
-    // through rotation, including Mama's waist at the kitchen counter.
-    const scale=Math.min(w/120,h/100);
+    const {scale,top}=layout(w,h);
     const pageH=scale*100, pageW=Math.min(w,pageH*1.72);
-    const top=(h-pageH)/2;
-    const cover=Math.max(pageW/back.width,pageH/back.height);
+    ctx.clearRect(0,0,w,h);
     ctx.save();
-    if(pageH<h || pageW<w) {
+    if(back) {
+      const cover=Math.max(pageW/back.width,pageH/back.height);
       ctx.fillStyle=key==='flight'||key==='dadap'?'#1e2b40':'#342431';
       ctx.fillRect(0,0,w,h);
       ctx.beginPath();ctx.rect((w-pageW)/2,top,pageW,pageH);ctx.clip();
+      ctx.drawImage(back,(w-back.width*cover)/2,top+pageH-back.height*cover,back.width*cover,back.height*cover);
     }
-    ctx.drawImage(back,(w-back.width*cover)/2,top+pageH-back.height*cover,back.width*cover,back.height*cover);
     ctx.translate(w/2,top);
     ctx.scale(scale,scale);
     ctx.imageSmoothingQuality='high';
@@ -52,7 +59,17 @@ export async function loadStory(key, inkURL) {
     }
     const body=(pose,x,y,h,a=0,flip=false)=>draw(images[pose-1],x,y,h,a,.5,1,flip);
     const ink=(x,y,size,a=0,ax=.5,ay=.5,flip=false)=>draw(art,x,y,size/Math.max(1,art.width/art.height),a,ax,ay,flip);
+    if(table){
+      // Mama and Dada were painted to the waist. Keep the entering
+      // figures behind the near edge of the little table.
+      ctx.save();
+      ctx.beginPath();ctx.rect(-60,-8,120,108);ctx.clip();
+    }
     scene.paint({t,ctx,images,art,body,ink,track:(...keys)=>between(t,keys)});
+    if(table){
+      ctx.restore();
+      ctx.drawImage(table,-62,91,124,41);
+    }
     if(light>0) {
       ctx.translate(26,75);
       ctx.scale(1,.78);
@@ -64,7 +81,7 @@ export async function loadStory(key, inkURL) {
     }
     ctx.restore();
   }
-  return {key,paint,scene};
+  return {key,paint,scene,layout,seated};
 }
 
 // Reuse one real media element across gestures on iOS. Its playhead drives
@@ -77,13 +94,32 @@ export function prime() {
   a.play()?.catch(()=>{if(a===player && a.src.endsWith('/ending-silence.mp3'))player=null;});
 }
 
-export function present(story,{level=()=>1, onClose=()=>{}, quick=false}={}) {
+// Size the playing and replay canvases identically, including on rotation.
+export function sizePicture(canvas,w,h) {
+  const d=Math.min(devicePixelRatio||1,1900/Math.max(1,w),1536/Math.max(1,h));
+  canvas.width=Math.max(1,Math.round(w*d));
+  canvas.height=Math.max(1,Math.round(h*d));
+}
+
+export function present(story,{host,level=()=>1, onClose=()=>{}, quick=false}={}) {
   const {key,paint,scene:{duration,waitAt}}=story;
-  const el=document.createElement('dialog');
+  const el=document.createElement(host?'div':'dialog');
+  if(host) el.setAttribute('role','group');
   el.setAttribute('aria-label','A picture comes to life');
   el.id='five-stage';
-  el.innerHTML='<style>#five-stage{position:fixed;inset:0;box-sizing:border-box;padding:0;margin:0;width:100%;max-width:none;height:100%;max-height:none;overflow:hidden;border:0;background:#ffefd6;touch-action:none;user-select:none;-webkit-user-select:none}#five-stage::backdrop{background:#f7e5ca}#five-stage canvas{display:block;width:100%;height:100%;outline:none;touch-action:none}#five-stage button{position:absolute;top:max(16px,env(safe-area-inset-top));left:max(16px,env(safe-area-inset-left));border:0;background:#fffff0;color:#523c39;border-radius:50%;font:700 30px/1 system-ui;width:56px;height:56px;box-shadow:0 2px 6px #441f1920}#five-stage button[hidden]{display:none}#five-stage [aria-label="Continue"]{left:50%;top:50%;transform:translate(-50%,-50%);width:72px;height:72px}</style><canvas tabindex="0" role="button" aria-label="Pause the story"></canvas><button hidden aria-label="Back">‹</button><button hidden aria-label="Continue">▶</button>';
-  document.body.append(el);
+  el.innerHTML=`<style>
+    #five-stage{position:absolute;inset:0;box-sizing:border-box;padding:0;margin:0;width:100%;max-width:none;height:100%;max-height:none;overflow:hidden;border:0;background:transparent;touch-action:none;user-select:none;-webkit-user-select:none}
+    dialog#five-stage{position:fixed;background:#ffefd6}
+    dialog#five-stage::backdrop{background:#f7e5ca}
+    #five-stage canvas{display:block;width:100%;height:100%;outline:none;touch-action:none}
+    #five-stage button{position:absolute;top:max(16px,env(safe-area-inset-top));left:max(16px,env(safe-area-inset-left));border:0;background:#fffff0;color:#523c39;border-radius:50%;font:700 30px/1 system-ui;width:56px;height:56px;box-shadow:0 2px 6px #441f1920}
+    #five-stage button[hidden]{display:none}
+    #five-stage [aria-label="Continue"]{left:50%;top:50%;transform:translate(-50%,-50%);width:72px;height:72px}
+    </style>
+    <canvas tabindex="0" role="button" aria-label="Pause the story"></canvas>
+    <button hidden aria-label="Back">‹</button>
+    <button hidden aria-label="Continue">▶</button>`;
+  if(host) host.replaceChildren(el); else document.body.append(el);
   const [canvas,back,resume]=el.querySelectorAll('canvas,button');
   let t=quick?duration:0,frame,closed=false,since=0,offset=0,waiting=false,paused=false,done=false;
   let usingAudio=false,lastPlay=0,nowAt=0,request=0;
@@ -91,8 +127,7 @@ export function present(story,{level=()=>1, onClose=()=>{}, quick=false}={}) {
   function size(){
     if(closed)return;
     const w=el.clientWidth,h=el.clientHeight;
-    const d=Math.min(devicePixelRatio||1,1900/Math.max(1,w),1536/Math.max(1,h));
-    canvas.width=Math.max(1,Math.round(w*d));canvas.height=Math.max(1,Math.round(h*d));
+    sizePicture(canvas,w,h);
     paint(canvas,t);
   }
   const observer=new ResizeObserver(size);
@@ -102,7 +137,8 @@ export function present(story,{level=()=>1, onClose=()=>{}, quick=false}={}) {
     document.removeEventListener('visibilitychange',visibility);
     window.removeEventListener('pagehide',hold);
     observer.disconnect();
-    el.close();el.remove();onClose();
+    if(!host) el.close();
+    el.remove();onClose();
   }
   function quiet(){
     usingAudio=false;audio.pause();offset=t;since=performance.now();
@@ -180,15 +216,17 @@ export function present(story,{level=()=>1, onClose=()=>{}, quick=false}={}) {
     if(waiting) {
       if(event?.detail>0){
         const box=canvas.getBoundingClientRect();
-        const unit=Math.min(box.width/120,box.height/100);
+        const {scale:unit,top}=story.layout(box.width,box.height);
         const x=(event.clientX-box.left-box.width/2)/unit;
-        const y=50+(event.clientY-box.top-box.height/2)/unit;
+        const y=(event.clientY-box.top-top)/unit;
         if(Math.hypot(x-26,y-75)>42)return;
       }
       turned=true;cancelAnimationFrame(frame);run(true);return;
     }
     if(paused){run(false);return;}
-    // A double touch on the pan must not immediately pause the flip.
+    // A second pan tap can arrive late on a busy tablet. Protect the
+    // first second of the actual flip, including a slow audio start.
+    if(turned && t<waitAt+1000)return;
     if(performance.now()-since>650)hold();
   }
   canvas.onclick=action;
@@ -197,7 +235,13 @@ export function present(story,{level=()=>1, onClose=()=>{}, quick=false}={}) {
   el.oncancel=e=>{e.preventDefault();stop();};
   document.addEventListener('visibilitychange',visibility);
   window.addEventListener('pagehide',hold);
-  el.showModal();size();observer.observe(el);
+  if(!host) el.showModal();
+  else el.onkeydown=e=>{
+    // Keep the replay button's key handler away from the active controls.
+    if(e.key==='Enter'||e.key===' ')e.stopPropagation();
+    if(e.key==='Escape')stop();
+  };
+  size();observer.observe(el);
   canvas.focus({preventScroll:true});
   if(quick)stop();else run(true);
   return stop;
