@@ -195,6 +195,7 @@ export const bridge = {
   async mount(host, params = {}) {
     this._visit = (this._visit || 0) + 1;
     this._alive = true;
+    this._five = null;
     this._penDown = false;
     this._finishing = false;
     this._moving = false;
@@ -252,6 +253,12 @@ export const bridge = {
     host.appendChild(root);
     addScenery(root, "bridge", { foreground: false });
     this.root = root;
+    if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('five') === '1'
+        && settings.get().valleyProfile === 'rayna') {
+      void import('../../five/game.js').then(mod => {
+        if (this._alive && this.root === root) { this._five=mod; mod.arm(root); }
+      }).catch(() => {}); // Usual play if the optional preview is unavailable.
+    }
     this.main = root.querySelector(".bridge-main");
 
     this._home = homeButton();
@@ -1131,7 +1138,13 @@ export const bridge = {
     // (js/state/drawing-gags.js); which one is the surprise.
     const helped = !!this._helped, living = this._stopDrawing;
     if (!archived && plan?.matched && rung != null) {
-      void claimDrawingGag(item.id, gagsFor(item.id), { matched: true, helped, rung, archived }).then(gag => {
+      const key = this._five?.storyFor(item.id);
+      const special = key && gagsFor(item.id).find(gag => gag.play === key);
+      if (special) {
+        const stop = this._five.tryStory({preview, gag:special, png, freeze:()=>living?.(),
+          active:()=>this._alive && this._workView === view});
+        this._stopDrawing=()=>{ living?.();stop(); };
+      } else void claimDrawingGag(item.id, gagsFor(item.id), { matched: true, helped, rung, archived }).then(gag => {
         if (!gag || !this._alive || this._workView !== view || !preview.isConnected) return;
         const stage = document.createElement("div");
         preview.after(stage);

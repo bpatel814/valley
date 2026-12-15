@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<base href="../">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Five little stories · Rayna’s Valley</title>
+<style>
+:root{color-scheme:light dark;--paper:#fff6e6;--card:#fffaf2;--ink:#44293b;--muted:#755458;--line:#dfc9ab;--berry:#813149;--selected:#fce4ca}
+@media(prefers-color-scheme:dark){:root{--paper:#211d29;--card:#2d2636;--ink:#ffeacf;--muted:#d8bcc3;--line:#614758;--berry:#ffb38a;--selected:#523448}}
+*{box-sizing:border-box}body{margin:0 auto;padding:clamp(15px,3vw,36px) max(16px,env(safe-area-inset-left)) 38px;max-width:1180px;background:var(--paper);color:var(--ink);font:16px/1.4 system-ui,-apple-system,sans-serif}
+header{display:flex;align-items:center;margin-bottom:20px;gap:14px}header img{width:62px;height:62px;object-fit:contain;transform:rotate(-9deg)}h1{font:bold clamp(29px,4.9vw,50px)/1 Georgia,serif;letter-spacing:-.03em;margin:4px 0}small{color:var(--muted);font-size:14px}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(290px,31%);gap:28px}
+button,a{color:inherit;cursor:pointer;font:inherit}
+video{width:100%;display:block;background:#322536;aspect-ratio:3/2;object-fit:contain;border-radius:20px;box-shadow:0 4px 15px #48281416}
+.bar{display:flex;gap:10px;align-items:center;margin:16px 0;flex-wrap:wrap;justify-content:space-between}
+.bar a{color:var(--berry);font-size:15px;text-underline-offset:3px}
+.name{font:bold 22px/1.14 Georgia,serif}#tap,.game{display:flex;gap:9px;align-items:center;justify-content:center;border:0;border-radius:22px;text-align:center;min-height:51px;padding:10px 17px;font-weight:650;background:#7a2c45;color:#fff8e9;text-decoration:none}#tap{width:100%}.game{background:#29594e}
+p{margin:8px 3px 18px;color:var(--muted);font-size:15px}
+nav{display:grid;gap:8px;align-content:start}
+nav button{display:flex;align-items:center;gap:13px;min-height:62px;border:1px solid var(--line);background:var(--card);border-radius:18px;padding:8px 12px;text-align:left}
+nav img{height:46px;width:46px;object-fit:contain;flex-shrink:0}
+nav b{font:bold 18px/1.15 Georgia,serif;display:block}nav button[aria-current=true]{background:var(--selected);border-color:var(--berry);box-shadow:inset 3px 0 var(--berry)}
+nav span{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums;font-size:14px}button:focus-visible,a:focus-visible{outline:3px solid #488ab3;outline-offset:3px}
+footer{margin-top:20px;font-size:14px;color:var(--muted)}footer a{text-underline-offset:3px}
+@media(max-width:790px){main{grid-template-columns:1fr;gap:0}header{margin-bottom:13px;gap:9px}header img{width:48px;height:48px}.bar{margin:12px 0}.name{font-size:19px}nav img{width:37px;height:37px}nav button{min-height:55px}video{border-radius:16px}nav{gap:6px}}
+@media(orientation:landscape) and (max-height:500px){header{display:none}main{grid-template-columns:1.6fr 1fr;gap:20px}video{max-height:85vh}.name{font-size:18px}}
+</style>
+</head>
+<body>
+<header><img src="rayna/five/pan.webp" alt=""><div><small>Rayna’s Valley</small><h1>Five little stories</h1></div></header>
+<main>
+<section>
+<video playsinline controls preload="metadata" id="movie" src="rayna/five/reel.mp4" poster="rayna/five/cover.webp" aria-label="Play all five stories"></video>
+<div class="bar"><div class="name" id="now">All five stories</div><a href="rayna/five/reel.mp4" id="direct">Open video ↗</a></div>
+<button id="tap">Cook with Mama</button>
+<p id="note">The movie flips for you. Here, wait for the sizzle to stop, then tap the star in the pan.</p>
+</section>
+<nav id="stories" aria-label="Choose a movie"></nav>
+</main>
+<footer><a class="game" href="?world=rayna&amp;five=1">Play with her drawings</a>
+<p>On the map, choose Draw along. Finish a star, balloon, cookie, stocking or gingerbread. Tap the story to pause. The usual game link keeps the original endings.</p>
+<a href="rayna/five/credits.html">Meet the sound makers</a></footer>
+<script type="module">
+import {prime,loadStory,present} from './js/five/stage.js';
+const $=s=>document.getElementById(s), v=$('movie');
+const shows=[
+ ['reel','All five stories','1:14','pan'],
+ ['pan','Mama’s star pancake','0:17'],['flight','Ishan and the cloud','0:14'],
+ ['dunk','Santa’s turn','0:15'],['dadap','Dada’s new ears','0:14'],
+ ['pudding','A spoonful for Gingerbread','0:14']
+];
+const stage=loadStory('pan','rayna/five/pan.webp').catch(()=>null);
+for (const [key,title,duration,thumb] of shows) {
+ const b=document.createElement('button');b.value=key;
+ b.innerHTML='<img alt="" src="rayna/five/'+(thumb||key)+'.webp"><b>'+title+'</b><span>'+duration+'</span>';
+ b.setAttribute('aria-current',key==='reel');
+ b.onclick=()=>{
+   for(const other of $('stories').children)other.setAttribute('aria-current',b===other);
+   v.poster='';v.src='rayna/five/'+key+'.mp4';v.setAttribute('aria-label',title);
+   $('direct').href=v.src;$('now').textContent=title;
+   v.play().catch(()=>{});
+   if(v.getBoundingClientRect().top<0)v.scrollIntoView({block:'start'});
+ };
+ $('stories').append(b);
+}
+$('tap').onclick=async()=>{
+ v.pause();prime();
+ const story=await stage;
+ if(!story){$('note').textContent='The pan did not load. Reload this page to try again.';return;}
+ if(!document.getElementById('five-stage'))present(story,{onClose:()=>$('tap').focus({preventScroll:true})});
+};
+</script></body></html>
