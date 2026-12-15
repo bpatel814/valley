@@ -661,7 +661,7 @@ export const bridge = {
     const freePaper = !!options.freePaper && mode !== "watch";
     let tracer = null;
     tracer = this.tracer = new Tracer(box, {
-      glyph,
+      glyph, pictureGuide: mode !== "watch",
       toolHost: this.main.querySelector('.bridge-tool-host'),
       ...options,
       ...(freePaper ? { quietMs: FREE_QUIET_MS } : {}),

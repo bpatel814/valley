@@ -122,6 +122,7 @@ export function present(story,{host,level=()=>1, onClose=()=>{}, quick=false}={}
   if(host) host.replaceChildren(el); else document.body.append(el);
   const [canvas,back,resume]=el.querySelectorAll('canvas,button');
   let t=quick?duration:0,frame,closed=false,since=0,offset=0,waiting=false,paused=false,done=false;
+  let frameAt=0, resyncs=0, suspect=false;
   let usingAudio=false,lastPlay=0,nowAt=0,request=0;
   const audio=player ||= new Audio();
   function size(){
@@ -156,7 +157,7 @@ export function present(story,{host,level=()=>1, onClose=()=>{}, quick=false}={}
     back.hidden=resume.hidden=true;
     canvas.setAttribute('aria-label','Pause the story');
     waiting=paused=false;
-    since=lastPlay=performance.now();
+    frameAt=since=lastPlay=performance.now();
     if(fresh){
       offset=t;
       audio.src='assets/audio/five/'+key+(t>0?'-turn':'')+'.mp3';
@@ -178,14 +179,27 @@ export function present(story,{host,level=()=>1, onClose=()=>{}, quick=false}={}
       const glow=.5-.5*Math.cos((now-since)*.0028);
       paint(canvas,t,glow);frame=requestAnimationFrame(tick);return;
     }
+    const elapsed=Math.max(0,now-frameAt);
+    frameAt=now;
     if(usingAudio) {
       if(!volume())quiet();
       else if(audio.error||audio.ended) quiet();
       else {
         const m=audio.currentTime;
         if(m>nowAt){nowAt=m;lastPlay=now;}
-        if(now-lastPlay>1800){hold();return;}
-        t=Math.max(t,offset+m*1000);
+        if(now-lastPlay>1800 && !resyncs){hold();return;}
+        // A media clock jump must not cut straight to the last pose.
+        if(resyncs && now-lastPlay>750)quiet();
+        else if(unexpectedSeek(t,offset+m*1000,elapsed)){
+          // Confirm twice before seeking. A single bad read needs no
+          // intervention, especially on streams without range requests.
+          if(!suspect){suspect=true;frame=requestAnimationFrame(tick);return;}
+          suspect=false;
+          nowAt=Math.max(0,(t-offset)/1000);
+          lastPlay=now;
+          try { audio.currentTime=nowAt; } catch { quiet(); }
+          if(++resyncs>2 || (!audio.seeking && Math.abs(audio.currentTime-nowAt)>.4))quiet();
+        } else { suspect=false; nowAt=m; t=Math.max(t,offset+m*1000); }
       }
     } else t=offset+Math.max(0,now-since);
     if(waitAt && !turned && t>=waitAt){
@@ -245,4 +259,9 @@ export function present(story,{host,level=()=>1, onClose=()=>{}, quick=false}={}
   canvas.focus({preventScroll:true});
   if(quick)stop();else run(true);
   return stop;
+}
+
+// Ignore ordinary frame jitter and sub-second audio buffering.
+export function unexpectedSeek(t,media,elapsed) {
+  return media-t > Math.min(400,elapsed)+450;
 }

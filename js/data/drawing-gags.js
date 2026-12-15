@@ -153,7 +153,7 @@ const reels = {
   bubbles:["bubbles1","bubbles2","bubbles3","bubbles4","bubbles5","bubbles6","suds1","suds2","suds3","suds4","suds5","suds6"],
   mane:["mane1","mane2","mane3","mane4","mane5","mane6","scratch1","scratch2","scratch3","scratch4","scratch5","scratch6"],
   antler:["antler1","antler2","antler3","antler4","antler5","antler6","bauble1","bauble2","bauble3","bauble4","bauble5","bauble6"],
-  shades:["shades1","shades2","shades3","shades4","shades5","shades6","bedhead1","bedhead2","bedhead3","bedhead4","bedhead5","bedhead6"],
+  shades:["shades1","shades2","shades4","shades5","shades6","bedhead2","bedhead6"],
   fairy:["fairy1","fairy2","fairy3","fairy4","fairy5","fairy6","minuet1","minuet2","minuet3","minuet4","minuet5","minuet6"],
   gallop:["ponyrace1","ponyrace2","ponyrace3","ponyrace4","ponyrace5","ponyrace6","giddy1","giddy2","giddy3","giddy4","giddy5","giddy6"],
   ride:["ride1","ride2","ride3","ride4","ride5","ride6","icing1","icing2","icing3","icing4","icing5","icing6"],
@@ -175,7 +175,7 @@ const reels = {
   captain:['captain1','captain2','captain3','mutiny2','mutiny3','mutiny4','mutiny5','mutiny6','props1','yum6'],
   dadap:['dadap1','dadap2','dadap3','land4','land5','land6','land1','land2','land3','breathe1','breathe2','breathe3'],
   pan:['pan1','pan2','pan3','batter1','batter2','batter3','batter4','batter5','batter6','breathe6','props4'],
-  garden:['garden1','garden2','garden3','garden4','chick1','chick2','chick3','nest1','nest2','nest3','props2','props6','yum6','nest4','nest5','nest6'],
+  garden:['garden1','garden2','garden3','garden4','chick1','chick2','chick3','yum6'],
 };
 const encoreArt = {
   mintroll: ["gags/more/winter/mint1","gags/more/winter/mint2","gags/more/winter/mint3","gags/more/winter/mint4","gags/more/winter/mint5","gags/more/winter/mint6"],

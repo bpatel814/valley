@@ -660,7 +660,7 @@ function tracePlacement(strokes, glyph, drawing = false) {
       if (pathLen(targets[index]) <= 8) continue;
       // A drawn part leaves a line of its own about as long as the part. The
       // nearest scraps of a mouth or a face edge beside an undrawn eye do not.
-      if (drawing && own[index].reduce((sum, run) => sum + pathLen(run), 0) < DRAWING_OWN_LENGTH * pathLen(targets[index])) continue;
+      if (drawing && own[index].reduce((sum, run) => sum + pathLen(run), 0) < (pathLen(targets[index])>=32 ? .62 : DRAWING_OWN_LENGTH) * pathLen(targets[index])) continue;
       let covered = 0, distinct = 0, missingRun = 0, longestMissing = 0, leadingMissing = 0, ownLine = 0;
       const offset = drawing ? partOffset(evidence[index], own[index]) : null;
       for (const sample of evidence[index]) {
@@ -723,6 +723,7 @@ export class Tracer {
     this.onStrokeEnd = onStrokeEnd || (() => {});
     this.detectScribble = !!detectScribble;
     this.autoEvaluate = !!autoEvaluate;
+    this.pictureGuide = !!opts.pictureGuide;
     this.wordPaper = !!opts.wordPaper;
     // Name writing's points stage: on level 2, only where each part starts, turns
     // and ends, no line. Read exactly like the dots.
@@ -740,6 +741,7 @@ export class Tracer {
     this._tries = 0;
     this._tryMark = 0;
 
+    this._gap = null;
     this.strokeIndex = 0;
     this.done = false;
     this._matchedStrokes = new Set();
@@ -1166,6 +1168,8 @@ export class Tracer {
     this._frame = this.level >= 3 && progress.frame ? progress.frame : null;
     this._matchedStrokes = progress.matched;
     this.strokeIndex = progress.next;
+    this._gap = this.pictureGuide && this.level<3
+      ? pictureGap(targetStrokes(this.glyph)[progress.next],marks) : null;
     this._traceRevision = (this._traceRevision || 0) + 1;
     this._bufDirty = true;
     if (announce) for (const index of progress.matched) if (!previous.has(index)) {
@@ -1216,6 +1220,7 @@ export class Tracer {
     this._revealed = false;
     this._matchedStrokes = new Set();
     this._traceRevision = (this._traceRevision || 0) + 1;
+    this._gap = null;
     this.strokeIndex = 0;
     this.done = false;
     this._resultSent = false;
@@ -1307,7 +1312,7 @@ export class Tracer {
   _paintKey(t, reduce) {
     const b = this.box, c = this.guideCanvas;
     const lit = this._missFrom ? (t - this._missFrom > MISS_PULSE_MS || reduce ? 2 : 1) : 0;
-    return `${this.level}${this.points ? 'p' : ''}|${this.done ? 1 : 0}|${this.strokeIndex}|${this._traceRevision}|${this._bufDirty && this.level < 3 ? 1 : 0}|${this._missFrom}:${lit}|${this.char}|${c?.width}x${c?.height}|${b.x},${b.y},${b.w},${b.h}|${reduce ? 1 : 0}`;
+    return `${this.pictureGuide && this.pen?.drawing ? "pen" : ""}${this.level}${this.points ? 'p' : ''}|${this.done ? 1 : 0}|${this.strokeIndex}|${this._traceRevision}|${this._bufDirty && this.level < 3 ? 1 : 0}|${this._missFrom}:${lit}|${this.char}|${c?.width}x${c?.height}|${b.x},${b.y},${b.w},${b.h}|${reduce ? 1 : 0}`;
   }
 
   _paintGuide(t, level = this.level) {
@@ -1324,13 +1329,13 @@ export class Tracer {
     if (this._bufDirty || !this._buf || this._bufStrokeIndex !== this.strokeIndex) this._makeBuf(level, w, h);
     if (this._buf) ctx.drawImage(this._buf, 0, 0, w, h);
 
-    if (this.done) return;
+    if (this.done || (this.pictureGuide && this.pen?.drawing)) return;
     const reduce = motionReduced();
     const nudge = !reduce && this._nudgeFrom ? Math.sin(Math.min(1, (t - this._nudgeFrom) / NUDGE_MS) * Math.PI) : 0;
     drawGuide(ctx, this.glyph, this.box, {
       level, points: this.points, strokeIndex: this.strokeIndex, t: reduce ? 0 : t, done: this.done, nudge,
       matchedStrokes: this._matchedStrokes,
-      drawStrokes: false, drawDot: true,
+      picture: this.pictureGuide, gap:this._gap, drawStrokes: false, drawDot: true,
     });
   }
 
@@ -1375,7 +1380,7 @@ export class Tracer {
     bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     bctx.clearRect(0, 0, w, h);
     drawGuide(bctx, this.glyph, this.box, {
-      level, points: this.points, strokeIndex: this.strokeIndex, done: this.done, drawStrokes: true, drawDot: false,
+      level, points: this.points, strokeIndex: this.strokeIndex, done: this.done, picture:this.pictureGuide, drawStrokes: true, drawDot: false,
       matchedStrokes: this._matchedStrokes,
     });
     this._bufDirty = false;
@@ -1567,3 +1572,21 @@ function motionReduced() {
 }
 
 export default Tracer;
+
+// Only an invitation. Trace scoring still checks every part in either direction.
+// Join the two ends of an unfinished arc if they belong to the same loop.
+export function pictureGap(target,marks) {
+  if(!target || !marks.length || pathLen(target)<12)return null;
+  const points=resample(target,2);
+  const open=points.map(p=>nearestPath(p,marks)>5);
+  const n=open.length;
+  if(!open.includes(false)||!open.includes(true))return null;
+  const loop=Math.hypot(target[0].x-target.at(-1).x,target[0].y-target.at(-1).y)<1;
+  let run=0,best=0,end=0;
+  for(let i=0;i<(loop?2*n:n);i++){
+    run=open[i%n]?run+1:0;
+    if(run>best){best=run;end=i;}
+  }
+  if(best<3 || best>n*.95)return null;
+  return Array.from({length:best},(_,i)=>points[(end-best+1+i)%n]);
+}

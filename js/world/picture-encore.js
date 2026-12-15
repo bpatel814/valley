@@ -365,43 +365,35 @@ const take6 = {
     'riverlight/cat-sit','riverlight/cat-crouch','riverlight/cat-reach',
     'riverlight/cat-wow','riverlight/cat-laugh'],
   scene:{
-    duration:5100,
-    cues:[[380,'slide_up'],[840,'lip_pop'],[1270,'shop_hmm'],[1710,'tiny_peep'],
-      [2120,'toy_click'],[2310,'stretch'],[2900,'shop_pop'],[3430,'lip_pop'],
-      [3810,'snuffle'],[4280,'chuckle'],[4540,'giggles']],
-    paint({t,body,ink,track}) {
-      // Dada tries to keep a perfectly straight face.
-      const [x,y,h]=track([0,38,119,68],[490,20,98,84],[640,20,98,82],
-        [840,20,98,82],[916,20,98,77],[1060,20,98,82],[2090,20,98,82],
-        [2270,17,98,81],[2440,19,98,82],[2830,12,98,78],[2900,12,98,78],
-        [3030,28,95,86],[3200,24,98,81],[4280,24,98,81],
-        [4380,24,95,85],[4510,24,98,79],[4650,24,96,84],[4800,24,98,81]);
-      const p=t<2120?1:t<3450?2:t<4280?1:3;
+    duration:6410,
+    cues:[[1160,'lip_pop'],[3190,'stretch'],[4130,'lip_pop'],[4730,'cat_mew']],
+    paint({t,body,ink,track,ctx}) {
+      const [x,y,h]=track([0,35,114,65],[760,20,97,84],[1160,20,97,82],
+        [1340,20,94,85],[1560,20,97,82],[3080,20,97,82],[3490,14,97,80],
+        [3920,14,97,80],[4160,24,95,84],[4520,24,97,82],[6320,24,97,82]);
+      const p=t<3130?1:t<4990?2:3;
       body(p,x,y,h);
-      // Registered just below the nose on each of the three painted faces.
-      const nx=x-(p===3?.026:0)*h, ny=y-h*(p===1?.598:p===2?.571:.68);
-      const [cx,cy,ch]=track([950,-72,98,29],[1290,-37,98,39],[1530,-37,98,39],
-        [1720,-35,98,32],[1920,-31,98,31],[2110,-18,86,53],[2250,-18,88,53],
-        [2440,-21,89,51],[2840,-38,98,48],[2900,-38,98,48],[3010,-39,90,45],
-        [3210,-33,98,48],[3430,-33,98,48],[3500,-33,98,44],[3620,-33,98,48],
-        [4540,-33,98,48],[4640,-33,94,50],[4770,-33,98,46],[4900,-33,98,48]);
-      if(t>=950) body(t<1620?4:t<1920?5:t<2900?6:t<4540?7:8,cx,cy,ch);
-      if(t<840) {
-        ink(...track([0,0,48,78,0],[275,-8,39,68,-12],[505,3,24,52,9],
-          [640,13,25,43,4],[840,20,49,36,0]));
-        return;
+      const [cx,cy,ch]=track([1350,-74,99,31],[2240,-37,98,44],[2660,-37,98,40],
+        [3070,-26,94,52],[3410,-24,90,54],[3960,-29,94,51],[4370,-31,97,51],[6300,-31,97,51]);
+      if(t>=1350)body(t<2450?4:t<2770?5:t<3960?6:t<5100?7:8,cx,cy,ch);
+      // A shallow arch follows each upper lip. Clouds must clear the eyes
+      // and stay above the collar even when she drew a tall rainbow.
+      function whisker(x,y,w,r){
+        ctx.save();ctx.translate(x,y);ctx.rotate(r*Math.PI/180);ctx.scale(1,.68);
+        ink(0,0,w,0,.5,.08);ctx.restore();
       }
-      const [twitch]=track([1180,0],[1260,-9],[1350,8],[1420,0],[3810,0],[3900,10],[3990,-7],[4090,0]);
-      // The right end stays on his lip while the paw pulls the left end away.
-      const [width,tilt]=track([840,36,0],[2120,36,0],[2270,40,-3],[2440,38,-2],
-        [2830,48,-10],[2900,48,-10],[3000,30,9],[3170,37,-3],[3320,36,0]);
-      ink(nx-(width-36)*.63,ny,width,tilt+twitch,.5,.08);
-      if(t<2900) return;
-      // A second, kitten-sized rainbow springs free. A long, serious look.
-      const mx=cx+ch*(t<4540?.17:-.055), my=cy-ch*(t<4540?.49:.58);
-      if(t<3430) ink(...track([2900,-17,55,8,0],[3040,-32,35,28,-128],
-        [3140,-38,33,30,-210],[3260,-34,40,32,-302],[3430,mx,my,32,-360]),.5,.08);
-      else ink(mx,my,32,-twitch,.5,.08);
+      const nx=x+h*(p===3?-.013:0),ny=y-h*(p===1?.617:p===2?.59:.708);
+      if(t<1160){
+        const [u,v,w]=track([0,0,47,68],[530,-7,27,49],[880,12,32,26],[1160,nx,ny,19]);
+        ctx.save();ctx.translate(u,v);
+        const f=Math.max(0,(t-530)/630);ctx.scale(1,1-.54*f);
+        ink(0,0,w,0,.5,.5-.42*f);ctx.restore();return;
+      }
+      const [pull]=track([3070,0],[3560,12],[3920,13],[4100,0]);
+      whisker(nx-pull*.5,ny,19+pull,(p===3?12:0)-pull*.55);
+      if(t<3930)return;
+      const mx=cx+ch*(t<5100?.175:.064),my=cy-ch*(t<5100?.575:.67);
+      whisker(...track([3930,-8,54,11,0],[4200,-18,53,15,-18],[4600,mx,my,15,-12]));
     },
   },
 };

@@ -119,7 +119,7 @@ function drawKeyPoints(ctx, glyph, box, { strokeIndex, matchedStrokes, done }) {
  * arrow) from the animated half (the breathing start dot). The tracer paints the static
  * half into a buffer once and blits it, so a frame costs a blit plus one circle.
  */
-export function drawGuide(ctx, glyph, box, { level = 0, points = false, strokeIndex = 0, matchedStrokes = null, t = 0, done = false, nudge = 0, drawStrokes = true, drawDot = true } = {}) {
+export function drawGuide(ctx, glyph, box, { level = 0, picture = false, gap = null, points = false, strokeIndex = 0, matchedStrokes = null, t = 0, done = false, nudge = 0, drawStrokes = true, drawDot = true } = {}) {
   if (!ctx || !glyph || !box || !box.w) return;
   if (level >= 3) return;                 // level 3 shows the model beside the box; 4 is memory
 
@@ -156,6 +156,29 @@ export function drawGuide(ctx, glyph, box, { level = 0, points = false, strokeIn
   ctx.globalAlpha = 1;
   if (!done && strokes[strokeIndex] && strokes[strokeIndex].length > 1) {
     const cue = strokeCue(strokes[strokeIndex], box);
+    if (picture) {
+      if(drawDot) {
+        const path=gap?.length ? gap.map(p=>({x:box.x+p.x*box.w/100,y:box.y+p.y*box.h/100})) : strokes[strokeIndex];
+        // The old opaque dot hid the whole middle of a flower. Keep the
+        // path legible and, after a lift, show just the part still to go.
+        const r=Math.max(4,Math.min(13,box.w*.032));
+        if(gap?.length){
+          ctx.strokeStyle='#7341ac';ctx.lineWidth=Math.max(3,box.w*.013);
+          drawPolyline(ctx,path);
+        }
+        drawStartDot(ctx,path[0],box,t,nudge,{picture:true,compact:true,core:Math.min(r,cue.compact?cue.core:r)});
+        if(!cue.compact && path.length>3){
+          const head=arcPoint(path,.22);
+          if(head && Math.hypot(head.x-path[0].x,head.y-path[0].y)>r*1.6){
+            ctx.save();ctx.translate(head.x,head.y);ctx.rotate(Math.atan2(head.dy,head.dx));
+            ctx.strokeStyle='#fffaf1';ctx.lineWidth=3;ctx.fillStyle='#684094';
+            ctx.beginPath();ctx.moveTo(r,0);ctx.lineTo(-.6*r,-.65*r);ctx.lineTo(-.6*r,.65*r);ctx.closePath();ctx.stroke();ctx.fill();
+            ctx.restore();
+          }
+        }
+      }
+      ctx.restore();return;
+    }
     if (drawStrokes) drawArrow(ctx, strokes[strokeIndex], box, cue);
     if (drawDot) drawStartDot(ctx, strokes[strokeIndex][0], box, t, nudge, cue);
   }
@@ -194,7 +217,7 @@ function drawStartDot(ctx, p, box, t, nudge = 0, cue) {
   ctx.globalAlpha = cue.compact ? 0.18 : 0.34;
   ctx.fillStyle = GUIDE_COLORS.dot;
   ctx.beginPath();
-  ctx.arc(p.x, p.y, r * 1.6, 0, Math.PI * 2);
+  ctx.arc(p.x, p.y, cue.picture ? Math.min(r*1.6,cue.core*1.65*pulse) : r*1.6, 0, Math.PI * 2);
   ctx.fill();
   // Keep the invitation large, but let a knot, eye or short ray remain visible
   // through its halo. An opaque letter-sized disc could hide that whole stroke.

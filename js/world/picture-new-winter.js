@@ -201,10 +201,7 @@ function starbottom({t,body,ink,track,ctx}) {
 
 export const scenes={
   mintroll:{duration:6340,paint:mintroll,cues:[
-    [280,'shoe_skip'],[860,'shop_lick'],[1140,'lip_pop'],[1530,'lick_sweep'],
-    [1900,'lip_pop'],[2090,'milk_seat'],[2430,'dunk_blink'],[2730,'coil_twist'],
-    [3090,'coil_release'],[3730,'rubber_pull'],[4120,'soap_spin'],[4240,'dunk_flip'],
-    [4840,'milk_skid'],[5230,'coil_thump'],[5500,'giggles']]},
+    [280,'shoe_skip'],[860,'shop_lick'],[1780,'shop_lick'],[3090,'coil_release'],[5230,'coil_thump']]},
   globesnow:{duration:6570,paint:globesnow,cues:[
     [420,'kitty_peek'],[910,'milk_clink'],[1160,'snow'],[1540,'magic_tap'],
     [1970,'shop_scoop'],[2370,'sheet_swish'],[2830,'frost_nose'],[3350,'cat_mew'],

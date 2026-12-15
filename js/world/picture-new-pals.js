@@ -61,19 +61,9 @@ function paintback({t,track,body,ink,ctx}) {
 
 function milkkitten(stage) {
   const {t,track,body,ink}=stage;
-  // Her cat skates the bowl under his tongue. Leave a quiet beat
-  // before the first ears appear and another before they turn around.
-  const portrait=track([0,0,48,74,0],[300,27,51,43,10],[470,30,70,34,6],
-    [620,30,71,34,2],[700,32,72,34,5],[830,25,71,33,-5],
-    [1000,3,72,34,-6],[1100,0,63,34,-12],[1230,18,42,41,8],
-    [1660,32,50,43,-11],[2040,32,49,43,-4],[2300,32,39,45,6],
-    [2620,31,44,44,-5],[2980,31,40,44,6],[3400,31,41,44,-3],
-    [3740,34,33,45,14],[4120,32,36,45,3],[4480,35,30,40,12],
-    [4810,27,30,39,-4],[5010,25,46,42,2],[5180,25,67,43,-4],
-    [5360,25,63,45,5],[5460,25,65,43,4],[5580,18,43,42,-14],
-    [5730,-4,25,42,-5],[6010,-4,28,42,6],[6360,-4,26,43,-5],
-    [6840,-4,24,44,0]);
-  if(t<4740||t>5680)ink(...portrait);
+  // The drawing watches from above. No swap between it and the kitten.
+  ink(...track([0,0,48,65,0],[630,31,29,38,5],[3070,31,29,38,5],
+    [4190,24,24,34,-7],[5070,13,21,33,-3],[6590,3,22,34,0]));
   const [bx,by,bh,ba]=track([0,32,90,0,0],[380,30,94,25,-2],
     [510,30,95,23,0],[700,32,95,23,5],[830,25,95,23,-4],
     [1020,-1,95,22,-5],[1140,-6,95,16,2],[1270,-5,95,16,0],
@@ -95,28 +85,20 @@ function milkkitten(stage) {
     [5040,-26,95,64,9],[5290,-26,95,66,5],[5480,-26,95,63,0],
     [5620,-27,95,55,-3],[5790,-27,95,50,0],[5930,-27,95,53,2],
     [6170,-27,95,53,0],[6830,-27,95,52,0]);
-  const p=t<1100?1:t<2080?2:t<2910?3:t<3680?4:t<4590?5:t<5560?11:6;
-  const giggle=(delay)=>t>delay && t<delay+750?Math.abs(Math.sin((t-delay)/71)):0;
-  if(p===6) spin(stage,6,x,y-h/2-2* giggle(5560),h,a+5* giggle(5560));
-  else {
-    body(p,x,y,h,a);
-    if(p===2){
-      // Keep the tongue behind the near lip of the bowl.
-      const {ctx}=stage;
-      ctx.save();ctx.beginPath();ctx.rect(-60,by-bh*.51,120,bh);ctx.clip();
-      body(10,bx,by,bh,ba);ctx.restore();
-    }
+  const p=t<1100?1:t<2080?2:t<2910?3:t<3680?4:t<4990?5:t<6210?11:6;
+  body(p,x,y,h,a);
+  if(p===2){
+    const {ctx}=stage;
+    ctx.save();ctx.beginPath();ctx.rect(-60,by-bh*.51,120,bh);ctx.clip();
+    body(10,bx,by,bh,ba);ctx.restore();
   }
-  if(t<4590)return;
-  const [wx,wy,wh,r]=track(
-    [4590,-12,69,51,0],[4700,0,61,49,49],[4800,11,64,48,110],
-    [4900,18,72,45,173],[4990,23,63,47,257],[5110,25,69,48,346],
-    [5200,25,73,44,360],[5340,25,68,54,357],[5490,25,70,50,360],
-    [5770,25,68,52,356],[5900,25,72,45,364],[6070,25,69,51,367],
-    [6250,25,70,49,360],[6840,25,70,50,360]);
-  const g=giggle(6160);
-  spin(stage,t<5510?7:t<6160?8:9,wx,wy-3*g,wh,r-8*g);
-  if(t>=4740&&t<=5680)ink(...portrait);
+  if(t<4990)return;
+  // A white tuft slips off the chin. Same ears, same scale. It opens
+  // its eyes only after it has settled beside Chellar.
+  const [wx,wy,wh,r]=track([4990,-17,65,41,0],[5190,-1,63,40,7],
+    [5480,21,75,41,8],[5590,23,76,38,1],[5790,24,73,44,0],
+    [6300,24,73,44,0],[6500,24,70,48,-3],[6860,24,72,46,0]);
+  spin(stage,t<6240?7:t<7320?8:9,wx,wy,wh,r);
 }
 
 function tutubites({t,track,body,ink}){
@@ -281,18 +263,11 @@ export const scenes = {
     [4360,'wool_flap'],[4600,'wool_flap'],[4950,'wool_flap'],
     [5150,'kiss_flight'],[5780,'roo_land'],[6160,'giggles']
   ]},
-  milkkitten:{duration:6840,paint:milkkitten,cues:[
-    [380,'milk_clink'],[830,'milk_skid'],[1140,'milk_sip'],[1480,'milk_sip'],
-    [1800,'milk_sip'],[2100,'milk_swallow'],[2440,'dunk_drip'],
-    [2910,'frizz'],[3680,'dunk_paws'],[4180,'kitten_ask'],
-    [4590,'dunk_flip'],[4890,'milk_seat'],[5200,'dunk_thump'],
-    [5510,'cat_mew'],[5560,'milk_seat'],[6160,'baby_laugh']
+  milkkitten:{duration:8240,paint:milkkitten,cues:[
+    [420,'milk_clink'],[1480,'milk_sip'],[2480,'dunk_drip'],[5480,'milk_seat'],[6230,'cat_mew']
   ]},
   tutubites:{duration:7060,paint:tutubites,cues:[
-    [320,'pine_rustle'],[810,'patter'],[1280,'crisp_bite'],[1880,'chomp'],
-    [2160,'nibble'],[2440,'nibble'],[2750,'crisp_bite'],[3020,'frost_hmm'],
-    [3550,'heel_tap'],[3820,'froufrou'],[4300,'froufrou'],[4980,'fairy_kick'],
-    [5140,'wand_gliss'],[5860,'heel_tap'],[6360,'milk_split'],[6690,'chuckle']
+    [320,'pine_rustle'],[1280,'crisp_bite'],[2750,'crisp_bite'],[3820,'froufrou'],[5860,'heel_tap']
   ]},
   applecatch:{duration:6810,paint:applecatch,cues:[
     [340,'basket_trudge'],[960,'pine_rustle'],[1280,'shoe_skip'],[1540,'sock_catch'],[1760,'basket_tip'],
