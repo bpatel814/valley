@@ -24,6 +24,15 @@ export function endingSounds({ bend, noiseBurst, tone, voiced }) {
   }
 
   effects.cub_roar = (t,out) => call(t,out,'roar');
+  cue('rooster_crow',({throat,air,slide})=>{
+    // Three short calls, a catch of breath and the long falling note.
+    for (const [d,dur,a,b,c] of [[0,.15,527,685,626],[.13,.19,635,855,750],
+      [.32,.135,620,701,596],[.446,.22,635,946,861],[.64,.455,855,765,484]]) {
+      air(d,.071,1900,2620,.48,.013);
+      throat(d,dur,[a,b,c],[1850,2650],.31,26);
+      slide(d,dur*990,[a*2,b*2,b*2,c*2],.085);
+    }
+  });
   cue('big_inhale', ({air,slide}) => {
     air(0,.29,600,2800,1.95,.14);
     slide(0,310,[320,435,535,735,845],.15);

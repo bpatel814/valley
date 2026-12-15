@@ -8,6 +8,11 @@
 import { wordGagsFor } from '../data/drawing-gags.js';
 import { playDrawingGag, paintedPng } from './drawing-gag.js';
 const tricks = {
+  TREE: ['jingle', 1100, ['translateY(18%) scale(.4)', 'scale(1.06)', 'none']],
+  GIFT: ['unwrap', 1200, ['translateY(-70%) rotate(14deg)', 'translateY(3%)', 'none']],
+  SANTA: ['hoho', 1280, ['translateX(50vw)', 'rotate(-6deg)', 'none']],
+  MOM: ['kiss', 1080, ['translateX(-55vw)', 'translateY(-6%)', 'none']],
+  CHELLAR: ['meow', 1200, ['translateX(53vw)', 'translateY(-10%)', 'none']],
   KITE: ['whoosh', 1560, ['translate(-25vw,17vh) rotate(-20deg)', 'translate(0,-12vh) rotate(20deg)', 'translate(13vw,-8vh) rotate(-12deg)', 'none']],
   WIND: ['whoosh', 1420, ['translate(-30vw,4vh) rotate(-24deg)', 'translate(-12vw,-5vh) rotate(22deg)', 'translate(8vw,3vh) rotate(-18deg)', 'none']],
   SKY: ['chime', 1750, ['translateX(-25vw) scale(.7)', 'translate(-8vw,-9vh) scale(1.05)', 'none']],

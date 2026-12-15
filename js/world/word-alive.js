@@ -2,6 +2,7 @@ import { parcelPerson, mountWinterScene, mountToyPicnic, isWinterWord } from './
 import { mountParcel } from './name-gifts.js';
 import { JANUARY_WINTER_ART } from '../data/words.js';
 import { mountThing } from './word-friend.js';
+import { wordGagsFor } from '../data/drawing-gags.js';
 
 // Painted visitors live on the same grass as the unicorn. Keep the child's ink separate
 // from the moving body so the exact strokes stay legible throughout the entrance.
@@ -32,7 +33,8 @@ export function loadWordAliveStyles() {
   document.head.append(link);
 }
 
-export function mountArrival({word, picture, ink, reduced, sound, active, winter, edition, snapshots, labels, inkLabel, speak, fresh, plays, claimGag}) {
+export function mountArrival(options) {
+  const {word, picture, ink, reduced, sound, active, winter, edition, snapshots, labels, inkLabel, speak, fresh, plays, claimGag} = options;
   const scene = document.createElement('div');
   scene.className = 'word-alive';
   scene.dataset.word = word;
@@ -47,7 +49,31 @@ export function mountArrival({word, picture, ink, reduced, sound, active, winter
   const person = parcelPerson(word);
   if (person) return mountParcel({scene, visitor, picture, ink, person, winter, edition, sound, reduced, active, snapshots, labels, inkLabel, speak, fresh, plays,
     veerDad: picture.src?.includes('family_veer_dad_idle')});
-  if (isWinterWord(word) && (winter || !JANUARY_WINTER_ART[word])) return mountWinterScene({scene, word, snapshots, labels, inkLabel, sound, speak, reduced});
+  const winterVisit = isWinterWord(word) && (winter || !JANUARY_WINTER_ART[word]);
+  // Earn the new story on fresh ink. Afterward her original picture still
+  // opens the tree, mouse hunt or family visit. Existing labels go straight there.
+  if (fresh && claimGag && wordGagsFor(word).length && (winterVisit || word === 'CHELLAR' || word === 'MOM')) {
+    scene.classList.add('word-alive--thing');
+    const story = mountThing({scene, visitor, picture, word, sound, active, reduced, fresh, claimGag});
+    if (!snapshots) return story; // parent preview
+    let visit;
+    const more = document.createElement('button');
+    more.type = 'button';
+    more.className = 'word-alive__visit';
+    more.setAttribute('aria-label', 'Play with ' + word.toLowerCase());
+    more.append(picture.cloneNode(false));
+    scene.append(more);
+    more.onclick = () => {
+      if (visit || !active() || !scene.isConnected) return;
+      picture.style.visibility = '';
+      visit = mountArrival({...options, fresh:false});
+      scene.replaceWith(visit.element);
+      story.destroy();
+      visit.enter();
+    };
+    return {element:scene, enter:story.enter, destroy() { (visit || story).destroy(); }};
+  }
+  if (winterVisit) return mountWinterScene({scene, word, snapshots, labels, inkLabel, sound, speak, reduced});
   if (word === 'CHELLAR') return mountToyPicnic({scene, visitor, picture, word, sound, reduced, edition});
   if (!isFamilyVisitor(word)) {
     scene.classList.add('word-alive--thing');

@@ -238,6 +238,11 @@ NAME_ACTS.daddy.push({ id:'peel', title:'Daddy needs a hand', play:'stuck' });
 NAME_ACTS.mama.push({ id:'joystick', title:'Who’s driving Mama?', play:'mouse' });
 NAME_ACTS.ba.push({ id:'featherweight', title:'Who can lift Ba?', play:'lift' });
 
+NAME_ACTS.dada.push({"id": "dada-plays-his-own-belly","title": "Dada plays his own belly","play": "pleats"});
+NAME_ACTS.ishan.push({"id": "ishan-wins-the-slowest-race","title": "The world’s fastest snail","play": "crawlprix"});
+NAME_ACTS.veer.push({"id": "veer-in-a-pouch-in-a-pouch","title": "Who’s in Veer’s pocket?","play": "pocketroo"});
+NAME_ACTS.hiralba.push({"id": "hiralbas-dress-flies-away","title": "Hiralba’s flowers won’t sit still","play": "blueflutter"});
+
 // New tags without a special performance keep the normal present and play.
 const gift = { id:'gift-only', giftOnly:true };
 export function savedNameAct(personId, id) {

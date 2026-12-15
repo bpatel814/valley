@@ -6,25 +6,21 @@
 // ending later shows up here by itself. Pure: no screen, no storage
 // (tests/endings-gallery.test.js runs it in Node).
 import { WORD_GAGS, DRAWING_GAGS } from '../data/drawing-gags.js';
-import { WORDS, CHRISTMAS_WORDS, JANUARY_WINTER_ART, wordsForProfile, displayWord } from '../data/words.js';
+import { WORDS, wordsForProfile, displayWord } from '../data/words.js';
 import { halloweenActive, christmasActive, uttarayanActive, seasonalArtKey, seasonalWordArtKey, seasonalBackgroundKey, valleyLandscape, seasonNow } from '../data/season.js';
 import { endingTitle, whoName, pictureName } from './endings-data.js';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const DAY = 86400000;
-const christmasWords = new Set(CHRISTMAS_WORDS.map(entry => entry.word));
 const jokeName = joke => String(joke || '').replace(/-/g, ' ');
 const capital = text => text ? text[0].toUpperCase() + text.slice(1).toLowerCase() : '';
 
-/** The word as she is offered it on this day (its picture for that day), or null when
- * it brings no ending that day: not offered, or (Christmas words in December) the
- * winter scene instead of a picture (js/world/word-alive.js). */
+/** Freshly written Christmas words earn a story before the winter visit. */
 export function wordOnDay(word, date) {
   const s = {};
   const winter = christmasActive(s, date);
   const entry = wordsForProfile('rayna', halloweenActive(s, date), winter, uttarayanActive(s, date)).find(e => e.word === word);
   if (!entry) return null;
-  if (christmasWords.has(word) && (winter || !JANUARY_WINTER_ART[word])) return null;
   return entry;
 }
 
@@ -65,6 +61,7 @@ function shelfOf(days) {
   const date = new Date(2026, 0, 1 + days[0]);
   if (days.every(i => halloweenActive({}, new Date(2026, 0, 1 + i)))) return { id: 'halloween', title: 'Halloween' };
   if (days.every(i => uttarayanActive({}, new Date(2026, 0, 1 + i)))) return { id: 'january', title: 'January' };
+  if (days.every(i => christmasActive({}, new Date(2026, 0, 1 + i)) || uttarayanActive({}, new Date(2026, 0, 1 + i)))) return { id: 'winter', title: 'Winter' };
   return { id: 'days-' + days[0], title: MONTHS[date.getMonth()] };
 }
 

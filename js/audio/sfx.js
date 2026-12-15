@@ -15,6 +15,7 @@
 // level (about -10 dBFS at the default sliders) instead of 10 dB under it.
 
 import { endingSounds } from './ending-sounds.js';
+import { reedSounds } from './reeds.js';
 import bus from "../world/bus.js";
 import * as settingsMod from "../state/settings.js";
 
@@ -62,8 +63,10 @@ function primePlayer() {
   try {
     const a = player = new Audio();
     a.preload = "auto";
-    a.src = "data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA==";
-    a.play()?.catch(() => { if (a === player && a.src.startsWith("data:")) player = null; });
+    // A short silent MP3 primes the same decoder as the shows. A one-sample
+    // WAV can fail before WebKit grants playback to this element.
+    a.src = "assets/audio/ending-silence.mp3";
+    a.play()?.catch(() => { if (a === player && a.src.endsWith("/ending-silence.mp3")) player = null; });
   } catch { player = null; }
 }
 function stageVolume() {
@@ -92,7 +95,7 @@ function endingTrack(play) {
     a.onerror = a.onended = track.stop;
     // Never layer the two paths. If media is denied or does not begin,
     // subsequent actions use their individual live cues, without catch-up.
-    timer = setTimeout(() => { if (!a.currentTime) track.stop(); }, 450);
+    timer = setTimeout(() => { if (!a.currentTime) track.stop(); }, 850);
     a.play()?.catch(track.stop);
   } catch { track.stop(); }
   return track;
@@ -1094,6 +1097,7 @@ Object.assign(TRIM, {
 });
 
 Object.assign(SOUNDS, endingSounds({ bend, noiseBurst, tone, voiced }));
+Object.assign(SOUNDS, reedSounds({ bend, noiseBurst, tone, voiced }));
 // Only the short, foreground picture/word/tag performances use this mix.
 // Keep identical effects in the shop, drawing tools and other rooms quiet.
 // Auditioned in 100 ms windows, allowing for a small speaker's bass rolloff.

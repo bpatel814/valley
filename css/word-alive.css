@@ -55,6 +55,14 @@
 @keyframes wa-heart { from { transform: translateY(2vh) scale(.6); } to { transform: translateY(-3vh); } }
 
 .word-alive--thing { --arrival-size: min(53vh, 42vw); }
+.word-alive__visit {
+  display:none; position:absolute; bottom:6%; left:4%; z-index:2;
+  width:clamp(58px,14vmin,125px); aspect-ratio:1; border:0;
+  pointer-events:auto; touch-action:manipulation; padding:0;
+  background:none; box-shadow:none; filter:drop-shadow(0 3px 3px #4e26114d);
+}
+.word-alive .word-alive__visit img { width:100%; height:100%; object-fit:contain; }
+.word-alive:has(.bridge-gag[data-phase="done"]) .word-alive__visit { display:block; }
 .word-alive[data-word="BEE"] .word-alive__visitor { bottom: 22%; }
 .word-alive[data-word="SUN"] { background: rgb(255 204 104 / 13%); }
 /* Dec 11: the sun stands high in the sky, and her word sits above where the sun ends
@@ -498,3 +506,22 @@ html:not(.hand-left) .meadow.is-word-result .meadow-rewrite-choice { left: calc(
 @keyframes act-rock { 25% { transform:rotate(-10deg); } 72% { transform:rotate(9deg); } }
 @keyframes act-scrub { 20%,60% { transform:translateX(-17%); } 40%,80% { transform:translateX(7%); } }
 @keyframes act-swing { from,65% { transform:rotate(-14deg); } 30%,85% { transform:rotate(11deg); } }
+
+/* The guest buttons and the boxed toy are separate things to play with.
+   Give the actor the clearing during a performance. The controls return
+   under the last pose, including on old tags and reduced motion. */
+.parcel-scene[data-act]:has(.parcel-act[data-play]) .parcel-act {
+  width:100%; height:100%;
+}
+.parcel-scene[data-act]:has(.parcel-act[data-finished="false"]),
+.ep-screen--names .parcel-scene[data-act]:has(.parcel-act[data-play]) {
+  & :is(.parcel-guests,.parcel-toy,.parcel-box,.parcel-cat,.parcel-duet,.parcel-tag-shelf) {
+    visibility:hidden; pointer-events:none;
+  }
+  & .word-alive__visitor { left:12%; bottom:2%; width:65%; height:74%; }
+}
+@media (orientation:portrait) {
+  .meadow .parcel-scene[data-act]:has(.parcel-act[data-finished="false"]) .word-alive__visitor {
+    left:2%; bottom:21%; width:96%; height:53%;
+  }
+}

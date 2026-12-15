@@ -1,3 +1,11 @@
+import { scenes as groupWinter } from './picture-new-winter.js';
+import { scenes as groupToys } from './picture-new-toys.js';
+import { scenes as groupLoved } from './picture-new-loved.js';
+import { scenes as groupSeasons } from './picture-new-seasons.js';
+import { scenes as groupPals } from './picture-new-pals.js';
+import { scenes as groupSnow } from './picture-new-snow.js';
+import { scenes as groupShorts } from './picture-new-shorts.js';
+import { scenes as groupWind } from './picture-new-wind.js';
 import { encore } from './picture-encore.js';
 import { santa } from './picture-santa.js';
 import { winter } from './picture-winter.js';
@@ -8,6 +16,14 @@ import { wash, cat, pig } from './word-antics.js';
 // Each cue belongs to a visible action. Timings in milliseconds.
 // A body is pinned at the feet, the child's picture at its centre unless specified.
 export const scenes = {
+  ...groupWinter,
+  ...groupToys,
+  ...groupLoved,
+  ...groupSeasons,
+  ...groupPals,
+  ...groupSnow,
+  ...groupShorts,
+  ...groupWind,
   ...santa,
   ...winter,
   ...costumes,

@@ -89,7 +89,7 @@ export async function performPlay({ stage, play, images, art, letter, tag, sound
   ctx.translate(60,0);
   ctx.imageSmoothingQuality = 'high';
   // The tag stays tappable. A copy of her O leaves DOG intact.
-  const prop = tag ? tagCopy(tag) : (play==='pig'||play==='cat') ? fitLetter(letter) : letter || art;
+  const prop = tag ? tagCopy(tag) : letter ? (play === 'dog' ? letter : fitLetter(letter)) : art;
   const draw = (img,x,y,h,angle=0,ax=.5,ay=.5,flip=false) => {
     if (!img || h <= 0) return;
     const w = h * img.width / img.height;
