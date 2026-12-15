@@ -1,5 +1,4 @@
-// This route is opt-in and lasts only for this URL. A tryout earns the
-// normal drawing progress but never consumes a joke in the family's rotation.
+// The normal player and the five-story review use the same stage and replay budget.
 import {loadStory,present,prime} from './stage.js';
 import music from '../audio/music.js';
 import {isMuted,effectsGain} from '../audio/sfx.js';
@@ -7,10 +6,8 @@ import speech from '../audio/speech.js';
 import {endingReplays} from '../world/ending-replays.js';
 import {cropDrawing} from '../world/drawing-gag.js';
 
-const subjects = {star:'pan',balloon:'flight',cookie:'dunk',stocking:'dadap',gingerbread:'pudding'};
-export const storyFor = subject => subjects[subject];
-export function arm(host) {
-  const touch=()=>{ if(!isMuted() && effectsGain()>0) prime(); };
+export function arm(host, eligible) {
+  const touch=()=>{ if(eligible() && !isMuted() && effectsGain()>0) prime(); };
   host.addEventListener('pointerup',touch,{capture:true});
   host.addEventListener('touchend',touch,{capture:true,passive:true});
   host.addEventListener('keydown',touch,{capture:true});

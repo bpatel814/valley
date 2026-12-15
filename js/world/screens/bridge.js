@@ -188,6 +188,8 @@ function stagePhrase(step) {
   return ["ui_trace_the_ghost", "ui_dot_to_dot", "ui_now_you_draw"][step] || "ui_now_you_draw";
 }
 
+const remakes = {star:'pan', balloon:'flight', cookie:'dunk', stocking:'dadap', gingerbread:'pudding'};
+
 export const bridge = {
   id: "bridge",
   _offs: [],
@@ -253,11 +255,13 @@ export const bridge = {
     host.appendChild(root);
     addScenery(root, "bridge", { foreground: false });
     this.root = root;
-    if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('five') === '1'
-        && settings.get().valleyProfile === 'rayna') {
-      void import('../../five/game.js').then(mod => {
-        if (this._alive && this.root === root) { this._five=mod; mod.arm(root); }
-      }).catch(() => {}); // Usual play if the optional preview is unavailable.
+    if (settings.get().valleyProfile === 'rayna') {
+      // Start loading while she chooses a picture. Prime on her drawing gesture.
+      this._five = import('../../five/game.js').then(mod => {
+        if (!this._alive || this.root !== root) return null;
+        mod.arm(root, () => !!remakes[this.item?.id]);
+        return mod;
+      }).catch(() => null);
     }
     this.main = root.querySelector(".bridge-main");
 
@@ -1138,19 +1142,28 @@ export const bridge = {
     // (js/state/drawing-gags.js); which one is the surprise.
     const helped = !!this._helped, living = this._stopDrawing;
     if (!archived && plan?.matched && rung != null) {
-      const key = this._five?.storyFor(item.id);
-      const special = key && gagsFor(item.id).find(gag => gag.play === key);
-      if (special) {
-        const stop = this._five.tryStory({preview, gag:special, png, freeze:()=>living?.(),
-          active:()=>this._alive && this._workView === view});
-        this._stopDrawing=()=>{ living?.();stop(); };
-      } else void claimDrawingGag(item.id, gagsFor(item.id), { matched: true, helped, rung, archived }).then(gag => {
+      // Only the review link pins a story without writing to history. The usual
+      // game claims one ending first and keeps that exact ID, including on retries.
+      const pool = gagsFor(item.id);
+      const review = typeof location !== 'undefined' && new URLSearchParams(location.search).get('five') === '1';
+      const show = async () => {
+        const key = this._five && remakes[item.id];
+        const pinned = review && key && pool.find(gag => gag.play === key);
+        const gag = pinned || await claimDrawingGag(item.id, pool, { matched: true, helped, rung, archived });
+        const five = key && gag?.play === key ? await this._five : null;
         if (!gag || !this._alive || this._workView !== view || !preview.isConnected) return;
+        if (five) {
+          const stop = five.tryStory({preview, gag, png, freeze:()=>living?.(),
+            active:()=>this._alive && this._workView === view});
+          this._stopDrawing=()=>{ living?.();stop(); };
+          return;
+        }
         const stage = document.createElement("div");
         preview.after(stage);
         const stopGag = playDrawingGag({ stage, preview, gag, png, dressed: preview.dataset.dressed === "true", freeze: () => living?.() });
         this._stopDrawing = () => { living?.(); stopGag(); };
-      });
+      };
+      void show();
     }
 
     const petals = this.main.querySelector(".bridge-petals");

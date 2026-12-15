@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "11d7156a72cb";
+const CACHE_VERSION = "034076515392";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -6665,8 +6665,8 @@ const PRECACHE_REVISIONS = {
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/way-back.css": "a3e26d3183df",
   "./css/word-alive.css": "3d0370737445",
-  "./demo.html": "3a563dcbb849",
-  "./index.html": "48ef59415419",
+  "./demo.html": "0d4c285e1855",
+  "./index.html": "8b9c26ba8efb",
   "./js/app.js": "60d194222027",
   "./js/audio/ending-sounds.js": "440e239d6aac",
   "./js/audio/music.js": "b1e523427c62",
@@ -6802,7 +6802,7 @@ const PRECACHE_REVISIONS = {
   "./js/five/dadap.js": "00480a3a54a6",
   "./js/five/dunk.js": "6050f59cdecb",
   "./js/five/flight.js": "771d158382d7",
-  "./js/five/game.js": "9778a542c2a4",
+  "./js/five/game.js": "0089564c5702",
   "./js/five/pan.js": "0f989f48b0a2",
   "./js/five/pudding.js": "550e834350fc",
   "./js/five/stage.js": "e02b9ee8e43f",
@@ -6938,7 +6938,7 @@ const PRECACHE_REVISIONS = {
   "./js/world/scrapbook.js": "163ec81bac10",
   "./js/world/screens/animal-friends.js": "1f0186caeb03",
   "./js/world/screens/boo-hollow.js": "662ce0e53b06",
-  "./js/world/screens/bridge.js": "6faef54081e0",
+  "./js/world/screens/bridge.js": "dfc371287948",
   "./js/world/screens/build-lab.js": "a8cdaee166cd",
   "./js/world/screens/cat-toy.js": "fd80236f6492",
   "./js/world/screens/discovery.js": "a26d50417f6b",
@@ -6979,7 +6979,7 @@ const PRECACHE_REVISIONS = {
   "./manifest.webmanifest": "157e80a0c4db",
   "./rayna/endings-word.html": "4c100273caf1",
   "./rayna/endings.html": "9e53173244a9",
-  "./rayna/five.html": "395f8540d8d1",
+  "./rayna/five.html": "6c9c23966f18",
   "./rayna/five/cover.webp": "3ae0d4002277",
   "./rayna/five/credits.html": "a5171767283e",
   "./rayna/five/dadap.webp": "0dd90408bd63",
