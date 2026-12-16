@@ -1,3 +1,4 @@
+import { returns } from './picture-return.js';
 import { scenes as groupWinter } from './picture-new-winter.js';
 import { scenes as groupToys } from './picture-new-toys.js';
 import { scenes as groupLoved } from './picture-new-loved.js';
@@ -16,6 +17,7 @@ import { wash, cat, pig } from './word-antics.js';
 // Each cue belongs to a visible action. Timings in milliseconds.
 // A body is pinned at the feet, the child's picture at its centre unless specified.
 export const scenes = {
+  ...returns,
   ...groupWinter,
   ...groupToys,
   ...groupLoved,
