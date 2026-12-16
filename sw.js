@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "855a60c4322a";
+const CACHE_VERSION = "8c7d3c51d2ea";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -6844,7 +6844,7 @@ const PRECACHE_REVISIONS = {
   "./css/animal-friends.css": "b72197970622",
   "./css/base.css": "cd6d7c43d7fc",
   "./css/boo-hollow.css": "2e84f0d7371b",
-  "./css/bridge.css": "131947d29137",
+  "./css/bridge.css": "3f05c48b744d",
   "./css/build-lab.css": "6450c79ca992",
   "./css/cat-toy.css": "52b4a962a9aa",
   "./css/characters-art.css": "790280a93b49",
@@ -6890,8 +6890,8 @@ const PRECACHE_REVISIONS = {
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/way-back.css": "a3e26d3183df",
   "./css/word-alive.css": "3d0370737445",
-  "./demo.html": "3db6ae532ef7",
-  "./index.html": "84e003d59ded",
+  "./demo.html": "bada70cece9b",
+  "./index.html": "cda6e7f56682",
   "./js/app.js": "60d194222027",
   "./js/audio/ending-sounds.js": "440e239d6aac",
   "./js/audio/music.js": "b1e523427c62",
@@ -7042,7 +7042,7 @@ const PRECACHE_REVISIONS = {
   "./js/five/pudding.js": "550e834350fc",
   "./js/five/stage.js": "8680c3cee6ed",
   "./js/five/stories.js": "04f8b33f8230",
-  "./js/parent/corner.js": "10a8ef402a14",
+  "./js/parent/corner.js": "810e47748109",
   "./js/parent/endings-art.js": "b06c4fef2ab7",
   "./js/parent/endings-data.js": "58e0893e9dd4",
   "./js/parent/endings-gallery.js": "abe5f510415c",
@@ -7067,7 +7067,7 @@ const PRECACHE_REVISIONS = {
   "./js/parent/season-preview.js": "576396fb674d",
   "./js/parent/share-links.js": "54c402157486",
   "./js/parent/today-tally.js": "28b767ec641d",
-  "./js/pwa.js": "3fee38b82534",
+  "./js/pwa.js": "52d0e59b01cf",
   "./js/state/animal-friends.js": "9bbe4dcfc25b",
   "./js/state/boo-hollow.js": "d58f756c83af",
   "./js/state/bridge.js": "142501c9c0a5",
@@ -7115,7 +7115,7 @@ const PRECACHE_REVISIONS = {
   "./js/world/discovery-size-scene.js": "21d84b981a1b",
   "./js/world/drawing-alive.js": "dace9d6d62a7",
   "./js/world/drawing-dress.js": "da8d763fb079",
-  "./js/world/drawing-gag.js": "250ffd4fe2e4",
+  "./js/world/drawing-gag.js": "1848be248556",
   "./js/world/drawing-pictures.js": "74806cb9048d",
   "./js/world/ending-replays.js": "110af635f852",
   "./js/world/family-christmas.js": "b6c3355c73e5",

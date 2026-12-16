@@ -674,8 +674,10 @@ html.reduced-motion .bridge-preview.is-playing * { animation:none!important; }
 .bridge.is-reward .bridge-reward {
   display:block; position:absolute; inset:0; padding:0; pointer-events:none;
 }
-.bridge.is-reward .bridge-preview {
+.bridge.is-reward .bridge-reward > :is(.bridge-preview, .bridge-gag) {
   position:absolute; left:8%; bottom:16%; height:70%; width:60%; min-width:0; min-height:0;
+}
+.bridge.is-reward .bridge-preview {
   display:block; padding:0; background:none; outline:0; box-shadow:none; border:0; overflow:visible; pointer-events:auto;
 }
 .bridge-preview.earned-sticker::after,.bridge.is-reward .bridge-petals,.bridge-reward-burst { display:none; }
@@ -691,8 +693,9 @@ html.reduced-motion .bridge-preview.is-playing * { animation:none!important; }
   padding:10px; border-radius:24px; background:#fff5d9; outline:3px solid #aa8055;
 }
 .bridge-reward-actions .bridge-primary::after {
-  content:'›'; position:absolute; right:-3px; top:43%; width:30px; height:37px;
-  font:bold 35px/30px system-ui; border-radius:20px; background:#f1c479; color:#5f4732;
+  content:''; position:absolute; width:var(--next-disc); aspect-ratio:1;
+  right:2px; top:50%; transform:translateY(-50%); pointer-events:none;
+  background:url('../assets/art/final/ui/page-arrow-right.webp') center / contain no-repeat;
 }
 .bridge-primary .bridge-next-picture { width:100%; height:100%; min-width:0; min-height:0; object-fit:contain; }
 .bridge-next-marks { display:flex; justify-content:center; gap:4px; height:13px; }
@@ -717,7 +720,7 @@ html.reduced-motion .bridge-preview.is-playing * { animation:none!important; }
 .bridge-picker:has(.bridge-picture-line) .bridge-subjects { margin-top:min(9vh,72px); }
 @media(orientation:portrait) {
   .bridge-work-context .bridge-first-try { width:57px; height:57px; margin:0; }
-  .bridge.is-reward .bridge-preview { left:2%; width:96%; height:50%; bottom:34%; }
+  .bridge.is-reward .bridge-reward > :is(.bridge-preview, .bridge-gag) { left:2%; width:96%; height:50%; bottom:34%; }
   .bridge.is-reward .bridge-reward-actions { inset:auto 5% 2% 5%; height:15%; width:auto; grid-template:1fr/2fr 1fr 1fr; align-items:center; }
   .bridge-reward-actions .bridge-primary { grid-column:1; max-height:15vh; min-height:52px; }
   .bridge-picture-line { left:5%; right:5%; bottom:18%; height:12%; }
@@ -757,3 +760,48 @@ html.reduced-motion .bridge-preview :is(.bridge-dress,.bridge-dress-over) { anim
 .bridge-reward-actions .bridge-next-ladder i.is-now { background:var(--lemon); }
 .bridge-reward-actions .bridge-primary:has(.bridge-next-ladder) { grid-template:minmax(0,1fr) 26px/minmax(0,1fr); }
 .bridge-reward-actions .bridge-primary.is-climb { outline:4px solid #7fbf8f; }
+
+/* Page controls grow with the paper. The whole preview turns the page. */
+#app .bridge-picker-pages {
+  --disc-w:clamp(72px, 14vmin, 124px);
+  gap:clamp(10px, 3vmin, 28px);
+}
+#app .bridge-picker-pages .bridge-page { flex:none; touch-action:manipulation; }
+#app .bridge-picker-pages .bridge-page-next > .bridge-next-preview { pointer-events:none; }
+@media (max-width:550px) {
+  .bridge-page-dots { gap:4px; }
+  .bridge-page-dots i { width:8px; height:8px; }
+  #app .bridge-picker-pages .bridge-page-next { width:calc(var(--disc-w) * 1.85); padding-left:5px; }
+}
+@media (max-width:359px), (max-height:359px) {
+  #app .bridge-picker-pages { --disc-w:64px; gap:6px; }
+}
+@media (orientation:portrait) and (min-height:780px) {
+  .bridge.is-picking .bridge-subjects { --choice:min(32vw, 21vh, 290px); }
+  .bridge.is-picking .bridge-choice:nth-child(odd):last-child { grid-column:1/-1; justify-self:center; width:var(--choice); }
+  .bridge.is-picking .bridge-picker { gap:clamp(18px, 3vh, 40px); }
+}
+@media (orientation:landscape) and (min-width:720px) and (min-height:520px) {
+  .bridge-picker:has(.bridge-picture-line) .bridge-subjects { --choice:min(27vw, 29vh); }
+}
+/* The card starts its pictured drawing. The easel reopens the full picker. */
+.bridge.is-reward .bridge-reward-actions {
+  z-index:3; pointer-events:none; --next-disc:clamp(48px, 10.5vmin, 96px);
+}
+.bridge-reward-actions > button { pointer-events:auto; }
+.bridge-reward-actions .bridge-primary { padding-right:var(--next-disc); }
+.bridge-reward-actions .bridge-next-ladder { margin-right:calc(10px - var(--next-disc)); }
+.bridge-reward-actions :is(.bridge-again,.bridge-choose) {
+  width:clamp(64px, 12vmin, 112px); height:clamp(64px, 12vmin, 112px);
+}
+@media (orientation:portrait) {
+  .bridge.is-reward .bridge-reward-actions { left:18%; right:3%; gap:clamp(8px, 2vw, 18px); }
+  .bridge-reward-actions .bridge-again { justify-self:center; }
+  .bridge-reward-actions .bridge-choose { justify-self:center; }
+}
+@media (orientation:portrait) and (max-width:500px) {
+  .bridge.is-reward .bridge-reward-actions { left:calc(70px + 3vw); grid-template-columns:1fr 64px 64px; }
+  .bridge-reward-actions .bridge-primary { padding:4px var(--next-disc) 4px 4px; }
+  .bridge-reward-actions .bridge-next-ladder { gap:1px; margin-right:calc(4px - var(--next-disc)); }
+  .bridge-reward-actions .bridge-next-ladder i { width:16px; height:16px; }
+}

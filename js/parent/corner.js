@@ -1404,6 +1404,24 @@ function pwaSection() {
     }
   });
   retry.hidden = true;
+  const status = h("p", { class: "rv-note", attrs: { role: "status" } });
+  const check = btn("Check for updates", async () => {
+    if (busy || disposed || check.disabled) return;
+    busy = true;
+    check.disabled = true;
+    status.textContent = "Checking for updates…";
+    try {
+      const cap = await mod.checkForUpdate();
+      busy = false;
+      paint(cap);
+    } catch (_) {
+      busy = false;
+      if (disposed) return;
+      check.disabled = false;
+      status.textContent = "Couldn’t check. Connect to Wi-Fi and try again.";
+    }
+  });
+  check.hidden = true;
   function unavailable() {
     if (disposed) return;
     value.textContent = "Offline status unavailable";
@@ -1421,9 +1439,18 @@ function pwaSection() {
     retry.hidden = cap.offlineReady || !cap.secureContext || !cap.serviceWorkerSupported ||
       ["registration-deferred", "registering", "installing", "activating"].includes(cap.reason);
     retry.disabled = busy;
+    check.hidden = !cap.offlineReady || typeof mod?.checkForUpdate !== "function";
+    check.disabled = busy || ["checking", "downloading", "ready"].includes(cap.updateStatus);
+    status.textContent = check.hidden ? "" : ({
+      checking: "Checking for updates…",
+      checked: "No new download found.",
+      downloading: "Downloading the update. Stay connected, then return to the Valley map.",
+      ready: "Update ready. Go back to the Valley map to open it.",
+      failed: "Update didn’t finish. The saved game still works. Check Wi-Fi and try again.",
+    })[cap.updateStatus] || "";
     if (cap.offlineReady) {
       value.textContent = "Offline ready";
-      detail.textContent = "Offline play is ready on this address. An installed Home Screen app can also hide browser controls.";
+      detail.textContent = "Updates open on the Valley map when the download is ready.";
     } else if (!cap.secureContext) {
       value.textContent = "Online-only on this address";
       detail.textContent = "Ordinary Wi-Fi HTTP cannot install offline support. Use localhost on this computer or a trusted HTTPS address on the tablet.";
@@ -1484,7 +1511,7 @@ function pwaSection() {
       paint(await mod.capabilities());
     } catch (_) { unavailable(); }
   })();
-  return card("App and offline", [value, detail, openedBuild, offlineBuild, buildDetail, retry]);
+  return card("App and offline", [value, detail, check, status, openedBuild, offlineBuild, buildDetail, retry]);
 }
 
 function todaySection(refreshers) {
@@ -1737,6 +1764,7 @@ function build() {
   const [backups, startOver] = dataSection(refreshers);
   const grid = columnGrid([
     sessionSection(),
+    onRight(pwaSection()),
     seasonSection({ flush: flushSavedPlayWrites }),
     todaySection(refreshers),
     progressSection(refreshers),
@@ -1747,7 +1775,6 @@ function build() {
     soundSection(),
     narrationReviewSection(),
     voicesSection(refreshers),
-    pwaSection(),
     onRight(startOver),
     performanceSection(),
   ]);

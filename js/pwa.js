@@ -20,6 +20,8 @@ let deferredInstall = null;
 const cleanups = [];
 let startPromise = null;
 let retryPromise = null;
+let updatePromise = null;
+let updateResult = "";
 let installationFailed = false;
 let controllerObserved = false;
 let watchedRegistrations = new WeakSet();
@@ -112,6 +114,8 @@ function registrationCapability(reg = swReg, fallbackReason = capability.reason)
     secureContext: context.secureContext,
     serviceWorkerSupported: supported,
     registered: !!reg,
+    updateStatus: !offlineReady ? "" : reg?.waiting?.state === "installed" ? "ready"
+      : installing ? "downloading" : failed ? "failed" : updateResult,
     offlineReady: context.secureContext && supported && offlineReady,
     reason: !context.secureContext ? context.reason : !supported ? "unsupported"
       : offlineReady ? "registered" : installing ? "installing" : activating ? "activating"
@@ -130,7 +134,10 @@ function watchWorker(worker) {
   if (!worker || typeof worker.addEventListener !== "function" || watchedWorkers.has(worker)) return;
   watchedWorkers.add(worker);
   const changed = () => {
-    if (worker.state === "redundant") installationFailed = true;
+    if (worker.state === "redundant" && worker !== swReg?.active && !reloading) {
+      installationFailed = true;
+      if (pendingWorker === worker) pendingWorker = null;
+    }
     // Existing active builds remain usable if an update fails to install.
     publishCapability();
     if (worker.state === "installed" && navigator.serviceWorker.controller) markPending(worker);
@@ -154,6 +161,7 @@ async function registerSW() {
       watchedRegistrations.add(reg);
       listen(reg, "updatefound", () => {
         installationFailed = false;
+        updateResult = "";
         watchWorker(reg.installing);
         publishCapability();
       });
@@ -474,6 +482,29 @@ export async function buildIdentity({ signal } = {}) {
   };
 }
 
+// Checking never clears the offline copy or activates a new worker mid-activity.
+// Let the usual worker listeners handle the download and safe map transition.
+export function checkForUpdate() {
+  if (updatePromise) return updatePromise;
+  updatePromise = (async () => {
+    if (!started) await init();
+    else await startPromise;
+    const reg = swReg;
+    if (!reg?.active || reg.installing || reg.waiting) return capabilities();
+    installationFailed = false;
+    updateResult = "checking";
+    publishCapability();
+    try {
+      await reg.update();
+      if (swReg === reg && updateResult === "checking") updateResult = "checked";
+    } catch (_) {
+      if (swReg === reg) updateResult = "failed";
+    }
+    return publishCapability();
+  })().finally(() => { updatePromise = null; });
+  return updatePromise;
+}
+
 /** Parent-only recovery; concurrent requests share one attempt and keep play open. */
 export function retryRegistration() {
   if (retryPromise) return retryPromise;
@@ -510,6 +541,8 @@ export function destroy() {
   started = false;
   startPromise = null;
   retryPromise = null;
+  updatePromise = null;
+  updateResult = "";
   while (cleanups.length) {
     const fn = cleanups.pop();
     try { fn(); } catch (_) {}
@@ -530,7 +563,7 @@ export function destroy() {
 }
 
 export const pwa = {
-  init, installPrompt, canInstall, capabilities, buildIdentity, retryRegistration, secureContextStatus,
+  init, installPrompt, canInstall, capabilities, buildIdentity, retryRegistration, checkForUpdate, secureContextStatus,
   isStandalone, isDrawing, consumeUpdateReturn, destroy,
 };
 export default pwa;

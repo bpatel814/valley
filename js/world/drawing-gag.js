@@ -87,8 +87,12 @@ export function playDrawingGag({ stage, preview, gag, png, dressed = false, free
     for (let waited = 0; speaking() && waited < SPEECH_WAIT_MS && alive(); waited += 150) await wait(150);
     if (!still) await wait(200);
     if (!alive()) return;
-    const box = preview.getBoundingClientRect(), host = stage.parentElement.getBoundingClientRect();
-    Object.assign(stage.style,{ left:box.left-host.left+'px', top:box.top-host.top+'px', width:box.width+'px', height:box.height+'px' });
+    // The bridge's replay surface follows the paper in CSS even after a rotation.
+    // Word and review layouts still measure their own ink.
+    if (!stage.parentElement.classList.contains('bridge-reward')) {
+      const box = preview.getBoundingClientRect(), host = stage.parentElement.getBoundingClientRect();
+      Object.assign(stage.style,{ left:box.left-host.left+'px', top:box.top-host.top+'px', width:box.width+'px', height:box.height+'px' });
+    }
     const ink = source || preview.querySelector('.bridge-preview-ink');
     const letterIndex = gag.letter ?? (gag.play === 'cat' ? 0 : 1);
     const letter = source && stage.parentElement.querySelectorAll('.word-alive__ink canvas')[letterIndex];
