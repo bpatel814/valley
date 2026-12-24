@@ -168,7 +168,11 @@ export function present(story,{host,level=()=>1, onClose=()=>{}, quick=false}={}
       if(!fresh&&!usingAudio) { since=performance.now();offset=t; }
       else {
         usingAudio=true;
-        audio.play()?.catch(()=>{if(request===id&&!closed)hold();});
+        // A rejected file should never leave a child tapping Continue
+        // forever. A real interruption still holds the scene below.
+        try {
+          audio.play()?.catch(()=>{if(request===id&&!closed&&usingAudio)quiet();});
+        } catch { quiet(); }
       }
     }
     frame=requestAnimationFrame(tick);
@@ -187,7 +191,7 @@ export function present(story,{host,level=()=>1, onClose=()=>{}, quick=false}={}
       else {
         const m=audio.currentTime;
         if(m>nowAt){nowAt=m;lastPlay=now;}
-        if(now-lastPlay>1800 && !resyncs){hold();return;}
+        if(now-lastPlay>1800 && !resyncs){quiet();frame=requestAnimationFrame(tick);return;}
         // A media clock jump must not cut straight to the last pose.
         if(resyncs && now-lastPlay>750)quiet();
         else if(unexpectedSeek(t,offset+m*1000,elapsed)){

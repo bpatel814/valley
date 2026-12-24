@@ -1,21 +1,13 @@
-// sfx.js - every sound effect, synthesized in WebAudio. No files, no samples.
+// Shared Web Audio effects, short recorded gestures and foreground shows.
 //
-// Bible rules: soft and short, peak -12 dBFS, never above voice, nothing that startles,
-// no "wrong" sound anywhere. One shared AudioContext (created lazily on the first user
-// gesture via unlock(); music.js borrows it), everything summed through a soft clipper
-// so the output is mathematically incapable of passing -12 dBFS, however many sounds
-// land in the same millisecond.
-//
-// Measured (OfflineAudioContext render, see the lane report): one sound -14.3 to -17.1
-// dBFS, pen scratch at full speed -21.0, a three-sound celebration -12.6, all eight at
-// once -12.4. Music sits at -20 and voice above both.
-//
-// A second, voice-level soft-clip chain starts with the ice cream counter bell. It is
-// the one sound she makes on purpose to call the customer, so it rings at the voice's
-// level (about -10 dBFS at the default sliders) instead of 10 dB under it.
+// Music and live effects share a context created on the first gesture.
+// Soft clippers limit the two live effects buses independently. The
+// second carries foreground contacts, recorded effects and the counter
+// bell. Picture recordings have their own reusable media element.
 
 import { endingSounds } from './ending-sounds.js';
 import { reedSounds } from './reeds.js';
+import { warmRooms, roomSound, stopRooms } from './room-sounds.js';
 import bus from "../world/bus.js";
 import * as settingsMod from "../state/settings.js";
 
@@ -51,15 +43,14 @@ const BELLS = new Set(["shop_bell", "shop_coin", "shop_count", "shop_jar", "shop
 const AC = typeof window !== "undefined"
   ? (window.AudioContext || window.webkitAudioContext)
   : null;
-// On iPad the narrator's media route may work even when an apparently
-// running AudioContext is inaudible. Each short soundtrack below is a
-// bounce of the exact same timed effects, with the default sliders baked in.
+// The narrator's media route works even when a running AudioContext
+// is inaudible. Use one foreground recording on every picture stage.
 const appleTouch = typeof navigator !== "undefined" &&
   (/iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
 let player = null, soundtrack = null;
 function primePlayer() {
-  if (player || (!appleTouch && AC) || typeof Audio !== "function") return;
+  if (player || typeof Audio !== "function") return;
   try {
     const a = player = new Audio();
     a.preload = "auto";
@@ -74,23 +65,34 @@ function stageVolume() {
   if (muted || !effectsGain()) { soundtrack.stop(); return; }
   try { player.volume = Math.min(1, effectsGain() / .56); } catch {}
 }
-function endingTrack(play) {
+function endingTrack(play, picture = false) {
+  // The separate Mandir visit sequences have their own desktop timing.
+  if (!picture && !appleTouch && AC) return null;
   soundtrack?.stop();
   if (muted || currentSettings().muted || hidden() || !effectsGain() || !/^[a-z]+[0-9]*$/i.test(play)) return null;
   primePlayer();
   const a = player;
   if (!a) return null;
-  let timer;
-  const track = soundtrack = { active: true, stop() {
+  let timer, lastTime = 0, advanced = performance.now();
+  const track = soundtrack = { active: true, position() {
+    const time = a.currentTime * 1000;
+    if (time > lastTime) {
+      lastTime = time;
+      advanced = performance.now();
+    } else if (performance.now() - advanced > 620) track.stop();
+    return time;
+  }, stop() {
     if (track !== soundtrack) return;
     track.active = false;
     soundtrack = null;
+    if (picture) bus.emit('picture:audio', false);
     clearTimeout(timer);
     a.onerror = a.onended = null;
     a.pause();
   } };
   stageVolume();
   try {
+    if (picture) bus.emit('picture:audio', true);
     a.src = "assets/audio/endings/" + play + ".mp3";
     a.onerror = a.onended = track.stop;
     // Never layer the two paths. If media is denied or does not begin,
@@ -150,6 +152,8 @@ function createGraph() {
     let fresh;
     try { fresh = new AC({ latencyHint: "interactive" }); } catch { return; }
     if (old) {
+      clearHands();
+      clearTimeout(stillTimer);
       clearTimeout(scrStopTimer);
       scrStopTimer = 0;
       scr = null;
@@ -206,6 +210,10 @@ export function unlock() {
   if (!AC) return null;
   if (ctx && typeof performance !== "undefined") checkClock();
   if (!ctx || ctx.state === "closed" || rebuildOnTap) createGraph();
+  if (!muted && effectsGain()) {
+    warmHands();
+    warmRooms(ctx);
+  }
   resumeAudio();
   return ctx;
 }
@@ -224,6 +232,7 @@ export function ensure() {
 function leaveAudio() {
   if (away) return;
   away = true;
+  clearHands();
   soundtrack?.stop();
   player = null;
   clearTimeout(probe);
@@ -272,7 +281,7 @@ export function setMuted(v) {
   muted = !!v;
   stageVolume();
   applyCeiling(0.08);
-  if (muted) { stopScratch(); stopHum(true); }
+  if (muted) { clearHands(); stopScratch(); stopHum(true); }
 }
 
 export function isMuted() { return muted; }
@@ -285,8 +294,11 @@ bus.on("mute:changed", (d) => {
 // A volume slider move (settings.volume / settings.effectsVolume) must be heard right
 // away, including mid-sound: ramp the shared ceiling, which every sound already runs
 // through, so nothing needs to touch each voice individually.
-bus.on("settings:changed", () => { applyCeiling(0.08); stageVolume(); });
-bus.on("screen:leave", () => soundtrack?.stop());
+bus.on("settings:changed", () => {
+  if (!effectsGain()) { clearHands(); stopScratch(); }
+  applyCeiling(0.08); stageVolume();
+});
+bus.on("screen:leave", () => { soundtrack?.stop(); stopScratch(); clearHands(); });
 
 // Pick up a persisted mute once, at unlock. A later settings read must never undo a
 // mute the child just tapped, so an explicit setMuted() or a bus event wins forever.
@@ -1112,8 +1124,96 @@ const STAGE_TRIM = {
   shop_rattle: 3, shop_scrape: 3, shop_lever: 2.5, shop_coil: 2.5, shop_cherry: 3,
 };
 
+// One 98 KB mono sprite, recorded with Sound. Cues share the actual materials
+// under her hand. The bell belongs to the payoff, never to a missing part.
+const cuts = {
+  bead: [.10,.277], snap: [.457,.254], pit: [.791,.297], beep: [1.168,.329],
+  bell: [1.577,1.253], drawer: [2.91,.645], spring: [3.635,.691],
+  crinkle: [4.406,.735], fold: [5.221,.32], rub: [5.621,.256],
+  tip: [5.957,.165], wax: [6.202,1.555],
+};
+let hands, fetchingHands, nextAttempt = 0, contactIndex = 0;
+const contacts = ['bead','pit','snap'];
+const playingHands = new Set();
+const lastTouch = new Map();
+function clearHands() {
+  stopRooms();
+  lastTouch.clear();
+  for (const src of playingHands) {
+    try { src.stop(); src.disconnect(); } catch {}
+  }
+  playingHands.clear();
+}
+function warmHands() {
+  if (hands || fetchingHands || !ctx?.decodeAudioData || typeof fetch !== 'function' || Date.now() < nextAttempt) return;
+  const ac = ctx;
+  fetchingHands = fetch('assets/audio/hands.mp3')
+    .then(r => { if (!r.ok) throw Error(); return r.arrayBuffer(); })
+    .then(bytes => ac.decodeAudioData(bytes))
+    .then(buffer => {
+      if (buffer.duration < 7.75 || buffer.duration > 7.94) throw Error();
+      // Some decoders retain the MP3 priming frames. Locate the first knock.
+      const pcm = buffer.getChannelData(0);
+      const onset = pcm.findIndex(v => Math.abs(v) > .15) / buffer.sampleRate;
+      const offset = Math.max(0, Math.min(.04, onset - .12));
+      const [start, duration] = cuts.wax;
+      const wax = ac.createBuffer(1, Math.floor(duration * buffer.sampleRate), buffer.sampleRate);
+      const i = Math.round((start + offset) * buffer.sampleRate);
+      wax.getChannelData(0).set(pcm.subarray(i, i + wax.length));
+      hands = { buffer, offset, wax };
+    })
+    .catch(() => { nextAttempt = Date.now() + 5000; })
+    .finally(() => { fetchingHands = null; });
+}
+// [fallback, minimum separation in ms, [sample, gain, delay, playback rate]...]
+// A repaired order has the same scan and landing, plus the bag unfolding.
+const gestures = {
+  market_open: ['shop_lever', 550, ['drawer',.93,0,.81], ['bell',.45,.31,1.12]],
+  market_pick: ['shop_pick', 75, ['tip',.75], ['wood',.45,0,1.25]],
+  market_scan: ['shop_count', 85, ['beep',1], ['wood',1.14,.162,.94]],
+  market_mixup: ['squeak', 330, ['spring',.74,0,1.21]],
+  market_fix: ['shop_coin', 160, ['beep',1], ['wood',1.1,.16], ['fold',.85,.29,1.2]],
+  market_bag: ['unwrap', 300, ['crinkle',1.04,0,1.14]],
+  market_stamp: ['place', 120, ['snap',1.3,0,.79], ['fold',.69,.02,1.44]],
+  market_pay: ['shop_bell', 600, ['drawer',1.28], ['bell',.93,.12,.92]],
+  market_joke: ['boing', 440, ['spring',1.05,0,.72], ['pit',.72,.39,1.18]],
+  market_close: ['shop_thunk', 470, ['drawer',.97,0,.83], ['pit',.87,.55,.74]],
+  ink_touch: ['tap', 92, ['tip',.59]],
+  ink_hint: ['draw', 420, ['rub',.48,0,.78]],
+  ink_step: ['place', 105, ['wood',.86,0,1.13]],
+  ink_fix: ['pop', 160, ['wood',.99], ['beep',.55,.065,1.12]],
+  ink_done: ['ding', 380, ['snap',.87], ['bell',.62,.058,1.05]],
+  ink_undo: ['draw', 140, ['fold',.77,0,1.42]],
+};
+function gesture(key) {
+  const [fallback, gap, ...layers] = gestures[key];
+  const now = ctx.currentTime;
+  if ((now - (lastTouch.get(key) ?? -1)) * 1000 < gap) return;
+  lastTouch.set(key, now);
+  if (!hands) {
+    warmHands();
+    return play(fallback);
+  }
+  for (const [cut, gain, wait = 0, rate = 1] of layers) {
+    const wood = cut === 'wood';
+    const [at, length] = cuts[wood ? contacts[contactIndex++ % 3] : cut];
+    const src = ctx.createBufferSource(), level = ctx.createGain();
+    src.buffer = hands.buffer;
+    src.playbackRate.value = rate * (wood ? variation() : 1);
+    level.gain.value = gain;
+    src.connect(level).connect(bellMaster);
+    src.onended = () => {
+      playingHands.delete(src);
+      src.disconnect();
+      level.disconnect();
+    };
+    src.start(now + wait, at + hands.offset, length);
+    playingHands.add(src);
+  }
+}
+
 /** Names play() accepts. */
-export const NAMES = Object.keys(SOUNDS);
+export const NAMES = [...Object.keys(SOUNDS), ...Object.keys(gestures)];
 
 function readyForEffect() {
   if (muted || effectsGain() === 0 || hidden()) return false;
@@ -1129,8 +1229,15 @@ function readyForEffect() {
 /** Play a one-shot sound effect by name. Never throws, never blocks. */
 export function play(name, scene) {
   if (!readyForEffect()) return;
+  if (Object.hasOwn(gestures, name)) {
+    try { gesture(name); } catch { /* feedback must never block input */ }
+    return;
+  }
   const fn = SOUNDS[name];
   if (!fn) return;
+  try {
+    if (roomSound(name, ctx, bellMaster, scene === 'ending' || BELLS.has(name))) return;
+  } catch { /* the live fallback is still available */ }
   const trim = ctx.createGain();
   const onStage = scene === "ending";
   trim.gain.value = (TRIM[name] || 1) * (onStage ? (STAGE_TRIM[name] ?? 1.85) : 1);
@@ -1149,24 +1256,25 @@ const SCRATCH_RELEASE = 0.12;  // 120 ms
 const V_FULL = 1.5;            // px/ms that counts as a full-gain scribble
 
 let scr = null;      // { src, filter, gain, trim }
-let scrStopTimer = 0;
+let scrStopTimer = 0, stillTimer = 0;
 
 function scratchNodes() {
   if (scr) return scr;
   const src = ctx.createBufferSource();
-  src.buffer = pink();
+  const wax = hands?.wax;
+  src.buffer = wax || pink();
   src.loop = true;
   const filter = ctx.createBiquadFilter();
-  filter.type = "bandpass";
+  filter.type = wax ? "lowpass" : "bandpass";
   filter.frequency.value = 2500;
-  filter.Q.value = 1.2;
+  filter.Q.value = wax ? .5 : 1.2;
   const gain = ctx.createGain();
   gain.gain.value = 0.0001;
   const trim = ctx.createGain();
-  trim.gain.value = SCRATCH_TRIM;
+  trim.gain.value = wax ? 10 : SCRATCH_TRIM;
   src.connect(filter).connect(gain).connect(trim).connect(master);
-  src.start();
-  scr = { src, filter, gain, trim };
+  src.start(0, wax ? Math.random() * wax.duration : 0);
+  scr = { src, filter, gain, trim, wax };
   return scr;
 }
 
@@ -1182,14 +1290,19 @@ export function scratch(v) {
   const t = ctx.currentTime;
   const target = SCRATCH_PEAK * (0.25 + 0.75 * speed);
   // A little brighter when she moves fast, the way paper really sounds.
-  n.filter.frequency.setTargetAtTime(2200 + speed * 1200, t, 0.05);
+  if (n.wax) n.src.playbackRate.setTargetAtTime(.78 + .42 * speed, t, .025);
+  n.filter.frequency.setTargetAtTime(n.wax ? 2800 + speed * 3300 : 2200 + speed * 1200, t, 0.05);
   n.gain.gain.cancelScheduledValues(t);
   n.gain.gain.setTargetAtTime(target, t, SCRATCH_ATTACK / 3);
   if (scrStopTimer) { clearTimeout(scrStopTimer); scrStopTimer = 0; }
+  // A resting hand often sends no more moves and no lift for seconds.
+  clearTimeout(stillTimer);
+  stillTimer = setTimeout(stopScratch, 90);
 }
 
 /** Fade the scratch out over 120 ms and free the source shortly after. */
 export function stopScratch() {
+  clearTimeout(stillTimer);
   if (!scr || !ctx) return;
   const t = ctx.currentTime;
   scr.gain.gain.cancelScheduledValues(t);

@@ -1,7 +1,7 @@
 // Rainbow Bridge teaching paths use the same 0..100 space as letters. Colored
 // models are separate illustrations so the finished activity does not look like
 // a worksheet.
-import { OUTSIDE_DRAWINGS } from './outside-drawings.js';
+import { OUTSIDE_DRAWINGS, OLD_CONE } from './outside-drawings.js';
 import { FAMILY_DRAWINGS } from './family-drawings.js';
 import { WINTER_DRAWINGS } from './winter-drawings.js';
 import { christmasActive, halloweenActive, seasonNow } from './season.js';
@@ -117,6 +117,7 @@ const GUIDE_DESCRIPTIONS = Object.freeze({
 // These are the actual previous paths, including their omissions; never rewrite
 // them to resemble the improved guide or reinterpret saved child ink.
 const LEGACY_GUIDES = {
+  pinecone: OLD_CONE,
   flower: { intro: 2, strokes: [
     "M50 46 C38 38 34 27 41 21 C48 15 54 25 50 38 C57 24 69 20 74 28 C79 36 67 44 55 45 C70 47 75 58 68 65 C61 72 52 61 50 50 C47 64 36 71 29 64 C22 57 31 47 45 45 Z",
     "M50 47 L50 89", "M50 68 C39 59 31 64 29 73 C39 77 47 75 50 70", "M50 76 C61 66 71 70 73 79 C64 84 56 82 50 78",

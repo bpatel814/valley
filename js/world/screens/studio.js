@@ -939,8 +939,7 @@ export const studio = {
       width: this.pen?.activeType === 'touch' ? .046 : .032,
       points: [mapped],
     };
-    this._lastBrushSound = performance.now();
-    sfx.play('draw');
+    sfx.play('ink_touch');
     if (this._liveStroke.brush === 'sparkle' && !reducedPaintMotion()) this._twinkling = this._liveStroke.id;
     this._scheduleRender();
     this._updateActions();
@@ -963,16 +962,14 @@ export const studio = {
     const mapped = this._normalPoint(point);
     delete mapped.inside;
     this._liveStroke.points.push(mapped);
-    if (performance.now() - this._lastBrushSound > 380) {
-      sfx.play('draw');
-      this._lastBrushSound = performance.now();
-    }
+    sfx.scratch(point.v);
     if (this._liveStroke.points.length === STUDIO_INPUT_CAPACITY.points) this._updateCapacityCue();
     this._scheduleRender();
   },
 
   _strokeEnd(_points, detail = {}) {
     if (this._liveStroke) {
+      sfx.stopScratch();
       if (!detail.discarded) {
         this._document.strokes.push(this._liveStroke);
         this._document.actions.push({ kind: "stroke", id: this._liveStroke.id });

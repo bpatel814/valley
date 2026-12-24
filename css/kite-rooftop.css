@@ -72,8 +72,11 @@
 .kite-end {position:absolute;left:50%;top:30%;transform:translateX(-50%);z-index:5}
 .kite-again {width:clamp(110px,13vw,160px);height:clamp(140px,19vw,210px);filter:drop-shadow(2px 8px 4px #3c4a5a33);animation:kite-nudge 1.4s ease-in-out 1s 2}
 
-.kite-home,.kite-memory-close,.kite-album-open {position:absolute;left:max(14px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));z-index:7;display:grid;place-items:center;width:clamp(56px,6.5vw,78px);aspect-ratio:1;background:#fff5db!important;border:3px solid #8b7357!important;border-radius:50%;box-shadow:0 3px 0 #8065524d;color:#6a5745}
-.kite-home svg,.kite-memory-close svg,.kite-album-open img {width:68%;height:68%}
+/* The way home (.kite-home) is the painted doorway: see css/way-back.css. */
+/* The first far-off kite flies at 7% 9%, right where the doorway stands: on the roof it drifts clear, so nothing pokes out from behind the door. */
+.kite-rooftop .kite-flight-sky>.kite-distant:first-child {translate:8vw 9vh}
+.kite-memory-close,.kite-album-open {position:absolute;left:max(14px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));z-index:7;display:grid;place-items:center;width:clamp(56px,6.5vw,78px);aspect-ratio:1;background:#fff5db!important;border:3px solid #8b7357!important;border-radius:50%;box-shadow:0 3px 0 #8065524d;color:#6a5745}
+.kite-memory-close svg,.kite-album-open img {width:68%;height:68%}
 .kite-rooftop .kite-album-open {left:auto;right:2%;top:2%}
 
 /* The Christmas tree picture, still reachable in January. */

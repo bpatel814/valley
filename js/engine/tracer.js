@@ -10,7 +10,7 @@
 import { GLYPHS } from "../data/letters.js";
 import { PenInput } from "./pen.js";
 import { InkLayer } from "./ink.js";
-import { drawGuide, animateHand, glyphBox, pixelStrokes, GUIDE_COLORS } from "./guide.js";
+import { drawGuide, drawMissing, animateHand, glyphBox, pixelStrokes } from "./guide.js";
 import { scoreTrace, targetStrokes, toGlyphSpace, fromGlyphSpace, THRESHOLDS, recognitionGlyphs, recognitionPlacements } from "./scorer.js";
 import { resample, pointToPolylineDistance, pointToPolylineDirectionDistance, bounds } from "./geom.js";
 import { P } from "../world/palette.js";
@@ -590,7 +590,7 @@ function hasOnlyLetterInk(strokes, glyph, { runOn = false } = {}) {
   return true;
 }
 
-function tracePlacement(strokes, glyph, drawing = false) {
+export function tracePlacement(strokes, glyph, drawing = false) {
   const targets = targetStrokes(glyph);
   const matched = new Set();
   if (!targets.length) return { matched, next: 0, count: 0 };
@@ -766,6 +766,7 @@ export class Tracer {
       onStrokeMove: (pt) => this._onMove(pt),
       onStrokeEnd: (pts, info) => this._onEnd(pts, info),
       onHover: (pt) => this.onStroke(pt, "hover"),
+      onPredict: (pt) => this.ink.predict(pt),
     });
 
     this._ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => this.resize()) : null;
@@ -775,7 +776,9 @@ export class Tracer {
     this._onVisibility = () => this._touched();
     document.addEventListener?.("visibilitychange", this._onVisibility);
     this._idleOffs = [on("session:end", this._onVisibility), on("session:reset", this._onVisibility),
-      on('stroke:move', point => { if (this.pen?.activeType === 'pen' && point.pointerType === 'pen') scratch(point.v); })];
+      on('stroke:move', point => {
+        if (this.pen?.drawing && this.pen.activeType === point.pointerType) scratch(point.v);
+      })];
 
     this.resize();
     this._loopBound = (now) => this._loop(now);
@@ -918,6 +921,7 @@ export class Tracer {
     this._traceRevision++;
     this._touched();
     this.ink.pointerType = pointerType;
+    sfx.play?.('ink_touch');
     this.ink.begin(pt);
     emit("stroke:start", { x: pt.x, y: pt.y, v: pt.v || 0, pointerType });
     this.onStroke(pt, "start");
@@ -932,7 +936,7 @@ export class Tracer {
   }
 
   _onEnd(_pts, info = {}) {
-    if (this.ink.pointerType === 'pen') stopScratch();
+    stopScratch();
     this._touched();
     if (info.discarded) {
       this.ink.undo();
@@ -1004,9 +1008,11 @@ export class Tracer {
     // part for her: it waits for a whole try, then stays shown for this letter.
     if (counted) this._revealed = true;
     if (!this._lightsOnTry() || this._revealed) { this._missFrom = t; this._bufDirty = true; }
-    // A soft twinkle only when a whole try did not land, never on an ordinary pause
-    // between the parts she is still drawing.
-    if (counted) sfx.play?.('twinkle');
+    // A quiet rub when the missing piece lights up. Pauses stay silent.
+    if (counted) {
+      this._repairPending = true;
+      sfx.play?.('ink_hint');
+    }
     emit('trace:missing', { char: this.char, missing, tries: this._tries });
     this.onMiss?.({ missing, tries: this._tries, counted });
   }
@@ -1172,6 +1178,14 @@ export class Tracer {
       ? pictureGap(targetStrokes(this.glyph)[progress.next],marks) : null;
     this._traceRevision = (this._traceRevision || 0) + 1;
     this._bufDirty = true;
+    // One contact per useful lift, even if one line covers several parts.
+    // The final lift already earns the scene's completion response.
+    if (announce && progress.count > previous.size) {
+      if (progress.count < targetStrokes(this.glyph).length) {
+        sfx.play?.(this._repairPending ? 'ink_fix' : 'ink_step');
+      }
+      this._repairPending = false;
+    }
     if (announce) for (const index of progress.matched) if (!previous.has(index)) {
       emit('trace:strokeOK', { idx: index, char: this.char });
     }
@@ -1345,24 +1359,8 @@ export class Tracer {
     const paths = pixelStrokes(this.glyph, box);
     const age = Math.max(0, t - this._missFrom);
     const breathe = motionReduced() || age > MISS_PULSE_MS ? 0.5 : 0.5 - 0.5 * Math.cos(age / 800 * Math.PI * 2);
-    ctx.save();
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    // A wide halo under the road: on the full road it shows as a pink band either
-    // side of it, on the thin and dotted guides it is the road.
-    ctx.strokeStyle = GUIDE_COLORS.missing;
-    ctx.globalAlpha = 0.45 + 0.35 * breathe;
-    // On empty paper a slimmer band on her own letter, about as wide as her line.
-    ctx.lineWidth = box.w * (level === 0 ? 0.17 : level >= 3 ? 0.06 : 0.11) * (1 + 0.15 * breathe);
-    for (const index of this.missingParts()) {
-      const path = paths[index];
-      if (!path || path.length < 2) continue;
-      ctx.beginPath();
-      ctx.moveTo(path[0].x, path[0].y);
-      for (let i = 1; i < path.length; i++) ctx.lineTo(path[i].x, path[i].y);
-      ctx.stroke();
-    }
-    ctx.restore();
+    // Amber dashes along just the parts still to draw (the look lives in guide.js).
+    drawMissing(ctx, this.missingParts().map(index => paths[index]), box, { level, breathe });
   }
 
   /** The static half of the guide, painted once per change and blitted after that. */
@@ -1452,7 +1450,7 @@ export class Tracer {
   setAllowFinger(on) { this.pen.setAllowFinger(on); }
 
   destroy() {
-    if (this.ink?.pointerType === 'pen') stopScratch();
+    stopScratch();
     this._traceRevision++;
     if (this._raf) cancelAnimationFrame(this._raf);
     this._raf = 0;

@@ -1,0 +1,72 @@
+// strip-layout.js - where each letter of a word sits on a strip of any size. Pure.
+//
+// Letters are set by the width of their own ink, not in equal boxes, so BEAR is one word
+// and not four pages. Each letter gets a square glyph box in pixels (its 0..100 space);
+// boxes may overlap, the ink never does. Bringing one letter closer makes the others
+// step back beside it: every letter stays in view, in order, on the same line.
+
+import { GLYPHS } from '../data/letters.js';
+import { targetStrokes } from '../engine/scorer.js';
+import { bounds } from '../engine/geom.js';
+
+const TOP = 12, FOOT = 88, HEAD = 15, UNDER = 15, SIDE = 15;
+/** Largest letter worth drawing with a small hand: px per glyph unit (about 300 px tall). */
+export const MAX_SCALE = 4;
+const CLOSER = 1.8;
+
+const inkCache = new Map();
+export function letterInk(char) {
+  let hit = inkCache.get(char);
+  if (!hit) {
+    const glyph = GLYPHS[char];
+    hit = glyph ? bounds(targetStrokes(glyph).flat()) : { x: 20, y: TOP, w: 60, h: FOOT - TOP };
+    if (hit.w < 30) hit = { ...hit, x: hit.x + hit.w / 2 - 15, w: 30 };
+    inkCache.set(char, hit);
+  }
+  return hit;
+}
+
+const gapFor = n => (n >= 5 ? 21 : n === 4 ? 24 : 28);
+
+/** { k, frames: [{x,y,w,h}], line, tall } in host pixels. `focus`: the letter that has come
+ * closer. `left`/`right`: pixels kept clear at the sides for the tools. */
+export function layoutStrip(word, width, height, { focus = null, left = 0, right = 0, max = MAX_SCALE } = {}) {
+  const chars = [...String(word || '').toUpperCase()], n = chars.length;
+  const w = Math.max(40, width - left - right), h = Math.max(40, height);
+  if (!n) return { k: 1, frames: [], line: h, tall: 0 };
+  const inks = chars.map(letterInk), gap = gapFor(n);
+  const units = inks.reduce((sum, ink) => sum + ink.w, 0) + gap * (n - 1) + SIDE * 2;
+  const high = FOOT - TOP + HEAD + UNDER;
+  const k = Math.min(max, w / units, h / high);
+  let scales = chars.map(() => k);
+  if (Number.isInteger(focus) && focus >= 0 && focus < n && n > 1) {
+    const others = units - SIDE * 2 - inks[focus].w - gap;
+    let near = Math.min(k * CLOSER, max * 1.25, h / high);
+    const room = scale => (w - SIDE * 2 * Math.min(scale, k) - (inks[focus].w + gap) * scale) / Math.max(1, others);
+    while (near > k && room(near) < k * 0.42) near -= k * 0.04;
+    if (near >= k * 1.12) { const back = Math.min(k, room(near)); scales = chars.map((_c, i) => (i === focus ? near : back)); }
+  }
+  // Gaps belong half to each neighbour, so a big letter keeps its own elbow room.
+  let total = 0;
+  const lefts = [];
+  for (let i = 0; i < n; i++) {
+    if (i) total += gap * (scales[i - 1] + scales[i]) / 2;
+    lefts.push(total);
+    total += inks[i].w * scales[i];
+  }
+  const start = left + (w - total) / 2;
+  const biggest = Math.max(...scales);
+  const line = (h + (FOOT - TOP) * biggest) / 2;     // where the letters stand
+  const frames = chars.map((_c, i) => {
+    const size = 100 * scales[i];
+    return { x: start + lefts[i] - inks[i].x * scales[i], y: line - FOOT * scales[i], w: size, h: size };
+  });
+  return { k, frames, line, tall: (FOOT - TOP) * k, zoomed: scales.some(s => s !== k) };
+}
+
+export const mixFrames = (a, b, u) => b.map((to, i) => {
+  const from = a[i] || to;
+  return { x: from.x + (to.x - from.x) * u, y: from.y + (to.y - from.y) * u, w: from.w + (to.w - from.w) * u, h: from.h + (to.h - from.h) * u };
+});
+
+export default { layoutStrip, mixFrames, letterInk, MAX_SCALE };

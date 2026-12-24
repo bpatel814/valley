@@ -1,0 +1,125 @@
+// Isolated Sound effects, each separated by a guard interval in the MP3.
+const slots = [
+  [0.1000, 0.5600, 'meow cat_mew kitten_ask kitty_peek'],
+  [0.7300, 0.8400, 'cat_binky kitty_pop'],
+  [1.6400, 0.4500, 'purr coil_purr lion_purr'],
+  [2.1600, 0.4500, 'woof'],
+  [2.6800, 0.3700, 'dunk_paws'],
+  [3.1200, 1.3000, 'moo'],
+  [4.4900, 0.3250, 'oink pig_snort'],
+  [4.8850, 0.3550, 'duck_call'],
+  [5.3100, 0.4679, 'tiny_peep joey_peep'],
+  [5.8479, 0.5690, 'chick_call'],
+  [6.4869, 1.3000, 'rooster_crow'],
+  [7.8569, 0.9348, 'cub_roar lion_bellow roar'],
+  [8.8616, 1.3000, 'whinny'],
+  [10.2316, 0.4500, 'buzz'],
+  [10.7516, 0.5200, 'place shop_thunk pouch_catch sack_land roo_land'],
+  [11.3416, 0.2770, 'knock heel_tap'],
+  [11.6886, 0.2620, 'toy_click magic_tap shop_slot'],
+  [12.0206, 0.4500, 'shop_roll'],
+  [12.5406, 0.5850, 'crunch munch crisp_bite chomp nibble shop_cookie'],
+  [13.1956, 0.6265, 'milk_sip'],
+  [13.8922, 0.5000, 'gulp milk_swallow'],
+  [14.4622, 0.2930, 'kiss lip_pop'],
+  [14.8252, 0.5921, 'mwah'],
+  [15.4873, 0.5104, 'shop_lick lick_sweep'],
+  [16.0677, 0.4500, 'pine_rustle mandir_petals'],
+  [16.5877, 0.5050, 'wool_flap sheet_swish'],
+  [17.1627, 0.4500, 'unwrap halloween_candy'],
+  [17.6827, 0.4030, 'shop_rattle'],
+  [18.1557, 0.4500, 'splash dunk_splash'],
+  [18.6757, 0.4500, 'paddle sea_slosh'],
+  [19.1957, 0.4700, 'drip dunk_drip'],
+  [19.7357, 0.4805, 'bubble'],
+  [20.2862, 0.4500, 'boing spring coil_release'],
+  [20.8062, 0.3200, 'squeak shop_wobble'],
+  [21.1962, 0.4650, 'snuffle mandir_sniff'],
+  [21.7312, 1.3000, 'snore pillow_snore'],
+  [23.1012, 0.8200, 'mandir_choo'],
+  [23.9912, 0.9322, 'big_blow'],
+  [24.9934, 0.6476, 'big_inhale'],
+  [25.7110, 1.3000, 'rocket'],
+  [27.0810, 0.4500, 'sparkle magic_tada'],
+  [27.6010, 0.4500, 'shop_coin'],
+  [28.1210, 1.2530, 'shop_bell'],
+  [29.4440, 0.4500, 'giggle giggles chuckle frost_chortle'],
+  [29.9640, 0.4500, 'baby_laugh pouch_laugh'],
+  [30.4840, 0.6070, 'sticky'],
+  [31.1610, 0.4500, 'whoosh'],
+  [31.6810, 0.7161, 'cat_zip'],
+  [32.4671, 0.3852, 'patter cat_scamp'],
+  [32.9224, 0.8000, 'mouse_chat'],
+  [33.7924, 0.1950, 'pop shop_pop soap_pop'],
+  [34.0574, 0.1650, 'shop_pick'],
+  [34.2924, 0.2560, 'draw velvet_scritch'],
+];
+const clips = new Map();
+for (const [at, duration, names] of slots) {
+  for (const key of names.split(' ')) clips.set(key, { at, duration });
+}
+const soft = new Set(['draw','velvet_scritch','pop','knock','sparkle','heel_tap','place','shop_pick']);
+const active = new Set();
+const last = new Map();
+let buffer, loading, delay = 0, retry = 0;
+
+export function warmRooms(context) {
+  if (buffer || loading || !context?.decodeAudioData || typeof fetch !== 'function' || Date.now() < retry) return;
+  loading = fetch('assets/audio/valley.mp3')
+    .then(r => { if (!r.ok) throw Error(); return r.arrayBuffer(); })
+    .then(bytes => context.decodeAudioData(bytes))
+    .then(b => {
+      if (b.duration < 34.60 || b.duration > 34.71) throw Error();
+      // A decoder retaining the MP3 padding also retains the leading
+      // 1105-sample encoder delay. Gapless decoders already removed it.
+      delay = b.duration > 34.64 ? 1105 / 48000 : 0;
+      buffer = b;
+    })
+    .catch(() => { retry = Date.now() + 8000; })
+    .finally(() => { loading = null; });
+}
+
+export function stopRooms() {
+  for (const src of active) {
+    try { src.stop(); src.disconnect(); } catch {}
+  }
+  active.clear();
+  last.clear();
+}
+
+// A cache miss means use the existing immediate, quiet fallback.
+// A second request for an already playing long reaction means stay quiet.
+export function roomSound(name, ctx, out, foreground) {
+  const slot = clips.get(name);
+  if (!slot || !buffer) return false;
+  const { at, duration } = slot;
+  const now = ctx.currentTime;
+  const walking = name === 'patter' && !foreground;
+  const gap = walking ? .98 : duration > .66 ? duration * .68 : Math.min(.16, duration * .39);
+  if (now - (last.get(slot) ?? -2) < gap) return true;
+  function start(offset, rate, level) {
+    const src = ctx.createBufferSource();
+    const trim = ctx.createGain();
+    src.buffer = buffer;
+    src.playbackRate.value = rate;
+    trim.gain.value = level;
+    src.connect(trim).connect(out);
+    src.onended = () => {
+      active.delete(src);
+      src.disconnect();
+      trim.disconnect();
+    };
+    src.start(now + offset, at + delay, duration);
+    active.add(src);
+  }
+  if (walking) {
+    // Follow the customer down the lane. A staged cue remains a single step.
+    start(0, .91, .95);
+    start(.43, .95, .59);
+    start(.84, .93, .30);
+  } else {
+    start(0, .972 + Math.random() * .056, foreground ? 1.36 : soft.has(name) ? .53 : .93);
+  }
+  last.set(slot, now);
+  return true;
+}

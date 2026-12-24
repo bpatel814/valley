@@ -551,3 +551,113 @@ html.hand-left .rv-parent-entry-hint { right: auto; left: calc(100% + 8px); }
 /* Grown-ups → Backups: the Home Screen move steps. */
 .rv-home-move-steps { margin: 10px 0 0; padding-left: 26px; font-size: 17px; line-height: 1.45; }
 .rv-home-move-steps li + li { margin-top: 6px; }
+
+/* ---------------------------------------------------------------- Crayon Check (js/parent/crayon-check.js) */
+
+/* The test pad covers the whole screen, above the page and below the grown-up sum.
+   It sits on <body>, outside [data-screen="parent"], so it carries its own colours. */
+.rv-crayon {
+  --paper: #fffdf8; --ink: #4a3b34; --lemon: #fff2a8; --mint: #b8f0d2; --lilac: #d9c7ff;
+  --shadow: 0 4px 0 rgba(74, 59, 52, .18), 0 8px 18px rgba(74, 59, 52, .14); --r: 28px;
+  position: fixed;
+  inset: 0;
+  z-index: 180;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 36%);
+  box-sizing: border-box;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: #e6f4ff;
+  color: var(--ink);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.35;
+}
+.rv-crayon * { box-sizing: border-box; }
+.rv-crayon [hidden] { display: none !important; }
+
+.rv-crayon-stage {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  margin: 12px;
+  border: 3px dashed var(--ink);
+  border-radius: 22px;
+  background: var(--paper);
+  overflow: hidden;
+}
+/* The pad never scrolls or zooms under a pen: every contact reaches the test. */
+.rv-crayon-pad { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+.rv-crayon-hint {
+  position: absolute; inset: 0; display: grid; place-items: center; margin: 0;
+  font-size: 30px; font-weight: 650; opacity: .28; pointer-events: none;
+}
+.rv-crayon-badge {
+  position: absolute; left: 12px; top: 12px; min-width: 96px; padding: 6px 16px;
+  border: 3px solid var(--ink); border-radius: 999px; background: var(--paper);
+  font-size: 24px; font-weight: 700; text-align: center; pointer-events: none;
+}
+.rv-crayon-badge[data-type="none"] { font-size: 18px; font-weight: 600; opacity: .7; }
+.rv-crayon-badge[data-type="pen"] { background: #ffd4a8; }
+.rv-crayon-badge[data-type="touch"] { background: #bfe3ff; }
+.rv-crayon-badge[data-type="mouse"] { background: var(--lilac); }
+.rv-crayon-dial { position: absolute; right: 12px; top: 12px; width: 84px; height: 84px; pointer-events: none; }
+
+.rv-crayon-panel {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding: 12px 14px 24px 2px;
+}
+.rv-crayon-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.rv-crayon-head .rv-h2 { margin: 0; }
+.rv-crayon .rv-btn, .rv-crayon .rv-seg-btn { min-height: 52px; font-size: 17px; }
+.rv-crayon-done { padding: 0 18px; }
+
+.rv-crayon-steps { margin: 0 0 12px; padding: 0; list-style: none; counter-reset: step; }
+.rv-crayon-step {
+  counter-increment: step; position: relative; margin: 0 0 6px; padding: 7px 10px 7px 44px;
+  border: 2px solid var(--ink); border-radius: 14px; background: var(--paper); font-size: 16px;
+}
+.rv-crayon-step::before {
+  content: counter(step); position: absolute; left: 8px; top: 50%; transform: translateY(-50%);
+  width: 26px; height: 26px; border: 2px solid var(--ink); border-radius: 50%;
+  display: grid; place-items: center; font-size: 14px; font-weight: 700; background: var(--paper);
+}
+.rv-crayon-step[data-done="true"] { background: #e3f8ec; }
+.rv-crayon-step[data-done="true"]::before { content: "\2713"; background: var(--mint); }
+.rv-crayon-step-label { font-weight: 600; }
+.rv-crayon-step-detail { opacity: .8; font-size: 15px; }
+
+.rv-crayon-readout {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px;
+  margin: 0 0 12px; padding: 10px 12px; border: 2px solid var(--ink); border-radius: 14px; background: var(--paper);
+}
+.rv-crayon-readout dt { font-size: 14px; opacity: .78; align-self: center; }
+.rv-crayon-readout dd { margin: 0; font-size: 16px; font-weight: 650; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+.rv-crayon-mode { margin: 0 0 10px; }
+.rv-crayon-mode-label { display: block; margin-bottom: 6px; font-size: 14px; opacity: .78; }
+.rv-crayon-mode .rv-seg { gap: 8px; }
+.rv-crayon-mode .rv-seg-btn { padding: 0 14px; font-size: 15px; min-height: 46px; }
+.rv-crayon .rv-btn-row { margin-top: 4px; }
+.rv-crayon .rv-note { font-size: 15px; margin: 8px 0 12px; }
+
+.rv-crayon-receipt {
+  display: block; width: 100%; margin-top: 10px; padding: 8px; border: 2px solid var(--ink); border-radius: 12px;
+  background: var(--paper); color: var(--ink); font: 12px/1.35 ui-monospace, Menlo, Consolas, monospace;
+  -webkit-user-select: text; user-select: text;
+}
+.rv-crayon-log {
+  margin: 12px 0 0; padding: 8px 10px; min-height: 96px; border-radius: 12px; background: #2f2622; color: #fff6e6;
+  font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere;
+  -webkit-user-select: text; user-select: text;
+}
+
+/* Upright or narrow: the pad on top, the notes underneath. */
+@media (orientation: portrait), (max-width: 700px) {
+  .rv-crayon { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 54%) minmax(0, 46%); }
+  .rv-crayon-stage { margin: 10px 10px 4px; }
+  .rv-crayon-panel { padding: 8px 12px 20px; }
+}

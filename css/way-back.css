@@ -11,7 +11,7 @@
    upright, while she draws, traces or paints, it is the compact size: the same
    doorway, a little smaller (those layouts were made for a 44-64 px Home and put the
    unicorn and the brushes right under it). Phones get the compact size anyway. */
-#app {
+#app, .kite-rooftop {
   --wb-w: clamp(64px, 11.4vmin, 96px);
   /* A crisp cream sticker edge and a soft warm glow around every painted control
      (doorway, arrows, cross), so each stands off snow, navy paper and busy rooms. */
@@ -20,7 +20,7 @@
 @media (orientation: portrait) {
   #app :is(.meadow.learning-screen, .garden.learning-screen, .bridge.is-drawing, .studio) { --wb-w: 64px; }
 }
-#app .way-back {
+:is(#app, .kite-rooftop) .way-back {
   --wb-left: var(--gutter, 12px);
   width: var(--wb-w);
   height: calc(var(--wb-w) * 7 / 6);
@@ -43,7 +43,7 @@
 #app .way-back[data-way-to="ba-room"] > .way-back-view { filter: brightness(1.12) saturate(1.06); }
 #app .way-back > .control-caption { display: none; }
 
-#app .way-back > .way-back-view {
+:is(#app, .kite-rooftop) .way-back > .way-back-view {
   position: absolute;
   left: 28.89%;
   top: 15.24%;
@@ -58,7 +58,7 @@
 }
 #app .way-back > .way-back-view.is-sky { background: linear-gradient(#a9d4ff, #e8f3ff 70%, #fffaf2); }
 #app .way-back > .way-back-view.is-shelf { background: linear-gradient(#8a5630, #6b3f22); }
-#app .way-back > .way-back-frame {
+:is(#app, .kite-rooftop) .way-back > .way-back-frame {
   position: absolute;
   inset: 0;
   background: url('../assets/art/final/ui/way-back-frame.webp') center / 100% 100% no-repeat;
@@ -72,12 +72,12 @@
 #app .way-back-view > .way-back-cat { left: 15%; bottom: 19%; width: 70%; height: auto; clip-path: inset(0 0 18%); }
 
 /* Pressed: the doorway sinks a little, at once. */
-#app .way-back.is-down { transform: translateY(2px) scale(.96); }
+:is(#app, .kite-rooftop) .way-back:is(.is-down, :active) { transform: translateY(2px) scale(.96); }
 /* Keyboard focus (and the Christmas tree dialog's own first focus): a warm glow
    around the painted shape, not a drawn ring. */
-#app .way-back:focus-visible { outline: none; filter: drop-shadow(0 0 5px #ffcf4d) var(--wb-halo) drop-shadow(0 4px 0 rgba(58, 34, 20, .28)); }
+:is(#app, .kite-rooftop) .way-back:focus-visible { outline: none; filter: drop-shadow(0 0 5px #ffcf4d) var(--wb-halo) drop-shadow(0 4px 0 rgba(58, 34, 20, .28)); }
 /* Reduced motion: the first-visit lean becomes a still warm glow for a moment. */
-#app .way-back.is-inviting { filter: drop-shadow(0 0 6px #ffd25c) drop-shadow(0 0 2px #ffe48a) drop-shadow(0 4px 0 rgba(58, 34, 20, .28)); }
+:is(#app, .kite-rooftop) .way-back.is-inviting { filter: drop-shadow(0 0 6px #ffd25c) drop-shadow(0 0 2px #ffe48a) drop-shadow(0 4px 0 rgba(58, 34, 20, .28)); }
 #app .way-back.is-control-cued { outline: 4px solid #94734c !important; outline-offset: 2px !important; }
 
 /* ---- Where it stands ----------------------------------------------------------
@@ -146,14 +146,19 @@ html.hand-left #app .stories .story-stage > .story-repeat { left: var(--gutter);
 #app .family-home:has(> .mandir-room) > .home,
 #app .family-home:has(.fh-xmas-play) > .home { display: none; }
 
-/* The Christmas tree (and January's kite roof) on the map go back to the valley. */
+/* The Christmas tree (and January's kite roof) on the map go back to the valley.
+   The roof is a dialog on <body>, outside #app, so until Dec 24 none of the doorway
+   rules reached it and its way home was an empty cream disc. The doorway, the close
+   cross and their sizes above are written for #app and the roof alike. */
 #app .keepsake-back.way-back,
-#app .kite-home.way-back {
+:is(#app, .kite-rooftop) .kite-home.way-back {
   position: absolute;
   top: max(var(--gutter, 12px), env(safe-area-inset-top));
   left: max(var(--wb-left), env(safe-area-inset-left));
   z-index: 6;
 }
+/* On the roof it stands above the sweets and the falling kite, as its old disc did. */
+:is(#app, .kite-rooftop) .kite-rooftop > .kite-home.way-back, .kite-rooftop > .kite-home.way-back:not(#app *) { z-index: 7; }
 
 /* Left-handed: every doorway stands where Home stands for her, top right beside Sound. */
 html.hand-left #app :is(.bridge > .bridge-back, .stories > .story-browse, .mandir-back, .fh-xmas-back).way-back {
@@ -215,8 +220,8 @@ html[data-ipad-chrome="fullscreen"] #app .meadow.learning-screen { --wb-w: 76px;
    - .way-back (above): go back to another screen, top left.
    The disc is one whole painting filling a round button: no frame, fill or glyph
    of the button's own, so there is nothing for it to sit off centre inside. */
-#app { --disc-w: clamp(64px, 8.4vmin, 72px); }
-#app .control-disc {
+#app, .kite-rooftop { --disc-w: clamp(64px, 8.4vmin, 72px); }
+:is(#app, .kite-rooftop) .control-disc {
   display: grid;
   place-items: center;
   box-sizing: border-box;
@@ -240,10 +245,10 @@ html[data-ipad-chrome="fullscreen"] #app .meadow.learning-screen { --wb-w: 76px;
   /* The same cream edge and soft ground shadow as the doorway. */
   filter: var(--wb-halo) drop-shadow(0 3px 0 rgba(58, 34, 20, .26));
 }
-#app .control-disc[hidden] { display: none; }
-#app .control-disc::before,
-#app .control-disc::after { content: none; display: none; }
-#app .control-disc > .control-disc-art {
+:is(#app, .kite-rooftop) .control-disc[hidden] { display: none; }
+:is(#app, .kite-rooftop) .control-disc::before,
+:is(#app, .kite-rooftop) .control-disc::after { content: none; display: none; }
+:is(#app, .kite-rooftop) .control-disc > .control-disc-art {
   position: static;
   display: block;
   width: 100%;
@@ -254,11 +259,11 @@ html[data-ipad-chrome="fullscreen"] #app .meadow.learning-screen { --wb-w: 76px;
   transform: none;
   pointer-events: none;
 }
-#app .control-disc:active,
-#app .control-disc.is-down { transform: translateY(2px) scale(.96); }
+:is(#app, .kite-rooftop) .control-disc:active,
+:is(#app, .kite-rooftop) .control-disc.is-down { transform: translateY(2px) scale(.96); }
 #app .control-disc:disabled,
 #app .control-disc[aria-disabled="true"] { opacity: .35; filter: grayscale(.4); }
-#app .control-disc:focus-visible { outline: none; filter: drop-shadow(0 0 5px #ffcf4d) var(--wb-halo) drop-shadow(0 3px 0 rgba(58, 34, 20, .26)); }
+:is(#app, .kite-rooftop) .control-disc:focus-visible { outline: none; filter: drop-shadow(0 0 5px #ffcf4d) var(--wb-halo) drop-shadow(0 3px 0 rgba(58, 34, 20, .26)); }
 /* The painted arrow inside a "more" pill that also shows what comes next. */
 #app .control-disc-art.is-inline {
   display: block;
@@ -370,7 +375,7 @@ html.hand-left #app .cat-toy-scene .picnic-back.way-back { left: auto; right: ca
 
 /* The Christmas tree picture (January's roof and the summer garden): its cross on the
    picture's top-right corner, not a back arrow top left. */
-#app .kite-memory > .kite-memory-close.control-disc {
+:is(#app, .kite-rooftop) .kite-memory > .kite-memory-close.control-disc {
   position: absolute;
   top: 12px;
   right: 12px;

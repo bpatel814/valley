@@ -21,6 +21,7 @@ import { wordInfo } from '../../data/words.js';
 import { halloweenActive, seasonHero } from '../../data/season.js';
 import { savedWorld } from '../../state/saved-world.js';
 import db from '../../state/db.js';
+import { mountNextSign } from '../../next/entry.js';
 import { VALLEY_DOORS, VALLEY_THINGS, valleyLayout, BIG_ROUTES, placeInMeadow, hintPerch, pianoAddress } from '../valley-places.js';
 
 export function poolFor(kind) {
@@ -305,6 +306,7 @@ export const map = {
 
     this._mute = muteButton();
     root.append(this._mute);
+    this._sign = mountNextSign(root, 'map');
     this._pan = paintArrow(paintedButton('assets/art/final/ui/arrow_right.webp','More meadow'),'next');
     this._pan.classList.add('valley-pan-cue'); this._pan.hidden = true;
     this._pan.dataset.paintedTouch = 'true';
@@ -487,7 +489,7 @@ export const map = {
     const tablet = height >= 600 && width >= 850;
     const base = tablet ? Math.min(178, Math.max(160, width * .145)) : 120;
     const small = tablet ? Math.min(94, width * .08) : 72;
-    const controls = [this._mute, document.querySelector('#parent-entry')].filter(Boolean).map(el => {
+    const controls = [this._mute, document.querySelector('#parent-entry'), this._sign].filter(Boolean).map(el => {
       const box = el.getBoundingClientRect(), view = root.getBoundingClientRect();
       return {x:box.left-view.left, y:box.top-view.top, w:Math.max(64,box.width), h:Math.max(64,box.height)};
     });
@@ -651,7 +653,7 @@ export const map = {
     this._urls?.forEach(url => URL.revokeObjectURL(url));
     this._mute?.destroy?.();
     this._chars = []; this._offs = []; this._timers = []; this._urls = []; this._bigs = []; this._hints = [];
-    this._due = null; this.root = null; this._hero = null;
+    this._due = null; this.root = null; this._hero = null; this._sign = null;
   },
 };
 export default map;

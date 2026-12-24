@@ -15,23 +15,26 @@ export function arm(host, eligible) {
   host.addEventListener('keydown',touch,{capture:true});
 }
 
-export function tryStory({preview,gag,png,freeze,active}) {
+export function tryStory({preview,gag,png,freeze=()=>{},active=()=>true,
+  stage:reviewStage,still=false,startAfter}) {
   const alive=()=>on && preview.isConnected && active();
   let on=true, close, timer, ready=false;
   const replay=endingReplays(()=>ready && alive());
   const pause=ms=>new Promise(resolve=>{timer=setTimeout(resolve,ms);});
   async function show(){
-    const [crop]=await Promise.all([cropDrawing(png),pause(preview.dataset.dressed==='true'?3000:1750)]);
+    const [crop]=await Promise.all([cropDrawing(png),pause(startAfter ?? (preview.dataset.dressed==='true'?3000:1750))]);
     if(!crop||!alive()) return;
     const story=await loadStory(gag.play,crop.src,{inline:true});
-    for(let ms=0;ms<7500 && speech.isSpeaking() && alive();ms+=120)await pause(120);
-    await pause(250);
+    if(!still) {
+      for(let ms=0;ms<7500 && speech.isSpeaking() && alive();ms+=120)await pause(120);
+      await pause(250);
+    }
     if(!alive())return;
-    const stage=document.createElement('div');
+    const stage=reviewStage || document.createElement('div');
     stage.className='bridge-gag is-ready';
     Object.assign(stage.dataset,{gag:gag.id,play:gag.play});
     Object.assign(stage.style,{position:'absolute',pointerEvents:'auto',zIndex:1,touchAction:'manipulation',cursor:'pointer'});
-    preview.after(stage);
+    if(!reviewStage)preview.after(stage);
     const final=document.createElement('canvas');
     Object.assign(final.style,{width:'100%',height:'100%',display:'block',pointerEvents:'none'});
     function fit(){
@@ -53,7 +56,7 @@ export function tryStory({preview,gag,png,freeze,active}) {
       const prior=stage.dataset.phase==='done';
       stage.dataset.phase=prior?'again':'act';
       stage.dataset.finished='false';ready=false;
-      const musicWasOn=!music.isMuted();
+      const musicWasOn=!still&&!music.isMuted();
       if(musicWasOn)music.mute(true);
       function settle(){
         if(musicWasOn&&!isMuted())music.mute(false);
@@ -64,7 +67,7 @@ export function tryStory({preview,gag,png,freeze,active}) {
         stage.tabIndex=0;
         ready=true; fit(); stage.dataset.phase='done'; stage.dataset.finished='true';
       }
-      if(reduced()){ settle();return; }
+      if(still||reduced()){ settle();return; }
       stage.removeAttribute('role');
       stage.removeAttribute('aria-label');
       stage.removeAttribute('tabindex');
@@ -74,8 +77,10 @@ export function tryStory({preview,gag,png,freeze,active}) {
     freeze();
     preview.disabled=true;
     preview.style.visibility='hidden';
-    replay.shown(gag.id);
-    replay.bind(stage,()=>gag.id,act);
+    if(!still){
+      replay.shown(gag.id);
+      replay.bind(stage,()=>gag.id,act);
+    }
     act();
   }
   let cleanup;

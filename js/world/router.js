@@ -15,6 +15,10 @@ const screens = new Map();
 let root = null;
 let entry = null;
 let moving = false;
+// Where "home" is. Every room still says go('map'); while Rayna uses the new Valley
+// (js/next/pref.js) that one word brings her to the new home instead.
+let homeRoute = 'map';
+export function setHomeRoute(id) { homeRoute = id || 'map'; }
 const EASE = 'cubic-bezier(.22,.61,.36,1)';
 
 function reduced() {
@@ -107,6 +111,7 @@ export async function go(id, params = {}, opts = {}) {
   if (moving) return false;
   // A saved/deep-linked paused activity returns safely to the map as well.
   if (!isPreviewRouteEnabled(id)) { id = 'map'; params = {}; }
+  if (id === 'map' && screens.has(homeRoute)) id = homeRoute;
   if (session.isBreakLocked() && !['mama-break', 'parent'].includes(id)) return false;
   const region = settings.activityRegion(id);
   const isActivity = settings.REGIONS.includes(region);
@@ -173,6 +178,7 @@ export async function go(id, params = {}, opts = {}) {
   } catch (error) {
     doneWaiting();
     console.error('[router] mount', id, error);
+    if (id === homeRoute) homeRoute = 'map'; // a home that cannot open must not be the way out
     await resume.enterRoute('map');
     cleanup(entry);
     el.replaceChildren();

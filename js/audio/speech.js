@@ -264,18 +264,22 @@ async function resolveAndPlay(key, vars, my) {
     if (b) {
       const url = URL.createObjectURL(b);
       startedSaying(key, sp, "idb", null, text);
+      // A foreground scene may dismiss a stale map prompt synchronously
+      // from say:start. Do not give it a new token or start the element.
+      if (my !== token) { URL.revokeObjectURL(url); return; }
       const result = await playSrc(url, true);
       if (my !== token || result !== "error") return;
     }
   }
 
   // (b) A bundled natural narrator. Actual family recordings above always win.
-  // One disclosed synthetic narrator reads authored lines; it never clones a relative.
+  // Synthetic guides read authored lines. They never clone a relative.
   const narrated = await narratorIndexOnce();
   if (my !== token) return;
   const narrator = narrated.get(key);
   if (narrator?.text === text) {
     startedSaying(key, "guide", "neural", null, text);
+    if (my !== token) return;
     const result = await playSrc(VOICES_ROOT + "neural/" + narrator.file, false);
     if (my !== token || result !== "error") return;
   }

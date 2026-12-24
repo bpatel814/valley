@@ -212,7 +212,8 @@ export function noteWayBackTap(to = 'valley') {
 }
 if (typeof bus?.on === 'function') {
   bus.on('screen:enter', detail => {
-    if (detail?.id !== 'map' || !arriving || now() - arriving > 4000) { if (detail?.id === 'map') arriving = 0; return; }
+    const home = detail?.id === 'map' || detail?.id === 'next-home';
+    if (!home || !arriving || now() - arriving > 4000) { if (home) arriving = 0; return; }
     arriving = 0;
     greeted += 1;
     setTimeout(() => {

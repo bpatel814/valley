@@ -19,7 +19,7 @@ export function shouldInvitePlay(screen, doc = globalThis.document, win = global
 // instead of "eating" the tap. Only the map's doors, the visitor and the tree
 // take a tap through; Play itself, the sound button and the gear never do.
 const THROUGH = ['[data-destination]', '.valley-family-visitor', '.valley-keepsake-tree']
-  .map(door => '.screen:not(.is-leaving) .valley-home ' + door).join(', ');
+  .flatMap(door => ['.valley-home ', '.next-home .is-here '].map(home => '.screen:not(.is-leaving) ' + home + door)).join(', ');
 export function doorUnderTap(doc, x, y) {
   let best = null, area = Infinity;
   for (const el of doc.querySelectorAll?.(THROUGH) || []) {

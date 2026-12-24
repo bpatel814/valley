@@ -155,7 +155,7 @@ export const DOCTOR_LINES = {
   doctor_temp_cold: 'A little bit cold!',
   doctor_ears_ok: 'All clear!',
   // Choosing what helps.
-  doctor_not_that: 'Hmm, not that one.',
+  doctor_not_that: 'Try another one.',
   doctor_rule_tissue: 'A tissue helps sneezes!',
   doctor_rule_blanket: 'A blanket keeps you warm!',
   doctor_rule_bandage: 'A bandage helps an owie!',

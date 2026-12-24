@@ -1,0 +1,46 @@
+// What the home shows because of what she did: who just went home with her bag, her
+// shop's sign, her newest pictures, and when it is time for the moon.
+// (Who is next at the counter belongs to the shop: js/next/shop/save.js.)
+import db from '../state/db.js';
+import session from '../state/session.js';
+import { GUESTS, shopArt } from './shop/plan.js';
+import { JOKES } from './shop/jokes.js';
+import { loadShop } from './shop/save.js';
+
+/** Today's last customer is still about, enjoying it, with the bag she made. */
+export function whoWentHome(shop, now = Date.now()) {
+  const bag = shop.bags.at(-1);
+  if (!bag || session.today(bag.at) !== session.today(now)) return null;
+  const star = shop.stars[bag.who] || GUESTS[bag.who].stars[0];
+  const beats = JOKES[bag.who + ':' + star] || [];
+  const happy = GUESTS[bag.who].art(GUESTS[bag.who].happy);
+  const funny = [...new Set(beats.map(beat => beat.art()))].filter(src => src.includes('/next/shop/'));
+  return { who: bag.who, star, poses: funny.length ? funny : [happy], spare: happy, bag: shopArt('bag'), marks: bag.marks };
+}
+/** Her marks, moved and scaled to sit whole inside a round sign. `shape` is how wide the
+ * paper she drew them on was, for each part of its height. */
+export function fitRound(marks, shape = 2.1) {
+  const points = (marks || []).flatMap(stroke => stroke.p);
+  if (points.length < 2) return [];
+  const xs = points.map(p => p[0] * shape), ys = points.map(p => p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const k = 960 / Math.max(60, Math.hypot(x1 - x0, y1 - y0));
+  const place = p => [Math.round((p[0] * shape - (x0 + x1) / 2) * k + 500), Math.round((p[1] - (y0 + y1) / 2) * k + 500)];
+  return marks.map(stroke => ({ c: stroke.c, w: Math.max(30, Math.min(90, Math.round(stroke.w * shape * k))), p: stroke.p.map(place) }));
+}
+
+const isPicture = row => Number.isFinite(row?.at) && ((typeof row.png === 'string' && row.png.startsWith('data:image/')) || (typeof Blob !== 'undefined' && row.png instanceof Blob));
+/** Her newest kept pictures, newest first. */
+export async function newestPictures(count = 3, io = db) {
+  try { return ((await io.entries('gallery')) || []).map(([, row]) => row).filter(isPicture).sort((a, b) => b.at - a.at).slice(0, count); }
+  catch (_) { return []; }
+}
+export async function readHome() {
+  const [shop, pictures] = await Promise.all([loadShop(), newestPictures()]);
+  return { shop, pictures, wentHome: whoWentHome(shop) };
+}
+
+/** The moon lantern comes out when a good stop is near: evening, or after a proper play. */
+export function moonIsOut({ hour = new Date().getHours(), minutes = session.elapsedMs() / 60000, visits = 0 } = {}) {
+  return hour >= 18 || hour < 6 || minutes >= 25 || visits >= 5;
+}

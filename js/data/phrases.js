@@ -54,7 +54,10 @@ const P = (text, speaker, note) => ({ text, speaker: speaker || "guide", note: n
 import { MANDIR_LINES } from './mandir-phrases.js';
 import { DOCTOR_LINES } from './doctor.js';
 import { GAG_PHRASES } from './gag-phrases.js';
+import { COUNTER_LINES } from './counter-lines.js';
 export const PHRASES = {
+  ...Object.fromEntries(Object.entries(COUNTER_LINES).map(([key, text]) =>
+    [key, P(text, 'guide', key.startsWith('mkt_') ? 'Corner shop' : 'Pen guidance')])),
   beach_picnic_choose: P("Who wants a bite?", "guide", "Beach picnic opens"),
   beach_picnic_yum: P("Yum! Who else is hungry?", "guide", "Another toy is waiting"),
   beach_picnic_shell: P("A shell for sharing with your friends!", "guide", "All three toys had a snack"),
@@ -92,7 +95,7 @@ export const PHRASES = {
   picnic_invite: P("Veer and Ishan are here. What shall we make for our picnic?", "guide", "visible default picnic guests"),
   picnic_cut: P("Two pieces! You can share them.", "guide", "a whole fruit becomes two preserved halves"),
   picnic_mix: P("Stir, stir. Who shall we share this bowl with?", "guide", "real bowl ingredients"),
-  picnic_enjoy: P("Mmm. A lovely picnic together.", "guide", "a guest enjoys actual served food"),
+  picnic_enjoy: P("A lovely picnic together!", "guide", "a guest enjoys actual served food"),
   picnic_saved: P("Our picnic is saved. We can play with it again.", "guide", "editable picnic saved"),
   build_lab_help: P("Let's build a bridge for the caterpillar. Choose a plank, then tap the stream. Add a support under a long plank. Tap the caterpillar to try your bridge.", "guide", "build lab help for the visible caterpillar"),
   build_lab_cross: P("Your bridge holds! The caterpillar can crawl across.", "guide", "a supported connected bridge carries the caterpillar"),

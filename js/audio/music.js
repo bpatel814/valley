@@ -525,6 +525,8 @@ export function currentLayer() { return current; }
 
 // The plucked line shares the narrator's register, so it recedes a little
 // further than the pads and bass. Both releases follow the audio clock.
+let picturePlaying = false;
+bus.on('picture:audio', active => { picturePlaying = active; applyDuck(); });
 function applyDuck() {
   if (!ctx || !melodyDuck) return;
   const t = ctx.currentTime;
@@ -535,9 +537,9 @@ function applyDuck() {
       param.cancelScheduledValues(t);
       param.setValueAtTime(value, t);
     }
-    if (speaking || cheerUntil > t) {
+    if (picturePlaying || speaking || cheerUntil > t) {
       param.linearRampToValueAtTime(low, t + 0.07);
-      if (speaking) return;
+      if (picturePlaying || speaking) return;
       const end = Math.max(t + 0.07, cheerUntil);
       param.setValueAtTime(low, end);
       param.linearRampToValueAtTime(1, end + 0.6);

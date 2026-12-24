@@ -711,7 +711,8 @@ async function serve(game, rung = false, offeredFrom = '') {
 }
 /**
  * Not what they asked for, the first time. The dish goes up to the customer,
- * who looks at it; the guide says a warm "Hmm, look again!"; the dish comes
+ * who looks at it. The guide names a missed cup or cone, or invites
+ * another look. The dish comes
  * back down to her, the order plays again big, and then stays up in the bubble
  * while the parts that do not match give a small wobble. Nothing is lost.
  */
@@ -732,7 +733,11 @@ async function lookAgain(game, rung) {
     sfx.play('shop_hmm');
     await wait(380);
     if (!alive()) return;
-    await Promise.all([Promise.race([say('again'), wait(2000)]), wait(calm ? 300 : 1150)]);
+    const order = orderNow(game);
+    const missedBase = mismatch(game.state.dish, order).base;
+    const clue = missedBase && (order.base === 'cup' || order.base === 'cone')
+      ? speech.say('mkt_' + order.base) : say('again');
+    await Promise.all([Promise.race([clue, wait(2000)]), wait(calm ? 300 : 1150)]);
     if (!alive()) return;
     delete scene.dataset.looking;
     delete scene.dataset.ringing;

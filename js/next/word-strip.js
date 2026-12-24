@@ -1,0 +1,540 @@
+// word-strip.js - one whole word on one strip, written by her.
+//
+//   const strip = new WordStrip(host, {
+//     word: 'BA',                       // capital letters
+//     purpose: 'tag',                   // 'tag' | 'sign' | 'receipt' | 'label' | 'name' | 'plain'
+//     onLetter({ index, char, independent, how }) {},
+//     onDone({ word, marks, sheet, state, independent, letters }) {},   // once, after her hand has left the page
+//     resume: savedState,               // exactly what strip.state() returned
+//     ink: { kind: 'crayon', colors: ['#873860'] },             // all optional
+//   });
+//   strip.getMarks()  her real strokes   strip.getSheet()  the same with their paper size (drawMarks / marksSVG)
+//   strip.state()     JSON-safe, for resume (also strip.snapshot())    strip.undo()  strip.clear()  strip.destroy()
+//
+// coach.js decides, this file is only the paper: it takes her strokes, keeps them on their
+// letters through zoom, rotation and return, and plays the one sound each decision earns.
+
+import { PenInput } from '../engine/pen.js';
+import { stageLevel, STAGE_PAPER } from '../state/writing-stages.js';
+import settings from '../state/settings.js';
+import session from '../state/session.js';
+import bus from '../world/bus.js';
+import sfx, { scratch, stopScratch } from '../audio/sfx.js';
+import speech from '../audio/speech.js';
+import { Coach } from './coach.js';
+import { layoutStrip, mixFrames } from './strip-layout.js';
+import { paintInk, letterColor, marksFrom } from './ink-paint.js';
+import plainLook from './plain-look.js';
+import memory from './writing-memory.js';
+
+const ZOOM_MS = 420, LOOSE_MS = 900, SETTLE_MS = 850, HELP_AFTER_MISS_MS = 750;
+const PALM_MS = 1500, TOOL_HOLD_MS = 1200, TOOL_REST_MS = 260;
+const MIN_STEP = 1.25;
+const TOOLS = { undo: ['Undo', './assets/art/final/ui/undo.webp'], clear: ['Rub out this letter', './assets/art/final/ui/clear.webp'] };
+/** One sound per decision. Names the bank does not have yet are simply silent. */
+const SOUND = { touch: 'ink_touch', hint: 'ink_hint', step: 'ink_step', fix: 'ink_fix', done: 'ink_done', undo: 'ink_undo' };
+
+const clock = () => performance.now();
+const calm = () => document.documentElement.classList.contains('reduced-motion') || !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const ease = u => 1 - (1 - u) ** 3;
+const play = name => { try { sfx.play(name); } catch { /* a missing sound never stops her */ } };
+
+/** The strip brings its own stylesheet, wherever it is mounted. */
+function loadStyles() {
+  if ([...document.querySelectorAll('link[rel="stylesheet"]')].some(l => /css\/next\/word-strip\.css/.test(l.href))) return;
+  const link = document.createElement('link');
+  link.rel = 'stylesheet'; link.href = './css/next/word-strip.css';
+  document.head.append(link);
+}
+
+let lookModule = null;
+/** Fable's look if it is there; the plain one otherwise. Asked for once per page. */
+const betterLook = () => (lookModule ||= import('./stroke-look.js').then(m => m.default || m).catch(() => null));
+
+export class WordStrip {
+  constructor(host, opts = {}) {
+    const { word, purpose = 'plain', onLetter, onDone, onChange, resume = null, ink = null, stages = null,
+      tools = true, voice = true, paper = true, look = 'auto', settleMs = SETTLE_MS, record = true } = opts;
+    loadStyles();
+    this.host = host;
+    this.word = String(word || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    this.purpose = purpose;
+    this.onLetter = onLetter || (() => {});
+    this.onDone = onDone || (() => {});
+    this.onChange = onChange || (() => {});
+    this.ink = ink || {};
+    this.kind = this.ink.kind || 'crayon';
+    this.voice = !!voice;
+    this.record = !!record;
+    this.settleMs = settleMs;
+    this.finished = false;           // onDone has been called
+    this._stagesGiven = Array.isArray(stages);
+    this._timers = new Set();
+    this._loose = [];                // ink that did not count, on its way off the paper
+    this._sets = [];                 // strokes that have just counted, glowing for a moment
+    this._live = null;
+    this._lastPenAt = -Infinity;
+    this._liftedAt = 0;
+
+    this.coach = new Coach(this.word, { stages: stages || memory.shownFor(this.word), emit: (name, detail) => this._announce(name, detail) });
+    this._build(tools, paper);
+    this.look = plainLook.attach(this.page, { toPage: p => this.toPage(p), hand: this._hand(), under: this.guideCanvas });
+    if (look === 'auto') void betterLook().then(better => {
+      if (!better?.attach || !this.el) return;
+      this.look.destroy();
+      this.look = better.attach(this.page, { toPage: p => this.toPage(p), hand: this._hand(), under: this.guideCanvas, over: this.overlay, bus: false });
+      this.look.relayout?.(); this.coach.announce();
+    });
+    this.pen = new PenInput(this.liveCanvas, {
+      allowFinger: !settings.get()?.penOnly, restingTouch: true,
+      onStrokeStart: (pt, e) => this._start(pt, e), onStrokeMove: pt => this._move(pt), onStrokeEnd: (_pts, info) => this._end(info),
+    });
+    this._ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => this.relayout()) : null;
+    this._ro?.observe(this.el);
+    this._onResize = () => this.relayout();
+    addEventListener('resize', this._onResize);
+    this._onVisible = () => { this.coach.quietSince = clock(); this.coach.rung = 0; };
+    document.addEventListener('visibilitychange', this._onVisible);
+
+    if (resume) this.coach.restore(resume);
+    this.finished = !!resume && this.coach.done;
+    this.relayout(true);
+    this.coach.quietSince = clock();
+    this.coach.announce();
+    // What she has learned so far may still be on its way from the shelf.
+    if (!this._stagesGiven && !resume) void memory.ready().then(() => this._useStages(memory.shownFor(this.word)));
+    this._tick = t => this._frame(t);
+    this._raf = requestAnimationFrame(this._tick);
+  }
+
+  _hand() { return settings.get()?.handedness === 'left' ? 'left' : 'right'; }
+
+  _useStages(stages) {
+    if (!this.el || this.coach.strokes.length || this.coach.penDown) return;
+    this.coach.letters.forEach((l, i) => { if (Number.isInteger(stages[i])) l.opened = l.stage = stages[i]; });
+    this.coach.announce();
+  }
+
+  // -------------------------------------------------------------------- paper
+
+  _build(tools, paper) {
+    const el = this.el = document.createElement('div');
+    el.className = 'nx-strip' + (paper ? ' nx-strip--paper' : '');
+    el.dataset.purpose = this.purpose;
+    el.dataset.word = this.word;
+    el.setAttribute('role', 'group');
+    el.setAttribute('aria-label', 'Write ' + this.word.toLowerCase());
+    const page = this.page = document.createElement('div');
+    page.className = 'nx-strip__page';
+    const canvas = name => { const c = document.createElement('canvas'); c.className = 'nx-strip__' + name; page.append(c); return c; };
+    this.guideCanvas = canvas('guide'); this.inkCanvas = canvas('ink'); this.liveCanvas = canvas('live');
+    this.overlay = document.createElement('div'); this.overlay.className = 'nx-strip__over'; page.append(this.overlay);
+    el.append(page);
+    this.tools = null;
+    if (tools) {
+      const bar = this.tools = document.createElement('div');
+      bar.className = 'nx-strip__tools';
+      this.undoButton = this._tool('undo', () => this.undo());
+      this.clearButton = this._tool('clear', () => this.clear());
+      bar.append(this.undoButton, this.clearButton);
+      el.append(bar);
+    }
+    this.host.append(el);
+  }
+
+  /** A tool answers a deliberate tap. A resting palm, a long press, a slide across it or
+   * a touch while the crayon is busy is not one. */
+  _tool(kind, act) {
+    const [label, art] = TOOLS[kind];
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'nx-strip__tool nx-strip__tool--' + kind;
+    b.setAttribute('aria-label', label);
+    const img = document.createElement('img'); img.src = art; img.alt = ''; img.draggable = false; b.append(img);
+    let down = null;
+    b.addEventListener('pointerdown', e => {
+      e.stopPropagation();
+      const palm = e.pointerType === 'touch' && clock() - this._lastPenAt < PALM_MS;
+      if (palm || this.pen?.drawing || clock() - this._liftedAt < TOOL_REST_MS || Math.max(e.width || 0, e.height || 0) > 90) { down = null; return; }
+      down = { id: e.pointerId, x: e.clientX, y: e.clientY, t: clock() };
+      b.classList.add('is-down');
+    });
+    const release = e => {
+      b.classList.remove('is-down');
+      const d = down; down = null;
+      if (e.type !== 'pointerup' || !d || d.id !== e.pointerId) return;
+      if (clock() - d.t > TOOL_HOLD_MS || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 36 || this.pen?.drawing) return;
+      act();
+    };
+    for (const type of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(type, release);
+    // A keyboard or switch arrives as a click with no pointer behind it.
+    b.addEventListener('click', e => { if (e.detail === 0) act(); });
+    return b;
+  }
+
+  /** From a letter's own 0..100 space to this strip's pixels, wherever the letter is now. */
+  toPage(p) {
+    const f = this.frames?.[p.l ?? 0];
+    return f ? { x: f.x + p.x * f.w / 100, y: f.y + p.y * f.h / 100 } : { x: p.x, y: p.y };
+  }
+
+  _layoutFor(focus) {
+    return layoutStrip(this.word, this.W, this.H, { focus });
+  }
+
+  /** Fit the word to the space it has now. Never in the middle of a stroke. */
+  relayout(first = false) {
+    if (!this.el) return;
+    if (this._live) { this._relayoutDue = true; return; }
+    // Tools sit beside the page on the side away from her writing hand; on a narrow or
+    // tall strip they sit under it instead.
+    const box = this.el.getBoundingClientRect();
+    this.el.classList.toggle('nx-strip--left', this._hand() === 'left');
+    this.el.classList.toggle('nx-strip--under', !!this.tools && this.el.clientHeight > this.el.clientWidth * 0.62);
+    this.el.classList.toggle('nx-strip--small', this.el.clientHeight < 300 && box.width > 0);
+    const w = this.page.clientWidth, h = this.page.clientHeight;
+    if (!w || !h) return;
+    const same = w === this.W && h === this.H && !first;
+    this.W = w; this.H = h;
+    const dpr = Math.min(2, globalThis.devicePixelRatio || 1);
+    if (!same || this._dpr !== dpr) {
+      this._dpr = dpr;
+      for (const c of [this.inkCanvas, this.liveCanvas]) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); c.getContext('2d')?.setTransform(dpr, 0, 0, dpr, 0, 0); }
+    }
+    const next = this._layoutFor(this.coach.zoom);
+    this.layout = next; this._move_ = null;
+    this.frames = next.frames;
+    this.el.style.setProperty('--nx-line', next.line + 'px');
+    this.look?.relayout?.();
+    this._inkDirty = true;
+    if (!first) this.coach.announce();
+  }
+
+  /** Bring a letter closer, or let it go back to its place in the word. */
+  _focus() {
+    const next = this._layoutFor(this.coach.zoom);
+    const far = next.frames.some((f, i) => Math.abs(f.x - this.frames[i].x) > 1 || Math.abs(f.w - this.frames[i].w) > 1);
+    this.layout = next;
+    this.el.classList.toggle('is-closer', !!next.zoomed);
+    if (!far) return;
+    if (calm()) { this.frames = next.frames; this._inkDirty = true; this.coach.announce(); return; }
+    this._move_ = { from: this.frames, to: next.frames, t0: clock() };
+  }
+
+  // -------------------------------------------------------------------- her hand
+
+  get busy() { return !!this._live || !!this._move_; }
+
+  _start(pt, event) {
+    if (this.finished) return;
+    if (event?.pointerType === 'pen') this._lastPenAt = clock();
+    // The page holds still under her line: a letter on its way somewhere waits.
+    this._live = { pts: [pt], painted: 0, on: [1], held: this._move_, frames: this.frames.map(f => ({ ...f })), tracked: 0, pen: event?.pointerType };
+    this._move_ = null;
+    clearTimeout(this._doneTimer); this._doneTimer = 0;
+    this._cancelHelp();
+    this.coach.touch(clock());
+    this.look.pen?.(true);
+    const letter = this.coach.track([pt], this._live.frames)?.letter ?? this._nearestLetter(pt);
+    this._live.letter = letter;
+    play(SOUND.touch);
+    bus.emit('stroke:start', { x: pt.x, y: pt.y, v: 0, pointerType: event?.pointerType });
+  }
+
+  _nearestLetter(pt) {
+    const zones = this.coach.zones(this.frames);
+    let best = 0;
+    for (let i = 1; i < zones.length; i++) if (pt.x > (zones[i - 1].right + zones[i].left) / 2) best = i;
+    return best;
+  }
+
+  _move(pt) {
+    const live = this._live;
+    if (!live) return;
+    if (live.pen === 'pen') this._lastPenAt = clock();
+    const last = live.pts.at(-1);
+    if (Math.hypot(pt.x - last.x, pt.y - last.y) < MIN_STEP) return;
+    live.pts.push(pt); live.on.push(live.good === false ? 0 : 1);
+    live.v = pt.v;
+  }
+
+  _end(info = {}) {
+    const live = this._live;
+    this._live = null;
+    stopScratch();
+    this._liftedAt = clock();
+    this.look.pen?.(false);
+    if (!live) { this.liveCanvas.getContext('2d')?.clearRect(0, 0, this.W, this.H); return; }
+    bus.emit('stroke:end', info.discarded ? { cancelled: true, discarded: true } : {});
+    const wipe = () => this.liveCanvas.getContext('2d')?.clearRect(0, 0, this.W, this.H);
+    if (info.discarded) { this.coach.penDown = false; this.coach.quietSince = clock(); wipe(); this._carryOn(live); return; }
+    const decision = this.coach.lift(live.pts, live.frames, clock());
+    this._decide(decision, live);
+    this._paintInk(clock());
+    wipe();
+    this._carryOn(live);
+  }
+
+  /** What waited for her line to end: a letter on its way, a turned iPad. */
+  _carryOn(live) {
+    if (this._relayoutDue) { this._relayoutDue = false; this.relayout(); return; }
+    if (live.held && !this._move_) this._move_ = { from: this.frames, to: this.layout.frames, t0: clock() };
+  }
+
+  _decide(d, live) {
+    const t = clock();
+    if (d.type === 'tap') { this._ask(d.letter); return; }
+    if (d.type === 'step' || d.type === 'keep') {
+      const fresh = this.coach.strokes.filter(s => s.group === this.coach.strokes.at(-1)?.group);
+      if (d.type === 'step') this._sets.push({ ids: fresh.map(s => s.id), t0: t });
+      if (d.type === 'step') play(d.fixed ? SOUND.fix : d.letterDone.length ? SOUND.done : SOUND.step);
+      for (const index of d.letterDone) this._letterDone(index);
+      this._focus();
+      if (this.coach.done) this._settle();
+      this._paintTools(); this.onChange(this.state());
+      return;
+    }
+    for (const pts of d.loose || []) this._loose.push({ letter: d.type === 'miss' && d.why === 'neighbour' ? this._nearestLetter(live.pts[0]) : d.letter, pts, px: live.pts.map(p => ({ ...p })), t0: t, quick: d.type === 'slip' });
+    if (d.type === 'miss') this._missed(d);
+    if (this.coach.done && !this.finished) this._settle();
+  }
+
+  _missed(d) {
+    play(SOUND.hint);
+    if (d.help) this._later(HELP_AFTER_MISS_MS, () => this._help(d.help));
+    this._paintTools(); this.onChange(this.state());
+  }
+
+  /** Help a miss has earned, once her eyes have had a moment on the clue. */
+  _help({ letter, part, level }) {
+    if (this._live || this.finished) return;
+    this._focus();
+    this._later(this._move_ ? ZOOM_MS : 0, () => {
+      if (this._live) return;
+      if (this.coach.help({ letter, part, level })) this._say('ui_show_me');
+    });
+  }
+
+  _ask(letter) {
+    if (!this.coach.askFor(letter)) return;
+    play(SOUND.hint); this._say('ui_show_me');
+  }
+
+  _cancelHelp() { for (const id of this._timers) clearTimeout(id); this._timers.clear(); }
+  _later(ms, fn) {
+    const id = setTimeout(() => { this._timers.delete(id); if (this.el) fn(); }, ms);
+    this._timers.add(id);
+  }
+
+  _say(key) {
+    if (!this.voice || clock() - (this._saidAt || -Infinity) < 9000) return;
+    this._saidAt = clock();
+    try { void speech.say(key); } catch { /* quiet is fine */ }
+  }
+
+  _letterDone(index) {
+    const l = this.coach.letters[index], result = this.coach.result(index);
+    // The next same letter in this word may be tried with a little less help.
+    if (result.how === 'alone') {
+      const again = this.coach.letters.find(o => o.index > index && o.char === l.char && !o.done && !this.coach.inkOf(o.index).length && o.stage === o.opened);
+      if (again && again.stage < STAGE_PAPER - 1 && again.stage <= l.opened) { again.stage = again.opened = l.opened + 1; this.coach.announce(); }
+    }
+    if (this.voice && !this.coach.done) { try { speech.cancel?.(); void speech.letter(l.char); } catch { /* quiet */ } }
+    this.onLetter({ index, char: l.char, ...result });
+  }
+
+  /** The word is whole. Wait for her hand to really leave the page before anything moves. */
+  _settle() {
+    clearTimeout(this._doneTimer);
+    this._doneTimer = setTimeout(() => {
+      if (!this.el || this.finished) return;
+      if (this._live || !this.coach.done) return;
+      this.finished = true;
+      this.el.classList.add('is-done');
+      const letters = this.coach.letters.map(l => ({ index: l.index, char: l.char, ...this.coach.result(l.index) }));
+      const sheet = this.getSheet(), state = this.state();
+      const result = { word: this.word, purpose: this.purpose, marks: sheet.strokes, sheet, state, letters, independent: letters.every(l => l.independent) };
+      if (this.record) void memory.finish(result).catch(() => {});
+      this._paintTools();
+      this.onDone(result);
+    }, this.settleMs);
+  }
+
+  // -------------------------------------------------------------------- tools
+
+  undo() {
+    if (this._live || this.finished) return false;
+    // The line that just came off is what "oops" meant; nothing good goes with it.
+    const falling = this._loose.find(l => !l.quick && !l.sent && clock() - l.t0 < 3500);
+    this._cancelHelp();
+    if (falling) { for (const l of this._loose) l.sent = true; this._loose = []; play(SOUND.undo); this._inkDirty = true; return true; }
+    const d = this.coach.undo(clock());
+    if (!d) return false;
+    clearTimeout(this._doneTimer);
+    play(SOUND.undo);
+    this._focus(); this._inkDirty = true; this._paintTools();
+    this.onChange(this.state());
+    return true;
+  }
+
+  /** The broom takes one letter: the one she is on. Undo brings it straight back. */
+  clear() {
+    if (this._live || this.finished) return false;
+    this._cancelHelp();
+    const d = this.coach.clear(clock());
+    if (!d) return false;
+    clearTimeout(this._doneTimer);
+    play(SOUND.undo);
+    const t = clock();
+    for (const s of d.strokes) this._loose.push({ letter: s.letter, pts: s.pts, t0: t, swept: true, quick: true, color: this.color(s.letter) });
+    this._focus(); this._inkDirty = true; this._paintTools();
+    this.onChange(this.state());
+    return true;
+  }
+
+  _paintTools() {
+    if (!this.tools) return;
+    this.undoButton.classList.toggle('is-off', this.finished || !this.coach.canUndo);
+    this.clearButton.classList.toggle('is-off', this.finished || !this.coach.canClear);
+    this.undoButton.classList.toggle('brings-back', this.coach.history.at(-1)?.type === 'clear');
+  }
+
+  // -------------------------------------------------------------------- frames
+
+  color(letter) { return letterColor(letter, this.ink); }
+  widthAt(frame) { return Math.max(6, Math.min(20, (this.ink.width || 5.4) * frame.w / 100)); }
+
+  _frame(t) {
+    this._raf = requestAnimationFrame(this._tick);
+    if (!this.el || !this.frames) return;
+    const now = clock();
+    if (this._live) this._paintLive();
+    if (this._move_ && !this._live) {
+      const u = Math.min(1, (now - this._move_.t0) / ZOOM_MS);
+      this.frames = mixFrames(this._move_.from, this._move_.to, ease(u));
+      if (u >= 1) this._move_ = null;
+      this.look.relayout?.();
+      this._inkDirty = true;
+    }
+    const held = session.isBreakLocked?.() || document.hidden || this.finished;
+    if (held) this.coach.quietSince = now;
+    else if (!this._live && !this._move_ && !this._loose.length && !this.look.busy && !this._timers.size) {
+      const d = this.coach.tick(now);
+      if (d) this._quiet(d);
+    }
+    if (this._inkDirty || this._loose.length || this._sets.length) this._paintInk(now);
+    this.look.frame?.(now);
+  }
+
+  _quiet(d) {
+    if (d.type === 'miss') {
+      const now = clock();
+      for (const pts of d.loose || []) this._loose.push({ letter: d.letter, pts, t0: now });
+      this._inkDirty = true;
+      this._missed(d);
+      return;
+    }
+    if (d.zoom) this._focus();
+    if (d.level >= 2) play(SOUND.hint);
+    if (d.level >= 3) this._say(this.coach.strokes.length ? 'ui_show_me' : 'ui_start_at_the_dot');
+  }
+
+  _paintLive() {
+    const live = this._live, ctx = this.liveCanvas.getContext('2d');
+    if (!ctx) return;
+    const seen = live.pts.length;
+    if (seen > live.tracked) {
+      live.tracked = seen;
+      const tracked = this.coach.track(live.pts, live.frames);
+      if (tracked) { live.letter = tracked.letter; live.good = tracked.on; if (!tracked.on) live.on[seen - 1] = 0; }
+      scratch(live.v || 0.2);
+      const tip = live.pts.at(-1);
+      bus.emit('stroke:move', { x: tip.x, y: tip.y, v: tip.v || 0, pointerType: live.pen });
+    }
+    if (live.painted >= seen) return;
+    const color = this.color(live.letter), pale = chalk(color);
+    paintInk(ctx, live.pts, { color, width: this.widthAt(live.frames[live.letter]), kind: this.kind, seed: 1, from: live.painted, to: seen, tail: true,
+      tint: i => (live.on[i] ? color : pale) });
+    live.painted = seen;
+  }
+
+  _strokePx(letter, pts) {
+    const f = this.frames[letter];
+    return pts.map(p => ({ x: f.x + p.x * f.w / 100, y: f.y + p.y * f.h / 100, p: p.p }));
+  }
+
+  _paintInk(now) {
+    const ctx = this.inkCanvas.getContext('2d');
+    this._inkDirty = false;
+    if (!ctx) return;
+    ctx.clearRect(0, 0, this.W, this.H);
+    this._sets = this._sets.filter(s => now - s.t0 < 520);
+    const glow = new Map(this._sets.flatMap(s => s.ids.map(id => [id, 1 - (now - s.t0) / 520])));
+    for (const s of this.coach.strokes) {
+      const f = this.frames[s.letter], width = this.widthAt(f), pts = this._strokePx(s.letter, s.pts);
+      const g = glow.get(s.id);
+      if (g) { ctx.globalAlpha = 0.75 * g; paintInk(ctx, pts, { color: '#ffd45c', width: width * (1.9 + 0.5 * (1 - g)), kind: 'marker' }); ctx.globalAlpha = 1; }
+      paintInk(ctx, pts, { color: this.color(s.letter), width, kind: this.kind, seed: s.id });
+    }
+    // Ink that did not count lets go of the paper: it goes chalky, slips and is gone.
+    this._loose = this._loose.filter(l => now - l.t0 < (l.quick ? 320 : LOOSE_MS));
+    for (const l of this._loose) {
+      const u = Math.max(0, (now - l.t0) / (l.quick ? 320 : LOOSE_MS)), hold = l.quick ? 0 : 0.34, v = Math.max(0, (u - hold) / (1 - hold));
+      const pts = this._strokePx(l.letter, l.pts), move = calm() ? 0 : 1;
+      const mid = pts[Math.floor(pts.length / 2)], shake = !l.quick && u < hold ? Math.sin(u * 70) * 4 * move : 0;
+      ctx.save();
+      ctx.globalAlpha = 1 - v;
+      ctx.translate(mid.x + shake + (l.swept ? v * 60 * move : 0), mid.y + v * v * 90 * move * (l.swept ? 0.3 : 1));
+      ctx.rotate(v * 0.16 * move);
+      ctx.translate(-mid.x, -mid.y);
+      paintInk(ctx, pts, { color: l.swept ? l.color : chalk(this.color(l.letter)), width: this.widthAt(this.frames[l.letter]), kind: 'marker' });
+      ctx.restore();
+    }
+  }
+
+  _announce(name, detail) {
+    bus.emit(name, { ...detail, strip: this });
+    this.look?.event(name, detail);
+  }
+
+  // -------------------------------------------------------------------- her work
+
+  /** Her real strokes, half a word or a whole one, as a plain list ready to print:
+   * [{ letter, char, color, width, points: [[x, y, pressure]] }]. */
+  getMarks() { return this.getSheet().strokes; }
+  /** The same strokes with the size of the paper they fit: { word, w, h, line, complete,
+   * strokes }. This is what drawMarks and marksSVG take. */
+  getSheet() {
+    return { ...marksFrom(this.word, this.coach.strokes, { color: this.ink.color, colors: this.ink.colors, width: this.ink.width }), complete: this.coach.done };
+  }
+
+  state() { return this.coach.state(); }
+  /** The same thing by the name the shop uses. */
+  snapshot() { return this.state(); }
+  get done() { return this.coach.done; }
+
+  destroy() {
+    if (!this.el) return;
+    if (this._live) { stopScratch(); bus.emit('stroke:end', { cancelled: true }); }
+    this._live = null;
+    cancelAnimationFrame(this._raf);
+    clearTimeout(this._doneTimer);
+    this._cancelHelp();
+    this._ro?.disconnect();
+    removeEventListener('resize', this._onResize);
+    document.removeEventListener('visibilitychange', this._onVisible);
+    this.pen.destroy();
+    this.look?.destroy?.();
+    this.el.remove();
+    this.el = this.page = null;
+  }
+}
+
+/** Her colour as dry chalk: still plainly her line, plainly not on the letter. */
+function chalk(hex) {
+  const n = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+  if (n.some(Number.isNaN)) return '#c9c2c6';
+  const grey = (n[0] + n[1] + n[2]) / 3;
+  return '#' + n.map(v => Math.round((v * 0.25 + grey * 0.75) * 0.4 + 214 * 0.6).toString(16).padStart(2, '0')).join('');
+}
+
+export default WordStrip;

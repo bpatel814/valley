@@ -4,16 +4,18 @@
 // How it is put together (the "why", because the shape is not obvious):
 //
 //  * There are two surfaces. `committed` is an offscreen canvas that holds every stroke
-//    that has settled. The visible canvas is cleared each frame, the committed surface is
-//    blitted onto it (one drawImage), and only the un-settled tail of the live stroke is
-//    painted fresh. So the per-frame cost is one blit plus about three short line
-//    segments, no matter how much ink is already on the page.
+//    that has settled. While she draws, only the small patch of the visible canvas around
+//    the un-settled tail is taken back from it and painted fresh (Dec 24: it used to be
+//    the whole page, about 7 million pixels a frame at retina size). So the per-frame cost
+//    is a patch the size of a fingertip plus about three short line segments, no matter
+//    how much ink is on the page or how big the page is. Edits repaint the page once.
 //  * A stroke settles progressively. Catmull-Rom smoothing of the span between points
 //    i and i+1 needs points i-1 and i+2, so span i is final the moment point i+2 arrives.
 //    Final spans go straight into `committed`; only the last span is redrawn per frame.
 //  * `prev` is a snapshot of `committed` taken at the START of each stroke, so undoing the
 //    stroke she just drew is a single blit - instant and guilt-free (pillar 1). Undoing
-//    further back rebuilds from the stroke list, which is cheap at letter sizes.
+//    further back rebuilds from the stroke list, which is cheap at letter sizes. The two
+//    differ only where the last stroke went, so touching down copies just that patch.
 //  * Nothing is allocated inside the render loop: cumulative lengths live in a parallel
 //    array that grows with the stroke, and rainbow colours come from a small quantised
 //    cache instead of re-formatting a hex string per segment.
@@ -47,6 +49,8 @@ const MIN_DIST = 1.25;   // CSS px between stored points; below this is digitise
 const HUE_CYCLE = 1600;  // px of ink for one full trip round the rainbow: a slow drift
 const HUE_JOIN = 24;     // px at the head of a stroke that hold the previous end hue
 const DEFAULT_WIDTH = 10;
+const AHEAD_MAX = 18;    // px the ink may run on toward where the tip is going
+const AHEAD_MS = 40;     // and how long that guess is worth showing
 
 // Quantised rainbow cache: rainbowAt parses and formats hex, which we do not want per
 // segment. 256 buckets is far finer than the eye can see across one letter.
@@ -69,16 +73,33 @@ function grain(a, b) {
   return ((h >>> 8) / 0x7fffff) - 1;
 }
 
-function makeSurface(w, h) {
+// A plain canvas first: it lives wherever the visible one does, so copying a patch across
+// never has to move pixels between the graphics chip and memory.
+export function makeSurface(w, h) {
   try {
-    if (typeof OffscreenCanvas !== "undefined") return new OffscreenCanvas(Math.max(1, w), Math.max(1, h));
-    if (typeof document !== "undefined") {
-      const c = document.createElement("canvas");
+    const c = typeof document !== "undefined" ? document.createElement?.("canvas") : null;
+    if (typeof c?.getContext === "function") {
       c.width = Math.max(1, w); c.height = Math.max(1, h);
       return c;
     }
+    if (typeof OffscreenCanvas !== "undefined") return new OffscreenCanvas(Math.max(1, w), Math.max(1, h));
   } catch { /* headless */ }
   return null;
+}
+
+// Patches are [left, top, right, bottom] in CSS px, or null for nothing.
+const joinPatch = (a, b) => !a ? b : !b ? a : [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])];
+
+/** Copy one patch of `from` over the same patch of `ctx`, on whole device pixels. */
+export function copyPatch(ctx, from, patch, dpr) {
+  if (!ctx || !from || !patch) return;
+  const x = Math.max(0, Math.floor(patch[0] * dpr)), y = Math.max(0, Math.floor(patch[1] * dpr));
+  const w = Math.min(from.width, Math.ceil(patch[2] * dpr)) - x, h = Math.min(from.height, Math.ceil(patch[3] * dpr)) - y;
+  if (!(w > 0) || !(h > 0)) return;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(x, y, w, h);
+  ctx.drawImage(from, x, y, w, h, x, y, w, h);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 
 export class InkLayer {
@@ -113,6 +134,11 @@ export class InkLayer {
     this._liveSeed = 0;
     this._settled = 0;        // spans of the live stroke already painted into `committed`
     this._lastMove = null;    // newest live point, for the throttled bus emit
+    this._tail = null;        // the patch of the visible canvas the last tail covered
+    this._newest = null;      // the patch the newest stroke covers in `committed`
+    this._owed = null;        // ink laid into `committed` that the visible canvas lacks
+    this._whole = true;       // the visible canvas needs everything back, not a patch
+    this._ahead = null;       // where the tip is heading (never kept)
 
     this._raf = 0;
     this._dirty = true;
@@ -151,13 +177,17 @@ export class InkLayer {
     if (this.pctx) this.pctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     this.prevValid = false;
+    this._whole = this._dirty = true;
     this._rebuild();
+    this._schedule();
   }
 
   setStyle(style = {}) {
     this.style = { ...this.style, ...style };
     this.prevValid = false;
     this._rebuild();
+    this._whole = this._dirty = true;
+    this._schedule();
   }
 
   // ---------------------------------------------------------------- stroking
@@ -173,6 +203,8 @@ export class InkLayer {
     this._livePhase = this._totalPhase;
     this._liveSeed = this._strokes.length + 1;
     this._settled = 0;
+    this._newest = null;
+    this._ahead = null;
     this._lastMove = pt;
     this._dirty = true;
     this._schedule();
@@ -190,16 +222,37 @@ export class InkLayer {
     this._lens[live.length] = this._lens[live.length - 1] + d;
     live.push(clean);
     this._lastMove = pt;
+    this._ahead = null;
     this._dirty = true;
     this._schedule();
     return true;
+  }
+
+  /**
+   * Where the browser expects the tip to be by the time this frame is seen. The ink runs
+   * on toward it for one frame so the line does not trail the pen; it is never part of
+   * the stroke. Only straight on and only a short way: at a corner a guess looks wrong.
+   */
+  predict(pt) {
+    const live = this._live;
+    if (!live || live.length < 3 || !Number.isFinite(pt?.x) || !Number.isFinite(pt?.y)) return;
+    const last = live[live.length - 1], before = live[Math.max(0, live.length - 4)];
+    const dx = pt.x - last.x, dy = pt.y - last.y, d = Math.hypot(dx, dy);
+    const ux = last.x - before.x, uy = last.y - before.y, u = Math.hypot(ux, uy);
+    if (d < 1 || !u || (dx * ux + dy * uy) / (d * u) < 0.86) return;
+    const k = Math.min(1, AHEAD_MAX / d);
+    this._ahead = { x: last.x + dx * k, y: last.y + dy * k, p: last.p, at: nowMs() };
+    this._dirty = true;
   }
 
   end() {
     const live = this._live;
     this._live = null;
     this._lastMove = null;
+    this._ahead = null;
     if (!live) return null;
+    this._newest = joinPatch(this._newest, this._patch(live, 0, live.length - 1));
+    this._owed = joinPatch(this._owed, this._patch(live, Math.max(0, this._settled - 1), live.length - 1));
     if (live.length < 2) {
       // A tap: one dot of ink is still ink, so keep it and paint it.
       this._paintSpans(this.cctx, live, this._lens, 0, 0, this._livePhase, this._liveSeed);
@@ -222,9 +275,10 @@ export class InkLayer {
   undo() {
     if (this._live) {              // undo mid-stroke = abandon the stroke in progress
       this._live = null;
+      this._ahead = null;
       this._settled = 0;
       this._restore();
-      this._dirty = true;
+      this._whole = this._dirty = true;
       this._schedule();
       return true;
     }
@@ -235,7 +289,7 @@ export class InkLayer {
     this._totalPhase = this._phases.length ? this._phaseEnd(this._strokes.length - 1) : 0;
     if (this.prevValid) this._restore();
     else this._rebuild();
-    this._dirty = true;
+    this._whole = this._dirty = true;
     this._schedule();
     return true;
   }
@@ -249,7 +303,8 @@ export class InkLayer {
     this._settled = 0;
     this.prevValid = false;
     if (this.cctx) this.cctx.clearRect(0, 0, this.w, this.h);
-    this._dirty = true;
+    this._ahead = null;
+    this._whole = this._dirty = true;
     this._schedule();
   }
 
@@ -268,7 +323,7 @@ export class InkLayer {
     this._settled = 0;
     this.prevValid = false;
     this._rebuild();
-    this._dirty = true;
+    this._whole = this._dirty = true;
     this._schedule();
   }
 
@@ -286,7 +341,7 @@ export class InkLayer {
     this._settled = 0;
     this.prevValid = false;
     this._rebuild();
-    this._dirty = true;
+    this._whole = this._dirty = true;
     this._schedule();
   }
 
@@ -328,9 +383,24 @@ export class InkLayer {
 
   _snapshot() {
     if (!this.pctx || !this.committed) { this.prevValid = false; return; }
-    this.pctx.clearRect(0, 0, this.w, this.h);
-    this.pctx.drawImage(this.committed, 0, 0, this.w, this.h);
+    copyPatch(this.pctx, this.committed, this.prevValid ? this._newest : [0, 0, this.w, this.h], this.dpr);
     this.prevValid = true;
+  }
+
+  /** The patch spans [from, to] of `pts` can touch, a little generous. */
+  _patch(pts, from, to) {
+    if (!pts?.length) return null;
+    const pad = strokeWidthAt(this.style.width || DEFAULT_WIDTH, 1, this.style.kind) * .75 + 3;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    // Neighbours bend a span, so they count too.
+    for (let i = Math.max(0, from - 1), end = Math.min(pts.length - 1, to + 2); i <= end; i++) {
+      const p = pts[i];
+      if (p.x < x0) x0 = p.x; if (p.x > x1) x1 = p.x;
+      if (p.y < y0) y0 = p.y; if (p.y > y1) y1 = p.y;
+    }
+    // Smoothing can swing a curve a little past its points.
+    const slack = pad + Math.min(24, Math.max(x1 - x0, y1 - y0) * .15);
+    return [x0 - slack, y0 - slack, x1 + slack, y1 + slack];
   }
 
   _restore() {
@@ -381,23 +451,34 @@ export class InkLayer {
     this._raf = 0;
     const ctx = this.ctx;
     const live = this._live;
+    if (this._ahead && nowMs() - this._ahead.at > AHEAD_MS) { this._ahead = null; this._dirty = true; }
 
-    if (ctx && (this._dirty || live)) {
-      // Settle everything the smoothing no longer needs, then blit and draw the tail.
+    if (ctx && this._dirty) {
+      // What the last frame's tail covered, and a line that ended since, come back.
+      let patch = joinPatch(this._tail, this._owed);
+      this._owed = null;
+      // Settle everything the smoothing no longer needs, then take back the patch and
+      // draw the tail.
       if (live && live.length > 2) {
         const settleTo = live.length - 3;   // span i is final once point i+2 exists
         if (settleTo >= this._settled) {
+          const laid = this._patch(live, this._settled, settleTo + 1);
           this._paintSpans(this.cctx, live, this._lens, this._settled, settleTo + 1, this._livePhase, this._liveSeed);
           this._settled = settleTo + 1;
+          patch = joinPatch(patch, laid);
+          this._newest = joinPatch(this._newest, laid);
         }
       }
-      ctx.clearRect(0, 0, this.w, this.h);
-      if (this.committed) ctx.drawImage(this.committed, 0, 0, this.w, this.h);
+      this._tail = live ? this._patch(live, this._settled, live.length - 1) : null;
+      patch = this._whole ? [0, 0, this.w, this.h] : joinPatch(patch, this._tail);
+      copyPatch(ctx, this.committed, patch, this.dpr);
       if (live && live.length > 1) {
         this._paintSpans(ctx, live, this._lens, this._settled, live.length - 1, this._livePhase, this._liveSeed);
+        if (this._ahead) this._paintAhead(ctx, live);
       } else if (live && live.length === 1) {
         this._paintSpans(ctx, live, this._lens, 0, 0, this._livePhase, this._liveSeed);
       }
+      this._whole = false;
       this._dirty = false;
     }
 
@@ -409,6 +490,18 @@ export class InkLayer {
     }
 
     if (live) this._schedule();
+  }
+
+  /** One frame of ink toward where the tip is going, in the same colour and width. */
+  _paintAhead(ctx, live) {
+    const a = live[live.length - 1], b = this._ahead;
+    ctx.lineWidth = strokeWidthAt(this.style.width || DEFAULT_WIDTH, a.p, this.style.kind);
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+    const pad = ctx.lineWidth;
+    this._tail = joinPatch(this._tail, [Math.min(a.x, b.x) - pad, Math.min(a.y, b.y) - pad, Math.max(a.x, b.x) + pad, Math.max(a.y, b.y) + pad]);
   }
 
   /**
@@ -501,6 +594,8 @@ export class InkLayer {
     return start + (end - start) * ease;
   }
 }
+
+const nowMs = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
 
 function trim(p) {
   if (!p || !Number.isFinite(Number(p.x)) || !Number.isFinite(Number(p.y))) return null;

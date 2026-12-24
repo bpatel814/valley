@@ -1,11 +1,22 @@
 // Large turns first. The second paper repeats the shape with two new marks.
 // Picture paint is clipped to her outline by the corresponding dressings.
+// The outline follows the painted pinecone beside the paper (Dec 24): a pointed top, four
+// scales down each side, widest at the bottom, and a short stem under the middle. The old
+// one narrowed at the bottom and hooked its stem out to the side, so what she finished did
+// not look like the pinecone she was copying.
 const cones = [
+  'M50 7 C57 7 62 14 65 19 C71 20 74 26 70 32 C80 31 85 40 79 48 C90 48 92 59 83 66 C91 68 90 78 81 82 C72 87 61 88 50 88 C39 88 28 87 19 82 C10 78 9 68 17 66 C8 59 10 48 21 48 C15 40 20 31 30 32 C26 26 29 20 35 19 C38 14 43 7 50 7 Z',
+  'M21 48 C32 53 41 47 50 37 C59 47 68 53 79 48',
+  'M17 66 C29 75 40 69 50 60 C60 69 71 75 83 66',
+  'M50 88 C51 91 51 95 50 98',
+];
+// The pinecone before Dec 24. A half-drawn one still opens on the lines it was drawn to.
+export const OLD_CONE = Object.freeze({ intro: 2, strokes: Object.freeze([
   'M50 9 C61 9 68 19 67 28 C76 30 81 39 77 49 C86 56 85 66 77 71 C79 83 64 90 50 87 C36 90 21 83 23 71 C15 66 14 56 23 49 C19 39 24 30 33 28 C32 19 39 9 50 9 Z',
   'M23 49 C34 52 42 45 50 38 C58 45 66 52 77 49',
   'M23 71 C33 73 41 67 50 60 C59 67 67 73 77 71',
   'M50 87 C50 94 54 95 64 94',
-];
+]) });
 const puffer = [
   'M50 8 C74 8 84 30 72 44 C83 46 90 59 91 72 L77 78 L70 65 L76 89 C62 93 38 93 24 89 L30 65 L23 78 L9 72 C10 59 17 46 28 44 C16 30 26 8 50 8 Z',
   'M50 47 L50 91',
@@ -26,7 +37,7 @@ const jingleHat = [
   'M70 58 C67.33 49.33 62.67 42.67 56 38',
 ];
 export const OUTSIDE_DRAWINGS = [
-  ['pinecone', 'pinecone', cones, '#c98246', 'rock', 'Round the bumpy sides and make a hill across the middle. Add another row and a little stem.'],
+  ['pinecone', 'pinecone', cones, '#c98246', 'rock', 'From the point at the top, over the scales down one side and up the other. A hill across the middle. Then another hill, and a little stem underneath.'],
   ['jacket', 'jacket', puffer, '#cfbee2', 'rock', 'Round the hood, down each sleeve and around the bottom. Zip down the middle. Add the waist and hood seams.'],
   ['gloves', 'gloves', gloves, '#ab4777', 'swing', 'Sweep over the fingers and round each thumb. Add the cuffs.'],
   ['jinglehat', 'Jingle Doggy’s Santa hat', jingleHat, '#ce343c', 'rock', 'Follow the soft hat and sweep across the white brim. Add the pompom and fold.'],

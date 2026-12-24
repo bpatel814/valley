@@ -10,6 +10,7 @@ import { personPose } from '../../data/people.js';
 import { loopPip, onPaintedTouch, paintReaction, touchTheScene } from '../pip.js';
 import settings from '../../state/settings.js';
 import { valleyProfile } from '../../data/valley-profiles.js';
+import { mountNextSign } from '../../next/entry.js';
 import { seasonHero, seasonLogo, seasonLogoFallback, halloweenActive, christmasActive } from '../../data/season.js';
 
 export const welcome = {
@@ -121,6 +122,7 @@ export const welcome = {
     play.addEventListener('click', () => { void this._entry.play(); });
     root.querySelector('.welcome-play').append(play, status);
     this._mute = muteButton(); root.append(this._mute);
+    mountNextSign(root, 'title');
   },
   busy() { return false; },
   onBack() {},

@@ -1,4 +1,5 @@
-// pen.js - Pointer Events wrapper for the S Pen, a finger, or a mouse.
+// pen.js - Pointer Events wrapper for a pen (S Pen, Apple Pencil, Logitech Crayon), a
+// finger, or a mouse.
 //
 // The hard part on a Galaxy Note is the palm: resting a hand on the screen fires `touch`
 // pointers that would otherwise draw. Touch is suppressed briefly after real pen contact,
@@ -8,8 +9,31 @@
 // Every point carries a smoothed speed `v` (px/ms) and a smoothed pressure `p`. Raw
 // digitiser pressure is noisy enough that feeding it straight into stroke width makes the
 // ink look like a caterpillar; a 4-sample exponential moving average is cheap and enough.
+//
+// Every point also carries how the pen leans (`tiltX`, `tiltY`, `altitudeAngle`,
+// `azimuthAngle`; see normalizeTilt). Nothing draws or scores with the lean yet: a
+// Logitech Crayon has tilt but no pressure sensor, and this is the record a later
+// shading brush can read. A finger or a mouse reads as an upright pen.
 
 export const PEN_MEMORY_MS = 1500;
+
+// Dec 24: the 1.5 s above is not long enough on its own. She pauses longer than that
+// between lines with her hand still on the glass, and the hand then drew. So for a while
+// after a pen has touched, a touch does not ink on contact: it waits until it moves like
+// a finger that is drawing, and then its whole path appears at once. A hand that rests,
+// settles, creeps or is taken away by the system (pointercancel) leaves nothing. The first
+// real finger line ends the waiting, so a Crayon that has run flat costs her one line's
+// first few millimetres of delay and no ink at all.
+export const PALM_GUARD_MS = 30000;
+const PROOF_PX = 26;             // travel from touchdown that shows a finger is drawing
+const PALM_PROOF_PX = 72;        // the same for a contact as wide as a hand
+const PALM_SIZE_PX = 44;         // CSS px; a fingertip is well under this
+const PROOF_PX_PER_MS = 0.05;    // a creeping wrist is slower than any drawing finger
+const TAP_MS = 600;              // a quick finger dot, allowed once the pen has been quiet
+const TAP_AFTER_PEN_MS = 6000;
+const STUCK_PEN_MS = 2500;       // a pen that is really down keeps reporting
+const PALM_TAP_MS = 350;         // a tool pressed this soon after the pen is the hand, not a tap
+const REST_PRESS_MS = 900;       // and a hand that lies on a tool this long is resting
 
 // Exponential moving average over roughly the last 4 samples: alpha = 2 / (N + 1).
 const EMA_ALPHA = 0.4;
@@ -31,21 +55,150 @@ export function shouldAccept({ pointerType, lastPenAt = -Infinity, now = 0, allo
   return true;
 }
 
+const HALF_PI = Math.PI / 2;
+const TAU = Math.PI * 2;
+const DEG = Math.PI / 180;
+const real = value => (typeof value === "number" && Number.isFinite(value) ? value : null);
+const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
+// A heading already inside one turn is kept exactly as the browser gave it.
+const wrapTurn = angle => (angle >= 0 && angle < TAU ? angle : ((angle % TAU) + TAU) % TAU);
+
+// Pointer Events 3, "Converting between tiltX / tiltY and altitudeAngle / azimuthAngle".
+function sphereFromTilt(tiltX, tiltY) {
+  if (Math.abs(tiltX) === 90 || Math.abs(tiltY) === 90) {
+    // Flat on the glass: one plane alone still gives a heading, two do not.
+    const azimuthAngle = tiltY === 0 ? (tiltX < 0 ? Math.PI : 0) : tiltX === 0 ? (tiltY < 0 ? 3 * HALF_PI : HALF_PI) : 0;
+    return { altitudeAngle: 0, azimuthAngle };
+  }
+  const tanX = Math.tan(tiltX * DEG), tanY = Math.tan(tiltY * DEG);
+  if (tiltX === 0 && tiltY === 0) return { altitudeAngle: HALF_PI, azimuthAngle: 0 };
+  let azimuthAngle = Math.atan2(tanY, tanX);
+  if (azimuthAngle < 0) azimuthAngle += TAU;
+  return { altitudeAngle: Math.atan(1 / Math.hypot(tanX, tanY)), azimuthAngle };
+}
+
+function tiltFromSphere(altitudeAngle, azimuthAngle) {
+  if (altitudeAngle >= HALF_PI) return { tiltX: 0, tiltY: 0 };
+  const cos = Math.cos(azimuthAngle), sin = Math.sin(azimuthAngle);
+  const flat = value => (Math.abs(value) < 1e-9 ? 0 : value);
+  if (altitudeAngle <= 0) return { tiltX: 90 * Math.sign(flat(cos)), tiltY: 90 * Math.sign(flat(sin)) };
+  const tanAltitude = Math.tan(altitudeAngle);
+  return { tiltX: flat(Math.atan(cos / tanAltitude) / DEG), tiltY: flat(Math.atan(sin / tanAltitude) / DEG) };
+}
+
+/**
+ * How the pen leans, in one shape whatever the browser reports. Pure, so it can be unit
+ * tested and reused by the Grown-ups Crayon Check.
+ *   tiltX, tiltY      degrees, -90..90: lean to the right, lean toward the writer
+ *   altitudeAngle     radians, 0 (lying on the glass) .. PI/2 (standing straight up)
+ *   azimuthAngle      radians, 0..2*PI clockwise from "pointing right": where it leans
+ * A browser may report either pair or both. The missing pair is worked out from the
+ * other; nothing at all (a finger, a mouse, an old browser) reads as standing upright.
+ */
+export function normalizeTilt(e) {
+  const rawX = real(e?.tiltX), rawY = real(e?.tiltY);
+  const rawAltitude = real(e?.altitudeAngle), rawAzimuth = real(e?.azimuthAngle);
+  const tilt = rawX === null && rawY === null ? null
+    : { tiltX: clamp(rawX ?? 0, -90, 90), tiltY: clamp(rawY ?? 0, -90, 90) };
+  const sphere = rawAltitude === null ? null
+    : { altitudeAngle: clamp(rawAltitude, 0, HALF_PI), azimuthAngle: wrapTurn(rawAzimuth ?? 0) };
+  if (!tilt && !sphere) return { tiltX: 0, tiltY: 0, altitudeAngle: HALF_PI, azimuthAngle: 0 };
+  // A pair left at its "upright" default while the other one leans was never filled in.
+  const tiltLeans = !!tilt && (tilt.tiltX !== 0 || tilt.tiltY !== 0);
+  const sphereLeans = !!sphere && sphere.altitudeAngle < HALF_PI - 1e-6;
+  if (!sphere || (tiltLeans && !sphereLeans)) return { ...tilt, ...sphereFromTilt(tilt.tiltX, tilt.tiltY) };
+  if (!tilt || (sphereLeans && !tiltLeans)) return { ...tiltFromSphere(sphere.altitudeAngle, sphere.azimuthAngle), ...sphere };
+  return { ...tilt, ...sphere };
+}
+
+const wideAsAHand = e => (Number(e?.width) >= PALM_SIZE_PX || Number(e?.height) >= PALM_SIZE_PX);
+
+/**
+ * Must this touch prove itself before it inks? `penAt` and `fingerAt` are the last pen
+ * contact and the last real finger line, on any paper of this page.
+ */
+export function touchNeedsProof({ penAt = -Infinity, fingerAt = -Infinity, now = 0 } = {}) {
+  return Number.isFinite(penAt) && now - penAt < PALM_GUARD_MS && !(fingerAt > penAt);
+}
+
+/** Has a waiting touch shown that it is drawing? Pure, so the numbers can be pinned. */
+export function touchProven({ travel = 0, ms = 0, wide = false } = {}) {
+  if (travel < (wide ? PALM_PROOF_PX : PROOF_PX)) return false;
+  return !(ms > 0) || travel / ms >= PROOF_PX_PER_MS;
+}
+
+// One memory per page, not per paper: turning to a new sheet does not turn a hand into a
+// finger. Without a document (tests, workers) each PenInput keeps its own.
+const pages = new WeakMap();
+function pageMemory(doc) {
+  if (!doc || typeof doc.addEventListener !== "function") return { penAt: -Infinity, fingerAt: -Infinity, penDown: false };
+  let memory = pages.get(doc);
+  if (!memory) {
+    memory = { penAt: -Infinity, fingerAt: -Infinity, penDown: false, presses: new Map(), last: null };
+    pages.set(doc, memory);
+    guardTools(doc, memory);
+  }
+  return memory;
+}
+
+/**
+ * Was this press on a control the hand that holds the pen, rather than a tap? Only asked
+ * of touches, and only while a pen is in use; the pen itself can always tap.
+ */
+export function restingPress({ pointerType, at = 0, upAt = at, penAt = -Infinity, penDown = false, wide = false } = {}) {
+  if (pointerType !== "touch") return false;
+  if (penDown || at - penAt < PALM_TAP_MS) return true;
+  if (!(at - penAt < PALM_GUARD_MS)) return false;
+  return wide || upAt - at > REST_PRESS_MS;
+}
+
+// Undo, the broom and Done sit where a writing hand rests. The hand must not press them.
+function guardTools(doc, memory) {
+  const time = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
+  const down = e => {
+    if (e.pointerType === "pen") { memory.penAt = time(); memory.penDown = true; }
+    memory.presses.set(e.pointerId, { pointerType: e.pointerType, at: time(), penAt: memory.penAt, penDown: memory.penDown && e.pointerType !== "pen", wide: wideAsAHand(e) });
+    if (memory.presses.size > 12) memory.presses.delete(memory.presses.keys().next().value);
+  };
+  const up = e => {
+    if (e.pointerType === "pen") { memory.penAt = time(); memory.penDown = false; }
+    const press = memory.presses.get(e.pointerId);
+    memory.presses.delete(e.pointerId);
+    if (press) memory.last = { ...press, upAt: time() };
+  };
+  const click = e => {
+    const press = memory.last;
+    memory.last = null;
+    // No fresh press behind it: a keyboard, a script or assistive tech. Always let it through.
+    if (!press || time() - press.upAt > 700 || e.detail === 0 || !restingPress(press)) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  };
+  doc.addEventListener("pointerdown", down, true);
+  doc.addEventListener("pointerup", up, true);
+  doc.addEventListener("pointercancel", up, true);
+  doc.addEventListener("click", click, true);
+}
+
 /** A running EMA of position-derived speed and pressure for one pointer. */
 function newTrack() {
   return { has: false, x: 0, y: 0, t: 0, v: 0, p: 0.5 };
 }
 
 export class PenInput {
-  constructor(canvasEl, { onStrokeStart, onStrokeMove, onStrokeEnd, onHover, allowFinger = true, restingTouch = false } = {}) {
+  constructor(canvasEl, { onStrokeStart, onStrokeMove, onStrokeEnd, onHover, onPredict, allowFinger = true, restingTouch = false } = {}) {
     this.el = canvasEl;
     this.onStrokeStart = onStrokeStart || (() => {});
     this.onStrokeMove = onStrokeMove || (() => {});
     this.onStrokeEnd = onStrokeEnd || (() => {});
     this.onHover = onHover || (() => {});
+    // Optional: where the browser thinks the tip is about to be. Never recorded.
+    this.onPredict = typeof onPredict === "function" ? onPredict : null;
     this.allowFinger = allowFinger;
     this.restingTouch = restingTouch;
     this._waitingTouch = null;
+    this._unproven = new Map();   // touches that have not shown they are drawing yet
+    this._stuckPen = null;        // a silent pen a finger has taken over from
 
     this.activeId = null;      // only one pointer draws at a time
     this.activeType = null;
@@ -62,14 +215,16 @@ export class PenInput {
     this._down = this._onDown.bind(this);
     this._move = this._onMove.bind(this);
     this._up = this._onUp.bind(this);
-    this._cancel = this._onCancel.bind(this);
+    this._leave = this._onLeave.bind(this);
+    this._cancel = event => this._onCancel(event, true);
+    this._lost = event => this._onCancel(event, false);
 
     this.el.addEventListener("pointerdown", this._down);
     this.el.addEventListener("pointermove", this._move);
     this.el.addEventListener("pointerup", this._up);
     this.el.addEventListener("pointercancel", this._cancel);
-    this.el.addEventListener("lostpointercapture", this._cancel);
-    this.el.addEventListener("pointerleave", this._up);
+    this.el.addEventListener("lostpointercapture", this._lost);
+    this.el.addEventListener("pointerleave", this._leave);
     // Stop the browser turning a long press into a text selection / context menu.
     this._ctx = (e) => e.preventDefault();
     this.el.addEventListener("contextmenu", this._ctx);
@@ -78,12 +233,24 @@ export class PenInput {
     // discard transient stamp previews. Never synthesize a final input point.
     this._document = this.el.ownerDocument || (typeof document !== "undefined" ? document : null);
     this._window = this._document?.defaultView || (typeof window !== "undefined" ? window : null);
+    this._memory = pageMemory(this._document);
     this._interrupt = event => {
+      this._unproven.clear();
+      this._memory.penDown = false;
       if (this.activeId !== null) this._finish({ pointerId: this.activeId, type: event?.type || "interruption" }, true);
+    };
+    // The iPad turned over, or the window split, under a line: every later sample would
+    // land somewhere else on the paper. Keep what she drew and end the line there.
+    this._moved = event => {
+      const was = this._strokeRect;
+      if (this.activeId === null || !was) return;
+      const now = this.el.getBoundingClientRect();
+      if (["left", "top", "width", "height"].some(side => Math.abs(now[side] - was[side]) > 1.5)) this._interrupt(event);
     };
     this._visibility = event => { if (this._document?.hidden) this._interrupt(event); };
     this._document?.addEventListener?.("visibilitychange", this._visibility);
     this._window?.addEventListener?.("blur", this._interrupt);
+    this._window?.addEventListener?.("resize", this._moved);
   }
 
   /** Parent setting: pen only, or let a finger draw too. */
@@ -133,19 +300,43 @@ export class PenInput {
 
     // width is the pressure multiplier the ink layer applies to its base width; the same
     // 0.6..1.4 curve lives in ink.js `pressureWidth` (style bible, Ink section).
-    return { x, y, p, pRaw: raw, t, v, width: 0.6 + 0.8 * p };
+    // The lean rides along unsmoothed and unused: ink, scoring and saved strokes copy
+    // only the fields they know (x, y, p, t), so it changes nothing she sees or keeps.
+    return { x, y, p, pRaw: raw, t, v, width: 0.6 + 0.8 * p, ...normalizeTilt(e) };
   }
+
+  _notePen() {
+    this.lastPenAt = this._now();
+    this._memory.penAt = this.lastPenAt;
+  }
+
+  /** How long the pointer that owns the paper has said nothing. */
+  _silence() { return this._now() - (this._heardAt ?? -Infinity); }
 
   _onDown(e) {
     if (e.pointerType === "pen") {
-      this.lastPenAt = this._now();
+      this._notePen();
+      // Whatever was waiting to prove itself is the hand that holds this pen.
+      this._unproven.clear();
+      this._stuckPen = null;
       // A palm can land a fraction before the pen. Let the intentional pen own the
       // surface and tell the consumer to discard the partial touch stroke.
       if (this.activeId !== null && this.activeType === "touch") {
         this._finish(e, true, true, this.activeId);
+      } else if (this.activeType === "pen" && (e.pointerId === this.activeId || this._silence() > STUCK_PEN_MS)) {
+        // Its last lift never reached us. Keep that line and start this one.
+        this._finish({ pointerId: this.activeId, type: "lost-lift" }, true);
       }
+    } else if (e.pointerType === "touch" && e.isPrimary === true && this.activeType === "touch" && e.pointerId !== this.activeId) {
+      // The first finger on the glass while we still hold another: that one is gone and
+      // its lift never came. Without this her paper would stay locked.
+      this._finish({ pointerId: this.activeId, type: "lost-lift" }, true);
     }
     if (this.activeId !== null) {
+      if (this.activeType === "pen" && e.pointerType === "touch" && this.allowFinger && this._silence() > STUCK_PEN_MS) {
+        this._waitForProof(e);
+        return;
+      }
       // Draw Along only. Wait for movement before deciding which finger
       // is drawing. A second tap must never interrupt a line or a small dot.
       if (this.restingTouch && !this._waitingTouch && this.activeType === "touch" &&
@@ -158,7 +349,16 @@ export class PenInput {
     }
     if (!this._accepts(e)) return;
     if (e.button !== undefined && e.button > 0) return; // right/middle mouse does not draw
+    if (e.pointerType === "touch" && touchNeedsProof({ penAt: this._memory.penAt, fingerAt: this._memory.fingerAt, now: this._now() })) {
+      this._waitForProof(e);
+      return;
+    }
+    this._begin(e);
+  }
 
+  _begin(e, guarded = false) {
+    this._guarded = guarded;
+    this._heardAt = this._now();
     this.activeId = e.pointerId;
     this.activeType = e.pointerType || "mouse";
     // Capture keeps the stroke alive when the pen slides outside the canvas.
@@ -177,6 +377,55 @@ export class PenInput {
     }
     this.points = [pt];
     this.onStrokeStart(pt, e);
+  }
+
+  // ---------------------------------------------------------- finger or hand?
+
+  _waitForProof(e) {
+    try { this.el.setPointerCapture(e.pointerId); } catch { /* not fatal */ }
+    e.preventDefault();
+    this._unproven.set(e.pointerId, { down: e, at: this._now(), samples: [], wide: wideAsAHand(e) });
+  }
+
+  /** A waiting touch moved. True when it was one of ours, inked or not. */
+  _weigh(e) {
+    const touch = this._unproven.get(e.pointerId);
+    if (!touch) return false;
+    e.preventDefault();
+    touch.wide ||= wideAsAHand(e);
+    const raw = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : null;
+    for (const ev of raw && raw.length ? raw : [e]) {
+      touch.samples.push({ clientX: ev.clientX, clientY: ev.clientY, pressure: ev.pressure, timeStamp: ev.timeStamp, pointerId: e.pointerId, pointerType: "touch" });
+    }
+    if (touch.samples.length > 600) touch.samples.splice(1, touch.samples.length - 600);
+    const travel = Math.hypot(e.clientX - touch.down.clientX, e.clientY - touch.down.clientY);
+    if (!touchProven({ travel, ms: this._now() - touch.at, wide: touch.wide })) return true;
+    if (this.activeId !== null) {
+      if (this.activeType !== "pen" || this._silence() <= STUCK_PEN_MS) return true;
+      // The pen went dead on the glass. Its line stays; the finger carries on.
+      this._stuckPen = this.activeId;
+      this._memory.penDown = false;
+      this._finish({ pointerId: this.activeId, type: "silent-pen" }, true);
+    }
+    this._ink(e.pointerId);
+    return true;
+  }
+
+  /** Give a proven touch the paper, with its whole path from the moment it landed. */
+  _ink(pointerId) {
+    const touch = this._unproven.get(pointerId);
+    this._unproven.clear();
+    this._begin(touch.down, true);
+    if (this.activeId !== pointerId) return false;
+    for (const sample of touch.samples) this._add(sample);
+    return true;
+  }
+
+  _add(ev) {
+    const pt = this._point(ev, this._draw);
+    if (!pt) return;
+    this.points.push(pt);
+    this.onStrokeMove(pt, ev);
   }
 
   _tipStill() {
@@ -199,6 +448,15 @@ export class PenInput {
 
   _onMove(e) {
     if (this._waitingTouch) this._tryHandoff(e);
+    if (this._unproven.size && this._weigh(e)) return;
+    if (e.pointerType === "pen" && e.pointerId === this._stuckPen && e.buttons) {
+      // It was only resting after all, and the touch that took over was the hand.
+      this._stuckPen = null;
+      if (this.activeId !== null) this._finish(e, true, true, this.activeId);
+      this._notePen();
+      this._begin(e);
+      return;
+    }
     if (e.pointerId !== this.activeId) {
       // S Pen hover: the tip is above the glass, no button down. Friends look toward it.
       if (e.pointerType === "pen" && this.activeId === null && (e.buttons === 0 || e.buttons === undefined)) {
@@ -207,19 +465,24 @@ export class PenInput {
       }
       return;
     }
-    if (e.pointerType === "pen") this.lastPenAt = this._now();
+    this._heardAt = this._now();
+    if (e.pointerType === "pen") this._notePen();
     e.preventDefault();
 
     // Coalesced events give every sample the digitiser captured between frames, which is
     // the difference between a smooth curve and a polygon on a fast flick.
     const raw = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : null;
     const events = raw && raw.length ? raw : [e];
-    for (const ev of events) {
-      const pt = this._point(ev, this._draw);
-      if (!pt) continue;
-      this.points.push(pt);
-      this.onStrokeMove(pt, ev);
-    }
+    for (const ev of events) this._add(ev);
+    if (this.onPredict && this.activeId !== null && typeof e.getPredictedEvents === "function") this._foresee(e);
+  }
+
+  _foresee(e) {
+    const rect = this._strokeRect;
+    const next = e.getPredictedEvents()[0];
+    if (!rect || !next) return;
+    const x = next.clientX - rect.left, y = next.clientY - rect.top;
+    if (Number.isFinite(x) && Number.isFinite(y)) this.onPredict({ x, y, p: this._draw.p });
   }
 
   _onUp(e) {
@@ -227,16 +490,46 @@ export class PenInput {
       this._tryHandoff(e); // a fast stroke may have no intermediate event
       this._waitingTouch = null;
     }
+    if (e.pointerId === this._stuckPen) this._stuckPen = null;
+    const touch = this._unproven.get(e.pointerId);
+    if (touch) {
+      this._weigh(e);                          // a fast line may have no move event at all
+      if (this.activeId !== e.pointerId) {
+        const now = this._now();
+        const tap = !touch.wide && now - touch.at < TAP_MS && now - this._memory.penAt >= TAP_AFTER_PEN_MS &&
+          Math.hypot(e.clientX - touch.down.clientX, e.clientY - touch.down.clientY) < PROOF_PX;
+        if (!tap || this.activeId !== null) { this._unproven.delete(e.pointerId); return; }
+        if (!this._ink(e.pointerId)) return;
+      }
+    }
     if (e.pointerId !== this.activeId) return;
     this._finish(e, false);
   }
 
-  _onCancel(e) {
+  /** True while the canvas itself holds this pointer, so its release must arrive here. */
+  _holdsCapture(pointerId) {
+    try { return typeof this.el.hasPointerCapture === "function" && this.el.hasPointerCapture(pointerId) === true; }
+    catch { return false; }
+  }
+
+  _onLeave(e) {
+    // While the canvas holds the pointer, its pointerup, pointercancel or
+    // lostpointercapture is delivered here wherever the tip is, so a leave is not the
+    // end of the line: a pen sliding over the paper's edge or toward the bezel keeps its
+    // stroke whole. Without capture (it failed, or an old browser) nothing else would
+    // tell us the pointer has gone, so a leave still ends the stroke as a lift.
+    if (this._holdsCapture(e.pointerId)) return;
+    this._onUp(e);
+  }
+
+  _onCancel(e, takenBack = false) {
     if (this._waitingTouch?.pointerId === e.pointerId) this._waitingTouch = null;
+    this._unproven.delete(e.pointerId);
     if (e.pointerId !== this.activeId) return;
     // The OS took the pointer away (palm gesture, system edge swipe). Keep the ink that
-    // exists rather than losing the child's work; just end the stroke.
-    this._finish(e, true);
+    // exists rather than losing the child's work; just end the stroke. The one exception:
+    // while a pen is in use, a touch the system takes back is the hand it recognised.
+    this._finish(e, true, this.activeType === "touch" && this._guarded && takenBack);
   }
 
   _finish(e, cancelled, discarded = false, pointerId = e.pointerId) {
@@ -250,8 +543,12 @@ export class PenInput {
         this.points.push(pt);
         this.onStrokeMove(pt, e);
       }
-      if (this.activeType === "pen") this.lastPenAt = this._now();
+      if (this.activeType === "pen") this._notePen();
+      // A finger has drawn a real line: the next one inks the moment it lands.
+      const first = this.points[0], end = this.points[this.points.length - 1];
+      if (this.activeType === "touch" && first && Math.hypot(end.x - first.x, end.y - first.y) >= PROOF_PX) this._memory.fingerAt = this._now();
     }
+    this._guarded = false;
     this._waitingTouch = null;
     // Retire ownership before release, which may synchronously dispatch loss.
     this._strokeRect = null;
@@ -264,20 +561,25 @@ export class PenInput {
     this.onStrokeEnd(pts, { cancelled, discarded, event: e });
   }
 
+  /** Is this touch down but not inking, because it has not moved like a finger yet? */
+  weighing(pointerId) { return this._unproven.has(pointerId); }
+
   /** True while a stroke is in progress (used by the exit guard). */
   get drawing() { return this.activeId !== null; }
 
   destroy() {
     this._waitingTouch = null;
+    this._unproven.clear();
     this.el.removeEventListener("pointerdown", this._down);
     this.el.removeEventListener("pointermove", this._move);
     this.el.removeEventListener("pointerup", this._up);
     this.el.removeEventListener("pointercancel", this._cancel);
-    this.el.removeEventListener("lostpointercapture", this._cancel);
-    this.el.removeEventListener("pointerleave", this._up);
+    this.el.removeEventListener("lostpointercapture", this._lost);
+    this.el.removeEventListener("pointerleave", this._leave);
     this.el.removeEventListener("contextmenu", this._ctx);
     this._document?.removeEventListener?.("visibilitychange", this._visibility);
     this._window?.removeEventListener?.("blur", this._interrupt);
+    this._window?.removeEventListener?.("resize", this._moved);
     this.activeId = null;
     this.activeType = null;
     this.points = [];

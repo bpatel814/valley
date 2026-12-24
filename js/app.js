@@ -27,6 +27,7 @@ import { mountFullscreenControl } from './world/fullscreen-control.js';
 import { watchWorldUnlock } from './world/world-unlock-watch.js';
 import { lazyScreen, preloadScreens } from './world/lazy-screen.js';
 import { startStoragePersist, STORAGE_PERSIST_KEY } from './state/storage-persist.js';
+import { loadNextHome, nextHomeOn, takeAsked } from './next/pref.js';
 // Activities load on first use (work order item 10, Nov 16 2026): the title and
 // home no longer wait for every activity's code. They are fetched in the
 // background once home is showing, and the offline cache still holds them all.
@@ -52,14 +53,16 @@ const musicBand = lazyScreen('music-band', () => import('./world/screens/music-b
 const animalFriends = lazyScreen('animal-friends', () => import('./world/screens/animal-friends.js'));
 const riverRun = lazyScreen('river-run', () => import('./world/screens/river-run.js'));
 const booHollow = lazyScreen('boo-hollow', () => import('./world/screens/boo-hollow.js'));
+const cornerShop = lazyScreen('corner-shop', () => import('./next/shop/shop.js'));
 const doctor = lazyScreen('doctor', () => import('./world/screens/doctor.js'));
 const grandma = lazyScreen('grandma', () => import('./world/screens/grandma.js'));
 // Grown-ups loads on first use too (perf, Dec 9): it pulled 57 of the boot's 128
 // modules. It registers itself with the router when it arrives, and its code is
 // fetched the moment the Grown-ups button is touched, while the adult check shows.
 const parent = lazyScreen('parent', () => import('./parent/corner.js'));
+const nextHome = lazyScreen('next-home', () => import('./next/home.js'));
 const LAZY_ACTIVITIES = [doctor, garden, meadow, bridge, studio, stories, discovery, treehouse, playStage, animalFriends, grandma,
-  picnic, shop, buildLab, waterGarden, picturePost, toyWorkshop, rollingRun, townTracks, musicBand, riverRun, booHollow];
+  picnic, shop, buildLab, waterGarden, picturePost, toyWorkshop, rollingRun, townTracks, musicBand, riverRun, booHollow, cornerShop];
 
 let sessionStarted = false;
 let recapDue = false;
@@ -135,7 +138,7 @@ function unlockAudio() {
 
 function updateChrome({ id } = {}) {
   const entry = document.getElementById('parent-entry');
-  const canEnter = !temporaryDemo && (id === 'map' || id === 'welcome');
+  const canEnter = !temporaryDemo && (id === 'map' || id === 'welcome' || id === 'next-home');
   entry.hidden = !canEnter;
   if (canEnter) installParentEntry(entry, () => {
     void router.go('parent', { onBack: () => router.go('map', {}, { dir: 'right' }) });
@@ -146,7 +149,7 @@ function updateChrome({ id } = {}) {
     session.startNewSession();
     sessionStarted = true;
   }
-  if (['welcome', 'parent', 'moonpath', 'riverlight', 'doctor', 'grandma', 'treehouse', 'play-stage', 'toy-workshop', 'rolling-run', 'town-tracks', 'music-band', 'animal-friends', 'river-run', 'mama-break'].includes(id)) {
+  if (['welcome', 'parent', 'moonpath', 'riverlight', 'doctor', 'grandma', 'treehouse', 'play-stage', 'toy-workshop', 'rolling-run', 'town-tracks', 'music-band', 'animal-friends', 'river-run', 'mama-break', 'corner-shop'].includes(id)) {
     pip.cancelOnboard();
     pip.hide();
   } else if (!progress.get().firstRunDone) {
@@ -235,7 +238,7 @@ function showBlockedBreak(screen, app) {
 async function boot() {
   installViewport();
   if (!await db.acquireWritableSession()) throw Object.assign(new Error('Saved world is already open'), { code: 'saved-world-busy' });
-  await Promise.all([settings.load(), progress.load(), art.load()]);
+  await Promise.all([settings.load(), progress.load(), art.load(), loadNextHome()]);
   if (temporaryDemo) await settings.set({ sessionMinutes: 0 });
   // A quiet preview link is safe to open while someone else is working nearby.
   if (new URLSearchParams(window.location.search).get('muted') === '1') {
@@ -250,7 +253,7 @@ async function boot() {
     window.addEventListener(type, unlockAudio, { capture: true, passive: true });
   }
   router.init(document.getElementById('app'));
-  for (const screen of [welcome, map, moonpath, riverlight, doctor, garden, meadow, bridge, studio, stories, discovery, treehouse, playStage, picnic, shop, buildLab, waterGarden, picturePost, toyWorkshop, rollingRun, townTracks, riverRun, musicBand, animalFriends, booHollow, grandma, mamaBreak, parent]) { if (!temporaryDemo || screen !== parent) router.register(screen); }
+  for (const screen of [welcome, map, nextHome, moonpath, riverlight, doctor, garden, meadow, bridge, studio, stories, discovery, treehouse, playStage, picnic, shop, buildLab, waterGarden, picturePost, toyWorkshop, rollingRun, townTracks, riverRun, musicBand, animalFriends, booHollow, grandma, cornerShop, mamaBreak, parent]) { if (!temporaryDemo || screen !== parent) router.register(screen); }
   if (!temporaryDemo) for (const type of ['pointerdown', 'click']) {
     document.getElementById('parent-entry')?.addEventListener(type, () => void parent.preload(), { passive: true });
   }
@@ -277,7 +280,7 @@ async function boot() {
   const raw = locked ? null : showWelcome ? await resume.peek() : await resume.take();
   const available = ['map', ...settings.enabledActivities()].filter(id => router.registered().includes(id));
   const saved = resume.resolve(raw, available);
-  const updateReturnedHome = pwa.consumeUpdateReturn();
+  const updateReturnedHome = pwa.consumeUpdateReturn() || takeAsked();
   const launchURL = new URL(window.location.href);
   const requestedWord = wordInfo(launchURL.searchParams.get('write'));
   if (launchURL.searchParams.has('write')) {
@@ -312,6 +315,7 @@ async function boot() {
     if (typeof requestIdleCallback === 'function') requestIdleCallback(later, { timeout: 4000 }); else later();
   }, 1500);
   if (router.current() === 'welcome') art.warmRoute('map');
+  if (nextHomeOn()) void nextHome.preload();
   if (!db.hasWriteAccess()) throw Object.assign(new Error('Saved-world ownership ended during startup'), { code: 'saved-world-busy' });
   window.dispatchEvent(new Event('valley:ready'));
   // Ask Safari to keep her saves past its seven-day erase, now that her first

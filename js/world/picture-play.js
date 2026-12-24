@@ -4,6 +4,7 @@
 import { scenes } from './picture-scenes.js';
 import { gagArt } from '../data/drawing-gags.js';
 import sfx from '../audio/sfx.js';
+import { showClock, liveCues } from '../audio/show-clock.js';
 
 export async function preparePlay(play) {
   try {
@@ -76,7 +77,8 @@ export function at(ms, ...keys) {
 }
 
 export async function performPlay({ stage, play, images, art, letter, tag, sound, alive, still }) {
-  const { duration, cues, paint } = scenes[play];
+  const { duration, paint } = scenes[play];
+  const cues = liveCues(scenes[play].cues);
   const canvas = document.createElement('canvas');
   const bounds = stage.getBoundingClientRect();
   const scale = Math.max(1, Math.min(9, Math.min(bounds.width/120,bounds.height/100)*2));
@@ -103,22 +105,22 @@ export async function performPlay({ stage, play, images, art, letter, tag, sound
   const body = (pose,x,y,h,angle=0,flip=false) => draw(images[pose-1],x,y,h,angle,.5,1,flip);
   const ink = (x,y,size,angle=0,ax=.5,ay=.5,flip=false) =>
     draw(prop,x,y,size/Math.max(1,prop.width/prop.height),angle,ax,ay,flip);
-  const track = !still && alive() && sfx.endingTrack?.(play);
-  const start = performance.now();
+  const track = !still && alive() && sfx.endingTrack?.(play, true);
+  const clock = showClock(track, performance.now(), duration);
   let cue = 0;
   stage.dataset.play = play;
   stage.dataset.finished = 'false';
   while (alive()) {
-    const t = still ? duration : Math.min(duration,performance.now()-start);
+    const t = still ? duration : clock(performance.now());
     ctx.clearRect(-61,0,122,102);
     paint({t, body, ink, ctx, track:(...keys)=>at(t,...keys)});
     if (!still) while (cue < cues.length && cues[cue][0] <= t) {
-      const key = cues[cue++][1];
-      if (!track?.active) sound(key);
+      const [atMs, key] = cues[cue++];
+      if (!track?.active && t - atMs < 140) sound(key);
     }
     if (t === duration) break;
     await new Promise(requestAnimationFrame);
   }
   if (alive()) stage.dataset.finished = 'true';
-  else if (track) track.stop();
+  if (track) track.stop();
 }

@@ -14,7 +14,10 @@
 // live in this browser's localStorage under a key of their own.
 import { drawingById, drawingSVG } from '../data/drawings.js';
 import { showLivingDrawing, livingDrawingPng } from '../world/drawing-alive.js';
-import { playDrawingGag } from '../world/drawing-gag.js';
+import { playDrawingGag as playPicture } from '../world/drawing-gag.js';
+import { stories } from '../five/stories.js';
+import { prime } from '../five/stage.js';
+import { tryStory } from '../five/game.js';
 import { valleyLandscape } from '../data/season.js';
 import sfx, { setMuted } from '../audio/sfx.js';
 import speech from '../audio/speech.js';
@@ -23,6 +26,12 @@ import { RUNGS, pictureName, drawAlongShelves, drawAlongEntries, picksText, KIND
 // Spelling mode's endings (Dec 11): each written word's ending in the game's own word
 // result scene, in a little screen of her iPad's size (js/parent/endings-word-frame.js).
 import { wordEndings } from './endings-words.js';
+
+// Match Rayna's drawing stage, including the nine recorded stories.
+// The four outdoor pictures have no older scene to fall back to.
+function playDrawingGag(options) {
+  return stories[options.gag.play] ? tryStory(options) : playPicture(options);
+}
 import { wordFrame, shareAudio } from './endings-word-frame.js';
 import { artFile } from './endings-art.js';
 
@@ -431,6 +440,7 @@ function closePlayer() {
 
 async function playEntry(entry) {
   stopLive();
+  if (entry.kind === 'draw' && stories[entry.gag.play]) prime();
   const my = player.token;
   player.entry = entry;
   const list = order();

@@ -1,0 +1,39 @@
+/* word-strip.css - the paper a whole word is written on, and its two tools. */
+.nx-strip {
+  position: relative; box-sizing: border-box; width: 100%; height: 100%; min-height: 120px;
+  display: flex; flex-direction: row; align-items: stretch; gap: 0;
+  --nx-tool: clamp(60px, 11vmin, 84px); --nx-paper: #fffdf6; --nx-edge: #5b4639;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: none;
+}
+.nx-strip--left { flex-direction: row-reverse; }
+.nx-strip--under { flex-direction: column; }
+.nx-strip__page { position: relative; flex: 1 1 auto; min-width: 0; min-height: 0; order: 2; touch-action: none; }
+.nx-strip__page > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.nx-strip__guide { z-index: 1; pointer-events: none; }
+.nx-strip__ink { z-index: 2; pointer-events: none; }
+.nx-strip__live { z-index: 3; }
+.nx-strip__over { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.nx-strip__hand { position: absolute; left: 0; top: 0; z-index: 5; pointer-events: none; transform-origin: 0 0; filter: drop-shadow(0 4px 5px rgba(74, 59, 52, .28)); }
+.nx-strip__hand[hidden] { display: none; }
+
+.nx-strip--paper { background: var(--nx-paper); border: 4px solid var(--nx-edge); border-radius: 26px; box-shadow: 0 6px 0 rgba(91, 70, 57, .2), 0 14px 26px rgba(91, 70, 57, .16); overflow: hidden; }
+/* The line the letters stand on. Quiet, and never a rule she has to obey. */
+.nx-strip--paper .nx-strip__page::before { content: ""; position: absolute; left: 3%; right: 3%; top: var(--nx-line, 84%); height: 3px; border-radius: 2px; background: #cfe3ee; transform: translateY(6px); }
+.nx-strip--paper[data-purpose="tag"] { border-radius: 30px 26px 26px 30px; }
+.nx-strip--paper[data-purpose="sign"] { --nx-paper: #fff3d6; --nx-edge: #8a5a34; border-width: 7px; border-radius: 16px; }
+.nx-strip--paper[data-purpose="receipt"] { border-radius: 8px; --nx-paper: #ffffff; }
+
+.nx-strip__tools { order: 1; flex: 0 0 auto; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 14px; padding: 8px 4px 8px 12px; z-index: 6; }
+.nx-strip--left .nx-strip__tools { order: 3; padding: 8px 12px 8px 4px; }
+.nx-strip--under .nx-strip__tools { order: 3; flex-direction: row; justify-content: flex-start; gap: 22px; padding: 4px 16px 12px; }
+.nx-strip--under.nx-strip--left .nx-strip__tools { justify-content: flex-end; }
+.nx-strip--small .nx-strip__tools { gap: 10px; padding: 6px 2px 6px 8px; --nx-tool: 60px; }
+.nx-strip__tool { width: var(--nx-tool); height: var(--nx-tool); padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; touch-action: none; transition: transform .18s cubic-bezier(.34, 1.56, .64, 1), opacity .2s; -webkit-tap-highlight-color: transparent; }
+.nx-strip__tool img { width: 100%; height: 100%; display: block; pointer-events: none; filter: drop-shadow(0 3px 2px rgba(74, 59, 52, .2)); }
+.nx-strip__tool.is-down { transform: scale(.92); transition: none; }
+.nx-strip__tool.is-off { opacity: .28; }
+.nx-strip__tool:focus-visible { outline: 4px solid #9a7fe0; outline-offset: 3px; }
+.nx-strip__tool.brings-back { animation: nx-back 1s ease-in-out infinite alternate; }
+@keyframes nx-back { to { transform: scale(1.12); } }
+@media (prefers-reduced-motion: reduce) { .nx-strip__tool.brings-back { animation: none; box-shadow: 0 0 0 6px #ffd45c; } }
+.reduced-motion .nx-strip__tool.brings-back { animation: none; box-shadow: 0 0 0 6px #ffd45c; }

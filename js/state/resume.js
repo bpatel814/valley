@@ -48,7 +48,7 @@ export async function save(snapshot) {
  * Parent and Mama Break leave that detailed checkpoint untouched. */
 export async function enterRoute(screen, params = {}) {
   if (RESUMABLE_SCREENS.includes(screen)) return save({ screen, params });
-  if (screen === "grandma") return save({ screen: "map", params: {} });
+  if (screen === "grandma" || screen === "next-home") return save({ screen: "map", params: {} });
   return null;
 }
 

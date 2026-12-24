@@ -12,24 +12,34 @@ import { targetStrokes } from "./scorer.js";
 import { parsePath } from "./geom.js";
 import { P } from "../world/palette.js";
 import { art } from "../world/art.js";
+import { beaconSpot, markSizes } from "../next/stroke-look.js";
 
+// One look for every page she writes or draws on (Dec 24, with js/next/stroke-look.js):
+// lilac = still to do, mint = done, amber dashes = this piece, please. The full road
+// is a rail with a pale middle, so her ink lies on near-paper whatever its colour.
+// Where to begin is a hollow gate around the start, open toward the way to go, with
+// a little star standing up and away from her writing hand: nothing sits on the line.
 export const GUIDE_COLORS = {
-  base: "#dacfe8",     // pastel lilac-grey: the road
-  current: P.lilac,    // the stroke she is on now, brighter
-  done: P.mint,        // strokes already matched, faint
-  dot: P.lemon,        // the start dot
+  base: "#e6ddf3",     // a part she is not on yet: the palest rail
+  current: "#cbb6fb",  // the part she is on now
+  done: "#a5e6c6",     // parts already matched
+  core: "#fbf8ff",     // the pale middle of a rail
+  coreCurrent: "#f6f0ff",
+  coreDone: "#f3fcf7",
+  dot: P.lemon,        // the start cue on a picture
   dotRing: P.lemonDeep,
+  gate: "#ffe873",     // the start gate and its star
   arrow: P.lilacDeep,
-  // What is still missing after she lifts: not the dot's yellow (A2, Dec 9: lemon on
-  // cream was 1.12:1 and meant three things), a warm pink that reads on the paper.
-  missing: P.pinkDeep,
+  // What is still to draw after she lifts. It was a wide pink band (which read as
+  // "wrong" over a letter she was doing right); now amber dashes along just that part.
+  missing: "#ee9440",
+  missingCore: "#fff1df",
   point: "#c9b8ee",    // a key point of a part she is not on yet
 };
 
 const LEVEL_WIDTH = { 0: 0.07, 1: 0.025, 2: 0.03 };
 const DOT_R = 0.075;         // large enough to find before a preschool hand covers it
 const DOT_PERIOD = 900;      // ms, 1.0 -> 1.18 -> 1.0
-const ARROW_AT = 1 / 3;      // how far along the current stroke the direction arrow sits
 
 // Pixel-space polylines per (glyph, box). Rebuilt only when the letter or the box changes,
 // so the per-frame cost of the guide is a blit plus the dot.
@@ -134,22 +144,37 @@ export function drawGuide(ctx, glyph, box, { level = 0, picture = false, gap = n
     if (drawStrokes) drawKeyPoints(ctx, glyph, box, { strokeIndex, matchedStrokes, done });
     ctx.globalAlpha = 1;
     if (drawDot && !done && strokes[strokeIndex] && strokes[strokeIndex].length > 1) {
-      drawStartDot(ctx, strokes[strokeIndex][0], box, t, nudge, strokeCue(strokes[strokeIndex], box));
+      drawGate(ctx, strokes, strokeIndex, box, { level, t, nudge });
     }
     ctx.restore();
     return;
   }
 
+  // The full road (level 0, and every picture) is a rail: a coloured edge with a pale
+  // middle. The thin and dotted guides stay single lines in the same colours.
+  const rail = level === 0;
   if (drawStrokes) {
+    const state = (i) => (done || (matchedStrokes ? matchedStrokes.has(i) : i < strokeIndex)) ? "done" : (!done && i === strokeIndex) ? "current" : "base";
     for (let i = 0; i < strokes.length; i++) {
-      const isDone = done || (matchedStrokes ? matchedStrokes.has(i) : i < strokeIndex);
-      const isCurrent = !done && i === strokeIndex;
-      ctx.strokeStyle = isDone ? GUIDE_COLORS.done : isCurrent ? GUIDE_COLORS.current : GUIDE_COLORS.base;
+      const s = state(i);
+      ctx.strokeStyle = GUIDE_COLORS[s];
       ctx.fillStyle = ctx.strokeStyle;
-      ctx.globalAlpha = isDone ? 0.5 : isCurrent ? 1 : 0.75;
+      ctx.globalAlpha = rail ? 1 : s === "done" ? 0.5 : s === "current" ? 1 : 0.75;
       ctx.lineWidth = w;
       if (level === 2) drawDotted(ctx, strokes[i], w * 0.6, w * 1.9);
       else drawPolyline(ctx, strokes[i]);
+    }
+    if (rail) {
+      // The part she is on last, so its pale middle is whole where parts cross.
+      const order = strokes.map((_, i) => i).sort((a, b) => (state(a) === "current") - (state(b) === "current"));
+      ctx.globalAlpha = 1;
+      ctx.lineWidth = w * 0.7;
+      for (const i of order) {
+        const s = state(i);
+        if (s === "current") { ctx.strokeStyle = GUIDE_COLORS.current; ctx.lineWidth = w; drawPolyline(ctx, strokes[i]); ctx.lineWidth = w * 0.7; }
+        ctx.strokeStyle = s === "done" ? GUIDE_COLORS.coreDone : s === "current" ? GUIDE_COLORS.coreCurrent : GUIDE_COLORS.core;
+        drawPolyline(ctx, strokes[i]);
+      }
     }
   }
 
@@ -157,30 +182,181 @@ export function drawGuide(ctx, glyph, box, { level = 0, picture = false, gap = n
   if (!done && strokes[strokeIndex] && strokes[strokeIndex].length > 1) {
     const cue = strokeCue(strokes[strokeIndex], box);
     if (picture) {
-      if(drawDot) {
-        const path=gap?.length ? gap.map(p=>({x:box.x+p.x*box.w/100,y:box.y+p.y*box.h/100})) : strokes[strokeIndex];
-        // The old opaque dot hid the whole middle of a flower. Keep the
-        // path legible and, after a lift, show just the part still to go.
-        const r=Math.max(4,Math.min(13,box.w*.032));
-        if(gap?.length){
-          ctx.strokeStyle='#7341ac';ctx.lineWidth=Math.max(3,box.w*.013);
-          drawPolyline(ctx,path);
+      if (drawStrokes && !gap?.length) drawWay(ctx, strokes[strokeIndex], box, level, cue);
+      if (drawDot) {
+        const path = gap?.length ? gap.map(p => ({ x: box.x + p.x * box.w / 100, y: box.y + p.y * box.h / 100 })) : strokes[strokeIndex];
+        // After a lift, show just the part still to go (the old opaque dot hid the
+        // whole middle of a flower: the path stays legible).
+        if (gap?.length) {
+          ctx.strokeStyle = '#7341ac'; ctx.lineWidth = Math.max(3, box.w * .013);
+          drawPolyline(ctx, path);
         }
-        drawStartDot(ctx,path[0],box,t,nudge,{picture:true,compact:true,core:Math.min(r,cue.compact?cue.core:r)});
-        if(!cue.compact && path.length>3){
-          const head=arcPoint(path,.22);
-          if(head && Math.hypot(head.x-path[0].x,head.y-path[0].y)>r*1.6){
-            ctx.save();ctx.translate(head.x,head.y);ctx.rotate(Math.atan2(head.dy,head.dx));
-            ctx.strokeStyle='#fffaf1';ctx.lineWidth=3;ctx.fillStyle='#684094';
-            ctx.beginPath();ctx.moveTo(r,0);ctx.lineTo(-.6*r,-.65*r);ctx.lineTo(-.6*r,.65*r);ctx.closePath();ctx.stroke();ctx.fill();
-            ctx.restore();
-          }
+        const here = strokeCue(path, box);
+        if (here.compact || path.length <= 3) {
+          const r = Math.max(4, Math.min(13, box.w * .032));
+          drawStartDot(ctx, path[0], box, t, nudge, { picture: true, compact: true, core: Math.min(r, cue.compact ? cue.core : r) });
+        } else {
+          // A long part of a picture begins like a letter does: the hollow gate.
+          drawGate(ctx, [path], 0, box, { level, t, nudge, cue: here, roads: strokes });
         }
       }
-      ctx.restore();return;
+      ctx.restore(); return;
     }
-    if (drawStrokes) drawArrow(ctx, strokes[strokeIndex], box, cue);
-    if (drawDot) drawStartDot(ctx, strokes[strokeIndex][0], box, t, nudge, cue);
+    if (drawStrokes) drawWay(ctx, strokes[strokeIndex], box, level, cue);
+    if (drawDot) drawGate(ctx, strokes, strokeIndex, box, { level, t, nudge, cue });
+  }
+  ctx.restore();
+}
+
+/** The road's width a start cue is sized for at this guide level. */
+function cueWidth(level, box) { return (level === 0 ? LEVEL_WIDTH[0] : 0.045) * box.w; }
+const writingHand = () => (typeof document !== "undefined" && document.documentElement?.classList?.contains("hand-left") ? "left" : "right");
+
+/**
+ * Where to begin: a hollow gate around the start, open toward the way to go, a tiny
+ * seed on the exact spot, and a star on a dotted stalk standing up and away from her
+ * writing hand. The line she needs stays clear; a part too small for a gate (the dot
+ * of an i) keeps a small ring and no star.
+ */
+function drawGate(ctx, strokes, strokeIndex, box, { level = 0, t = 0, nudge = 0, cue = null, roads = strokes } = {}) {
+  const path = strokes[strokeIndex];
+  if (!path || path.length < 2) return;
+  cue = cue || strokeCue(path, box);
+  const start = path[0], ahead = arcPoint(path, 0.04) || { dx: 1, dy: 0 };
+  const way = Math.atan2(ahead.dy, ahead.dx);
+  const w = cueWidth(level, box), size = markSizes(w);
+  const phase = (t % DOT_PERIOD) / DOT_PERIOD;
+  const swell = (1 + 0.045 * (1 - Math.cos(phase * Math.PI * 2))) * (1 + 0.3 * nudge);
+  const r = (cue.compact ? Math.max(cue.core * 2.4, 9) : size.gate * 0.39) * swell;
+  const band = cue.compact ? Math.max(2.5, r * 0.22) : size.gate * 0.07;
+  const open = cue.compact ? 0.6 : 0.89;      // half the opening, radians
+  ctx.save();
+  ctx.lineCap = "round";
+  if (cue.compact) {
+    // A part too small for a gate (the dot of an i, a cat's eye) is hard to find: a wide
+    // soft glow says where, and the part itself stays visible through it.
+    ctx.globalAlpha = 0.18;
+    ctx.fillStyle = GUIDE_COLORS.dot;
+    ctx.beginPath();
+    ctx.arc(start.x, start.y, DOT_R * box.w * 1.6 * swell, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  // A thin cream edge keeps it clear of busy paper, then ink, then the lemon band.
+  for (const [colour, width] of [["#fffaf0", band * 1.78 + 3], [P.ink, band * 1.78], [GUIDE_COLORS.gate, band]]) {
+    ctx.strokeStyle = colour; ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.arc(start.x, start.y, r, way + open, way - open + Math.PI * 2);
+    ctx.stroke();
+  }
+  if (!cue.compact) {
+    ctx.globalAlpha = 0.45;
+    ctx.fillStyle = P.ink;
+    ctx.beginPath();
+    ctx.arc(start.x, start.y, Math.max(2.5, band * 0.62), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    const m = box.w * 0.05;
+    const spot = beaconSpot({ start, dir: ahead, w, box: { x: box.x - m, y: box.y - m, w: box.w + m * 2, h: box.h + m * 2 }, roads, hand: writingHand() });
+    drawStar(ctx, start, spot, size, r + band, t, nudge);
+  }
+  ctx.restore();
+}
+
+/** The star and its dotted stalk. It bobs a little; on a nudge it jumps. */
+function drawStar(ctx, start, spot, size, rim, t, nudge) {
+  if (typeof ctx.moveTo !== "function") return;
+  const bob = Math.sin((t % 1500) / 1500 * Math.PI * 2);
+  const x = spot.x, y = spot.y - size.star * 0.06 * bob - size.star * 0.22 * nudge;
+  const outer = size.star * 0.375 * (1 + 0.22 * nudge), inner = outer * 0.48;
+  // The stalk: a few dots from the star back toward the gate's rim.
+  const dx = start.x - spot.x, dy = start.y - spot.y, far = Math.hypot(dx, dy) || 1;
+  ctx.fillStyle = "rgba(74,59,52,.5)";
+  for (let d = outer + 6; d < far - rim - 3; d += 7) {
+    ctx.beginPath();
+    ctx.arc(spot.x + dx / far * d, spot.y + dy / far * d, 1.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const trace = () => {
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const rr = i % 2 ? inner : outer, a = -Math.PI / 2 + i * Math.PI / 5 - 0.12 * bob;
+      if (i) ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); else ctx.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+    }
+    ctx.closePath?.();
+  };
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "#fffaf0"; ctx.lineWidth = Math.max(5, outer * 0.42); trace(); ctx.stroke();
+  ctx.fillStyle = GUIDE_COLORS.gate; trace(); ctx.fill();
+  ctx.strokeStyle = P.ink; ctx.lineWidth = Math.max(2, outer * 0.17); trace(); ctx.stroke();
+  ctx.fillStyle = "rgba(255,253,248,.92)";
+  ctx.beginPath();
+  ctx.arc(x - outer * 0.25, y - outer * 0.28, outer * 0.14, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+/** The way to go: one small chevron inside the road just past the gate, not an arrow on top of it. */
+function drawWay(ctx, pts, box, level, cue) {
+  if (cue.compact || typeof ctx.moveTo !== "function") return;
+  const w = cueWidth(level, box), size = markSizes(w);
+  let total = 0;
+  for (let i = 1; i < pts.length; i++) total += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+  if (total < size.gate * 0.9) return;
+  const at = arcPoint(pts, Math.min(0.6, (size.gate * 0.39 + w * 0.9) / total));
+  if (!at) return;
+  const len = Math.hypot(at.dx, at.dy) || 1, ux = at.dx / len, uy = at.dy / len, nx = -uy, ny = ux;
+  const s = level === 0 ? w * 0.3 : Math.max(7, box.w * 0.026);
+  const chevron = () => {
+    ctx.beginPath();
+    ctx.moveTo(at.x - ux * s * 0.35 + nx * s, at.y - uy * s * 0.35 + ny * s);
+    ctx.lineTo(at.x + ux * s, at.y + uy * s);
+    ctx.lineTo(at.x - ux * s * 0.35 - nx * s, at.y - uy * s * 0.35 - ny * s);
+  };
+  ctx.save();
+  ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.globalAlpha = 1;
+  if (level !== 0) { ctx.strokeStyle = P.paper; ctx.lineWidth = s * 0.95; chevron(); ctx.stroke(); }
+  ctx.strokeStyle = level === 0 ? "#a88fe6" : GUIDE_COLORS.arrow;
+  ctx.lineWidth = level === 0 ? w * 0.16 : s * 0.5;
+  chevron(); ctx.stroke();
+  ctx.restore();
+}
+
+/**
+ * The parts still to draw after she lifts, painted UNDER the guide: amber dashes along
+ * just those parts. On the full road they show as a dashed edge either side of it; on
+ * the thin and dotted guides, and on her own letter on blank paper, as two dashed rails
+ * with a warm middle. `breathe` 0..1 swells them a little while they are new.
+ */
+export function drawMissing(ctx, paths, box, { level = 0, breathe = 0.5 } = {}) {
+  if (!ctx || !box || !paths?.length) return;
+  const road = (LEVEL_WIDTH[level] || 0.03) * box.w;
+  const band = (level === 0 ? road * 1.34 : level >= 3 ? box.w * 0.062 : box.w * 0.09) * (1 + 0.08 * breathe);
+  // One loud thing at a time: the first part still to draw is the one she is sent to,
+  // the others wait more quietly.
+  const strong = 0.62 + 0.38 * breathe;
+  const lines = (width, alpha = 1) => {
+    ctx.lineWidth = width;
+    paths.forEach((path, n) => {
+      if (!path || path.length < 2) return;
+      ctx.globalAlpha = alpha * (n ? 0.42 : 1);
+      ctx.beginPath();
+      ctx.moveTo(path[0].x, path[0].y);
+      for (let i = 1; i < path.length; i++) ctx.lineTo(path[i].x, path[i].y);
+      ctx.stroke();
+    });
+  };
+  ctx.save();
+  ctx.lineJoin = "round";
+  ctx.lineCap = "butt";
+  const dash = Math.max(9, box.w * 0.03);
+  ctx.setLineDash?.([dash, dash * 0.72]);
+  ctx.strokeStyle = GUIDE_COLORS.missing;
+  lines(band, strong);
+  ctx.setLineDash?.([]);
+  if (level !== 0) {
+    ctx.lineCap = "round";
+    ctx.strokeStyle = GUIDE_COLORS.missingCore;
+    lines(band * 0.7, 2.4);
   }
   ctx.restore();
 }
@@ -233,29 +409,6 @@ function drawStartDot(ctx, p, box, t, nudge = 0, cue) {
   ctx.fillStyle = "rgba(255,253,248,.9)";
   ctx.beginPath();
   ctx.arc(p.x - core * 0.27, p.y - core * 0.3, core * 0.2, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-}
-
-/** A high-contrast arrow a third of the way along, pointing the way the stroke travels. */
-function drawArrow(ctx, pts, box, cue) {
-  const at = arcPoint(pts, cue.compact ? 0.68 : ARROW_AT);
-  if (!at) return;
-  const s = cue.compact ? cue.arrow : box.w * 0.078;
-  ctx.save();
-  ctx.translate(at.x, at.y);
-  ctx.rotate(Math.atan2(at.dy, at.dx));
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = GUIDE_COLORS.arrow;
-  ctx.strokeStyle = P.paper;
-  ctx.lineWidth = cue.compact ? 1.5 : Math.max(2.5, box.w * 0.012);
-  ctx.lineJoin = "round";
-  ctx.beginPath();
-  ctx.moveTo(s * 0.9, 0);
-  ctx.lineTo(-s * 0.55, s * 0.62);
-  ctx.quadraticCurveTo(-s * 0.2, 0, -s * 0.55, -s * 0.62);
-  ctx.closePath();
-  ctx.stroke();
   ctx.fill();
   ctx.restore();
 }
@@ -422,4 +575,4 @@ export function glyphBox(canvasW, canvasH, glyph, { pad = 0.06, gutterLeft = 0, 
   };
 }
 
-export default { drawGuide, animateHand, glyphBox, pixelStrokes, arcPoint, keyPoints, GUIDE_COLORS };
+export default { drawGuide, drawMissing, animateHand, glyphBox, pixelStrokes, arcPoint, keyPoints, GUIDE_COLORS };

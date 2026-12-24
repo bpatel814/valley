@@ -9,7 +9,7 @@ const lines = {
   honey: 'Honey ripple!',
   surprise: 'A surprise flavor!',
   topping: 'Pick a topping.',
-  mama: 'Mmm, says Mama!',
+  mama: 'Yum, says Mama!',
   daddy: 'Daddy winks!',
   dada: 'Yum, says Dada!',
   hiralba: 'Hiral Ba giggles!',
@@ -24,7 +24,7 @@ const lines = {
   fish: 'A fish cookie for Chellar.',
   next: 'Who’s next?',
   // The second chance: said warmly, never "wrong".
-  again: 'Hmm, look again!',
+  again: 'Look again!',
   fixed: 'You fixed it!',
   // The end of a line of customers: the jar is tipped and the coins counted.
   closing: 'Closing time! Tip the jar.',

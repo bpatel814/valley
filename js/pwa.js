@@ -73,6 +73,9 @@ export function secureContextStatus(env = {}) {
 
 // ------------------------------------------------------- service worker swap
 
+// The usual map and the new home are the same calm moment for swapping builds.
+const isHome = (id) => id === "map" || id === "next-home";
+
 /* A reload mid-stroke would lose her ink and feel like the app broke. We only swap
  * when she is back on the map with the pen up, or when the tablet is put down. */
 function safeToReload() {
@@ -95,7 +98,7 @@ function doReload(returnToMap = false) {
 function markPending(worker) {
   pendingWorker = worker;
   // If she happens to already be idle on the map, take it now.
-  if (safeToReload() && currentScreen === "map") doReload(true);
+  if (safeToReload() && isHome(currentScreen)) doReload(true);
   else if (safeToReload() && document.visibilityState === "hidden") doReload();
 }
 
@@ -307,7 +310,7 @@ export function init({ initialScreen = null } = {}) {
     bus.on("screen:enter", (d) => {
       currentScreen = d?.id || null;
       requestWakeLock();
-      if (d && d.id === "map" && pendingWorker && safeToReload()) doReload(true);
+      if (d && isHome(d.id) && pendingWorker && safeToReload()) doReload(true);
     })
   );
   listen(document, "visibilitychange", () => {

@@ -1,0 +1,88 @@
+// Rayna's shop, saved. One new kv key; nothing old is touched, so the older game still opens.
+import db from '../../state/db.js';
+import { GUESTS, GUEST_IDS, GOODS, LEVELS } from './plan.js';
+
+export const SHOP_SAVE = 'next:shop';
+export const MAX_BAGS = 12;
+// Points kept for a drawing she is still making (or her sign), and for a finished bag that
+// is only ever printed small. Neither is a limit on what she draws: see cleanMarks.
+export const OPEN_POINTS = 16000, BAG_POINTS = 1800;
+const COLOR = /^#[0-9a-f]{6}$/i;
+const near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+/** The same line with fewer points: ends and corners stay, the rest at least `gap` apart.
+ * Points stay evenly spread, because the printer rounds between neighbours. */
+function thin(points, gap) {
+  if (points.length < 3 || !gap) return points;
+  const out = [points[0]];
+  for (let i = 1; i < points.length - 1; i++) {
+    const last = out.at(-1), p = points[i], q = points[i + 1], d = near(last, p);
+    const turn = d && near(p, q) ? ((p[0] - last[0]) * (q[0] - p[0]) + (p[1] - last[1]) * (q[1] - p[1])) / (d * near(p, q)) : 1;
+    if (d >= gap || (turn < .75 && d >= gap / 3)) out.push(p);
+  }
+  out.push(points.at(-1));
+  return out;
+}
+
+/** Her marks, as whole numbers 0..1000 across the paper. Every stroke she made is kept, with
+ * its own ends and colour; a very long session only gets fewer points inside each line.
+ * (Dec 24: an earlier cut-off silently lost the last line of a long drawing on return.) */
+export function cleanMarks(value, budget = OPEN_POINTS) {
+  if (!Array.isArray(value)) return [];
+  const clamp = n => Math.round(Math.max(-60, Math.min(1060, n)));
+  const strokes = [];
+  for (const stroke of value) {
+    const p = (Array.isArray(stroke?.p) ? stroke.p : []).filter(q => Array.isArray(q) && Number.isFinite(q[0]) && Number.isFinite(q[1])).map(q => [clamp(q[0]), clamp(q[1])]);
+    if (p.length) strokes.push({ c: COLOR.test(stroke.c) ? stroke.c : '#7a4fd0', w: Math.max(4, Math.min(120, Math.round(Number(stroke.w) || 28))), p });
+  }
+  const count = list => list.reduce((n, s) => n + s.p.length, 0);
+  let out = strokes;
+  for (const gap of [7, 10, 14, 20, 28]) { if (count(out) <= budget) break; out = strokes.map(s => ({ ...s, p: thin(s.p, gap) })); }
+  return out;
+}
+
+const okLine = line => GOODS.includes(line?.good) && Number.isInteger(line.count) && line.count > 0 && line.count <= 5;
+export function cleanOrder(order) {
+  if (!order || !GUESTS[order.who] || !Array.isArray(order.lines) || !order.lines.length || !order.lines.every(okLine)) return null;
+  const shelf = (Array.isArray(order.shelf) ? order.shelf : []).filter(g => GOODS.includes(g));
+  if (!order.lines.every(line => shelf.includes(line.good))) return null;
+  return { who: order.who, star: GOODS.includes(order.star) ? order.star : order.lines[0].good, lines: order.lines.map(({ good, count }) => ({ good, count })), shelf,
+    sneak: order.sneak && GOODS.includes(order.sneak.good) ? { ...order.sneak } : null, mark: order.mark === 'word' ? 'word' : 'draw',
+    level: Math.max(0, Math.min(LEVELS.length - 1, order.level | 0)), short: order.short === true };
+}
+
+export const PHASES = ['shop', 'mark', 'pay', 'joke'];
+export function restoredShop(raw) {
+  const s = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  const now = s.now && cleanOrder(s.now.order) && PHASES.includes(s.now.phase) ? {
+    order: cleanOrder(s.now.order), phase: s.now.phase, bag: (Array.isArray(s.now.bag) ? s.now.bag : []).filter(g => GOODS.includes(g)).slice(0, 12),
+    marks: cleanMarks(s.now.marks), word: s.now.word && typeof s.now.word === 'object' ? s.now.word : null, sneakDone: s.now.sneakDone === true, shown: s.now.shown | 0, missed: s.now.missed | 0, paid: Math.max(0, s.now.paid | 0),
+  } : null;
+  return {
+    v: 1, served: Math.max(0, s.served | 0), level: Math.max(0, Math.min(LEVELS.length - 1, s.level | 0)), clean: Math.max(0, s.clean | 0), helped: Math.max(0, s.helped | 0),
+    line: (Array.isArray(s.line) ? s.line : []).filter(id => GUESTS[id]).slice(-12),
+    stars: s.stars && typeof s.stars === 'object' ? Object.fromEntries(Object.entries(s.stars).filter(([id, g]) => GUESTS[id] && GOODS.includes(g))) : {},
+    toys: (Array.isArray(s.toys) ? s.toys : []).filter(t => ['spider', 'kitty', 'bear', 'chellar'].includes(t)),
+    coins: Math.max(0, s.coins | 0),
+    bags: (Array.isArray(s.bags) ? s.bags : []).filter(b => GUESTS[b?.who]).slice(-MAX_BAGS).map(b => ({ who: b.who, marks: cleanMarks(b.marks, BAG_POINTS), word: typeof b.word === 'string' ? b.word.slice(0, 8) : '', at: Number(b.at) || 0 })),
+    sign: cleanMarks(s.sign), waiting: GUESTS[s.waiting] ? s.waiting : null, now,
+  };
+}
+
+export async function loadShop() {
+  try { return restoredShop(await db.get('kv', SHOP_SAVE)); } catch { return restoredShop(null); }
+}
+let writing = Promise.resolve();
+export function saveShop(state) {
+  const copy = JSON.parse(JSON.stringify(state));
+  writing = writing.then(() => db.put('kv', SHOP_SAVE, copy)).catch(e => console.info('[shop] save skipped', e?.name));
+  return writing;
+}
+
+/** Who is standing at her counter right now, and the thing they are thinking of. */
+export function waitingAt(s) {
+  if (s.now) return { who: s.now.order.who, good: s.now.order.star };
+  const last = s.line.at(-1), who = s.waiting || (s.served === 0 ? 'ba' : GUEST_IDS.find(id => !s.line.includes(id)) || GUEST_IDS.find(id => id !== last));
+  return { who, good: GUESTS[who].stars.find(g => g !== s.stars[who]) || GUESTS[who].stars[0] };
+}
+export const waitingAtShop = async () => waitingAt(await loadShop());

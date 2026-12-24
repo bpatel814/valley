@@ -10,6 +10,7 @@ import { prepareToyPhoto, addToyPhoto, flushToyPhotos, withPhotoImportsPaused, p
 import { parentShareLinks } from "./share-links.js";
 import { endingsSection } from "./endings-link.js";
 import { seasonSection } from "./season-preview.js";
+import { crayonCheckSection } from "./crayon-check.js";
 import { ROOF_KEY as KITE_ROOF_KEY, cleanRoof as cleanKiteRoof } from "../data/uttarayan.js";
 import * as progress from "../state/progress.js";
 import * as settings from "../state/settings.js";
@@ -24,6 +25,7 @@ import { rainbowAt, letterHue, P } from "../world/palette.js";
 import { displayWord } from "../data/words.js";
 import { UPPER, LOWER, DIGITS } from "../data/letters.js";
 import { speakerFor } from "../data/phrases.js";
+import { COUNTER_LINES } from "../data/counter-lines.js";
 import { createParentListeningPlayer, loadNarrationReview } from "./narration-review.js";
 import { valleyProfile } from "../data/valley-profiles.js";
 import { on as busOn, emit as busEmit } from "../world/bus.js";
@@ -1152,7 +1154,7 @@ function narrationReviewSection() {
   const stop = btn("Stop preview", () => player.stop(), "rv-btn-soft");
   const details = h("details", { class: "rv-listening-details" }, [
     h("summary", { text: "Review names and guidance" }),
-    note("For adults: tap a sample to check the bundled Heart narrator on this device. The words below are exactly what each clip says. Family recordings still take priority during play."),
+    note("Tap a sample to check the built-in guides on this device. Family recordings still take priority during play."),
     status, stop, rows,
   ]);
   const paint = (state) => {
@@ -1238,7 +1240,15 @@ function voicesSection(refreshers) {
     rows.textContent = "";
     const familyLines=Object.entries(MANDIR_LINES).filter(([,line])=>line.speaker===speaker)
       .map(([id,line])=>({key:()=>id,label:`Mandir · ${line.text} (${line.reading}) · ${line.meaning}`}));
-    const records=speaker==='grandpa'?familyLines:[...familyLines,...VOICE_KEYS];
+    const records = speaker === 'guide' ? [] : speaker === 'grandpa'
+      ? familyLines : [...familyLines, ...VOICE_KEYS];
+    // Keep the shared prompts in one place. A new take uses the same
+    // local preview, replace and delete controls as every family line.
+    if (speaker === 'guide') {
+      for (const [key, text] of Object.entries(COUNTER_LINES)) {
+        records.push({ key: () => key, label: (key.startsWith('mkt_') ? 'Shop · ' : 'Writing · ') + text });
+      }
+    }
     for (const spec of records) {
       const key = spec.key(speaker);
       const who = storeSpeaker(key, speaker);
@@ -1356,6 +1366,15 @@ function voicesSection(refreshers) {
     b.dataset.value = s;
     tabs.appendChild(b);
   }
+  const shared = btn('Shop and writing prompts', () => {
+    speaker = 'guide';
+    paintTabs();
+    paintRows();
+  }, 'rv-btn-soft');
+  const syncShared = () => shared.setAttribute('aria-pressed', String(speaker === 'guide'));
+  listen(tabs, 'click', syncShared);
+  listen(shared, 'click', syncShared);
+  syncShared();
   paintTabs();
   paintRows();
   refreshers.push(paintRows);
@@ -1368,7 +1387,7 @@ function voicesSection(refreshers) {
 
   return card("Voices", [
     note("Pick who is speaking, then hold to record or import a family-made audio file. Ten seconds each for recordings. Files must be WebM, MP3, M4A, OGG, or WAV and under 5 MB."),
-    tabs, rows, status,
+    tabs, shared, rows, status,
     h("h3", { class: "rv-h3", text: "Whose voice does Rayna hear first" }),
     prefer,
     note("This stores the real recording you choose. It does not clone, synthesize, or imitate anyone's voice. A shared line plays whoever recorded it; a family line stays that person's own."),
@@ -1764,6 +1783,8 @@ function build() {
   const [backups, startOver] = dataSection(refreshers);
   const grid = columnGrid([
     sessionSection(),
+    // A new pen's two-minute test (Dec 18): top right, easy to find while the Crayon is new.
+    onRight(crayonCheckSection({ penOnly: () => !!settings.get().penOnly, onCleanup: fn => cleanups.push(fn) })),
     onRight(pwaSection()),
     seasonSection({ flush: flushSavedPlayWrites }),
     todaySection(refreshers),

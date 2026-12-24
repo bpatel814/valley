@@ -6,6 +6,7 @@ import { DRAWING_GAGS } from '../data/drawing-gags.js';
 import { DRAWINGS, HER_OWN_DRAWINGS, drawingById, drawingShelf } from '../data/drawings.js';
 import { WINTER_DRAWINGS } from '../data/winter-drawings.js';
 import { FAMILY_DRAWINGS } from '../data/family-drawings.js';
+import { stories } from '../five/stories.js';
 
 const NAMES = { daddy: 'Daddy', daddys: 'Daddy’s', dada: 'Dada', dadas: 'Dada’s', mama: 'Mama', mamas: 'Mama’s',
   ba: 'Ba', bas: 'Ba’s', hiralba: 'Hiral Ba', hiralbas: 'Hiral Ba’s', ishan: 'Ishan', ishans: 'Ishan’s',
@@ -52,6 +53,18 @@ export function drawAlongShelves(gags = DRAWING_GAGS) {
   ].map(shelf => ({ ...shelf, pictures: shelf.ids.filter(has), bare: shelf.ids.filter(id => !has(id) && drawingById(id)) }))
     .filter(shelf => shelf.pictures.length || shelf.bare.length);
 }
+
+/**
+ * The little-stage story an ending plays as in her game, or '' for the older player.
+ * Draw along hands the Dec 15 remakes (star, balloon, cookie, stocking, gingerbread) and
+ * the outdoor four (jingle hat, pinecone, jacket, gloves) to js/five/game.js; every
+ * other ending still plays through js/world/drawing-gag.js. The game decides by the
+ * picture (js/world/screens/bridge.js `remakes` and `outdoor`); this page decides by
+ * the ending's own play key, and tests/endings-gallery.test.js holds the two together.
+ */
+export const storyKey = gag => (typeof gag?.play === 'string' && Object.hasOwn(stories, gag.play) ? gag.play : '');
+/** True when that story stops and waits for a tap part-way (Mama's pancake flip). */
+export const storyWaits = gag => !!stories[storyKey(gag)]?.scene.waitAt;
 
 /** Every Draw along ending as a flat list, in page order. */
 export function drawAlongEntries(gags = DRAWING_GAGS) {

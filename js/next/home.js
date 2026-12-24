@@ -1,0 +1,470 @@
+// The new home. One picture with one obvious thing to do (her shop), a few old
+// favourites standing around it, and an arrow to the next bit of the valley.
+// She is almost four and cannot read: size, light and somebody waiting say "here".
+import router, { tapify, muteButton } from '../world/router.js';
+import { Character } from '../world/characters.js';
+import { keepsakeGarden } from '../world/keepsake-tree.js';
+import { paintArrow, paintWayBack, paintClose, noteWayBackTap } from '../world/way-back.js';
+import { addScenery, prefersReducedMotion } from '../world/scene.js';
+import { touchTheScene } from '../world/pip.js';
+import { openValleyDoor, paintingsDecoded } from '../world/screens/map.js';
+import { VALLEY_DOORS, VALLEY_THINGS } from '../world/valley-places.js';
+import { christmasActive, halloweenActive, snowySeason, uttarayanActive, valleyLandscape } from '../data/season.js';
+import { isPreviewRouteEnabled } from '../data/preview-access.js';
+import { valleyProfile } from '../data/valley-profiles.js';
+import { PHRASES } from '../data/phrases.js';
+import { loadMapVisit } from '../state/valley-home.js';
+import settings from '../state/settings.js';
+import progress from '../state/progress.js';
+import session from '../state/session.js';
+import art from '../world/art.js';
+import bus from '../world/bus.js';
+import sfx from '../audio/sfx.js';
+import speech from '../audio/speech.js';
+import music from '../audio/music.js';
+import { HOME_PLACES, LANE_PLACES, EXTRA_ROUTES, EXTRAS_PER_PAGE, pageFor, placeOn, gridSpot } from './places.js';
+import { waitingAtShop } from './shop/save.js';
+import { GUESTS, goodArt } from './shop/plan.js';
+import { BAG_FACE } from './shop/layout.js';
+import { figure } from './shop/figures.js';
+import { printMarks } from './shop/paper.js';
+import { readHome, fitRound, moonIsOut } from './alive.js';
+import { shopPicture, pictureOf, oldValleyButton, versionChip, closeNews } from './entry.js';
+
+const ART = 'assets/art/final/';
+const FIRST_HINT_MS = 4500, HINT_EVERY_MS = 9000, REVEAL_WAIT_MS = 1500;
+const PENCIL = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M12 52 17 36 44 9q4-4 8 0l3 3q4 4 0 8L28 47Z" fill="#ffd34d" stroke="#5a3a2c" stroke-width="4" stroke-linejoin="round"/><path d="m12 52 5-16 11 11Z" fill="#fff3dc" stroke="#5a3a2c" stroke-width="4" stroke-linejoin="round"/><path d="m38 15 11 11" stroke="#5a3a2c" stroke-width="4"/></svg>';
+const node = (tag, cls) => { const n = document.createElement(tag); n.className = cls; return n; };
+let visits = 0; // how often she has come home since the game was opened
+const settledWithin = (promise, ms) => Promise.race([promise, new Promise(done => setTimeout(done, ms))]);
+
+// Somebody is always waiting at her counter, with a picture of what they came for.
+const CUSTOMERS = [
+  ['ba', 'people/ba/ordering.webp', 'mango'], ['dada', 'people/dada/ordering.webp', 'banana'],
+  ['mama', 'people/mama/ordering.webp', 'apple'], ['daddy', 'people/daddy/ordering.webp', 'cookie'],
+  ['veer', 'people/veer/ordering.webp', 'milk'], ['bear', 'ice-cream-shop/bear-ordering.webp', 'honey'],
+  ['chellar', 'ice-cream-shop/chellar-ordering.webp', 'fish'],
+];
+export function customerFor(turn) { return CUSTOMERS[((turn % CUSTOMERS.length) + CUSTOMERS.length) % CUSTOMERS.length]; }
+
+// One trodden path from her feet to the shop's counter, and a thinner one that wanders
+// off to the arrow. Drawn on the same four pages as the places.
+const TRAILS = {
+  wide: { main: 'M452 834C486 760 560 700 556 606L668 606C676 690 752 752 800 834Z', side: ['M706 716C860 650 1030 640 1196 616'] },
+  tall: { main: 'M330 1196C392 1060 352 890 354 736L486 736C490 880 540 1040 520 1196Z', side: ['M490 900C590 850 720 850 836 822'] },
+  phone: { main: 'M128 856C166 740 160 620 168 480L244 480C246 610 256 730 236 856Z', side: ['M224 800C280 776 340 812 404 806'] },
+  short: { main: 'M346 398C376 366 406 334 408 298L474 298C478 334 510 366 544 398Z', side: ['M500 346C640 318 760 306 852 290'] },
+};
+function trails(pageName, page) {
+  const { main, side } = TRAILS[pageName];
+  const wide = Math.round(page.w * .042);
+  const lines = side.map(d => `<path d="${d}" fill="none" stroke-width="${wide}" stroke-linecap="round"/>`).join('');
+  return `<svg viewBox="0 0 ${page.w} ${page.h}" preserveAspectRatio="none" aria-hidden="true"><g class="next-trail-edge">${lines}<path d="${main}"/></g><g class="next-trail-top">${lines}<path d="${main}"/></g></svg>`;
+}
+
+export const home = {
+  id: 'next-home',
+  async mount(host, params = {}) {
+    this._alive = true; this._leaving = false;
+    this._offs = []; this._timers = []; this._chars = []; this._urls = [];
+    this._spots = []; this._pageName = '';
+    // The same decoded paintings the usual map waits for, so nothing pops in.
+    // The person at the counter is really the shop's next customer (or the one she left waiting).
+    const waiting = waitingAtShop().catch(() => null);
+    await settledWithin(art.ensureRoute('map').catch(() => {}), 4000);
+    this._waiting = await settledWithin(waiting, 1500);
+    if (!this._alive) return;
+    const profile = valleyProfile(settings.get().valleyProfile);
+    this._child = profile.child.toUpperCase();
+    document.title = profile.title;
+    host.setAttribute('aria-label', profile.title);
+    const root = this.root = node('div', 'next-home');
+    root.classList.toggle('is-snowy', snowySeason());
+    root.classList.toggle('is-halloween', halloweenActive(settings.get()));
+    host.append(root);
+
+    const registered = new Set(router.registered());
+    this._open = route => VALLEY_DOORS.includes(route) || (registered.has(route) && isPreviewRouteEnabled(route) && settings.isActivityEnabled(route));
+    this._dailyVisit = loadMapVisit();
+    this._now = await readHome();
+    if (!this._alive) return;
+    visits++;
+    this.buildScene('home', HOME_PLACES);
+    this.addVisitor();
+    this.addMoon();
+    this.buildScene('lane', LANE_PLACES);
+    this.hangPictures();
+    const extras = EXTRA_ROUTES.filter(this._open).map(route => ({ id: route, route, label: VALLEY_THINGS[route]?.label || route, sound: 'tap' }));
+    for (let i = 0; i < extras.length; i += EXTRAS_PER_PAGE) this.buildScene('more' + (i / EXTRAS_PER_PAGE + 1), extras.slice(i, i + EXTRAS_PER_PAGE));
+
+    // Chrome: sound, the arrow on, the same red door home, and two small grown-up things.
+    this._mute = muteButton(); root.append(this._mute);
+    this._next = tapify(node('button', 'next-more'), () => this.turnTo(this._page + 1));
+    this._next.type = 'button'; paintArrow(this._next, 'next'); this._next.setAttribute('aria-label', 'More of the valley');
+    this._back = tapify(node('button', 'next-back'), () => { if (this._page) { sfx.play('door'); noteWayBackTap('valley'); this.turnTo(0); } });
+    this._back.type = 'button'; paintWayBack(this._back, 'valley'); this._back.setAttribute('aria-label', 'Back to my shop');
+    this._grown = node('div', 'next-grown'); this._grown.append(oldValleyButton(), versionChip(root));
+    this._hand = pictureOf(ART + 'ui/hand.webp', 'next-hand'); this._hand.hidden = true;
+    root.append(this._next, this._back, this._grown, this._hand);
+    this._offs.push(touchTheScene(root));
+
+    this.turnTo(Math.min(this._scenes.length - 1, Math.max(0, Number(params.page) || 0)), { quiet: true });
+    this.arrange();
+    this._resize = new ResizeObserver(() => this.arrange());
+    this._resize.observe(root);
+    this.watchSwipes();
+    this.watchIdle();
+    await settledWithin(paintingsDecoded(this._scenes[this._page].el), REVEAL_WAIT_MS);
+  },
+
+  // ---- Building ---------------------------------------------------------------
+  buildScene(name, places) {
+    this._scenes ||= [];
+    if (name === 'home') this._scenes = [];
+    const el = node('section', 'next-scene next-scene--' + name.replace(/\d+$/, ''));
+    el.dataset.scene = name;
+    const scenery = addScenery(el, name === 'home' ? 'map' : 'bridge', { foreground: false });
+    if (halloweenActive(settings.get())) {
+      const dusk = pictureOf(ART + 'halloween/boo-hollow-background-v1-runtime.webp', 'scene-layer'); scenery.replaceChildren(dusk);
+    } else if (name !== 'home' && !valleyLandscape('bridge', settings.get())) scenery.classList.add('is-plain');
+    const trail = node('div', 'next-trails'); el.append(trail);
+    const field = node('div', 'next-field'); el.append(field);
+    const scene = { name, el, field, trail, doors: [] };
+    this._scenes.push(scene);
+    this.root.append(el);
+    let index = 0;
+    for (const place of places) {
+      // The shop stands on its own ground: it is new and no old switch hides it.
+      if (place.id !== 'shop' && !this._open(place.route)) continue;
+      const door = this.door(place);
+      field.append(door); scene.doors.push(door);
+      this._spots.push({ scene: name, id: place.id, el: door, index: index++ });
+      if (place.id === 'shop') this.addCustomer(scene, place);
+    }
+    this.addTree(scene);
+    return scene;
+  },
+  door(place) {
+    const button = node('button', 'next-place next-place--' + place.id);
+    button.type = 'button'; button.dataset.destination = place.route; button.setAttribute('aria-label', place.label);
+    const body = node('span', 'next-body'); button.append(body);
+    const character = this.paintPlace(place, body);
+    this.answerTaps(button, place, character);
+    return button;
+  },
+  answerTaps(button, place, character = null, body = button.querySelector('.next-body')) {
+    let answered = false;
+    const answer = () => {
+      if (answered || !this._alive || this._leaving) return;
+      answered = true;
+      sfx.play(place.sound || 'tap');
+      character?.set('cheer');
+      if (!prefersReducedMotion()) body?.animate?.([
+        { transform: 'none' }, { transform: 'scale(1.06,.91)', offset: .25 }, { transform: 'translateY(-7%) scale(.97,1.05)', offset: .6 }, { transform: 'none' },
+      ], { duration: 420, easing: 'cubic-bezier(.34,1.4,.64,1)' });
+    };
+    button.addEventListener('pointerdown', event => { if (event.button === 0) answer(); });
+    button.addEventListener('pointercancel', () => { if (!this._leaving) { answered = false; character?.set('idle'); } });
+    tapify(button, () => {
+      if (!this._alive || this._leaving || router.isMoving() || this._swiped) return;
+      answer();
+      this._leaving = true; this.hint(null);
+      const href = VALLEY_THINGS[place.route]?.href;
+      this._timers.push(setTimeout(async () => {
+        const moved = await openValleyDoor(place.route);
+        if (moved || !this._alive) return;
+        this._leaving = false; answered = false; character?.set('idle');
+        if (!prefersReducedMotion()) body?.animate?.([{ rotate: '0deg' }, { rotate: '-3deg' }, { rotate: '3deg' }, { rotate: '0deg' }], { duration: 380 });
+      }, href ? 300 : prefersReducedMotion() ? 60 : 280));
+    });
+  },
+  /** What each thing looks like. Returns a living character when it is one. */
+  paintPlace(place, body) {
+    const add = (src, cls) => { const img = pictureOf(ART + src, cls); body.append(img); return img; };
+    if (place.id === 'shop') {
+      const keeper = node('span', 'next-shop-keeper');
+      keeper.append(pictureOf(ART + (christmasActive(settings.get()) ? 'people/rayna/christmas-wave.webp' : 'characters/family_child1_idle.webp')));
+      // By the door hangs the sign she drew when she last closed up; a mango until then.
+      const sign = fitRound(this._now.shop.sign), board = sign.length ? node('canvas', 'next-shop-sign') : pictureOf(goodArt('mango'), 'next-shop-sign');
+      if (sign.length) printMarks(board, sign, { width: 110, height: 110 });
+      body.append(shopPicture('next-art'), keeper, board);
+      return null;
+    }
+    if (place.id === 'names' || place.id === 'garden') {
+      const unicorn = place.id === 'names';
+      const character = new Character(body, { name: unicorn ? 'unicorn' : 'caterpillar', art: true, follow: true, letter: '', stripes: progress.get().unicorn?.stripes || 0 });
+      this._chars.push(character);
+      if (unicorn) {
+        const sign = node('span', 'next-name-sign'); sign.textContent = this._child;
+        sign.insertAdjacentHTML('afterbegin', PENCIL); body.append(sign);
+      }
+      return character;
+    }
+    if (place.id === 'cat') { add('home/basket.webp', 'next-art next-basket'); add('stories/black-cat.webp', 'next-cat'); return null; }
+    if (place.id === 'doctor') { add('doctor/door.webp', 'next-art'); add('doctor/rayna-welcome.webp', 'next-doctor'); return null; }
+    if (place.id === 'boat') { add('riverlight/door.webp', 'next-art'); return null; }
+    const spec = VALLEY_THINGS[place.route] || {};
+    if (spec.art) body.append(pictureOf(spec.art, 'next-art'));
+    for (const layer of spec.layers || []) body.append(pictureOf(layer, 'next-art'));
+    if (place.id === 'draw' && this._now.pictures[0]) { const paper = node('span', 'next-clip'); paper.append(this.pictureImage(this._now.pictures[0])); body.append(paper); }
+    if (place.id === 'paint') { const row = this._now.pictures[1] || this._now.pictures[0]; if (row) { const easel = node('span', 'next-easel'); easel.append(this.pictureImage(row)); body.append(easel); } }
+    if (place.id === 'ba') { const pane = node('span', 'next-window'); pane.append(pictureOf(ART + 'characters/' + (this._guest === 'ba' || this._now.wentHome?.who === 'ba' ? 'family_grandpa_idle' : 'family_grandma_idle') + '.webp')); body.append(pane); }
+    return null;
+  },
+  addCustomer(scene, place) {
+    const days = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000);
+    const guest = this._waiting && GUESTS[this._waiting.who];
+    const [who, pose, good] = guest ? [this._waiting.who, guest.art(guest.ask).replace(ART, ''), this._waiting.good] : customerFor(days);
+    this._guest = who; // nobody stands in two places at once
+    const button = node('button', 'next-customer'); button.type = 'button'; button.dataset.destination = place.route;
+    button.dataset.customer = who; button.setAttribute('aria-label', place.label + ': someone is waiting');
+    const body = node('span', 'next-body');
+    const wish = node('span', 'next-wish'); wish.append(pictureOf(ART + 'next/shop/' + good + '.webp', '', ART + 'props/fruit_bowl.webp'));
+    body.append(pictureOf(ART + pose, 'next-art'), wish); button.append(body);
+    this.answerTaps(button, place, null, body);
+    scene.field.append(button); scene.doors.push(button); this._customer = button;
+    this._spots.push({ scene: scene.name, id: 'customer', el: button });
+  },
+  /** One visitor at a time, with a reason: today's last customer carrying the bag she made,
+   * or else whoever has something for her tree. Before her first sale nobody else is about. */
+  addVisitor() {
+    const guest = this._now.wentHome, scene = this._scenes[0], gift = this._treeVisitor;
+    let el = null;
+    if (guest && guest.who !== this._guest) {
+      el = node('button', 'next-visitor'); el.type = 'button'; el.dataset.paintedTouch = 'true'; el.dataset.visitor = guest.who;
+      el.setAttribute('aria-label', 'Your customer, with your bag');
+      const body = node('span', 'next-body'), pose = pictureOf(guest.poses.at(-1), 'next-art', guest.spare);
+      const size = src => { const [tall] = figure(src); pose.style.height = Math.min(118, 100 / tall) + '%'; pose.style.top = 'auto'; };
+      size(guest.poses.at(-1));
+      const bag = node('span', 'next-bag'), ink = node('canvas', 'next-bag-ink');
+      Object.assign(ink.style, { left: BAG_FACE.x * 100 + '%', top: BAG_FACE.y * 100 + '%', width: BAG_FACE.w * 100 + '%', height: BAG_FACE.h * 100 + '%' });
+      bag.append(pictureOf(guest.bag), ink); body.append(pose, bag); el.append(body);
+      printMarks(ink, guest.marks, { width: 120, height: 78 });
+      // A touch plays the joke again, one picture at a time.
+      let turn = guest.poses.length - 1;
+      const laugh = () => {
+        turn = (turn + 1) % guest.poses.length; pose.src = guest.poses[turn]; size(guest.poses[turn]);
+        sfx.play(turn ? 'boing' : 'giggle');
+        if (!prefersReducedMotion()) body.animate?.([{ transform: 'none' }, { transform: 'translateY(-9%) rotate(-4deg)' }, { transform: 'rotate(4deg)' }, { transform: 'none' }], { duration: 560, easing: 'ease-in-out' });
+      };
+      el.addEventListener('pointerdown', event => { if (event.button === 0) laugh(); });
+      el.addEventListener('click', event => { if (event.detail === 0) laugh(); });
+    } else if (!guest && this._now.shop.served && gift && !gift.querySelector('.visitor-offering')?.hidden) el = gift;
+    if (!el) return;
+    scene.field.append(el);
+    this._spots.push({ scene: scene.name, id: 'visitor', el });
+  },
+  // The Christmas tree, or January's kite roof with Dada, stands in sight on the home
+  // page for its season. The rest of the year her flower bed is over the bridge.
+  addTree(scene) {
+    const season = christmasActive(settings.get()) || uttarayanActive(settings.get());
+    if (scene.name !== (season ? 'home' : 'lane')) return;
+    const items = [];
+    this._offs.push(keepsakeGarden({ root: this.root, field: scene.field, items, doors: [], dailyVisit: this._dailyVisit }));
+    const tree = items.find(item => item.id === 'keepsake-tree')?.el, visitor = items.find(item => item.id === 'family-visitor')?.el;
+    if (tree) this._spots.push({ scene: scene.name, id: 'tree', el: tree });
+    visitor?.remove(); this._treeVisitor = scene.name === 'home' ? visitor : null;
+  },
+
+  // ---- Hers ---------------------------------------------------------------------
+  pictureImage(row) {
+    const url = typeof row.png === 'string' ? row.png : URL.createObjectURL(row.png);
+    if (typeof row.png !== 'string') this._urls.push(url);
+    return pictureOf(url);
+  },
+  /** Her three newest pictures on a line over the bridge. A tap holds one up, big. */
+  hangPictures() {
+    const rows = this._now.pictures, scene = this._scenes[1];
+    if (!rows.length || !scene) return;
+    const line = node('div', 'next-line'), pins = node('div', 'next-line-row'); line.append(pins);
+    for (const row of rows) {
+      const pin = node('button', 'next-pinned'); pin.type = 'button'; pin.setAttribute('aria-label', 'See my picture');
+      const image = this.pictureImage(row); pin.append(image); pins.append(pin);
+      pin.addEventListener('click', () => { if (!this._swiped) this.holdUp(image.src); });
+    }
+    scene.field.append(line); this._spots.push({ scene: scene.name, id: 'line', el: line });
+  },
+  holdUp(src) {
+    if (this.root.querySelector('dialog')) return;
+    const view = node('dialog', 'next-held'); view.setAttribute('aria-label', 'My picture');
+    const shut = paintClose(node('button', 'next-held-close')); shut.type = 'button'; shut.setAttribute('aria-label', 'Put my picture away');
+    const close = () => { if (view.open) view.close(); view.remove(); };
+    view.append(pictureOf(src), shut); sfx.play('chime');
+    view.addEventListener('click', close); view.addEventListener('cancel', event => { event.preventDefault(); close(); });
+    this.root.append(view); view.showModal();
+  },
+
+  // ---- A good place to stop -------------------------------------------------------
+  // The moon lantern comes out in the evening or after a proper play. Touch it and the
+  // valley goes to sleep: stars, one warm window, Chellar curled up, Ba says goodnight.
+  // Touch it again and it is morning. Nothing pushes her to do either.
+  addMoon() {
+    const scene = this._scenes[0];
+    const lamp = node('button', 'next-moon'); lamp.type = 'button';
+    lamp.setAttribute('aria-label', 'Good night, valley'); lamp.append(pictureOf(ART + 'riverlight/moon.webp'));
+    lamp.hidden = this._moonAway = !moonIsOut({ visits });
+    lamp.addEventListener('click', () => this.night(!this.root.classList.contains('is-night')));
+    scene.field.append(lamp); this._moon = lamp;
+    this._spots.push({ scene: scene.name, id: 'moon', el: lamp });
+    const stars = node('div', 'next-stars'); stars.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < 26; i++) { const star = node('i', ''); star.style.cssText = `left:${(i * 37 + 11) % 97}%;top:${(i * i * 7 + i * 13) % 40 + 1}%;--late:${(i * 83 % 40) / 10}s;--big:${3 + i * 5 % 4}px`; stars.append(star); }
+    scene.trail.after(stars);
+    // Once her first sail has come ashore, Bear waits by the lantern to be walked home.
+    this._canWalkBear = false;
+    void import('../state/voyage.js').then(m => m.readVoyage()).then(voyage => { this._canWalkBear = !!voyage.book?.length; }).catch(() => {});
+  },
+  night(on) {
+    if (!this.root || this._leaving) return;
+    this.hint(null);
+    this.root.classList.toggle('is-night', on);
+    this._moon.setAttribute('aria-label', on ? 'Good morning, valley' : 'Good night, valley');
+    sfx.play(on ? 'twinkle' : 'chime');
+    try { music.layer(on ? 'calm' : 'map'); } catch (_) { /* the quiet still comes */ }
+    if (on && !settings.get().muted) this._timers.push(setTimeout(() => { if (this.root?.classList.contains('is-night')) void speech.say('grandma_goodnight'); }, 1100));
+    else speech.cancel?.();
+    // Everyone settles: Chellar curls up, the unicorn nods, Rayna closes her eyes.
+    for (const character of this._chars) character.set?.(on ? 'sleepy' : 'idle');
+    const cat = this.root.querySelector('.next-scene--home .next-cat'), keeper = this.root.querySelector('.next-shop-keeper img');
+    for (const [img, asleep] of [[cat, 'hide/resting-cat.webp'], [keeper, 'people/rayna/hug.webp']]) {
+      if (!img) continue;
+      img.dataset.day ||= img.getAttribute('src'); img.src = on ? ART + asleep : img.dataset.day; img.classList.toggle('is-asleep', on);
+    }
+    this._bear?.remove(); this._spots = this._spots.filter(spot => spot.id !== 'bear'); this._bear = null;
+    if (!on || !this._canWalkBear) return;
+    const bear = this._bear = node('button', 'next-bear'); bear.type = 'button'; bear.setAttribute('aria-label', 'Walk Bear home');
+    bear.append(pictureOf(ART + 'home/plush_bear_idle.webp'));
+    bear.addEventListener('click', () => {
+      if (this._leaving || router.isMoving()) return;
+      this._leaving = true; sfx.play('chime');
+      void router.go('moonpath').then(moved => { if (!moved) this._leaving = false; });
+    });
+    this._scenes[0].field.append(bear); this._spots.push({ scene: 'home', id: 'bear', el: bear }); this.arrange();
+  },
+
+  // ---- Layout -----------------------------------------------------------------
+  arrange() {
+    const root = this.root; if (!root) return;
+    const width = root.clientWidth, height = root.clientHeight;
+    if (!width || !height) return;
+    const page = pageFor(width, height);
+    const pageName = ['wide', 'tall', 'phone', 'short'].find(name => page === pageFor(...{ wide: [1180, 820], tall: [820, 1180], phone: [390, 844], short: [844, 390] }[name]));
+    root.dataset.page = pageName;
+    for (const spot of this._spots) {
+      const sheet = spot.scene === 'home' ? page.home : spot.scene === 'lane' ? page.lane : null;
+      const wanted = sheet ? sheet[spot.id === 'bear' ? 'visitor' : spot.id] : gridSpot(page, spot.index);
+      if (!wanted) { spot.el.hidden = true; continue; }
+      const { x, y, w, h } = placeOn(page, wanted, width, height);
+      Object.assign(spot.el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px', zIndex: String(2 + Math.round(wanted.foot / page.h * 100)) });
+      spot.el.classList.toggle('is-flipped', wanted.flip === true);
+    }
+    if (this._pageName !== pageName) {
+      this._pageName = pageName;
+      for (const scene of this._scenes) scene.trail.innerHTML = scene.name === 'home' && !halloweenActive(settings.get()) ? trails(pageName, page) : '';
+    }
+    this.hint(null);
+  },
+
+  // ---- Moving along the valley --------------------------------------------------
+  turnTo(index, { quiet = false } = {}) {
+    if (!this._alive || index < 0 || index >= this._scenes.length || (index === this._page && !quiet)) return;
+    const from = quiet ? -1 : this._page;
+    this._page = index;
+    this.hint(null);
+    if (!quiet && index > from) sfx.play('whoosh');
+    this._scenes.forEach((scene, i) => { scene.el.classList.toggle('is-here', i === index); scene.el.inert = i !== index; });
+    this.root.classList.toggle('is-away', index > 0);
+    this._back.hidden = index === 0;
+    this._grown.hidden = index > 0;
+    this._next.hidden = index >= this._scenes.length - 1;
+    const gear = document.getElementById('parent-entry'); if (gear) gear.classList.toggle('is-set-aside', index > 0);
+    if (quiet || prefersReducedMotion()) return;
+    const way = index > from ? 1 : -1;
+    this._scenes[index].el.animate?.([{ transform: `translateX(${way * 9}%)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 380, easing: 'cubic-bezier(.22,.61,.36,1)' });
+  },
+  watchSwipes() {
+    let start = null;
+    const down = e => { if (e.isPrimary !== false) start = { id: e.pointerId, x: e.clientX, y: e.clientY }; this._swiped = false; };
+    const up = e => {
+      if (!start || start.id !== e.pointerId) return;
+      const dx = e.clientX - start.x, dy = e.clientY - start.y; start = null;
+      if (this._leaving || this.root.querySelector('dialog[open]')) return;
+      if (Math.abs(dx) < Math.max(90, innerWidth * .12) || Math.abs(dx) < Math.abs(dy) * 1.6) return;
+      // The lift at the end of a swipe is not a tap on whatever is under it.
+      this._swiped = true; this._timers.push(setTimeout(() => { this._swiped = false; }, 60));
+      this.turnTo(this._page + (dx < 0 ? 1 : -1));
+    };
+    this.root.addEventListener('pointerdown', down);
+    this.root.addEventListener('pointerup', up);
+    this.root.addEventListener('pointercancel', () => { start = null; });
+  },
+
+  // ---- "Where do I touch?" ------------------------------------------------------
+  watchIdle() {
+    let timer = 0, turn = 0, spoken = 0;
+    const wait = ms => { clearTimeout(timer); timer = setTimeout(show, ms); };
+    const blocked = () => this._leaving || this.root.classList.contains('is-night') || document.hidden || router.isMoving() || session.isBreakLocked() || this.root.querySelector('dialog[open]') || document.querySelector('.play-entry-cover, .rv-adult-gate');
+    const show = () => {
+      if (!this._alive) return;
+      if (blocked()) { wait(HINT_EVERY_MS); return; }
+      const doors = this._scenes[this._page].doors.filter(door => !door.classList.contains('next-customer'));
+      const door = doors[turn % Math.max(1, doors.length)];
+      if (door) {
+        // Two turns out of three it is still the shop on the home page.
+        const shop = this._page === 0 && turn % 3 !== 2 ? doors[0] : door;
+        this.hint(shop);
+        const place = [...HOME_PLACES, ...LANE_PLACES].find(p => p.route === shop.dataset.destination);
+        const line = [place?.id === 'shop' ? (PHRASES.mkt_open ? 'mkt_open' : 'ui_map_invite') : place?.line].find(key => PHRASES[key]);
+        if (line && spoken < 3 && !settings.get().muted && speech.isUnlocked?.() && !speech.isSpeaking()) { spoken++; void speech.say(line); }
+      }
+      turn++; wait(HINT_EVERY_MS);
+    };
+    const again = () => { this.hint(null); wait(HINT_EVERY_MS); };
+    for (const type of ['pointerdown', 'keydown', 'visibilitychange']) document.addEventListener(type, again, true);
+    this._offs.push(() => { clearTimeout(timer); for (const type of ['pointerdown', 'keydown', 'visibilitychange']) document.removeEventListener(type, again, true); });
+    wait(FIRST_HINT_MS);
+  },
+  /** A hand comes and taps the thing, once. `null` puts the hand away. */
+  hint(target) {
+    clearTimeout(this._hintTimer);
+    this.root?.querySelectorAll('.is-hinted').forEach(el => el.classList.remove('is-hinted'));
+    this._handMotion?.cancel(); this._handMotion = null;
+    if (!this._hand) return;
+    this._hand.hidden = true;
+    if (!target) return;
+    const box = target.getBoundingClientRect(), view = this.root.getBoundingClientRect();
+    const size = Math.min(110, Math.max(64, box.width * .3));
+    Object.assign(this._hand.style, { width: size + 'px', height: size + 'px', left: box.left - view.left + box.width * .52 + 'px', top: box.top - view.top + box.height * .56 + 'px' });
+    this._hand.hidden = false; target.classList.add('is-hinted');
+    if (!prefersReducedMotion()) {
+      this._handMotion = this._hand.animate?.([
+        { opacity: 0, transform: 'translate(34px,46px)' }, { opacity: 1, transform: 'none', offset: .28 }, { transform: 'scale(.84)', offset: .4 },
+        { transform: 'none', offset: .52 }, { transform: 'scale(.84)', offset: .64 }, { opacity: 1, transform: 'none', offset: .78 }, { opacity: 0, transform: 'translate(12px,18px)' },
+      ], { duration: 2600, easing: 'ease-in-out' });
+      target.querySelector('.next-body')?.animate?.([{ transform: 'none' }, { transform: 'none', offset: .38 }, { transform: 'scale(1.03,.96)', offset: .44 }, { transform: 'translateY(-3%)', offset: .54 }, { transform: 'none', offset: .66 }, { transform: 'none' }], { duration: 2600 });
+    }
+    this._hintTimer = setTimeout(() => this.hint(null), 2600);
+  },
+
+  busy() { return false; },
+  /** Back gesture: put a sheet away, else one step back to the shop, else stay home. */
+  onBack() {
+    if (!this.root || closeNews(this.root)) return;
+    const open = this.root.querySelector('dialog[open]');
+    if (open) { open.querySelector('.way-back,.card-close')?.click(); return; }
+    if (this._page) this.turnTo(0);
+  },
+  unmount() {
+    this._alive = false;
+    clearTimeout(this._hintTimer);
+    document.getElementById('parent-entry')?.classList.remove('is-set-aside');
+    this._resize?.disconnect();
+    this._timers?.forEach(clearTimeout);
+    this._offs?.forEach(off => off());
+    this._chars?.forEach(character => character.destroy());
+    this._urls?.forEach(url => URL.revokeObjectURL(url));
+    this._mute?.destroy?.();
+    this._offs = []; this._timers = []; this._chars = []; this._urls = []; this._spots = []; this._scenes = [];
+    this.root = this._hand = this._customer = this._moon = this._bear = this._treeVisitor = this._now = null;
+  },
+};
+export default home;
