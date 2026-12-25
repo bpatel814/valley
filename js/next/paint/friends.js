@@ -74,7 +74,8 @@ export class Friends extends Riders {
   }
 
   // ---- her hand
-  begin() { this.look(); this.points_ = 0; this.wake(); }
+  /** A line begins. If the Crayon is down, whatever was holding somebody was the side of her hand. */
+  begin() { if (this.held && this.room.pen?.activeType === 'pen') this.letGo(true); this.look(); this.points_ = 0; this.wake(); }
   /** She lifted. `kept` is the line as it went on the page, or null. */
   end(kept) { if (kept) this.seen.set(kept.id, kept.points.length); this.rides.lift(kept ? this.track(kept.id, kept) : null); this.wake(); }
   /** A finger on somebody picks him up. The Crayon goes straight past this and draws. */
