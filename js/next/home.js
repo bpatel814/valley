@@ -34,6 +34,7 @@ import { marksSVG } from './ink-paint.js';
 import { readHome, fitRound, moonIsOut } from './alive.js';
 import { backHome } from './asks.js';
 import { cast, seats } from './whereabouts.js';
+import { greenArt, shapeOf } from './square-plan.js';
 import { miniParty, labelOf } from './party/mini.js';
 import { needsOf, isReady } from './party/plan.js';
 import { saveParty } from './party/save.js';
@@ -46,7 +47,8 @@ const PENCIL = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M12 52 17 3
 const node = (tag, cls) => { const n = document.createElement(tag); n.className = cls; return n; };
 let visits = 0; // how often she has come home since the game was opened
 let fromTheMoon = false; // she has just walked Bear home, or read her book by the moon: the valley is still asleep
-bus.on('screen:leave', ({ id } = {}) => { fromTheMoon = id === 'moonpath' || id === 'day-book' && asleep; if (id !== 'next-home') asleep = false; });
+let left = null; // the page she went out from, and when: a room's door brings her back to it, not to the shop
+bus.on('screen:leave', ({ id } = {}) => { if (id === 'welcome' || id === 'party') left = null; fromTheMoon = id === 'moonpath' || id === 'day-book' && asleep; if (id !== 'next-home') asleep = false; });
 let askedAt = 0; // when "Where shall we play?" was last said: once a visit is enough
 let greeted = ''; // the customer she has already been told about
 const VISIT_MS = 3 * 3600e3;
@@ -86,7 +88,7 @@ function trails(host, pageName, page, width, height, snowy) {
 export const home = {
   id: 'next-home',
   async mount(host, params = {}) {
-    this._alive = true; this._leaving = false;
+    this._alive = true; this._leaving = this._bringing = false;
     this._offs = []; this._timers = []; this._chars = []; this._urls = [];
     this._spots = []; this._pageName = '';
     backHome(); // wherever she had been sent, she is home now
@@ -120,7 +122,7 @@ export const home = {
     this.addMoon();
     this.buildScene('lane', LANE_PLACES);
     this.hangPictures();
-    if (BEND_PLACES.some(place => doorNow(place, this._open))) this.buildScene('bend', BEND_PLACES);
+    if (BEND_PLACES.some(place => doorNow(place, this._open))) { this.buildScene('bend', BEND_PLACES); this.addPeek(); }
     const extras = EXTRA_ROUTES.filter(this._open).map(route => ({ id: route, route, label: VALLEY_THINGS[route]?.label || route, sound: 'tap' }));
     for (let i = 0; i < extras.length; i += EXTRAS_PER_PAGE) this.buildScene('more' + (i / EXTRAS_PER_PAGE + 1), extras.slice(i, i + EXTRAS_PER_PAGE));
 
@@ -134,7 +136,7 @@ export const home = {
     root.append(this._next, this._back, this._hand);
     this._offs.push(touchTheScene(root));
 
-    this.turnTo(Math.min(this._scenes.length - 1, Math.max(0, Number(params.page) || 0)), { quiet: true });
+    this.turnTo(Math.min(this._scenes.length - 1, Math.max(0, Number(params.page) || this.pageLeft())), { quiet: true });
     this.arrange();
     this._resize = new ResizeObserver(() => this.arrange());
     this._resize.observe(root);
@@ -142,7 +144,15 @@ export const home = {
     this.watchIdle();
     if (fromTheMoon) { this._moon.hidden = false; this.night(true, { quiet: true }); }
     this._timers.push(setTimeout(() => void this.bringIn(), 900), setTimeout(() => void this.stepRangoli(), 1200), setTimeout(() => void this.wordsAbout(), 1500));
+    if (this._opening) await settledWithin(this._opening, REVEAL_WAIT_MS);
+    if (!this._alive) return;
     await settledWithin(paintingsDecoded(this._scenes[this._page].el), REVEAL_WAIT_MS);
+  },
+  /** Where she went out from, if that was a moment ago. A new visit, or a new day, begins at her shop. */
+  pageLeft() {
+    const was = left; left = null;
+    if (!was || Date.now() - was.at > VISIT_MS || was.day !== session.today() || fromTheMoon) return 0;
+    return Math.max(0, this._scenes.findIndex(scene => scene.name === was.name));
   },
 
   // ---- Building ---------------------------------------------------------------
@@ -169,6 +179,7 @@ export const home = {
     if (halloweenActive(settings.get())) {
       const dusk = pictureOf(ART + 'halloween/boo-hollow-background-v1-runtime.webp', 'scene-layer'); scenery.replaceChildren(dusk);
     } else if (name !== 'home' && !valleyLandscape('bridge', settings.get())) scenery.classList.add('is-plain');
+    if (name === 'bend') this.layGreen(scenery);
     const trail = node('div', 'next-trails'); el.append(trail);
     const field = node('div', 'next-field'); el.append(field);
     const scene = { name, el, field, trail, doors: [] };
@@ -185,6 +196,27 @@ export const home = {
     }
     this.addTree(scene);
     return scene;
+  },
+  /** The last page is a place of its own: the village green (square.js). One painting for a wide
+   * screen, one for a tall one; the valley's own landscape stands in until it is there. */
+  layGreen(scenery) {
+    const dusk = halloweenActive(settings.get()), image = node('img', 'scene-layer next-green'); image.alt = ''; image.draggable = false; image.classList.toggle('is-dusk', dusk);
+    image.addEventListener('error', () => image.remove()); scenery.append(image);
+    this._green = () => { const src = greenArt(shapeOf(this.root.clientWidth, this.root.clientHeight), snowySeason() && !dusk); if (!image.src.endsWith(src)) image.src = src; };
+  },
+  /** What she drew comes to stand on it, the first time she walks that way. */
+  openSquare(enter = false) {
+    const scene = this._scenes.find(s => s.name === 'bend'); if (!scene) return null;
+    this._green();
+    this._opening ||= import('./square.js').then(m => m.openSquare(this, scene)).then(square => { if (!square) return null; if (!this._alive) { square.stop(); return null; } this._square = square; this.arrange(); return square; }).catch(error => { console.info('[home] the green stays empty', error?.name); return null; });
+    if (enter) void this._opening.then(square => { if (this._alive && this._scenes[this._page] === scene) void square?.enter(); });
+    return this._opening;
+  },
+  /** At the edge of the lane the elephant looks round the corner: that is who lives there. */
+  addPeek() {
+    const scene = this._scenes.find(s => s.name === 'lane'), bend = this._scenes.find(s => s.name === 'bend'); if (!scene || !bend?.doors.some(d => d.dataset.destination === 'fire-rescue')) return;
+    const peek = tapify(node('button', 'next-peek'), () => { sfx.play('mandir_trumpet'); this.turnTo(this._scenes.indexOf(bend)); });
+    peek.type = 'button'; peek.setAttribute('aria-label', 'The elephant is round the corner'); peek.append(pictureOf(ART + 'next/fire/engine-calm.webp')); scene.el.append(peek);
   },
   door(place) {
     const button = node('button', 'next-place next-place--' + place.id);
@@ -256,9 +288,17 @@ export const home = {
     for (const layer of spec.layers || []) body.append(pictureOf(layer, 'next-art'));
     if (place.id === 'draw' && this._now.pictures[0]) { const paper = node('span', 'next-clip'); paper.append(this.pictureImage(this._now.pictures[0])); body.append(paper); }
     if (place.id === 'paint') { const row = this._now.pictures[1] || this._now.pictures[0]; if (row) { const easel = node('span', 'next-easel'); easel.append(this.pictureImage(row)); body.append(easel); } }
+    if (place.id === 'fire') body.prepend(pictureOf(ART + 'next/square/firehouse.webp', 'next-firehouse'));
+    if (place.id === 'till') this.addStall(body);
     if (place.id === 'way') add('next/way-bear.webp', 'next-art next-way-bear');
     if (place.id === 'ba' && this._cast.window) { const pane = node('span', 'next-window'); pane.append(pictureOf(ART + this.atBasWindow())); body.append(pane); }
     return null;
+  },
+  /** The till stands on a toy stall, and the toys she has caught at her shop sit beside it. */
+  addStall(body) {
+    body.prepend(pictureOf(ART + 'next/square/stall.webp', 'next-stall'));
+    const toys = node('span', 'next-stall-toys'); for (const toy of this._now.shop.toys.slice(0, 4)) toys.append(pictureOf(ART + 'next/shop/' + { spider: 'spider-caught', kitty: 'kitty-caught', bear: 'bear-caught', chellar: 'chellar-coin' }[toy] + '.webp'));
+    if (toys.childElementCount) body.append(toys);
   },
   addCustomer(scene, place) {
     const [who, pose, good] = this._asked;
@@ -314,7 +354,8 @@ export const home = {
     for (const { kind } of needsOf(party.now.id)) if (party.now.made[kind] && !party.now.made[kind].home) this._mini.querySelector(`[data-kind="${kind}"]`).style.visibility = 'hidden';
   },
   /** It comes in from her side of the picture, big, and hops into its place on the stage. */
-  async bringIn() {
+  async bringIn() { if (this._bringing) return; this._bringing = true; try { await this.carryIn(); } finally { this._bringing = false; } },
+  async carryIn() {
     const party = this._now?.party; if (!party || !this._alive || this._page) return;
     const fresh = needsOf(party.now.id).map(n => n.kind).filter(kind => party.now.made[kind] && !party.now.made[kind].home); if (!fresh.length) return;
     const { thing } = await import('./party/things.js');
@@ -331,7 +372,7 @@ export const home = {
     }
     if (this._alive && isReady(party.now) && !party.now.held) { sfx.play('jingle'); this.hint(this._party); }
   },
-  /** Words she has put somewhere: on the boat, on Dada, on Daddy's back (words-about.js). */
+  /** Words she has put somewhere: on the boat, on Dada, on Daddy's back, on the stage, a door, a cake (words-about.js). */
   async wordsAbout() {
     try { if (!this._alive || !((await db.get('kv', 'next:word-places:v1')) || (await db.get('kv', 'next:ba:v1')))) return; const { wordsAbout } = await import('./words-about.js'); if (this._alive) await wordsAbout(this); } catch (e) { console.info('[home] no words about', e?.name, e?.message); }
   },
@@ -463,7 +504,7 @@ export const home = {
       this._pageName = pageName;
       for (const scene of this._scenes) { scene.trail.replaceChildren(); if (scene.name === 'home' && !halloweenActive(settings.get())) trails(scene.trail, pageName, page, Math.round(width), Math.round(height), root.classList.contains('is-snowy')); }
     }
-    this.seat();
+    this.seat(); this._green?.(); this._square?.arrange();
     this.hint(null);
   },
 
@@ -471,13 +512,15 @@ export const home = {
   turnTo(index, { quiet = false } = {}) {
     if (!this._alive || index < 0 || index >= this._scenes.length || (index === this._page && !quiet)) return;
     const from = quiet ? -1 : this._page;
-    this._page = index;
+    this._page = index; this.root.dataset.at = index;
     this.hint(null);
     if (!quiet && index > from) sfx.play('whoosh');
     this._scenes.forEach((scene, i) => { scene.el.classList.toggle('is-here', i === index); scene.el.inert = i !== index; });
     this.root.classList.toggle('is-away', index > 0);
     this._back.hidden = index === 0;
     this._next.hidden = index >= this._scenes.length - 1;
+    const name = this._scenes[index].name; if (name === 'bend') this.openSquare(true); else if (name === 'lane') this._timers.push(setTimeout(() => { if (this._alive) this.openSquare(); }, 900));
+    if (!index && !quiet) this._timers.push(setTimeout(() => void this.bringIn(), 700)); // something may still be waiting to be carried in
     const gear = document.getElementById('parent-entry'); if (gear) gear.classList.toggle('is-set-aside', index > 0);
     if (quiet || prefersReducedMotion()) return;
     const way = index > from ? 1 : -1;
@@ -575,6 +618,8 @@ export const home = {
     this._endDusk?.();
     this._endDusk = null;
     asleep = !!this.root?.classList.contains('is-night');
+    left = this._page ? { name: this._scenes[this._page]?.name, at: Date.now(), day: session.today() } : null;
+    this._square?.stop(); this._square = this._opening = this._green = null;
     this._alive = false;
     this._endNight?.(); this._endNight = null;
     clearTimeout(this._hintTimer);

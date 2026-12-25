@@ -25,7 +25,8 @@ export const LANE_PLACES = Object.freeze([
   { id: 'paint', route: 'studio', label: 'Paint and stamp', sound: 'pop', line: 'family_mural_intro' },
 ].map(Object.freeze));
 
-// Past the bridge and round the bend: the big new places. A door stands here as soon as
+// Past the bridge and round the bend, on the village green: the big new places, and round them
+// whatever she has drawn (square-plan.js). A door stands here as soon as
 // its room is in the game, so nothing has to be moved to make space for it.
 export const BEND_PLACES = Object.freeze([
   { id: 'fire', route: 'fire-rescue', label: 'The elephant fire engine', sound: 'mandir_trumpet', art: 'assets/art/final/next/fire/engine-calm.webp' },
@@ -57,7 +58,7 @@ export const PAGES = Object.freeze({
       paint: { x: 560, foot: 786, w: 268, h: 226 }, tree: { x: 372, foot: 560, w: 190, h: 128 }, line: { x: 872, foot: 760, w: 270, h: 118 },
       daddy: { x: 372, foot: 806, w: 104, h: 170 },
     },
-    bend: { fire: { x: 350, foot: 690, w: 430, h: 380 }, till: { x: 850, foot: 690, w: 300, h: 290 } },
+    bend: { fire: { x: 252, foot: 690, w: 440, h: 412 }, till: { x: 832, foot: 700, w: 292, h: 272 } },
     grid: { columns: 3, top: 360, w: 170, h: 170 } },
   tall: { w: 820, h: 1180,
     home: {
@@ -74,7 +75,7 @@ export const PAGES = Object.freeze({
       paint: { x: 300, foot: 1130, w: 290, h: 244 }, tree: { x: 640, foot: 1060, w: 210, h: 142 }, line: { x: 590, foot: 960, w: 270, h: 118 },
       daddy: { x: 74, foot: 1116, w: 104, h: 170 },
     },
-    bend: { fire: { x: 400, foot: 640, w: 480, h: 420 }, till: { x: 440, foot: 1070, w: 320, h: 310 } },
+    bend: { fire: { x: 256, foot: 606, w: 450, h: 410 }, till: { x: 516, foot: 1004, w: 330, h: 310 } },
     grid: { columns: 2, top: 520, w: 190, h: 190 } },
   phone: { w: 390, h: 844,
     home: {
@@ -90,7 +91,7 @@ export const PAGES = Object.freeze({
       boat: { x: 302, foot: 492, w: 116, h: 114 }, garden: { x: 88, foot: 520, w: 104, h: 140 },
       paint: { x: 122, foot: 712, w: 170, h: 143 }, tree: { x: 300, foot: 640, w: 118, h: 80 }, line: { x: 268, foot: 800, w: 210, h: 92 },
     },
-    bend: { fire: { x: 195, foot: 420, w: 250, h: 220 }, till: { x: 205, foot: 720, w: 180, h: 174 } },
+    bend: { fire: { x: 150, foot: 430, w: 250, h: 230 }, till: { x: 236, foot: 700, w: 210, h: 196 } },
     grid: { columns: 2, top: 260, w: 124, h: 124 } },
   short: { w: 844, h: 390,
     home: {
@@ -106,7 +107,7 @@ export const PAGES = Object.freeze({
       boat: { x: 640, foot: 262, w: 104, h: 102 }, garden: { x: 150, foot: 378, w: 90, h: 122 },
       paint: { x: 360, foot: 380, w: 142, h: 120 }, tree: { x: 520, foot: 370, w: 112, h: 76 }, line: { x: 690, foot: 376, w: 200, h: 88 },
     },
-    bend: { fire: { x: 270, foot: 350, w: 240, h: 212 }, till: { x: 590, foot: 350, w: 170, h: 164 } },
+    bend: { fire: { x: 200, foot: 326, w: 220, h: 200 }, till: { x: 570, foot: 330, w: 184, h: 172 } },
     grid: { columns: 6, top: 200, w: 96, h: 96 } },
 });
 

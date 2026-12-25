@@ -133,6 +133,31 @@ canvas.next-shop-sign { border-radius:50%; }
 body:has(.next-home) #parent-entry .rv-parent-entry.is-compact, body:has(.next-home) #parent-entry.rv-parent-entry.is-compact { width:64px; min-width:64px; min-height:64px; }
 #parent-entry.is-set-aside { display:none; }
 
+/* ---- The village green at the end of the path, js/next/square.js ------------------- */
+.next-green { background:none; } .next-green.is-dusk { filter:brightness(.78) sepia(.32) hue-rotate(-14deg) saturate(1.15); }
+/* The elephant looks round the corner of the lane: that is what the arrow is for. */
+.next-peek { --see:clamp(80px,13vmin,130px); position:absolute; z-index:120; right:0; top:calc(66% + clamp(84px,10.8vmin,96px) + 8px); width:var(--see); height:calc(var(--see) * 1.88); margin:0; padding:0; border:0; background:none; overflow:hidden; cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+.next-peek img { position:absolute; left:0; top:0; width:calc(var(--see) * 2.9); max-width:none; height:auto; transform:scaleX(-1); transform-origin:50% 100%; pointer-events:none; }
+.nsq-hers, .nsq-ghost, .nsq-plinth { position:absolute; margin:0; padding:0; border:0; background:none; cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+.nsq-body { position:absolute; inset:0; display:block; transform-origin:50% 100%; } .nsq-body > svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; filter:drop-shadow(0 3px 2px #3a2a4a3d); }
+.nsq-hers--sun .nsq-body { transform-origin:50% 50%; } .nsq-hers--sun .nsq-body.is-shining > svg { filter:drop-shadow(0 0 10px #fff3a8) drop-shadow(0 0 26px #ffd23d); }
+.nsq-hers--spider .nsq-body { transform-origin:50% 0; } .nsq-thread { position:absolute; left:calc(50% - 1.5px); bottom:64%; width:3px; height:60vh; border-radius:2px; background:#fffdf6; box-shadow:0 0 0 1px #6a5a7a66; }
+.nsq-hers--spider { overflow:visible; clip-path:inset(-24% -60% -400% -60%); }
+.nsq-peep { position:absolute; left:50%; top:0; width:78%; z-index:-1; clip-path:inset(0 0 52% 0); }
+.nsq-hers--house { isolation:isolate; }
+.nsq-plinth .nsq-body img { position:absolute; left:-15%; bottom:0; width:130%; height:auto; } .nsq-plinth::before { content:''; position:absolute; left:-18%; right:-18%; bottom:-5%; height:16%; border-radius:50%; background:radial-gradient(closest-side,#4a3a6652,#4a3a6600); }
+.nsq-pencil { inset:auto !important; left:32% !important; top:28% !important; width:36% !important; height:36% !important; } .nsq-plinth .nsq-pencil { top:0 !important; }
+.nsq-ghost .nsq-body { animation:nsq-breathe 2.6s ease-in-out infinite; } @keyframes nsq-breathe { 50% { transform:scale(1.07); } } .nsq-ghost.is-hinted .nsq-body { filter:drop-shadow(0 0 4px #fff6c4) drop-shadow(0 0 14px #ffc83d); }
+.nsq-drops { position:absolute; left:50%; bottom:6%; } .nsq-drops i { position:absolute; width:10px; height:13px; border-radius:60% 60% 60% 60%/80% 80% 50% 50%; background:#8fd8f4; border:2px solid #3d8fb5; animation:nsq-drop .75s ease-out both; }
+.nsq-drops i:nth-child(1) { --x:-46px; --y:-52px; } .nsq-drops i:nth-child(2) { --x:-22px; --y:-78px; } .nsq-drops i:nth-child(3) { --x:2px; --y:-60px; } .nsq-drops i:nth-child(4) { --x:26px; --y:-82px; } .nsq-drops i:nth-child(5) { --x:48px; --y:-48px; }
+@keyframes nsq-drop { 0% { transform:none; opacity:0; } 12% { opacity:1; } 60% { transform:translate(var(--x),var(--y)); } 100% { transform:translate(calc(var(--x) * 1.3),20px); opacity:0; } }
+.next-firehouse, .next-stall { position:absolute; left:0; bottom:0; width:100%; height:100%; object-fit:contain; object-position:50% 100%; } .next-stall { height:auto; }
+.next-scene--bend .next-place--fire .next-art { inset:auto; left:12%; bottom:-4%; width:82%; height:auto; } .next-scene--bend .next-place--till .next-art { inset:auto; left:50%; bottom:25%; width:38%; height:auto; }
+.next-stall-toys { position:absolute; left:8%; bottom:26%; width:41%; height:25%; display:flex; align-items:flex-end; justify-content:center; pointer-events:none; } .next-stall-toys img { min-width:0; width:52%; height:100%; margin:0 -3%; object-fit:contain; object-position:50% 100%; }
+.is-night :is(.next-scene--bend, .next-scene--lane) { filter:brightness(.55) saturate(.85); }
+@media (orientation:portrait) and (max-width:600px) { .next-peek { top:auto; bottom:calc(max(16px,env(safe-area-inset-bottom)) + 100px); } }
+@media (max-height:480px) and (orientation:landscape) { .next-peek { top:22%; } }
+
 /* ---- "Try the new Valley", on the usual map and the title ------------------------- */
 .next-sign-wrap { position:absolute; z-index:30; display:flex; flex-direction:column; align-items:flex-end; gap:0; }
 .next-sign-wrap--map { top:max(10px, env(safe-area-inset-top)); left:50%; width:min(520px, 46vw); transform:translateX(-50%); }
@@ -163,7 +188,7 @@ body:has(.next-home) #parent-entry .rv-parent-entry.is-compact, body:has(.next-h
 }
 @media (orientation:portrait) and (max-width:600px) {
   .valley-home:has(.next-sign-wrap) .valley-pan-cue { top:calc(max(var(--gutter),env(safe-area-inset-top)) + 150px); right:max(var(--gutter),env(safe-area-inset-right)); }
-  .next-home > .next-more { top:auto; bottom:max(16px, env(safe-area-inset-bottom)); }
+  .next-home > .next-more { top:auto; bottom:max(16px, env(safe-area-inset-bottom)); } .next-home > .next-more .next-post { top:auto; bottom:84%; }
 }
 @media (max-height:480px) and (orientation:landscape) {
   .next-sign-wrap--map { width:min(360px, 46vw); }
@@ -203,6 +228,8 @@ body:has(.next-home) #parent-entry .rv-parent-entry.is-compact, body:has(.next-h
   html:not(.reduced-motion) .next-wish { animation:next-wish 2.8s ease-in-out infinite; transform-origin:90% 100%; }
   html:not(.reduced-motion) .next-window img { animation:next-wave 5.2s ease-in-out infinite; }
   html:not(.reduced-motion) .next-more:not(.is-down) { animation:next-nudge 5s ease-in-out 3s infinite; }
+  html:not(.reduced-motion) .next-scene--lane.is-here .next-peek img { animation:next-peek-in .6s cubic-bezier(.3,1.3,.5,1) .7s backwards, next-peek 8s ease-in-out 1.6s infinite; } @keyframes next-peek-in { from { translate:36% 0; } } @keyframes next-peek { 0%,34%,100% { translate:0 0; rotate:0deg; } 6% { rotate:-4deg; } 13% { rotate:4deg; } 20% { rotate:-3deg; } 27% { rotate:0deg; } 44%,88% { translate:9% 0; } }
+  html:not(.reduced-motion) .nsq-hers--balloon .nsq-body > svg { animation:nsq-bob 5s ease-in-out infinite alternate; } @keyframes nsq-bob { from { translate:0 -4%; rotate:-3deg; } to { translate:3% 5%; rotate:4deg; } } html:not(.reduced-motion) .nsq-hers--sun .nsq-body > svg { animation:nsq-turn 40s linear infinite; } @keyframes nsq-turn { to { rotate:360deg; } }
 }
 @keyframes next-sign-in { from { opacity:0; translate:0 -40px; } }
 @keyframes next-shine { 0% { background-position:-160% 0; } 34%,100% { background-position:260% 0; } }
@@ -322,5 +349,14 @@ html.reduced-motion .next-music-toot::before, html.reduced-motion .next-music-to
 .next-daddy-pic { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; object-position:50% 100%; } .next-daddy-pic[hidden], .next-sign-on[hidden] { display:none; }
 .next-window.is-changed img { left:2%; width:96%; top:auto; bottom:3%; height:92%; object-position:50% 100%; }
 .is-night .next-daddy { visibility:hidden; }
+[data-party=chellar] .next-stage-who { display:none; }
+/* On the stage, and round the bend: whose house it is, what the cake says, and the arrow that tells her there is something of hers there. */
+.next-stage-who { position:absolute; left:49%; translate:-50% 0; bottom:15%; height:34%; width:auto; max-width:42%; object-fit:contain; object-position:50% 100%; filter:drop-shadow(0 2px 2px #4a3a6640); }
+.next-house, .next-cake { position:absolute; margin:0; padding:0; border:0; background:none; cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+.next-house .next-body, .next-cake .next-body { position:absolute; inset:0; } .next-house-pic, .next-cake-pic { position:absolute; inset:0; width:100%; height:100%; }
+.next-house-who { position:absolute; left:42%; bottom:-6%; height:78%; width:auto; max-width:70%; object-fit:contain; transform-origin:50% 100%; } .next-cake-hole { position:absolute; left:0; right:0; bottom:55%; height:120%; overflow:hidden; pointer-events:none; }
+.next-cake-who { position:absolute; left:50%; bottom:0; height:84%; max-width:80%; object-fit:contain; translate:-50% 0; transform-origin:50% 100%; } .next-house-who[hidden], .next-cake-who[hidden] { display:none; }
+.next-cake::before { content:''; position:absolute; left:4%; right:4%; bottom:-6%; height:18%; border-radius:50%; background:radial-gradient(closest-side,#4a3a6652,#4a3a6600); }
+.next-post { position:absolute; left:50%; top:86%; width:104%; height:auto; transform:translateX(-50%) rotate(-4deg); display:none; pointer-events:none; } .next-home[data-at="1"] .next-post.for-1 { display:block; }
 html:not(.reduced-motion) .next-daddy.is-stepping .next-body { animation:next-step .62s ease-in-out infinite; transform-origin:50% 100%; }
 @keyframes next-step { 0%,100% { transform:rotate(-3deg); } 25%,75% { transform:translateY(-3.5%); } 50% { transform:rotate(3deg); } }

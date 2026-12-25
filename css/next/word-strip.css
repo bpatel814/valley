@@ -51,6 +51,15 @@
 .nx-strip__tool img { width: 100%; height: 100%; display: block; pointer-events: none; filter: drop-shadow(0 3px 2px rgba(74, 59, 52, .2)); }
 .nx-strip__tool.is-down { transform: scale(.92); transition: none; }
 .nx-strip__tool.is-off { opacity: .28; }
+/* The corner of the paper: turn it over and there are no dots, or turn it back. */
+.nx-strip__tool--turn { position: absolute; top: 0; right: 0; width: clamp(68px, 11vmin, 88px); height: clamp(68px, 11vmin, 88px); border-radius: 0 0 0 40%; z-index: 7; transform-origin: 100% 0; }
+.nx-strip__tool--turn[hidden] { display: none; } .nx-strip__tool--turn svg { width: 100%; height: 100%; display: block; overflow: visible; pointer-events: none; }
+.nx-strip--left .nx-strip__tool--turn { right: auto; left: 0; scale: -1 1; transform-origin: 0 0; }
+.nx-under { fill: #efe2c6; } .nx-dots { fill: #a98fe6; } .nx-strip:not(.is-blank) .nx-dots { display: none; } .nx-strip:not(.is-blank) .nx-under { fill: #ffffff; }
+.nx-curl { fill: #fff6df; stroke: var(--nx-edge); stroke-width: 3.5; stroke-linejoin: round; filter: drop-shadow(-3px 4px 3px rgba(74, 59, 52, .28)); }
+.nx-strip__tool--turn.is-down { transform: scale(1.14); }
+html:not(.reduced-motion) .nx-strip__tool--turn:not(.is-down) { animation: nx-curl 1.1s ease-in-out 2.2s 2; }
+@keyframes nx-curl { 40% { transform: scale(1.22) rotate(-3deg); } 70% { transform: scale(.98); } }
 .nx-strip__tool:focus-visible { outline: 4px solid #9a7fe0; outline-offset: 3px; }
 .nx-strip__tool.brings-back { animation: nx-back 1s ease-in-out infinite alternate; }
 @keyframes nx-back { to { transform: scale(1.12); } }

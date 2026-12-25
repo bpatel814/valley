@@ -45,8 +45,9 @@ export const missing = now => needsOf(now?.id).filter(n => !now.made[n.kind]);
 export const isReady = now => !!now && !missing(now).length;
 export const wants = (now, kind, made) => {
   const need = needsOf(now?.id).find(n => n.kind === kind);
-  // Until she has carried it home, the latest one she makes is the one that comes.
-  return !!need && (!now.made[kind] || !now.made[kind].home && !now.made[kind].seen) && !now.held && (!need.word || made?.word === need.word) && (!need.id || made?.id === need.id);
+  // Until she has carried it home, the latest one she makes is the one that comes. One the family
+  // brought because a room was closed (standin.js) always makes way for hers.
+  return !!need && (!now.made[kind] || now.made[kind].theirs || !now.made[kind].home && !now.made[kind].seen) && !now.held && (!need.word || made?.word === need.word) && (!need.id || made?.id === need.id);
 };
 
 /**

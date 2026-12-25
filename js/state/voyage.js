@@ -14,7 +14,7 @@ const marks = rows => !Array.isArray(rows) ? [] : rows.slice(0,48).flatMap(row =
 });
 export function cleanTrip(t={}) {
   return {strokes:marks(t?.strokes), invite:marks(t?.invite), ink:inkString(t?.ink),
-    letter:t?.letter==='R'?'R':'', parent:oneOf(['mama','daddy'],t?.parent),
+    letter:oneOf(['R','own'],t?.letter), turn:number(t?.turn,1e6), parent:oneOf(['mama','daddy','ba','dada'],t?.parent),
     gag:oneOf(['hat','taste'],t?.gag), spot:oneOf(['sail','basket'],t?.spot),
     flavor:oneOf(flavors,t?.flavor,'mango'), at:number(t?.at,Number.MAX_SAFE_INTEGER),
     bearing:inRange(t?.bearing)?t.bearing:.24, depth:inRange(t?.depth)?t.depth:.76,
@@ -31,7 +31,7 @@ export function cleanNight(n){
 }
 export function cleanVoyage(input) {
   const counts={};
-  for(const k of ['arc','R','M','D']) counts[k]=number(input?.counts?.[k],99);
+  for(const k of ['arc','R','M','D','B']) counts[k]=number(input?.counts?.[k],99);
   return { counts, night:cleanNight(input?.night), snack:oneOf(['berry','biscuit','melon'],input?.snack),
     flavor:oneOf(flavors,input?.flavor), draft:input?.draft ? cleanTrip(input.draft) : null,
     book:(Array.isArray(input?.book)?input.book:[]).slice(0,3).map(cleanTrip)
@@ -57,8 +57,8 @@ export function completeTrip(state,draft,at) {
   const t=cleanTrip({...draft,at});
   if(!t.strokes.length || !t.invite.length || !t.parent || !t.spot || !t.gag) return state;
   const counts={...state.counts};
-  const key=t.letter||'arc', who=t.parent==='daddy'?'D':'M';
-  if(!t.old && !t.helped) counts[key]++;
+  const key=t.letter||'arc', who={mama:'M',ba:'B'}[t.parent]||'D';
+  if(!t.old && !t.helped && key in counts) counts[key]++;
   if(!t.helped) counts[who]++;
   return cleanVoyage({...state,draft:null,counts,book:[t,...state.book.filter(b=>b.at!==at)]});
 }

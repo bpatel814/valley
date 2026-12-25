@@ -25,6 +25,14 @@ function load(file) {
     img.src=file;
   });
 }
+/** Ba and Dada come to the picnic in the new Valley. How each guest does each thing is `guestPose`. */
+const GUEST={mama:{silly:'crosseyed',happy:'clapping',glad:'clapping'},daddy:{silly:'tada',happy:'proud',glad:'tada'},
+  ba:{catching:'kite-cheer',silly:'flap',happy:'clapping',glad:'kite-cheer'},dada:{catching:'kite-cheer',silly:'dizzy',happy:'laughing',glad:'kite-cheer'}};
+export const guestPose=(who,what)=>who+'-'+(GUEST[who]?.[what]||what);
+export const guestArt=who=>[...new Set(['counting','looking','tasting','ordering','catching','silly','happy','glad'].map(k=>guestPose(who,k)))];
+export async function loadGuests(images,who=['ba','dada']) {
+  await Promise.all(who.flatMap(guestArt).map(async key=>{const i=key.indexOf('-');images[key]||=await load(A+'people/'+key.slice(0,i)+'/'+key.slice(i+1)+'.webp');}));
+}
 export async function loadArt(ink) {
   const images={};
   await Promise.all(Object.entries(src).map(async ([key,file])=>{images[key]=await load(A+file+'.webp');}));
@@ -64,7 +72,7 @@ export function paintKit(ctx,images) {
     if(ink)draw('ink',.5,.73,.36,.36);
     if(guide){
       const {prog,key,hint,level}=guide;
-      if(!prog.done){
+      if(!prog.done&&!prog.own){
         for(const path of patterns[key].slice(prog.part+1))stroke(path,'#ad835b',.011,.45,.026);
         const road=prog.line.slice(prog.a,prog.b+1);
         if(level<3 || hint)stroke(road,'#cb9d54',.068,.33);
@@ -77,8 +85,12 @@ export function paintKit(ctx,images) {
     }
     if(guide){
       const {prog,key,trace,miss,time,hint,swatch,level}=guide;
+      if(prog.own&&!marks.length&&!trace){ // an empty sail that is plainly waiting for something
+        ctx.save();ctx.strokeStyle='#cb9d54';ctx.lineWidth=.014;ctx.lineCap='round';ctx.setLineDash([.035,.035]);ctx.globalAlpha*=.75;ctx.beginPath();ctx.ellipse(.5,.5,.27,.23,0,0,pi*2);ctx.stroke();ctx.restore();
+        const a=time/900;draw(['red','blue','green'][swatch],.5+.27*Math.cos(a),.5+.23*sin(a),.15,.15,-pi/2,.065,.065,false,.95);
+      }
       if(miss)stroke(miss.points,miss.color,.032,.62*clamp(1-(guide.now-miss.at)/850));
-      if(!prog.done&&!trace && (level<3||hint)){
+      if(!prog.done&&!prog.own&&!trace && (level<3||hint)){
         const span=prog.b-prog.a;
         const pt=prog.line[prog.a+Math.round(span*clamp((time%2850-550)/1600))];
         const [x,y]=prog.line[prog.a];
@@ -132,6 +144,18 @@ export function paintKit(ctx,images) {
     ctx.save();ctx.scale(1,-.38);ctx.globalAlpha=.18;draw('hull',0,-.18,1,.33);ctx.restore();
     ctx.restore();
   }
-  return {draw,toy,shadow,stroke,cloth,water,boat,plate};
+  /** What she drew on her sail, out of the water like a fish: her own lines, a tail and an eye. */
+  function swimmer(marks,x,y,w,angle=0,left=false,alpha=1){
+    const all=marks.flatMap(m=>m.points);if(!all.length||w<2||alpha<=0)return;
+    const xs=all.map(p=>p[0]),ys=all.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),k=1/Math.max(x1-x0,y1-y0,.1);
+    ctx.save();ctx.translate(x,y);ctx.rotate(angle);if(left)ctx.scale(-1,1);ctx.scale(w*k,w*k);ctx.globalAlpha*=alpha;const line=.055/k;
+    ctx.save();ctx.lineJoin='round';ctx.fillStyle='#f6b73c';ctx.strokeStyle='#5b3a2c';ctx.lineWidth=line*.5;const e=-(x1-x0)/2,t=.2/k;
+    ctx.beginPath();ctx.moveTo(e,0);ctx.lineTo(e-t,-t*.8);ctx.quadraticCurveTo(e-t*.6,0,e-t,t*.8);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
+    ctx.translate(-(x0+x1)/2,-(y0+y1)/2);
+    for(const m of marks)stroke(m.points,'#fffdf2',line*2.1);for(const m of marks)stroke(m.points,m.color,line);
+    ctx.translate(x1-.06/k,(y0+y1)/2-.1/k);for(const [r,c] of [[.075,'#5b3a2c'],[.062,'#fff'],[.032,'#2b1a16']]){ctx.fillStyle=c;ctx.beginPath();ctx.arc(0,0,r/k,0,pi*2);ctx.fill();}
+    ctx.restore();
+  }
+  return {draw,toy,shadow,stroke,cloth,water,boat,plate,swimmer};
 }
 

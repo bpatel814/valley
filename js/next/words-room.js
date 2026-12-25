@@ -44,11 +44,12 @@ const okWord = word => typeof word === 'string' && WORDS.some(w => w.word === wo
 const okSnap = s => s && Array.isArray(s.strokes) && s.strokes.every(p => Array.isArray(p) && p.length && p.every(q => Number.isFinite(q?.x) && Number.isFinite(q?.y)));
 /** Reads what it knows, keeps every stroke, and drops only rows that are not words. */
 export function normaliseRoom(raw) {
-  const out = { v: 1, word: null, drafts: {}, labels: {}, recent: [] };
+  const out = { v: 1, word: null, drafts: {}, labels: {}, recent: [], blank: [] };
   if (!raw || typeof raw !== 'object' || raw.v !== 1) return out;
   if (okWord(raw.word)) out.word = raw.word;
   for (const [word, state] of Object.entries(raw.drafts || {})) if (okWord(word) && state?.word === word && Array.isArray(state.strokes) && state.strokes.length) out.drafts[word] = state;
   for (const [word, l] of Object.entries(raw.labels || {})) if (okWord(word) && Array.isArray(l?.snapshots) && l.snapshots.length === word.length && l.snapshots.every(okSnap)) out.labels[word] = { ...l, word };
+  out.blank = (Array.isArray(raw.blank) ? raw.blank : []).filter(okWord).slice(-40);      // the ones she likes on blank paper
   out.recent = (Array.isArray(raw.recent) ? raw.recent : []).filter(okWord).slice(-12);
   return out;
 }
@@ -165,6 +166,8 @@ class Room {
     const draft = this.shelf.drafts[word];
     this.strip = new WordStrip(this.sheet, { word, purpose: purposeOf(word), resume: draft || null,
       readsWord: true,
+      // A word she can write may be written on the blank side. It opens on the side she used last.
+      turns: memory.knows(word), card: this.shelf.blank.includes(word), onTurn: blank => { this.shelf.blank = [...this.shelf.blank.filter(w => w !== word), ...(blank ? [word] : [])]; void this.keep(); this.lastNameAt = -Infinity; this.sayName(); },
       onLetter: () => {
         // The last accepted lift owns the name. Moving the paper can wait.
         if (this.strip.done) this.nameFinishedWord();
@@ -258,10 +261,13 @@ class Room {
     const labels = { ...this.oldLabels, ...this.shelf.labels };   // as they were: the endings know her older ones
     // Hers from this moment, whatever happens next: the door, the home button, an empty battery.
     delete this.shelf.drafts[word];
+    if (result.letters.filter(l => l.how === 'helped').length > 1) this.shelf.blank = this.shelf.blank.filter(w => w !== word);
     this.shelf.labels[word] = { word, snapshots, inkColors, updatedAt: Date.now(), giftEdition: times, ...(before?.nameAct ? { nameAct: before.nameAct } : {}) };
     this.shelf.recent = [...this.shelf.recent.filter(w => w !== word), word].slice(-12); this.shelf.word = null; this.wrote = word;
     void this.keep();
-    void bring('word', { word, letters: snapshots.map(s => s.strokes) }, { after: 3200 });
+    // The party's little stage gets it when somebody there sent her for it, or when she puts it on the stage herself.
+    const forParty = after => void bring('word', { word, letters: snapshots.map(s => s.strokes) }, { after });
+    if (this.params.from) forParty(3200);
     // The old Valley's counters (stripes, today's play) go on counting through their own door.
     const tiers = result.letters.map(l => (l.how === 'alone' ? 3 : 2));
     void progress.recordWord(word, tiers).then(() => progress.recordPlay('word', word, 'words-room:' + word + ':' + Date.now().toString(36))).catch(() => {});
@@ -272,13 +278,13 @@ class Room {
     if (!this.alive) return;
     // Somebody sent her for it: it is theirs. Otherwise she says where it goes.
     const show = () => this.show(word, { snapshots, inkColors, labels, plays, times });
-    if (this.params.from || !(await this.whereTo(word, result.sheet, show))) { if (this.alive && this.word === word) await show(); }
+    if (this.params.from || !(await this.whereTo(word, result.sheet, show, forParty))) { if (!this.params.from) forParty(3200); if (this.alive && this.word === word) await show(); }
   }
 
-  /** Four places want it. False when it cannot be asked here, and it has its own show as before. */
-  async whereTo(word, sheet, show) {
+  /** Six places want it. False when it cannot be asked here, and it has its own show as before. */
+  async whereTo(word, sheet, show, forParty) {
     try {
-      const [{ WhereTo }, { loadPlaces, putWord }, { loadBa, saveBa }, { whatHappens }] = await Promise.all([import('./word-where.js'), import('./word-places.js'), import('./ba/save.js'), import('./ba/plan.js')]);
+      const [{ WhereTo }, { loadPlaces, putWord, SPOTS }, { loadBa, saveBa }, { whatHappens }] = await Promise.all([import('./word-where.js'), import('./word-places.js'), import('./ba/save.js'), import('./ba/plan.js')]);
       const [places, ba] = await Promise.all([loadPlaces(), loadBa()]), worn = ba.worn.dada?.word, dada = worn ? (await memory.growth(worn))?.latest?.marks : null, pic = subject(word, ''); await pic.decode?.().catch(() => {});
       if (!this.alive || this.word !== word || !sheet?.strokes?.length) return false;
       this.strip?.destroy(); this.strip = null; this.sheet.replaceChildren(); this.root.classList.add('is-where'); this.stage = 'where';
@@ -287,7 +293,8 @@ class Room {
         play: name => { if (active()) sfx.play(name); }, sayWord: () => { if (active() && !document.hidden) void speech.word(word); },
         // It is there from the moment she lets go, before anything funny happens.
         chosen: spot => {
-          if (spot === 'boat' || spot === 'back') void putWord(spot, { word, marks: sheet });
+          if (SPOTS.includes(spot)) void putWord(spot, { word, marks: sheet });
+          if (spot === 'stage') forParty(3600);
           const did = spot === 'dada' && whatHappens(word, 'dada'); if (!did) return;
           void loadBa().then(state => { if (did.kind === 'become') { for (const who of Object.keys(state.worn)) if (state.worn[who].word === word) delete state.worn[who]; state.worn.dada = { word, day: today() }; } else if (did.kind === 'comes') state.guest = { word, who: did.guest }; else return null; return saveBa(state); }).catch(() => {});
         },

@@ -18,6 +18,7 @@ const arch=r=>curve(t=>[.5-r*Math.cos(Math.PI*t),.66-r*1.1*Math.sin(Math.PI*t)])
 export const patterns={
   arc:[arch(.35),arch(.255),arch(.16)],
   D:[[[.29,.2],[.29,.8]],curve(t=>[.29+.46*Math.sin(Math.PI*t),.5-.3*Math.cos(Math.PI*t)])],
+  B:[[[.3,.2],[.3,.8]],curve(t=>[.3+.36*Math.sin(Math.PI*t),.345-.145*Math.cos(Math.PI*t)]),curve(t=>[.3+.42*Math.sin(Math.PI*t),.645-.155*Math.cos(Math.PI*t)])],
   M:[[[.2,.8],[.2,.21]],[[.2,.21],[.5,.57]],[[.5,.57],[.8,.21]],[[.8,.21],[.8,.8]]],
   R:[[[.31,.2],[.31,.8]],curve(t=>[.31+.39*Math.sin(Math.PI*t),.37-.17*Math.cos(Math.PI*t)]),[[.45,.54],[.73,.8]]]
 };
@@ -56,7 +57,12 @@ export function trail(line,points) {
   if(on<samples.length*.51 || reversals>8 || walked>120 || indices.size<5 || gap/on>.079) return [];
   return [...indices];
 }
+/** Whose letter goes on the invitation. */
+export const INITIAL=Object.freeze({mama:'M',daddy:'D',dada:'D',ba:'B'});
+const inkOf=points=>points.slice(1).reduce((n,p,i)=>n+dist(points[i],p),0);
 export function progressFor(key,strokes) {
+  // Her own sail: no dots to follow. It is a drawing as soon as there is one on it.
+  if(key==='own')return {part:Math.min(strokes.length,5),own:true,done:strokes.reduce((n,s)=>n+inkOf(s.points),0)>.45};
   const all=patterns[key];
   for(let part=0;part<all.length;part++){
     const line=all[part], filled=new Set();
@@ -96,6 +102,7 @@ function single(key,strokes,points,color) {
 // A child may write M or D in one go. Try a split only where the next
 // section really touches this one. Both pieces must earn their own ink.
 export function tryLine(key,strokes,points,color) {
+  if(key==='own')return strokes.length<46&&points.length>1&&inkOf(points)>.05?[...strokes,{points:points.length<=160?points:even(points,159),color,part:0}]:strokes;
   const guide=progressFor(key,strokes), path=guide.line;
   if(key==='M'&&guide.part===0&&points.length>3&&dist(points[0],[.8,.8])<.118&&dist(points.at(-1),[.2,.8])<.118){
     points=points.slice().reverse();

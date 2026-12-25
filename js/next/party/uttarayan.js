@@ -9,6 +9,8 @@
 import { make, press, PENCIL, ART } from './place.js';
 import { thing, letterSVG } from './things.js';
 import { Flight } from './flight.js';
+import { personPose } from '../../data/people.js';
+import { shopArt } from '../shop/plan.js';
 
 const CAT = { sit: 'stories/black-cat', crouch: 'gags/chellar-crouch', pounce: 'gags/chellar-pounce', roll: 'gags/chellar-roll' }, CLOTH = ['#ff8fa8', '#ffd34d', '#7fd08a', '#8fb8ff'];
 // x, foot, height: on its side, upright.
@@ -57,6 +59,19 @@ function take(p, who) { const q = p.people.get(who), at = p.box(q.img), spot = p
 // ------------------------------------------------------------------------------- the build
 function flags(made) { return CLOTH.map((c, i) => { const f = make('span', 'np-flag' + (made ? '' : ' is-blank')); f.style.setProperty('--cloth', c); f.innerHTML = made?.letters[i] ? letterSVG(made.letters[i], i, '#5a2f22') : i === 1 ? PENCIL : ''; return f; }); }
 async function gust(p, k = 1) { p.play('whoosh'); p.sim.kite.vy -= near(p) * 1.3 * k; p.sim.kite.vx += near(p) * .7 * k; await p.wait(260); }
+/** Whoever bought something at her shop brings her bag up. Out comes what was in it, which is
+ * theirs to keep, and in goes the chikki. */
+async function handover(p) {
+  const el = p.needs.get('bag').b, made = p.now.made.bag, who = made.who !== 'dada' && personPose(made.who) ? made.who : 'ba'; p.person(who, [[66, 95, 42], [77, 95, 31]], { pose: 'standing', label: who }); const q = p.people.get(who), out = p.root.clientWidth * .5;
+  const step = (i, far) => ({ transform: `translate(${far * (7 - i) / 7}px,${i % 2 ? -p.root.clientHeight * .025 : 0}px)` }), walk = far => Array.from({ length: 8 }, (_, i) => step(i, far)); p.play('cat_steps');
+  void p.glide(el, walk(out), { duration: 1300, easing: 'linear' }); await p.glide(q.b, walk(out), { duration: 1300, easing: 'linear' }); p.play('shop_thunk'); p.hop('dada', .5); await p.wait(300);
+  const bag = p.box(el), him = p.box(q.img), kept = make('span', 'np-kept'); q.body.append(kept);
+  for (const i of [0, 1]) { const one = make('span', 'np-flung'); one.append(Object.assign(new Image(), { src: shopArt(made.good), alt: '' })); p.play('shop_plop'); p.hop(el.firstElementChild, .5); await p.throwTo(one, { x: bag.x, y: bag.top + bag.h * .2 }, { x: him.x + (i - .5) * bag.w * .4, y: him.top + him.h * .56 }, { ms: 520, arc: bag.h * .8, spin: 360, size: bag.w * .5 }); one.remove(); one.removeAttribute('style'); one.getAnimations?.().forEach(a => a.cancel()); kept.append(one.firstChild); p.hop(who, .3); }
+  await p.wait(260); p.play('stock_rustle');
+  for (let i = 0; i < 5; i++) { const bit = make('i', 'np-chikki'); p.later(() => { void p.throwTo(bit, { x: him.x - him.w * .42, y: him.top + him.h * .42 }, { x: bag.x + (i - 2) * bag.w * .09, y: bag.top + bag.h * .22 }, { ms: 460, arc: bag.h * .5, spin: 240 + i * 50, size: near(p) * .05 }).then(() => { bit.remove(); p.play('drip'); if (i % 2 === 0) p.hop(el.firstElementChild, .35); }); }, i * 170); }
+  await p.wait(1300); p.pose('dada', 'laughing', 1200); p.cat('crouch'); p.play('snuffle'); p.hop(p.catEl, .6); await p.wait(700);
+  p.play('cat_steps'); void p.glide(q.b, walk(out).reverse(), { duration: 950, easing: 'linear', fill: 'forwards' }).then(() => { q.b.remove(); if (p.people.get(who) === q) p.people.delete(who); }); p.play('kitten_ask'); p.cat('sit'); await p.wait(1000);
+}
 /** The kite pulls. His feet come off the roof, and he comes down again. */
 async function tug(p, { high = 9 } = {}) {
   await gust(p); const d = p.people.get('dada'); p.pose('dada', 'kite-cheer', 1500); p.play('rubber_pull'); await p.glide(d.body, [{ transform: 'none' }, { transform: `translateY(-${high}%) scale(.96,1.05)`, offset: .3 }, { transform: `translateY(-${high * .8}%) rotate(3deg)`, offset: .62 }, { transform: 'none' }], { duration: 1150, easing: 'ease-in-out' }); p.play('place');
@@ -172,7 +187,7 @@ export default {
   arrive: {
     async kite(p) { const inner = p.needs.get('kite').inner; inner.style.visibility = 'hidden'; p.pose('dada', 'looking'); await p.wait(250); const at = p.box(p.kite), fly = make('span'); fly.append(thing('kite', p.now.made.kite)); p.play('whoosh'); await p.throwTo(fly, { x: 60, y: 60 }, at, { ms: 900, arc: -at.h * .3, spin: 360, size: at.w }); fly.remove(); inner.style.visibility = ''; p.pose('dada', 'kite-spool'); p.play('wool_flap'); await p.wait(300); await tug(p); },
     async word(p) { for (const [i, f] of p.flags.entries()) { f.style.opacity = 0; p.later(() => { f.style.opacity = ''; p.play(['drip', 'pop', 'bubble', 'boing'][i]); p.move(f.firstElementChild || f, [{ transform: 'scale(.2)' }, { transform: 'scale(1.3)', offset: .6 }, { transform: 'none' }], { duration: 340, easing: 'ease-out' }); }, i * 260); } await p.wait(1250); await p.say('word_DADA'); p.pose('dada', 'laughing', 1500); p.play('chuckle'); p.hop('dada', 1.4); await p.wait(900); },
-    async bag(p) { const el = p.needs.get('bag').b; p.play('cat_steps'); await p.glide(el, Array.from({ length: 8 }, (_, i) => ({ transform: `translate(${(7 - i) * 7}vw,${i % 2 ? -4 : 0}vh) rotate(${i % 2 ? 8 : -8}deg)` })), { duration: 1300, easing: 'linear' }); p.play('shop_thunk'); p.hop('dada', .5); await p.wait(350); p.cat('crouch'); p.play('snuffle'); p.hop(p.catEl, .6); await p.wait(700); p.play('kitten_ask'); p.cat('sit'); await p.wait(300); },
+    async bag(p) { await handover(p); },
   },
   again: { kite: p => tug(p), word: async p => { p.flags.forEach((f, i) => p.later(() => { p.play('drip'); p.hop(f.firstElementChild, 1.4); }, i * 160)); await p.wait(800); await p.say('word_DADA'); }, bag: async p => { p.play('stock_rustle'); p.hop(p.needs.get('bag').inner, .7); await p.wait(300); p.play('kitten_ask'); p.hop(p.catEl, .8); await p.wait(400); } },
   async visit(p) { await p.wait(500); if (p.now.made.kite) await gust(p, .4); else { p.play(WAITING[(p.now.visits - 1) % WAITING.length][1]); p.hop('dada', .8); } },

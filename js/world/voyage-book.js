@@ -336,7 +336,7 @@ export function openPicnicBook(main, shelf, { tap, active, sail }) {
       return tap(btn, action);
     };
     const strokes = page.invitation ? trip.invite : trip.strokes;
-    const state = page.trace ??= prepare(strokes, page.invitation ? (trip.parent === "mama" ? 4 : 2) : 3);
+    const state = page.trace ??= prepare(strokes, page.invitation ? ({ mama: 4, ba: 3 }[trip.parent] || 2) : 3);
     const sheet = cloth(root, page, "vb-sheet", true, page.invitation);
     sheet.frame.setAttribute("role", "img");
     sheet.frame.setAttribute("aria-label", "Trace your " + (page.invitation ? "invitation" : "sail") + " together");

@@ -4,9 +4,21 @@
 // BUILT_AT is stamped by `node tools/stamp-build.mjs` just before the release build
 // (then run tools/build_precache.py as always). To add a line, put a new entry on top:
 //   { at: '2026-12-25T09:30:00-05:00', title: 'Short name', play: 'One sentence a parent can act on.' }
-export const BUILT_AT = '2026-12-25T01:06:00-05:00';
+export const BUILT_AT = '2026-12-25T01:39:00-05:00';
 
 export const CHANGES = [
+  { at: '2026-12-25T01:39:00-05:00', title: 'Paint: her lines are a ride',
+    play: 'A friend on a little board rides whatever she draws: down a hill, round a loop, off the end. She can throw him, bump him or carry him off the paper and paint in peace. Her picture stays just as she drew it.' },
+  { at: '2026-12-25T01:39:00-05:00', title: 'Her name with no dots',
+    play: 'Touch the curled corner of the paper and it turns over, blank. She writes RAYNA her own way. Dots come back only for a letter she stops at.' },
+  { at: '2026-12-25T01:39:00-05:00', title: 'The village green',
+    play: 'The last page of the map. What she draws lives there: her sun, her house, her fish. One thing at a time waits in dots for her to draw it.' },
+  { at: '2026-12-25T01:39:00-05:00', title: 'A house and a cake want her word',
+    play: 'Two more places for a word she has written. Knock on the house and see who lives there. Daddy tries to steal the cake.' },
+  { at: '2026-12-25T01:39:00-05:00', title: 'A new picnic every time',
+    play: 'Different family to take along, her sail jumps out of the lake like a fish, and on the third trip she hides Chellar and sends you looking. The red door goes straight home.' },
+  { at: '2026-12-25T01:39:00-05:00', title: 'Back to the page she left',
+    play: 'Coming out of a room brings her back to that page of the map. The shop is still first tomorrow.' },
   { at: '2026-12-25T01:06:00-05:00', title: 'She chooses where her word goes',
     play: 'After she writes a word she can hang it on the stage, put it on Dada, name a boat with it, or stick it on Daddy’s back. He can’t see what everybody is laughing at, and later he walks past her shop with it still on.' },
   { at: '2026-12-25T01:06:00-05:00', title: 'Chellar is black everywhere',

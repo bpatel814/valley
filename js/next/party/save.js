@@ -24,7 +24,7 @@ const CLEAN = {
   bag: m => ({ who: typeof m.who === 'string' ? m.who.slice(0, 16) : '', good: typeof m.good === 'string' ? m.good.slice(0, 16) : '', marks: cleanMarks(m.marks, 1800) }),
   kite: m => { const lines = cleanLines(m.lines); return lines.length ? { lines } : null; },
 };
-const cleanMade = (kind, m) => { if (!m || typeof m !== 'object') return null; const c = CLEAN[kind]?.(m); return c ? { ...c, at: Number(m.at) || 0, seen: m.seen === true, home: m.home === true } : null; };
+const cleanMade = (kind, m) => { if (!m || typeof m !== 'object') return null; const c = CLEAN[kind]?.(m); return c ? { ...c, at: Number(m.at) || 0, seen: m.seen === true, home: m.home === true, ...(m.theirs === true ? { theirs: true } : {}) } : null; };
 const whole = v => Math.max(0, Math.min(1e6, Number(v) | 0));
 
 function cleanParty(n) {

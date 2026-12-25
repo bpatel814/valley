@@ -36,10 +36,12 @@ export function fitRound(marks, shape = 2.1) {
 export async function newestPictures(count = 3, io = db) { try { return await newestInGallery(count, io); } catch (_) { return []; } }
 /** Her own name in her own hand: her latest here, or else one kept in the old Valley. */
 async function ownName(name) { try { return (await growth(name))?.latest?.marks || null; } catch (_) { return null; } }
+/** Has she put a word on the little stage? Then the stage stands here. */
+async function onStage(io = db) { try { return !!(await io.get('kv', 'next:word-places:v1'))?.stage; } catch (_) { return false; } }
 export async function readHome(name = 'RAYNA') {
-  const [shop, pictures, written, party] = await Promise.all([loadShop(), newestPictures(), ownName(name), loadParty()]);
+  const [shop, pictures, written, party] = await Promise.all([loadShop(), newestPictures(), ownName(name), loadParty()]), stage = await onStage();
   // Nobody gives a party on her very first day here: first there is one obvious thing to do.
-  const begun = shop.served > 0 || pictures.length > 0 || !!written || Object.keys(party.now.made).length > 0 || party.past.length > 0;
+  const begun = shop.served > 0 || pictures.length > 0 || !!written || Object.keys(party.now.made).length > 0 || stage || party.past.length > 0;
   return { shop, pictures, written, wentHome: whoWentHome(shop), party: begun ? party : null };
 }
 

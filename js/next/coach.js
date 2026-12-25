@@ -67,6 +67,9 @@ export const COACH = Object.freeze({
   blankTryMs: 1700,        // blank paper: a pause this long after a whole letter's ink is a try
 });
 
+/** A whole word on a blank card: she is remembering, so everything waits longer for her. */
+const CARD_WAITS = { leftMs: 4200, clueMs: 7500, showMs: 15000, startClueMs: 9500, startShowMs: 18000 };
+
 /** How much of the smaller of two boxes lies in the other. */
 const shared = (a, b) => { const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y); return w > 0 && h > 0 ? w * h / Math.max(1, Math.min(Math.max(a.w, 4) * Math.max(a.h, 4), Math.max(b.w, 4) * Math.max(b.h, 4))) : 0; };
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -385,7 +388,7 @@ export class Coach {
     // A picture: blank paper is read wherever she drew it, either way round is right,
     // colouring inside what she has drawn is hers to do, and once it is whole all ink is free.
     this.drawing = !!drawing;
-    this.T = { ...COACH, ...tuning };
+    this.T = this._T = { ...COACH, ...tuning }; this.card = false;
     this._emit = typeof emit === 'function' ? emit : () => {};
     this.letters = [...this.word].map((char, index) => this._letter(char, index, stages[index]));
     // Where a letter opened on a guess at what she can do, one stumble is enough to ease it.
@@ -418,6 +421,28 @@ export class Coach {
   }
 
   get done() { return this.letters.every(l => l.done); }
+
+  /** The blank side of the paper: nothing is shown of any letter until she asks, stalls or
+   * misses, and then only of that one. She is read exactly as she is beside a guide. */
+  setCard(on) {
+    this.card = !!on; this.T = { ...this._T, ...(on ? CARD_WAITS : {}) };
+    for (const l of this.letters) { l.shown = !on; if (on && l.stage > STAGE_POINTS) l.opened = l.stage = STAGE_POINTS; }
+    this._clue = null; this._pickActive(); this._again();
+  }
+  _hid(l) { return !!this.card && !l.shown; }
+  /** This one she would like a little help with. It comes to where she is writing. */
+  _show(l) {
+    if (!this._hid(l)) return; l.shown = true; if (l.done) return;
+    l.stage = Math.min(l.stage, STAGE_DOTS); this._beside(l);
+  }
+  _beside(l) {
+    const prev = this.letters[l.index - 1]; if (!prev?.done || l.frame || !this._frames || this.inkOf(l.index).length) return;
+    const own = this.strokes.filter(s => s.letter === prev.index && !s.free).flatMap(s => this._px(s)); if (!own.length) return;
+    const f = this._frames[l.index], p = this._frames[prev.index], hers = bounds(own), was = glyphInk(prev.glyph), ink = glyphInk(l.glyph), size = hers.h / (was.h * p.h / 100), far = Math.hypot(hers.x + hers.w / 2 - p.x - (was.x + was.w / 2) * p.w / 100, hers.y + hers.h - p.y - (was.y + was.h) * p.h / 100);
+    if (Math.abs(size - 1) < .22 && far < .2 * p.h) return;          // she is on the line where the guide would be
+    const k = Math.max(.42, Math.min(1.1, size)), left = hers.x + hers.w + .24 * hers.h, foot = hers.y + hers.h, last = this._frames.at(-1); if (left + ink.w * k * f.w / 100 > last.x + last.w) return;
+    l.frame = { x: (left - f.x) * 100 / f.w - ink.x * k, y: (foot - f.y) * 100 / f.h - (ink.y + ink.h) * k, w: 100 * k, h: 100 * k };
+  }
   /** Ink that may speak for a part. Free ink (colouring, her own additions) never does. */
   inkOf(letter) { return this.strokes.filter(s => s.letter === letter && !s.free).map(s => s.pts); }
   /** What blank paper shows, wherever she put it. */
@@ -470,7 +495,7 @@ export class Coach {
       if (!l.glyph) continue;
       targetStrokes(l.glyph).forEach((path, i) => {
         const id = this.partId(l.index, i);
-        parts.push({ id, letter: l.index, index: i, stage: l.stage, bend: /curve|round|shape/.test(partName(l.glyph, i)), pts: this.fromFrame(l.index, path) });
+        parts.push({ id, letter: l.index, index: i, stage: this._hid(l) ? STAGE_PAPER : l.stage, bend: /curve|round|shape/.test(partName(l.glyph, i)), pts: this.fromFrame(l.index, path) });
         if (l.done || l.matched.has(i)) (l.mended.has(i) ? mended : done).push(id);
       });
     }
@@ -478,7 +503,7 @@ export class Coach {
     return { word: this.word, parts, done, mended, current: next ? this.partId(next.letter, next.part) : null, active: this.active };
   }
   announce() { this._shape = this._shapeNow(); this._emit('coach:guide', this.guide()); }
-  _shapeNow() { return this.letters.map(l => l.stage + (l.frame ? '@' + Object.values(l.frame).map(Math.round) : '')).join('|'); }
+  _shapeNow() { return this.letters.map(l => l.stage + (this._hid(l) ? 'h' : '') + (l.frame ? '@' + Object.values(l.frame).map(Math.round) : '')).join('|'); }
   /** Tell the picture only what changed: a new guide if the guide changed, else where to go on. */
   _tell(now = false) {
     if (this._shape !== this._shapeNow()) { this.announce(); return true; }
@@ -540,7 +565,7 @@ export class Coach {
     }
     const l = this.letters[live.letter];
     // Nothing on blank paper to be "on", and nobody writing her own way is "off".
-    if (!l?.glyph || stageLevel(l.stage) >= 3 || this.hand) return null;
+    if (!l?.glyph || stageLevel(l.stage) >= 3 || this.hand || this._hid(l)) return null;
     const box = frames[live.letter];
     const g = p => ({ x: (p.x - box.x) * 100 / box.w, y: (p.y - box.y) * 100 / box.h });
     const recent = this.inFrame(live.letter, [ptsPx.slice(-14).map(g)])[0], p = recent.at(-1);
@@ -1007,13 +1032,13 @@ export class Coach {
   }
 
   /** On blank paper she is remembering: nothing points at the page until she needs it. */
-  get recalling() { const l = this.letters[this.active]; return !!l && !l.done && (l.stage === STAGE_PAPER || !!this.hand) && !this._clue; }
+  get recalling() { const l = this.letters[this.active]; return !!l && !l.done && (l.stage === STAGE_PAPER || this._hid(l) || !!this.hand) && !this._clue; }
 
   /** Alone, mended by herself after a clue, or helped. Alone and mended are both hers. */
   result(letter) {
     const l = this.letters[letter];
     const how = l.help >= 2 || l.granted.size || l.misses > 2 ? 'helped' : l.misses || l.mended.size ? 'mended' : 'alone';
-    return { how, independent: how !== 'helped', misses: l.misses, help: l.help, opened: l.opened, stage: l.stage, turned: l.turned.size > 0 };
+    return { how, independent: how !== 'helped', misses: l.misses, help: l.help, opened: this._hid(l) ? STAGE_PAPER : this.card ? Math.min(l.opened, l.stage) : l.opened, stage: l.stage, turned: l.turned.size > 0 };
   }
 
   // ---------------------------------------------------------------- a miss
@@ -1042,6 +1067,16 @@ export class Coach {
     if (!found) found = (!this.drawing && this._isReversed(letter, stroke)) || this._isLoop(letter, stroke, view, twist) || this._isFar(letter, stroke)
       || this._meantForNeighbour(letter, ptsPx, frames, true) || { letter, reason: 'off', why: 'off-the-letter', part: this._closestPart(letter, stroke) };
 
+    // A blank card has no places yet. What is no letter falls off it, twice, and nobody says anything;
+    // the third time in a row the letter she is on comes to help. (If she stops, it comes sooner.)
+    if (this._hid(this.letters[found.letter]) && !this.inkOf(found.letter).length) {
+      const on = this.letters[this.active]; on.fell = (on.fell || 0) + 1;
+      if (on.fell < 3) {
+        this._say('miss', { letter, reason: 'extra', why: 'scribble', tries: 0, stray: this.fromFrame(letter, stroke), counted: false });
+        return { type: 'miss', letter, reason: 'extra', why: 'scribble', counted: false, tries: 0, loose: [raw] };
+      }
+      if (!on.done && on.index !== found.letter) found = { ...found, letter: on.index, part: this._wanted(on.index) };
+    }
     const target = this.letters[found.letter];
     // She has tried this part again and again, and this one is that shape: it is hers.
     if (target.tries >= 2 && ['far', 'off-the-letter', 'extra-loop'].includes(found.why) && found.letter === letter && this._meansPart(target, stroke, found.part)) {
@@ -1053,7 +1088,7 @@ export class Coach {
     target.tries++; target.misses++;
     target.missed.add(found.part);
     this.touched = found.letter;
-    this.active = found.letter;
+    this.active = found.letter; this._show(target);
     const gap = this.gapOf(found.letter, found.part);
     this._clue = { letter: found.letter, part: found.part, gap, reason: found.reason, why: found.why, level: 0 };
     const detail = { letter: found.letter, index: found.part, reason: found.reason, why: found.why, tries: target.tries, counted: true,
@@ -1196,7 +1231,7 @@ export class Coach {
     const l = this.letters[letter];
     if (!l || l.done || this.penDown) return null;
     this._raise(l, level >= 4 ? 3 : level >= 2 ? 2 : 1);
-    this.active = letter;
+    this.active = letter; this._show(l);
     const gap = this.gapOf(letter, part);
     this._clue = { ...(this._clue?.part === part && this._clue.letter === letter ? this._clue : { reason: 'missing', why: this._whyMissing(l, part) }), letter, part, gap, level };
     const detail = { letter, index: part, level, gap };
@@ -1236,7 +1271,12 @@ export class Coach {
   tick(t) {
     if (this.penDown || this.done || !this.letters.length) return null;
     const quiet = t - this.quietSince;
-    if (this._due && quiet > this.T.waitMs) return this._makeSense();
+    if (this._due && quiet > this.T.waitMs) {
+      if (!this.card || quiet > this.T.clueMs) return this._makeSense();
+      // On a blank card a line may stand there while she thinks. It is read again, and no more.
+      if (!this._due.read) { this._due.read = true; const read = this._byHand(null, { kind: 1.3 }) || this._lookAgain(); if (read) return read; }
+      return null;
+    }
     if (!this._looked && quiet > this.T.waitMs) { this._looked = true; const read = this._lookAgain(); if (read) { this._looked = false; return read; } }
     // She went on to another letter and left a part behind.
     if (quiet > this.T.leftMs && this.rung === 0) {
@@ -1260,6 +1300,7 @@ export class Coach {
   }
 
   _quietHelp(l, level) {
+    this._show(l);
     const kept = this._clue?.letter === l.index && !l.matched.has(this._clue.part) ? this._clue : null;
     const lacks = kept ? { part: kept.part, reason: kept.reason, why: kept.why } : this._lacks(l.index);
     if (lacks.part == null) return null;
@@ -1281,7 +1322,7 @@ export class Coach {
   _notice(letter) {
     const l = this.letters[letter], lacks = this._lacks(letter);
     if (lacks.part == null) return null;
-    this.active = letter;
+    this.active = letter; this._show(l);
     l.missed.add(lacks.part);
     this._raise(l, 1);
     this._clue = { letter, ...lacks, gap: this.gapOf(letter, lacks.part), level: 1 };
@@ -1456,7 +1497,7 @@ export class Coach {
   /** Everything needed to put a half-written word back exactly, JSON-safe. */
   state() {
     const point = p => [Math.round(p.x * 100) / 100, Math.round(p.y * 100) / 100, Math.round((p.p ?? 0.5) * 100) / 100, Math.round(p.t || 0)];
-    return { v: 1, word: this.word, active: this.active, touched: this.touched,
+    return { v: 1, word: this.word, active: this.active, touched: this.touched, ...(this.card ? { card: this.letters.map(l => (l.shown ? 1 : 0)) } : {}),
       strokes: this.strokes.map(s => ({ id: s.id, g: s.group, l: s.letter, p: s.pts.map(point), ...(s.c ? { c: s.c } : {}), ...(s.free ? { f: 1 } : {}) })),
       ...(this.pool.length ? { pool: this.pool.map(s => ({ id: s.id, l: s.letter, a: s.as, p: s.pts.map(point), ...(s.c ? { c: s.c } : {}) })) } : {}),
       letters: this.letters.map(l => ({ c: l.char, opened: l.opened, stage: l.stage, matched: [...l.matched].sort(), granted: [...l.granted], missed: [...l.missed], mended: [...l.mended], turned: [...l.turned],
@@ -1491,6 +1532,7 @@ export class Coach {
       if (last && last.group === s.group) last.ids.push(s.id);
       else this.history.push({ type: 'ink', group: s.group, ids: [s.id], before: null });
     }
+    if (Array.isArray(raw.card)) { this.card = true; this.T = { ...this._T, ...CARD_WAITS }; this.letters.forEach((l, i) => { l.shown = !!raw.card[i]; }); }
     this.touched = Number.isInteger(raw.touched) ? raw.touched : null;
     this.active = Number.isInteger(raw.active) ? Math.max(0, Math.min(this.letters.length - 1, raw.active)) : 0;
     this._pickActive();

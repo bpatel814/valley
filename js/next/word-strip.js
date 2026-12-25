@@ -8,6 +8,7 @@
 //     resume: savedState,               // exactly what strip.state() returned
 //     ink: { kind: 'crayon', colors: ['#873860'] },             // all optional
 //   });
+//   turns: true, card: true, onTurn(blank) {}   the paper has a corner she can turn over: the other side is blank
 //   strip.getMarks()  her real strokes   strip.getSheet()  the same with their paper size (drawMarks / marksSVG)
 //   strip.state()     JSON-safe, for resume (also strip.snapshot())    strip.undo()  strip.clear()  strip.destroy()
 //
@@ -37,6 +38,9 @@ const ZOOM_MS = 420, LOOSE_MS = 900, SETTLE_MS = 850, HELP_AFTER_MISS_MS = 750;
 const TOOL_HOLD_MS = 1200, TOOL_REST_MS = 260;
 const MIN_STEP = 1.25;
 const TOOLS = { undo: ['Undo', './assets/art/final/ui/undo.webp'], clear: ['Rub out this letter', './assets/art/final/ui/clear.webp'] };
+TOOLS.turn = ['Turn the paper over'];
+/** The corner of the paper, curling: under it is the other side. */
+const CORNER = '<svg viewBox="0 0 84 84" aria-hidden="true"><path class="nx-under" d="M10 0H84V74Z"/><g class="nx-dots"><circle cx="50" cy="13" r="4"/><circle cx="70" cy="13" r="4"/><circle cx="70" cy="33" r="4"/></g><path class="nx-curl" d="M10 0Q24 36 12 70Q48 58 84 74Z"/></svg>';
 /** One sound per decision. Names the bank does not have yet are simply silent. */
 const SOUND = { touch: 'ink_touch', hint: 'ink_hint', step: 'ink_step', fix: 'ink_fix', done: 'ink_done', undo: 'ink_undo' };
 
@@ -67,7 +71,7 @@ function clueLine(d) {
 export class WordStrip {
   constructor(host, opts = {}) {
     const { word, purpose = 'plain', onLetter, onDone, onChange, readsWord = false, resume = null, ink = null, stages = null,
-      tools = true, voice = true, paper = true, lights = true, settleMs = SETTLE_MS, record = true, glyphs = null, drawing = false, stay = false, tuning = {} } = opts;
+      tools = true, voice = true, paper = true, lights = true, settleMs = SETTLE_MS, record = true, glyphs = null, drawing = false, stay = false, tuning = {}, turns = false, card = false, onTurn = null } = opts;
     loadStyles();
     this.host = host;
     // `drawing`: one whole picture on the page instead of a word (glyphs: { '*': glyph }).
@@ -77,7 +81,7 @@ export class WordStrip {
     this.purpose = purpose;
     this.onLetter = onLetter || (() => {});
     this.onDone = onDone || (() => {});
-    this.onChange = onChange || (() => {});
+    this.onChange = onChange || (() => {}); this.onTurn = onTurn || (() => {}); this.turns = !!turns && !drawing;
     this.ink = ink || {};
     this.kind = this.ink.kind || 'crayon';
     this.voice = !!voice;
@@ -96,6 +100,7 @@ export class WordStrip {
     this._fixes = 0;
 
     this.coach = new Coach(this.word, { stages: stages || memory.shownFor(this.word), unsure: stages ? [] : memory.unsureFor(this.word), glyphs, drawing, tuning, emit: (name, detail) => this._announce(name, detail) });
+    if (this.turns && card) this.coach.setCard(true);
     this._build(tools, paper);
     this.look = strokeLook.attach(this.page, { toPage: p => this.toPage(p), hand: this._hand(), bus: false, trail: lights });
     this.pen = new PenInput(this.liveCanvas, {
@@ -116,6 +121,7 @@ export class WordStrip {
     this.relayout(true);
     this.coach.quietSince = clock();
     this.coach.announce();
+    this._paintTools();
     // What she has learned so far may still be on its way from the shelf.
     if (resume && this.coach.done && !this.stay) this._settle();
     if (!this._stagesGiven && !resume) void memory.ready().then(() => this._useStages(memory.shownFor(this.word), memory.unsureFor(this.word)));
@@ -128,7 +134,7 @@ export class WordStrip {
   _useStages(stages, unsure = []) {
     if (!this.el || this.coach.strokes.length || this.coach.penDown) return;
     this.coach.letters.forEach((l, i) => { if (Number.isInteger(stages[i])) l.opened = l.stage = stages[i]; l.unsure = !!unsure[i]; });
-    this.coach.announce();
+    if (this.coach.card) this.coach.setCard(true); else this.coach.announce();
   }
 
   // -------------------------------------------------------------------- paper
@@ -154,7 +160,20 @@ export class WordStrip {
       bar.append(this.undoButton, this.clearButton);
       el.append(bar);
     }
+    if (this.turns) { this.turnButton = this._tool('turn', () => this.turnOver()); el.append(this.turnButton); }
     this.host.append(el);
+  }
+
+  /** The other side of the paper: blank, or with the dots back on. What she has written stays. */
+  turnOver() {
+    if (!this.turns || this._live || this.finished || this._turning) return false;
+    this._cancelHelp(); this._hush(); play('crinkle');
+    const swap = () => { if (!this.el) return; this.coach.setCard(!this.coach.card); this._focus(); this._inkDirty = true; this._paintTools(); this.onChange(this.state()); this.onTurn(this.coach.card); this.coach.quietSince = clock(); this.coach.rung = 0; };
+    if (calm() || !this.el.animate) { swap(); return true; }
+    this._turning = true; const flat = 'perspective(1400px) ';
+    this.el.animate([{ transform: flat + 'rotateY(0deg)' }, { transform: flat + 'rotateY(-90deg)' }], { duration: 210, easing: 'ease-in', fill: 'forwards' });
+    setTimeout(() => { this._turning = false; swap(); this.el?.getAnimations?.().forEach(a => a.effect?.target === this.el && a.cancel()); this.el?.animate([{ transform: flat + 'rotateY(90deg)' }, { transform: flat + 'rotateY(0deg)' }], { duration: 260, easing: 'ease-out' }); }, 210);
+    return true;
   }
 
   /** A tool answers a deliberate tap. A resting palm, a long press, a slide across it or
@@ -164,7 +183,7 @@ export class WordStrip {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'nx-strip__tool nx-strip__tool--' + kind;
     b.setAttribute('aria-label', label);
-    const img = document.createElement('img'); img.src = art; img.alt = ''; img.draggable = false; b.append(img);
+    if (kind === 'turn') b.innerHTML = CORNER; else { const img = document.createElement('img'); img.src = art; img.alt = ''; img.draggable = false; b.append(img); }
     let down = null;
     b.addEventListener('pointerdown', e => {
       e.stopPropagation();
@@ -323,7 +342,7 @@ export class WordStrip {
       // shown her the place, and a part left for later was no gap. When it finished the letter, the letter is said.
       if (d.again && !d.letterDone.length && !this._fixes++) this._later(550, () => this._say(LINES.fits, 'found'));
       // Drawn from the other end it still counts; the usual way runs along it once.
-      if (d.turned && !this.coach.done && !d.fixed) this._later(620, () => { if (!this._live) this.look.event('coach:way', { part: this.coach.partId(d.turned.letter, d.turned.parts[0]) }); });
+      if (d.turned && !this.coach.done && !d.fixed && !this.coach._hid(this.coach.letters[d.turned.letter])) this._later(620, () => { if (!this._live) this.look.event('coach:way', { part: this.coach.partId(d.turned.letter, d.turned.parts[0]) }); });
       this._focus();
       if (this.coach.done) this._settle();
       this._paintTools(); this.onChange(this.state(), d);
@@ -457,6 +476,9 @@ export class WordStrip {
   }
 
   _paintTools() {
+    this.el?.classList.toggle('is-blank', !!this.coach.card);
+    // The blank side is hers to ask for before she begins; the dots, whenever she likes.
+    if (this.turnButton) this.turnButton.hidden = this.finished || this.coach.done || (!this.coach.card && this.coach.strokes.length + this.coach.pool.length > 0);
     if (!this.tools) return;
     this.undoButton.classList.toggle('is-off', this.finished || !this.coach.canUndo);
     this.clearButton.classList.toggle('is-off', this.finished || !this.coach.canClear);

@@ -1,19 +1,24 @@
-// word-where.js - "where does it go?" Her word is a real sign now, in her own ink, and four
-// places want it: the little stage, Dada at Ba's house, the boat, and Daddy's back. She
-// carries it to one, or touches the one she wants. It goes there, something happens because
-// of what it says, and there it stays: she finds it at Ba's, on the boat and on Daddy tomorrow.
+// word-where.js - "where does it go?" Her word is a real sign now, in her own ink, and six
+// places want it: the little stage, Dada at Ba's house, the boat, Daddy's back, a house with
+// nobody's name on it, and a cake. She carries it to one, or touches the one she wants. It
+// goes there, something happens because of what it says, and there it stays: she finds it at
+// Ba's, on the boat, on Daddy, over the door and on the cake tomorrow.
 //
 // Nothing asks in words. An empty place shows where a sign would hang; a full one shows the
 // word that is there now. The word itself was counted and kept before any of this began.
 import { Stage, picture } from './along/stage.js';
-import { signOf } from './word-places.js';
+import { signOf, icingOf } from './word-places.js';
 import { whatHappens, HERE, poseFor, poseArt, POSE_SIZE } from './ba/plan.js';
+import { housePicture, HOUSE, CAKE, door, cake } from './word-where-more.js';
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), file = path => path.replace(/^.*assets\/art\/final\//, '').replace(/\.webp$/, '');
 const ART = { stage: 'next/party/stage', dada: 'people/dada/looking', dadacheer: 'people/dada/kite-cheer', dadacall: 'people/dada/ears', ba: 'people/ba/looking', bahuh: 'people/ba/huh', baclap: 'people/ba/clapping',
   hull: 'riverlight/hull', mast: 'riverlight/mast', bear: 'riverlight/bear-sit', bearwow: 'riverlight/bear-wow', bearleap: 'riverlight/bear-leap', bearlaugh: 'riverlight/bear-laugh', cat: 'riverlight/cat-sit', catwow: 'riverlight/cat-wow', catleap: 'riverlight/cat-leap', catlaugh: 'riverlight/cat-laugh', penguin: 'gags/more/snow/roll1', penguinfall: 'gags/more/snow/roll2',
-  back: 'people/daddy/back', backlook: 'people/daddy/back-look', front: 'people/daddy/looking', dizzy: 'people/daddy/tickle', huh: 'people/daddy/boothands', row: 'people/daddy/row', dive: 'people/daddy/tada', wet: 'next/fire/daddy-wet' };
-export const PLACES = Object.freeze(['stage', 'dada', 'boat', 'back']);
+  back: 'people/daddy/back', backlook: 'people/daddy/back-look', front: 'people/daddy/looking', dizzy: 'people/daddy/tickle', huh: 'people/daddy/boothands', row: 'people/daddy/row', dive: 'people/daddy/tada', wet: 'next/fire/daddy-wet', dadalaugh: 'people/dada/laughing', dadawater: 'people/dada/water', mama: 'people/mama/kite-cheer',
+  house: 'next/words/house', cake: 'next/stories/cake', splat: 'next/stories/cake-splat', bearcake: 'next/party/bear-cake', sneak: 'people/daddy/sneaking-cookie', want: 'people/daddy/lick', dadasneak: 'people/dada/hide', dadawant: 'people/dada/tasting' };
+/** What the places themselves are painted with. The rest comes in while she makes up her mind. */
+const FIRST = ['stage', 'dada', 'hull', 'mast', 'back', 'house', 'cake'];
+export const PLACES = Object.freeze(['stage', 'door', 'dada', 'boat', 'back', 'cake']);
 const VOICE = { CHELLAR: 'meow', RAYNA: 'giggle', MAMA: 'giggle', DADDY: 'giggle', BA: 'giggle', DADA: 'giggle', VEER: 'giggle', ISHAN: 'giggle', HIRALBA: 'giggle' };
 /** What the word itself sounds like: a cow says moo, a bus goes beep. */
 export const voiceOf = word => VOICE[word] || whatHappens(word, 'dada')?.sound || 'giggle';
@@ -24,6 +29,8 @@ class Field extends Stage {
   paintPlace(g) { g.clearRect(-30, -30, this.W + 60, this.H + 60); }
   /** In a pond: nothing shows below its near bank. */
   show(g, a) {
+    // Looking out of something: nothing shows below its rim.
+    if (a.rim != null) { const rim = a.rim; g.save(); g.beginPath(); g.rect(-60, -400, this.W + 120, this.Y(rim) + 400); g.clip(); a.rim = null; super.show(g, a); a.rim = rim; g.restore(); return; }
     // Upright they stand further up the snow, and so does what is under their feet.
     if (a.shadow && a.alpha > 0) { const y = a.home && !this.floor ? a.home.y : this.floor || 0, up = a.y - y; if (up < 40) { g.save(); g.globalAlpha = .16 * a.alpha * clamp(1 - up / 40, 0, 1); g.fillStyle = '#4b3560'; g.beginPath(); g.ellipse(this.X(a.x), this.Y(y) + 1, a.shadow * this.u, a.shadow * this.u * .2, 0, 0, TAU); g.fill(); g.restore(); } const keep = a.shadow; a.shadow = 0; super.show(g, a); a.shadow = keep; return; }
     const p = a.wet && this.pond; if (!p) return super.show(g, a); const x = this.X(p.x), y = this.Y(p.y), w = p.w * this.view.w, h = p.h * this.u; g.save(); g.beginPath(); g.moveTo(-60, -400); g.lineTo(this.W + 60, -400); g.lineTo(this.W + 60, y); g.lineTo(x + w, y); g.ellipse(x, y, w, h, 0, 0, Math.PI); g.lineTo(-60, y); g.closePath(); g.clip(); super.show(g, a); g.restore();
@@ -32,10 +39,10 @@ class Field extends Stage {
 }
 
 export class WhereTo {
-  /** o: { word, marks, picture: Image of the thing itself, person, there: { boat, back, dada } as { word, marks },
+  /** o: { word, marks, picture: Image of the thing itself, person, there: { [place]: { word, marks } },
    *  calm, play(name), sayWord(), chosen(spot), show(), done(spot) } */
   constructor(host, o) {
-    this.o = o; this.phase = 'load'; this.img = {}; this.taps = 0; this.idle = 0; this.shown = 0; this.ring = null;
+    this.o = o; this.voice = voiceOf(o.word); this.phase = 'load'; this.img = {}; this.taps = 0; this.idle = 0; this.shown = 0; this.ring = null;
     this.canvas = document.createElement('canvas'); this.canvas.className = 'wr-where'; this.canvas.setAttribute('aria-label', 'Choose where your word goes'); host.append(this.canvas); this.host = host;
     this.s = new Field(this.canvas, { calm: o.calm, play: name => o.play(name) }); this.places = PLACES.filter(p => p !== 'dada' || whatHappens(o.word, 'dada'));
     for (const [type, kind] of [['pointerdown', 'down'], ['pointermove', 'move'], ['pointerup', 'up'], ['pointercancel', 'cancel']]) this.canvas.addEventListener(type, e => this.pointer(kind, e));
@@ -43,31 +50,35 @@ export class WhereTo {
   async start() {
     const did = whatHappens(this.o.word, 'dada'), more = did?.kind === 'become' ? { act: file(did.art), ...(did.prop && !did.prop.endsWith('.svg') ? { prop: file(did.prop) } : {}) } : did?.kind === 'comes' ? { guest: file(poseArt(did.guest, poseFor(did.guest, 'cheer'))) } : {};
     const ba = whatHappens(this.o.word, 'ba'); if (ba?.kind === 'become') more.baact = file(ba.art);
-    await Promise.all(Object.entries({ ...ART, ...more }).map(async ([key, path]) => { this.img[key] = await picture(path); }));
-    if (!this.canvas) return; this.did = did; this.layout(); this.set();
+    const load = list => Promise.all(list.map(async ([key, path]) => { this.img[key] = await picture(path); })); await load(FIRST.map(key => [key, ART[key]]));
+    if (!this.canvas) return; this.did = did; this.rest = load(Object.entries({ ...ART, ...more }).filter(([key]) => !FIRST.includes(key))); this.layout(); this.set();
     let last = performance.now(); const frame = now => { this.raf = requestAnimationFrame(frame); this.tick(Math.min(50, now - last)); last = now; }; this.raf = requestAnimationFrame(frame);
   }
   layout() { const w = this.host.clientWidth, h = this.host.clientHeight; if (!w || !h) return; const was = this.tall; this.s.layout(w, h, { x: 0, y: 0, w, h }); this.tall = this.s.wide < 110; if (was != null && was !== this.tall && this.phase === 'choose') this.seat(); }
   destroy() { cancelAnimationFrame(this.raf); this.s.clear(); this.canvas?.remove(); this.canvas = null; }
   tick(dt) { if (!this.canvas) return; if (this.phase === 'choose' && !this.held) this.waiting(dt); this.s.frame(dt); }
 
-  // ------------------------------------------------------------------ the four places
+  // ------------------------------------------------------------------ the places
   set() {
     const s = this.s, im = this.img; this.phase = 'choose'; this.at = {};
-    const put = { stage: () => s.add({ img: im.stage, h: 37, shadow: 0 }), dada: () => s.add({ img: im.dada, h: 42, shadow: 10 }), boat: () => s.add({ draw: (g, u) => this.boatPicture(g, u), h: 26, w: 45, z: 2 }), back: () => s.add({ img: im.back, h: 44, shadow: 10 }) };
-    for (const p of this.places) { const a = this.at[p] = Object.assign(put[p](), { place: p }); const old = this.o.there?.[p]; if (old?.marks) { const card = signOf(old.marks); a.old = s.add({ img: card, aspect: card.width / card.height, from: 'middle', z: 3 }); } }
+    const put = { stage: () => s.add({ img: im.stage, h: 37, shadow: 0 }), dada: () => s.add({ img: im.dada, h: 42, shadow: 10 }), boat: () => s.add({ draw: (g, u, b) => this.boatPicture(g, u * b.h / b.h0), h: 26, w: 45, tall: 44 }), back: () => s.add({ img: im.back, h: 44, shadow: 10 }),
+      door: () => s.add({ draw: (g, u, b) => housePicture(g, u * b.h / b.h0, im.house, b), h: HOUSE.h, w: HOUSE.w, tall: HOUSE.h, open: 0 }), cake: () => s.add({ img: im.cake, h: CAKE.h, shadow: 15 }) };
+    for (const p of this.places) { const a = this.at[p] = Object.assign(put[p](), { place: p }); const old = this.o.there?.[p]; if (old?.marks) { const card = this.cardFor(p, old.marks); a.old = s.add({ img: card, aspect: card.width / card.height, from: 'middle', z: 3 }); } }
     const card = signOf(this.o.marks); this.sign = s.add({ img: card, aspect: card.width / card.height, from: 'middle', z: 9, h: 10 }); this.seat(); s.before = g => this.marksOn(g);
     // They come up one after the other, and the sign drops in from where she wrote it.
     this.places.forEach((p, i) => { const a = this.at[p], y = a.y; a.alpha = 0; void s.script(async () => { await s.wait(120 + i * 110); a.alpha = 1; s.play('pop'); await s.to(a, { sy: 1, sx: 1 }, 320, 'back', { sy: .3, sx: 1.2 }); a.y = y; }); });
     const h = this.sign.h; void s.to(this.sign, { h }, 420, 'back', { h: h * 1.5 });
   }
+  /** Iced on the cake, painted on a board anywhere else. */
+  cardFor(p, marks) { return p === 'cake' ? icingOf(marks) : signOf(marks); }
   seat() {
-    const t = this.tall, spot = t ? { stage: [.27, 45, .92], dada: [.75, 44, .92], boat: [.28, 1, 1], back: [.77, 0, 1] } : { stage: [.13, 1, .86], dada: [.375, 0, 1], boat: [.63, 1, .84], back: [.88, 0, 1] }, n = this.places.length;
-    this.places.forEach((p, i) => { const a = this.at[p], [x, y, k] = spot[p]; a.x = !t && n < 4 ? [.17, .5, .83][i] : x; a.y = y; a.home = { x: a.x, y }; a.h0 ??= a.h; a.h = a.h0 * k; a.k = k; a.z = t ? (y > 10 ? 1 : 2) : 2; });
-    const g = this.sign; g.hx = .5; g.hy = t ? 99 : 66; g.h = Math.min(t ? 19 : 20, (t ? 66 : 74) / g.aspect); g.full = g.h; g.x = g.hx; g.y = g.hy; this.hang();
+    // On its side: two at the back, and the rest along the front. Upright: three rows of two.
+    const t = this.tall, spot = t ? { stage: [.25, 60, .76], door: [.75, 61, 1], dada: [.76, 26, .76], cake: [.27, 27, .94], boat: [.28, -9, .84], back: [.77, -10, .78] } : { stage: [.185, 30, .76], door: [.82, 31, .98], dada: [.115, -8, .84], boat: [.375, -8, .8], back: [.63, -9, .82], cake: [.86, -8, .84] }, front = ['dada', 'boat', 'back', 'cake'].filter(p => this.places.includes(p));
+    for (const p of this.places) { const a = this.at[p], [x, y, k] = spot[p]; a.x = !t && front.length < 4 && front.includes(p) ? [.17, .49, .82][front.indexOf(p)] : x; a.y = y; a.home = { x: a.x, y }; a.h0 ??= a.h; a.h = a.h0 * k; a.k = k; a.z = t ? (y > 50 ? 1 : y > 10 ? 1.4 : 2) : y > 10 ? 1 : 2; }
+    const g = this.sign; g.hx = .5; g.hy = t ? 104 : 71; g.h = Math.min(t ? 18 : 19, (t ? 62 : 66) / g.aspect); g.full = g.h; g.x = g.hx; g.y = g.hy; this.hang();
   }
   /** Where a sign hangs on each of them, in units from its feet, and how much room there is. */
-  spotOn(p, a = this.at[p]) { const k = a.h / (a.h0 || a.h), [dy, w, h] = { stage: [28.6, 25, 9.5], dada: [17, 23, 9.5], boat: [9.4, 27, 9.5], back: [22.6, 19, 8.6] }[p]; return { x: a.x + (p === 'boat' ? -1.5 * k / this.s.wide : 0), y: a.y + dy * k, w: w * k, h: h * k }; }
+  spotOn(p, a = this.at[p]) { const k = a.h / (a.h0 || a.h), [dy, w, h, dx = 0] = { stage: [28.6, 25, 9.5], dada: [17, 23, 9.5], boat: [9.4, 27, 9.5, -1.5], back: [22.6, 19, 8.6], door: HOUSE.sign, cake: CAKE.sign }[p]; return { x: a.x + dx * k / this.s.wide, y: a.y + dy * k, w: w * k, h: h * k }; }
   fit(card, q) { return Math.min(q.h, q.w / card.aspect); }
   hang() { for (const p of this.places) { const a = this.at[p]; if (a.old) { const q = this.spotOn(p); Object.assign(a.old, { x: q.x, y: q.y, h: this.fit(a.old, q), rot: a.rot || 0, alpha: a.alpha, z: a.z + .5 }); } } }
   /** An empty place shows the shape of a sign that is not there yet. */
@@ -94,7 +105,7 @@ export class WhereTo {
     if (this.phase === 'play' || this.phase === 'after') { if (kind === 'down') this.taps++; this.touch?.(kind, at, px, py); }
   }
   under(px, py) { let best = null, d = Infinity; for (const p of this.places) { const q = this.boxAt(p), dx = Math.max(q.x - px, 0, px - q.x - q.w), dy = Math.max(q.y - py, 0, py - q.y - q.h), e = Math.hypot(dx, dy) + Math.hypot(px - q.x - q.w / 2, py - q.y - q.h / 2) * .01; if (Math.hypot(dx, dy) < 26 && e < d) { d = e; best = p; } } return best; }
-  boxAt(p) { const a = this.at[p]; if (p !== 'boat') return this.s.boxOf(a); const u = this.s.u, w = a.w * a.k * u; return { x: this.s.X(a.x) - w / 2, y: this.s.Y(a.y + 34 * a.k), w, h: 36 * a.k * u }; }
+  boxAt(p) { const a = this.at[p]; if (!a.w) return this.s.boxOf(a); const u = this.s.u, w = a.w * a.k * u, h = a.tall * a.k; return { x: this.s.X(a.x) - w / 2, y: this.s.Y(a.y + h), w, h: h * u }; }
   carry(kind, px, py, at) {
     const s = this.s, g = this.sign; this.idle = 0;
     if (kind === 'down') { if (this.showing) { this.showing = false; } const on = s.hit(g, px, py, 10); this.held = { x: px, y: py, on, far: false, dx: at.x - g.x, dy: at.y - g.y }; if (on) { g.z = 12; s.play('tap'); } else this.over = this.under(px, py); return; }
@@ -109,15 +120,17 @@ export class WhereTo {
   go(p) {
     if (this.phase !== 'choose') return; this.phase = 'play'; this.where = p; const s = this.s, a = this.at[p], g = this.sign; this.o.chosen(p); void s.script(async () => {
       const q = this.spotOn(p); s.play('whoosh'); if (a.old) { const old = a.old; a.old = null; void s.to(old, { y: old.y + 30, rot: 2, alpha: 0 }, 500).then(() => s.drop(old), () => {}); }
-      await Promise.all([s.hop(g, { x: q.x, y: q.y }, { ms: 460, high: 10 }), s.to(g, { h: this.fit(g, q), rot: 0 }, 460)]); s.play('place'); s.stars(q.x, q.y, 7); if (p !== 'stage') this.pinned = a; void s.to(a, { sy: 1, sx: 1 }, 260, 'back', { sy: .92, sx: 1.05 });
+      await Promise.all([s.hop(g, { x: q.x, y: q.y }, { ms: 460, high: 10 }), s.to(g, { h: this.fit(g, q), rot: 0 }, 460)]); if (p === 'cake') { g.img = this.cardFor(p, this.o.marks); g.aspect = g.img.width / g.img.height; g.h = this.fit(g, q); s.play('shop_plop'); } s.play('place'); s.stars(q.x, q.y, 7); if (p !== 'stage') this.pinned = a; void s.to(a, { sy: 1, sx: 1 }, 260, 'back', { sy: .92, sx: 1.05 });
       if (p === 'stage') { await s.wait(380); this.o.show(); return; }
       for (const o of this.places) if (o !== p) { const b = this.at[o]; if (b.old) { s.drop(b.old); b.old = null; } void s.to(b, { alpha: 0 }, 260).then(() => s.drop(b), () => {}); }
-      this.mid = this.tall ? .5 : .43; this.low = s.floor = this.tall ? 13 : 2; a.z = 3; const k = 1.22 / a.k; await s.to(a, { x: this.mid, y: this.low, h: a.h * k }, 460); this.o.sayWord(); await s.wait(260);
-      await this[p](a); this.ring = null; this.phase = 'after'; this.o.done(p);
+      this.mid = this.tall ? .5 : .43; this.low = s.floor = this.tall ? 13 : 2; a.z = 3; await s.to(a, { x: this.mid, y: this.low, h: a.h0 * (p === 'door' ? 1.5 : 1.22) }, 460); this.o.sayWord(); await s.wait(260);
+      await this.rest; await (p === 'door' ? door(this, a) : p === 'cake' ? cake(this, a) : this[p](a)); this.ring = null; this.phase = 'after'; this.o.done(p);
     });
     // The sign rides on whatever it hangs on.
     const ride = s.tick; s.tick = dt => { ride?.(dt); const b = this.pinned; if (!b || this.loose) return; const q = this.spotOn(p, b), c = Math.cos(b.rot || 0), n = Math.sin(b.rot || 0), dy = (q.y - b.y) * (b.sy ?? 1); g.x = q.x + n * dy / s.wide; g.y = b.y + c * dy; g.rot = b.rot || 0; g.h = this.fit(g, q); if (this.dry != null) g.y = Math.max(g.y, this.dry); g.sx = p === 'back' ? Math.abs(b.sx) : 1; g.alpha = p === 'back' && this.hidden ? 0 : 1; g.z = b.z + .5; };
   }
+  /** Who else is about: never the one whose name it is. As it jumps, as it sits, how big, its noise. */
+  friends() { const w = this.o.word, im = this.img; return [w === 'BEAR' ? [im.penguin, im.penguin, 20, 'giggle'] : [im.bearleap, im.bearlaugh, 25, 'boing'], /^(CAT|CHELLAR)$/.test(w) ? [im.penguin, im.penguinfall, 20, 'giggle'] : [im.catleap, im.catlaugh, 21, 'meow']]; }
   async forTouch(ms, ring = null) { const n = this.taps; this.ring = ring; await this.s.until(() => this.taps > n, ms); this.ring = null; return this.taps > n; }
   async puff(a) { const s = this.s; s.burst(a.x, a.y + a.h * .5, { n: 20, colors: ['#ffffff', '#ffe3ee', '#fff2c4'], size: 4.4, up: 18, out: 24, fall: 8, life: 600 }); }
 
@@ -172,13 +185,13 @@ export class WhereTo {
     s.play('pond_swim'); await s.to(this, { lake: 1 }, 520, 'out'); s.splash(mid, wl, 1.1);
     const board = async (img, sit, h, sound, down) => { const c = s.add({ wet: true, img, h, x: this.crew.length % 2 ? 1.15 : -.15, y: this.low + 4, z: this.crew.length ? 2.4 + this.crew.length * .1 : 3, free: true }); this.crew.push(c); const i = this.crew.length - 1, x = mid + [0, -.095, .1, .02][i] * (this.tall ? 1.35 : 1); s.play('spring'); await s.hop(c, { x, y: wl + 9 + (i === 3 ? 15 : 0) }, { ms: 620, high: 34 }); c.free = false; if (sit) c.img = sit; s.play(sound); s.splash(mid - .12, wl, .7); s.splash(mid + .12, wl, .7); await s.to(this, { sink: down }, 420, 'back'); };
     const ring = () => ({ x: this.sail, y: wl + 26, r: 12 }), cap = this.o.picture; await board(cap, null, this.o.person ? 33 : 26, voiceOf(word), 2); await s.wait(250);
-    const who = [/^BEAR$/.test(word) ? ['penguin', 'penguin', 20, 'giggle'] : ['bearleap', 'bearlaugh', 25, 'boing'], /^(CAT|CHELLAR)$/.test(word) ? ['penguin', 'penguinfall', 20, 'giggle'] : ['catleap', 'catlaugh', 21, 'meow']];
-    for (const [i, [img, sit, h, sound]] of who.entries()) { await this.forTouch(i ? 3200 : 4600, ring); await board(im[img], im[sit], h, sound, 5 + i * 3.5); await s.wait(260); }
-    // And Daddy, from very high up, with his two spoons.
-    await this.forTouch(3600, ring); s.play('fall_whistle'); const d = s.add({ wet: true, img: im.dive, h: 42, x: mid + .02, y: 120, z: 2.9, free: true }); this.crew.push(d); await s.to(d, { y: wl + 22 }, 620, 'in'); d.img = im.row; d.h = 31; d.y = wl + 24; d.free = false; s.play('shop_thunk'); s.shake = .7; s.splash(mid, wl, 2); await s.to(this, { sink: 13 }, 260, 'back'); await s.wait(420); for (let i = 0; i < 4; i++) { s.play(i % 2 ? 'pond_lip' : 'pond_drop'); s.burst(mid + (i - 1.5) * .06, wl, { n: 3, colors: ['#eafcff'], size: 1.2, up: 14, out: 4, fall: -6, life: 700 }); await s.to(this, { sink: 14 + i * 1.2 }, 210); }
+    for (const [i, [img, sit, h, sound]] of this.friends().entries()) { await this.forTouch(i ? 3200 : 4600, ring); await board(img, sit, h, sound, 5 + i * 3.5); await s.wait(260); }
+    // And Daddy, from very high up, with his two spoons. (Dada, when Daddy is the captain.)
+    const jumper = word === 'DADDY' ? { dive: im.dadacheer, row: im.dadalaugh, wet: im.dadawater } : { dive: im.dive, row: im.row, wet: im.wet || im.dizzy };
+    await this.forTouch(3600, ring); s.play('fall_whistle'); const d = s.add({ wet: true, img: jumper.dive, h: 42, x: mid + .02, y: 120, z: 2.9, free: true }); this.crew.push(d); await s.to(d, { y: wl + 22 }, 620, 'in'); d.img = jumper.row; d.h = 31; d.y = wl + 24; d.free = false; s.play('shop_thunk'); s.shake = .7; s.splash(mid, wl, 2); await s.to(this, { sink: 13 }, 260, 'back'); await s.wait(420); for (let i = 0; i < 4; i++) { s.play(i % 2 ? 'pond_lip' : 'pond_drop'); s.burst(mid + (i - 1.5) * .06, wl, { n: 3, colors: ['#eafcff'], size: 1.2, up: 14, out: 4, fall: -6, life: 700 }); await s.to(this, { sink: 14 + i * 1.2 }, 210); }
     // Down it goes, and only her word stays dry.
     s.play('hose_swell'); void s.to(this, { sink: 46 }, 900, 'in'); await s.wait(500); this.loose = true; const g0 = this.sign; await s.to(g0, { y: wl + 7, rot: 0, x: mid }, 420, 'back'); const bob = s.tick; let float = true; s.tick = dt => { bob(dt); if (float) { g0.y = wl + 6 + Math.sin(s.t / 360) * 1.2; g0.rot = Math.sin(s.t / 500) * .09; } };
-    s.splash(mid, wl, 1.8); await s.wait(520); for (const [i, c] of this.crew.entries()) { if (!i) continue; c.free = true; c.z = 4.6; c.img = i === 3 ? im.wet || im.dizzy : c.img; c.h = i === 3 ? 38 : c.h; c.x = clamp(mid + [0, -.27, .27, .15][i] * (this.tall ? 1.25 : 1), .1, .9); c.y = wl - 40; c.rot = 0; void s.script(async () => { await s.wait(i * 170); s.play(i === 3 ? 'pond_swim' : 'pop'); s.splash(c.x, wl, 1); await s.to(c, { y: wl - c.h * .5 }, 420, 'back'); }); }
+    s.splash(mid, wl, 1.8); await s.wait(520); for (const [i, c] of this.crew.entries()) { if (!i) continue; c.free = true; c.z = 4.6; c.img = i === 3 ? jumper.wet : c.img; c.h = i === 3 ? 38 : c.h; c.x = clamp(mid + [0, -.27, .27, .15][i] * (this.tall ? 1.25 : 1), .1, .9); c.y = wl - 40; c.rot = 0; void s.script(async () => { await s.wait(i * 170); s.play(i === 3 ? 'pond_swim' : 'pop'); s.splash(c.x, wl, 1); await s.to(c, { y: wl - c.h * .5 }, 420, 'back'); }); }
     await s.wait(900); s.play('giggles'); await s.wait(500);
     // Up again, with only its captain.
     float = false; s.play('slide_up'); s.splash(mid, wl, 2); await s.to(this, { sink: 1.5 }, 700, 'back'); this.loose = false; s.play(voiceOf(word)); s.play('success'); s.stars(mid, wl + 40, 10);
@@ -191,7 +204,7 @@ export class WhereTo {
   async back(a) {
     const s = this.s, im = this.img, H = a.h, mid = this.mid, low = this.low, voice = voiceOf(this.o.word), wide = this.tall ? .3 : .24; this.hidden = false;
     const face = (front, img) => { this.hidden = front; a.img = img || (front ? im.front : im.back); }, half = async (front, img, ms = 120) => { await s.to(a, { sx: .08 }, ms, 'in'); face(front, img); await s.to(a, { sx: 1 }, ms, 'out'); };
-    const bear = s.add({ img: im.bearlaugh, x: mid - wide, y: -40, h: 27, z: 2, alpha: 0 }), cat = s.add({ img: im.catlaugh, x: mid + wide, y: -40, h: 23, z: 2, alpha: 0, mirror: true });
+    const [one, two] = this.friends(), bear = s.add({ img: one[1], x: mid - wide, y: -40, h: one[2] + 2, z: 2, alpha: 0 }), cat = s.add({ img: two[1], x: mid + wide, y: -40, h: two[2] + 2, z: 2, alpha: 0, mirror: true });
     const up = async on => { for (const f of [bear, cat]) if (on) { f.alpha = 1; f.sy = .1; } await Promise.all([bear, cat].map(f => s.to(f, { sy: on ? 1 : .05 }, on ? 240 : 110, on ? 'back' : 'in'))); if (!on) bear.alpha = cat.alpha = 0; }; bear.y = cat.y = low;
     await s.wait(300); await up(true); s.play('giggle'); await s.wait(520);
     const n = 4, ring = () => ({ x: a.x, y: a.y + a.h * .58, r: 11 });
@@ -202,8 +215,8 @@ export class WhereTo {
     // It must be behind him. Round and round, faster and faster.
     await this.forTouch(2600, () => ({ x: a.x, y: a.y + a.h * .5, r: 11 })); s.play('whoosh'); void up(true); for (let i = 0; i < 11; i++) { await half(i % 2 === 1, null, Math.max(38, 105 - i * 9)); if (i % 3 === 0) s.play(i % 2 ? 'whoosh' : 'boing'); }
     face(true, im.dizzy); s.play('shop_wobble'); s.stars(a.x, a.y + a.h, 8); for (let i = 0; i < 6; i++) await s.to(a, { rot: i % 2 ? .12 : -.12, x: mid + (i % 2 ? .02 : -.02) }, 170); await s.to(a, { rot: 0, x: mid }, 160); await half(false); s.play('giggles');
-    // And here comes the thing itself. It can read: he must be one of them.
-    for (const f of [bear, cat]) f.sy = 1; const pal = s.add({ img: this.o.picture, x: 1.2, y: low, h: this.o.person ? H * .92 : 27, z: 3.6, shadow: 9 }), near = mid + (this.tall ? .24 : .17); void s.to(cat, { x: mid + wide * 1.45, alpha: this.tall ? 0 : 1 }, 500); s.play(voice); await s.walk(pal, near, { ms: 1000, bob: 3 }); pal.mirror = false;
+    // And here comes the thing itself. It can read: he must be one of them. (Mama, when it says who he is.)
+    for (const f of [bear, cat]) f.sy = 1; const pal = s.add({ img: this.o.word === 'DADDY' ? im.mama : this.o.picture, x: 1.2, y: low, h: this.o.person ? H * .92 : 27, z: 3.6, shadow: 9 }), near = mid + (this.tall ? .24 : .17); void s.to(cat, { x: mid + wide * 1.45, alpha: this.tall ? 0 : 1 }, 500); s.play(voice); await s.walk(pal, near, { ms: 1000, bob: 3 }); pal.mirror = false;
     await this.forTouch(2600, () => ({ x: pal.x, y: pal.y + pal.h * .5, r: 10 })); s.play(voice); await s.hop(pal, {}, { high: 6, ms: 320 }); s.play('mwah'); s.burst(mid + .08, low + H * .7, { n: 7, shape: 'heart', colors: ['#e8476a', '#ff9fb2'], size: 2.6, up: 24, out: 16, fall: 12, life: 900 }); void s.to(pal, { x: near - .035 }, 160).then(() => s.to(pal, { x: near }, 200), () => {}); await s.wait(260);
     await half(true, im.huh, 70); s.play('boing'); await s.hop(a, {}, { high: 20, ms: 460 }); await s.wait(300); await half(false); s.play('giggles'); this.pal = pal;
     this.touch = kind => { if (kind !== 'down' || this.busy) return; this.busy = true; void s.script(async () => { s.play(voice); void up(false); await half(true, im.huh); s.play('shop_hmm'); await s.wait(520); await half(false); s.play('giggle'); void s.hop(this.pal, {}, { high: 6, ms: 320 }); await up(true); this.busy = false; }); };

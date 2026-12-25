@@ -252,7 +252,7 @@ export const stories = {
 
   _openEntry(params = {}) {
     const saved = storyState.get();
-    if (params.picnic && this._picnics) this._showPicnics();
+    if (params.picnic && this._picnics) this._showPicnics(true);
     else if (params.view === "book") this._showBook();
     else if (getStory(params.storyId)) return this._start(params.storyId, !!params.fresh);
     else {
@@ -668,13 +668,16 @@ export const stories = {
     this._markIdle("library");
   },
 
-  _showPicnics() {
+  /** Straight from the picnic (`trip`), the doorway is the one she knows, home to the valley.
+   *  Picked off the shelf, it goes back to the shelf like every other book here. */
+  _showPicnics(trip = this.mode === "picnics" && this._fromTrip) {
+    this._fromTrip = trip;
     this._stopNarration();
     this._closePicnic?.();
     this.mode = "picnics";
     this.story = null;
-    // Share the book's way back to this shelf. Never replace the story draft.
-    this.root.dataset.storyMode = "book";
+    // Never replace the story draft.
+    this.root.dataset.storyMode = trip ? "voyage" : "book";
     this._closePicnic = openPicnicBook(this.main, this._picnics, {
       tap: (button, action) => this._tap(button, action),
       active: () => !this._busy && !this._saveProblem && !session.isBreakLocked(),
@@ -1271,6 +1274,7 @@ export const stories = {
   async onBack() {
     if (!this._alive || this._busy || this._heldPointers?.size) return;
     if (this._saveProblem && !await this.beforeLeave()) return;
+    if (this.mode === "picnics" && this._fromTrip) { router.go("map", {}, { dir: "right" }); return; }
     if (this.mode === "story" || this.mode === "complete" || this.mode === "book" || this.mode === "picnics") this._showLibrary();
     else router.go("map", {}, { dir: "right" });
   },

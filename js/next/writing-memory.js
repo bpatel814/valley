@@ -83,6 +83,9 @@ export function stageFor(char) { return letterRow(char).stage; }
 /** Which letters of a word open on that guess, not on anything she has done here. */
 export const unsureFor = word => [...String(word || '').toUpperCase()].map(char => !!letterRow(char).guess);
 
+/** Has she written this whole word with no help? Then she may have it on a blank card. (Her name she has written for a long time.) */
+export const knows = word => { const id = String(word || '').toUpperCase(); return (id === HERS && settings.get()?.valleyProfile === 'rayna') || (shelf.words[id]?.alone || 0) > 0; };
+
 /** The guide each letter of a word opens with. At most one letter a word is on blank
  * paper; it takes turns among the ones that are ready. */
 export function shownFor(word) {
@@ -171,4 +174,4 @@ export async function letterStages() { await ready(); return Object.fromEntries(
 /** Every word she has finished here, newest writing last. */
 export async function written() { await ready(); return Object.keys(shelf.words); }
 
-export default { ready, forget, stageFor, shownFor, unsureFor, finish, flush, growth, written, normaliseWriting, WRITING_KEY };
+export default { ready, forget, stageFor, knows, shownFor, unsureFor, finish, flush, growth, written, normaliseWriting, WRITING_KEY };

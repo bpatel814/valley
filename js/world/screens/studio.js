@@ -478,6 +478,7 @@ export const studio = {
       }
       this._loading = false;
       this._edits = [];
+      this._bringFriends(visit);
       // Closed the game right after clearing? Undo can still bring that page back today.
       if (!studioPageMarked(this._document)) void loadSweptPage().then(page => {
         if (!page || !this._alive || visit !== this._visit || this._swept || studioPageMarked(this._document)) return;
@@ -707,6 +708,15 @@ export const studio = {
       button.classList.toggle("is-selected", selected);
       button.setAttribute("aria-pressed", String(selected));
     }
+  },
+
+  /** Somebody to ride on her lines (js/next/paint). They live over the picture and never in it. */
+  _bringFriends(visit) {
+    if (this._friends || !nextHomeOn()) return;
+    void import("../../next/paint/friends.js").then(({ Friends }) => {
+      if (!this._alive || visit !== this._visit || this._friends) return;
+      this._friends = new Friends(this, { crew: this._crew, calm: reducedPaintMotion });
+    }).catch(error => console.info('[paint] nobody came', error?.name, error?.message));
   },
 
   /** Her picture is kept and the paper is clean: someone may come by for her. Never while she draws. */
@@ -1110,6 +1120,7 @@ export const studio = {
     };
     sfx.play(this._liveStroke.brush === 'snow' ? 'ink_touch' : 'brush_dab');
     if (this._liveStroke.brush === 'sparkle' && !reducedPaintMotion()) this._twinkling = this._liveStroke.id;
+    this._friends?.begin();
     this._scheduleRender();
     this._updateActions();
   },
@@ -1136,6 +1147,7 @@ export const studio = {
 
   _strokeEnd(_points, detail = {}) {
     if (this._liveStroke) {
+      const line = this._liveStroke;
       sfx.stopScratch();
       // A touch the system took back before it went anywhere was not a mark she made.
       const nothing = detail.cancelled && this._lineType === 'touch' && this._liveTravel() < 10;
@@ -1146,6 +1158,7 @@ export const studio = {
         this._autosave();
       }
       this._liveStroke = null;
+      this._friends?.end(this._document.strokes.includes(line) ? line : null);
     }
     if (this._drag) this._dragEnd(detail);
     if (this._liveStamp) {
@@ -1800,6 +1813,7 @@ export const studio = {
 
   _updateActions() {
     this._updateStartCue();
+    if (!this.pen?.drawing) this._friends?.look();
     // A finger or palm on the paper no longer greys the controls: tapping one
     // settles that contact first (see _button and _releaseRestingInput).
     const blocked = !!(this._loading || this._saving);
@@ -1891,6 +1905,7 @@ export const studio = {
       this.canvas.height = height;
     }
     this._scheduleRender();
+    this._friends?.look();
   },
 
   _scheduleRender() {
@@ -2177,6 +2192,7 @@ export const studio = {
   async beforeBreak() { await this._pendingSave?.catch(() => undefined); return this.beforeLeave(); },
 
   unmount() {
+    this._crew = this._friends?.destroy() || this._crew; this._friends = null;
     this._onward?.destroy(); this._onward = null;
     this._idleHelp?.(); this._idleHelp = null; this._offIdleSettings?.(); this._offIdleSettings = null; this._idleMotion?.cancel?.(); this._idleMotion = null;
     this._flight?.cancel();

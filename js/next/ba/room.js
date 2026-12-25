@@ -66,7 +66,7 @@ class BaRoom {
       })]);
     if (!this.alive) return;
     this.state = freshToran(state); this.words = words; this.shop = shop;
-    this.pictures = (pictures || []).map(row => ({ id: String(row.key), src: this.sourceOf(row.png) })); // newest first
+    this.pictures = (pictures || []).map(row => ({ id: String(row.key), src: this.sourceOf(row.png), page: row.kind === 'studio' ? row.document : null })); // newest first
     if (pictures) this.state.wall = this.state.wall.filter(p => this.pictures.some(q => q.id === p.id));
     this.state.visits++;
     const root = this.root = make('main', 'fh-room next-ba');
@@ -89,7 +89,7 @@ class BaRoom {
     if (this.words.has(this.fresh)) this.later(() => { const who = HOSTS.find(h => !this.state.worn[h]) || 'dada', tag = this.rug.querySelector('.nb-tag'); this.hop(who); sfx.play('sparkle'); void this.say('stick'); if (tag) this.point(tag, this.people.get(who).b); }, 700);
     else this.hello();
     this.idle(FIRST_HINT_MS);
-    this.turned = () => { for (const p of this.people.values()) this.fit(p); for (const s of this.slots || []) if (!s.key) { s.el.style.width = Math.min(s.w, this.root.clientWidth * .18) + 'px'; } }; addEventListener('resize', this.turned);
+    this.turned = () => { for (const p of this.people.values()) this.fit(p); for (const s of this.slots || []) if (!s.key) { s.el.style.width = Math.min(s.w, this.root.clientWidth * .18) + 'px'; } this.rider?.destroy(); this.rider = null; clearTimeout(this.sitting); this.sitting = setTimeout(() => { if (this.alive) void this.sitOnOne(); }, 260); this.timers.add?.(this.sitting); }; addEventListener('resize', this.turned);
   }
   sourceOf(png) { if (!(png instanceof Blob)) return png; const url = URL.createObjectURL(png); this.urls.push(url); return url; }
 
@@ -338,11 +338,19 @@ class BaRoom {
   }
 
   // ------------------------------------------------------------------ her pictures
-  hangAll() { this.wall.replaceChildren(); for (const p of this.state.wall) this.hangOne(p); }
+  hangAll() { this.wall.replaceChildren(); for (const p of this.state.wall) this.hangOne(p); void this.sitOnOne(); }
+  /** One of her toys sits on the lines of her newest painting here, still, until she touches it. */
+  async sitOnOne() {
+    this.rider?.destroy(); this.rider = null; const pic = this.pictures.find(q => q.page?.strokes?.length && this.state.wall.some(w => w.id === q.id)); if (!pic) return;
+    try {
+      const [{ rideOnPicture }, { toyToday }] = await Promise.all([import('../paint/picture.js'), import('../paint/cast.js')]), b = this.wall.querySelector(`[data-key="${CSS.escape(pic.id)}"]`); if (!this.alive || !b || this.rider) return;
+      this.rider = rideOnPicture(b, pic.page, { who: toyToday(session.today()), calm: this.calm }); if (this.rider) this.rider.key = pic.id;
+    } catch { /* the picture hangs there all the same */ }
+  }
   hangOne(spot) {
     const pic = this.pictures.find(q => q.id === spot.id); if (!pic) return null;
     const b = press('nb-hung', 'My picture'); b.append(pictureOf(pic.src)); Object.assign(b.style, { left: spot.x + '%', top: spot.y + '%', rotate: spot.tilt + 'deg' });
-    b.addEventListener('click', () => this.swing(spot, b)); this.wall.append(b); return b;
+    b.dataset.key = spot.id; b.addEventListener('click', () => { this.swing(spot, b); if (this.rider?.key === spot.id) this.rider.go(); }); this.wall.append(b); return b;
   }
   hang(id, point) {
     const r = this.wall.getBoundingClientRect(), free = [[27, 27], [73, 33], [30, 74], [72, 77]][this.state.wall.length % 4];
@@ -484,7 +492,7 @@ class BaRoom {
     void router.go('map', {}, { dir: 'right' });
   }
   stop() {
-    this.alive = false; removeEventListener('resize', this.turned); for (const id of this.timers) clearTimeout(id); this.light?.stop(); this.hers?.stop(); this.mandir?.close(); this.mandir = null; for (const url of this.urls) URL.revokeObjectURL(url);
+    this.alive = false; this.rider?.destroy(); this.rider = null; removeEventListener('resize', this.turned); for (const id of this.timers) clearTimeout(id); this.light?.stop(); this.hers?.stop(); this.mandir?.close(); this.mandir = null; for (const url of this.urls) URL.revokeObjectURL(url);
     this.home?.destroy?.(); this.mute?.destroy?.(); speech.cancel(); this.host.classList.remove('family-home', 'next-ba-host');
   }
 }

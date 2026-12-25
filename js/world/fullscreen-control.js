@@ -79,8 +79,9 @@ export function mountFullscreenControl({ doc = globalThis.document, win = global
     button.style.top = spot.top + 'px';
     button.style.width = button.style.height = spot.size + 'px';
   };
-  let queued = 0;
-  const later = () => { if (!queued) queued = win.requestAnimationFrame(place); };
+  let queued = 0, settle = 0;
+  // Look once more when things have come to rest: a paper turning over is in the way only for a moment.
+  const later = () => { if (!queued) queued = win.requestAnimationFrame(place); win.clearTimeout?.(settle); settle = win.setTimeout?.(place, 800) || 0; };
   button.addEventListener('click', async () => {
     try { sfx.play('tap'); } catch (_) {}
     if (!fullscreenElement(doc)) await enterFullscreen(doc);
@@ -107,6 +108,7 @@ export function mountFullscreenControl({ doc = globalThis.document, win = global
       win.removeEventListener('resize', later);
       offEnter?.(); offLeave?.(); watcher?.disconnect();
       if (queued) win.cancelAnimationFrame(queued);
+      win.clearTimeout?.(settle);
       button.remove();
     },
   };

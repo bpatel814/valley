@@ -1,0 +1,40 @@
+/* paint-friends.css - whoever is riding on her lines in Paint, and whoever is waiting for a turn. */
+.paint-friends { --k: 1; position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; border-radius: 18px; }
+.paint-rider { position: absolute; left: calc(var(--k) * -42px); top: calc(var(--k) * -42px); width: calc(var(--k) * 84px); height: calc(var(--k) * 84px); will-change: transform; transition: opacity .28s ease; }
+.paint-friends .paint-who, .paint-friends .paint-wheel { border: 0; border-radius: 0; background: none; box-shadow: none; box-sizing: border-box; }
+.paint-friends .paint-who { transform-origin: 50% 100%; position: absolute; left: 50%; bottom: calc(var(--k) * 13px); height: calc(var(--k) * 74px * var(--big, 1)); width: calc(var(--k) * 96px); margin-left: calc(var(--k) * -48px); object-fit: contain; object-position: 50% 100%; }
+.paint-friends .paint-who.is-back { transform: scaleX(-1); }
+.paint-board { position: absolute; left: 50%; bottom: calc(var(--k) * 9px); width: calc(var(--k) * 60px); height: calc(var(--k) * 9px); margin-left: calc(var(--k) * -30px); border: calc(var(--k) * 2px) solid #6a3216; border-radius: calc(var(--k) * 7px); background: linear-gradient(#f7b04c, #d97a24); }
+.paint-friends .paint-wheel { position: absolute; top: calc(var(--k) * 1px); left: calc(var(--k) * 5px); width: calc(var(--k) * 17px); height: calc(var(--k) * 17px); }
+.paint-friends .paint-wheel + .paint-wheel { left: auto; right: calc(var(--k) * 5px); }
+.paint-rider.is-going { opacity: .45; }
+.paint-rider.is-leaving { opacity: 0; }
+
+/* Beside the paper, never on it. */
+.paint-wait { position: absolute; z-index: 4; right: 8px; bottom: 12px; width: 112px; height: 118px; padding: 0; border: 0; background: none; }
+.paint-wait[hidden] { display: none; }
+.paint-wait img { width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; }
+.paint-wait.is-new img { animation: paint-wait-in .42s cubic-bezier(.3, 1.5, .5, 1) both; }
+.paint-wait:active img { scale: .92; }
+@keyframes paint-wait-in { from { transform: translateY(70%); opacity: 0; } to { transform: none; opacity: 1; } }
+.studio.is-stamp .paint-wait { opacity: 1; }
+/* The basket: everybody in, and the paper is only paper. Their heads look over its edge. */
+.paint-basket { position: absolute; z-index: 4; right: 12px; bottom: 134px; width: 104px; height: 100px; padding: 0; border: 0; background: none; }
+.paint-basket[hidden] { display: none; }
+.paint-basket.is-full { bottom: 14px; }
+.paint-weave { position: absolute; left: 0; bottom: 0; width: 100%; height: 62%; object-fit: contain; object-position: 50% 100%; pointer-events: none; }
+.paint-weave.is-front { clip-path: inset(46% 0 0 0); }
+.paint-nest { position: absolute; left: 14%; right: 14%; bottom: 14%; height: 84%; display: flex; justify-content: center; align-items: flex-end; pointer-events: none; }
+.paint-nest img { flex: 0 1 auto; width: 62%; height: 100%; min-width: 0; margin: 0 -9%; object-fit: contain; object-position: 50% 100%; }
+.paint-basket:active { scale: .94; }
+@media (orientation: portrait), (max-aspect-ratio: 1.15) { .paint-basket { right: 132px; bottom: 12px; } .paint-basket.is-full { right: 14px; bottom: 12px; } }
+/* An iPad on its side with the browser's own bars showing. */
+@media (orientation: landscape) and (max-height: 760px) { .paint-wait { width: 100px; height: 100px; bottom: 8px; } .paint-basket { bottom: 112px; height: 84px; } .paint-basket.is-full { bottom: 10px; } }
+@media (max-width: 599px) { .paint-basket { left: 4px; right: auto; bottom: 8px; width: 80px; height: 78px; } .paint-basket.is-full { left: auto; right: 4px; bottom: 8px; } }
+@media (orientation: landscape) and (max-height: 520px) { .paint-wait, .paint-wait[hidden] { display: none; } .paint-basket, .paint-basket.is-full { right: 12px; bottom: 6px; width: 76px; height: 62px; } }
+@media (max-height: 520px), (max-width: 599px) { .paint-wait { width: 84px; height: 88px; right: 4px; bottom: 6px; } }
+@media (prefers-reduced-motion: reduce) { .paint-wait.is-new img { animation: none; } }
+.reduced-motion .paint-wait.is-new img { animation: none; }
+/* Someone who came to fetch her stands there instead. */
+.studio:has(.onward.is-left) :is(.paint-wait, .paint-basket) { visibility: hidden; }
+.paint-friends.is-on-picture { overflow: visible; border-radius: 0; z-index: 1; }

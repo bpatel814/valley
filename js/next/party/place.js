@@ -10,6 +10,7 @@ import { prefersReducedMotion } from '../../world/scene.js';
 import { personPose } from '../../data/people.js';
 import { PHRASES } from '../../data/phrases.js';
 import settings from '../../state/settings.js';
+import { isPreviewRouteEnabled } from '../../data/preview-access.js';
 import sfx from '../../audio/sfx.js';
 import speech from '../../audio/speech.js';
 import { pictureOf } from '../entry.js';
@@ -67,11 +68,18 @@ export class Place {
     const touch = e => { if (e.type === 'pointerdown' || e.buttons) { this.touched = performance.now(); this.hand.hidden = true; } };
     for (const type of ['pointerdown', 'pointermove']) root.addEventListener(type, touch, { capture: true });
     const newDay = this.now.day !== todayKey(); this.now.visits++; this.now.day = todayKey(); this.newDay = newDay && this.now.visits > 1;
+    await this.lend(); if (!this.alive) return;
     this.script.build(this); for (const need of needsOf(this.now.id)) this.dressNeed(need);
     void saveParty(this.save);
     this.watch();
     // The router shows the yard as soon as this returns; the welcome plays to somebody.
     this.busy = true; void this.wait(700).then(() => { this.busy = false; return this.arrivals(); });
+  }
+
+  /** A room a grown-up has switched off is never asked for: the family brings that one. */
+  async lend() {
+    const open = route => router.registered().includes(route) && isPreviewRouteEnabled(route) && settings.isActivityEnabled(route), closed = missing(this.now).filter(n => !open(n.route)); if (!closed.length || this.now.held) return;
+    const { standIn } = await import('./standin.js'); for (const [i, need] of closed.entries()) this.now.made[need.kind] = standIn(need, Date.now() + i);
   }
 
   // ------------------------------------------------------------------ where things stand
