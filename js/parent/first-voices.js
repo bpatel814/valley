@@ -54,6 +54,7 @@ export const FIRST_VOICES = [
   ["mkt_job_more_veer", "Mama", "Make “one more” easy to hear."],
   ["cat_paint_foot", "Ba", "Sound like you’re handing her the brush."],
   ["fire_start", "Daddy", "Give one clear invitation to pull."],
+  ["fire_drink", "Daddy", "As if the elephant is thirsty."],
   ["story_party_who", "Mama", "Give her time to choose."],
   ["mkt_job_ways", "Mama", "Make “two kinds” stand out."],
   ["mkt_job_fill", "Ba", "Invite her to fill the empty spaces."],

@@ -37,6 +37,8 @@ export const VALLEY_LINES = {
   "cat_again": "Who's next?",
   "cat_gone": "Where did the cookies go?",
   "fire_start": "Pull the hose!",
+  "fire_drink": "Have a drink!",
+  "fire_slide": "Can you make me a slide?",
   "story_rocket_draw": "Draw a rocket!",
   "story_party_who": "Whose birthday is it?"
 };
@@ -70,7 +72,9 @@ export const GUIDE_REUSE = Object.freeze({
   cat_nope: 'doctor_not_that',
   cat_you: 'word_RAYNA',
   cat_again: 'shop_next',
-  fire_start: 'kite_pull',
+  fire_start: 'ink_start',
+  fire_drink: 'ink_start',
+  fire_slide: 'way_draw',
   story_party_who: 'christmas_give',
   rg_dots: 'ui_dot_to_dot',
   rg_own: 'ui_now_you_draw',

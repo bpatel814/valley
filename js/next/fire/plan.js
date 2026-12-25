@@ -1,77 +1,105 @@
-// plan.js - who is stuck today, where, and what is standing about on the lawn. Pure data.
+// plan.js - what happens today, one problem at a time, and where everything stands. Pure data.
 //
-// A rescue is three problems on one lawn: three little sparks, their big brother under his
-// umbrella, and somebody who climbed too high. Which ponds and tubs her hose goes through
-// decides how the last two turn out, and each can only be used up once, so the third
-// problem always needs a different way round from the second.
+// The whole game is one thing: the elephant's trunk. She pulls it somewhere and it does what
+// a trunk does there. At a fire it squirts. At a pond or a bowl it drinks up what is in it, and
+// squirts that next. At a friend who is stuck it is a slide. At Daddy, well.
+//
+// The one skill is steering: start here, get there, go round what is in the way. A bush is a
+// bush, the trunk does not go through it. How many stand in the way, and how close together,
+// is `level`, and that goes up only when she has been getting there without bumping.
 
-/** What a hose can go through, and what then comes out of it. */
+/** What a trunk can drink up, and what then comes out of it. */
 export const SOURCES = Object.freeze({
-  ducks: { art: 'pond', items: ['duck-fly'], rests: ['duck', 'duck-look'], count: 5, pile: 'ducks-row', call: 'quack', out: 'squeak' },
-  socks: { art: 'laundry', items: ['sock'], rests: ['sock'], count: 6, pile: 'socks-heap', call: 'whoosh', out: 'shop_pop' },
-  bubbles: { art: 'tub', items: ['bubble'], rests: [], count: 7, pile: 'foam', call: 'bubble', out: 'bubble' },
-  flowers: { art: 'flowerbed', items: ['marigold'], rests: ['marigold'], count: 6, pile: 'flowers-heap', call: 'twinkle', out: 'pop' },
-  ladoos: { art: 'ladoobowl', items: ['ladoo'], rests: ['ladoo'], count: 5, pile: '', call: 'mandir_bell', out: 'shop_plop' },
-  colours: { art: 'gulal', items: ['puff-pink', 'puff-blue', 'puff-yellow'], rests: [], count: 6, pile: '', call: 'mandir_rattle', out: 'whoosh' },
+  ducks: { art: 'pond', items: ['duck-fly'], rests: ['duck', 'duck-look'], face: 'duck-look', count: 5, pile: 'ducks-row', call: 'quack', out: 'squeak' },
+  socks: { art: 'laundry', items: ['sock'], rests: ['sock'], face: 'sock', count: 6, pile: 'socks-heap', call: 'whoosh', out: 'shop_pop' },
+  flowers: { art: 'flowerbed', items: ['marigold'], rests: ['marigold'], face: 'marigold', count: 7, pile: 'flowers-heap', call: 'twinkle', out: 'pop' },
+  ladoos: { art: 'ladoobowl', items: ['ladoo'], rests: ['ladoo'], face: 'ladoo', count: 5, pile: '', call: 'mandir_bell', out: 'shop_plop' },
+  bubbles: { art: 'tub', items: ['bubble'], rests: [], face: 'bubble', count: 7, pile: 'foam', call: 'bubble', out: 'bubble' },
 });
 export const SOURCE_IDS = Object.freeze(Object.keys(SOURCES));
+/** What gets the better of the big one, and why. She sees the why first (scene.js, tease): a petal
+ *  makes him almost sneeze, he looks at a ladoo and his tummy rumbles, a bubble lifts him off his
+ *  feet. Nothing is on this list that cannot be guessed like that. `ask` is said while it happens. */
+export const WEAK = Object.freeze({
+  flowers: { ask: 'mandir_say_achoo' }, ladoos: { ask: 'mkt_want_ladoo' }, bubbles: { ask: 'prewrite_bubble' },
+});
+/** What somebody up high would like to land in. */
+export const SOFT = Object.freeze(['ducks', 'socks']);
 
 /** Up high. `perch` is where they sit in the painting, `foot` where it stands. */
 export const TOWERS = Object.freeze({
-  chabutro: { h: .44, perch: [.5, .055], foot: [.5, .98] },
-  tree: { h: .56, perch: [.25, .42], foot: [.55, .98] },
-  roof: { h: .43, perch: [.5, .22], foot: [.5, .98] },
+  chabutro: { h: .50, perch: [.5, .055], foot: [.5, .98] },
+  tree: { h: .62, perch: [.25, .42], foot: [.55, .98] },
+  roof: { h: .50, perch: [.5, .22], foot: [.5, .98] },
 });
 export const STUCK = Object.freeze({
-  chellar: { tower: 'chabutro', up: ['cat-peek', 'cat-sit', 'cat-wow'], ask: 'cat-reach', no: 'cat-peek', jump: 'cat-leap', land: 'cat-land', happy: 'cat-laugh', size: .15, call: 'meow' },
-  bear: { tower: 'tree', up: ['bear-peek', 'bear-sit', 'bear-wow'], ask: 'bear-reach', no: 'bear-peek', jump: 'bear-leap', land: 'bear-land', happy: 'bear-laugh', size: .155, call: 'giggle' },
-  daddy: { tower: 'roof', up: ['daddy-up'], ask: 'daddy-up', no: 'daddy-up', jump: 'daddy-fall', land: 'daddy-land', happy: 'daddy-land', size: .2, call: 'shop_hmm' },
+  chellar: { tower: 'chabutro', up: ['cat-peek', 'cat-sit', 'cat-wow'], ask: 'cat-reach', no: 'cat-peek', jump: 'cat-leap', land: 'cat-land', happy: 'cat-laugh', size: .17, call: 'meow' },
+  bear: { tower: 'tree', up: ['bear-peek', 'bear-sit', 'bear-wow'], ask: 'bear-reach', no: 'bear-peek', jump: 'bear-leap', land: 'bear-land', happy: 'bear-laugh', size: .17, call: 'giggle' },
+  daddy: { tower: 'roof', up: ['daddy-up'], ask: 'daddy-up', no: 'daddy-up', jump: 'daddy-fall', land: 'daddy-land', happy: 'daddy-land', size: .22, call: 'shop_hmm' },
 });
 export const GUESTS = Object.freeze({
   daddy: ['daddy-looking', 'daddy-wet'], mama: ['mama-looking', 'mama-crosseyed'], ba: ['ba-looking', 'ba-flap'], hiralba: ['hiralba-looking', 'hiralba-tada'],
 });
-
 /** Who picks her hose to sit down on. */
 export const SITTERS = Object.freeze({
   dada: { sit: 'dada-sit', fly: 'dada-fly', h: .235, say: 'shop_hmm' },
   kitty: { sit: 'kitty-sit', fly: 'kitty-fly', h: .16, say: 'meow' },
   bear: { sit: 'bear-sleep4', fly: 'bear-leap', h: .15, say: 'snore' },
 });
-/** How many things the one up high asks for by picture. None at first: anything soft will do. */
-export const wishesOn = n => n < 2 ? 0 : [1, 2, 0][(n - 2) % 3];
 
-// Shares of the screen's width and height, the same whichever way she holds it. The way
-// from the engine to the tower is clear on purpose: a straight hose goes through nothing.
-export const ENGINE = Object.freeze({ out: [.262, .80], rear: [.085, .655], outTall: [.325, .80], rearTall: [.10, .70] });
-const LAWNS = Object.freeze([
-  { tower: [.77, .56], spots: [[.40, .46], [.52, .89], [.865, .83]], sparks: [[.56, .57], [.67, .77]], tall: [[.50, .67], [.70, .75]], dodge: [.45, .66] },
-  { tower: [.81, .57], spots: [[.31, .47], [.56, .43], [.66, .88]], sparks: [[.44, .62], [.86, .74]], dodge: [.60, .66] },
-  { tower: [.60, .55], spots: [[.33, .46], [.865, .57], [.60, .90]], sparks: [[.46, .70], [.79, .76]], dodge: [.70, .68] },
+/** One problem after another. Nothing is on the lawn before its turn. */
+export function stepsFor(n) {
+  const fire = (...at) => ({ kind: 'fire', at });
+  if (!n) return [fire(0), { ...fire(1), bends: true }, fire(2), { kind: 'drink' }, { kind: 'big' }, { kind: 'slide' }, { kind: 'guest' }];
+  const slide = n % 2 === 0;
+  return [{ ...fire(1), bends: true }, fire(2), { kind: 'big' }, slide ? { kind: 'slide', bends: true } : { kind: 'soft' }, { kind: 'guest' }];
+}
+/** How many different things stand there when the big one comes: one the first time, then she has to choose. */
+export const choices = n => Math.min(3, n + 1);
+
+/* ---- the skill ---- */
+export const LEVELS = 6;
+/** The bushes for a level: how far along the straight way, how far to the side of it, how fat. */
+const BENDS = Object.freeze([
+  [[.52, 0, .085]],                                             // round one
+  [[.52, .02, .105]],                                           // round a fatter one
+  [[.55, .165, .08], [.55, -.165, .08]],                        // between two
+  [[.32, .055, .085], [.62, -.055, .085]],                      // round one side, then the other
+  [[.32, .135, .08], [.32, -.135, .08], [.62, .01, .08]],      // through a narrower gate, then round
+  [[.20, .06, .07], [.42, -.06, .07], [.64, .06, .07]],   // in and out, three times
 ]);
+export function bendsFor(level, from, to) {
+  const list = BENDS[Math.max(0, Math.min(BENDS.length - 1, level))], dx = to[0] - from[0], dy = to[1] - from[1], len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len, z = Math.max(.72, Math.min(1.1, len / .8));
+  return list.map(([k, side, r]) => ({ x: from[0] + dx * k + nx * side * z, y: from[1] + dy * k + ny * side * z, r: r * z }));
+}
+/** A rescue got through with hardly a bump asks a little more next time. One full of bumps asks the same again, or a little less. */
+export function nextLevel(level, bumps, steers) {
+  if (!steers) return level; const up = bumps === 0 ? 1 : bumps > steers * 3 ? -1 : 0; return Math.max(0, Math.min(LEVELS - 1, level + up));
+}
 
+export const ENGINE_ART = { w: .46, tall: .47, out: [.955, .80], cheek: [.80, .55], roof: [.33, .22] };
 const pickNew = (ids, seen, n) => [...ids].sort((a, b) => (seen.filter(x => x === a).length - seen.filter(x => x === b).length) || (seen.lastIndexOf(a) - seen.lastIndexOf(b)) || (ids.indexOf(a) - ids.indexOf(b))).slice(0, n);
 
 /** Rescue number `n`, given what the ones before it had. Least seen first, never a repeat of last time. */
-export function planRescue({ n = 0, kept = [] } = {}) {
+export function planRescue({ n = 0, kept = [], level = 0 } = {}) {
   const last = kept.at(-1), who = pickNew(Object.keys(STUCK), kept.map(k => k.who), 1)[0];
-  const seen = kept.flatMap(k => k.lawn || []);
-  const lawn = LAWNS[n % LAWNS.length], sources = pickNew(SOURCE_IDS, seen, 3);
-  // Whoever is left over from the day before does not stand in the same place.
-  const turn = n % 3, order = sources.map((_, i) => sources[(i + turn) % 3]);
+  const weak = Object.keys(WEAK)[n % 3], others = Object.keys(WEAK).filter(id => id !== weak), stand = [weak, ...others].slice(0, choices(n)), turn = n % stand.length;
   const guests = Object.keys(GUESTS).filter(g => g !== who && g !== last?.who), guest = pickNew(guests, kept.map(k => k.guest), 1)[0];
-  const sitters = Object.keys(SITTERS).filter(s => s !== who && s !== last?.who), sitter = sitters[n % sitters.length];
-  return { n, who, lawn: n % LAWNS.length, sources: order, guest, sitter: n ? sitter : 'dada', rider: last?.who || null };
+  const sitters = Object.keys(SITTERS).filter(s => s !== who && s !== last?.who);
+  return { n, who, weak, sources: stand.map((_, i) => stand[(i + turn) % stand.length]), soft: SOFT[Math.floor(n / 2) % 2], guest, sitter: sitters[n % sitters.length], rider: last?.who || null, level };
 }
+
+// Shares of the screen's width and height. Upright and lying down are two different lawns.
+const WIDE = { fires: [[.62, .60], [.80, .42]], pond: [.66, .72], big: [.80, .80], spots: [[.52, .46], [.55, .92], [.30, .45]], tower: [.80, .86] };
+const TALL = { fires: [[.76, .56], [.70, .36]], pond: [.70, .56], big: [.70, .50], spots: [[.81, .79], [.20, .37], [.36, .57]], tower: [.72, .60] };
 
 /** Everything's place on this screen, in yard units (1 = the short side). */
 export function layoutYard(plan, W, H) {
-  const S = Math.min(W, H), sx = W / S, sy = H / S, at = ([x, y]) => [x * sx, y * sy], tall = W / H < .92, lawn = LAWNS[plan.lawn];
-  const girl = tall ? [.13, .425 * sy] : [.245, .515], helmet = plan.n % 2 === 1;
-  const out = at(tall ? ENGINE.outTall : ENGINE.out), back = at(tall ? ENGINE.rearTall : ENGINE.rear), rear = helmet ? [girl[0] + .01, girl[1] - (tall ? .222 : .208)] : back, tower = at(lawn.tower), spec = TOWERS[STUCK[plan.who].tower];
-  const h = tall ? spec.h * 1.12 : spec.h;
-  return { W, H, S, sx, sy, tall, girl, helmet, out, rear, back, dodge: at(lawn.dodge), tower, towerH: h,
-    spots: plan.sources.map((id, i) => { const [x, y] = at(lawn.spots[i]); return { id, x, y, rx: .115, ry: .085 }; }),
-    sparks: [...(tall && lawn.tall || lawn.sparks).map(at), rear], big: [tower[0] - .13, tower[1] + .06], base: [tower[0], tower[1] + .045] };
+  const S = Math.min(W, H), sx = W / S, sy = H / S, tall = W / H < 1.2, at = ([x, y]) => [x * sx, y * sy], lawn = tall ? TALL : WIDE;
+  const w = tall ? ENGINE_ART.tall : ENGINE_ART.w, out = [.03 + ENGINE_ART.out[0] * w, sy - (tall ? Math.min(.17, .10 + (sy - 1) * .1) : .11)], h = w * 448 / 703, box = { x: out[0] - ENGINE_ART.out[0] * w, y: out[1] - ENGINE_ART.out[1] * h, w, h };
+  const on = ([u, v]) => [box.x + box.w * u, box.y + box.h * v], girl = on(ENGINE_ART.roof), tower = at(lawn.tower), spec = TOWERS[STUCK[plan.who].tower], spot = (id, p) => ({ id, x: at(p)[0], y: at(p)[1], rx: .14, ry: .104 });
+  return { W, H, S, sx, sy, tall, engine: box, out, girl, hat: [girl[0], girl[1] - .15], fires: lawn.fires.map(at), pond: spot('ducks', lawn.pond), big: at(lawn.big), bigH: tall && sy > 1.6 ? .40 : .36,
+    spots: plan.sources.map((id, i) => spot(id, lawn.spots[i])), soft: spot(plan.soft, lawn.spots[0]), guest: at(tall ? [.74, .62] : [.72, .80]), tower, towerH: spec.h, base: [tower[0], tower[1] + .03] };
 }
 export const toShare = (L, p) => [p[0] / L.sx, p[1] / L.sy];
 export const fromShare = (L, p) => [p[0] * L.sx, p[1] * L.sy];

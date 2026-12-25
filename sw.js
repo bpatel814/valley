@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "ab55c526610f";
+const CACHE_VERSION = "e4cbd9121541";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -8243,7 +8243,7 @@ const PRECACHE_REVISIONS = {
   "./css/next/clinic.css": "a5bea72234c7",
   "./css/next/crawl.css": "fa436d805de6",
   "./css/next/draw.css": "3afb66aa9ab2",
-  "./css/next/fire.css": "7a066485eba0",
+  "./css/next/fire.css": "dd34a63783a8",
   "./css/next/growth.css": "22fd6fb86ad6",
   "./css/next/home.css": "f6cd71ecb756",
   "./css/next/onward.css": "795a99e6c46f",
@@ -8281,8 +8281,8 @@ const PRECACHE_REVISIONS = {
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/way-back.css": "d48c5cf155fe",
   "./css/word-alive.css": "3d0370737445",
-  "./demo.html": "62ae497b7387",
-  "./index.html": "a5dfc7c6697c",
+  "./demo.html": "df428d9bbc7a",
+  "./index.html": "e3ae2d8f35e6",
   "./js/app.js": "6895e0b06da8",
   "./js/audio/ending-sounds.js": "440e239d6aac",
   "./js/audio/music.js": "db0cc486b379",
@@ -8414,7 +8414,7 @@ const PRECACHE_REVISIONS = {
   "./js/data/toy-workshop.js": "5ae2d130f285",
   "./js/data/tree-phrases.js": "91627a092bed",
   "./js/data/uttarayan.js": "65900a2a0803",
-  "./js/data/valley-lines.js": "971922448109",
+  "./js/data/valley-lines.js": "882d13a03e6d",
   "./js/data/valley-profiles.js": "c59a47aab4ec",
   "./js/data/voice-reuse.js": "dc2d0695836d",
   "./js/data/voyage-phrases.js": "7f9f94c0ca7a",
@@ -8476,7 +8476,7 @@ const PRECACHE_REVISIONS = {
   "./js/next/cat/plan.js": "98079f184c55",
   "./js/next/cat/prints.js": "97db725f25db",
   "./js/next/cat/save.js": "c3c5971dab9e",
-  "./js/next/changes.js": "e67234c60076",
+  "./js/next/changes.js": "dc9d25218cf9",
   "./js/next/clinic/claws.js": "77011bac2cc3",
   "./js/next/clinic/plan.js": "0960b5219afd",
   "./js/next/clinic/room.js": "bd2ab668750d",
@@ -8517,12 +8517,12 @@ const PRECACHE_REVISIONS = {
   "./js/next/draw/wind.js": "55dc8191617f",
   "./js/next/entry.js": "02ef4d80ae9b",
   "./js/next/everyday.js": "4bde606d24ec",
-  "./js/next/fire/hose.js": "31938d560afc",
-  "./js/next/fire/paint.js": "28172fed42f9",
-  "./js/next/fire/plan.js": "bde536768922",
-  "./js/next/fire/room.js": "b470bedb4d89",
-  "./js/next/fire/save.js": "72bc1a03bf04",
-  "./js/next/fire/scene.js": "cd44fc7918ce",
+  "./js/next/fire/hose.js": "cb105f4e9278",
+  "./js/next/fire/paint.js": "efc0137462c8",
+  "./js/next/fire/plan.js": "bd4defdefd03",
+  "./js/next/fire/room.js": "09688784c0ed",
+  "./js/next/fire/save.js": "ae66a633d69c",
+  "./js/next/fire/scene.js": "efa70a0c8edb",
   "./js/next/growth.js": "f0c5439aa1a7",
   "./js/next/hand.js": "90644249d8ab",
   "./js/next/home-night.js": "14009ef901f1",
@@ -8614,7 +8614,7 @@ const PRECACHE_REVISIONS = {
   "./js/next/words-about.js": "e9547cdf8168",
   "./js/next/words-room.js": "1f2ac1672564",
   "./js/next/writing-memory.js": "618b68e051e9",
-  "./js/parent/corner.js": "1ed10496cf00",
+  "./js/parent/corner.js": "5bef4a9cad8d",
   "./js/parent/crayon-check.js": "0ff3bc6961d7",
   "./js/parent/crayon-telemetry.js": "c9bfaf129074",
   "./js/parent/endings-art.js": "b06c4fef2ab7",
@@ -8629,7 +8629,7 @@ const PRECACHE_REVISIONS = {
   "./js/parent/endings-word-frame.js": "45ebcafef237",
   "./js/parent/endings-word-scene.js": "d53e298aa8a4",
   "./js/parent/endings-words.js": "dc603810dba9",
-  "./js/parent/first-voices.js": "6a217e50773e",
+  "./js/parent/first-voices.js": "19437c3df119",
   "./js/parent/gallery.js": "1955737d133b",
   "./js/parent/gate.js": "c58be69746f6",
   "./js/parent/home-screen-move.js": "28662a024194",

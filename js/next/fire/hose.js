@@ -1,133 +1,50 @@
-// hose.js - what the line she drew does with water. Pure: no canvas, no clock, no saves.
+// hose.js - what the trunk she pulls does. Pure: no canvas, no clock, no saves.
 //
-// Rules she can work out for herself:
-//   * Water starts at the fire engine and comes out where her line stops, the way it was
-//     pointing. A line that never touches the engine or the hose stays dry.
-//   * Drawing on from the end makes the hose longer. Drawing off from its middle sends the
-//     water the new way, and the old end drops off.
-//   * Whatever her hose goes through comes out of the end.
-//   * A scrunched-up knot lets nothing through. It swells.
-// Nothing compares her line with a right answer.
+//   * It always starts at the elephant. Wherever she begins to draw, the trunk goes there and follows.
+//   * A bush is in the way. The trunk stops at it and waits; as soon as her hand has a clear way
+//     from where it stopped, it comes along again. What she already has stays.
+//   * Close is good enough. It is for the thing it reaches, or the thing it points at.
 //
 // Space: "yard units", 1 = the short side of the screen. Points are [x, y], y down.
-import { evenly, readLine, inkLength } from '../draw/way.js';
+export const HOSE = Object.freeze({ tap: .045, near: .17, side: .30, reach: .52, straight: .8, wide: 1.3, spill: .24, dip: .12, grip: .22 });
+export const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const turnTo = (tip, dir, t) => { const a = Math.atan2(t.y - tip[1], t.x - tip[0]) - dir; return Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); };
 
-export const HOSE = Object.freeze({
-  step: .014,
-  join: .085,         // ink this near the hose is on the hose
-  outlet: .15,        // the engine is a big thing to start from
-  reach: .27,         // how far the water flies
-  aim: 1.0,           // radians either side that count as pointing at something
-  near: .085,         // this close to a thing, the water gets it whichever way it points
-  tap: .045,
-  through: .62,       // of a pond's size: closer to the middle than this is "through it"
-  corners: 6, over: .45, back: 1.35, swirl: 8, swirlShare: .5,
-});
-const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-
-/** Is this stroke a scrunched-up knot? Loops, wiggles and one long way round are not. */
-export function isKnot(points) {
-  const r = readLine(points.map(p => [p[0] * 1.3, p[1] * 1.3]));
-  return (r.corners >= HOSE.corners && (r.over >= HOSE.over || (r.back >= HOSE.back && r.over > .2))) || (r.wander >= HOSE.swirl && r.over >= HOSE.swirlShare);
-}
-
-function nearest(points, p) {
-  let best = [Infinity, 0];
-  points.forEach((q, i) => { const d = far(p, q); if (d < best[0]) best = [d, i]; });
-  return best;
-}
-
-/** Which way the hose is pointing at its end: the last real bit of it, not the last twitch. */
+/** Which way it is pointing at its end: the last real bit of it, not the last twitch. */
 export function heading(path, reach = .075) {
-  const tip = path.at(-1); let i = path.length - 1;
+  if (path.length < 2) return 0; const tip = path.at(-1); let i = path.length - 1;
   while (i > 0 && far(path[i], tip) < reach) i--;
-  const a = path[i];
-  return far(a, tip) < 1e-6 ? 0 : Math.atan2(tip[1] - a[1], tip[0] - a[0]);
+  const a = path[i]; return far(a, tip) < 1e-6 ? 0 : Math.atan2(tip[1] - a[1], tip[0] - a[0]);
 }
-
-/**
- * Read everything she drew. `lines` are strokes in yard units, oldest first.
- *   path    the hose, from the engine to where the water comes out ([] when nothing joins)
- *   kinds   per stroke: 'hose' | 'loose' | 'knot' | 'tap' | 'cut' (she sent the water another way)
- *   knot    index of the knot the water runs into, or -1; `path` then ends where it starts
- *   gap     [from, to] when there is a dry piece the water cannot get to
- *   total, tip, dir
- */
-export function readHose(lines, outlet) {
-  const strokes = (lines || []).map(line => evenly(line, HOSE.step));
-  const kinds = strokes.map(s => inkLength(s) < HOSE.tap ? 'tap' : isKnot(s) ? 'knot' : 'loose');
-  let path = [], owners = [], knot = -1;
-  const joinTip = (s, i) => { for (const p of s) { path.push(p); owners.push(i); } kinds[i] = 'hose'; };
-  const place = i => {
-    const s = strokes[i], ends = [s[0], s.at(-1)];
-    if (kinds[i] === 'knot') {
-      const from = path.length ? path.at(-1) : outlet, [d] = nearest(s, from);
-      if (d > (path.length ? HOSE.join : HOSE.outlet)) return false;
-      knot = i; return true;
-    }
-    if (!path.length) {
-      const [a, b] = ends.map(e => far(e, outlet));
-      if (Math.min(a, b) > HOSE.outlet) return false;
-      path.push(outlet); owners.push(-1);
-      joinTip(b < a - .02 ? [...s].reverse() : s, i); return true;
-    }
-    const tip = path.at(-1), [a, b] = ends.map(e => far(e, tip));
-    if (a <= HOSE.join) { joinTip(s, i); return true; }
-    // A fresh start at the engine, or off from somewhere along it: the water goes the new way.
-    const [d, at] = nearest(path, ends[0]), fresh = far(ends[0], outlet) <= HOSE.outlet;
-    if (d <= HOSE.join || fresh) {
-      const keep = d <= HOSE.join && !fresh ? at + 1 : 1;
-      for (const old of new Set(owners.slice(keep))) if (old >= 0 && !owners.slice(0, keep).includes(old)) kinds[old] = 'cut';
-      path.length = keep; owners.length = keep; joinTip(s, i); return true;
-    }
-    if (b <= HOSE.join) { joinTip([...s].reverse(), i); return true; }   // drawn towards the end
-    return false;
-  };
-  for (let i = 0; i < strokes.length; i++) {
-    if (kinds[i] === 'tap' || knot >= 0) continue;
-    if (!place(i)) continue;
-    // A piece that was lying about may now be in reach of the end.
-    for (let again = true; again && knot < 0;) {
-      again = false;
-      for (let j = 0; j < i; j++) if (kinds[j] === 'loose' && far(path.at(-1) || outlet, nearestEnd(strokes[j], path.at(-1) || outlet)) <= HOSE.join && place(j)) { again = true; break; }
-    }
-  }
-  const tip = path.length ? path.at(-1) : outlet;
-  let gap = null, best = Infinity;
-  strokes.forEach((s, i) => { if (kinds[i] !== 'loose') return; const [d, at] = nearest(s, tip); if (d < best) { best = d; gap = [tip, s[at]]; } });
-  return { path, kinds, knot, gap, tip, dir: path.length > 1 ? heading(path) : 0, total: inkLength(path) };
+/** How close the straight bit a-b comes to a point. */
+export function clearance(a, b, p) { const dx = b[0] - a[0], dy = b[1] - a[1], n = dx * dx + dy * dy, k = n ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / n)) : 0; return far([a[0] + dx * k, a[1] + dy * k], p); }
+/** The bush that stands between a and b, if one does. */
+export const wall = (a, b, bushes) => bushes.find(q => clearance(a, b, [q.x, q.y]) < q.r - 1e-4) || null;
+/** From a towards b, as far as there is nothing in the way: { p, hit }. */
+export function follow(a, b, bushes) {
+  const hit = wall(a, b, bushes); if (!hit) return { p: b, hit: null };
+  let lo = 0, hi = 1; for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2, q = [a[0] + (b[0] - a[0]) * m, a[1] + (b[1] - a[1]) * m]; if (wall(a, q, bushes)) hi = m; else lo = m; }
+  const k = Math.max(0, lo - .004); return { p: [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], hit };
 }
-function nearestEnd(s, p) { return far(s[0], p) <= far(s.at(-1), p) ? s[0] : s.at(-1); }
-
-/** The things her hose goes through, in the order the water meets them. */
-export function picks(path, spots) {
-  const got = [];
-  for (const spot of spots) {
-    let d = 0, best = Infinity, at = 0;
-    path.forEach((p, i) => {
-      if (i) d += far(p, path[i - 1]);
-      const near = Math.hypot((p[0] - spot.x) / spot.rx, (p[1] - spot.y) / spot.ry);
-      if (near < best) { best = near; at = d; }
-    });
-    if (best <= HOSE.through) got.push({ id: spot.id, at });
-  }
+/** Somebody's nose, a pond, a friend: did the trunk get to it? Straight at it from quite far away,
+ *  roughly at it from nearer, any way at all from close by. t: { x, y, r }. */
+export function gets(path, t) {
+  const tip = path.at(-1), d = Math.max(0, far(tip, [t.x, t.y]) - t.r), turn = turnTo(tip, heading(path), t), over = path.some(p => far(p, [t.x, t.y]) < t.r);
+  return over || d <= HOSE.near || (d <= HOSE.side && turn <= HOSE.wide) || (d <= HOSE.reach && turn <= HOSE.straight) ? d + turn * .05 : Infinity;
+}
+export function aim(path, targets) { let best = null; for (const t of targets) { const s = gets(path, t); if (s < Infinity && (!best || s < best.s)) best = { t, s }; } return best?.t || null; }
+/** The things her trunk goes through on the way, or dips into at its end. */
+export function dips(path, spots) {
+  const got = [], end = path.at(-1);
+  for (const s of spots) { let d = 0, at = -1, best = Infinity; path.forEach((p, i) => { if (i) d += far(p, path[i - 1]); const q = Math.hypot((p[0] - s.x) / s.rx, (p[1] - s.y) / s.ry); if (q < best) { best = q; at = d; } }); const near = far(end, [s.x, s.y]) - s.rx; if (best <= .85) got.push({ id: s.id, at, end: near <= 0, near }); else if (near <= HOSE.dip) got.push({ id: s.id, at: d, end: true, near }); }
   return got.sort((a, b) => a.at - b.at);
 }
-
-/**
- * Where the water goes from the end of the hose. The first of `targets` it can get to, or
- * the patch of grass it lands on. She drew the aim; close to something it is generous.
- */
-export function spray(read, targets) {
-  const { tip, dir } = read, open = { x: tip[0] + Math.cos(dir) * HOSE.reach, y: tip[1] + Math.sin(dir) * HOSE.reach };
-  let best = null;
-  for (const t of targets) {
-    const d = Math.max(0, far(tip, [t.x, t.y]) - t.r), turn = Math.abs(Math.atan2(Math.sin(Math.atan2(t.y - tip[1], t.x - tip[0]) - dir), Math.cos(Math.atan2(t.y - tip[1], t.x - tip[0]) - dir)));
-    // Her line may well go straight over it and out the other side.
-    const over = read.path.some(p => far(p, [t.x, t.y]) < t.r * .8) && d < .16;
-    if (d <= HOSE.near || over || (d <= HOSE.reach && turn <= HOSE.aim)) { const score = d + turn * .06; if (!best || score < best.score) best = { target: t, score }; }
-  }
-  return best ? { hit: best.target, x: best.target.x, y: best.target.y } : { hit: null, ...open };
+/** The shortest way round what is in the way, with a little air, for the hand that shows it. */
+export function wayRound(from, to, bushes) {
+  if (!wall(from, to, bushes)) return [from, to]; const N = 12, gap = bushes.length > 1 ? .05 : .085, air = bushes.map(q => ({ ...q, r: q.r + .024 })), nodes = [from, to, ...bushes.flatMap(q => Array.from({ length: N }, (_, i) => [q.x + Math.cos(i / N * Math.PI * 2) * (q.r + gap), q.y + Math.sin(i / N * Math.PI * 2) * (q.r + gap)])).filter(p => !air.some(q => far(p, [q.x, q.y]) < q.r))];
+  const cost = nodes.map(() => Infinity), via = nodes.map(() => -1), open = new Set(nodes.keys()); cost[0] = 0;
+  while (open.size) { let i = -1; for (const k of open) if (i < 0 || cost[k] < cost[i]) i = k; if (cost[i] === Infinity || i === 1) break; open.delete(i); for (const k of open) { const d = cost[i] + far(nodes[i], nodes[k]) + .02; if (d < cost[k] && !wall(nodes[i], nodes[k], i && k !== 1 ? air : bushes)) { cost[k] = d; via[k] = i; } } }
+  if (via[1] < 0) return [from, to]; const way = []; for (let i = 1; i >= 0; i = via[i]) way.unshift(nodes[i]); return way;
 }
 
 /** Just the part of a path up to `d`, or from it. */

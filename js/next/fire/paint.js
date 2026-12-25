@@ -1,7 +1,7 @@
 // paint.js - what the rescue looks like. Reads the scene (scene.js) and draws it: nothing
 // here decides anything.
-import { SOURCES, STUCK, TOWERS, GUESTS, SITTERS } from './plan.js';
-import { ENGINE_ART } from './scene.js';
+import { SOURCES, STUCK, TOWERS, GUESTS, SITTERS, ENGINE_ART } from './plan.js';
+import { heading } from './hose.js';
 import { clamp, ease, lerp } from '../../world/river-paint.js';
 import { feet } from '../../world/river-anchors.js';
 import { speck } from '../../world/canvas-care.js';
@@ -20,7 +20,7 @@ function stand(r, key, [x, y], { w = 0, h = 0, flip = false, angle = 0, sx = 1, 
   const img = tint ? tinted(r, key, tint) : r.images[key]; if (!img) return;
   const S = r.L.S, W = (w || h * img.width / img.height) * S, H = (h || w * img.height / img.width) * S;
   const { ctx } = r; ctx.save(); ctx.translate(x * S, y * S);
-  if (shade) { ctx.save(); ctx.scale(1, .2); ctx.fillStyle = 'rgba(38,58,30,.24)'; ctx.beginPath(); ctx.arc(0, 0, W * shade, 0, TAU); ctx.fill(); ctx.restore(); }
+  if (shade && Math.abs(sx * sy) > .02) { ctx.save(); ctx.scale(1, .2); ctx.fillStyle = 'rgba(38,58,30,.24)'; ctx.beginPath(); ctx.arc(0, 0, W * shade, 0, TAU); ctx.fill(); ctx.restore(); }
   const kx = (flip ? -1 : 1) * sx * W / img.width, ky = sy * H / img.height;
   if (!speck(ctx, kx, ky)) { if (angle) ctx.rotate(angle); ctx.scale(kx, ky); ctx.globalAlpha *= alpha; ctx.drawImage(img, -u * img.width, -v * img.height); }
   ctx.restore();
@@ -36,7 +36,6 @@ function tinted(r, key, color) {
   g.globalAlpha = .55; g.globalCompositeOperation = 'multiply'; g.drawImage(img, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'destination-in'; g.drawImage(img, 0, 0);
   return set[color] = c;
 }
-const RAINBOW = '#ff7fb8 #ffd44d #4fd3c4';
 
 /** Bear and Chellar are painted sitting, with their own feet; people stand on theirs. */
 function figure(r, key, p, size, o = {}) {
@@ -61,7 +60,7 @@ export function hose(r, pts, { full = false, alpha = 1, thin = 1 } = {}) {
   // Trunk wrinkles, so it is plainly part of the elephant.
   ctx.lineCap = 'butt'; ctx.setLineDash([S * .004, S * .02]); ctx.strokeStyle = 'rgba(105,24,30,.5)'; ctx.lineWidth = w * .92; ctx.stroke(); ctx.setLineDash([]); ctx.lineCap = 'round';
   trace(ctx, line, 0, -w * .22); ctx.strokeStyle = full ? 'rgba(255,225,205,.75)' : 'rgba(255,214,190,.38)'; ctx.lineWidth = w * .17; ctx.stroke();
-  if (full && !r.calm) { ctx.setLineDash([S * .05, S * .085]); ctx.lineDashOffset = -r.clock / 1000 * S * .55; trace(ctx, line, 0, w * .04); ctx.strokeStyle = 'rgba(146,216,250,.92)'; ctx.lineWidth = w * .3; ctx.stroke(); }
+  if (full && !r.calm) { ctx.setLineDash([S * .05, S * .085]); ctx.lineDashOffset = -r.clock / 1000 * S * .55 * Math.sign(full); trace(ctx, line, 0, w * .04); ctx.strokeStyle = 'rgba(146,216,250,.92)'; ctx.lineWidth = w * .3; ctx.stroke(); }
   ctx.restore();
 }
 /** Something fat going along inside it. */
@@ -77,105 +76,90 @@ function nozzle(r, [x, y], angle, size = .088, shake = 0) {
   ctx.save(); ctx.translate(x * S, y * S); ctx.rotate(angle + shake); if (upside) ctx.scale(1, -1); const w = size * S, h = w * img.height / img.width; ctx.drawImage(img, -w * .3, -h / 2, w, h); ctx.restore();
 }
 
+/** Water from its end, in one bow, to wherever it is going. Only water: anything else has the stage to itself. */
 function jet(r) {
-  const w = r.water; if (!w.jet || !r.jetTo) return;
-  const { ctx } = r, S = r.L.S, t = r.clock, tip = r.path.point(r.path.total), a = r.read.dir;
-  const from = [tip[0] + Math.cos(a) * .05, tip[1] + Math.sin(a) * .05], hit = r.jetTo.hit, big = hit?.id === 'big', to = [r.jetTo.x + (big ? .04 : 0), r.jetTo.y - (big ? .17 : 0)];
-  const on = clamp((t - w.jet) / 200), gone = Math.hypot(to[0] - from[0], to[1] - from[1]), high = Math.min(.05 + gone * .22, gone * .5), bow = big ? (from[0] < to[0] ? -1 : 1) * Math.max(0, .08 - Math.abs(from[0] - to[0])) : 0, at = k => [(lerp(from[0], to[0], k) + bow * 4 * k * (1 - k)) * S, (lerp(from[1], to[1], k) - high * 4 * k * (1 - k)) * S];
-  const pts = Array.from({ length: 17 }, (_, i) => at(i / 16 * on)), [x, y] = at(1);
+  const w = r.water; if (!w.jet || !r.goal || r.bringing || !r.tip) return;
+  const { ctx } = r, S = r.L.S, t = r.clock, a = r.dir, g = r.goal, dome = g.id === 'big' ? shieldAt(r) : null, from = [r.tip[0] + Math.cos(a) * .05, r.tip[1] + Math.sin(a) * .05], to = dome ? [dome.x + Math.cos(dome.a) * r.L.bigH * .10, dome.y + Math.sin(dome.a) * r.L.bigH * .10] : [g.x, g.y];
+  const on = clamp((t - w.jet) / 170), gone = Math.hypot(to[0] - from[0], to[1] - from[1]), high = dome ? 0 : Math.min(.05 + gone * .22, gone * .5) * (from[1] < to[1] - .1 ? .4 : 1), at = k => [lerp(from[0], to[0], k) * S, (lerp(from[1], to[1], k) - high * 4 * k * (1 - k)) * S], pts = Array.from({ length: 17 }, (_, i) => at(i / 16 * on)), [x, y] = at(1);
   ctx.save(); ctx.lineCap = ctx.lineJoin = 'round';
-  if (gone > .05) for (const [wide, color] of [[.036, 'rgba(66,140,196,.55)'], [.028, 'rgba(120,199,240,.92)'], [.011, 'rgba(240,253,255,.95)']]) { trace(ctx, pts, 0, Math.sin(t / 45) * S * .0016); ctx.strokeStyle = color; ctx.lineWidth = wide * S * (1 + .08 * Math.sin(t / 60)); ctx.stroke(); }
-  if (!r.calm) for (let i = 0; i < 15; i++) { // loose drops along and around it
-    const k = ((t / 420 + i * .37) % 1), [px, py] = at(k), off = Math.sin(i * 7.3) * S * .03 * k;
-    ctx.beginPath(); ctx.arc(px + off, py + Math.cos(i * 5.1) * S * .02 * k, S * (.003 + .0035 * ((i * 13) % 5) / 5), 0, TAU); ctx.fillStyle = i % 3 ? 'rgba(150,212,244,.95)' : 'rgba(255,255,255,.95)'; ctx.fill();
-  }
-  if (on >= 1) {
-    const beat = r.calm ? 0 : Math.sin(t / 70), guarded = big && !r.got.length;
-    if (!r.calm) for (let i = 0; i < (guarded ? 12 : 20); i++) { // flying up off whatever it hits, or bouncing off the umbrella
-      const k = ((t / (guarded ? 520 : 430) + i * .618) % 1), dir = i % 2 ? 1 : -1, reach = guarded ? .15 : .05 + .09 * ((i * 7) % 5) / 5, up = guarded ? .05 : .05 + .11 * ((i * 11) % 7) / 7;
-      ctx.beginPath(); ctx.arc(x + dir * S * (guarded ? .02 : 0) + dir * S * reach * k, y + S * (-up * 4 * k * (1 - k) + (guarded ? .16 : .03) * k * k), S * (.0045 + .004 * ((i * 5) % 3) / 3), 0, TAU); ctx.fillStyle = i % 4 ? 'rgba(134,205,242,.95)' : 'rgba(255,255,255,.95)'; ctx.fill();
-    }
-    if (!guarded) r.kit.draw('splash', x, y + S * .035, S * (.19 + .015 * beat), null, 0, .5, .75);
-  }
+  if (gone > .04) for (const [wide, color] of [[.052, 'rgba(66,140,196,.55)'], [.042, 'rgba(120,199,240,.94)'], [.016, 'rgba(240,253,255,.95)']]) { trace(ctx, pts, 0, Math.sin(t / 45) * S * .0016); ctx.strokeStyle = color; ctx.lineWidth = wide * S * (1 + .10 * Math.sin(t / 50)); ctx.stroke(); }
+  if (on >= 1 && dome) for (let i = 0; i < 28 && !r.calm; i++) { // off his umbrella, both ways, and down: it got there, and he is dry
+    const k = (t / 560 + i * .618) % 1, q = dome.a + (i % 2 ? 1 : -1) * (.75 + .5 * ((i * 7) % 5) / 5), reach = (.10 + .20 * ((i * 3) % 4) / 4) * k; ctx.beginPath(); ctx.arc(x + Math.cos(q) * reach * S, y + (Math.sin(q) * reach + .16 * k * k) * S, S * (.008 + .006 * (i % 3) / 2), 0, TAU); ctx.fillStyle = i % 4 ? 'rgba(110,190,236,.95)' : '#fff'; ctx.fill(); }
+  else if (on >= 1) { for (let i = 0; i < 18 && !r.calm; i++) { const k = (t / 430 + i * .618) % 1, dir = i % 2 ? 1 : -1, reach = .05 + .10 * ((i * 7) % 5) / 5; ctx.beginPath(); ctx.arc(x + dir * S * reach * k, y + S * (-(.05 + .11 * ((i * 11) % 7) / 7) * 4 * k * (1 - k) + .03 * k * k), S * (.005 + .005 * (i % 3) / 2), 0, TAU); ctx.fillStyle = i % 4 ? 'rgba(134,205,242,.95)' : '#fff'; ctx.fill(); } r.kit.draw('splash', x, y + S * .035, S * (.24 + .02 * Math.sin(t / 70)), null, 0, .5, .75); }
   ctx.restore();
 }
 
+const inn = (r, at, ms = 420) => { const k = clamp((r.clock - at) / ms); return k >= 1 ? 1 : k <= 0 ? 0 : 1 + 2.4 * (k - 1) ** 3 + 1.4 * (k - 1) ** 2; };
 function spots(r) {
   const S = r.L.S;
-  for (const s of r.L.spots) {
-    const src = SOURCES[s.id], used = r.used.includes(s.id), p = pulse(r, s.id), key = used && r.images[src.art + '-empty'] ? src.art + '-empty' : src.art; if (!r.images[key]) continue;
-    const w = s.rx * 2.05, sy = 1 + p * .1;
-    stand(r, key, [s.x, s.y + s.ry * .95], { w, sy, sx: 1 - p * .06 });
-    if (s.id === 'ducks' && !used) for (let i = 0; i < 3; i++) {
-      const drift = r.calm ? 0 : Math.sin(r.clock / 900 + i * 2.1), x = s.x + (i - 1) * .055 + drift * .008, y = s.y + (i % 2 ? .012 : -.012) - Math.max(0, p) * .05;
-      stand(r, i === 1 && p ? 'duck-fly' : 'duck', [x, y + .02], { w: .062, flip: i === 2, shade: false, angle: drift * .06 });
-    }
-    if (s.id === 'bubbles' && !used && !r.calm) for (let i = 0; i < 3; i++) { const k = (r.clock / 3400 + i / 3) % 1; r.kit.draw('bubble', (s.x + (i - 1) * .06 + Math.sin(k * 6 + i) * .015) * S, (s.y - .05 - k * .13) * S, S * .032, null, 0, .5, .5, false, 1 - k); }
+  for (const s of r.spots) {
+    const src = SOURCES[s.id], p = pulse(r, s.id), k = s.gone ? 1 - clamp((r.clock - s.gone) / 300) : inn(r, s.at), drained = s.empty ? clamp((r.clock - s.emptied - 200) / 500) : 0, key = drained > .5 && r.images[src.art + '-empty'] ? src.art + '-empty' : src.art; if (k <= .02 || !r.images[key]) continue;
+    const near = r.live?.near?.spot === s || r.thought?.spot === s, sq = Math.sin(drained * Math.PI) * .10; if (near) halo(r, s.x, s.y, s.rx * 1.15);
+    stand(r, key, [s.x, s.y + s.ry * .95], { w: s.rx * 2.05 * k * (1 + .04 * (near ? 1 : 0)), sy: 1 + p * .12 - sq, sx: 1 - p * .06 + sq });
+    if (s.id === 'ducks' && !s.empty && k >= 1) for (let i = 0; i < 3; i++) { const drift = r.calm ? 0 : Math.sin(r.clock / 900 + i * 2.1), x = s.x + (i - 1) * .066 + drift * .008, y = s.y + (i % 2 ? .014 : -.014) - Math.max(0, p) * .05; stand(r, i === 1 && p ? 'duck-fly' : 'duck', [x, y + .02], { w: .076, flip: i === 2, shade: false, angle: drift * .06 }); }
+    if (s.id === 'bubbles' && !s.empty && !r.calm) for (let i = 0; i < 3; i++) { const q = (r.clock / 3400 + i / 3) % 1; r.kit.draw('bubble', (s.x + (i - 1) * .06 + Math.sin(q * 6 + i) * .015) * S, (s.y - .05 - q * .13) * S, S * .036, null, 0, .5, .5, false, (1 - q) * k); }
   }
 }
+/** Soft light under the thing it is about. */
+function halo(r, x, y, size) { const { ctx } = r, S = r.L.S, k = r.calm ? .8 : .7 + .3 * Math.sin(r.clock / 180); ctx.save(); ctx.translate(x * S, y * S); ctx.scale(1, .7); const g = ctx.createRadialGradient(0, 0, size * S * .4, 0, 0, size * S * 1.35); g.addColorStop(0, `rgba(255,250,190,${.95 * k})`); g.addColorStop(1, 'rgba(255,250,190,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, size * S * 1.35, 0, TAU); ctx.fill(); ctx.restore(); }
+function bushes(r) { for (const b of r.bushes) { const k = inn(r, b.at), q = b.hit ? clamp((r.clock - b.hit) / 520) : 1, shake = q < 1 && !r.calm ? Math.sin(q * TAU * 3) * (1 - q) : 0; if (k <= 0) continue; stand(r, 'bush', [b.x, b.y + b.r * .72], { w: b.r * 2.55 * k * (1 - .22 * b.shy), sy: 1.12 + shake * .10, sx: 1 - shake * .08, angle: shake * .10, tint: '#2c7a35' }); if (q < 1) for (let i = 0; i < 6; i++) { const a = i * 1.05, d = b.r * (.5 + q); r.ctx.save(); r.ctx.globalAlpha = 1 - q; r.ctx.fillStyle = '#3f8f3c'; r.ctx.beginPath(); r.ctx.ellipse((b.x + Math.cos(a) * d) * r.L.S, (b.y - .02 + Math.sin(a) * d * .8 + q * q * .06) * r.L.S, r.L.S * .012, r.L.S * .006, a + q * 5, 0, TAU); r.ctx.fill(); r.ctx.restore(); } } }
 
-function sparkArt(r, s) {
-  const t = r.clock;
-  if (s.shock) return 'spark-shock';
-  if (r.live || r.phase === 'flow') return s.i % 2 ? 'spark-tongue' : 'spark-grin';
-  const beat = Math.floor(t / 900 + s.i * 1.7) % 5; return beat === 3 ? 'spark-tongue' : beat === 1 ? 'spark-jump' : 'spark-grin';
-}
 function glow(r, x, y, size) {
   const { ctx } = r, S = r.L.S, g = ctx.createRadialGradient(x * S, y * S, 0, x * S, y * S, size * S);
   g.addColorStop(0, 'rgba(255,196,84,.45)'); g.addColorStop(1, 'rgba(255,196,84,0)'); ctx.fillStyle = g; ctx.fillRect((x - size) * S, (y - size) * S, size * 2 * S, size * 2 * S);
 }
+/** The one on her helmet stands in front of Rayna, but its light stays behind her. */
 function sparks(r, back) {
-  if (r.act !== 0) return;
-  for (const s of r.sparks) {
-    if (!s.alive || s.hidden || (s.i === 2) !== back) continue;
-    let { x, y } = s, art = sparkArt(r, s), h = .125;
-    if (r.arriveAt > 0) { const k = clamp((r.clock - r.arriveAt - 1500 - s.i * 220) / 420); if (k <= 0) continue; y -= .2 * Math.sin(Math.PI * k) * (1 - k * .2); if (k < 1) art = 'spark-jump'; }
-    if (s.hop) { const k = clamp((r.clock - s.hop) / 620); const [fx, fy] = s.from || [r.L.tower[0], r.L.tower[1]]; x = lerp(fx, x, k); y = lerp(fy, y, k) - .22 * Math.sin(Math.PI * k); if (k < 1) art = 'spark-jump'; }
-    const up = r.calm ? 0 : Math.abs(Math.sin(r.clock / 260 + s.i * 1.9)) * (art === 'spark-jump' ? .035 : .012), j = s.jump ? clamp((r.clock - s.jump) / 480) : 1; if (j < 1) { y -= .07 * Math.sin(Math.PI * j); art = 'spark-tongue'; }
-    glow(r, x, y - .05, .11); stand(r, art, [x, y - up], { h: h * (s.shock ? lerp(1, .7, clamp((r.clock - s.shock) / 420)) : 1), sx: 1 + Math.sin(r.clock / 130 + s.i) * .03, sy: 1 + Math.cos(r.clock / 110 + s.i) * .03 });
+  for (const s of r.fires) {
+    const up2 = s.i === 2; if (!s.alive || (back && !up2) || r.clock < s.at) continue; let { x, y } = s, t = r.clock, k = clamp((t - s.at) / 620), art = Math.floor(t / 900 + s.i * 1.7) % 4 === 1 ? 'spark-jump' : 'spark-grin';
+    const scared = r.live?.near?.fire === s; if (s.shock) art = 'spark-shock'; else if (scared) art = 'spark-shock'; else if (s.jump && t - s.jump < 900) art = 'spark-tongue';
+    if (k < 1) { const [fx, fy] = s.from || [r.L.sx + .1, y]; x = lerp(fx, x, k); y = lerp(fy, y, k) - .26 * Math.sin(Math.PI * k); art = 'spark-jump'; }
+    const up = r.calm ? 0 : Math.abs(Math.sin(t / 260 + s.i * 1.9)) * (art === 'spark-jump' ? .035 : .012), j = s.jump ? clamp((t - s.jump) / 480) : 1; if (j < 1) y -= .07 * Math.sin(Math.PI * j);
+    if (!back) { if (scared || r.thought?.fire === s) halo(r, x, y - .07, .12); glow(r, x, y - .06, .15); if (up2) continue; } stand(r, art, [x + (scared && !r.calm ? Math.sin(t / 28) * .005 : 0), y - up], { h: (r.L.sy > 1.7 ? .22 : .18) * (s.shock ? lerp(1, .62, clamp((t - s.shock) / 380)) : 1), sx: 1 + Math.sin(t / 130 + s.i) * .03, sy: 1 + Math.cos(t / 110 + s.i) * .03 });
   }
 }
 
-/** The last one keeps out of sight behind the tower, not very well. */
-function peek(r) {
-  const s = r.sparks[2]; if (r.act !== 0 || !s?.hidden || !s.alive || (r.arriveAt > 0 && r.clock - r.arriveAt < 2000)) return;
-  const out = r.calm ? 1 : clamp(Math.sin(r.clock / 1100) * 1.6 + .55), [x, y] = r.L.tower; stand(r, 'spark-peek', [x + .02 + .055 * out, y - .005], { h: .1, shade: 0, angle: .2 * out });
+/** Water: he holds his umbrella in its way. Just the top of it, cut from the painting of him with it. */
+const CANOPY = [[.335, .236], [.324, .222], [.332, .206], [.352, .196], [.388, .156], [.435, .118], [.495, .086], [.58, .062], [.675, .058], [.68, .02], [.72, .008], [.765, .028], [.77, .065], [.87, .13], [.955, .24], [.99, .36], [.965, .388], [.78, .38], [.62, .338], [.485, .29]];
+function shieldAt(r) { const [bx, by] = r.L.big, H = r.L.bigH, x = bx, y = by - H * .46, a = Math.atan2(r.tip[1] - y, r.tip[0] - x); return { x: x + Math.cos(a) * H * .40, y: y + Math.sin(a) * H * .36, a }; }
+function shield(r) { const d = shieldAt(r); brolly(r, d.x + (r.calm ? 0 : Math.sin(r.clock / 38) * .004), d.y, d.a + 1.33, r.L.bigH * 1.02 * ease(clamp((r.clock - r.water.jet) / 160 + .3))); }
+function brolly(r, x, y, angle, z, stick = false) {
+  const img = r.images['big-umbrella']; if (!img) return; const { ctx } = r, S = r.L.S, W = z * img.width / img.height; if (speck(ctx, W, z)) return;
+  ctx.save(); ctx.translate(x * S, y * S); ctx.rotate(angle); ctx.scale(W * S, z * S); ctx.translate(-.655, -.21);
+  if (stick) { ctx.lineCap = 'round'; for (const [w, wood, hook] of [[.05, '#5a2c16', '#3d1460'], [.028, '#b9783a', '#9a4fd0']]) { ctx.lineWidth = w; ctx.strokeStyle = wood; ctx.beginPath(); ctx.moveTo(.665, .2); ctx.quadraticCurveTo(.66, .4, .72, .6); ctx.stroke(); ctx.strokeStyle = hook; ctx.beginPath(); ctx.moveTo(.725, .62); ctx.quadraticCurveTo(.76, .72, .82, .66); ctx.stroke(); } }
+  ctx.beginPath(); CANOPY.forEach(([u, v], i) => i ? ctx.lineTo(u, v) : ctx.moveTo(u, v)); ctx.closePath(); ctx.clip(); ctx.drawImage(img, 0, 0, 1, 1); ctx.restore();
 }
 function bigOne(r) {
-  const b = r.big; if (!b.alive || r.act > 1) return;
-  const t = r.clock, p = pulse(r, 'big'), S = r.L.S; let [x, y] = r.L.big, h = .25, angle = 0;
-  if (r.arriveAt > 0 && t - r.arriveAt < 1700) return;
-  if (r.act === 0) { h = .22; } // he watches the little ones
-  const at = b.gotAt ? t - b.gotAt : 0, got = b.got;
-  if (b.pose === 'big-asleep') h = .13; if (b.pose === 'big-full') h = .25 + .05 * clamp(at / 2000);
-  if (b.pose === 'big-sneeze') { angle = -.08 * clamp((at - 500) / 700); if (b.blow) { const k = clamp((t - b.blow) / 200); angle = .3 * k; h *= 1 - .6 * k; } }
-  if (b.floatAt) { const k = (t - b.floatAt) / 2000; y -= .62 * k * k + .05 * k; x += Math.sin(k * 5) * .03; h *= .8; angle = Math.sin(t / 300) * .25; }
-  glow(r, x, y - h * .5, h);
-  const tint = b.tint ? RAINBOW : '';
-  if (got === 'socks' && at < 700) angle = Math.sin(t / 50) * .06;
-  stand(r, b.pose, [x, y], { h: h * (1 + p * .06), angle: angle + (b.pose === 'big-laugh' && !r.calm ? Math.sin(t / 60) * .04 : 0), sx: 1 + Math.sin(t / 170) * .02, sy: 1 + Math.cos(t / 150) * .025, tint, shade: b.floatAt ? 0 : .42 });
-  if (b.floatAt) r.kit.draw('bubble', x * S, (y - h * .5) * S, S * .3, null, Math.sin(t / 500) * .2);
-  // Whatever came out, on him.
-  if (got === 'socks' && at > 200) for (let i = 0; i < 4; i++) stand(r, 'sock', [x + (i - 1.5) * .045, y - (b.pose === 'big-asleep' ? .0 : .15) + (i % 2) * .02], { w: .09, angle: (i - 1.5) * .7, shade: false });
-  if (got === 'ducks' && b.sat) { const k = clamp((t - b.sat) / 500); for (let i = 0; i < 3; i++) stand(r, 'duck', [x + (i - 1) * .06, lerp(y - .5, y - h * (i === 1 ? .86 : .66), ease(k))], { w: .085, flip: i === 2, shade: false, sy: 1 + .08 * Math.sin(t / 90 + i) }); }
-  if (got === 'flowers' && at < 1500) for (let i = 0; i < 3; i++) stand(r, 'marigold', [x + (i - 1) * .05, y - h * .55 + (i % 2) * .02], { w: .06, shade: false, angle: i });
+  const b = r.big; if (!b?.alive) return; const t = r.clock, S = r.L.S, { ctx } = r, H = r.L.bigH, p = pulse(r, 'big'), come = clamp((t - b.at) / 420); let [x, y] = r.L.big, h = H, angle = 0, sx = 1, sy = 1, pose = b.pose; y -= (1 - ease(come)) * .9;
+  const guard = r.water.jet && r.goal?.id === 'big' && !r.bringing; if (guard) pose = 'big-laugh';
+  if (come >= 1 && t - b.at < 800) { const q = Math.sin(clamp((t - b.at - 420) / 380) * Math.PI); sy -= .22 * q; sx += .16 * q; }
+  const nose = () => [x + h * .035, y - h * .53 * sy], z = b.tease, T = z ? t - z.at : 0, at = b.gotAt ? t - b.gotAt : 0; let hold = 0;
+  if (z?.id === 'flowers') { if (T > 900 && T < 2300) { pose = 'big-sneeze'; const q = clamp((T - 900) / 1300); sy += .08 * q; sx -= .03 * q; angle = -.10 * q; x += r.calm ? 0 : Math.sin(t / 30) * .004 * q; } else if (T >= 2300) { const c = clamp((T - 2300) / 90), up = clamp((T - 2850) / 350); hold = T < 2850 ? c : 0; h *= 1 - .20 * c * (1 - up); if (T < 2850) { pose = 'big-sneeze'; angle = .24 * c; sx += .08; sy -= .08; } else pose = 'big-wow'; } }
+  if (z?.id === 'ladoos') { if (T > 800 && T < 2500) { pose = 'big-wow'; angle = .06 * Math.sin(T / 140); sx += .03 * Math.sin(T / 70); } }
+  if (z?.id === 'bubbles') { const q = clamp((T - 900) / 1300); if (T > 900 && T < 2300) { pose = 'big-laugh'; y -= .13 * Math.sin(q * Math.PI / 2); angle = Math.sin(T / 200) * .08; } else if (T >= 2300) { const d = clamp((T - 2300) / 260); y -= .13 * (1 - d * d); pose = 'big-wow'; } }
+  if (b.got === 'flowers') { if (b.ah) { const q = b.ah === 1 ? .35 : b.ah === 2 ? .7 : 1, pull = b.blow ? 0 : q; sy += .16 * pull; sx -= .05 * pull; angle = -.13 * pull; if (b.ah === 3 && !b.blow) x += r.calm ? 0 : Math.sin(t / 24) * .006; } if (b.blow) { const k = clamp((t - b.blow) / 120), out = clamp((t - b.blow - 760) / 480); angle = .30 * k * (1 - out); sy = lerp(1.16, .84, k); sx = lerp(.95, 1.16, k); if (!r.calm) x += Math.sin(t / 22) * .006 * (1 - out); h *= 1 - .62 * out; } }
+  if (b.got === 'ladoos' && b.bites) { const q = clamp((t - b.biteAt) / 260), n = b.bites - 1 + q; h *= 1; sx += .08 * n; sy += .04 * n + .05 * Math.sin(q * Math.PI); if (b.burp) { const k = clamp((t - b.burp) / 700); sx -= .30 * k; h *= 1 - .45 * k; } }
+  if (b.floatAt) { const k = (t - b.floatAt) / 2400; y -= .50 * k * k + .06 * k; x += Math.sin(k * 6) * .03; h *= .86; angle = Math.sin(t / 300) * .2; }
+  if (b.spin && t - b.spin < 1000 && !r.calm) x += Math.sin(t / 60) * .004; if (pose === 'big-laugh' && !b.floatAt && !r.calm) angle += Math.sin(t / 60) * .04;
+  glow(r, x, y - h * .5, h); if (r.live?.near?.id === 'big' || r.thought?.id === 'big') halo(r, x, y - h * .1, h * .5);
+  stand(r, pose, [x, y], { h: h * (1 + p * .05), angle, sx: sx + Math.sin(t / 170) * .015, sy: sy + Math.cos(t / 150) * .02, shade: b.floatAt ? 0 : .42 });
+  if (guard) shield(r);
+  // Whenever he lets go of it, his umbrella is on the grass beside him. The big sneeze takes it along.
+  else if (pose !== 'big-umbrella' && !b.floatAt) { const k = b.blow ? clamp((t - b.blow) / 700) : 0, [bx, by] = r.L.big; if (k < 1) brolly(r, bx + H * (.50 - 1.5 * k), by - H * .16 - H * .7 * Math.sin(k * Math.PI / 2), 1.15 - 7 * k, H * .72 * (1 - k * .5), true); }
+  // The thing that is about to happen to him, right in front of his nose.
+  if (z && T > 0 && T < 2400) { const k = ease(clamp(T / 1000)), [nx, ny] = nose(), over = z.id === 'bubbles' ? [x, y - .02] : z.id === 'ladoos' ? [x - h * .42, y - h * .36] : [nx, ny], X = lerp(z.from[0], over[0], k), Y = lerp(z.from[1], over[1], k) - .20 * Math.sin(Math.PI * k), key = SOURCES[z.id].items[0], w = z.id === 'bubbles' ? lerp(.09, h * .95, clamp((T - 800) / 500)) : z.id === 'ladoos' ? .11 : .058, away = z.id === 'flowers' ? clamp((T - 2100) / 300) : 0; r.kit.draw(key, (X - away * .10) * S, (Y - away * .12 - (z.id === 'bubbles' && T > 900 ? h * .42 : 0)) * S, w * S, null, Math.sin(T / 160) * .3, .5, .5, false, 1 - away); }
+  if (z?.id === 'ladoos' && T > 1500 && T < 2500) for (let i = 0; i < 3; i++) { const q = ((T - 1500) / 700 + i / 3) % 1; ctx.strokeStyle = `rgba(120,50,20,${1 - q})`; ctx.lineWidth = S * .006; ctx.beginPath(); ctx.arc(x * S, (y - h * .26) * S, (h * .10 + h * .16 * q) * S, -.7, .7); ctx.stroke(); ctx.beginPath(); ctx.arc(x * S, (y - h * .26) * S, (h * .10 + h * .16 * q) * S, Math.PI - .7, Math.PI + .7); ctx.stroke(); }
+  if (z && T < 0) for (let i = 0; i < 9; i++) { const q = ((T + 1000) / 460 - i * .13); if (q <= 0 || q > 1.6) continue; const u = x + h * (.05 + .055 * ((i * 4) % 9)), top = y - h * .93 + Math.abs(u - x - h * .27) * .35, k = Math.min(1, q), off = Math.max(0, q - 1) / .6; drop(ctx, S, u + (u > x + h * .27 ? 1 : -1) * off * .10, lerp(top - .34, top, k * k) - .10 * off * (1 - off) * 4 + .10 * off * off, .017 * (1 - off * .5)); }   // water: off his umbrella
+  if (hold > .1) for (let i = 0; i < 4; i++) { const a = -2.6 + i * .7, [nx, ny] = nose(); ctx.strokeStyle = 'rgba(122,46,20,.8)'; ctx.lineWidth = S * .006; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo((nx + Math.cos(a) * h * .50) * S, (ny + Math.sin(a) * h * .44) * S); ctx.lineTo((nx + Math.cos(a) * h * .58) * S, (ny + Math.sin(a) * h * .52) * S); ctx.stroke(); }
+  if (b.got === 'flowers' && !b.blow) for (let i = 0; i < 5; i++) { const [nx, ny] = nose(), q = clamp((at - i * 60) / 240); if (q > 0) stand(r, 'marigold', [nx + (i - 2) * h * .115, ny + h * .11 + Math.abs(i - 2) * h * .03 + (r.calm ? 0 : Math.sin(t / 60 + i) * .003)], { w: h * .155 * q, shade: false, angle: i * 1.3 }); }
+  if (b.blow) { const k = clamp((t - b.blow) / 1100), [nx, ny] = [r.L.big[0] - H * .10, r.L.big[1] - H * .5]; ctx.save(); ctx.globalAlpha = 1 - k; ctx.strokeStyle = '#fffdf2'; ctx.lineCap = 'round'; for (let i = 0; i < 14; i++) { const a = Math.PI + (i - 6.5) * .16, d0 = H * (.25 + 1.1 * k), d1 = d0 + H * .34 * (1 - k); ctx.lineWidth = S * (.010 + .006 * (i % 3)); ctx.beginPath(); ctx.moveTo((nx + Math.cos(a) * d0) * S, (ny + Math.sin(a) * d0 * .8) * S); ctx.lineTo((nx + Math.cos(a) * d1) * S, (ny + Math.sin(a) * d1 * .8) * S); ctx.stroke(); } ctx.restore(); for (let i = 0; i < 9; i++) { const a = Math.PI + (i - 4) * .17, d = H * (.05 + (1.1 + .9 * ((i * 5) % 9) / 9) * k); r.kit.draw('marigold', (nx + Math.cos(a) * d) * S, (ny + Math.sin(a) * d * .7 + .3 * k * k) * S, H * .2 * S, null, k * 9 + i, .5, .5, false, 1 - k * k); } }
+  if (b.burp) { const k = clamp((t - b.burp) / 700); for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc((x + Math.sin(i * 2) * .05) * S, (y - h * .7 - k * (.14 + .05 * i)) * S, S * (.03 + .03 * k) * (1 - k * .5), 0, TAU); ctx.fillStyle = `rgba(245,238,226,${.9 * (1 - k)})`; ctx.fill(); } }
+  if (b.floatAt) r.kit.draw('bubble', x * S, (y - h * .5) * S, S * h * 1.25, null, Math.sin(t / 500) * .2);
 }
 
 /** What came out at the bottom of the tower, heaped up. */
-function piles(r) { r.piles.forEach((q, i) => pile(r, q, r.piles.length > 1 ? i - .5 : 0)); }
-function pile(r, q, side) {
-  if (r.clock < q.at) return;
-  const x = r.L.base[0] + side * .15, y = r.L.base[1] + Math.abs(side) * .02, k = ease((r.clock - q.at) / 420), hit = q.hit ? clamp((r.clock - q.hit) / 420) : 1, sy = k * (hit < 1 ? 1 - .45 * Math.sin(Math.PI * hit) : 1), src = SOURCES[q.id];
-  if (q.id === 'ladoos') { for (let i = 0; i < 9; i++) { const row = i < 5 ? 0 : i < 8 ? 1 : 2, n = [5, 3, 1][row], j = i - [0, 5, 8][row]; stand(r, 'ladoo', [x + (j - (n - 1) / 2) * .058, y - row * .042 * sy + .02], { w: .07 * k, shade: row === 0 ? .4 : 0 }); } return; }
-  if (q.id === 'colours') { ['puff-pink', 'puff-yellow', 'puff-blue', 'puff-yellow', 'puff-pink'].forEach((c, i) => stand(r, c, [x + [-.1, .1, 0, -.045, .055][i], y + [.02, .02, .0, .045, .045][i]], { w: [.13, .13, .15, .12, .12][i] * k, sy: sy * .8, shade: false })); return; }
-  stand(r, src.pile, [x, y + .035], { w: .34 * k, sy: Math.max(.05, sy) });
-}
-/** What the one up high is hoping for: pale, sailing from where it stands to the foot of the tower, then gone. */
-function dream(r) {
-  const d = r.dream; if (!d || r.act !== 2) return; const t = r.clock - d.at, { ctx } = r; if (t > 3200) { r.dream = null; return; }
-  const items = SOURCES[d.id].items, [bx, by] = r.L.base; ctx.save(); ctx.globalAlpha = .8 * clamp((3200 - t) / 500);
-  for (let i = 0; i < 4 && !r.calm; i++) { const k = (t - 150 - i * 170) / 750; if (k <= 0 || k >= 1) continue; const x = lerp(d.from[0], bx, k), y = lerp(d.from[1] - .04, by, k) - .2 * Math.sin(Math.PI * k); r.kit.draw(d.id === 'ducks' ? 'duck-look' : items[i % items.length], x * r.L.S, y * r.L.S, r.L.S * r.itemSize(d.id), null, 0, .5, .5, false, 1); }
-  if (t > 750) { ctx.globalAlpha *= .72; pile(r, { id: d.id, at: d.at + 750 }, 0); } ctx.restore();
+function piles(r) {
+  for (const q of r.piles) { const [x, y] = r.L.base, k = ease((r.clock - q.at) / 420), hit = q.hit ? clamp((r.clock - q.hit) / 420) : 1; stand(r, SOURCES[q.id].pile, [x, y + .035], { w: .38 * k, sy: Math.max(.05, k * (hit < 1 ? 1 - .45 * Math.sin(Math.PI * hit) : 1)) }); }
 }
 /** What they come out wearing. */
 function wear(r, id, x, y, size, i = 0) {
@@ -184,46 +168,20 @@ function wear(r, id, x, y, size, i = 0) {
   else if (id === 'flowers') for (let j = 0; j < 3; j++) stand(r, 'marigold', [x + (j - 1) * size * .26, y + Math.abs(j - 1) * size * .06 + size * .06], { w: size * .32, shade: false });
   else if (id === 'ladoos') stand(r, 'ladoo', [x, y + size * .04], { w: size * .36, shade: false });
   else if (id === 'bubbles') stand(r, 'foam', [x, y + size * .1], { w: size * .72, shade: false });
-  void i;
-}
-/** What the one up there is thinking of: pictures of it, with what has come already gone quiet. */
-function wish(r) {
-  if (r.act !== 2 || !r.wish.length || r.stuck.gone || r.stuck.jump) return;
-  const { ctx } = r, S = r.L.S, [px, py] = r.perch(), n = r.wish.length, p = pulse(r, 'wish'), w = .075 + .068 * n, x = px - .12 - w, y = Math.max(.085, py - .06), k = 1 + p * .1;
-  ctx.save(); ctx.translate(x * S, y * S); ctx.scale(k, k); ctx.fillStyle = '#fffaf0'; ctx.strokeStyle = EDGE; ctx.lineWidth = S * .006;
-  for (const [dx, dy, q] of [[w + .055, .062, .011], [w + .025, .042, .018]]) { ctx.beginPath(); ctx.arc(dx * S, dy * S, q * S, 0, TAU); ctx.fill(); ctx.stroke(); }
-  ctx.beginPath(); ctx.ellipse(0, 0, w * S, .072 * S, 0, 0, TAU); ctx.fill(); ctx.stroke(); ctx.restore();
-  r.wish.forEach((id, i) => { const got = r.given.includes(id), kind = SOURCES[id], at = x + (i - (n - 1) / 2) * .115; r.kit.draw(id === 'ducks' ? 'duck-look' : kind.items[0], at * S, y * S, S * .09, null, 0, .5, .5, false, got ? .28 : 1); });
 }
 function person(r) {
-  const st = r.stuck, who = STUCK[r.plan.who], t = r.clock; let [x, y] = r.perch(), key, size = who.size, angle = 0, tint = '', worn = false;
-  const p = pulse(r, 'stuck');
-  if (r.phase === 'arrive' && t - r.arriveAt < 700) { /* already up there */ }
-  if (st.home !== undefined) { // on the engine's roof, being driven home
-    [x, y] = r.enginePoint([ENGINE_ART.roof[0] + (r.plan.rider ? .06 : 0), ENGINE_ART.roof[1]]); const k = clamp((t - st.home) / 380); y -= .1 * Math.sin(Math.PI * k); key = who.happy; size *= .92; worn = true; x += r.engineX;
-  } else if (r.ride) {
-    const d = r.ride.d; [x, y] = r.path.point(d); key = who.jump; const lean = r.path.lean(d) + Math.PI; angle = r.calm ? 0 : Math.atan2(Math.sin(lean), Math.cos(lean)); worn = true;
-    stand(r, key, [x, y], { h: size, u: .5, v: .8, angle: Math.cos(lean) < 0 ? angle + Math.PI : angle, flip: Math.cos(lean) < 0, shade: false, tint: st.wear === 'colours' ? RAINBOW : '' });
-    return;
-  } else if (st.jump) {
-    const k = clamp((t - st.jump) / 750), [bx, by] = r.L.base; x = lerp(x, bx, k); y = lerp(y, by - .05, k * k) - .1 * Math.sin(Math.PI * k); key = who.jump; angle = .5 * k;
-  } else if (st.down) {
-    const k = (t - st.down) / 1000; [x, y] = r.L.base; y -= .04 + .07 * Math.max(0, Math.sin(Math.min(k * 5, Math.PI))) * (1 - k * .3); key = k < .9 ? who.land : who.happy; worn = true;
-  } else {
-    const k = Math.floor(t / 1700) % who.up.length; key = st.no && t - st.no < 1500 ? who.no : r.act === 2 && st.askAt && (t - st.askAt) % 4200 < 1500 ? who.ask : who.up[k];
-    angle = p * .08 + (st.no && t - st.no < 1500 && !r.calm ? Math.sin(t / 55) * .05 : r.calm ? 0 : Math.sin(t / 420) * .02);
-  }
-  if (st.wear === 'colours' && worn) tint = RAINBOW;
-  figure(r, key, [x, y], size, { angle, tint, sy: 1 + p * .06 });
-  if (worn && st.wear !== 'colours') wear(r, st.wear, x + (feet[key] ? .01 : 0), y - size * (feet[key] ? .8 : .9), size);
+  const st = r.stuck; if (!st) return; const who = STUCK[r.plan.who], t = r.clock; let [x, y] = r.perch(), key, size = who.size, angle = 0, worn = false; const p = pulse(r, 'stuck'), S = r.L.S;
+  if (st.home !== undefined) { [x, y] = r.enginePoint([ENGINE_ART.roof[0] - .19, ENGINE_ART.roof[1] + .02]); const k = clamp((t - st.home) / 380); y -= .1 * Math.sin(Math.PI * k); key = who.happy; size *= .80; worn = true; }
+  else if (r.ride) { const d = r.ride.d; [x, y] = r.path.point(d); const lean = r.path.lean(d) + Math.PI, left = Math.cos(lean) < 0, a = Math.atan2(Math.sin(lean), Math.cos(lean)); key = who.jump; stand(r, key, [x, y], { h: size * 1.1, u: .5, v: .85, angle: r.calm ? 0 : left ? a + Math.PI : a, flip: left, shade: false }); if (!r.calm) for (let i = 1; i < 5; i++) { const [u, v] = r.path.point(Math.min(r.path.total, d + i * .06)); r.ctx.beginPath(); r.ctx.arc(u * S, (v - .03) * S, S * .011 * (1 - i / 6), 0, TAU); r.ctx.fillStyle = 'rgba(255,255,255,.9)'; r.ctx.fill(); } return; }
+  else if (st.jump) { const k = clamp((t - st.jump) / 750), [bx, by] = r.L.base; x = lerp(x, bx, k); y = lerp(y, by - .05, k * k) - .1 * Math.sin(Math.PI * k); key = who.jump; angle = .5 * k; }
+  else if (st.down) { const k = (t - st.down) / 1000; [x, y] = r.L.base; y -= .04 + .07 * Math.max(0, Math.sin(Math.min(k * 5, Math.PI))) * (1 - k * .3); key = k < .9 ? who.land : who.happy; worn = true; }
+  else { if (t < st.at + 250) return; const reach = r.live?.near && ['perch', 'base'].includes(r.live.near.id) || st.grip || st.askAt && (t - st.askAt) % 3600 < 1900; key = st.grip ? who.happy : st.no && t - st.no < 900 ? who.no : reach ? who.ask : who.up[Math.floor(t / 1700) % who.up.length]; angle = p * .08 + (st.no && t - st.no < 900 && !r.calm ? Math.sin(t / 45) * .07 : r.calm ? 0 : Math.sin(t / 420) * .02); if (st.no && t - st.no < 900) for (let i = 0; i < 8; i++) { const q = (t / 400 + i / 8) % 1, a = i * .8; r.ctx.beginPath(); r.ctx.arc((x + Math.cos(a) * .13 * q) * S, (y - size * .5 + Math.sin(a) * .13 * q) * S, S * .007, 0, TAU); r.ctx.fillStyle = 'rgba(120,196,240,.95)'; r.ctx.fill(); } }
+  if (r.thought?.id === 'perch' || r.live?.near?.id === 'perch') halo(r, x, y - size * .4, .13);
+  const sliding = r.demo?.then?.ride && r.clock - r.demo.at > 250 + r.demo.ms; figure(r, key, [x, y], size, { angle, sy: 1 + p * .06, alpha: sliding ? .25 : 1 }); if (worn && st.wear) wear(r, st.wear, x, y - size * (feet[key] ? .8 : .9), size);
+  if (r.step.kind === 'soft' && !st.jump && !st.down && !r.loaded && t - st.at > 700) cloud(r, x - .16, Math.max(.10, y - size * .7), x - .06, y - size * .55, [r.plan.soft], pulse(r, 'wish'));
 }
-
 /** Whoever she saved last time comes along on the engine. */
-function rider(r) {
-  if (!r.plan.rider || r.plan.rider === r.plan.who) return;
-  const who = STUCK[r.plan.rider], [x, y] = r.enginePoint([ENGINE_ART.roof[0] - .2, ENGINE_ART.roof[1] + .03]), bob = r.calm ? 0 : Math.sin(r.clock / 300) * .02;
-  figure(r, who.happy, [x + r.engineX, y], who.size * .74, { angle: bob });
-}
+function rider(r) { if (!r.plan.rider || r.plan.rider === r.plan.who || r.stuck?.home !== undefined) return; const who = STUCK[r.plan.rider], [x, y] = r.enginePoint([ENGINE_ART.roof[0] - .19, ENGINE_ART.roof[1] + .02]), bob = r.calm ? 0 : Math.sin(r.clock / 300) * .02; if (r.fires.some(f => f.i === 2 && f.alive && !r.L.helmet)) return; figure(r, who.happy, [x + r.engineX, y], who.size * .72, { angle: bob }); }
 function sitter(r) {
   const s = r.sitter; if (!s) return;
   const t = r.clock; let x = s.x, y = s.y, key = s.pose, angle = 0; const h = s.h;
@@ -232,110 +190,102 @@ function sitter(r) {
   if (s.on) { y -= s.lift * .075; angle = r.calm ? 0 : Math.sin(t / 90) * .04 * s.lift; }
   stand(r, key, [x, y + .012], { h, angle, flip: s.right && !s.sit });
 }
-function girl(r) {
-  const g = r.girl, t = r.clock, wet = g.wet && (g.stay || t - g.wet < 3200), cheer = g.cheer && t - g.cheer < 1500, p = pulse(r, 'girl'), at = r.girlAt();
-  const hop = cheer && !r.calm ? Math.abs(Math.sin((t - g.cheer) / 190)) * .04 : 0, big = r.L.tall ? .25 : .235;
-  stand(r, wet ? 'rayna-wet' : cheer ? 'rayna-cheer' : 'rayna-point', [at[0], at[1] - hop], { h: big * (wet || !cheer ? 1 : 1.04), sy: 1 + p * .05, u: .45 });
-}
 function guest(r) {
   const g = r.guest; if (!g) return; const t = r.clock - g.at, k = clamp(t / 1150), x = lerp(r.L.sx + .2, g.x, k), y = g.y - (k < 1 ? Math.abs(Math.sin(k * 14)) * .015 : 0), keys = GUESTS[r.plan.guest], h = .33;
-  const shake = g.hit && !r.calm ? Math.sin(r.clock / 45) * .03 * Math.max(0, 1 - (r.clock - g.hit) / 700) : 0;
-  stand(r, keys[g.pose], [x, y], { h, flip: g.pose === 0, angle: shake, tint: g.pose && r.used.includes('colours') ? RAINBOW : '' });
+  if (r.thought?.id === 'guest' || r.live?.near?.id === 'guest') halo(r, x, y - .16, .17); const shake = g.hit && !r.calm ? Math.sin(r.clock / 45) * .03 * Math.max(0, 1 - (r.clock - g.hit) / 700) : 0;
+  stand(r, keys[g.pose], [x, y], { h, flip: g.pose === 0, angle: shake });
   (g.wear || []).forEach((id, i) => wear(r, id, x + (i - 1) * .055, y - h * (i === 1 ? .97 : .88), .14, i));
   if (g.hit && r.clock - g.hit < 2400 && !r.calm) for (let i = 0; i < 8; i++) { const q = ((r.clock / 700 + i / 8) % 1); r.ctx.beginPath(); r.ctx.arc((x + (i - 3.5) * .026) * r.L.S, (y - h * .7 + q * h * .7) * r.L.S, r.L.S * .005, 0, TAU); r.ctx.fillStyle = 'rgba(120,196,240,.9)'; r.ctx.fill(); }
 }
+const GIRL = .235;
+/** She stands on the engine and points at what it is about. */
+function girl(r) {
+  const g = r.girl, t = r.clock, wet = g.wet && t - g.wet < 2600, cheer = g.cheer && t - g.cheer < 1500, p = pulse(r, 'girl'), [x, y] = r.L.girl, hop = cheer && !r.calm ? Math.abs(Math.sin((t - g.cheer) / 190)) * .04 : 0, aim = r.phase === 'draw' && !cheer ? r.goalFor() : null;
+  stand(r, wet ? 'rayna-wet' : cheer ? 'rayna-cheer' : 'rayna-point', [x + r.engineX, y - hop + .01], { h: GIRL, sy: 1 + p * .05, u: .45, shade: 0, flip: !!aim && aim.x < x - .05, angle: aim && !wet ? clamp((aim.y - y + .1) * .12, -.09, .07) : 0 });
+}
+/** A thought: puffs from a head, and pictures. */
+function cloud(r, x, y, hx, hy, ids, p = 0, draw = null, w = .10, h = .085) {
+  const { ctx } = r, S = r.L.S; ctx.save(); ctx.fillStyle = '#fffaf0'; ctx.strokeStyle = EDGE; ctx.lineWidth = S * .006;
+  for (const [k, q] of [[.18, .010], [.45, .017]]) { ctx.beginPath(); ctx.arc(lerp(hx, x, k) * S, lerp(hy, y, k) * S, q * S, 0, TAU); ctx.fill(); ctx.stroke(); }
+  ctx.translate(x * S, y * S); ctx.scale(1 + p * .1, 1 + p * .1); const bumps = Array.from({ length: 11 }, (_, i) => { const a = i / 11 * TAU; return [Math.cos(a) * w * .80, Math.sin(a) * h * .74]; }); ctx.beginPath(); for (const [u, v] of bumps) { ctx.moveTo((u + .036) * S, v * S); ctx.arc(u * S, v * S, .036 * S, 0, TAU); } ctx.stroke(); ctx.fill(); ctx.beginPath(); ctx.ellipse(0, 0, w * .86 * S, h * .82 * S, 0, 0, TAU); ctx.fill();
+  if (draw) draw(ctx, S); else ids.forEach(id => { ctx.restore(); ctx.save(); r.kit.draw(SOURCES[id].face, x * S, y * S, S * .125, null, 0, .5, .5); }); ctx.restore();
+}
+const BEATEN = { flowers: 'big-sneeze', ladoos: 'big-full', bubbles: 'big-laugh' };
+/** What Rayna is thinking: the trunk, an arrow, and where it should go. */
+function thought(r) {
+  const q = r.thought; if (!q || r.phase !== 'draw') return; const k = inn(r, r.thoughtAt, 300); if (k <= .05) return;
+  const [gx, gy] = r.L.girl, more = q.id === 'spot' && r.big?.alive ? 1 : 0, w = more ? .25 : .215, hot = q.fire?.i === 2, x = hot ? gx + .30 : clamp(gx + .08, w + .03, r.L.sx - w - .03), y = Math.max(.13, gy - GIRL - (hot ? .26 : .13)), S = r.L.S, pic = (key, u, v, size, o = {}) => { const img = r.images[key]; if (!img) return; const z = size / Math.max(img.width, img.height); r.ctx.drawImage(img, u * S - img.width * z * S / 2, v * S - img.height * z * S / 2, img.width * z * S, img.height * z * S); void o; };
+  r.ctx.save(); r.ctx.translate(gx * S, gy * S); r.ctx.scale(Math.min(1, k), Math.min(1, k)); r.ctx.translate(-gx * S, -gy * S); cloud(r, x, y, gx + (hot ? .09 : .05), gy - GIRL * (hot ? .62 : .9), [], r.calm ? 0 : Math.sin(r.clock / 300) * .12, (ctx) => {
+    if (more) { ctx.scale(.87, .87); ctx.translate(-.055 * S, 0); } const id = r.loaded; pic('nozzle', -.135, .012, .105); if (id) pic(SOURCES[id].face, -.092, -.032, .075); else if (q.id !== 'spot' && q.id !== 'perch') drop(ctx, S, -.075, -.008);
+    ctx.strokeStyle = '#d8443a'; ctx.fillStyle = '#d8443a'; ctx.lineWidth = S * .012; ctx.lineCap = 'round'; const a = r.calm ? 0 : Math.sin(r.clock / 160) * .008; ctx.beginPath(); ctx.moveTo((-.045 + a) * S, 0); ctx.lineTo((.010 + a) * S, 0); ctx.stroke(); ctx.beginPath(); ctx.moveTo((.038 + a) * S, 0); ctx.lineTo((.006 + a) * S, -.023 * S); ctx.lineTo((.006 + a) * S, .023 * S); ctx.fill();
+    pic(q.id === 'fire' ? 'spark-grin' : q.id === 'big' ? (r.loaded ? BEATEN[r.loaded] || 'big-laugh' : 'big-umbrella') : q.id === 'guest' ? GUESTS[r.plan.guest][1] : q.id === 'spot' ? SOURCES[q.spot?.id || 'ducks'].art : q.id === 'perch' ? STUCK[r.plan.who].ask : STUCK[r.plan.who].land, .112, 0, .135);
+    if (more) { pic(BEATEN[r.plan.weak], .245, 0, .12); }
+  }, w, .10); r.ctx.restore();
+}
+function drop(ctx, S, x, y, z = .02) { ctx.beginPath(); ctx.moveTo(x * S, (y - z * 1.6) * S); ctx.quadraticCurveTo((x + z * 1.3) * S, y * S, x * S, (y + z) * S); ctx.quadraticCurveTo((x - z * 1.3) * S, y * S, x * S, (y - z * 1.6) * S); ctx.fillStyle = '#4fb4ea'; ctx.fill(); }
 function engine(r) {
-  const b = r.engineBox(), p = pulse(r, 'engine'), { ctx } = r, S = r.L.S, t = r.clock, moving = r.engineX < -.005, face = r.face;
-  const shake = face === 'full' && !r.calm ? Math.sin(t / 34) * .004 : moving ? Math.sin(t / 40) * .004 : 0, sneeze = r.blast && t - r.blast < 420 ? -.05 * Math.sin((t - r.blast) / 420 * Math.PI) : 0;
-  stand(r, 'engine-' + face, [b.x + b.w / 2 + r.engineX + shake + sneeze, b.y + b.h], { w: b.w * (1 + p * .02), sy: 1 + p * .05, sx: 1 - p * .03, v: 1 });
-  void ctx; void S;
+  const b = r.L.engine, p = pulse(r, 'engine'), t = r.clock, moving = r.engineX < -.005, face = r.face, shake = face === 'full' && !r.calm ? Math.sin(t / 34) * .004 : moving ? Math.sin(t / 40) * .004 : 0, sneeze = r.blast && t - r.blast < 420 ? -.05 * Math.sin((t - r.blast) / 420 * Math.PI) : 0, pull = r.live?.on && !r.calm ? .02 + Math.sin(t / 60) * .006 : 0;
+  stand(r, 'engine-' + face, [b.x + b.w / 2 + r.engineX + shake + sneeze + pull * .3, b.y + b.h], { w: b.w * (1 + p * .02), sy: 1 + p * .05 - pull, sx: 1 - p * .03 + pull, v: 1 });
+}
+/** What is in it looks out of the end. */
+function peeking(r, [x, y], dir) { const id = r.loaded; if (!id || r.phase === 'flow') return; const k = r.calm ? .5 : .5 + .5 * Math.sin(r.clock / 260), d = .085 + .012 * k; r.kit.draw(SOURCES[id].face, (x + Math.cos(dir) * d) * r.L.S, (y + Math.sin(dir) * d) * r.L.S, r.L.S * .085, null, Math.sin(r.clock / 300) * .2, .5, .5); }
+/** The trunk is stuck behind a bush and her hand is over there: a dotted bit between them. */
+function wanting(r) { const l = r.live; if (!l?.want) return; const { ctx } = r, S = r.L.S, [ax, ay] = l.points.at(-1), [bx, by] = l.want; ctx.save(); ctx.setLineDash([S * .002, S * .028]); ctx.lineCap = 'round'; ctx.lineWidth = S * .011; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.beginPath(); ctx.moveTo(ax * S, ay * S); ctx.lineTo(bx * S, by * S); ctx.stroke(); ctx.restore(); }
+/** A pale trunk showing the way, with the hand on its end. */
+function demo(r) {
+  const d = r.demo, img = r.images.hand; if (!d || !img || r.live?.on) return; const { ctx } = r, S = r.L.S, t = r.clock - d.at, life = d.tap ? 2300 : d.ms + d.after, fade = Math.min(1, t / 200, (life - t) / 320); if (fade <= 0) return; let x, y, press = true;
+  if (d.tap) { [x, y] = d.tap; const q = (t % 1100) / 1100; press = q > .35 && q < .6; if (!press) y += .025; }
+  else { const k = ease(clamp((t - 250) / d.ms)), n = d.route.length, m = Math.max(1, Math.round(k * (n - 1))); [x, y] = d.route[Math.round(k * (n - 1))]; if (k > 0) { hose(r, d.route.slice(0, m + 1), { alpha: .72 * fade, thin: 1.1 }); const dir = m > 2 ? heading(d.route.slice(0, m + 1)) : -.4; ctx.save(); ctx.globalAlpha = .85 * fade; if (t < 250 + d.ms + 400) peeking(r, [x, y], dir); nozzle(r, [x, y], dir, .115); ctx.restore(); }
+    // And then what it does there: in goes the water, out come the flowers, down slides the cat.
+    const u = t - 250 - d.ms, q = d.then, away = i => d.route[Math.round(clamp(i) * (n - 1))]; if (u > 0) { ctx.save(); ctx.globalAlpha = .92 * fade; if (q.ride) { const [a, b] = away(1 - ease(u / 1150)); r.kit.draw(q.ride, a * S, (b - .04) * S, S * .12, null, 0, .5, .6); } else for (let i = 0; i < 3; i++) { const w = (u - i * 170) / 800; if (w <= 0 || w >= 1) continue; const [a, b] = away(q.in ? 1 - w : w), id = q.in || q.out; if (id === 'water') drop(ctx, S, a, b, .024); else r.kit.draw(SOURCES[id].face, a * S, b * S, S * .075, null, w * 4, .5, .5); } ctx.restore(); if (q.out === 'water' && u > 650) { const z = clamp((u - 650) / 700), [a, b] = q.at; r.kit.draw('spark-steam', a * S, (b - .03 - .12 * z) * S, S * .20 * (.75 + .25 * z), null, 0, .5, .6, false, .85 * fade * Math.min(1, 3 - 3 * z)); } if (u > 250) press = false; } }
+  ctx.save(); ctx.globalAlpha = fade; const w = S * .145 * (press ? .93 : 1); if (press) { ctx.strokeStyle = 'rgba(255,250,215,.95)'; ctx.lineWidth = S * .009; ctx.beginPath(); ctx.arc(x * S, y * S, S * .045, 0, TAU); ctx.stroke(); } ctx.drawImage(img, x * S - w * .3, y * S - w * .08, w, w * img.height / img.width); ctx.restore();
 }
 
 export function paint(r) {
-  const { ctx } = r, S = r.L.S, t = r.clock, st = STUCK[r.plan.who], spec = TOWERS[st.tower];
-  spots(r);
-  for (const g of r.grown) { const k = clamp((t - g.at) / 420); if (k > 0) stand(r, 'marigold', [g.x, g.y], { w: .04 * (k < 1 ? k * (1.6 - .6 * k) : 1), shade: false, angle: g.k }); }
-  peek(r);
-  stand(r, 'tower-' + st.tower, r.L.tower, { h: r.L.towerH, u: spec.foot[0], v: spec.foot[1], shade: spec.shade || .22 });
-  if (r.puddle && t - r.puddle.at < 5000) { ctx.save(); ctx.globalAlpha = .55 * (1 - (t - r.puddle.at) / 5000); ctx.fillStyle = '#7cc4ea'; ctx.beginPath(); ctx.ellipse(r.puddle.x * S, r.puddle.y * S, S * .09, S * .025, 0, 0, TAU); ctx.fill(); ctx.restore(); }
-
-  // Her hose, all of it: what is joined, what is lying about, what is still in her hand.
-  const path = r.read?.path, joined = !!path?.length;
-  if (r.phase === 'slurp' && r.path) { const k = ease((t - r.slurpAt) / 800); const pts = r.path.upTo(r.path.total * (1 - k)); hose(r, pts, { full: false }); nozzle(r, pts.at(-1), r.path.lean(r.path.total * (1 - k)) + Math.sin(t / 30) * .5); }
-  else {
-    r.lines.forEach((line, i) => { const kind = r.read?.kinds[i]; if (!r.read || !kind || kind === 'loose' || (kind === 'knot' && !r.water.knot)) hose(r, line); });
-    if (joined) {
-      hose(r, path); const w = r.water;
-      if (w.front > 0) { hose(r, r.path.upTo(w.front), { full: true }); if (w.front < r.path.total) bulge(r, w.front, .026); }
-      for (const l of r.lumps) if (!(l.wait > 0)) lump(r, l);
-      if (r.sitter?.on && r.sitter.lift) { const q = r.sitter.lift; bulge(r, Math.max(.02, r.sitter.d - .015), .03 + .055 * q); }
-    }
-    if (r.read?.knot >= 0 && r.water.knot && !r.loose) knot(r);
-    const mine = r.live?.on ? r.live : null; if (mine) hose(r, mine.points);
-    if (r.phase !== 'arrive' || !moving(r)) {
-      const line = mine, tip = line?.held ? line.points.at(-1) : joined ? path.at(-1) : r.L.out;
-      const dir = line?.held && line.points.length > 3 ? angleAt(line.points) : joined ? r.read.dir : .15 + (r.calm ? 0 : Math.sin(t / 380) * .22);
-      if (!(r.ride || r.act === 3)) nozzle(r, tip, dir, line?.held ? .1 : .092, r.water.jet && !r.calm ? Math.sin(t / 30) * .05 : 0);
-      if (!joined && !line && r.phase === 'draw' && r.act < 3) ring(r, tip);
-    }
+  const { ctx } = r, S = r.L.S, t = r.clock, st = STUCK[r.plan.who], spec = TOWERS[st.tower], jolt = r.shake && t - r.shake < 260 && !r.calm ? Math.sin((t - r.shake) / 16) * .006 * (1 - (t - r.shake) / 260) : 0;
+  ctx.save(); ctx.translate(jolt * S, jolt * .6 * S);
+  for (const g of r.grown) { const k = clamp((t - g.at) / 420); if (k > 0) stand(r, 'bloom', [g.x, g.y], { w: .042 * (k < 1 ? k * (1.7 - .7 * k) : 1), shade: false, angle: (g.k % 5 - 2) * .12 }); }
+  spots(r); if (r.stuck && r.step.kind !== 'guest') { const k = inn(r, r.stuck.at, 380); if (k > .02) stand(r, 'tower-' + st.tower, r.L.tower, { h: r.L.towerH, u: spec.foot[0], v: spec.foot[1], shade: .22, sy: k, sx: .6 + .4 * k }); }
+  if (r.parade && t > r.parade.at) { parade(r); ctx.restore(); return; }
+  bushes(r); sparks(r, false); bigOne(r); piles(r);
+  for (const o of [...r.litter].sort((a, b) => a.y - b.y)) { const duck = o.id === 'ducks', walk = duck && !r.calm ? Math.sin(t / 700 + o.at) : 0; stand(r, o.key, [o.x + walk * .02, o.y], { w: o.size, angle: o.turn, flip: duck ? walk > 0 : o.flip, shade: o.free ? 0 : .42 }); }
+  engine(r); girl(r); sparks(r, true);
+  // Her trunk, on top of everything it goes past.
+  const live = r.live?.on ? r.live.points : null, pts = live || r.path?.points; let tip = r.L.out, dir = .12 + (r.calm ? 0 : Math.sin(t / 380) * .16);
+  if (!pts && r.thought && r.phase === 'draw') { // it leans to where it would like to go
+    const g = r.goalFor(), a = g.fire?.i === 2 ? -1.35 : Math.atan2(g.y - tip[1], g.x - tip[0]), pull = r.calm ? .02 : .022 + .022 * Math.sin(t / 240); dir = a + (r.calm ? 0 : Math.sin(t / 380) * .06); hose(r, [tip, [tip[0] + Math.cos(a) * pull, tip[1] + Math.sin(a) * pull]], { thin: 1.15 }); tip = [tip[0] + Math.cos(a) * pull, tip[1] + Math.sin(a) * pull]; }
+  if (pts) {
+    if (r.phase === 'slurp' || r.reeling) { const k = ease((t - r.slurpAt) / r.slurpMs), part = r.path.upTo(r.path.total * (1 - k)); hose(r, part, { thin: 1.15 }); tip = part.at(-1); dir = r.path.lean(r.path.total * (1 - k)) + Math.sin(t / 30) * .5; }
+    else { const w = r.water; hose(r, pts, { full: r.gulping === 'ducks' ? -1 : false, thin: 1.15 * (live && !r.calm ? 1 + .05 * Math.sin(t / 50) : 1) }); if (w.front > 0 && r.path) { hose(r, r.path.upTo(w.front), { full: true, thin: 1.1 }); if (w.front < r.path.total) bulge(r, w.front, .032); } for (const l of r.lumps) if (!(l.wait > 0) && r.path) lump(r, l); if (r.sitter?.on && r.sitter.lift && r.path) bulge(r, Math.max(.02, r.sitter.d - .015), .03 + .055 * r.sitter.lift); tip = pts.at(-1); dir = heading(pts); }
   }
-  if (r.parade && t > r.parade.at) { parade(r); return; }
-  engine(r); if (r.L.helmet) girl(r); sparks(r, true); if (!r.L.helmet) girl(r); sparks(r, false);
-  bigOne(r);
-  piles(r); dream(r);
-  const items = [...r.litter].sort((a, b) => a.y - b.y);
-  for (const o of items) { const duck = o.id === 'ducks', walk = duck && !r.calm ? Math.sin(t / 700 + o.at) : 0; stand(r, o.key, [o.x + walk * .02, o.y - (duck ? Math.abs(Math.sin(t / 150 + o.at)) * .004 : 0)], { w: o.size, angle: o.turn, flip: duck ? walk > 0 : o.flip }); }
-  joint(r); guest(r); rider(r); person(r); wish(r); sitter(r);
-  jet(r);
-  for (const f of r.floaters || []) { const k = (t - f.at) / 4200, y = f.y - k * .5, x = f.x + Math.sin(k * 9 + f.k) * .03; r.kit.draw('bubble', x * S, y * S, S * .09, null, 0, .5, .5, false, Math.min(1, (1 - k) * 3)); }
+  if (!['arrive', 'visit', 'end'].includes(r.phase) && !r.ride) { const wob = r.wobble.tip && t - r.wobble.tip < 600 && !r.calm ? Math.sin((t - r.wobble.tip) / 40) * .35 * (1 - (t - r.wobble.tip) / 600) : r.water.jet && !r.calm ? Math.sin(t / 30) * .06 : 0; const shown = r.demo?.route && !live && t - r.demo.at > 280 && t - r.demo.at < r.demo.ms + r.demo.after - 200; if (!shown) { peeking(r, tip, dir); nozzle(r, tip, dir + wob, live ? .125 : .115); if (r.phase === 'draw' && !live) ring(r, tip); } if (r.dryAt && r.step.kind === 'drink' && r.phase === 'draw' && !live && !r.path && !shown) { const k = ((t - r.dryAt) / 1500) % 1; ctx.globalAlpha = 1 - k; drop(ctx, S, tip[0] + .085, tip[1] + .03 + .12 * k * k, .026); ctx.globalAlpha = 1; } }
+  person(r); rider(r); guest(r); sitter(r); wanting(r); jet(r);
+  for (const f of r.floaters) { const k = (t - f.at) / 4200; r.kit.draw('bubble', (f.x + Math.sin(k * 9 + f.k) * .03) * S, (f.y - k * .5) * S, S * .09, null, 0, .5, .5, false, Math.min(1, (1 - k) * 3)); }
   for (const f of r.flights) { const k = clamp((t - f.at) / f.ms), x = lerp(f.from[0], f.to[0], k), y = lerp(f.from[1], f.to[1], k) - f.arc * 4 * k * (1 - k); r.kit.draw(f.key, x * S, y * S, S * f.size * lerp(.6, 1, Math.min(1, k * 3)), null, f.spin * k + (f.spin ? 0 : lerp(-.5, .3, k)), .5, .5, !f.spin && f.to[0] < f.from[0]); }
   for (const p of r.puffs) puff(r, p);
-  if (r.loose) balloon(r);
+  thought(r); demo(r); ctx.restore();
 }
 /** Everybody home along her own lines. They light up as the engine goes over them. */
 function parade(r) {
   const q = r.parade, t = r.clock, { path } = q, k = clamp((t - q.at) / q.ms), front = path.total * k, who = STUCK[r.plan.who], tail = .19, hop = i => r.calm ? 0 : Math.abs(Math.sin(t / 150 + i * 1.3)) * (k >= 1 ? .035 : .016), S = r.L.S, { ctx } = r;
   const color = ['#ff7fb8', '#ffb13d', '#4fd3c4']; q.roads.forEach((road, i) => { if (road.length < 2) return; hose(r, road, { alpha: .5 }); ctx.save(); ctx.lineCap = ctx.lineJoin = 'round'; trace(ctx, road.map(p => [p[0] * S, p[1] * S])); ctx.strokeStyle = color[i]; ctx.globalAlpha = .9; ctx.lineWidth = S * .022; ctx.stroke(); ctx.restore(); });
   piles(r); for (const o of r.litter) if (o.id !== 'ducks') stand(r, o.key, [o.x, o.y], { w: o.size, angle: o.turn });
-  const ducks = r.used.includes('ducks') ? 3 : 0, crew = [['engine'], ['girl'], ['guest'], ...(r.sat ? [['sitter']] : []), ...Array.from({ length: ducks }, () => ['duck'])], list = crew.map(([kind], i) => { const d = Math.max(0, front - i * tail - (i ? .06 : 0)), [x, y] = path.point(d), ahead = path.point(Math.min(path.total, d + .05)); return { kind, i, x: x - (d <= 0 ? i * .05 : 0), y, left: ahead[0] < x - .004 }; }).sort((a, b) => a.y - b.y);
+  const ducks = 3, crew = [['engine'], ['girl'], ['guest'], ...(r.sat ? [['sitter']] : []), ...Array.from({ length: ducks }, () => ['duck'])], list = crew.map(([kind], i) => { const d = Math.max(0, front - i * tail - (i ? .06 : 0)), [x, y] = path.point(d), ahead = path.point(Math.min(path.total, d + .05)); return { kind, i, x: x - (d <= 0 ? i * .05 : 0), y, left: ahead[0] < x - .004 }; }).sort((a, b) => a.y - b.y);
   for (const { kind, i, x, y, left } of list) {
     const up = y - hop(i);
-    if (kind === 'engine') { const w = .25, h = w * .637; stand(r, k >= 1 ? 'engine-laugh' : 'engine-calm', [x, up + .02], { w, flip: left }); const s = left ? 1 : -1; if (r.plan.rider && r.plan.rider !== r.plan.who) figure(r, STUCK[r.plan.rider].happy, [x + s * .09, up - h * .72], STUCK[r.plan.rider].size * .5); figure(r, who.happy, [x + s * .035, up - h * .74], who.size * .62, { tint: r.stuck.wear === 'colours' ? RAINBOW : '' }); if (r.stuck.wear && r.stuck.wear !== 'colours') wear(r, r.stuck.wear, x + s * .035, up - h * .74 - who.size * .5, who.size * .62); }
+    if (kind === 'engine') { const w = .25, h = w * .637; stand(r, k >= 1 ? 'engine-laugh' : 'engine-calm', [x, up + .02], { w, flip: left }); const s = left ? 1 : -1; if (r.plan.rider && r.plan.rider !== r.plan.who) figure(r, STUCK[r.plan.rider].happy, [x + s * .09, up - h * .72], STUCK[r.plan.rider].size * .5); figure(r, who.happy, [x + s * .035, up - h * .74], who.size * .62); if (r.stuck.wear) wear(r, r.stuck.wear, x + s * .035, up - h * .74 - who.size * .5, who.size * .62); }
     else if (kind === 'girl') stand(r, 'rayna-cheer', [x, up + .02], { h: .20, flip: left });
-    else if (kind === 'guest') { const key = GUESTS[r.plan.guest][1]; stand(r, key, [x, up + .02], { h: .26, flip: left, tint: r.used.includes('colours') ? RAINBOW : '' }); (r.guest?.wear || []).slice(0, 1).forEach(id => wear(r, id, x, up + .02 - .235, .11)); }
+    else if (kind === 'guest') { const key = GUESTS[r.plan.guest][1]; stand(r, key, [x, up + .02], { h: .26, flip: left }); (r.guest?.wear || []).slice(0, 1).forEach(id => wear(r, id, x, up + .02 - .235, .11)); }
     else if (kind === 'sitter') { const s = SITTERS[r.plan.sitter]; stand(r, s.sit, [x, up + .02], { h: s.h * .85, flip: left }); }
     else stand(r, 'duck', [x, up + .02], { w: .062, flip: left });
   }
   for (const p of r.puffs) puff(r, p);
 }
-/** The place to mend. Two open ends that should be one: it drips from the wet one, and the way
- *  between them is dotted. It is painted over everything, so nobody can stand in front of it. */
-function joint(r) {
-  const gap = r.read?.gap; if (!gap || r.live?.on || !['draw', 'flow'].includes(r.phase)) return; const { ctx } = r, S = r.L.S, t = r.clock, [a, b] = gap, joined = !!r.read.path.length, n = Math.max(2, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / .03));
-  ctx.save(); for (let i = 1; i < n; i++) { const k = i / n, on = r.calm ? 1 : .55 + .45 * Math.sin(t / 170 - i * .9), x = lerp(a[0], b[0], k) * S, y = lerp(a[1], b[1], k) * S; ctx.beginPath(); ctx.arc(x, y, S * .0085, 0, TAU); ctx.globalAlpha = on; ctx.fillStyle = '#ffd24a'; ctx.fill(); ctx.lineWidth = S * .003; ctx.strokeStyle = EDGE; ctx.stroke(); } ctx.globalAlpha = 1;
-  for (const [i, [x, y]] of [a, b].entries()) { if (!i && !joined) continue; const q = r.calm ? 1 : 1 + .10 * Math.sin(t / 170 - i * 2); ctx.beginPath(); ctx.arc(x * S, y * S, S * .026 * q, 0, TAU); ctx.fillStyle = '#e2a93a'; ctx.fill(); ctx.lineWidth = S * .005; ctx.strokeStyle = EDGE; ctx.stroke(); ctx.beginPath(); ctx.arc(x * S, y * S, S * .013 * q, 0, TAU); ctx.fillStyle = '#3a1f1c'; ctx.fill(); }
-  for (let i = 0; i < 2; i++) { const k = r.calm ? .4 : (t / 900 + i * .5) % 1, x = (a[0] + .012 * (i ? 1 : -1)) * S, y = (a[1] + .02 + .10 * k * k) * S, z = S * .011 * (1 - k * .3); ctx.globalAlpha = 1 - k * k; ctx.beginPath(); ctx.moveTo(x, y - z * 1.9); ctx.quadraticCurveTo(x + z * 1.2, y, x, y + z); ctx.quadraticCurveTo(x - z * 1.2, y, x, y - z * 1.9); ctx.fillStyle = '#4fb4ea'; ctx.fill(); ctx.lineWidth = S * .0025; ctx.strokeStyle = '#fff'; ctx.stroke(); }
-  ctx.restore();
-}
-const moving = r => r.engineX < -.005;
-const angleAt = pts => { const b = pts.at(-1); let i = pts.length - 1; while (i > 0 && Math.hypot(pts[i][0] - b[0], pts[i][1] - b[1]) < .05) i--; return Math.atan2(b[1] - pts[i][1], b[0] - pts[i][0]); };
 function ring(r, [x, y]) {
-  const { ctx } = r, S = r.L.S, k = r.calm ? .4 : (r.clock / 1500) % 1; ctx.save(); ctx.globalAlpha = 1 - k; ctx.strokeStyle = '#fff3b8'; ctx.lineWidth = S * .009; ctx.beginPath(); ctx.arc((x + .02) * S, y * S, S * (.05 + .05 * k), 0, TAU); ctx.stroke(); ctx.restore();
+  const { ctx } = r, S = r.L.S, k = r.calm ? .4 : (r.clock / 1300) % 1; ctx.save(); ctx.globalAlpha = 1 - k; ctx.strokeStyle = '#fffbe0'; ctx.lineWidth = S * .013; ctx.beginPath(); ctx.arc((x + .03) * S, y * S, S * (.06 + .06 * k), 0, TAU); ctx.stroke(); ctx.restore();
 }
 /** A duck-shaped something, going along inside her line. */
-function lump(r, l) {
-  const kind = SOURCES[l.id], S = r.L.S, size = l.id === 'ladoos' || l.id === 'flowers' ? .033 : .038; bulge(r, l.d, size, '#f0675a');
-  const [x, y] = r.path.point(l.d), key = kind.items[l.k % kind.items.length]; r.kit.draw(key, x * S, y * S, S * size * 1.25, null, r.path.lean(l.d), .5, .5, false, .85);
-}
-function knot(r) {
-  const line = r.lines[r.read.knot]; if (!line) return; const k = r.water.knot, xs = line.map(p => p[0]), ys = line.map(p => p[1]), mx = (Math.min(...xs) + Math.max(...xs)) / 2, my = (Math.min(...ys) + Math.max(...ys)) / 2, q = 1 + .28 * k, s = r.calm ? 0 : Math.sin(r.clock / 26) * .006 * k;
-  hose(r, line.map(p => [mx + (p[0] - mx) * q + s, my + (p[1] - my) * q]), { full: true, thin: 1 + 1.1 * k });
-}
-/** It gets away, the way a balloon does. */
-function balloon(r) {
-  const { line, mid, at } = r.loose, k = clamp((r.clock - at) / 1650), turn = k * 15, big = 1.3 * (1 - k * .75), cx = mid[0] + Math.sin(k * 9) * .34 * k + (.5 * r.L.sx - mid[0]) * k, cy = mid[1] - .5 * Math.sin(k * 7) * k - k * .3, c = Math.cos(turn) * big, s = Math.sin(turn) * big;
-  hose(r, line.map(p => { const x = p[0] - mid[0], y = p[1] - mid[1]; return [cx + x * c - y * s, cy + x * s + y * c]; }), { full: true, thin: 2 * (1 - k * .7), alpha: Math.min(1, (1 - k) * 5) });
-}
+function lump(r, l) { const kind = SOURCES[l.id], S = r.L.S, size = .045, d = clamp(l.d, 0, r.path.total); bulge(r, d, size); const [x, y] = r.path.point(d); r.kit.draw(kind.items[l.k % kind.items.length], x * S, y * S, S * size * 1.3, null, r.path.lean(d), .5, .5, false, .9); }
 function puff(r, p) {
   const k = (r.clock - p.at) / p.life, S = r.L.S, y = p.y - (p.rise || 0) * ease(k), size = p.size * (1 + ((p.grow || 1) - 1) * ease(k));
   const x = p.x + (p.kind === 'spark-steam' && !r.calm ? Math.sin(k * 9) * .025 : 0), a = p.kind === 'splash' ? 1 - k : Math.min(1, (1 - k) * 2.4);

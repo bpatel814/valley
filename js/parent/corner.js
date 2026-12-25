@@ -1394,7 +1394,7 @@ function voicesSection(refreshers) {
     if (speaker === 'guide') {
       for (const [key, text] of Object.entries({ ...COUNTER_LINES, ...VALLEY_LINES })) {
         if (firstKeys.has(key) || /^(mkt_price$|mkt_cart_|cat_gone$)/.test(key)) continue;
-        const place = key.startsWith("cat_") ? "Cookie mystery" : key === "fire_start" ? "Fire rescue"
+        const place = key.startsWith("cat_") ? "Cookie mystery" : key.startsWith("fire_") ? "Fire rescue"
           : key === "story_party_who" ? "Birthday" : key.startsWith("rg_") ? "Rangoli" : "";
         if (!place && !(key in COUNTER_LINES)) continue;
         records.push({ key: () => key, place, label: place ? text : (key.startsWith('mkt_') ? 'Shop · ' : 'Writing · ') + text });
