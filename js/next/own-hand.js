@@ -81,7 +81,7 @@ function fit(cloud, line, box, model, limit) {
 function prepare(strokes) {
   const ink = strokes.filter(p => p.length > 1 && pathLength(p) > 0); if (!ink.length) return null;
   const size = bounds(ink.flat()), k = 76 / Math.max(size.w, size.h, 1e-6), even = ink.map(p => smoothPolyline(resample(p.map(q => ({ x: (q.x - size.x) * k, y: (q.y - size.y) * k })), 2), 2));
-  return { length: even.reduce((s, p) => s + pathLength(p), 0), leaned: LEANS.map(lean => { const s = even.map(p => p.map(q => ({ x: q.x + lean * q.y, y: q.y }))); return { cloud: cloudOf(s), line: cloudOf(s, LINE), box: bounds(s.flat()), lean }; }) };
+  return { from: { x: size.x, y: size.y, k }, length: even.reduce((s, p) => s + pathLength(p), 0), leaned: LEANS.map(lean => { const s = even.map(p => p.map(q => ({ x: q.x + lean * q.y, y: q.y }))); return { cloud: cloudOf(s), line: cloudOf(s, LINE), box: bounds(s.flat()), lean }; }) };
 }
 function readOn(ready, model, leans = ready.leaned, limit = 24) {
   // Far more line than the letter has is not that letter, however well it is covered.
@@ -125,4 +125,34 @@ export function readsAs(strokes, char, { kind = 0 } = {}) {
   for (const model of allModels()) if (model.char !== char && model.kind !== 'turned' && !twins(model.char, char)) { const r = readOn(ready, model, leans, mine.score); if (r && (!rival || r.score < rival.score)) rival = r; }
   return { ...mine, ok: !rival || mine.score <= rival.score + margin, kind: mine.kind, score: mine.score, best: rival && rival.score < mine.score ? rival.char : char, rival: rival?.score ?? Infinity };
 }
-export default { readings, readsAs, HAND };
+
+let halves = null;
+/** Every capital with one of its parts left out: { char, without, box, cloud... }. What is left has
+ * to look like something: one straight line could be a piece of anything. */
+function halfModels(char) {
+  halves ||= new Map(); if (halves.has(char)) return halves.get(char);
+  const out = [], parts = GLYPHS[char] ? targetStrokes(GLYPHS[char]) : [], long = parts.map(pathLength), all = long.reduce((a, b) => a + b, 0);
+  if (parts.length > 1) for (const without of parts.keys()) {
+    const rest = parts.filter((_p, i) => i !== without), ends = rest[0], straight = rest.length === 1 && pathLength(ends) < 1.12 * Math.hypot(ends[0].x - ends.at(-1).x, ends[0].y - ends.at(-1).y);
+    if (straight || all - long[without] < all * .4) continue;
+    const box = bounds(rest.flat()); out.push({ char, without, kind: 'as taught', box, cloud: cloudOf(rest), line: cloudOf(rest, LINE), length: all - long[without] });
+  }
+  halves.set(char, out); return out;
+}
+/**
+ * Is this `char` with one part not there yet? { without, frame } or null: which part, and where on
+ * her page the whole letter's 0..100 square lies, so that the piece still to come can be shown
+ * on her own letter. One line drawn round everything but the straight side is such a letter.
+ */
+export function almost(strokes, char, { kind = 0 } = {}) {
+  const ready = prepare(strokes); if (!ready) return null; let best = null;
+  for (const model of halfModels(char)) for (const { cloud, line, box, lean } of ready.leaned) {
+    const much = ready.length / (model.length * 76 / Math.max(model.box.w, model.box.h)); if (much > 2) continue;
+    const f = fit(cloud, line, box, model, Math.min(HAND.good + kind, best?.score ?? Infinity)); if (!f) continue; const score = f.score + Math.abs(lean) * 2.2 + Math.max(0, much - 1.45) * 6;
+    if (score <= HAND.good + kind && f.ink <= HAND.ink + kind * .3 && f.had <= HAND.line + kind * .3 && f.lack <= HAND.lack + .04 && f.stray <= HAND.stray && (!best || score < best.score)) best = { ...f, score, lean, without: model.without, middle: (box.y + box.h / 2) };
+  }
+  if (!best) return null;
+  const { k, x, y } = ready.from, at = v => x + ((v - best.tx) / best.sx - best.lean * best.middle) / k, up = v => y + (v - best.ty) / best.sy / k;
+  return { without: best.without, score: best.score, frame: { x: at(0), y: up(0), w: 100 / best.sx / k, h: 100 / best.sy / k } };
+}
+export default { readings, readsAs, almost, HAND };

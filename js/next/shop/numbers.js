@@ -22,12 +22,13 @@ export const SKILLS = Object.freeze(['list', 'count', 'join', 'more', 'compare',
 export const RUNGS = Object.freeze({
   // rungs of `list` are LEVELS in plan.js
   list: Array.from({ length: 5 }, (_, i) => ({ level: i })),
+  // She counts to twenty: one order under ten to learn what is asked, and then ten and some more.
   count: [
-    { want: [6, 8], stock: [1], hide: false },
-    { want: [7, 9], stock: [1, 5], hide: false },
-    { want: [7, 10], stock: [1, 5], hide: true },
+    { want: [6, 9], stock: [1], hide: false },
     { want: [11, 14], stock: [1, 5, 10], hide: false },
-    { want: [13, 20], stock: [1, 5, 10], hide: true },
+    { want: [12, 17], stock: [1, 5, 10], hide: false },
+    { want: [13, 19], stock: [1, 5, 10], hide: true },
+    { want: [16, 20], stock: [1, 5, 10], hide: true },
   ],
   join: [
     { sum: [4, 5], cover: false },
@@ -200,7 +201,7 @@ export function afterJob(skill, state, { missed = 0, shown = 0, peeks = 0, visit
   return next;
 }
 /** The kinds of number play, in the order she meets them. */
-export const LADDER = Object.freeze(['more', 'join', 'count', 'share', 'take', 'ten', 'compare', 'ways']);
+export const LADDER = Object.freeze(['more', 'count', 'join', 'share', 'take', 'ten', 'compare', 'ways']);
 /** She knows a kind once she has done it three times all by herself, or has met it often enough. */
 export const knows = s => { const k = cleanSkill(s); return k.alone >= 3 || k.tries >= 6; };
 /**

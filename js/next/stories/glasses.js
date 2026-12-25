@@ -4,11 +4,19 @@
 // right on his face. She may also draw them straight away.
 // An eye she goes all the way round can see. Then everybody wants a pair of hers, and they
 // go wherever she puts them.
-import { clamp, ease, lerp, far, pop, INKS, Patience, TAU } from './stage.js';
-import { readEye } from './lens.js';
+import { clamp, ease, lerp, far, pop, tell, INKS, Patience, TAU } from './stage.js';
+import { readEye, shapeOf, SHAPES, touched } from './lens.js';
 
 const F = 'next/stories/', P = 'people/';
 /** The close-up: how it sits in its painting, and where the eyes are, in shares of the picture. */
+/** What she can get better at: a line that goes all the way round and meets itself, and then one with corners.
+ *  How the frames he would like look, by how often he has been awake for it. Any ring still lets him see. */
+export const frameFor = visits => ['round', 'square', 'triangle', 'round', 'square', 'triangle'][awake(visits) % 6];
+/** The first two times it is there to go over. Later it only shows when she stops. */
+export const traced = visits => awake(visits) < 2;
+const awake = visits => visits - Math.floor((visits + 1) / 3);
+/** Where he would wear them: between the closed eye she sees and the open one. */
+const RIM = Object.freeze({ down: .022, r: .150 });
 export const FACE = Object.freeze({ daddy: { l: [.345, .50], r: [.664, .50], hair: [.5, .15], nose: .60 }, dada: { l: [.332, .505], r: [.664, .505], hair: [.5, .09], nose: .62 } });
 /** Everyone who wants a pair, and nobody who has one already: where their eyes are, how wide apart, in shares of their painting. */
 export const FRIENDS = Object.freeze({
@@ -32,12 +40,12 @@ export default class Glasses {
     Object.assign(this, { visits, done, earned, changed, tools }); this.who = whoFor(visits); this.silly = NOT_GLASSES[visits % NOT_GLASSES.length]; this.friends = lineUp(visits);
     this.asleep = asleepOn(visits); this.bubble = 0; this.taker = takerFor(visits); this.taken = !this.asleep && !!now?.real; this.rests = null;
     this.files = { ...(this.asleep ? { 'cat-wait': 'riverlight/cat-sit', 'cat-ha': 'riverlight/cat-laugh' } : { 't-come': `riverlight/${this.taker}-${this.taker === 'cat' ? 'leap' : 'reach'}`, 't-sit': `riverlight/${this.taker}-laugh` }), room: F + 'lookroom', 'room-tall': F + 'lookroom-tall', squint: F + this.who + '-squint', wow: F + this.who + '-wow', laugh: F + this.who + '-laugh', real: 'stories/everyday/glasses', hand: 'ui/hand', cookie: 'christmas/choc-cookie', socks: 'gags/prop-socks', ladoo: 'next/fire/ladoo', banana: 'next/shop/banana', duck: 'next/fire/duck-look', kitty: 'hide/plush_unicorn_kitty_idle', ...Object.fromEntries(this.friends.flatMap(f => [['f-' + f, FRIENDS[f].art], ['w-' + f, FRIENDS[f].wow]])) };
-    this.lines = (now?.marks || []).map(m => ({ c: m.c, p: m.p.map(([x, y]) => [x / 1000, y / 1000]) })); this.phase = now?.act === 1 ? 'share' : 'draw'; this.on = null; this.given = []; this.patience = new Patience(5600, 9000); this.eyes = { l: { round: 0 }, r: { round: 0 } }; this.falling = []; this.drags = []; this.fresh = !now;
+    this.lines = (now?.marks || []).map(m => ({ c: m.c, p: m.p.map(([x, y]) => [x / 1000, y / 1000]) })); this.phase = now?.act === 1 ? 'share' : 'draw'; this.on = null; this.given = []; this.patience = new Patience(5600, 9000); this.eyes = { l: { round: 0 }, r: { round: 0 } }; this.shape = frameFor(visits); this.traced = traced(visits); this.falling = []; this.drags = []; this.fresh = !now;
   }
   // Her ink lives in shares of the face, so it is the same pair of glasses everywhere.
   layout(s) {
-    this.s = s; const { w, h, tall } = s; this.fh = tall ? .98 : .92; const img = s.images.squint; this.fw = this.fh * (img ? img.width / img.height : .75); this.fx = tall ? w * .5 : w * .54; this.fy = tall ? h * .69 : h + .02;
-    this.tray = this.silly.map((id, i) => ({ id, x: tall ? w * (.27 + .46 * i) : w * (i ? .90 : .17), y: tall ? h * .90 : h * .80 })); this.spots = this.friends.map((id, i) => ({ id, x: w * (tall ? [.24, .74, .26, .76] : [.13, .36, .64, .88])[i], y: h * (tall ? [.60, .60, .90, .90][i] : .93) })); this.start0 = tall ? [w * .55, h * .20] : [w * .52, h * .22]; this.alarm = tall ? { x: w * .17, y: h * .425, h: .27 } : { x: w * .17, y: h * .50, h: .27 };
+    this.s = s; const { w, h, tall } = s; this.fh = tall ? clamp(h * .76, .80, .98) : .92; const img = s.images.squint; this.fw = this.fh * (img ? img.width / img.height : .75); this.fx = tall ? w * .5 : w * .54; this.fy = tall ? Math.max(h * .69, this.fh + .07) : h + .02;   // his hair, and what is in it, is always on the screen
+    this.tray = this.silly.map((id, i) => ({ id, x: tall ? w * (.27 + .46 * i) : w * (i ? .90 : .17), y: tall ? h * .90 : h * .80 })); this.spots = this.friends.map((id, i) => ({ id, x: w * (tall ? [.24, .74, .26, .76] : [.13, .36, .64, .88])[i], y: h * (tall ? [.60, .60, .90, .90][i] : .93) })); this.start0 = tall ? [w * .5, h * .20] : [w * .52, h * .22]; this.alarm = tall ? { x: w * .17, y: h * .425, h: .27 } : { x: w * .17, y: h * .50, h: .27 };
     this.read();
   }
   toFace(p) { return [(p[0] - this.fx + this.fw / 2) / this.fw, (p[1] - this.fy + this.fh) / this.fh]; }
@@ -45,7 +53,7 @@ export default class Glasses {
   round(p) { return [p[0], p[1] * this.fh / this.fw]; }                          // same scale both ways, for circles
   read() { const f = FACE[this.who], lines = this.lines.map(l => l.p.map(p => this.round(p))); for (const k of ['l', 'r']) this.eyes[k] = { ...readEye(lines, this.round(f[k])), at: f[k] }; }
   paintBack(b, s) { b.cover(s.tall ? 'room-tall' : 'room', s.W, s.H, .8); }
-  start() { const s = this.s; if (this.phase === 'share') { this.shareAt = s.clock; } else if (this.asleep) { this.snoreAt = s.clock + 450; this.snores = 0; } else if (this.fresh) { s.cue(500, () => { s.play('shop_hmm'); this.nod = s.clock; }); s.cue(900, () => { if (!this.gag && !this.taken) s.say(LINE[this.who]); }); } this.tools(); }
+  start() { const s = this.s; if (this.phase === 'share') { this.shareAt = s.clock; } else if (this.asleep) { this.snoreAt = s.clock + 450; this.snores = 0; } else if (this.taken) s.cue(500, () => this.ask()); else if (this.fresh) { s.cue(500, () => { s.play('shop_hmm'); this.nod = s.clock; }); s.cue(900, () => { if (!this.gag && !this.taken) s.say(LINE[this.who]); }); } this.tools(); }
 
   // ------------------------------------------------------------------- her hand
   onFace(p) { const q = this.toFace(p); return q[0] > .06 && q[0] < .94 && q[1] > .06 && q[1] < .97; }
@@ -69,8 +77,16 @@ export default class Glasses {
     const s = this.s, still = fn => () => { if (this.gag && this.phase === 'draw') fn(); }; if (this.gag || this.taken || this.phase !== 'draw') return; this.gag = { at: s.clock, from }; this.point = null; s.play('sparkle'); this.tools();
     s.cue(250, still(() => s.say(FOUND))); s.cue(SHOWN.laugh, still(() => s.play('cheer'))); s.cue(1500, still(() => s.play('giggle'))); s.cue(SHOWN.comes, still(() => s.play(this.taker === 'cat' ? 'meow' : 'pop')));
     s.cue(SHOWN.takes, still(() => { this.taken = true; s.play(this.taker === 'cat' ? 'whoosh' : 'boing'); this.changed(); })); s.cue(SHOWN.sits, still(() => { this.nod = s.clock; s.play('shop_hmm'); })); s.cue(SHOWN.sits + 700, still(() => s.play('giggle'))); s.cue(SHOWN.goes, still(() => s.play('patter')));
-    s.cue(SHOWN.over, still(() => { this.gag = null; this.tools(); if (this.eyes.l.clear && this.eyes.r.clear) { this.sees(); return; } if (!s.hand) this.point = { k: this.eyes.l.clear ? 'r' : 'l', at: s.clock }; }));
+    s.cue(SHOWN.over, still(() => { this.gag = null; this.tools(); if (this.eyes.l.clear && this.eyes.r.clear) { this.sees(); return; } this.ask(); }));
   }
+  /** He has none now. She is asked, and the frames he would like stand on his nose, dotted. */
+  ask() { const s = this.s; if (this.asleep || !this.taken || this.phase !== 'draw') return; this.askAt = s.clock; this.point = { k: this.next, at: s.clock }; tell(s, 'story_glasses_new'); s.cue(900, () => { if (!s.hand && this.phase === 'draw' && !this.lines.length) this.trace(); }); }
+  /** The eye to do now. */
+  get next() { return this.eyes.l.clear ? 'r' : this.eyes.r.clear ? 'l' : this.eyes.r.round > this.eyes.l.round + .2 ? 'r' : 'l'; }
+  /** The dotted frame round one eye, on the page. */
+  rim(k, from = -Math.PI / 2, to = Math.PI * 1.5, n = 40) { const [x, y] = this.toPage(FACE[this.who][k]), r = RIM.r * this.fw; return Array.from({ length: n + 1 }, (_, i) => { const a = lerp(from, to, i / n), q = SHAPES[this.shape](a) * r * (this.shape === 'round' ? 1 : 1.12); return [x + Math.cos(a) * q, y + RIM.down * this.fh + Math.sin(a) * q]; }); }
+  /** The hand goes along it: all of it, or the bit that is still open. */
+  trace(k = this.next) { const e = this.eyes[k], part = e.gap && e.round > .3 && !e.off; this.point = { k, at: this.s.clock }; this.s.point({ road: part ? this.rim(k, e.gap[0] - .25, e.gap[1] + .25, 24) : this.rim(k) }); }
   get seat() { const { w, h, tall } = this.s; return tall ? [w * .80, h * .93] : [w * .885, h * .97]; }
   onTaker(p) { const [x, y] = this.seat; return this.s.clock - this.gag.at > SHOWN.takes && Math.abs(p[0] - x) < .15 && p[1] > y - .34; }
   onAlarm(p) { const a = this.alarm; return this.asleep && Math.abs(p[0] - a.x) < .14 && p[1] > a.y - a.h - .03 && p[1] < a.y + .03; }
@@ -81,14 +97,25 @@ export default class Glasses {
     if (hand.pair) { this.dropPair(hand.pair); return; } if (!hand.inking) return;
     const was = { l: this.eyes.l.clear, r: this.eyes.r.clear }; this.lines.push({ c: INKS[(this.lines.length >> 0) % INKS.length], p: hand.points.map(q => this.toFace(q)) }); if (this.lines.length > 24) this.lines.shift(); this.read(); this.changed(); this.tools(); if (this.asleep) { this.stir(); return; }
     if (this.gag) { s.play('ink_step'); return; } const now = this.eyes, better = (now.l.clear && !was.l) || (now.r.clear && !was.r); this.blink = s.clock;
-    if (now.l.clear && now.r.clear) { if (!was.l || !was.r) this.sees(); return; } if (better) { s.play('ink_step'); s.cue(260, () => s.play('pop')); return; } s.play(now.l.dark || now.r.dark ? 'shop_hmm' : 'ink_hint');
+    const got = ['l', 'r'].filter(k => now[k].clear && !was[k]); if (got.length && this.shape !== 'round' && got.some(k => shapeOf(this.around(k)) === this.shape)) { this.suits = s.clock; s.cue(200, () => s.play('sparkle')); }
+    if (now.l.clear && now.r.clear) { if (!was.l || !was.r) this.sees(); return; } if (better) { s.play('ink_step'); this.point = { k: this.next, at: s.clock }; s.cue(260, () => s.play('pop')); s.cue(700, () => tell(s, 'story_glasses_other')); return; }
+    // Not yet, and why: scribbled over he shakes it off, half way round the rest of it is dotted, beside his eye he looks for it.
+    if (now.l.dark || now.r.dark) { s.play('shop_hmm'); s.cue(700, () => this.shakeOff()); return; }
+    s.play('ink_hint'); this.nod = s.clock; this.point = { k: this.next, at: s.clock }; s.cue(500, () => { if (this.phase !== 'draw' || s.hand) return; tell(s, 'story_glasses_round'); this.trace(); });
+  }
+  /** Her points round one eye. */
+  around(k) { const f = this.round(FACE[this.who][k]), o = this.round(FACE[this.who][k === 'l' ? 'r' : 'l']); return this.lines.flatMap(l => l.p.map(p => this.round(p))).filter(p => far(p, f) < .26 && far(p, f) < far(p, o)); }
+  /** Nobody can see through a scribble. He shakes his head, off it comes, and there is his eye again. */
+  shakeOff() {
+    const s = this.s; if (this.phase !== 'draw' || s.hand) return; let any = false; while ((this.eyes.l.dark || this.eyes.r.dark) && this.lines.length) { this.falling.push({ l: this.lines.pop(), at: s.clock }); this.read(); any = true; }
+    if (!any) return; this.nod = this.shook = s.clock; s.play('spring'); s.cue(300, () => s.play('giggle')); this.changed(); this.tools(); s.cue(800, () => { if (!s.hand && this.phase === 'draw') this.trace(); });
   }
   tap(p, hand) {
     const s = this.s; if (hand.pair) { hand.pair.held = false; return; } if (hand.thing) { hand.thing.at = null; this.tryOn(hand.thing); return; }
     if (this.phase === 'share') { const o = this.spots.find(q => far(p, [q.x, q.y - FRIENDS[q.id].h * .5]) < .16); if (o) { const pair = this.pairs?.find(q => !q.on); if (pair && !this.pairs.some(q => q.on === o.id)) { pair.x = o.x; pair.y = o.y - FRIENDS[o.id].h * .74; this.dropPair(pair); } else { o.jump = s.clock; s.play('giggle'); } } return; }
     if (this.phase === 'draw' && this.onAlarm(p)) { this.wake(); return; } if (this.asleep) { this.popBubble(p); if (this.onFace(p)) this.stir(); return; }
     if (this.gag) { if (this.onTaker(p)) { this.gag.jump = s.clock; s.play(this.taker === 'cat' ? 'meow' : 'giggle'); } return; }
-    if (this.onReal(p)) { this.shown(this.realAt()); return; } if (this.onFace(p)) { this.patience.fumble(); this.blink = s.clock; s.play('squeak'); }
+    if (this.onReal(p)) { this.shown(this.realAt()); return; } if (this.onFace(p)) { this.blink = s.clock; s.play('squeak'); if (this.taken) { const [l, r] = ['l', 'r'].map(k => far(p, this.toPage(FACE[this.who][k]))), k = l < r ? 'l' : 'r'; this.trace(this.eyes[k].clear ? this.next : k); } else this.patience.fumble(); }   // a tap on his eye is asking how
   }
   undo() { if (this.phase !== 'draw' || !this.lines.length) return false; this.falling.push({ l: this.lines.pop(), at: this.s.clock }); this.read(); this.s.play('ink_undo'); this.changed(); return true; }
   canUndo() { return this.phase === 'draw' && !!this.lines.length; }
@@ -137,10 +164,10 @@ export default class Glasses {
   help() {
     const s = this.s, hmm = () => { if (!this.patience.hushed) s.play('shop_hmm'); }; if (this.phase === 'share') { const q = this.pairs?.find(k => !k.on), o = this.spots.find(f => !this.pairs?.some(k => k.on === f.id)); if (q && o) s.point({ road: [[q.x, q.y], [(q.x + o.x) / 2, (q.y + o.y) / 2 - .15], [o.x, o.y - FRIENDS[o.id].h * .74]] }); return; }
     if (this.asleep) { const a = this.alarm; if (this.lines.length) { this.alarmAt = s.clock; s.point({ tap: [a.x, a.y - a.h * .5] }); return; } const c = this.toPage([.5, FACE[this.who].nose + .10]); s.point({ road: Array.from({ length: 25 }, (_, i) => { const q = i / 24; return [c[0] + (q - .5) * .34, c[1] - Math.abs(Math.sin(q * TAU)) * .035 + .02]; }) }); return; }
-    // Scribbled over: no going round will help, the line has to come off again.
-    if (this.eyes.l.dark || this.eyes.r.dark) { const u = s.host.parentElement?.querySelector('.sr-undo')?.getBoundingClientRect(), r = s.host.getBoundingClientRect(); hmm(); if (u?.width) s.point({ tap: [(u.left + u.width / 2 - r.left) / s.S, (u.top + u.height / 2 - r.top) / s.S] }); return; }
-    const k = this.eyes.l.clear ? 'r' : 'l', e = this.eyes[k], c = this.toPage(FACE[this.who][k]), r = .115, from = e.gap && e.round > .2 ? e.gap[0] : -Math.PI / 2, to = e.gap && e.round > .2 ? e.gap[1] : Math.PI * 1.5; this.point = { k, at: s.clock }; hmm();
-    if (this.patience.shown > 1 || !this.lines.length) s.point({ road: Array.from({ length: 22 }, (_, i) => { const a = lerp(from, to, i / 21); return [c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r]; }) });
+    // His own are still up there, and he is asking where they are: that comes first.
+    if (!this.taken && !this.lines.length && !this.gag) { hmm(); s.point({ tap: this.realAt() }); return; }
+    if (this.eyes.l.dark || this.eyes.r.dark) { this.shakeOff(); return; }
+    hmm(); this.trace();
   }
 
   // -------------------------------------------------------------------- painting
@@ -157,7 +184,7 @@ export default class Glasses {
     // The glass: what she closed off shines a little. Scribbled over, it is just dark.
     if (!this.asleep) for (const k of ['l', 'r']) { const e = this.eyes[k]; if (!e.clear && !e.dark) continue; const c = this.toPage(e.at); ctx.save(); ctx.beginPath(); const n = e.edge.length; let any = e.r; for (let i = 0; i <= n; i++) { const d = e.edge[i % n]; if (d < Infinity) any = d; const a = (i % n + .5) / n * TAU, q = [c[0] + Math.cos(a) * any * this.fw, c[1] + Math.sin(a) * any * this.fw]; ctx[i ? 'lineTo' : 'moveTo'](q[0] * S, q[1] * S); } ctx.fillStyle = e.dark ? 'rgba(34,24,44,.82)' : 'rgba(210,240,255,.30)'; ctx.fill(); if (!e.dark) { ctx.clip(); ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = S * .014; ctx.beginPath(); ctx.moveTo((c[0] - .07) * S, (c[1] + .02) * S); ctx.lineTo((c[0] - .01) * S, (c[1] - .07) * S); ctx.stroke(); } ctx.restore(); }
     for (const l of this.lines) b.ink(l.p, l.c, .022, { map: p => { const q = this.toPage(p); return [q[0] + sway, q[1] + dy]; } });
-    if (this.point && t - this.point.at < 1800 && !s.hand) { const c = this.toPage(FACE[this.who][this.point.k]); ctx.save(); ctx.strokeStyle = 'rgba(255,214,90,.95)'; ctx.lineWidth = S * .009; ctx.setLineDash([S * .022, S * .02]); ctx.beginPath(); const e = this.eyes[this.point.k], gap = e.round > .2 && e.gap ? e.gap : [0, TAU]; ctx.arc(c[0] * S, c[1] * S, .115 * S, gap[0], gap[1]); ctx.stroke(); ctx.restore(); }
+    this.frames(b, t, sway, dy);
     void x0; void y0;
     const c = this.toPage(this.middle()), nose = [c[0] + sway, c[1] + .015 + dy], wide = this.fw * .62;
     this.offer = [nose, wide]; if (g || this.taken) return;
@@ -165,6 +192,14 @@ export default class Glasses {
     if (this.pull) { const k = clamp((this.pull[1] - rest[1]) / .25); b.put('real', this.pull[0], this.pull[1], { w: lerp(.27, wide, k), v: .5, angle: s.calm ? 0 : Math.sin(t / 110) * .05 }); return; }
     const k = slip ? clamp((t - slip.home) / 420) : 1, e = pop(k); if (k >= 1) { b.put('real', rest[0], rest[1], { w, v: .5, angle: -.06 }); return; }
     b.put('real', lerp(slip.from[0], rest[0], e), lerp(slip.from[1], rest[1], e) - .05 * Math.sin(Math.PI * k), { w: lerp(wide, w, k), v: .5, angle: -.06 - (1 - k) * .8 });
+  }
+  /** The frames he would like, dotted, until she has drawn them: always there at first, later only when she stops. */
+  frames(b, t, sway, dy) {
+    if (this.asleep || this.gag || this.phase !== 'draw' || !(this.taken || this.lines.length)) return; const { ctx } = b, S = this.s.S, lately = this.point && t - this.point.at < 4200; if (!this.traced && !lately) return;
+    const inn = this.askAt ? ease((t - this.askAt) / 500) : 1, now = this.next; ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const k of ['l', 'r']) { const e = this.eyes[k]; if (e.clear) continue; const part = e.round > .3 && e.gap && !e.off, pts = part ? this.rim(k, e.gap[0] - .1, e.gap[1] + .1, 24) : this.rim(k), hot = k === now, beat = this.s.calm ? .5 : .5 + .5 * Math.sin(t / 240);
+      for (const [c, w] of [['#fff8e2', .024], [hot ? INKS[this.lines.length % INKS.length] : 'rgba(75,44,37,.7)', .014]]) { ctx.globalAlpha = inn * (hot ? 1 : .6); ctx.strokeStyle = c; ctx.lineWidth = S * w * (hot ? 1 + .18 * beat : 1); ctx.setLineDash([S * .022, S * .026]); ctx.beginPath(); pts.forEach((q, i) => ctx[i ? 'lineTo' : 'moveTo']((q[0] + sway) * S, (q[1] + dy) * S)); ctx.stroke(); } }
+    ctx.restore();
   }
   /** His real ones, from his hair to his nose, and then away on somebody else. */
   shownOff(b, t, nose, wide) {

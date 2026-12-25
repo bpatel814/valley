@@ -215,6 +215,9 @@ class StrokeLook {
     this.beacon = this._beacon(); this.over.append(this.beacon.el);
     this.bead = html('sl-bead'); this.bead.append(html('sl-bead-core', 'i')); this.bead.hidden = true; this.over.append(this.bead);
     this.thread = this._s('path', 'sl-thread'); this.lines.append(this.thread);
+    // `start: 'crayon'`: a crayon waits where she can begin, and nods the way to go. (Else the ring and its star.)
+    this.pointer = html('sl-here'); this.nod = html('sl-here-nod', 'i'); this.nod.append(this._crayonArt()); this.pointer.append(html('sl-here-dot', 'i'), this.nod); this.pointer.hidden = true;
+    if (opts.start === 'crayon') this.over.append(this.pointer);
     this.trail = html('stroke-look-trail');
     this._applyHand();
     // A painted scene has no page: nothing is "to do" there, so only a hint ever shows,
@@ -262,6 +265,9 @@ class StrokeLook {
         case 'clear': this.clear(); break;
         case 'next': this._next(d); break;
         case 'way': this._way(d); break;
+        // Her finger is on the page, or off it again, whatever the coach makes of the line.
+        case 'down': this._touching = true; this._stopDemos(); this._placeStart({ instant: true }); break;
+        case 'up': this._touching = false; this._placeStart(); break;
         default: break;
       }
     } catch (error) {
@@ -474,7 +480,7 @@ class StrokeLook {
     part.el.classList.remove('is-missed'); void part.el.getBoundingClientRect?.();   // restart the one-shot pulse
     part.el.classList.add('is-missed');
     part.el.dataset.tries = String(Math.min(tries, 3));
-    part.el.dataset.reason = part.reason = reason;
+    part.el.dataset.reason = part.reason = reason; if (this.opts.lampFor && d.counted !== false || d.left) part.light?.classList.add('is-missed');
     // Ink that did not count: a soft wash behind it, gone in a moment.
     const strays = Array.isArray(d.stray) && d.stray.length ? (toPoint(d.stray[0]) ? [d.stray] : d.stray) : [];
     for (const stray of strays) {
@@ -683,10 +689,14 @@ class StrokeLook {
   /** Put the gate and its star where the next ink should begin. */
   _placeStart({ instant = false, hop = false } = {}) {
     const part = this.parts.get(this.current);
-    const show = !!part && part.state !== 'done' && !this._down;
-    const from = show ? this._startOf(part) : null;
-    this.gate.el.hidden = this.beacon.el.hidden = !from;
+    const show = !!part && part.state !== 'done' && !this._down && !this._touching;
+    const from = show ? this._startOf(part) : null, crayon = this.opts.start === 'crayon';
+    this.gate.el.hidden = this.beacon.el.hidden = !from || crayon; this.pointer.hidden = !from || !crayon;
     if (!from) return;
+    if (crayon) {
+      this.pointer.classList.toggle('is-instant', !!instant); this.pointer.style.transform = `translate(${r1(from.x)}px,${r1(from.y)}px)`; const far = Math.min(26, part.g.len * .35);
+      this.nod.style.setProperty('--sl-nx', r1(from.dx * far) + 'px'); this.nod.style.setProperty('--sl-ny', r1(from.dy * far) + 'px'); this.nod.style.setProperty('--sl-lean', this._leanOf(from) + 'deg'); if (hop) this._hop(); return;
+    }
     const w = this.w;
     // In a scene a gate bigger than the piece it starts would hide the piece, and whoever is
     // standing there waiting for it. A short piece is shown by its dashes alone.
@@ -712,6 +722,17 @@ class StrokeLook {
     if (hop) this._hop();
   }
 
+  /** Which way the waiting crayon leans: never over what she has drawn, the line she is to follow or the word she looks at.
+   * It comes from above first, since her hand will come from below. 0 is the body to the lower right. */
+  _leanOf(from) {
+    const box = this._box(), long = this.w * 3.4, keep = this.opts.keepOff?.() || null, ink = [...this.parts.values()].filter(p => p.state === 'done' || p.u > .2).flatMap(p => p.g.pts), way = this.parts.get(this.current)?.g.pts.filter(q => Math.hypot(q.x - from.x, q.y - from.y) > this.w * .8) || [], left = this._hand() === 'left';
+    for (const lean of left ? [270, 180, 90, 0] : [180, 270, 0, 90]) {
+      const a = (45 + lean) * Math.PI / 180, body = [.3, .55, .8, 1].map(k => ({ x: from.x + Math.cos(a) * long * k, y: from.y + Math.sin(a) * long * k }));
+      if (body.every(p => (!box || p.x > 2 && p.x < box.w - 2 && p.y > 2 && p.y < box.h - 2) && !(keep && p.x > keep.x && p.x < keep.x + keep.w && p.y > keep.y && p.y < keep.y + keep.h) && !ink.some(q => Math.hypot(q.x - p.x, q.y - p.y) < this.w * .7) && !way.some(q => Math.hypot(q.x - p.x, q.y - p.y) < this.w * .7))) return lean;
+    }
+    return left ? 90 : 0;
+  }
+
   /** Where ink should begin on this part: its start, the gap's start, or where she stopped. */
   _startOf(part) {
     const resume = part.u > 0.05 && part.u < 0.97;
@@ -721,10 +742,10 @@ class StrokeLook {
   }
 
   _hop() {
-    for (const el of [this.gate.el, this.beacon.el]) {
+    for (const el of [this.gate.el, this.beacon.el, this.pointer]) {
       el.classList.remove('is-hopping'); void el.getBoundingClientRect?.(); el.classList.add('is-hopping');
     }
-    this._later(() => { this.gate.el.classList.remove('is-hopping'); this.beacon.el.classList.remove('is-hopping'); }, 1300);
+    this._later(() => { this.gate.el.classList.remove('is-hopping'); this.beacon.el.classList.remove('is-hopping'); this.pointer.classList.remove('is-hopping'); }, 1300);
   }
 
   /** The road's own lights run the way to go, quicker and brighter, for a moment. */
@@ -813,6 +834,15 @@ class StrokeLook {
   // ----------------------------------------------------------- the string of lights
 
   _buildTrail() {
+    // The page has a better place for them: every part of the printed word is its own light.
+    if (this.opts.lampFor) {
+      for (const id of this.order) {
+        const part = this.parts.get(id), lamp = part.light = this.opts.lampFor(id); if (!lamp) continue;
+        lamp.classList.toggle('is-on', part.state === 'done'); lamp.classList.toggle('is-mended', !!part.mended); lamp.classList.toggle('is-missed', !!part.missed && part.state !== 'done'); lamp.classList.remove('is-new');
+        const group = lamp.parentNode; if (group) group.classList.toggle('is-whole', [...group.children].every(el => el.classList.contains('is-on')));
+      }
+      return;
+    }
     const groups = new Map();
     for (const id of this.order) {
       const part = this.parts.get(id), key = String(part.letter ?? 0);
@@ -854,7 +884,7 @@ class StrokeLook {
       }
     };
     const a = this.host.getBoundingClientRect?.(), b = light.getBoundingClientRect?.();
-    if (!from || this._calm() || !a || !b || !b.width || this.trail.hidden) { settle(); return; }
+    if (!from || this._calm() || !a || !b || !(b.width || b.height) || (this.trail.hidden && !this.opts.lampFor)) { settle(); return; }
     const to = { x: b.left - a.left + b.width / 2, y: b.top - a.top + b.height / 2 };
     const fly = this.doc.createElement('i');
     fly.className = 'sl-fly sl-temp' + (mended ? ' is-star' : '');
@@ -876,6 +906,7 @@ class StrokeLook {
   /** The finish: the whole string glows, and a seal lands on its end (gold on her own, mint with help). */
   _seal(independent, delay = 0) {
     this._later(() => {
+      if (this.opts.lampFor) { for (const group of new Set([...this.parts.values()].map(p => p.light?.parentNode).filter(Boolean))) group.classList.add('is-cheering'); return; }
       this.trail.classList.add('is-complete');
       this.trail.querySelector?.('.sl-seal')?.remove();
       const seal = this.doc.createElement('span');
@@ -969,6 +1000,7 @@ class StrokeLook {
 
   /** A miss is over (she is drawing again, or the part was accepted): put its cues away. */
   _settleMiss(part, { keepGap = false } = {}) {
+    if (this.opts.lampFor) part.light?.classList.remove('is-missed');
     if (!keepGap) { part.gap = null; part.gapRaw = null; part.gapEl.setAttribute('d', ''); part.gapCore.setAttribute('d', ''); part.el.classList.remove('is-missed'); }
     if (!keepGap && part.stonesEl) { part.stonesEl.remove(); part.stonesEl = null; part.stones = null; }
   }

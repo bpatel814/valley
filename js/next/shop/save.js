@@ -74,9 +74,14 @@ export function restoredShop(raw) {
     toys: (Array.isArray(s.toys) ? s.toys : []).filter(t => ['spider', 'kitty', 'bear', 'chellar'].includes(t)),
     coins: Math.max(0, s.coins | 0),
     bags: (Array.isArray(s.bags) ? s.bags : []).filter(b => GUESTS[b?.who]).slice(-MAX_BAGS).map(b => ({ who: b.who, marks: cleanMarks(b.marks, BAG_POINTS), word: typeof b.word === 'string' ? b.word.slice(0, 8) : '', at: Number(b.at) || 0 })),
-    sign: cleanMarks(s.sign), waiting: GUESTS[s.waiting] ? s.waiting : null, now,
+    sign: signOnOval(cleanMarks(s.sign), s.signBox), signBox: 2, waiting: GUESTS[s.waiting] ? s.waiting : null, now,
   };
 }
+
+/** Her sign now covers the whole painted oval of the shutter. One drawn on the smaller sheet
+ * before that stays exactly where it was on the shutter. */
+export const SIGN_BOX = Object.freeze({ x: .196, y: .092, w: .602, h: .478 });
+const signOnOval = (marks, box) => (box === 2 ? marks : marks.map(m => ({ ...m, w: Math.max(4, Math.round(m.w * .552 / SIGN_BOX.w)), p: m.p.map(([x, y]) => [Math.round((x / 1000 * .552 + .224 - SIGN_BOX.x) / SIGN_BOX.w * 1000), Math.round((y / 1000 * .38 + .132 - SIGN_BOX.y) / SIGN_BOX.h * 1000)]) })));
 
 export async function loadShop() {
   try {

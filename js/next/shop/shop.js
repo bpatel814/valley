@@ -15,7 +15,7 @@ import { wishPicture, wishFold } from './wish.js';
 import { doorway, doorwayDue, doorDay, dayOf } from './doorway.js';
 import { onPress } from './press.js';
 import { PHRASES } from '../../data/phrases.js';
-import { loadShop, saveShop, waitingAt } from './save.js';
+import { loadShop, saveShop, waitingAt, SIGN_BOX } from './save.js';
 import { visitFor } from './next-visit.js';
 import { Patience } from '../patience.js';
 import { tongueFor, numberKeys } from './ask.js';
@@ -121,12 +121,12 @@ class Shop {
   }
 
   // ------------------------------------------------------------------ the shutter
-  paintSign() { if (this.emblem) this.emblem.hidden = !!this.save?.sign?.length; const w = this.W * .6 * .92, h = this.H * .474 * .8; printMarks(this.shutterSign, this.save?.sign || [], { width: w, height: h }); }
+  paintSign() { if (this.emblem) this.emblem.hidden = !!this.save?.sign?.length; const w = this.W * SIGN_BOX.w, h = this.H * SIGN_BOX.h; printMarks(this.shutterSign, this.save?.sign || [], { width: w, height: h }); }
   wireShutter() {
     let from = null, up = 0, id = null; this.ajar = 0; // how far a tap has left it open, as a share of its height
     const show = (y, quick) => { this.shutter.style.transition = quick ? 'none' : ''; this.shutter.style.transform = `translateY(calc(${-this.ajar * 100}% - ${y}px))`; };
-    const done = () => { if (this.phase !== 'shut') return; this.phase = 'opening'; this.liftShutter(); this.play('market_open'); this.shutter.classList.add('is-up'); void this.open(); };
-    this.shutter.addEventListener('pointerdown', e => { if (this.phase !== 'shut' || this.signPaper) return; from = e.clientY; up = 0; id = e.pointerId; try { this.shutter.setPointerCapture(id); } catch { /* synthetic */ } this.play('market_pick'); });
+    const done = () => { if (this.phase !== 'shut') return; if (this.signPaper) { this.again?.click(); return; } this.phase = 'opening'; this.liftShutter(); this.play('market_open'); this.shutter.classList.add('is-up'); void this.open(); };
+    this.shutter.addEventListener('pointerdown', e => { if (this.phase !== 'shut' || (this.signPaper && (!this.again || e.target === this.shutterSign))) return; /* closed for the day: the oval is hers to draw on, and the handle still opens the shop */ from = e.clientY; up = 0; id = e.pointerId; try { this.shutter.setPointerCapture(id); } catch { /* synthetic */ } this.play('market_pick'); });
     this.shutter.addEventListener('pointermove', e => {
       if (from === null || e.pointerId !== id) return;
       const was = up; up = Math.max(0, from - e.clientY); show(up, true);
@@ -141,7 +141,7 @@ class Shop {
   liftShutter() { this.shutter.style.transition = ''; this.shutter.style.transform = 'translateY(-108%)'; }
   // A tap leaves it a little way up, with the shop showing underneath: it wants to be pulled.
   // A second tap lifts it further, and a third is as good as a pull.
-  nudge() { this.play('shop_rattle'); this.taps = (this.taps || 0) + 1; this.ajar = this.taps === 1 ? .17 : .3; this.shutter.style.transition = ''; this.shutter.style.transform = `translateY(${-this.ajar * 100}%)`; if (this.taps >= 3) { this.taps = 0; this.phase = 'opening'; this.liftShutter(); this.play('market_open'); void this.open(); } }
+  nudge() { this.play('shop_rattle'); this.taps = (this.taps || 0) + 1; this.ajar = this.taps === 1 ? .17 : .3; this.shutter.style.transition = ''; this.shutter.style.transform = `translateY(${-this.ajar * 100}%)`; if (this.taps >= 3) { this.taps = 0; if (this.signPaper) { this.again?.click(); return; } this.phase = 'opening'; this.liftShutter(); this.play('market_open'); void this.open(); } }
   async open() { await this.wait(420); if (!this.alive) return; if (!this.save.now) { await this.wishes(); if (!this.alive) return; } await this.welcome(waitingAt(this.save).who); }
 
   // ------------------------------------------------------------------ a customer
@@ -411,16 +411,18 @@ class Shop {
     if (this.alive) await this.marked();
   }
   async marked() { this.bagDone(); this.arrange(); await this.wait(120); if (this.alive) await this.handOver(); }
+  /** She wrote it, so it is read out, once, the moment it is whole. */
+  readName(word) { if (this.readOut === this.strip) return; this.readOut = this.strip; if (this.alive && !document.hidden && !settings.get().muted) void speech.word(word)?.catch?.(() => {}); }
   /** Their whole short name on the bag's tag. Resolves false when writing is not available. */
   async tag() {
     let WordStrip; try { ({ WordStrip } = await import('../word-strip.js')); } catch { return false; }
     if (!this.alive || !WordStrip) return false;
     this.setPhase('mark'); this.keep('mark'); const word = GUESTS[this.order.who].word;
     const sheet = el('mk-sheet mk-sheet--tag'), tag = el('mk-tag'), host = el('mk-tag-host'), face = pic(GUESTS[this.order.who].art(GUESTS[this.order.who].happy), 'mk-tag-face'); tag.append(el('mk-tag-hole'), host); sheet.append(face, tag); this.root.append(sheet); this.sheet = sheet; this.say('mkt_tag_name');
-    const ok = await new Promise(done => { this.stops.add(() => done(false)); try { this.strip = new WordStrip(host, { word, purpose: 'tag', paper: false, resume: this.word || null, onChange: state => { this.word = state; this.keep('mark'); }, onDone: () => done(true) }); } catch (e) { console.info('[shop] tag', e); done(false); } });
+    const ok = await new Promise(done => { this.stops.add(() => done(false)); try { this.strip = new WordStrip(host, { word, purpose: 'tag', paper: false, resume: this.word || null, readsWord: true, onLetter: () => { if (this.strip?.done) this.readName(word); }, onChange: state => { this.word = state; this.keep('mark'); }, onDone: () => done(true) }); } catch (e) { console.info('[shop] tag', e); done(false); } });
     if (!this.alive) return false;
     // Her finished word stays in sight while they enjoy it, and rides out on the tag.
-    if (ok) { this.marks = tagMarks(this.strip.getMarks?.()); this.wrote = word; this.hop(face); this.play('market_stamp'); await this.wait(950); if (!this.alive) return false; }
+    if (ok) { this.marks = tagMarks(this.strip.getMarks?.()); this.wrote = word; this.hop(face); this.play('market_stamp'); this.readName(word); await this.wait(1700); if (!this.alive) return false; }
     sheet.classList.add('is-going'); this.arrange(); await this.wait(430); this.strip?.destroy?.(); this.strip = null; sheet.remove(); this.sheet = null; return ok;
   }
 
@@ -477,7 +479,7 @@ class Shop {
     this.root.append(row); this.today = row; this.play('market_stamp');
     // Her sign: she can draw right on the shutter. It is there the next time she comes.
     this.shutterSign.classList.add('is-open'); this.signPaper = new Paper(this.shutterSign, { marks: this.save.sign, color: INKS[3], width: 22, onChange: m => { this.save.sign = m; this.emblem.hidden = m.length > 0; saveShop(this.save); } });
-    const again = press('mk-reopen', 'Open again', () => { this.closeSign(); again.remove(); row.remove(); this.today = null; }); again.innerHTML = iconSVG('undo'); again.replaceChildren(pic('assets/art/final/ice-cream-shop/sign-open.webp')); this.root.append(again); this.again = again;
+    const again = press('mk-reopen', 'Open again', () => { if (this.again !== again) return; this.again = null; this.closeSign(); again.remove(); row.remove(); this.today = null; }); again.innerHTML = iconSVG('undo'); again.replaceChildren(pic('assets/art/final/ice-cream-shop/sign-open.webp')); this.root.append(again); this.again = again;
   }
   closeSign() { this.signPaper?.destroy(); this.signPaper = null; this.shutterSign.classList.remove('is-open'); this.paintSign(); this.phase = 'opening'; this.liftShutter(); this.shutter.classList.add('is-up'); this.play('market_open'); void this.choose(); }
 
@@ -495,6 +497,8 @@ class Shop {
   help() {
     const at = n => this.centre(n);
     if (this.phase === 'shut' && !this.signPaper) { const p = at(this.pull); if (!this.shutterAsked) { this.shutterAsked = true; this.say('mkt_open'); } this.showHand(p, { x: p.x, y: p.y - this.H * .4 }); return; }
+    // Closed: the sheet on the shutter is hers to draw on, and the little sign opens again.
+    if (this.phase === 'shut' && this.signPaper) { if (this.save.sign.length || this.patience.shown % 3 === 0) { if (this.again) this.showHand(at(this.again), at(this.again)); return; } const p = at(this.shutterSign), d = this.shutterSign.clientWidth * .2; this.showHand({ x: p.x - d, y: p.y }, { x: p.x, y: p.y - d * .5 }, { x: p.x + d, y: p.y }, { x: p.x, y: p.y + d * .5 }); return; }
     if (this.bench && this.benchOpen()) {
       const path = this.bench.helpPath(); if (!path) { this.lastTouch = performance.now(); return; }
       if (path === 'bell') { this.bell.classList.add('is-ready'); this.showHand(at(this.bell), at(this.bell)); return; }
@@ -534,11 +538,11 @@ Object.assign(Shop.prototype, Sale);
 let strips;
 function wordStripReady() { return strips ||= import('../word-strip.js').then(m => typeof m.WordStrip === 'function').catch(() => false); }
 /** A written word becomes printed marks on the bag: her own letters, across its middle. */
-function tagMarks(marks) {
-  const strokes = (Array.isArray(marks) ? marks : []).map(s => (Array.isArray(s) ? s : s.points || s.p || []).map(p => Array.isArray(p) ? p : [p.x, p.y])).filter(s => s.length); if (!strokes.length) return [];
-  const all = strokes.flat(), x0 = Math.min(...all.map(p => p[0])), x1 = Math.max(...all.map(p => p[0])), y0 = Math.min(...all.map(p => p[1])), y1 = Math.max(...all.map(p => p[1]));
+export function tagMarks(marks) {
+  const strokes = (Array.isArray(marks) ? marks : []).map(s => ({ c: s.color || '#6a3fb5', p: (Array.isArray(s) ? s : s.points || s.p || []).map(p => Array.isArray(p) ? p : [p.x, p.y]) })).filter(s => s.p.length); if (!strokes.length) return [];
+  const all = strokes.flatMap(s => s.p), x0 = Math.min(...all.map(p => p[0])), x1 = Math.max(...all.map(p => p[0])), y0 = Math.min(...all.map(p => p[1])), y1 = Math.max(...all.map(p => p[1]));
   const k = Math.min(840 / Math.max(1, x1 - x0), 560 / Math.max(1, (y1 - y0) * 1.38)), w = (x1 - x0) * k, h = (y1 - y0) * k * 1.38;
-  return strokes.map(s => ({ c: '#6a3fb5', w: 34, p: s.map(p => [Math.round((p[0] - x0) * k + (1000 - w) / 2), Math.round((p[1] - y0) * k * 1.38 + (1000 - h) / 2)]) }));
+  return strokes.map(s => ({ c: s.c, w: 34, p: s.p.map(p => [Math.round((p[0] - x0) * k + (1000 - w) / 2), Math.round((p[1] - y0) * k * 1.38 + (1000 - h) / 2)]) }));
 }
 
 let game = null;

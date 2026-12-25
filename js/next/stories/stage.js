@@ -127,6 +127,8 @@ export class Stage {
   destroy() { this.alive = false; this.close(); cancelAnimationFrame(this.raf); this.watch.disconnect(); this.pen.destroy(); this.off?.(); }
 }
 export { Patience } from '../patience.js';
+/** A short line at a new moment: twice at most in one telling, and never over her moving hand. */
+export function tell(s, key) { const said = s.told ||= {}; if (s.hand || (said[key] || 0) >= 2) return; said[key] = (said[key] || 0) + 1; s.say(key); }
 /** Marks as whole thousandths of a box, and back. Never drops a line. */
 export const pack = (marks, [x0, y0, w, h]) => marks.map(m => ({ c: m.c, p: m.p.map(([x, y]) => [Math.round((x - x0) / w * 1000), Math.round((y - y0) / h * 1000)]) }));
 export const unpack = (marks, [x0, y0, w, h]) => marks.map(m => ({ c: m.c, p: m.p.map(([x, y]) => [x0 + x / 1000 * w, y0 + y / 1000 * h]) }));

@@ -22,8 +22,9 @@ html[data-ipad-chrome="fullscreen"] .sr:not(.is-upright) .sr-grid { top: max(12%
 .sr-old { min-width: 0; min-height: 0; padding: 12%; border: 0; background: none; transition: transform .16s ease-out; }
 .sr-old:active { transform: scale(.96); }
 .sr-old img, .sr-book img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 4px 3px rgb(60 34 20 / .4)); pointer-events: none; }
-.sr-book { position: absolute; left: 22px; top: 136px; width: 84px; height: 72px; padding: 0; border: 0; background: none; }
-.sr-undo { position: absolute; left: 24px; top: 220px; width: 72px; height: 72px; padding: 9px; border: 0; border-radius: 22px; background: #fff6df; box-shadow: 0 4px 0 #cfa86a, 0 7px 12px rgb(50 30 20 / .3); }
+/* The three ways out stand in one row in the sky: nothing in a story is under them. */
+.sr-book { position: absolute; left: 126px; top: 34px; width: 84px; height: 72px; padding: 0; border: 0; background: none; }
+.sr-undo { position: absolute; left: 224px; top: 32px; width: 72px; height: 72px; padding: 9px; border: 0; border-radius: 22px; background: #fff6df; box-shadow: 0 4px 0 #cfa86a, 0 7px 12px rgb(50 30 20 / .3); }
 .sr-undo img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
 .sr-undo:active { transform: translateY(3px); box-shadow: 0 1px 0 #cfa86a; }
 .sr-again { position: absolute; right: 26px; bottom: 26px; width: 132px; height: 132px; padding: 26px; border: 7px solid #e39a37; border-radius: 50%; background: #fff6df; color: #2c8f5d; box-shadow: 0 7px 0 #b87427, 0 14px 24px rgb(50 30 20 / .32); animation: sr-in .5s cubic-bezier(.3, 1.6, .5, 1); }

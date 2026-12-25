@@ -16,7 +16,7 @@ import { paintWayBack } from '../world/way-back.js';
 import art from '../world/art.js';
 import bus from '../world/bus.js';
 import sfx from '../audio/sfx.js';
-import speech from '../audio/speech.js';
+import speech, { hasOwnLine } from '../audio/speech.js';
 import db from '../state/db.js';
 import settings from '../state/settings.js';
 import progress from '../state/progress.js';
@@ -178,12 +178,15 @@ class Room {
       }, onChange: state => this.changed(state), onDone: result => { void this.finish(result); } });
     requestAnimationFrame(() => this.sheet.classList.add('is-here'));
     this.root.classList.toggle('is-writing', this.strip.state().strokes.length > 0);
-    this.printTag(); this.offer();
-    // The word is said once she can see who is asking. It never holds up her first stroke.
+    this.printTag(); this.others.replaceChildren();
+    // One thing at a time: the word is asked for once she can see who is asking, and a crayon waits where it
+    // begins. Nothing holds up her first stroke. Only if she lets it lie do two more friends come, to be written instead.
     const strip = this.strip;
     void this.wait(450).then(() => {
       if (this.alive && this.strip === strip && this.stage === 'write' && !strip.busy && !strip.done && !strip.coach.strokes.length) this.sayName();
     });
+    const lying = () => this.alive && this.strip === strip && this.stage === 'write' && !strip.busy && !strip.done && !strip.coach.strokes.length && !strip.coach.pool.length;
+    void this.wait(24000).then(() => { if (lying()) this.offer(); });
     void this.keep();
   }
 
@@ -197,8 +200,8 @@ class Room {
   sayName() {
     const now = performance.now();
     if (this.strip?.busy || this.strip?.done || speech.isSpeaking() || now - this.lastNameAt < 1600) return;
-    this.lastNameAt = now;
-    void speech.word(this.word);
+    this.lastNameAt = now; const word = this.word, key = 'wr_' + word;
+    void hasOwnLine(key).then(own => { if (this.alive && this.word === word && !this.strip?.busy && !this.strip?.done) void (own ? speech.say(key) : speech.word(word)); }, () => {});
   }
   greet() { if (this.stage !== 'write') return; this.hop(); this.sayName(); }
 

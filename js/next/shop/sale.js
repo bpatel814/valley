@@ -200,7 +200,7 @@ export const Sale = {
   /** Her finished bag is the one everybody sees from now on. */
   bagDone() {
     const s = this.save, last = s.bags.at(-1), { who, star } = this.order, marks = this.marks || []; if (last?.who === who) { last.marks = marks; last.word = this.wrote || ''; }
-    this.wrote = ''; s.now = null; this.phaseSaved = null; void this.store(); void bring('bag', { who, good: star, marks }, { after: 1500 });
+    this.wrote = ''; s.now = null; this.phaseSaved = null; void this.store(); void bring('bag', { who, good: star, marks }, { after: 1900, from: () => this.lane?.querySelector('.mk-actor-bag') });
   },
   /** Over the counter it goes, into their hands. */
   async handOver() {

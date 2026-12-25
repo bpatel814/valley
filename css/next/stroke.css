@@ -137,7 +137,7 @@
 @keyframes sl-pop { from { transform: scale(0); } }
 
 /* ---- Where to begin: a hollow gate, open toward the way to go ------------------- */
-.sl-gate, .sl-beacon, .sl-bead, .sl-comet, .sl-crayon {
+.sl-gate, .sl-beacon, .sl-bead, .sl-comet, .sl-crayon, .sl-here {
   position: absolute;
   left: 0;
   top: 0;
@@ -294,6 +294,13 @@
   filter: drop-shadow(0 0 1.5px #fffaf0) drop-shadow(2px 4px 0 rgba(74, 59, 52, .2));
 }
 .stroke-look-over[data-hand="left"] .sl-crayon-art { transform: scaleX(-1); }
+/* The crayon that waits where she can begin, and nods the way to go. It is gone the moment she touches the page. */
+.sl-here { transition: transform .45s cubic-bezier(.34, 1.25, .64, 1); } .sl-here.is-instant { transition: none; }
+.sl-here-dot { position: absolute; left: -8px; top: -8px; width: 16px; height: 16px; border-radius: 50%; background: #ffc93c; box-shadow: 0 0 0 3px #4a3b34; }
+.sl-here .sl-crayon-art, .stroke-look-over[data-hand="left"] .sl-here .sl-crayon-art { transform: rotate(var(--sl-lean, 0deg)); }
+.sl-here-nod { position: absolute; left: 0; top: 0; width: 0; height: 0; display: block; animation: sl-here 2.2s ease-in-out infinite; }
+@keyframes sl-here { 0%, 30%, 100% { transform: none; } 62% { transform: translate(var(--sl-nx, 0px), var(--sl-ny, 0px)); } }
+.sl-here.is-hopping .sl-here-nod { animation: sl-jump .62s var(--sl-over) 2; }
 .sl-crayon-body { fill: #9a7fe0; stroke: var(--sl-ink); stroke-width: 2.4; stroke-linejoin: round; }
 .sl-crayon-tip { fill: #6e4fd0; stroke: var(--sl-ink); stroke-width: 2.4; stroke-linejoin: round; }
 .sl-crayon-wrap { fill: #fff2a8; stroke: var(--sl-ink); stroke-width: 2; stroke-linejoin: round; }

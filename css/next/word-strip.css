@@ -16,30 +16,54 @@
 .nx-strip .stroke-look-trail { --sl-trail-top: 6px; padding: 5px 12px; }
 .nx-strip--small .stroke-look-trail { --sl-light: 12px; --sl-trail-top: 2px; }
 /* The one small finished letter to look at when the paper is blank. */
-.nx-strip__model { position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; }
-.nx-strip__model svg { width: 100%; height: 100%; }
-.nx-strip__model path { stroke: #8f72de; stroke-width: 11; }
+.nx-model { position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; transition: opacity .4s; }
+.nx-ribbon { position: absolute; left: 0; top: 0; z-index: 0; border-radius: 14px; background: #fff; border: 3px solid #cdbdf0; box-sizing: border-box; box-shadow: 0 3px 0 #cdbdf066; pointer-events: none; transition: opacity .4s; } .nx-ribbon.is-hid { opacity: 0; }
+.nx-model svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.nx-lamp { stroke: #b3a2e2; stroke-width: 15; transition: stroke .3s; }
+.nx-model.is-now .nx-lamp:not(.is-on) { stroke: #5a3fb4; }
+.nx-lamp.is-on { stroke: var(--ink); } .nx-model .nx-lamp.is-missed:not(.is-on) { stroke: #ee8a2c; animation: nx-missed 1s ease-in-out infinite; }
+@keyframes nx-missed { 50% { stroke: #ffc27a; stroke-width: 18; } }
+.nx-lamp.is-new { animation: nx-lamp .6s ease-out; }
+@keyframes nx-lamp { 0% { stroke: #ffd45c; stroke-width: 26; } 45% { stroke: #ffc93c; stroke-width: 20; } 100% { stroke-width: 15; } }
+.nx-model svg.is-new { animation: nx-model-hop .7s cubic-bezier(.34, 1.5, .5, 1); transform-origin: 50% 100%; } .nx-model svg.is-cheering { animation: nx-model-hop .7s cubic-bezier(.34, 1.5, .5, 1) calc(var(--turn, 0) * 90ms); transform-origin: 50% 100%; }
+@keyframes nx-model-hop { 35% { transform: translateY(-16%) scale(1.12); } 70% { transform: translateY(2%) scale(.98); } }
+.nx-model.is-hid { opacity: 0; }
+/* One place for each letter, and the one she is on is lit. */
+.nx-place { position: absolute; left: 0; top: 0; z-index: 0; height: 9px; border-radius: 9px; background: #ddd1f2; pointer-events: none; transition: background .3s, opacity .4s; }
+/* A letter with no dots: there it stands for a moment, in its place, and then it is hers to write. */
+.nx-peek { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; overflow: visible; fill: none; stroke: #c9b8f2; stroke-linecap: round; stroke-linejoin: round; opacity: 0; transition: opacity .2s; }
+.nx-peek.is-shown { animation: nx-peek 3.2s ease-in-out .35s both; }
+@keyframes nx-peek { 0% { opacity: 0; } 14%, 62% { opacity: 1; } 100% { opacity: 0; } }
+.nx-place.is-now { background: #ffc93c; } .nx-place.is-done { background: #cfe9da; }
 
 /* How much of the road is left (stroke-look.js draws the road; this fades it):
    1 a thin line, 2 dots, 3 only the ends and turns, 4 nothing at all. */
 .nx-strip .sl-part[data-stage="1"] :is(.sl-road, .sl-road-core) { stroke-width: calc(var(--sl-w) * .3); }
 .nx-strip .sl-part[data-stage="1"] .sl-road-core { opacity: 0; }
-.nx-strip .sl-part[data-stage="2"] .sl-road { stroke-width: calc(var(--sl-w) * .34); stroke-dasharray: .01 calc(var(--sl-w) * .8); stroke: #b9a4e6; }
+.nx-strip .sl-part[data-stage="2"] .sl-road { stroke-width: calc(var(--sl-w) * .34); stroke-dasharray: .01 calc(var(--sl-w) * .8); stroke: #cdbef0; }
+/* The word is printed right above: loose points for corners would only be dots nobody can read. */
+.nx-strip--word .sl-part[data-stage="3"] :is(.sl-road, .sl-road-core) { opacity: 0 !important; }
 .nx-strip .sl-part[data-stage="3"] .sl-road { stroke-width: calc(var(--sl-w) * .55); stroke-dasharray: .01 calc(var(--sl-len) * var(--nx-every, 1) * .996px); stroke: #b9a4e6; }
 .nx-strip .sl-part[data-stage="3"][data-bend] { --nx-every: .3333; }
 .nx-strip .sl-part[data-stage]:is([data-stage="2"], [data-stage="3"], [data-stage="4"]) .sl-road-core { opacity: 0; }
 .nx-strip .sl-part[data-stage="4"] :is(.sl-road, .sl-road-core, .sl-fill, .sl-fill-core) { opacity: 0 !important; }
 .nx-strip .sl-part[data-stage]:is([data-stage="2"], [data-stage="3"], [data-stage="4"]) :is(.sl-flow, .sl-way) { opacity: 0 !important; animation: none; }
 .nx-strip .sl-part[data-stage="1"] .sl-flow { opacity: 0; animation: none; }
-.nx-strip .sl-part.is-current[data-stage="2"] .sl-road, .nx-strip .sl-part.is-current[data-stage="3"] .sl-road { stroke: #8f72de; }
+.nx-strip .sl-part.is-current[data-stage="2"] .sl-road, .nx-strip .sl-part.is-current[data-stage="3"] .sl-road { stroke: #7353d6; } .nx-strip .sl-part.is-current[data-stage="2"] .sl-road { stroke-width: calc(var(--sl-w) * .46); }
+/* On wood or card the pale ones would be lost. */
+.nx-strip:not(.nx-strip--paper) .sl-part[data-stage="2"]:not(.is-current) .sl-road { stroke: #9a80d2; } .nx-strip:not(.nx-strip--paper) .nx-peek { stroke: #b39de6; } .nx-strip:not(.nx-strip--paper) .nx-place:not(.is-now):not(.is-done) { background: #cdbcee; }
+/* A piece of a letter still to come is one plain orange line: two rails were two lines to draw. */
+.nx-strip--word .sl-part.is-missed .sl-gap { stroke: #ffb45e; stroke-width: calc(var(--sl-w) * .8); stroke-linecap: round !important; stroke-dasharray: none; animation: nx-gap 1.1s ease-in-out infinite; } .nx-strip--word .sl-part.is-missed .sl-gap-core { opacity: 0; animation: none; }
+.nx-strip--word .sl-part.is-missed:not(.is-current) .sl-gap { animation: none; }
+@keyframes nx-gap { 50% { stroke: #ffd29b; } }
 /* Blank paper asks her to remember: no gate and no star until she needs one. */
-.nx-strip.is-recalling :is(.sl-gate, .sl-beacon) { opacity: 0; }
+.nx-strip.is-recalling :is(.sl-gate, .sl-beacon, .sl-here) { opacity: 0; }
 /* With less road to follow, the light she pours in is a glow round her line, not a road. */
 .nx-strip .sl-part:is([data-stage="2"], [data-stage="3"]) :is(.sl-fill, .sl-fill-core) { stroke-width: calc(var(--sl-w) * .8); }
 
 .nx-strip--paper { background: var(--nx-paper); border: 4px solid var(--nx-edge); border-radius: 26px; box-shadow: 0 6px 0 rgba(91, 70, 57, .2), 0 14px 26px rgba(91, 70, 57, .16); overflow: hidden; }
 /* The line the letters stand on. Quiet, and never a rule she has to obey. */
-.nx-strip--paper .nx-strip__page::before { content: ""; position: absolute; left: 3%; right: 3%; top: var(--nx-line, 84%); height: 3px; border-radius: 2px; background: #cfe3ee; transform: translateY(6px); }
+.nx-strip--paper:not(.nx-strip--word) .nx-strip__page::before { content: ""; position: absolute; left: 3%; right: 3%; top: var(--nx-line, 84%); height: 3px; border-radius: 2px; background: #cfe3ee; transform: translateY(6px); }
 .nx-strip--paper[data-purpose="tag"] { border-radius: 30px 26px 26px 30px; }
 .nx-strip--paper[data-purpose="sign"] { --nx-paper: #fff3d6; --nx-edge: #8a5a34; border-width: 7px; border-radius: 16px; }
 .nx-strip--paper[data-purpose="receipt"] { border-radius: 8px; --nx-paper: #ffffff; }
@@ -53,11 +77,13 @@
 .nx-strip__tool img { width: 100%; height: 100%; display: block; pointer-events: none; filter: drop-shadow(0 3px 2px rgba(74, 59, 52, .2)); }
 .nx-strip__tool.is-down { transform: scale(.92); transition: none; }
 .nx-strip__tool.is-off { opacity: .28; }
+/* Nothing on the paper yet, nothing to take back: they come when they can do something. */
+.nx-strip--word .nx-strip__tools { transition: opacity .3s; } .nx-strip--word .nx-strip__tools:not(:has(.nx-strip__tool:not(.is-off))) { opacity: 0; pointer-events: none; }
 /* The corner of the paper: turn it over and there are no dots, or turn it back. */
 .nx-strip__tool--turn { position: absolute; top: 0; right: 0; width: clamp(68px, 11vmin, 88px); height: clamp(68px, 11vmin, 88px); border-radius: 0 0 0 40%; z-index: 7; transform-origin: 100% 0; }
 .nx-strip__tool--turn[hidden] { display: none; } .nx-strip__tool--turn svg { width: 100%; height: 100%; display: block; overflow: visible; pointer-events: none; }
 .nx-strip--left .nx-strip__tool--turn { right: auto; left: 0; scale: -1 1; transform-origin: 0 0; }
-.nx-under { fill: #efe2c6; } .nx-dots { fill: #a98fe6; } .nx-strip:not(.is-blank) .nx-dots { display: none; } .nx-strip:not(.is-blank) .nx-under { fill: #ffffff; }
+.nx-under { fill: #efe2c6; } .nx-dots { fill: #a98fe6; } .nx-strip:not(.is-blank) .nx-dots { display: none; } .nx-strip:not(.is-blank) .nx-under { fill: #e6dbf7; }
 .nx-curl { fill: #fff6df; stroke: var(--nx-edge); stroke-width: 3.5; stroke-linejoin: round; filter: drop-shadow(-3px 4px 3px rgba(74, 59, 52, .28)); }
 .nx-strip__tool--turn.is-down { transform: scale(1.14); }
 html:not(.reduced-motion) .nx-strip__tool--turn:not(.is-down) { animation: nx-curl 1.1s ease-in-out 2.2s 2; }

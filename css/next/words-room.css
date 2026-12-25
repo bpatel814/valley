@@ -8,7 +8,7 @@
 /* The finished tag goes to the friend who asked for it. */
 .wr-sheet.is-given { transform: translate(-50%, 74%) scale(.16); opacity: 0; transition: transform .56s cubic-bezier(.5, -.1, .7, 1), opacity .2s ease-in .42s; }
 
-.wr-friend { position: absolute; left: 40%; bottom: 2.5%; height: 35%; aspect-ratio: 1; padding: 0; border: 0; background: none; transform-origin: 50% 100%; z-index: 2; transform: translateX(-50%); }
+.wr-friend { position: absolute; left: 38%; bottom: 2.5%; height: 35%; aspect-ratio: 1; padding: 0; border: 0; background: none; transform-origin: 50% 100%; z-index: 2; transform: translateX(-50%); }
 .wr-friend-pic { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; pointer-events: none; }
 .wr-friend::after { content: ''; position: absolute; left: 22%; right: 22%; bottom: -1.5%; height: 7%; border-radius: 50%; background: rgba(90, 70, 110, .18); z-index: -1; }
 .wr-friend.is-coming { animation: wr-come .7s cubic-bezier(.25, .8, .4, 1) both; }
@@ -18,7 +18,7 @@
 @keyframes wr-hop { 40% { transform: translateX(-50%) translateY(-9%) scale(1.03, .99); } 75% { transform: translateX(-50%) scale(1.03, .96); } }
 
 /* The tag they are holding: a real card on a string, blank until she writes it. */
-.wr-tag { position: absolute; left: 74%; bottom: 13%; width: 92%; height: 38%; border: 4px solid #6b4a33; border-radius: 14px 18px 18px 14px; background: linear-gradient(#fffdf4, #fbeccb); box-shadow: 0 5px 0 rgba(91, 70, 57, .18); transform: rotate(3deg); transform-origin: 0 20%; pointer-events: none; }
+.wr-tag { position: absolute; z-index: -1; left: 90%; bottom: 13%; width: 92%; height: 38%; border: 4px solid #6b4a33; border-radius: 14px 18px 18px 14px; background: linear-gradient(#fffdf4, #fbeccb); box-shadow: 0 5px 0 rgba(91, 70, 57, .18); transform: rotate(3deg); transform-origin: 0 20%; pointer-events: none; }
 .wr-tag::before { content: ''; position: absolute; left: -30%; top: 6%; width: 30%; height: 26%; border: solid #b88444; border-width: 4px 0 0 0; border-radius: 50% 0 0 0; transform: rotate(8deg); }
 .wr-tag::after { content: ''; position: absolute; left: 3.2%; top: 50%; width: 11px; height: 11px; margin-top: -6px; border-radius: 50%; background: #8b5a2b; box-shadow: 0 0 0 3px #d9a75a; }
 .wr-tag canvas { position: absolute; left: 9%; top: 0; width: 89%; height: 100%; }
@@ -51,15 +51,15 @@
 .wr-again svg { position: absolute; right: -10px; bottom: -10px; width: 42px; height: 42px; padding: 6px; box-sizing: border-box; border-radius: 50%; background: #ffd45c; border: 3px solid #6b4a33; }
 
 .is-tall .wr-sheet { top: max(12%, 132px); height: 43%; width: 95%; }
-.is-tall .wr-friend { left: 42%; height: 31%; bottom: 5%; }
-.is-tall .wr-tag { left: 70%; width: 78%; height: 30%; }
+.is-tall .wr-friend { left: 37%; height: 31%; bottom: 5%; }
+.is-tall .wr-tag { left: 90%; width: 78%; height: 30%; }
 .is-tall .wr-others { flex-direction: column; bottom: 4%; }
 .is-tall .wr-other { width: 118px; }
 .is-tall.is-left .wr-friend { left: 35%; }
 .is-tall.is-finale.is-choosing .wr-others { top: auto; bottom: 3%; left: 0; right: 0; flex-direction: row; justify-content: center; translate: none; gap: 34px; }
 .is-tall.is-choosing .wr-other { width: 168px; }
 /* An upright phone: the whole tag stays on the page, and nobody stands behind the friend. */
-@media (max-width: 500px) { .is-tall .wr-friend { left: 47%; height: 28%; } .is-tall .wr-tag { left: 66%; width: 60%; height: 28%; } .is-tall .wr-other { width: 92px; } .is-tall.is-left .wr-friend { left: 38%; } .is-tall.is-choosing .wr-other { width: 124px; } }
+@media (max-width: 500px) { .is-tall .wr-friend { left: 47%; height: 28%; } .is-tall .wr-tag { left: 80%; width: 52%; height: 26%; } .is-tall .wr-other { width: 92px; } .is-tall.is-left .wr-friend { left: 38%; } .is-tall.is-choosing .wr-other { width: 124px; } }
 
 @media (max-height: 520px) {
   .wr-sheet { top: 4%; height: 62%; width: 78%; }

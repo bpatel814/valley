@@ -237,7 +237,7 @@ export class Rescue {
   close() { const { bigH, sx, sy } = this.L; return Math.min(2.1, .66 * sy / bigH, .92 * sx / (bigH * 1.15)); }
   /** Water. He puts up his umbrella, it bounces off all round him, and he is dry. She can see that it got there. */
   keptDry() {
-    this.phase = 'show'; this.thirsty = true; const b = this.big; b.spin = this.clock; this.play('whoosh'); this.cue(1000, () => { this.stopWater(); b.pose = 'big-laugh'; b.dry = this.clock; this.play('giggle'); }); this.cue(1200, () => this.tell('doctor_next_help'));
+    this.phase = 'show'; this.thirsty = true; const b = this.big; b.spin = this.clock; this.play('whoosh'); this.cue(1000, () => { this.stopWater(); b.pose = 'big-laugh'; b.dry = this.clock; this.play('giggle'); }); this.cue(1200, () => this.tell('fire_silly'));
     this.cue(2100, () => { b.pose = 'big-umbrella'; this.slurp(() => { this.phase = 'draw'; this.tease(false); this.cue(1900, () => this.guide(2)); }, 380); });
   }
   /** The wrong thing: he likes it, it goes home, and he shows again what does get to him. */

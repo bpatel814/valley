@@ -33,7 +33,7 @@ import { targetStrokes, toGlyphSpace, recognitionGlyphs } from '../engine/scorer
 import { traceParts, tracePlacement, leanPlacements, fitPicture } from '../engine/tracer.js';
 import { resample, resampleCount, pathLength, bounds, pointToPolylineDistance, smoothPolyline } from '../engine/geom.js';
 import { stageLevel, STAGE_ROAD, STAGE_DOTS, STAGE_POINTS, STAGE_PAPER } from '../state/writing-stages.js';
-import { readsAs } from './own-hand.js';
+import { readsAs, almost } from './own-hand.js';
 import bus from '../world/bus.js';
 
 const STEP = 1.5;
@@ -64,6 +64,7 @@ export const COACH = Object.freeze({
   againMs: 14000, restMs: 26000, // still sitting there: the hand shows it again, only to be seen, and then every so often
   leftMs: 1500,            // she went on and left a part behind: say so this soon after a lift
   waitMs: 1500,            // a line that is no part of anything yet: this long before a word about it
+  halfMs: 2300,            // a letter with one part not there yet: this long before that part lights
   waitMost: 14,            // how many such lines the page keeps
   blankTryMs: 1700,        // blank paper: a pause this long after a whole letter's ink is a try
 });
@@ -464,7 +465,7 @@ export class Coach {
     const f = this._frames[l.index], p = this._frames[prev.index], hers = bounds(own), was = glyphInk(prev.glyph), ink = glyphInk(l.glyph), size = hers.h / (was.h * p.h / 100), far = Math.hypot(hers.x + hers.w / 2 - p.x - (was.x + was.w / 2) * p.w / 100, hers.y + hers.h - p.y - (was.y + was.h) * p.h / 100);
     if (Math.abs(size - 1) < .22 && far < .2 * p.h) return;          // she is on the line where the guide would be
     const k = Math.max(.42, Math.min(1.1, size)), left = hers.x + hers.w + .24 * hers.h, foot = hers.y + hers.h, last = this._frames.at(-1); if (left + ink.w * k * f.w / 100 > last.x + last.w) return;
-    l.frame = { x: (left - f.x) * 100 / f.w - ink.x * k, y: (foot - f.y) * 100 / f.h - (ink.y + ink.h) * k, w: 100 * k, h: 100 * k };
+    const frame = { x: (left - f.x) * 100 / f.w - ink.x * k, y: (foot - f.y) * 100 / f.h - (ink.y + ink.h) * k, w: 100 * k, h: 100 * k }; if (!this._offPaper(l, frame)) l.frame = frame;
   }
   /** Ink that may speak for a part. Free ink (colouring, her own additions) never does. */
   inkOf(letter) { return this.strokes.filter(s => s.letter === letter && !s.free).map(s => s.pts); }
@@ -644,7 +645,7 @@ export class Coach {
 
     // She is writing her own way, or there is ink on the page that was nothing by itself:
     // perhaps this line makes it a letter.
-    const mine = !this.drawing && this._byHand(ptsPx, { all: this.pool.length > 0 || !!this.hand || this.letters[main].stage === STAGE_PAPER });
+    const mine = !this.drawing && this._byHand(ptsPx, { all: this.pool.length > 0 || !!this.hand || this.letters[main].stage === STAGE_PAPER || !!this.letters[this.active].own });
     if (mine) return mine;
     if (!this.drawing && this._besideHers(ptsPx)) return this._wait(main, raw(ptsPx, main), null);
 
@@ -674,6 +675,8 @@ export class Coach {
     if (this.drawing && this._coloursIn(main, whole)) return this._free(main, raw(ptsPx, main));
     const args = [first?.letter ?? main, whole, raw(ptsPx, first?.letter ?? main), first?.view, { across: across > 2, frames, ptsPx }];
     if (this._isCalm(args[0], whole, first?.view, across > 2)) return (this.drawing ? this._ownPicture(main, raw(ptsPx, main)) : this._byHand(ptsPx, { all: true })) || this._wait(args[0], args[2], args);
+    // In one line, over and back over itself, and still nearly the letter: it stays, and only the rest is asked for.
+    const half = this._half(ptsPx); if (half) return half;
     return this._miss(first?.letter ?? main, whole, raw(ptsPx, first?.letter ?? main), first?.view, t, { across: across > 2, frames, ptsPx });
   }
 
@@ -802,6 +805,7 @@ export class Coach {
     if (!this.drawing) {
       const read = this._byHand(null, { kind: 1.3 }); if (read) return read;
       const again = this._lookAgain(); if (again) return again;
+      const half = this._half(null, .8); if (half) return half;
       const begun = this._begun(); if (begun) return begun;
     }
     for (const s of this.pool) s.pale = true;
@@ -839,6 +843,30 @@ export class Coach {
     const f = this._frames?.[l.index], b = glyphInk(l.glyph), P = this.paper; if (this.drawing || !frame || !f || !P) return false;
     const X = v => f.x + (frame.x + v * frame.w / 100) * f.w / 100, Y = v => f.y + (frame.y + v * frame.h / 100) * f.h / 100;
     return Math.min(X(b.x), X(b.x + b.w)) < 0 || Math.max(X(b.x), X(b.x + b.w)) > P.w || Y(b.y) < 0 || Y(b.y + b.h) > P.h;
+  }
+
+  /** Her letter with one part not there yet, wherever and however big she wrote it, in one line
+   * or several. Every line of it stays, and the guide comes to it for the piece that is missing. */
+  _half(now = null, kind = 0) {
+    const l = this.letters[this.active]; if (this.drawing || !this._frames || !l || l.done || l.parts < 2) return null;
+    const mine = this._looseInk().filter(i => !i.pale && (!i.kept || i.s.letter === l.index)), items = now ? [...mine, { px: now, now: true }] : mine; if (!items.length) return null;
+    let best = null;
+    for (let n = 1; n <= Math.min(l.parts, items.length); n++) {
+      const run = items.slice(-n), box = bounds(run.flatMap(i => i.px)), high = this._frames[0].h; if (Math.max(box.w, box.h) < high * .2 || box.w > high * 1.35 || box.h > high * 1.5) continue;
+      const read = almost(run.map(i => i.px), l.char, { kind }); if (read && (!best || read.score < best.read.score + (n - best.run.length) * .8)) best = { run, read };
+    }
+    if (!best) return null;
+    const f = this._frames[l.index], F = best.read.frame, frame = { x: (F.x - f.x) * 100 / f.w, y: (F.y - f.y) * 100 / f.h, w: F.w * 100 / f.w, h: F.h * 100 / f.h }; if (this._offPaper(l, frame)) return null;
+    const had = new Set(l.matched), matched = new Set(l.glyph.strokes.map((_s, i) => i).filter(i => i !== best.read.without));
+    // The guide already knows as much, and she is on it: nothing to move.
+    if (!now && best.run.every(i => i.kept) && !l.frame && had.size === matched.size && !had.has(best.read.without)) return null;
+    const before = this._memo(), was = { pool: this.pool, strokes: this.strokes, hand: this.hand }, ids = new Set(best.run.map(i => i.s?.id)), group = this._nextId; let last = null;
+    this.pool = this.pool.filter(s => !ids.has(s.id)); this.strokes = this.strokes.filter(s => !ids.has(s.id));
+    for (const i of best.run) { const c = i.s ? i.s.c : this._color; last = i.s?.id ?? this._nextId++; this.strokes.push({ id: last, group: i.s ? i.s.group ?? last : group, letter: l.index, pts: this._onLetter(i.px, l.index), ...(c ? { c } : {}) }); }
+    this.strokes.sort((a, b) => a.id - b.id); this.history.push({ type: 'ink', ids: [last], before, was, own: true });
+    Object.assign(l, { matched, frame, own: true }); if (l.stage === STAGE_PAPER) l.stage = STAGE_POINTS; this.touched = this.active = l.index; this._due = null; this._clue = null; this._lacking = l.index;
+    const parts = [...matched].filter(i => !had.has(i)); this._again(); for (const index of parts) this._say('step', { letter: l.index, index }); this._tell(true);
+    return { type: 'step', letter: l.index, steps: [{ letter: l.index, parts, fixed: false, done: false }], fixed: false, turned: null, letterDone: [], wordDone: false, own: true, half: best.read.without, loose: [] };
   }
 
   /** Part of a letter, drawn her size and in her place: the guide comes to her. */
@@ -1065,7 +1093,7 @@ export class Coach {
   }
 
   /** On blank paper she is remembering: nothing points at the page until she needs it. */
-  get recalling() { const l = this.letters[this.active]; return !!l && !l.done && (l.stage === STAGE_PAPER || this._hid(l) || !!this.hand) && !this._clue; }
+  get recalling() { const l = this.letters[this.active]; return !!l && !l.done && (l.stage === STAGE_PAPER || this._hid(l) || !!this.hand || !!this._due) && !this._clue; }
 
   /** Alone, mended by herself after a clue, or helped. Alone and mended are both hers. */
   result(letter) {
@@ -1310,7 +1338,8 @@ export class Coach {
       if (!this._due.read) { this._due.read = true; const read = this._byHand(null, { kind: 1.3 }) || this._lookAgain(); if (read) return read; }
       return null;
     }
-    if (!this._looked && quiet > this.T.waitMs) { this._looked = true; const read = this._lookAgain(); if (read) { this._looked = false; return read; } }
+    if (!this._looked && quiet > this.T.waitMs) { this._looked = true; const read = this._lookAgain(); if (read) { this._looked = false; return read; } const half = this.letters[this.active]?.stage !== STAGE_PAPER && this._half(null, .6); if (half) return half; }
+    if (this._lacking != null && quiet > this.T.halfMs) { const l = this.letters[this._lacking]; this._lacking = null; if (!l.done && this.missing(l.index).length === 1 && !(this.card && quiet < this.T.leftMs)) { l.said = true; return this._notice(l.index); } }
     // She went on to another letter and left a part behind.
     if (quiet > this.T.leftMs && this.rung === 0) {
       const left = this.letters.find(l => !l.done && l.index !== this.touched && this.touched != null && !l.said &&
@@ -1338,6 +1367,8 @@ export class Coach {
 
   _quietHelp(l, level, hushed = false) {
     this._show(l);
+    // Nothing written there yet, only the printed word to look at: now its dots come up, and it counts as written over dots.
+    if (!this.drawing && l.stage === STAGE_POINTS && !this.inkOf(l.index).length && !this.pool.length) l.opened = l.stage = STAGE_DOTS;
     const kept = this._clue?.letter === l.index && !l.matched.has(this._clue.part) ? this._clue : null;
     const lacks = kept ? { part: kept.part, reason: kept.reason, why: kept.why } : this._lacks(l.index);
     if (lacks.part == null) return null;

@@ -19,15 +19,15 @@ import { PenInput } from '../engine/pen.js';
 import { PALM_TAP_MS } from '../engine/hands.js';
 import { targetStrokes } from '../engine/scorer.js';
 import { bounds } from '../engine/geom.js';
-import { STAGE_PAPER } from '../state/writing-stages.js';
+import { STAGE_POINTS, STAGE_PAPER } from '../state/writing-stages.js';
 import settings from '../state/settings.js';
 import session from '../state/session.js';
 import bus from '../world/bus.js';
 import sfx, { scratch, stopScratch } from '../audio/sfx.js';
-import speech from '../audio/speech.js';
+import speech, { hasOwnLine } from '../audio/speech.js';
 import { PHRASES } from '../data/phrases.js';
 import { Coach } from './coach.js';
-import { layoutStrip, layoutSheet, mixFrames } from './strip-layout.js';
+import { layoutStrip, layoutSheet, mixFrames, letterInk } from './strip-layout.js';
 import { paintInk, paintPlain, letterColor, marksFrom } from './ink-paint.js';
 import strokeLook from './stroke-look.js';
 import memory from './writing-memory.js';
@@ -58,12 +58,19 @@ function loadStyles() {
 }
 
 /** One short line for the one thing to fix, by what kind of line is missing. */
-const LINES = { bar: 'ink_bar', leg: 'ink_leg', curve: 'ink_curve', join: 'ink_join', keep: 'ink_keep', start: 'ink_start', fits: 'ink_match' };
+const LINES = { bar: 'ink_bar', leg: 'ink_leg', curve: 'ink_curve', join: 'ink_join', keep: 'ink_keep', start: 'ink_start', fits: 'ink_match', side: 'ink_side', slant: 'ink_slant', top: 'ink_top', bottom: 'ink_bottom', bump: 'ink_bump' };
+/** What says nearly the same until a new line has its recording. */
+const STANDS_IN = { ink_side: 'ink_start', ink_slant: 'ink_start', ink_top: 'ink_bar', ink_bottom: 'ink_bar', ink_bump: 'ink_curve' };
 function clueLine(d) {
   if (d.why === 'short') return d.name === 'round' ? LINES.join : LINES.keep;
   const name = d.name || '';
+  if (name === 'top-bar') return LINES.top;
+  if (name === 'bottom-bar') return LINES.bottom;
   if (name.endsWith('bar')) return LINES.bar;
+  if (name === 'stem') return LINES.side;
   if (name === 'slant' && 'RKQ'.includes(d.char) && d.index > 0) return LINES.leg;
+  if (name === 'slant') return LINES.slant;
+  if (name === 'curve' && 'BPRD'.includes(d.char)) return LINES.bump;
   if (name === 'curve' || name === 'round' || name === 'shape') return LINES.curve;
   return LINES.start;
 }
@@ -100,9 +107,11 @@ export class WordStrip {
     this._fixes = 0;
 
     this.coach = new Coach(this.word, { stages: stages || memory.shownFor(this.word), unsure: stages ? [] : memory.unsureFor(this.word), glyphs, drawing, tuning, emit: (name, detail) => this._announce(name, detail) });
+    // A word has itself printed over it, and one place for each letter; a picture has its string of lights.
+    this._byWord = !this.drawing;
     if (this.turns && card) this.coach.setCard(true);
     this._build(tools, paper);
-    this.look = strokeLook.attach(this.page, { toPage: p => this.toPage(p), hand: this._hand(), bus: false, trail: lights });
+    this.look = strokeLook.attach(this.page, { toPage: p => this.toPage(p), hand: this._hand(), bus: false, trail: lights && !this._byWord, ...(this._byWord ? { start: 'crayon', lampFor: id => this._lamps.get(id), keepOff: () => this._label } : {}) });
     this.pen = new PenInput(this.liveCanvas, {
       allowFinger: !settings.get()?.penOnly, restingTouch: true, whenPaperMoves: 'hold', laidOut: () => [this.W, this.H],
       onStrokeStart: (pt, e) => this._start(pt, e), onStrokeMove: pt => this._move(pt), onStrokeEnd: (_pts, info) => this._end(info),
@@ -144,12 +153,13 @@ export class WordStrip {
     el.className = 'nx-strip' + (paper ? ' nx-strip--paper' : '');
     el.dataset.purpose = this.purpose;
     el.dataset.word = this.word;
+    el.classList.toggle('nx-strip--word', this._byWord);
     el.setAttribute('role', 'group');
     el.setAttribute('aria-label', 'Write ' + this.word.toLowerCase());
     const page = this.page = document.createElement('div');
     page.className = 'nx-strip__page';
     const canvas = name => { const c = document.createElement('canvas'); c.className = 'nx-strip__' + name; page.append(c); return c; };
-    this.inkCanvas = canvas('ink'); this.liveCanvas = canvas('live');
+    this.inkCanvas = canvas('ink'); this.liveCanvas = canvas('live'); this._lamps = new Map(); if (this._byWord) this._print();
     el.append(page);
     this.tools = null;
     if (tools) {
@@ -219,8 +229,11 @@ export class WordStrip {
       const g = this.coach.letters[0].glyph, model = targetStrokes(g).flat(), ink = model.length ? bounds(model) : undefined;
       return layoutSheet(this.W, this.H, { clear: this.lights ? 50 : 6, near, ink, guide: ink && bounds(this.coach.fromFrame(0, model)), hers: this._drawn() });
     }
-    return layoutStrip(this.word, this.W, this.H, { focus, top: this.lights ? (this.H < 300 ? 22 : 38) : 0, clear: this.lights ? 62 : 0 });
+    return layoutStrip(this.word, this.W, this.H, { focus, top: this._printed + (this.H > this.W * .5 ? 24 : -8), clear: this._printed + (this.H < 300 ? 22 : 48) });
   }
+
+  /** How tall the printed word is, on this page. */
+  get _printed() { return Math.round(Math.max(30, Math.min(84, this.H * .2))); }
 
   /** The box round all she has drawn on this picture, the width of her line too. A line that ran
    * off the paper counts as far as the paper went, so the page never moves for what she drew on it. */
@@ -251,6 +264,7 @@ export class WordStrip {
     const same = w === this.W && h === this.H && !first;
     this.W = w; this.H = h; this.coach.paper = { w, h };
     const dpr = Math.min(2, globalThis.devicePixelRatio || 1);
+    if (!same) this._unpeek();
     if (!same || this._dpr !== dpr) {
       this._dpr = dpr;
       for (const c of [this.inkCanvas, this.liveCanvas]) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); c.getContext('2d')?.setTransform(dpr, 0, 0, dpr, 0, 0); }
@@ -293,7 +307,7 @@ export class WordStrip {
     this._move_ = null;
     clearTimeout(this._doneTimer); this._doneTimer = 0;
     this._cancelHelp(); this._hush();
-    this.coach.touch(clock());
+    this._unpeek(); this.look.event('down'); this.coach.touch(clock());
     const tracked = this.coach.track([pt], this._live.frames)?.letter, own = this.coach.hand || this.coach.pool.some(s => !s.pale);
     const letter = own ? this.coach.active : tracked ?? this._nearestLetter(pt);
     this._live.letter = letter;
@@ -322,7 +336,7 @@ export class WordStrip {
     const live = this._live;
     this._live = null;
     stopScratch();
-    this._liftedAt = clock();
+    this._liftedAt = clock(); this.look.event('up');
     if (!live) { this.liveCanvas.getContext('2d')?.clearRect(0, 0, this.W, this.H); return; }
     bus.emit('stroke:end', info.discarded ? { cancelled: true, discarded: true } : {});
     const wipe = () => this.liveCanvas.getContext('2d')?.clearRect(0, 0, this.W, this.H);
@@ -412,7 +426,8 @@ export class WordStrip {
     this._saidAt = t; heard.set(about, n + 1);
     // Let the brief repair acknowledgement finish. A new stroke still hushes a prompt.
     this._talking = about === 'found' ? null : key;
-    try { speech.cancel?.(); void speech.say(key); } catch { /* quiet is fine */ }
+    const spare = STANDS_IN[key], still = () => this.el && !this._live && this._saidAt === t;
+    try { speech.cancel?.(); if (!spare) void speech.say(key); else void hasOwnLine(key).then(own => { if (still()) { this._talking &&= own ? key : spare; void speech.say(own ? key : spare); } }, () => {}); } catch { /* quiet is fine */ }
   }
   /** She has started: whatever was being said has done its work. */
   _hush() { if (!this._talking) return; speech.hushHint(this._talking); this._talking = null; }
@@ -538,7 +553,7 @@ export class WordStrip {
     if (d.zoom || this.drawing) this._focus();
     if (d.hushed) return;      // only to be seen
     if (d.level >= 2) play(SOUND.hint);
-    if (d.level >= 2) this._say(this.coach.strokes.length ? clueLine(d) : LINES.start, d.letter + ':' + (d.part ?? d.index));
+    if (d.level >= 2) this._say(this.coach.inkOf(d.letter).length || this.drawing && this.coach.strokes.length ? clueLine(d) : LINES.start, d.letter + ':' + (d.part ?? d.index));
   }
 
   _paintLive() {
@@ -603,28 +618,48 @@ export class WordStrip {
   _announce(name, detail) {
     bus.emit(name, { ...detail, host: this.page, strip: this });
     this.look?.event(name, detail);
-    if (name === 'coach:guide') this._placeModels();
+    if (/^coach:(guide|next|letter|help|miss|done|step)$/.test(name)) { this._placeModels(); this._peek(); }
     if (this.coach) this.el?.classList.toggle('is-recalling', this.coach.recalling);
   }
 
-  /** Blank paper keeps one small finished letter above the place to write it. */
-  _placeModels() {
-    if (!this.coach || !this.frames) return;
-    this._models ||= new Map();
-    if (!this.drawing) for (const l of this.coach.letters) {
-      const need = l.stage === STAGE_PAPER && !l.done && !!l.glyph;
-      let el = this._models.get(l.index);
-      if (!need) { el?.remove(); this._models.delete(l.index); continue; }
-      if (!el) {
-        el = document.createElement('span'); el.className = 'nx-strip__model'; el.setAttribute('aria-hidden', 'true');
-        el.innerHTML = '<svg viewBox="8 4 84 92" fill="none" stroke-linecap="round" stroke-linejoin="round">' + l.glyph.strokes.map(d => `<path d="${d}"/>`).join('') + '</svg>';
-        this.page.append(el); this._models.set(l.index, el);
-      }
-      const f = this.frames[l.index], size = Math.max(30, Math.min(84, 0.3 * f.h));
-      el.style.width = el.style.height = size + 'px';
-      el.style.transform = `translate(${f.x + f.w / 2 - size / 2}px, ${Math.max(2, f.y + 0.12 * f.h - size - 6)}px)`;
+  /** The word itself, printed large over the places where she writes it, so that it can be read at
+   * a glance and looked at while she writes. Each part of a printed letter fills with her own colour
+   * when she has drawn that part: how far she is, and what is missing, are the same picture. */
+  _print() {
+    this._models = new Map(); this._places = new Map();
+    for (const l of this.coach.letters) {
+      const color = this.color(l.index), model = document.createElement('span'), place = document.createElement('i'); model.className = 'nx-model'; place.className = 'nx-place'; for (const el of [model, place]) { el.setAttribute('aria-hidden', 'true'); el.dataset.letter = l.index; el.style.setProperty('--ink', color); }
+      model.innerHTML = '<svg viewBox="0 0 100 100" fill="none" stroke-linecap="round" stroke-linejoin="round">' + (l.glyph?.strokes || []).map((d, i) => `<path class="nx-lamp" data-part="${this.coach.partId(l.index, i)}" d="${d}"/>`).join('') + '</svg>';
+      const svg = model.children?.[0]; for (const path of svg?.children || []) this._lamps.set(path.dataset?.part ?? path.getAttribute?.('data-part'), path);
+      if (!l.index) { this._ribbon = document.createElement('i'); this._ribbon.className = 'nx-ribbon'; this._ribbon.setAttribute('aria-hidden', 'true'); this.page.append(this._ribbon); }
+      this.page.append(model, place); this._models.set(l.index, model); this._places.set(l.index, place);
     }
   }
+  _placeModels() {
+    if (!this._byWord || !this.coach || !this.frames || !this._models) return; const next = this.coach.next()?.letter, tall = this._printed;
+    // One word on one label, its letters as close as in any book: to be read, not to be drawn over.
+    const units = this.coach.letters.map(l => letterInk(l.char).w), gap = 17, k = Math.min(tall / 76, (this.W * .8) / (units.reduce((a, b) => a + b, 0) + gap * (units.length - 1))), wide = (units.reduce((a, b) => a + b, 0) + gap * (units.length - 1)) * k, y = this.H < 300 ? 6 : 14; let x = (this.W - wide) / 2;
+    for (const l of this.coach.letters) {
+      const model = this._models.get(l.index), place = this._places.get(l.index), f = this.frames[l.index], ink = letterInk(l.char), u = f.w / 100, w = Math.max(ink.w, 30) * u;
+      Object.assign(model.style, { width: 100 * k + 'px', height: 100 * k + 'px', transform: `translate(${x - ink.x * k}px, ${y - 12 * k}px)` }); model.style.setProperty('--turn', l.index); x += (ink.w + gap) * k;
+      Object.assign(place.style, { width: w + 'px', transform: `translate(${f.x + (ink.x + ink.w / 2) * u - w / 2}px, ${f.y + .88 * f.h + 7}px)` });
+      model.classList.toggle('is-hid', this.coach._hid(l)); for (const el of [model, place]) { el.classList.toggle('is-now', l.index === next); el.classList.toggle('is-done', l.done); }
+    }
+    const pad = Math.max(10, tall * .26); this._label = { x: (this.W - wide) / 2 - pad, y: y - pad * .5, w: wide + pad * 2, h: 76 * k + pad }; const b = this._label;
+    Object.assign(this._ribbon.style, { width: b.w + 'px', height: b.h + 'px', transform: `translate(${b.x}px, ${b.y}px)` }); this._ribbon.classList.toggle('is-hid', this.coach.letters.every(l => this.coach._hid(l)));
+  }
+
+  /** A letter that has no dots any more stands in its place for a moment when its turn comes, and
+   * fades: she has seen what is wanted and writes it herself. Gone at her first touch; never on blank paper. */
+  _peek() {
+    if (!this._byWord || !this.coach || !this.frames) return; const l = this.coach.letters[this.coach.next()?.letter];
+    if (this._peeking && (!l || this._peeking !== l.char + l.index)) this._unpeek();
+    if (!l || l.done || l.stage !== STAGE_POINTS || this.coach._hid(l) || this._peeked === l.index || this.coach.pool.length || this.coach.inkOf(l.index).length) return;
+    this._peeked = l.index; this._peeking = l.char + l.index;
+    const d = this.coach.guide().parts.filter(p => p.letter === l.index).map(p => 'M' + p.pts.map(q => { const at = this.toPage({ ...q, l: l.index }); return at.x.toFixed(1) + ' ' + at.y.toFixed(1); }).join('L')).join('');
+    this._ghost ||= document.createElement('span'); this._ghost.innerHTML = `<svg class="nx-peek is-shown" aria-hidden="true" stroke-width="${(this.widthAt(this.frames[l.index]) * 1.05).toFixed(1)}"><path d="${d}"/></svg>`; this.page.prepend(this._ghost);
+  }
+  _unpeek() { this._peeking = null; this._ghost?.remove(); }
 
   // -------------------------------------------------------------------- her work
 
