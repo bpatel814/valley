@@ -38,8 +38,8 @@ let leaseTicker = null;
 let releaseLock = null;
 let releasePolite = null;
 export const WRITER_LOCK = `rayna-valley:${DB_NAME}:writer`;
-// Held beside the writer lock by versions that notice when their turn is taken. An older copy
-// would go on writing over newer play, so its turn is never taken.
+// Held beside the writer lock by versions that answer when asked for their turn. An older copy
+// cannot answer, so nobody waits for it.
 const POLITE_LOCK = `rayna-valley:${DB_NAME}:polite`;
 const writerToken = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}-${Math.random()}`;
 
@@ -329,12 +329,11 @@ async function ensurePersistentOwnership() {
 /** One writable document per saved world. Rayna and Veer may play concurrently.
  * Web Locks remain held while a tab sleeps. Safari 14 uses an atomic IDB lease;
  * every write rechecks its token so a resumed stale tab cannot replace new play.
- * `take`: she asked for this copy (js/state/take-turns.js). Only then, and only from a copy that
- * will notice, is a turn taken.
+ * `take`: this is the copy in front of her, so it gets the turn whoever has it (js/state/take-turns.js).
  */
 export async function acquireWritableSession({ take = false } = {}) {
   if (temporaryDemo) { writerGuard = 'demo'; writerOwned = true; memoryMode = true; return true; }
-  if (writerGuard) return hasWriteAccess();
+  if (writerGuard && (writerOwned || !take)) return hasWriteAccess();
   writerOwned = false;
   if (globalThis.navigator?.locks?.request) {
     const request = options => new Promise(resolve => {
@@ -349,7 +348,7 @@ export async function acquireWritableSession({ take = false } = {}) {
       });
     });
     let obtained = await request({ ifAvailable: true });
-    if (obtained === false && take && await holderNotices()) obtained = await request({ steal: true });
+    if (obtained === false && take) obtained = await request({ steal: true });
     if (obtained) globalThis.navigator.locks.request(POLITE_LOCK, { mode: 'shared' }, () => new Promise(release => { releasePolite = release; })).catch(() => {});
     if (obtained !== null) return obtained;
   }

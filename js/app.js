@@ -90,7 +90,8 @@ let blockedBreak = null;
 let playInvitation = null;
 let worldUnlockStop = null;
 let turnsStop = null;
-const TAKE_TURN = 'valley:take-turn';
+let inUse = false; // the butterfly is up because another copy is playing
+let lookedAt = 0; // when this copy last came into view
 
 /** Another copy asked for its turn. Keep what is on her paper first, then let go. */
 async function giveUpTurn() {
@@ -101,19 +102,18 @@ async function giveUpTurn() {
   await db.releaseWritableSession();
   showWorldInUse({ gave: true });
 }
-/** Her tap on the arrow. This copy takes the turn if the other one will notice, else it only looks again. */
-async function reopenHere() {
-  if (await db.holderNotices()) {
-    await askForTurn(db.WRITER_LOCK);
-    try { window.sessionStorage.setItem(TAKE_TURN, '1'); } catch { /* then this only looks again */ }
-  }
-  window.location.reload();
-}
-function wantsTurn() {
-  try { const want = window.sessionStorage.getItem(TAKE_TURN) === '1'; window.sessionStorage.removeItem(TAKE_TURN); return want; } catch { return false; }
+/** The copy that just opened in front of somebody is the one they want. The other one saves and
+ * steps aside; if it sleeps or is too old to answer, its turn is taken. Only a copy opening out
+ * of sight waits (it takes its turn when it is looked at). */
+async function claimTurn() {
+  if (await db.acquireWritableSession()) return true;
+  if (document.hidden) return false;
+  if (await db.holderNotices()) await askForTurn(db.WRITER_LOCK);
+  return db.acquireWritableSession({ take: true });
 }
 
 function showWorldInUse({ gave = false } = {}) {
+  inUse = true;
   worldUnlockStop?.(); worldUnlockStop = null;
   playInvitation?.destroy(); playInvitation = null; clearTimeout(checkTimer);
   session.stopTicker(); speech.cancel(); music.stop();
@@ -125,7 +125,7 @@ function showWorldInUse({ gave = false } = {}) {
   cover.setAttribute('role', 'alertdialog');
   cover.setAttribute('aria-label', `${savedWorld.label} is already open`);
   // The child sees the butterfly and a wordless reopen arrow, never a paragraph.
-  // The page reopens by itself as soon as the other tab lets go (watcher below).
+  // The page reopens by itself when it is looked at again, or as soon as the other lets go.
   // One small line stays for a grown-up; the child does not need it.
   cover.style.cssText = 'position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;padding:24px;background:#eef7ff;color:#6b5a50;text-align:center;font:14px/1.4 system-ui';
   const pip = document.createElement('img');
@@ -136,9 +136,9 @@ function showWorldInUse({ gave = false } = {}) {
   retry.type = 'button'; retry.setAttribute('aria-label', 'Reopen this world');
   retry.innerHTML = '<svg viewBox="0 0 64 64" width="56" height="56" fill="none" stroke="#49382f" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 19a23 23 0 1 1-5 26M14 6v17H2"/></svg>';
   retry.style.cssText = 'display:grid;place-items:center;box-sizing:border-box;width:96px;height:96px;padding:0;border:3px solid #655044;border-radius:50%;background:#ffdfaa;cursor:pointer;touch-action:manipulation';
-  retry.addEventListener('click', () => { if (retry.disabled) return; retry.disabled = true; retry.style.opacity = '.5'; worldUnlockStop?.(); worldUnlockStop = null; void reopenHere(); });
+  retry.addEventListener('click', () => { if (retry.disabled) return; retry.disabled = true; retry.style.opacity = '.5'; window.location.reload(); });
   const note = document.createElement('p');
-  note.textContent = 'Open in another tab. Saved play is safe.';
+  note.textContent = 'Playing in another window. Tap the arrow to play here.';
   note.style.cssText = 'margin:0;max-width:30ch;opacity:.75';
   cover.replaceChildren(pip, retry, note); retry.focus();
   if (db.writerGuardKind() === 'lock' && typeof navigator.locks?.query === 'function') {
@@ -148,7 +148,13 @@ function showWorldInUse({ gave = false } = {}) {
   }
 }
 
-bus.on('saved-world:blocked', () => showWorldInUse());
+// Its turn was taken while it slept. If somebody has just come back to it, it takes it back.
+bus.on('saved-world:blocked', () => { if (!document.hidden && Date.now() - lookedAt < 4000) window.location.reload(); else showWorldInUse(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  lookedAt = Date.now();
+  if (inUse) window.location.reload();
+});
 window.addEventListener('pagehide', () => { turnsStop?.(); worldUnlockStop?.(); worldUnlockStop = null; playInvitation?.destroy(); playInvitation = null; session.stopTicker(); void db.releaseWritableSession(); });
 // A back-forward restored document contains old activity caches. Fresh boot is
 // required before it can reclaim writing access.
@@ -279,7 +285,7 @@ function showBlockedBreak(screen, app) {
 
 async function boot() {
   installViewport();
-  if (!await db.acquireWritableSession({ take: wantsTurn() })) throw Object.assign(new Error('Saved world is already open'), { code: 'saved-world-busy' });
+  if (!await (temporaryDemo ? db.acquireWritableSession() : claimTurn())) throw Object.assign(new Error('Saved world is already open'), { code: 'saved-world-busy' });
   if (!temporaryDemo) turnsStop = answerTurns(db.WRITER_LOCK, giveUpTurn);
   await Promise.all([settings.load(), progress.load(), art.load()]);
   await loadNextHome();

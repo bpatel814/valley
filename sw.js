@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "9e45ba8cf70f";
+const CACHE_VERSION = "10bb8ef86af3";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -8262,9 +8262,9 @@ const PRECACHE_REVISIONS = {
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/way-back.css": "d48c5cf155fe",
   "./css/word-alive.css": "3d0370737445",
-  "./demo.html": "e49c9adf7666",
-  "./index.html": "4b4de85ccc87",
-  "./js/app.js": "d3117024114f",
+  "./demo.html": "7f5604850346",
+  "./index.html": "c255c35e5c80",
+  "./js/app.js": "6895e0b06da8",
   "./js/audio/ending-sounds.js": "440e239d6aac",
   "./js/audio/music.js": "db0cc486b379",
   "./js/audio/night.js": "3edfbd43cb63",
@@ -8457,7 +8457,7 @@ const PRECACHE_REVISIONS = {
   "./js/next/cat/plan.js": "98079f184c55",
   "./js/next/cat/prints.js": "97db725f25db",
   "./js/next/cat/save.js": "c3c5971dab9e",
-  "./js/next/changes.js": "64ef1f1142ac",
+  "./js/next/changes.js": "8c77ec354271",
   "./js/next/clinic/claws.js": "77011bac2cc3",
   "./js/next/clinic/plan.js": "0960b5219afd",
   "./js/next/clinic/room.js": "bd2ab668750d",
@@ -8627,7 +8627,7 @@ const PRECACHE_REVISIONS = {
   "./js/state/build-lab-source.js": "2dc2a05074cd",
   "./js/state/build-lab.js": "e181ce4b178b",
   "./js/state/creation-frame.js": "194b35b6c5c7",
-  "./js/state/db.js": "aa90755fc13f",
+  "./js/state/db.js": "aafeb5da8d7e",
   "./js/state/discovery.js": "c23d92769142",
   "./js/state/drawing-gags.js": "deff3bcb2de7",
   "./js/state/drawing-ladder.js": "0c448f4f509d",
