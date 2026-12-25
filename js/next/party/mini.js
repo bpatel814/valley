@@ -11,7 +11,7 @@ const CLOTH = ['#ff8fa8', '#ffd34d', '#7fd08a', '#8fb8ff'];
 const EMPTY = {
   kite: '<svg class="npm-ghost" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 5 93 46 50 93 7 46Z"/><path d="M50 5V93M7 46Q50 14 93 46" fill="none"/></svg>',
   cone: '<svg class="npm-ghost" viewBox="0 0 100 100" aria-hidden="true"><path d="M34 58 50 99 66 58Z"/><circle cx="50" cy="40" r="24"/></svg>',
-  bag: '<svg class="npm-ghost" viewBox="0 0 100 100" aria-hidden="true"><path d="M18 34H82V96H18Z"/><path d="M36 34C36 8 64 8 64 34" fill="none"/></svg>',
+  bag: '<svg class="npm-ghost" viewBox="0 0 100 100" aria-hidden="true"><path d="M18 34H82V96H18Z"/><path class="is-open" d="M34 34C34 6 66 6 66 34"/></svg>',
   cake: '<svg class="npm-ghost" viewBox="0 0 100 100" aria-hidden="true"><path d="M12 56H88V96H12Z"/><path d="M50 54V28"/><circle cx="50" cy="18" r="6"/></svg>',
 };
 const span = cls => { const el = document.createElement('span'); el.className = cls; return el; };

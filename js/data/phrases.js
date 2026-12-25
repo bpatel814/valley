@@ -59,7 +59,7 @@ import { COUNTER_LINES } from './counter-lines.js';
 import { VALLEY_LINES } from './valley-lines.js';
 export const PHRASES = {
   ...Object.fromEntries(Object.entries(COUNTER_LINES).map(([key, text]) =>
-    [key, P(text, 'guide', key.startsWith('mkt_') ? 'Corner shop' : 'Pen guidance')])),
+    [key, P(text, 'guide', key.startsWith('mkt_') ? 'Corner shop' : key.startsWith('party_') ? 'A party in the yard' : 'Pen guidance')])),
   ...Object.fromEntries(Object.entries(VALLEY_LINES).map(([key, text]) =>
     [key, P(text, 'guide', key.startsWith('gu_count_') ? 'Gujarati counting' : 'Room narration')])),
   beach_picnic_choose: P("Who wants a bite?", "guide", "Beach picnic opens"),

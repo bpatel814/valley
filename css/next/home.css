@@ -7,6 +7,10 @@
 .next-scene.is-here { visibility:visible; opacity:1; }
 .next-scene .scene-backdrop, .next-scene .scene-layer { position:absolute; inset:0; width:100%; height:100%; }
 .next-scene .scene-layer { object-fit:cover; object-position:50% 100%; }
+/* Upright, the painting's ground begins half way down and Ba's house and the bridge would hang over
+   the hills: her first page stands a step nearer, so there is snow (or grass) under both. */
+@media (orientation:portrait) { .next-scene--home .scene-landscape { transform:scale(1.24); transform-origin:50% 100%; } }
+@media (max-aspect-ratio:3/5) { .next-scene--home .scene-landscape { transform:scale(1.46); } }
 .next-field, .next-trails { position:absolute; inset:0; }
 .next-trails { pointer-events:none; }
 .next-trails canvas { position:absolute; inset:0; width:100%; height:100%; }
@@ -128,6 +132,9 @@ canvas.next-shop-sign { border-radius:50%; }
 }
 .next-home > .next-more img { width:100%; height:100%; object-fit:contain; }
 .next-home > .next-more.is-down { transform:scale(.94); }
+/* The way back along the valley. It has its own free corner of the green: under the fire house. */
+.next-home > .next-prev { right:auto; left:max(10px, env(safe-area-inset-left)); top:86%; }
+@media (orientation:portrait) { .next-home > .next-prev { top:56%; } }
 .next-home > .next-back { top:max(var(--gutter,14px), env(safe-area-inset-top)); left:max(var(--gutter,14px), env(safe-area-inset-left)); }
 .next-home > [hidden] { display:none !important; }
 body:has(.next-home) #parent-entry .rv-parent-entry.is-compact, body:has(.next-home) #parent-entry.rv-parent-entry.is-compact { width:64px; min-width:64px; min-height:64px; }
@@ -151,6 +158,12 @@ body:has(.next-home) #parent-entry .rv-parent-entry.is-compact, body:has(.next-h
 .nsq-drops { position:absolute; left:50%; bottom:6%; } .nsq-drops i { position:absolute; width:10px; height:13px; border-radius:60% 60% 60% 60%/80% 80% 50% 50%; background:#8fd8f4; border:2px solid #3d8fb5; animation:nsq-drop .75s ease-out both; }
 .nsq-drops i:nth-child(1) { --x:-46px; --y:-52px; } .nsq-drops i:nth-child(2) { --x:-22px; --y:-78px; } .nsq-drops i:nth-child(3) { --x:2px; --y:-60px; } .nsq-drops i:nth-child(4) { --x:26px; --y:-82px; } .nsq-drops i:nth-child(5) { --x:48px; --y:-48px; }
 @keyframes nsq-drop { 0% { transform:none; opacity:0; } 12% { opacity:1; } 60% { transform:translate(var(--x),var(--y)); } 100% { transform:translate(calc(var(--x) * 1.3),20px); opacity:0; } }
+/* On the open green a house needs more than a thin shadow to stand: the ground comes up round its foot. */
+.next-scene--bend .next-place::before { left:-5%; right:-5%; bottom:-4%; height:17%; background:radial-gradient(closest-side,#4a3a667a,#4a3a6640 62%,#4a3a6600); }
+.next-scene--bend .next-place::after { content:''; position:absolute; left:-3%; right:-3%; bottom:-3.2%; height:5.4%; pointer-events:none; border-radius:50%; --turf:#8fbf5a; background:radial-gradient(closest-side,var(--turf) 0 30%,transparent); }
+.is-snowy .next-scene--bend .next-place::after { --turf:#fbf7ff; }
+/* The little boat sits in its own bit of water, whichever way up. */
+.next-place--boat::before { left:-7%; right:-7%; bottom:-7%; height:24%; background:radial-gradient(closest-side,#7cc9ec 0 62%,#b9e6f8 63% 78%,#ffffffd9 80% 90%,#fff0); }
 .next-firehouse, .next-stall { position:absolute; left:0; bottom:0; width:100%; height:100%; object-fit:contain; object-position:50% 100%; } .next-stall { height:auto; }
 .next-scene--bend .next-place--fire .next-art { inset:auto; left:12%; bottom:-4%; width:82%; height:auto; } .next-scene--bend .next-place--till .next-art { inset:auto; left:50%; bottom:25%; width:38%; height:auto; }
 .next-stall-toys { position:absolute; left:8%; bottom:26%; width:41%; height:25%; display:flex; align-items:flex-end; justify-content:center; pointer-events:none; } .next-stall-toys img { min-width:0; width:52%; height:100%; margin:0 -3%; object-fit:contain; object-position:50% 100%; }
@@ -227,7 +240,7 @@ body:has(.next-home) #parent-entry .rv-parent-entry.is-compact, body:has(.next-h
   html:not(.reduced-motion) .next-shop-keeper img { animation:next-bob 2.8s ease-in-out infinite; transform-origin:50% 100%; }
   html:not(.reduced-motion) .next-wish { animation:next-wish 2.8s ease-in-out infinite; transform-origin:90% 100%; }
   html:not(.reduced-motion) .next-window img { animation:next-wave 5.2s ease-in-out infinite; }
-  html:not(.reduced-motion) .next-more:not(.is-down) { animation:next-nudge 5s ease-in-out 3s infinite; }
+  html:not(.reduced-motion) .next-more:not(.is-down, .next-prev) { animation:next-nudge 5s ease-in-out 3s infinite; }
   html:not(.reduced-motion) .next-scene--lane.is-here .next-peek img { animation:next-peek-in .6s cubic-bezier(.3,1.3,.5,1) .7s backwards, next-peek 8s ease-in-out 1.6s infinite; } @keyframes next-peek-in { from { translate:36% 0; } } @keyframes next-peek { 0%,34%,100% { translate:0 0; rotate:0deg; } 6% { rotate:-4deg; } 13% { rotate:4deg; } 20% { rotate:-3deg; } 27% { rotate:0deg; } 44%,88% { translate:9% 0; } }
   html:not(.reduced-motion) .nsq-hers--balloon .nsq-body > svg { animation:nsq-bob 5s ease-in-out infinite alternate; } @keyframes nsq-bob { from { translate:0 -4%; rotate:-3deg; } to { translate:3% 5%; rotate:4deg; } } html:not(.reduced-motion) .nsq-hers--sun .nsq-body > svg { animation:nsq-turn 40s linear infinite; } @keyframes nsq-turn { to { rotate:360deg; } }
 }
@@ -322,7 +335,7 @@ html.reduced-motion .next-music-toot::before, html.reduced-motion .next-music-to
 .next-party-door .next-body { position:absolute; left:50%; bottom:0; height:100%; width:auto; aspect-ratio:640/592; translate:-50% 0; transform-origin:50% 96%; }
 .next-party-door.is-hinted .next-body, .next-party-door:has(.npm.is-ready) .next-body { filter:drop-shadow(0 0 4px #fff6c4) drop-shadow(0 0 14px #ffc83d); }
 .npm, .npm-spot, .npm-row, .npm-lantern, .npm-rocket, .npm-panel, .npm-banner, .npm-empty { position:absolute; display:block; } .npm { inset:0; } .npm-stage { position:absolute; inset:0; width:100%; height:100%; }
-.npm-empty { inset:0; } .npm-empty svg { width:100%; height:100%; display:block; overflow:visible; } .npm-ghost path, .npm-ghost circle { fill:#fffaf0cc; stroke:#8a5a3c; stroke-width:6; stroke-dasharray:11 9; stroke-linecap:round; stroke-linejoin:round; }
+.npm-empty { inset:0; } .npm-empty svg { width:100%; height:100%; display:block; overflow:visible; } .npm-ghost .is-open { fill:none !important; } .npm-ghost path, .npm-ghost circle { fill:#fffaf0cc; stroke:#8a5a3c; stroke-width:6; stroke-dasharray:11 9; stroke-linecap:round; stroke-linejoin:round; }
 .npm-host { position:absolute; object-fit:contain; object-position:50% 100%; } .npm-spot--cone { left:35%; width:28%; bottom:47%; aspect-ratio:1; } .npm-spot--tune { left:9%; right:9%; top:5%; height:21%; } .npm-spot--word { left:13%; right:11%; top:5%; aspect-ratio:459/151; }
 .npm-row { inset:0; display:flex; justify-content:space-around; } .npm-lantern { position:relative; flex:0 1 12%; height:100%; } .npm-lantern:nth-child(even) { top:16%; } .npm-lantern img { width:100%; height:auto; display:block; } .npm-lantern b { position:absolute; left:2%; right:2%; top:12%; width:96%; aspect-ratio:1; border-radius:50%; } .npm-lantern.is-lit b { background:var(--who); mix-blend-mode:multiply; }
 .npm-banner { inset:0; } .npm-banner img { width:100%; height:100%; } .npm-banner .npm-empty { left:42%; right:42%; top:20%; bottom:0; }

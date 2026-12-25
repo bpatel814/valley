@@ -1367,8 +1367,9 @@ export class Coach {
 
   _quietHelp(l, level, hushed = false) {
     this._show(l);
-    // Nothing written there yet, only the printed word to look at: now its dots come up, and it counts as written over dots.
-    if (!this.drawing && l.stage === STAGE_POINTS && !this.inkOf(l.index).length && !this.pool.length) l.opened = l.stage = STAGE_DOTS;
+    // Nothing written there yet, only the printed word to look at. First the letter shows itself once more (word-strip.js);
+    // if that was not enough its dots come up, and it counts as written over dots.
+    if (level >= 3 && !this.drawing && l.stage === STAGE_POINTS && !this.inkOf(l.index).length && !this.pool.length) l.opened = l.stage = STAGE_DOTS;
     const kept = this._clue?.letter === l.index && !l.matched.has(this._clue.part) ? this._clue : null;
     const lacks = kept ? { part: kept.part, reason: kept.reason, why: kept.why } : this._lacks(l.index);
     if (lacks.part == null) return null;

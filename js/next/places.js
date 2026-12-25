@@ -11,7 +11,7 @@ export const HOME_PLACES = Object.freeze([
   { id: 'names', route: 'words-room', label: 'Write a name with the unicorn', sound: 'sparkle', line: 'ui_write_your_name' },
   { id: 'ba', route: 'ba-house', looks: 'grandma', label: 'Visit Ba', sound: 'door', line: 'halloween_ba_knock' },
   { id: 'cat', route: 'cat-mystery', was: 'animal-friends', label: 'Chellar', sound: 'meow', line: 'object_cat' },
-  { id: 'stories', route: 'story-room', was: 'stories', looks: 'stories', label: 'Stories', sound: 'chime', line: 'play_stage_invite' },
+  { id: 'stories', route: 'story-room', was: 'stories', label: 'Stories', sound: 'chime', line: 'play_stage_invite', art: 'assets/art/final/next/storybook.webp' },
   { id: 'way', route: 'draw-room', label: 'Draw a way for Bear', sound: 'pop', art: 'assets/art/final/next/way-bridge.webp' },
 ].map(Object.freeze));
 
@@ -50,7 +50,7 @@ export const PAGES = Object.freeze({
       way: { x: 976, foot: 506, w: 206, h: 206 },
       draw: { x: 142, foot: 776, w: 218, h: 171 }, names: { x: 392, foot: 802, w: 176, h: 168 },
       cat: { x: 818, foot: 792, w: 214, h: 190 }, stories: { x: 1062, foot: 794, w: 204, h: 144 },
-      visitor: { x: 902, foot: 652, w: 120, h: 162 }, moon: { x: 930, foot: 208, w: 98, h: 117 }, party: { x: 598, foot: 812, w: 214, h: 200 }, party2: { x: 128, foot: 598, w: 132, h: 122 },
+      visitor: { x: 962, foot: 640, w: 111, h: 150 }, moon: { x: 930, foot: 208, w: 98, h: 117 }, party: { x: 598, foot: 812, w: 214, h: 200 }, party2: { x: 128, foot: 598, w: 132, h: 122 },
     },
     lane: {
       music: { x: 196, foot: 470, w: 262, h: 248 }, doctor: { x: 566, foot: 452, w: 206, h: 209 }, icecream: { x: 822, foot: 476, w: 150, h: 180 },
@@ -63,19 +63,19 @@ export const PAGES = Object.freeze({
   tall: { w: 820, h: 1180,
     home: {
       shop: { x: 420, foot: 738, w: 452, h: 429 }, customer: { x: 716, foot: 778, w: 176, h: 244, flip: true },
-      ba: { x: 124, foot: 512, w: 216, h: 195 }, tree: { x: 108, foot: 722, w: 142, h: 187 },
-      way: { x: 712, foot: 424, w: 190, h: 176 },
+      ba: { x: 100, foot: 522, w: 192, h: 174 }, tree: { x: 108, foot: 722, w: 142, h: 187 },
+      way: { x: 730, foot: 474, w: 164, h: 152 },
       draw: { x: 168, foot: 936, w: 226, h: 177 }, names: { x: 592, foot: 944, w: 192, h: 184 },
-      cat: { x: 206, foot: 1146, w: 226, h: 200 }, stories: { x: 560, foot: 1130, w: 226, h: 160 },
-      visitor: { x: 716, foot: 1086, w: 128, h: 176 }, moon: { x: 596, foot: 236, w: 100, h: 119 }, party: { x: 385, foot: 936, w: 208, h: 196 }, party2: { x: 377, foot: 1110, w: 118, h: 109 },
+      cat: { x: 206, foot: 1146, w: 226, h: 200 }, stories: { x: 548, foot: 1130, w: 226, h: 160 },
+      visitor: { x: 730, foot: 1086, w: 128, h: 176 }, moon: { x: 596, foot: 236, w: 100, h: 119 }, party: { x: 385, foot: 936, w: 208, h: 196 }, party2: { x: 377, foot: 1110, w: 118, h: 109 },
     },
     lane: {
       music: { x: 190, foot: 560, w: 292, h: 277 }, doctor: { x: 520, foot: 566, w: 210, h: 213 }, icecream: { x: 426, foot: 806, w: 140, h: 168 },
-      boat: { x: 690, foot: 800, w: 206, h: 202 }, garden: { x: 180, foot: 860, w: 180, h: 242 },
-      paint: { x: 300, foot: 1130, w: 290, h: 244 }, tree: { x: 640, foot: 1060, w: 210, h: 142 }, line: { x: 590, foot: 960, w: 270, h: 118 },
+      boat: { x: 640, foot: 766, w: 200, h: 196 }, garden: { x: 180, foot: 860, w: 180, h: 242 },
+      paint: { x: 300, foot: 1130, w: 290, h: 244 }, tree: { x: 596, foot: 1072, w: 210, h: 142 }, line: { x: 590, foot: 960, w: 270, h: 118 },
       daddy: { x: 74, foot: 1116, w: 104, h: 170 },
     },
-    bend: { fire: { x: 256, foot: 606, w: 450, h: 410 }, till: { x: 516, foot: 1004, w: 330, h: 310 } },
+    bend: { fire: { x: 256, foot: 632, w: 450, h: 410 }, till: { x: 524, foot: 984, w: 322, h: 302 } },
     grid: { columns: 2, top: 520, w: 190, h: 190 } },
   phone: { w: 390, h: 844,
     home: {

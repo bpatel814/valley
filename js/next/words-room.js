@@ -9,7 +9,7 @@
 // is kept under `next:words-room:v1`; old labels are read so an old tag is still hers.
 
 import router, { homeButton, muteButton, iconSVG } from '../world/router.js';
-import { addScenery, picture } from '../world/scene.js';
+import { addScenery } from '../world/scene.js';
 import { mountArrival, loadWordAliveStyles } from '../world/word-alive.js';
 import { parcelPerson } from '../world/word-parcels.js';
 import { paintWayBack } from '../world/way-back.js';
@@ -25,10 +25,11 @@ import { claimWordGag } from '../state/drawing-gags.js';
 import { loadMeadowLabels } from '../state/meadow-labels.js';
 import { WORDS, displayWord, wordInfo, wordsForLevel, nextWordChoices } from '../data/words.js';
 import { christmasActive, seasonalWordArtKey } from '../data/season.js';
+import { wordPicture } from './word-picture.js';
 import { WordStrip } from './word-strip.js';
 import { drawMarks, marksFrom, paintInk, LETTER_INKS, letterColor } from './ink-paint.js';
 import memory from './writing-memory.js';
-import { bring } from './asks.js';
+import { bring, sentFor, whenFree } from './asks.js';
 import { beckon } from './beckon.js';
 
 export const ROOM_KEY = 'next:words-room:v1';
@@ -64,13 +65,6 @@ export function openingWord(shelf, deck, { asked = null, finished = 0, back = fa
   return (finished < 3 ? (names.length ? names : near).reduce((a, b) => (b.word.length < a.word.length ? b : a)) : near[0]).word;
 }
 export const purposeOf = word => (parcelPerson(word) ? 'tag' : TOYS.has(word) ? 'label' : 'sign');
-
-function subject(word, cls) {
-  const key = wordInfo(word)?.art, seasonal = key && seasonalWordArtKey(key, settings.get());
-  const painted = key && (picture(seasonal, { className: cls }) || picture(key, { className: cls }));
-  if (painted) return painted;
-  return Object.assign(make('img', cls), { src: './assets/art/final/' + key + '.webp', alt: '', draggable: false });
-}
 
 /** Her letters, one canvas each, the way the endings take them. */
 function inkLabel(word, snapshots, className = '', colors = null) {
@@ -160,7 +154,7 @@ class Room {
     this.stage = 'write'; this.word = word; this.seen.add(word); this.shelf.word = word;
     this.ending?.destroy(); this.ending = null; this.where?.destroy(); this.where = null; this.finale.hidden = true; this.finale.replaceChildren();
     this.root.classList.remove('is-finale', 'is-writing', 'is-choosing', 'is-where');
-    this.friend.replaceChildren(subject(word, 'wr-friend-pic'), this.tag = make('span', 'wr-tag'));
+    this.friend.replaceChildren(wordPicture(word, 'wr-friend-pic'), this.tag = make('span', 'wr-tag'));
     this.tag.append(this.tagInk = make('canvas'));
     this.friend.dataset.word = word; this.friend.setAttribute('aria-label', displayWord(word).toLowerCase());
     this.friend.classList.remove('is-coming', 'is-happy'); void this.friend.offsetWidth; this.friend.classList.add('is-coming');
@@ -240,7 +234,7 @@ class Room {
       b.setAttribute('aria-label', 'write ' + displayWord(next).toLowerCase());
       const tag = make('span', 'wr-other-tag'), had = this.label(next);
       if (had) tag.append(inkLabel(next, had.snapshots, 'wr-other-ink', had.inkColors));
-      b.append(subject(next, 'wr-other-pic'), tag);
+      b.append(wordPicture(next, 'wr-other-pic'), tag);
       b.addEventListener('pointerdown', () => b.classList.add('is-down'));
       for (const t of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(t, () => b.classList.remove('is-down'));
       b.addEventListener('click', () => { if (this.word !== word || !b.isConnected || this.strip?.busy && this.stage === 'write') return; sfx.play('tap'); this.open(next); });
@@ -248,7 +242,7 @@ class Room {
     }));
     if (big) {
       const again = make('button', 'wr-again'); again.type = 'button'; again.setAttribute('aria-label', 'write ' + displayWord(word).toLowerCase() + ' again');
-      again.innerHTML = iconSVG('replay'); again.prepend(subject(word, 'wr-again-pic'));
+      again.innerHTML = iconSVG('replay'); again.prepend(wordPicture(word, 'wr-again-pic'));
       again.addEventListener('click', () => { if (this.word === word) { sfx.play('tap'); this.open(word); } });
       this.others.append(again);
     }
@@ -272,8 +266,8 @@ class Room {
     this.shelf.recent = [...this.shelf.recent.filter(w => w !== word), word].slice(-12); this.shelf.word = null; this.wrote = word;
     void this.keep();
     // The party's little stage gets it when somebody there sent her for it, or when she puts it on the stage herself.
-    const forParty = after => void bring('word', { word, letters: snapshots.map(s => s.strokes) }, { after });
-    if (this.params.from) forParty(3200);
+    const forParty = after => void bring('word', { word, letters: snapshots.map(s => s.strokes) }, { after, still: () => this.alive && this.word === word && this.stage !== 'write' }), sent = sentFor('word', { word });
+    if (this.params.from) forParty(sent ? 1900 : 3200);
     // The old Valley's counters (stripes, today's play) go on counting through their own door.
     const tiers = result.letters.map(l => (l.how === 'alone' ? 3 : 2));
     void progress.recordWord(word, tiers).then(() => progress.recordPlay('word', word, 'words-room:' + word + ':' + Date.now().toString(36))).catch(() => {});
@@ -282,6 +276,8 @@ class Room {
     this.sheet.classList.add('is-given');
     await this.wait(calm() ? 200 : 620);
     if (!this.alive) return;
+    // The party is waiting for it: she takes it there. Its own show is for a word nobody asked for.
+    if (sent) { await this.wait(8000); if (!this.alive || this.word !== word || this.stage !== 'finale') return; }
     // Somebody sent her for it: it is theirs. Otherwise she says where it goes.
     const show = () => this.show(word, { snapshots, inkColors, labels, plays, times });
     if (this.params.from || !(await this.whereTo(word, result.sheet, show, forParty))) { if (!this.params.from) forParty(3200); if (this.alive && this.word === word) await show(); }
@@ -291,7 +287,7 @@ class Room {
   async whereTo(word, sheet, show, forParty) {
     try {
       const [{ WhereTo }, { loadPlaces, putWord, SPOTS }, { loadBa, saveBa }, { whatHappens }] = await Promise.all([import('./word-where.js'), import('./word-places.js'), import('./ba/save.js'), import('./ba/plan.js')]);
-      const [places, ba] = await Promise.all([loadPlaces(), loadBa()]), worn = ba.worn.dada?.word, dada = worn ? (await memory.growth(worn))?.latest?.marks : null, pic = subject(word, ''); await pic.decode?.().catch(() => {});
+      const [places, ba] = await Promise.all([loadPlaces(), loadBa()]), worn = ba.worn.dada?.word, dada = worn ? (await memory.growth(worn))?.latest?.marks : null, pic = wordPicture(word, ''); await pic.decode?.().catch(() => {});
       if (!this.alive || this.word !== word || !sheet?.strokes?.length) return false;
       this.strip?.destroy(); this.strip = null; this.sheet.replaceChildren(); this.root.classList.add('is-where'); this.stage = 'where';
       const active = () => this.alive && this.word === word && this.stage !== 'write';
@@ -318,7 +314,7 @@ class Room {
     this.root.classList.add('is-finale'); this.finale.hidden = false;
     let ending = null;
     try {
-      ending = this.ending = mountArrival({ word, picture: subject(word, ''), ink: paint(word, snapshots, 'meadow-ink-label--result'), active, reduced: calm,
+      ending = this.ending = mountArrival({ word, picture: wordPicture(word, ''), ink: paint(word, snapshots, 'meadow-ink-label--result'), active, reduced: calm,
         winter: christmasActive(settings.get()), edition: times, snapshots, labels, inkLabel: paint, fresh: true, plays,
         speak: key => speech.word(key), claimGag: claimWordGag, sound: (name, scene) => sfx.play(name, scene) });
       this.finale.replaceChildren(ending.element); ending.enter();
@@ -328,6 +324,8 @@ class Room {
     // Leave the joke alone for a moment; then the next two are standing there.
     await this.wait(calm() ? 900 : 3200);
     if (!active()) return;
+    // Ba asked for a word: back to her with it.
+    if (this.params.from === 'ba-house') { whenFree(() => this.leave(), active); await this.wait(5000); if (!active()) return; }
     this.nextWords();
   }
   nextWords() { this.deal(); this.offer(true); this.stage = 'choose'; this.root.classList.add('is-choosing'); }

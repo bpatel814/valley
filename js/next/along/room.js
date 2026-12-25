@@ -19,7 +19,7 @@ import { Stage, picture } from './stage.js';
 import { Act } from './act.js';
 import { Puppet, linesFrom, toKept } from './puppet.js';
 import { CRAYONS, DRAWING_TUNING, OWN, pictureById } from './pictures.js';
-import { bring, delivered } from '../asks.js';
+import { bring, delivered, sentFor } from '../asks.js';
 import { beckon } from '../beckon.js';
 import db from '../../state/db.js';
 import { BESIDE, MEMORY, climb, loadAlong, saveAlong, cleanInk, comeTo, nextPictures, stageOf, wishesAfter } from './save.js';
@@ -31,7 +31,7 @@ const ACTS = {
 /** The second time she draws one of these something else happens, and the third time the first again. */
 const AGAIN = { house: 'SneezeAct', spider: 'SpiderAgain', cookie: 'ShareAct', icecream: 'ShareAct', partycake: 'ShareAct', bearfriend: 'HideAct', chellarfriend: 'WalkAct', mamaportrait: 'KissAct', car: 'WaitAct', fish: 'GlassesAct', sun: 'ThawAct', balloon: 'AirAct' };
 /** The friend who asks, as a small face for the button that sends her drawing off. */
-const FACES = { bear: 'riverlight/bear-reach', cat: 'riverlight/cat-reach', dada: 'people/dada/ordering', daddy: 'people/daddy/ordering', mama: 'people/mama/kite-cheer', veer: 'people/veer/kite-cheer' };
+const FACES = { bear: 'riverlight/bear-reach', cat: 'riverlight/cat-reach', dada: 'people/dada/ordering', daddy: 'people/daddy/ordering', mama: 'people/mama/kite-cheer', veer: 'people/veer/kite-cheer', hiralba: 'people/hiralba/cheer' };
 const LOOK_MS = 3600, PEEK_MS = 2000;
 const el = (cls, tag = 'div') => Object.assign(document.createElement(tag), { className: cls });
 const calm = () => settings.get().reducedMotion || document.documentElement.classList.contains('reduced-motion') || !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -151,9 +151,11 @@ class Along {
     const on = this.whole && this.phase === 'draw'; if (!this.go.hidden === on) return;
     if (on) this.counts();
     this.go.hidden = !on; this.root.classList.toggle('is-ready', on); if (!on) return;
-    const img = el('', 'img'); img.src = 'assets/art/final/' + (FACES[this.act?.constructor.who || this.pic.who] || FACES.bear) + '.webp'; img.alt = ''; img.draggable = false;
+    const sent = sentFor('picture', { id: this.pic.id }); this.go.setAttribute('aria-label', sent ? 'Take my drawing to the party' : 'Give them my drawing');
+    const img = el('', 'img'); img.src = 'assets/art/final/' + (FACES[sent?.host || this.act?.constructor.who || this.pic.who] || FACES.bear) + '.webp'; img.alt = ''; img.draggable = false;
     this.go.replaceChildren(img, el('da-go-arrow', 'span')); this.go.lastChild.innerHTML = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M12 32H50M35 17L51 32L35 47" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     if (this.pic.id !== 'own') sfx.play('ink_done');
+    if (sent && !this.told) { this.told = true; this.later(900, () => { if (this.phase === 'draw' && !this.go.hidden && !this.strip?._live && !speech.isSpeaking()) void speech.say('party_bring'); }); }
   }
   keep() {
     if (!this.strip || this.phase !== 'draw') return this.saving;
@@ -173,11 +175,19 @@ class Along {
     this.grow = 0; const from = this.views(false), to = this.views(true); let t = 0;
     await this.stage.script(() => this.stage._hold(dt => { t += dt; const u = Math.min(1, t / (calm() ? 60 : 620)), v = 1 - (1 - u) ** 3; this.lay(from, to, v); return u >= 1; }));
     this.grow = null; if (!this.alive || turn !== this.turn) return; this.arrange();
+    // Made for somebody: they are waiting for it, whole. Nobody eats it here first, and nothing else is offered.
+    if (sentFor('picture', { id: this.pic.id })) { this.phase = 'after'; this.root.classList.add('is-after'); this.later(7000, () => { if (turn === this.turn && this.phase === 'after' && !router.isMoving()) this.offer(); }); return; }
     const ended = await this.stage.script(() => this.act.play()); this.hint(null);
     if (!this.alive || turn !== this.turn || typeof ended === 'symbol') return;
     this.phase = 'after'; this.root.classList.add('is-after'); this.offer();
   }
   hush() { try { speech.cancel?.(); } catch { /* quiet */ } }
+  /** Her drawing itself goes to whoever asked: it leaves the scene here, from exactly where it stands. */
+  lift() {
+    const me = this.act?.me, r = this.canvas.getBoundingClientRect(); if (!me?.puppet?.layers.length) return null;
+    const k = me.size * this.stage.u / 100, o = me.puppet.spot(me.from), at = { x: r.left + this.stage.X(me.x) + (50 - o.x) * k, y: r.top + this.stage.Y(me.y) + (50 - o.y) * k, size: 100 * k };
+    this.act.drawn(new Puppet(this.pic, []), new Set(), []); return at;
+  }
 
   /** The picture is whole: that was her part, and it counts whether or not she stays to see it
    * played. Pressing go, or a line added later, makes the same one again and never a second. */
@@ -196,7 +206,7 @@ class Along {
     // One drawing, one picture on the wall: a finished one takes the place of the one kept as she left.
     if (png) { const old = this.hung, turn = this.turn; this.hanging = saveBridgePicture({ id: drawingById(id) ? id : 'along-' + id, step: Math.min(2, this.level), png, strokes: lines.map(l => l.pts.map(p => ({ x: p.x, y: p.y }))), attemptId: 'along:' + id + ':' + at.toString(36), coordinateSpace: 'glyph', at }).then(async kept => { if (!kept?.key) return; if (old && old !== kept.key) await db.del('gallery', old); if (quiet && turn === this.turn) this.hung = kept.key; }).catch(() => {}); }
     if (!quiet) bus.emit('draw-along:finished', { id, level: this.level, how });
-    void bring('picture', { id, lines: toKept(lines) }, { after: 5200, quiet });
+    void bring('picture', { id, lines: toKept(lines) }, { after: sentFor('picture', { id }) ? 1500 : 5200, quiet, still: () => this.alive && this.pic.id === id && this.phase !== 'draw', from: () => this.lift() });
   }
 
   // --------------------------------------------------------------- and then

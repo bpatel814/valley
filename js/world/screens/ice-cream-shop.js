@@ -13,7 +13,7 @@ import { christmasActive, christmasArt, snowySeason } from '../../data/season.js
 import { nextHomeOn } from '../../next/pref.js';
 import { NOTE, loadExtra, saveExtra, afterExtra, finishedRow } from '../../next/icecream/extra.js';
 import { shelfBox, coinRow } from '../../next/icecream/layout.js';
-import { bring, delivered } from '../../next/asks.js';
+import { bring, delivered, sentFor, goBack } from '../../next/asks.js';
 import { openErrand, keepErrand } from '../../next/icecream/errand.js';
 import {
   SHOP_KEY,
@@ -1148,7 +1148,7 @@ async function afterErrand(game) {
 }
 async function nextCustomer(game) {
   if (game.busy || current !== game || !(game.state.last || game.reopened) || game.phase) return;
-  if (game.errand) return void afterErrand(game);
+  if (game.errand) return void (sentFor('cone') ? goBack() : afterErrand(game));
   game.busy = true;
   const last = game.state.last;
   try {

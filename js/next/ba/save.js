@@ -7,6 +7,7 @@ import memory from '../writing-memory.js';
 import { loadMeadowLabels } from '../../state/meadow-labels.js';
 import { cleanNotes } from '../notes.js';
 import { canDo, FAMILY, HERE, HOSTS, COMES, TORAN } from './plan.js';
+import { cleanAsked } from './wish.js';
 
 export const BA_SAVE = 'next:ba:v1';
 export const MAX_WALL = 4;
@@ -27,6 +28,7 @@ export function restoredBa(raw) {
     wall: (Array.isArray(s.wall) ? s.wall : []).filter(p => typeof p?.id === 'string').slice(-MAX_WALL).map(p => ({ id: p.id, x: part(p.x), y: part(p.y), tilt: Math.max(-16, Math.min(16, Number(p.tilt) || 0)) })),
     toran: { n: count(s.toran?.n, TORAN), day: typeof s.toran?.day === 'string' ? s.toran.day : '' }, torans: count(s.torans, 1e6),
     eaten: Number(s.eaten) || 0, offered: count(s.offered, 1e6),
+    asked: cleanAsked(s.asked),
     did: cleanNotes(s.did, n => n.what === 'toran' || n.what === 'aarti' ? { what: n.what } : n.what === 'word' && okWord(n.word) && FAMILY.includes(n.who) ? { what: 'word', who: n.who, word: n.word } : null) };
 }
 export async function loadBa(io = db) { try { return restoredBa(await io.get('kv', BA_SAVE)); } catch { return restoredBa(null); } }

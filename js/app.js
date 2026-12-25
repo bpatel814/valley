@@ -323,7 +323,7 @@ async function boot() {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return;
     // Left open overnight, a break and all: in the morning she may play.
-    if (session.newDay() && router.current() === 'mama-break') void router.go('map');
+    if (session.startAfresh() && router.current() === 'mama-break') void router.go('map');
     session.tick(); queueSessionCheck();
   });
   bus.on('stroke:start', () => { session.setBusy(true); queueSessionCheck(); });

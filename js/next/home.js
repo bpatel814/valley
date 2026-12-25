@@ -132,10 +132,13 @@ export const home = {
     this._mute = muteButton(); root.append(this._mute);
     this._next = tapify(node('button', 'next-more'), () => this.turnTo(this._page + 1));
     this._next.type = 'button'; paintArrow(this._next, 'next'); this._next.setAttribute('aria-label', 'More of the valley');
+    // The way she came: from the second page the red door is that already, further on it is this arrow.
+    this._prev = tapify(node('button', 'next-more next-prev'), () => this.turnTo(this._page - 1));
+    this._prev.type = 'button'; paintArrow(this._prev, 'back'); this._prev.setAttribute('aria-label', 'Back along the valley');
     this._back = tapify(node('button', 'next-back'), () => { if (this._page) { sfx.play('door'); noteWayBackTap('valley'); this.turnTo(0); } });
     this._back.type = 'button'; paintWayBack(this._back, 'valley'); this._back.setAttribute('aria-label', 'Back to my shop');
     this._hand = pictureOf(ART + 'ui/hand.webp', 'next-hand'); this._hand.hidden = true;
-    root.append(this._next, this._back, this._hand);
+    root.append(this._next, this._prev, this._back, this._hand);
     this._offs.push(touchTheScene(root));
 
     this.turnTo(Math.min(this._scenes.length - 1, Math.max(0, Number(params.page) || this.pageLeft())), { quiet: true });
@@ -521,10 +524,10 @@ export const home = {
     const from = quiet ? -1 : this._page;
     this._page = index; this.root.dataset.at = index;
     this.hint(null);
-    if (!quiet && index > from) sfx.play('whoosh');
+    if (!quiet && index) sfx.play('whoosh');
     this._scenes.forEach((scene, i) => { scene.el.classList.toggle('is-here', i === index); scene.el.inert = i !== index; });
     this.root.classList.toggle('is-away', index > 0);
-    this._back.hidden = index === 0;
+    this._back.hidden = index === 0; this._prev.hidden = index < 2;
     this._next.hidden = index >= this._scenes.length - 1;
     const name = this._scenes[index].name; if (name === 'bend') this.openSquare(true); else if (name === 'lane') this._timers.push(setTimeout(() => { if (this._alive) this.openSquare(); }, 900));
     if (!index && !quiet) this._timers.push(setTimeout(() => void this.bringIn(), 700)); // something may still be waiting to be carried in

@@ -101,7 +101,7 @@ function drawnRect(img) {
 // by itself and the puja is done. The bell, the marigolds and the prasad answer
 // whenever she touches them and are never asked for. After the surprises the rug
 // goes back to how she found it and the diya glows: lighting it starts another.
-export function openMandir(host, onBack, { from } = {}) {
+export function openMandir(host, onBack, { from, after = null } = {}) {
   const day = today();
   const look = mandirArt();
   const STEPS = stepsFor(AGARBATTI.ready);
@@ -1169,6 +1169,8 @@ export function openMandir(host, onBack, { from } = {}) {
   }
   function afterSurprises() {
     if (!current() || !state.complete || state.resting) return;
+    // Somebody may be waiting for her with what comes next (prasad, at js/next/ba/room.js).
+    if (after?.()) return;
     rest(true);
   }
   /** The rug goes back to how she found it: the flames go out softly, the smoke

@@ -29,12 +29,13 @@ const NARRATOR = {
   ba_say_share: guide('One bite for you, one for me.', 'Sharing the prasad'),
   ba_say_offer: guide('First, some for Bhagwan.', 'Before anybody eats'),
   ba_say_more: guide('Write another one!', 'She has used every word'),
+  ba_say_ten: guide('Ten flowers! Beautiful!', 'Half the toran is up'),
 };
 export const BA_LINES = Object.freeze({ ...FAMILY, ...COUNT, ...NARRATOR });
 /** Each moment: the family line that wins when recorded, else the narrator's. */
 export const BA_SAY = Object.freeze({
   come: ['ba_come', null], brought: ['ba_brought', 'ba_say_come'], stick: [null, 'ba_say_stick'], still: ['ba_still', 'ba_say_still'], back: ['ba_dada_nice', 'ba_say_back'],
-  hang: ['ba_wah', 'ba_say_hang'], tilt: [null, 'ba_say_tilt'], offer: ['ba_first', 'ba_say_offer'], share: ['ba_share', 'ba_say_share'], more: [null, 'ba_say_more'], toran: ['ba_toran', null], bye: ['ba_bye', null], oh: ['ba_oh', null],
+  hang: ['ba_wah', 'ba_say_hang'], tilt: [null, 'ba_say_tilt'], offer: ['ba_first', 'ba_say_offer'], share: ['ba_share', 'ba_say_share'], more: [null, 'ba_say_more'], toran: ['ba_toran', null], bye: ['ba_bye', null], oh: ['ba_oh', null], ten: [null, 'ba_say_ten'],
 });
 
 export function baVoice(moment, recorded) {

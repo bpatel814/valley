@@ -18,8 +18,8 @@ export const PARTIES = Object.freeze({
     { kind: 'bag', route: 'corner-shop', label: 'Get chikki from the shop' }] },
   // Bear is asleep in the middle of his own surprise. Everybody has to be very quiet.
   bear: { id: 'bear', label: 'Bear’s surprise party', host: 'hiralba', needs: [
-    { kind: 'word', route: 'words-room', word: 'BEAR', label: 'Write BEAR on the banner' },
     { kind: 'picture', route: 'draw-along', id: 'partycake', label: 'Draw Bear’s cake' },
+    { kind: 'word', route: 'words-room', word: 'BEAR', label: 'Write BEAR on the banner' },
     { kind: 'bag', route: 'corner-shop', label: 'Get a present from the shop' }] },
   // Chellar has a box. Everybody else thinks it is a party.
   chellar: { id: 'chellar', label: 'Chellar’s birthday', host: 'veer', needs: [

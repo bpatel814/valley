@@ -1414,7 +1414,7 @@ function voicesSection(refreshers) {
         const place = key.startsWith("cat_") ? "Cookie mystery" : key.startsWith("fire_") ? "Fire rescue"
           : key === "story_party_who" ? "Birthday" : key.startsWith("rg_") ? "Rangoli" : "";
         if (!place && !(key in COUNTER_LINES)) continue;
-        records.push({ key: () => key, place, label: place ? text : (key.startsWith('mkt_') ? 'Shop · ' : 'Writing · ') + text });
+        records.push({ key: () => key, place, label: place ? text : (key.startsWith('mkt_') ? 'Shop · ' : key.startsWith('party_') ? 'Parties · ' : 'Writing · ') + text });
       }
     }
     const groups = new Map();

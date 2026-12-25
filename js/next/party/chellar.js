@@ -17,11 +17,11 @@ const FACE = { sit: [50, 31, 62], crouch: [78, 52, 44], pounce: [73, 36, 42], ro
 const ROW = ['dada', 'ba', 'mama', 'daddy', 'veer'];
 // x, foot, height: on its side, upright, on an upright phone.
 const AT = {
-  box: [[14, 98, 21], [19, 98.5, 13.5], [21, 98, 10]], cat: [[14, 90.8, 20], [19, 94.2, 14], [21, 94.8, 10.5]], stand: [[12.5, 53, 15], [23, 33.6, 12], [24, 56.5, 9]], dhol: [[53, 99.5, 20], [60, 98.5, 15], [62, 98.5, 11]],
+  box: [[14, 98, 21], [19, 98.5, 13.5], [21, 98, 10]], cat: [[14, 90.8, 20], [19, 94.2, 14], [21, 94.8, 10.5]], stand: [[12.5, 53, 15], [21, 34.4, 10], [24, 56.5, 9]], dhol: [[53, 99.5, 20], [60, 98.5, 15], [62, 98.5, 11]],
   dada: [[31, 91, 42], [29, 81, 33], [27, 83, 24]], ba: [[44.5, 89, 41], [44, 79, 32], [43, 81, 23.5]], mama: [[58, 91, 41], [59, 81, 32], [59, 83, 23.5]], daddy: [[72, 89, 43], [75, 79, 34], [75, 81, 25]], veer: [[86, 94, 45], [89, 84, 35], [88, 86, 26]],
 };
 // Until everybody comes there are only the two of them, so they are big.
-const BIG = { box: [[33, 97, 34], [34, 97, 24], [35, 97, 17]], cat: [[33, 85.2, 32], [34, 89.2, 24], [35, 91.7, 17.5]], veer: [[66, 95, 56], [70, 85, 50], [70, 87, 36]] };
+const BIG = { box: [[33, 97, 34], [34, 97, 24], [35, 97, 17]], cat: [[33, 85.2, 32], [34, 89.2, 24], [35, 91.7, 17.5]], veer: [[66, 95, 56], [72, 84.5, 50], [70, 87, 36]] };
 // What the music catches them doing.
 const STATUE = { dada: ['fairy', 'ears', 'gallop', 'balance'], ba: ['flap', 'top', 'hang', 'scratch'], mama: ['unicorn', 'sack', 'lion', 'crosseyed'], daddy: ['boothands', 'twohead', 'wings', 'tickle'], veer: ['antlers', 'jumprope', 'chasing', 'jumprope'] };
 const WAITING = [['antlers', 'moo'], ['jumprope', 'boing'], ['chasing', 'patter'], ['looking', 'shop_hmm']];

@@ -4,9 +4,17 @@
 // BUILT_AT is stamped by `node tools/stamp-build.mjs` just before the release build
 // (then run tools/build_precache.py as always). To add a line, put a new entry on top:
 //   { at: '2026-12-25T09:30:00-05:00', title: 'Short name', play: 'One sentence a parent can act on.' }
-export const BUILT_AT = '2026-12-25T15:19:00-05:00';
+export const BUILT_AT = '2026-12-25T15:34:00-05:00';
 
 export const CHANGES = [
+  { at: '2026-12-25T15:34:00-05:00', title: 'One wish at a time in Ba’s living room',
+    play: 'Ba or Dada thinks of one thing in a cloud, and only what it takes is on the rug: ten marigolds to count, a word to find, a rangoli, the aarti. When all the wishes are done, the rug is hers.' },
+  { at: '2026-12-25T15:34:00-05:00', title: 'The next letter comes down to meet her',
+    play: 'In the names room, a letter without dots comes down out of the printed word and stands there until she starts to write it.' },
+  { at: '2026-12-25T15:34:00-05:00', title: 'Bear’s party is a surprise, and says so',
+    play: 'Everybody is hiding, and she is told what the party is and what is missing. When Bear wakes he lands in her cake, his present runs away for her to catch, and it all ends in a dance.' },
+  { at: '2026-12-25T15:34:00-05:00', title: 'She brings it to the party herself',
+    play: 'When somebody at a party asks for a cake, a name, a tune or a drawing, finishing it takes her straight back and she sees it arrive.' },
   { at: '2026-12-25T15:19:00-05:00', title: 'One warm voice almost everywhere',
     play: 'About eleven hundred older lines that still sounded like a computer are now in the same voice as the shop: the stories, the ice cream, the doctor, hide and seek, the kites. Prayers and a few family names wait for a voice that says them right.' },
   { at: '2026-12-25T14:46:00-05:00', title: 'Real family laughs, if you record them',

@@ -22,7 +22,7 @@ import music from '../audio/music.js';
 import speech from '../audio/speech.js';
 import { treehouseKit } from '../audio/treehouse.js';
 import { pictureOf } from './entry.js';
-import { bring, delivered } from './asks.js';
+import { bring, delivered, sentFor } from './asks.js';
 import { Patience } from './patience.js';
 import { fresh, goal, shut, listenBetter, song, evenly, restoredEar } from './music/tune.js';
 
@@ -129,8 +129,9 @@ export const musicRoom = {
   did(beats, last) {
     this.phase('did'); this.next(); const all = [...this._row.children]; all.forEach((t, i) => this.soon(() => this.hop(t, 1.5), 260 + i * 80));
     this.soon(() => { sfx.play('success'); this.stars(last ? 0 : 6); for (const id of this._people.keys()) this.pose(id, 'happy', 1100); this.say('mu_yes', 3); }, 320);
-    if (beats.length > 2) void bring('tune', { beats }, { after: 1500 });
-    this.soon(() => last ? this.dance(beats) : this.asking(), 1750);
+    // Three are enough for a party that is waiting: they dance to it once, and it goes there.
+    const party = beats.length > 2 && sentFor('tune'); if (beats.length > 2) void bring('tune', { beats }, party ? { after: 3400 + beats.at(-1).at, still: () => this._alive && !this._leaving && this._phase === 'dance' } : { after: 1500 });
+    this.soon(() => last || party ? this.dance(beats, party ? 1 : 2) : this.asking(), 1750);
   },
   /** One more place on the board, and it is hers to fill. */
   asking() {
@@ -141,12 +142,12 @@ export const musicRoom = {
   pick(who) {
     this._row.querySelector('.is-plus')?.remove(); this._tune.push(who); const i = this._tune.length - 1, t = this.token(i); this.phase('picked'); t.classList.add('is-right'); this.toss(who, i); this.soon(() => this.hop(t, 2), 240); this.pose(who, 'happy', 900); sfx.play('twinkle'); this.soon(() => this.listen(), 1150);
   },
-  /** Her whole tune, the way she tapped it, twice, and everybody dances. */
-  dance(beats) {
+  /** Her whole tune, the way she tapped it, twice, and everybody dances. (Once, when it is on its way to a party.) */
+  dance(beats, rounds = 2) {
     this.phase('dance'); this._cat.src = ART + 'gags/chellar-roll.webp'; this.say('mu_song'); sfx.play('cheer'); this.stars(12);
-    const round = (beats.at(-1).at || 0) + 620, twice = [...beats, ...beats.map(b => ({ ...b, at: b.at + round }))];
+    const round = (beats.at(-1).at || 0) + 620, twice = [...beats, ...rounds > 1 ? beats.map(b => ({ ...b, at: b.at + round })) : []];
     this.soon(() => this.play(twice, () => {
-      for (const id of this._people.keys()) this.pose(id, 'happy', 1700); sfx.play('giggle'); this.stars(16); this.soon(() => { this._cat.src = ART + 'hide/resting-cat.webp'; this.begin(); }, 2300);
+      for (const id of this._people.keys()) this.pose(id, 'happy', 1700); sfx.play('giggle'); this.stars(16); this.soon(() => { this._cat.src = ART + 'hide/resting-cat.webp'; this.begin(); }, rounds > 1 ? 2300 : 9000);
     }, i => { const n = beats.length; this.hop(this.token(i % n), 1.6); if (i % n === 0) this.stars(5); for (const p of PLAYERS) if (p.id !== twice[i].who) { this.pose(p.id, 'happy', 420); this.nod(p.id); } }), 900);
   },
 

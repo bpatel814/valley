@@ -15,7 +15,7 @@ const CAT = { sit: 'stories/black-cat', crouch: 'gags/chellar-crouch', pounce: '
 const PLAY = { ba: 'dhol', dada: 'dandiya-clack', mama: 'trumpet', veer: 'xylo' }, HAPPY = { ba: 'garba', dada: 'laughing', mama: 'sing', veer: 'jumprope', daddy: 'tada' };
 // x, foot, height: on its side, upright, on an upright phone.
 const AT = {
-  daddy: [[12, 94, 45], [18, 77, 36], [17, 79, 26]], table: [[40, 85, 18], [54, 69, 14.5], [56, 76, 12.4]], stand: [[40, 70.5, 17], [54, 57.3, 14], [56, 66, 11.5]], rocket: [[75, 95.5, 50], [77, 97.5, 42], [77, 97, 33]], cat: [[56.5, 86, 16], [31, 95, 14], [28, 95, 11]],
+  daddy: [[12, 94, 45], [18, 77, 36], [17, 79, 26]], table: [[40, 85, 18], [54, 69, 14.5], [56, 76, 12.4]], stand: [[40, 70.5, 17], [54, 57.3, 14], [56, 66, 11.5]], rocket: [[75, 95.5, 50], [77, 97.5, 42], [77, 97, 33]], cat: [[54.5, 87, 16], [31, 95, 14], [28, 95, 11]],
   ba: [[34, 92, 42], [56, 66, 34], [40, 80, 25]], dada: [[45, 95, 43], [37, 92, 36], [30, 89, 26]], mama: [[56, 92, 43], [81, 66, 34], [59, 82, 26]], veer: [[62, 97, 45], [52.5, 98.6, 36], [45, 98, 27]], button: [[89, 98, 15], [13, 99, 12.5], [17, 99, 9.5]],
   held: [[22.6, 62.5, 15], [37, 51.5, 13], [33.5, 61, 9.5]], creep: [[31, 99, 15], [37, 99, 12.5], [34, 99, 9]],
   wall: { ba: [[31, 63, 33], [23, 46, 25], [24, 64, 20]], dada: [[43, 63, 33], [41, 46, 25], [42, 64, 20]], mama: [[56, 63, 33], [59, 46, 25], [59, 64, 20]], veer: [[67, 60, 36], [77, 43, 27], [76, 61.5, 22]] },
@@ -60,7 +60,9 @@ async function count(p) {
     // They get lower and lower.
     const low = 1 - (11 - n) * .032; for (const id of four) { const el = p.people.get(id)?.body; if (el) { el.style.transform = `scale(${1 + (1 - low) * .5},${low})`; } }
     p.rocket.style.setProperty('--shake', (11 - n) * .35 + 'px'); p.rocket.classList.add('is-shaking');
-    await Promise.all([p.pressed(2300, 420), Promise.race([spoken, p.wait(2400)])]);
+    // She has only pressed it once and is watching: the hand shows that every number is hers.
+    if (n === 8 && performance.now() - p.handAt > 1800) p.point(p.button);
+    await Promise.all([p.pressed(1250, 420), Promise.race([spoken, p.wait(2400)])]);
     if (!p.alive) return;
   }
   num.remove(); p.rocket.classList.remove('is-shaking'); for (const id of four) { const el = p.people.get(id)?.body; if (el) el.style.transform = ''; }

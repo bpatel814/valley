@@ -3,6 +3,8 @@
 // them; later there are none. Then diyas, the evening, everybody walking round it, and a cat.
 // Nothing is ever right or wrong here. The broom takes a line back, or sweeps the step clean.
 import router, { homeButton, muteButton } from '../../world/router.js';
+import { paintWayBack } from '../../world/way-back.js';
+import { whenFree } from '../asks.js';
 import settings from '../../state/settings.js';
 import bus from '../../world/bus.js';
 import session from '../../state/session.js';
@@ -33,7 +35,7 @@ function styles() { return sheet ||= new Promise(done => { const l = el('', 'lin
 const bareArt = (who, pose) => poseArt(who, paintedPoses[who]?.includes(pose + '-barefoot') ? pose + '-barefoot' : pose);
 
 class Step {
-  constructor(host) { this.host = host; this.alive = true; this.timers = new Set(); this.said = new Map(); this.bits = []; this.dots = []; this.night = 0; this.dark = 0; this.patience = new Patience(6500, 8000); this.asked = 0; this.lamps = []; this.people = []; this.sold = 0; }
+  constructor(host, params) { this.host = host; this.forBa = params?.from === 'ba-house'; this.alive = true; this.timers = new Set(); this.said = new Map(); this.bits = []; this.dots = []; this.night = 0; this.dark = 0; this.patience = new Patience(6500, 8000); this.asked = 0; this.lamps = []; this.people = []; this.sold = 0; }
   later(fn, ms) { const t = setTimeout(() => { this.timers.delete(t); if (this.alive) fn(); }, ms); this.timers.add(t); return t; }
   wait(ms) { return new Promise(ok => this.later(() => ok(true), ms)); }
   play(n) { try { sfx.play(n); } catch { /* sound is never needed */ } }
@@ -57,6 +59,8 @@ class Step {
     this.lamp = add(el('rg-lamp', 'button')); this.lamp.type = 'button'; this.lamp.setAttribute('aria-label', 'A diya'); this.lamp.append(pictureOf(ART + 'family-home/mandir-diya.webp')); this.lamp.hidden = true; this.lampDrag();
     this.hand = add(pictureOf(ART + 'ui/hand.webp', 'rg-hand')); this.hand.hidden = true;
     this.home = homeButton(); this.mute = muteButton(); r.append(this.home, this.mute);
+    // Ba asked for it, so the door goes back in to Ba.
+    if (this.forBa) { paintWayBack(this.home, 'ba-room'); this.home.addEventListener('click', e => { e.stopImmediatePropagation(); this.play('door'); void this.toBa(); }, { capture: true }); }
     this.cg = this.floor.getContext('2d'); this.g = this.over.getContext('2d'); this.ng = this.wet.getContext('2d'); this.ag = this.air.getContext('2d'); this.sg = this.shade.getContext('2d');
     this.pen = new PenInput(this.pad, { allowFinger: !settings.get().penOnly, taps: true, onStrokeStart: p => this.down(p), onStrokeMove: p => this.move(p), onStrokeEnd: (_, info) => { this.up(info); if (this.due) { this.due = false; this.arrange(); } }, restingTouch: true, whenPaperMoves: 'hold', laidOut: () => [Math.round(this.L.round.d), Math.round(this.L.round.d)] });
     // A grown-up can switch "Pencil only" on or off while the step is open.
@@ -93,7 +97,7 @@ class Step {
   }
   /** A mark just made: only it is painted, in every slice. */
   wallsToo(m) { if (this.walls) paintWalls(this.walls, this.now, [m]); }
-  save() { this.s.now = this.now; void saveRangoli(this.s); }
+  save() { this.s.now = this.now; return saveRangoli(this.s); }
 
   begin() {
     const p = nextPattern(this.s.made); this.now = { v: 1, at: Date.now(), fold: p.fold, own: p.own, pattern: p.n, done: false, lit: false, ring: 0, marks: [] }; this.s.now = this.now; this.asked = 0; this.repaint(); this.setLamps(); this.setNight(0); this.lamp.hidden = true;
@@ -131,7 +135,7 @@ class Step {
     const inside = this.rubbed(live, long); if (inside) { this.pour(inside, { x: live.p.at(-1)[0], y: live.p.at(-1)[1] }); return; }
     if (this.now.marks.length >= MAX_MARKS) { this.play('shop_thunk'); this.wiggle(this.broom); return; }
     const mark = { k: 'line', c: live.c, w: live.w, p: thin(live.p.map(q => [Math.round(q[0]), Math.round(q[1])])) }; if (this.mending(live.p)) mark.one = true;
-    this.now.marks.push(mark); this.wallsToo(mark); paintLine(this.units(this.g), mark, this.now.marks.length * 31); this.save(); if (!mark.one) this.bloom(mark); else this.play('ink_keep'); this.closed(); this.after();
+    this.now.marks.push(mark); this.wallsToo(mark); paintLine(this.units(this.g), mark, this.now.marks.length * 31); this.save(); if (!mark.one) this.bloom(mark); else this.play('ink_step'); this.closed(); this.after();
   }
   /** Rubbing back and forth inside a shape is pouring colour, the way everybody does it. */
   rubbed(live, long) {
@@ -362,8 +366,13 @@ class Step {
     } else if (way === 'leap') await this.leap(c);
     else if (way === 'nap') { mood(ART + 'next/cat/stand-chellar.webp'); this.play('purr'); await this.wait(2600); this.play('purr'); await this.wait(1800); mood(ART + 'gags/chellar-trot.webp'); await this.walkCat(c, 1330, y, 1000); }
     else await this.through(c, y);
-    if (!this.alive) return; c.n.remove(); this.cat = null; this.save(); await this.wait(900); this.sendAll(); this.setNight(this.dark > .5 ? .42 : this.dark); this.root.classList.remove('is-evening'); this.stir(); this.later(() => this.mend(), 1200);
+    if (!this.alive) return; c.n.remove(); this.cat = null; this.save(); await this.wait(900); this.sendAll(); this.setNight(this.dark > .5 ? .42 : this.dark); this.root.classList.remove('is-evening'); this.stir(); this.later(() => { this.mend(); if (this.forBa) this.homeToBa(); }, 1200);
   }
+  /** Ba asked for it and it is done, cat and all: she goes in with it. A petal to mend may be mended first. */
+  homeToBa() {
+    const by = performance.now() + 20000, look = () => { if (!this.now.done) return; if (this.live || this.held || this.busy || this.dots.length && performance.now() < by) { this.later(look, 700); return; } whenFree(() => this.toBa(), () => this.alive && this.now.done); }; this.later(look, 2600);
+  }
+  async toBa() { await this.save(); if (this.alive) void router.go('ba-house', {}, { dir: 'left' }); }
   shoo(c) { this.play('meow'); if (!c.waiting || c.shooed) { c.n.animate?.([{ translate: '0 0' }, { translate: '0 -14px' }, { translate: '0 0' }], { duration: 260 }); return; } c.shooed = true; c.img.src = HERE.replace('rangoli/', 'shop/') + 'chellar-guilty.webp'; this.play('boing'); c.n.animate?.([{ translate: '0 0' }, { translate: '30px -70px' }, { translate: '46px 0' }], { duration: 380, easing: 'ease-out', fill: 'forwards' }); }
   placeCat(c, left) { const p = this.page({ x: c.x, y: c.y }); c.n.style.left = p.x + 'px'; c.n.style.top = p.y + 'px'; if (left != null) c.n.classList.toggle('is-left', left); }
   async walkCat(c, x, y, ms, onStep) {
@@ -402,9 +411,9 @@ class Step {
 let step = null;
 export const screen = {
   id: 'rangoli',
-  async mount(host) { host.classList.add('rg-host'); step = new Step(host); await step.start(); },
+  async mount(host, params) { host.classList.add('rg-host'); step = new Step(host, params); await step.start(); },
   unmount() { step?.stop(); step = null; },
-  onBack() { void router.go('map', {}, { dir: 'right' }); },
+  onBack() { if (step?.forBa) void step.toBa(); else void router.go('map', {}, { dir: 'right' }); },
   busy: () => !!step?.live || !!step?.held, breakBusy: () => !!step?.live,
   get _step() { return step; },
 };

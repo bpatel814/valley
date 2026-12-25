@@ -17,26 +17,29 @@ export function fullscreenSupported(doc = globalThis.document) {
   return !!(el?.requestFullscreen || el?.webkitRequestFullscreen);
 }
 
-// Where the button goes: on the inner side of the sound button, same size, same
-// line. If another control already stands there (Paint and stamp keeps Home
-// beside the sound button, with the paper right after it), tuck under the
-// sound button instead; failing that, step past whatever is in the way.
-export function placeBeside(mute, viewportWidth, others = [], gap = GAP) {
+// Where the button goes: on the inner side of the sound button, same size, same line. If another
+// control already stands there, it tucks under the sound button instead, then lower down that same
+// edge, and only then steps past whatever is in the way. Balk wants it on every screen, so a bit of
+// `paper` (a canvas she draws on) moves it but never sends it away; another control does.
+export function placeBeside(mute, viewportWidth, others = [], gap = GAP, papers = []) {
   if (!mute || mute.width < 2 || mute.height < 2) return null;
   const size = Math.max(44, Math.round(Math.min(mute.width, mute.height)));
   const onRight = mute.left + mute.width / 2 >= viewportWidth / 2;
-  const blocker = (left, top) => others.find(r => r.width > 1 && r.height > 1 &&
+  const over = (list, left, top) => list.find(r => r.width > 1 && r.height > 1 &&
     r.left < left + size && r.left + r.width > left && r.top < top + size && r.top + r.height > top);
   const top = Math.round(mute.top);
-  let left = Math.round(onRight ? mute.left - gap - size : mute.left + mute.width + gap);
-  if (!blocker(left, top)) return { left, top, size };
+  const beside = { left: Math.round(onRight ? mute.left - gap - size : mute.left + mute.width + gap), top, size };
   const under = { left: Math.round(mute.left + (mute.width - size) / 2), top: Math.round(mute.top + mute.height + gap), size };
-  if (!blocker(under.left, under.top)) return under;
   // A card may reach a few pixels under the sound button: hug the edge of the screen instead.
   const edge = { ...under, left: onRight ? Math.max(under.left, viewportWidth - size - 6) : Math.min(under.left, 6) };
-  if (!blocker(edge.left, edge.top)) return edge;
+  const near = [beside, under, edge], all = [...others, ...papers];
+  const free = near.find(at => !over(all, at.left, at.top)); if (free) return free;
+  // Something small stands under the sound button (Undo): under that one, still at the same edge.
+  let low = under.top; for (let tries = 0; tries < 3; tries++) { const hit = over(all, edge.left, low); if (!hit) return { left: edge.left, top: low, size }; low = Math.round(hit.top + hit.height + gap); if (low > mute.top + mute.height * 4.5) break; }
+  if (papers.length) { const onPaper = near.find(at => !over(others, at.left, at.top)); if (onPaper) return onPaper; }
+  let left = beside.left;
   for (let tries = 0; tries < 12; tries++) {
-    const hit = blocker(left, top);
+    const hit = over(others, left, top);
     if (!hit) return left >= 0 && left + size <= viewportWidth ? { left, top, size } : null;
     left = Math.round(onRight ? hit.left - gap - size : hit.left + hit.width + gap);
   }
@@ -67,11 +70,12 @@ export function mountFullscreenControl({ doc = globalThis.document, win = global
     const mutes = blocked ? [] : [...(app?.querySelectorAll('.screen:not(.is-leaving) .mute') || [])];
     const muteEl = mutes.find(el => { const r = el.getBoundingClientRect(); return r.width > 1 && r.height > 1 && r.bottom > 0 && r.top < win.innerHeight; });
     const mute = muteEl?.getBoundingClientRect();
-    // Other controls, and any paper she draws on: the button must never cover either.
-    const others = mute ? [...app.querySelectorAll('.screen:not(.is-leaving) :is(button, [role="button"], canvas)')]
+    // Other controls: never on top of one. A canvas as big as the screen is the room itself, not paper in it.
+    const W = win.innerWidth, H = win.innerHeight, boxes = sel => mute ? [...app.querySelectorAll('.screen:not(.is-leaving) :is(' + sel + ')')]
       .filter(el => el !== muteEl && !el.hidden && win.getComputedStyle(el).pointerEvents !== 'none')
       .map(el => el.getBoundingClientRect()) : [];
-    const spot = mute ? placeBeside(mute, win.innerWidth, others)
+    const papers = boxes('canvas').filter(r => r.width * r.height < W * H * .7);
+    const spot = mute ? placeBeside(mute, W, boxes('button, [role="button"]'), GAP, papers)
       : blocked ? null : { left: win.innerWidth - 18 - 64, top: 18, size: 64 };
     button.hidden = !spot;
     if (!spot) return;

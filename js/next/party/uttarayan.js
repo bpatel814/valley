@@ -140,7 +140,7 @@ async function winder(p) {
   let from = null, gone = 0, quiet = 0; const num = p.num = make('div', 'np-num'); num.hidden = true; const [fx, , fh] = AT.firki[p.shape ? 1 : 0]; Object.assign(num.style, { left: fx + '%', top: 98 - fh * 1.35 - 6 + '%' }); p.root.append(num);
   const turn = () => {
     if (!p.flying || p.landing || performance.now() - quiet < 240) return; quiet = performance.now(); const n = ++p.wound, W = p.root.clientWidth, H = p.root.clientHeight; num.hidden = false; num.textContent = n; p.move(num, [{ transform: 'translate(-50%,-50%) scale(.3)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.15)', opacity: 1, offset: .4 }, { transform: 'translate(-50%,-50%)' }], { duration: 280 });
-    p.play('bead'); p.hush(); void p.say('gu_count_' + n, 'mkt_count_' + n); p.move(b.firstChild, [{ transform: 'none' }, { transform: 'rotate(-26deg) scale(1.08)' }, { transform: 'none' }], { duration: 260 }); p.steered = performance.now() + 2500; p.sim.to = { x: W * (.5 + (n % 2 ? .1 : -.1) * (1 - n / TURNS)), y: H * (.16 + .16 * n / TURNS) }; p.sim.stiff = 9;
+    p.play('toy_click'); p.hush(); void p.say('gu_count_' + n, 'mkt_count_' + n); p.move(b.firstChild, [{ transform: 'none' }, { transform: 'rotate(-26deg) scale(1.08)' }, { transform: 'none' }], { duration: 260 }); p.steered = performance.now() + 2500; p.sim.to = { x: W * (.5 + (n % 2 ? .1 : -.1) * (1 - n / TURNS)), y: H * (.16 + .16 * n / TURNS) }; p.sim.stiff = 9;
     if (n >= TURNS) { p.landing = true; void p.once(() => land(p)); }
   };
   b.addEventListener('pointerdown', e => { from = [e.clientX, e.clientY]; gone = 0; try { b.setPointerCapture(e.pointerId); } catch { /* a quick finger */ } turn(); }); b.addEventListener('pointermove', e => { if (!from) return; gone += Math.hypot(e.clientX - from[0], e.clientY - from[1]); from = [e.clientX, e.clientY]; if (gone > b.offsetWidth * 1.1) { gone = 0; turn(); } });
@@ -193,8 +193,8 @@ export default {
   dress(p, kind, made, inner) {
     if (kind === 'word') { p.flags = flags(made); inner.replaceChildren(...p.flags); return; }
     if (made) return;
-    if (kind === 'kite') inner.innerHTML = '<svg class="np-ghost" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 5 93 46 50 93 7 46Z"/><path d="M50 5V93M7 46Q50 14 93 46" fill="none"/></svg>' + PENCIL;
-    if (kind === 'bag') inner.innerHTML = '<svg class="np-ghost" viewBox="0 0 100 100" aria-hidden="true"><path d="M16 34H84V97H16Z"/><path d="M36 34C36 8 64 8 64 34" fill="none"/></svg>';
+    if (kind === 'kite') inner.innerHTML = '<svg class="np-ghost" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 5 93 46 50 93 7 46Z"/><path class="is-open" d="M50 5V93M7 46Q50 14 93 46"/></svg>' + PENCIL;
+    if (kind === 'bag') inner.innerHTML = '<svg class="np-ghost" viewBox="0 0 100 100" aria-hidden="true"><path d="M16 34H84V97H16Z"/><path class="is-open" d="M34 34C34 6 66 6 66 34"/></svg>';
   },
   /** The hand pulls the kite for her. In the air it is hers to fly, and the firki brings them down. */
   ask(p) {

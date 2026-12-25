@@ -30,10 +30,13 @@
 .nx-model.is-hid { opacity: 0; }
 /* One place for each letter, and the one she is on is lit. */
 .nx-place { position: absolute; left: 0; top: 0; z-index: 0; height: 9px; border-radius: 9px; background: #ddd1f2; pointer-events: none; transition: background .3s, opacity .4s; }
-/* A letter with no dots: there it stands for a moment, in its place, and then it is hers to write. */
+/* A letter with no dots: it comes down out of the printed word and stands in its place until she begins; then it fades under her line. */
 .nx-peek { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; overflow: visible; fill: none; stroke: #c9b8f2; stroke-linecap: round; stroke-linejoin: round; opacity: 0; transition: opacity .2s; }
-.nx-peek.is-shown { animation: nx-peek 3.2s ease-in-out .35s both; }
-@keyframes nx-peek { 0% { opacity: 0; } 14%, 62% { opacity: 1; } 100% { opacity: 0; } }
+.nx-peek.is-standing { opacity: 1; } .nx-peek.is-shown { animation: nx-peek .95s cubic-bezier(.4, .1, .3, 1) .35s both; transform-origin: 0 0; }
+@keyframes nx-peek { 0% { opacity: 0; transform: translate(var(--up-x, 0px), var(--up-y, 0px)) scale(var(--up-s, 1)); } 12% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+@keyframes nx-peek-still { from { opacity: 0; } to { opacity: 1; } }
+.is-leaving > .nx-peek { animation: nx-peek-go .85s ease-out both; } @keyframes nx-peek-go { from { opacity: .9; } to { opacity: 0; } }
+html.reduced-motion span:not(.is-leaving) > .nx-peek.is-shown { animation-name: nx-peek-still; } @media (prefers-reduced-motion: reduce) { span:not(.is-leaving) > .nx-peek.is-shown { animation-name: nx-peek-still; } }
 .nx-place.is-now { background: #ffc93c; } .nx-place.is-done { background: #cfe9da; }
 
 /* How much of the road is left (stroke-look.js draws the road; this fades it):

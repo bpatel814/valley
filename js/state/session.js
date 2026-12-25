@@ -11,6 +11,8 @@ import { hasWriteAccess } from './db.js';
 
 const CALM_LEAD_MS = 120000; // the calm layer starts two minutes before the end
 export const TIMER_STORAGE_KEY = savedWorldStorageKey("raynas-valley:session-timer:v1");
+/** When she was last here and playing. Its own key: the clock's own save keeps its shape. */
+export const LAST_PLAYED_KEY = savedWorldStorageKey("raynas-valley:last-played:v1");
 
 let nowFn = () => Date.now();
 let startedAt = 0;
@@ -20,6 +22,8 @@ let endFired = false;
 let endPending = false;
 let busy = false;
 let breakLocked = false;
+let played = 0;                // the last moment she was here and playing
+let playedSaved = 0;
 
 /** Live binding: true between turns. `import * as session` and the default object agree. */
 export let idle = true;
@@ -44,6 +48,11 @@ function persist() {
   if (!hasWriteAccess()) return;
   try { storage()?.setItem(TIMER_STORAGE_KEY, JSON.stringify({ startedAt, breakLocked })); } catch (_) {}
 }
+function here(now = false) {
+  played = nowFn(); if (!now && played - playedSaved < 15000 && played >= playedSaved) return;
+  playedSaved = played; if (!hasWriteAccess()) return;
+  try { storage()?.setItem(LAST_PLAYED_KEY, String(played)); } catch (_) {}
+}
 
 function beginTicker(opts) {
   stopTicker();
@@ -58,17 +67,24 @@ function beginTicker(opts) {
 const DAY_TURNS_MS = 4 * 60 * 60 * 1000;
 const playDay = (at) => today(at - DAY_TURNS_MS);
 
-/** Has a new day begun since this clock was started? Then neither its minutes nor its break count. */
-export function isStale(at = startedAt) { return at > 0 && playDay(at) !== playDay(nowFn()); }
+// An hour without playing is a break, whatever she did instead. It is counted from the last moment
+// she played, so looking in on a break that is still running does not make it any longer.
+export const RESTED_MS = 60 * 60 * 1000;
 
-/** The game was left open overnight: a clean clock for the new day. True when it did that. */
-export function newDay(opts) {
-  if (!isStale()) return false;
+/** Is this clock's sitting over: a new day, or an hour away? Then neither its minutes nor its
+ * break count any more. */
+export function isOver(at = startedAt, last = played) {
+  return at > 0 && (playDay(at) !== playDay(nowFn()) || last > 0 && nowFn() - last >= RESTED_MS);
+}
+
+/** She is back after a night or a long while: a clean clock. True when it did that. */
+export function startAfresh(opts) {
+  if (!isOver()) return false;
   start(opts);
   return true;
 }
 
-/** Recover today's saved clock, including an elapsed or already-entered break. */
+/** Recover this sitting's saved clock, including an elapsed or already-entered break. */
 export function restore(opts) {
   stopTicker();
   startedAt = 0;
@@ -83,8 +99,10 @@ export function restore(opts) {
   const current = nowFn();
   if (!saved || !Number.isSafeInteger(saved.startedAt) || saved.startedAt <= 0 ||
       saved.startedAt > current || typeof saved.breakLocked !== "boolean") return false;
-  if (isStale(saved.startedAt)) return false; // yesterday's: today starts from nothing
-  startedAt = saved.startedAt;
+  let last = 0; try { last = Number(storage()?.getItem(LAST_PLAYED_KEY)) || 0; } catch (_) { /* not known */ }
+  if (last > current || last < saved.startedAt) last = 0;
+  if (isOver(saved.startedAt, last)) return false; // yesterday's, or long ago: she starts from nothing
+  startedAt = saved.startedAt; played = last;
   breakLocked = saved.breakLocked || (minutes() > 0 && endDue());
   if (breakLocked) {
     endFired = true;
@@ -103,7 +121,7 @@ export function start(opts) {
   idle = true;
   breakLocked = false;
   beginTicker(opts);
-  persist();
+  persist(); here(true);
   emit("session:reset", { startedAt });
   return startedAt;
 }
@@ -125,7 +143,7 @@ export function lockForBreak() {
   endPending = false;
   endFired = true;
   stopTicker();
-  persist();
+  persist(); here(true);
 }
 
 export function isBreakLocked() { return breakLocked; }
@@ -158,6 +176,7 @@ export function endDue() {
 export function setBusy(v) {
   busy = !!v;
   idle = !busy;
+  if (!busy && !breakLocked && startAfresh()) return busy;
   if (!busy && endPending && !endFired && !breakLocked && endDue()) {
     endPending = false;
     endFired = true;
@@ -174,8 +193,9 @@ export function isEndPending() { return endPending && !endFired && !breakLocked 
 
 /** One second of wall time. Exported so tests can step a fake clock by hand. */
 export function tick() {
-  if (!startedAt || breakLocked) return;
-  if (!busy && newDay()) return;
+  if (!startedAt || breakLocked || globalThis.document?.hidden) return;
+  if (isOver()) { if (!busy) startAfresh(); return; } // in the middle of a turn: as soon as it is done
+  here();
   if (!calmFired && calmDue()) {
     calmFired = true;
     emit("session:calm", { elapsedMs: elapsedMs() });
@@ -222,7 +242,7 @@ export const session = {
   start, reset, startNewSession, restore, lockForBreak, isBreakLocked,
   stopTicker, elapsedMs, calmDue, endDue, today, TIMER_STORAGE_KEY,
   setBusy, isIdle, isEndPending, tick,
-  setNow, now, remainingMs, sessionMinutes, startedAtMs, isStale, newDay,
+  setNow, now, remainingMs, sessionMinutes, startedAtMs, isOver, startAfresh, LAST_PLAYED_KEY,
 };
 Object.defineProperty(session, "idle", { get: () => !busy, enumerable: true });
 export default session;

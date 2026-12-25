@@ -38,7 +38,7 @@
   .studio .is-crayon .crayon-face { left: 24%; height: 176px; transform: translate(-50%, -50%) rotate(135deg); }
   .studio .is-crayon.is-selected .crayon-face { transform: translate(-22%, -50%) rotate(135deg) scale(1.06); }
   .studio .is-crayon:active .crayon-face { transform: translate(-46%, -50%) rotate(135deg) scale(.98); }
-  .studio .studio-wax-star { width: 44px; right: auto; left: 8px; top: 8px; } .studio .studio-wax-star.is-1 { width: 28px; left: 56px; top: 2px; } .studio .studio-wax-star.is-2 { width: 32px; right: auto; left: 74px; top: 32px; }
+  .studio .studio-wax-star { width: 40px; right: auto; left: 10px; top: -4px; } .studio .studio-wax-star.is-1 { width: 25px; left: 55px; top: -8px; } .studio .studio-wax-star.is-2 { width: 28px; right: auto; left: 74px; top: 18px; }
   .studio .studio-tool[data-tool="stamp"], .studio .studio-tool[data-brush="plain"] { width: 124px; justify-self: center; margin-top: 8px; height: 84px; order: 3; }
   .studio.is-stamp .studio-tray { grid-template-columns: 1fr 1fr; grid-auto-rows: 72px; gap: 4px; padding: 0 3px; }
   .studio.is-stamp .studio-tray .studio-choice, .studio.is-stamp .studio-tray .studio-page, .studio.is-stamp .studio-tray .studio-choice-gap { width: 100%; height: 100%; min-width: 0; }

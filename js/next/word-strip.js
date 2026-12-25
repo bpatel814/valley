@@ -177,7 +177,7 @@ export class WordStrip {
   /** The other side of the paper: blank, or with the dots back on. What she has written stays. */
   turnOver() {
     if (!this.turns || this._live || this.finished || this._turning) return false;
-    this._cancelHelp(); this._hush(); play('crinkle');
+    this._cancelHelp(); this._hush(); play('sheet_swish');
     const swap = () => { if (!this.el) return; this.coach.setCard(!this.coach.card); this._focus(); this._inkDirty = true; this._paintTools(); this.onChange(this.state()); this.onTurn(this.coach.card); this.coach.quietSince = clock(); this.coach.rung = 0; };
     if (calm() || !this.el.animate) { swap(); return true; }
     this._turning = true; const flat = 'perspective(1400px) ';
@@ -264,7 +264,6 @@ export class WordStrip {
     const same = w === this.W && h === this.H && !first;
     this.W = w; this.H = h; this.coach.paper = { w, h };
     const dpr = Math.min(2, globalThis.devicePixelRatio || 1);
-    if (!same) this._unpeek();
     if (!same || this._dpr !== dpr) {
       this._dpr = dpr;
       for (const c of [this.inkCanvas, this.liveCanvas]) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); c.getContext('2d')?.setTransform(dpr, 0, 0, dpr, 0, 0); }
@@ -280,7 +279,7 @@ export class WordStrip {
     const f = this.frames[0];
     if (f) this.el.style.setProperty('--nx-line', f.y + 0.88 * f.h + 'px');
     this.look?.resize?.();
-    this._placeModels();
+    this._placeModels(); if (this._peeking && !this._live) this._standIn(this.coach.letters[this._peeked], true);
     this._inkDirty = true;
   }
 
@@ -618,7 +617,7 @@ export class WordStrip {
   _announce(name, detail) {
     bus.emit(name, { ...detail, host: this.page, strip: this });
     this.look?.event(name, detail);
-    if (/^coach:(guide|next|letter|help|miss|done|step)$/.test(name)) { this._placeModels(); this._peek(); }
+    if (/^coach:(guide|next|letter|help|miss|done|step)$/.test(name)) { this._placeModels(); if (name === 'coach:help' && detail?.quiet && detail.level === 1 && !this._peeking) this._peeked = null; this._peek(); }
     if (this.coach) this.el?.classList.toggle('is-recalling', this.coach.recalling);
   }
 
@@ -626,7 +625,7 @@ export class WordStrip {
    * a glance and looked at while she writes. Each part of a printed letter fills with her own colour
    * when she has drawn that part: how far she is, and what is missing, are the same picture. */
   _print() {
-    this._models = new Map(); this._places = new Map();
+    this._models = new Map(); this._places = new Map(); this._tops = new Map();
     for (const l of this.coach.letters) {
       const color = this.color(l.index), model = document.createElement('span'), place = document.createElement('i'); model.className = 'nx-model'; place.className = 'nx-place'; for (const el of [model, place]) { el.setAttribute('aria-hidden', 'true'); el.dataset.letter = l.index; el.style.setProperty('--ink', color); }
       model.innerHTML = '<svg viewBox="0 0 100 100" fill="none" stroke-linecap="round" stroke-linejoin="round">' + (l.glyph?.strokes || []).map((d, i) => `<path class="nx-lamp" data-part="${this.coach.partId(l.index, i)}" d="${d}"/>`).join('') + '</svg>';
@@ -641,7 +640,7 @@ export class WordStrip {
     const units = this.coach.letters.map(l => letterInk(l.char).w), gap = 17, k = Math.min(tall / 76, (this.W * .8) / (units.reduce((a, b) => a + b, 0) + gap * (units.length - 1))), wide = (units.reduce((a, b) => a + b, 0) + gap * (units.length - 1)) * k, y = this.H < 300 ? 6 : 14; let x = (this.W - wide) / 2;
     for (const l of this.coach.letters) {
       const model = this._models.get(l.index), place = this._places.get(l.index), f = this.frames[l.index], ink = letterInk(l.char), u = f.w / 100, w = Math.max(ink.w, 30) * u;
-      Object.assign(model.style, { width: 100 * k + 'px', height: 100 * k + 'px', transform: `translate(${x - ink.x * k}px, ${y - 12 * k}px)` }); model.style.setProperty('--turn', l.index); x += (ink.w + gap) * k;
+      Object.assign(model.style, { width: 100 * k + 'px', height: 100 * k + 'px', transform: `translate(${x - ink.x * k}px, ${y - 12 * k}px)` }); model.style.setProperty('--turn', l.index); this._tops.set(l.index, { x: x - ink.x * k, y: y - 12 * k, k }); x += (ink.w + gap) * k;
       Object.assign(place.style, { width: w + 'px', transform: `translate(${f.x + (ink.x + ink.w / 2) * u - w / 2}px, ${f.y + .88 * f.h + 7}px)` });
       model.classList.toggle('is-hid', this.coach._hid(l)); for (const el of [model, place]) { el.classList.toggle('is-now', l.index === next); el.classList.toggle('is-done', l.done); }
     }
@@ -649,17 +648,24 @@ export class WordStrip {
     Object.assign(this._ribbon.style, { width: b.w + 'px', height: b.h + 'px', transform: `translate(${b.x}px, ${b.y}px)` }); this._ribbon.classList.toggle('is-hid', this.coach.letters.every(l => this.coach._hid(l)));
   }
 
-  /** A letter that has no dots any more stands in its place for a moment when its turn comes, and
-   * fades: she has seen what is wanted and writes it herself. Gone at her first touch; never on blank paper. */
+  /** A letter that has no dots any more comes down out of the printed word when its turn comes and stands in its
+   * place. Nothing takes it away but her: it fades under her first line, and she writes the rest herself.
+   * (It used to leave by itself after three seconds; two newcomers in a row thought they had lost it.) Never on blank paper. */
   _peek() {
     if (!this._byWord || !this.coach || !this.frames) return; const l = this.coach.letters[this.coach.next()?.letter];
-    if (this._peeking && (!l || this._peeking !== l.char + l.index)) this._unpeek();
-    if (!l || l.done || l.stage !== STAGE_POINTS || this.coach._hid(l) || this._peeked === l.index || this.coach.pool.length || this.coach.inkOf(l.index).length) return;
-    this._peeked = l.index; this._peeking = l.char + l.index;
-    const d = this.coach.guide().parts.filter(p => p.letter === l.index).map(p => 'M' + p.pts.map(q => { const at = this.toPage({ ...q, l: l.index }); return at.x.toFixed(1) + ' ' + at.y.toFixed(1); }).join('L')).join('');
-    this._ghost ||= document.createElement('span'); this._ghost.innerHTML = `<svg class="nx-peek is-shown" aria-hidden="true" stroke-width="${(this.widthAt(this.frames[l.index]) * 1.05).toFixed(1)}"><path d="${d}"/></svg>`; this.page.prepend(this._ghost);
+    if (this._peeking && (!l || this._peeking !== l.char + l.index || l.stage !== STAGE_POINTS)) this._unpeek();
+    if (!l || l.done || l.stage !== STAGE_POINTS || this.coach._hid(l) || this._peeking || this._peeked === l.index || this.coach.pool.length || this.coach.inkOf(l.index).length) return;
+    this._peeked = l.index; this._peeking = l.char + l.index; this._standIn(l);
   }
-  _unpeek() { this._peeking = null; this._ghost?.remove(); }
+  /** `still`: it stands there already and only the page has moved. */
+  _standIn(l, still = false) {
+    if (!l) return; this._ghost?.remove();
+    const d = this.coach.guide().parts.filter(p => p.letter === l.index).map(p => 'M' + p.pts.map(q => { const at = this.toPage({ ...q, l: l.index }); return at.x.toFixed(1) + ' ' + at.y.toFixed(1); }).join('L')).join('');
+    this._ghost = document.createElement('span'); this._ghost.innerHTML = `<svg class="nx-peek ${still ? 'is-standing' : 'is-shown'}" aria-hidden="true" stroke-width="${(this.widthAt(this.frames[l.index]) * 1.05).toFixed(1)}"><path d="${d}"/></svg>`;
+    const top = this._tops.get(l.index), a = this.toPage({ x: 0, y: 0, l: l.index }), b = this.toPage({ x: 100, y: 0, l: l.index }), s = top ? top.k * 100 / Math.max(1, b.x - a.x) : 1, svg = this._ghost.children?.[0]; if (top) for (const [k, v] of [['--up-x', top.x - s * a.x + 'px'], ['--up-y', top.y - s * a.y + 'px'], ['--up-s', s]]) svg?.style?.setProperty(k, v);
+    this.page.prepend(this._ghost);
+  }
+  _unpeek() { this._peeking = null; const g = this._ghost; this._ghost = null; if (!g) return; g.className = 'is-leaving'; this._later(900, () => g.remove()); }
 
   // -------------------------------------------------------------------- her work
 

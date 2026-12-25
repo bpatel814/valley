@@ -149,6 +149,8 @@ function makeVisit(host,state,images,d,sideTrip,seek=null){
     const img=images[name],width=Math.max(W,H*img.width/img.height),height=width*img.height/img.width;
     ctx.drawImage(img,(W-width)/2,(H-height)*(name==='lake'?.31:.54),width,height);
   }
+  /** Her boat at the beach, under the sail. Upright there is less room below: it lies higher, and smaller. */
+  const berth=()=>({y:H*(portrait?.852:.901),w:portrait?S*.86:Math.min(S*.97,H*.68)});
   function page(){
     const isInvite=inScene('invite'), key=keyOf(d), n=nameOf(d);
     const x=W*.5,y=H*(portrait?.455:.444),left=x-S/2;
@@ -161,24 +163,26 @@ function makeVisit(host,state,images,d,sideTrip,seek=null){
     const hint=time-lastAction>1800||errors>0;
     const scale=portrait?Math.min(W*.22,(H*.46-S*.5)/(isInvite?1.35:1)):Math.min(.23*W,H*.36);
     const ax=portrait?W*.198:left*.55,ay=portrait?H*.932:H*.72;
-    if(!portrait){
-      draw('isle',ax,ay,scale*1.24,scale*.78,0,.5,.72);
-      water(ax,ay+.14*scale,scale*1.25,calm?0:time);
-    }else draw('isle',ax,ay,scale*1.33,scale*.68,0,.5,.72);
-    if(isInvite){
-      const h=scale*1.35;
-      shadow(ax,ay,h*.4);
-      const pointing=come>0&&(calm||sin(time/900)>-.35);
-      draw(guestPose(d.parent,pointing?'ordering':guide.done?'glad':trace?'catching':'looking'),ax,ay,null,h,0,.5,1,d.parent==='daddy'&&!pointing);
-    } else {
-      shadow(ax,ay,scale*.5);
-      const pose=guide.done?'laugh':trace?'reach':t<1100?'peek':miss&&time-miss.at<900?'wow':'sit';
-      if(!come)toy('cat',pose,ax,ay,scale,false,trace?clamp((trace.points.at(-1)[1]-.5)*.24,-.15,.12):.02*glow);
-    }
-    if(!portrait){
-      if(!isInvite)draw('mast',x-.207*S,H*.916,null,.916*H,0,.06,1);
-      shadow(x,y+S*.51,S*.56);
-    }
+    const shore=()=>{
+      if(!portrait){
+        draw('isle',ax,ay,scale*1.24,scale*.78,0,.5,.72);
+        water(ax,ay+.14*scale,scale*1.25,calm?0:time);
+      }else draw('isle',ax,ay,scale*1.33,scale*.68,0,.5,.72);
+      if(isInvite){
+        const h=scale*1.35;
+        shadow(ax,ay,h*.4);
+        const pointing=come>0&&(calm||sin(time/900)>-.35);
+        draw(guestPose(d.parent,pointing?'ordering':guide.done?'glad':trace?'catching':'looking'),ax,ay,null,h,0,.5,1,d.parent==='daddy'&&!pointing);
+      } else {
+        shadow(ax,ay,scale*.5);
+        const pose=guide.done?'laugh':trace?'reach':t<1100?'peek':miss&&time-miss.at<900?'wow':'sit';
+        if(!come)toy('cat',pose,ax,ay,scale,false,trace?clamp((trace.points.at(-1)[1]-.5)*.24,-.15,.12):.02*glow);
+      }
+    };
+    // Upright, Chellar's little island lies in front of the boat, so it is painted after it.
+    if(!portrait||isInvite)shore();
+    if(!isInvite){const foot=portrait?berth().y:H*.916;draw('mast',x-.207*S,foot,null,foot,0,.06,1);}
+    if(!portrait)shadow(x,y+S*.51,S*.56);
     cloth(x,y,S,d[n],!isInvite&&d.ink,0,{prog:guide,key,level:helper,trace,miss,now:time,time:calm?0:time-lastAction,hint,swatch});
     if(!calm&&(settling||miss)&&!trace){
       // Where her line went, and where it belongs. A miss slides over to the shining road
@@ -194,14 +198,28 @@ function makeVisit(host,state,images,d,sideTrip,seek=null){
     const cw=portrait?Math.min(W*.132,H*.1):Math.min((W-S)*.22,H*.117);
     for(let i=0;i<3;i++){
       const beckon=guide.done&&!trace&&!calm&&swatch===i?clamp(sin((time-lastAction)/490))*.48:0;
-      const cx=portrait?W*(.35+.15*i):W-left*.52+(swatch===i?-cw*(.18+beckon):0);
-      const cy=portrait?H*.818-cw*beckon*.4:H*(.306+i*.16);
-      target('c'+i,cx,cy,Math.max(cw*.64,30));
-      shadow(cx,cy+cw*.39,cw*.65);
+      // Upright they stand in the boat like oars, points up, with its side in front of them.
+      const cx=portrait?W*((isInvite?.35:.355)+(isInvite?.15:.135)*i):W-left*.52+(swatch===i?-cw*(.18+beckon):0);
+      const cy=portrait?H*(isInvite?.818:.792)-cw*beckon*.4:H*(.306+i*.16);
+      target('c'+i,cx,cy,Math.max(cw*(portrait&&!isInvite?.5:.64),30));
+      if(!portrait||isInvite)shadow(cx,cy+cw*.39,cw*.65);
       draw(['red','blue','green'][i],cx,cy,cw*(swatch===i?1.25:1),null,portrait?.61:-.63);
     }
+    if(!isInvite&&!d.strokes.length){
+      // The captain and rainbow are drawings, not a written level selector. Upright she is aboard.
+      const t=U*.064, id=d.letter?'rainbow':'girl';
+      const cx=portrait?W*.745:ax, cy=portrait?H*.79:H*.268;
+      target('change',cx,cy,t*1.25);
+      draw(id,cx,cy,null,t*2.72);
+    }
+    if(!isInvite){
+      const b=berth();
+      draw('hull',x,b.y,b.w,b.w*.24);plate(x,b.y,b.w);
+      water(x,b.y+H*.059,b.w,time);
+      if(portrait)shore();
+    }
     const r=portrait?U*.184:Math.min(H*.16,(W-S)*.365);
-    const bx=portrait?W*.846:W-left*.51, by=portrait?H*.862:H*.838;
+    const bx=portrait?W*.846:W-left*.51, by=portrait?H*(isInvite?.862:.885):H*.838;
     if(guide.done){
       const f=calm?0:Math.max(0,sin((time-lastAction)/400));
       const grow=1+(isInvite?.3:.55)*ease(come);
@@ -224,20 +242,7 @@ function makeVisit(host,state,images,d,sideTrip,seek=null){
         draw('paw',bx-r*(isInvite?.62:.58),by+r*(.62-.2*k),r*.62,null,.3,.5,.5,false,1);
       }
     }
-    if(!portrait&&!isInvite){
-      const boatW=Math.min(S*.97,H*.68);
-      draw('hull',x,H*.901,boatW,boatW*.24);plate(x,H*.901,boatW);
-      water(x,H*.96,boatW,time);
-    }
     if(active?.kind==='crayon'&&active.moved)draw(['red','blue','green'][swatch],active.pos.x,active.pos.y,cw,null,-pi/2,.05,.05);
-    if(!isInvite&&!d.strokes.length){
-      // The captain and rainbow are drawings, not a written level selector.
-      const t=U*.064;
-      const id=d.letter?'rainbow':'girl';
-      const changeY=H*(portrait?.11:.268);
-      target('change',portrait?W*.5:ax,changeY,t*1.25);
-      draw(id,portrait?W*.5:ax,changeY,null,t*2.72);
-    }
   }
   function paperPoint(p){
     const c=targets.paper;
@@ -360,10 +365,10 @@ function makeVisit(host,state,images,d,sideTrip,seek=null){
     const catPose=arriving?(hop>.12?'wow':'reach'):seek&&fish?'wow':'sit';
     if(scale<1&&!calm){
       const f=ease(scale), z=lerp(S,.545*w,f);
-      const x=lerp(W*.5,bx,f),y=lerp(H*.904,by,f);
+      const x=lerp(W*.5,bx,f),y=lerp(portrait?berth().y:H*.904,by,f);
       const hx=lerp(W*.5,bx+.066*w,f),hy=lerp(H*(portrait?.455:.444),by-.704*w,f)-sin(pi*f)*H*.092;
-      const hullW=lerp(Math.min(S*.97,H*.68),w,f);
-      draw('mast',lerp(W*.5-S*.207,bx-w*.205,f),lerp(H*.916,by-w*.22,f),null,lerp(H*.916,w*.96,f),0,.062,1);
+      const hullW=lerp(berth().w,w,f);
+      const foot=portrait?berth().y:H*.916;draw('mast',lerp(W*.5-S*.207,bx-w*.205,f),lerp(foot,by-w*.22,f),null,lerp(foot,w*.96,f),0,.062,1);
       const catX=lerp(portrait?W*.2:(W-S)*.275,bx-.284*w,f);
       toy('cat',f<.11?'crouch':f<.84?'leap':'land',catX,lerp(H*(portrait?.9:.72),by-.144*w,f)-sin(f*pi)*H*.206,lerp(U*.302,w*.365,f),false,(f-.5)*.4);
       cloth(hx,hy,z,d.strokes,d.ink,-sin(f*pi)*.091);

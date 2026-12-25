@@ -12,7 +12,7 @@ import { PHRASES } from '../../data/phrases.js';
 import settings from '../../state/settings.js';
 import { isPreviewRouteEnabled } from '../../data/preview-access.js';
 import sfx from '../../audio/sfx.js';
-import speech from '../../audio/speech.js';
+import speech, { hasOwnLine } from '../../audio/speech.js';
 import { pictureOf } from '../entry.js';
 import { POSE_SIZE, poseFor } from '../ba/plan.js';
 import { sendFor, backHome } from '../asks.js';
@@ -51,6 +51,11 @@ export class Place {
   async glide(el, frames, opts) { const m = this.move(el, frames, opts); if (m) await m.finished.catch(() => {}); if (!this.alive) await new Promise(() => {}); }
   play(name, scene) { try { sfx.play(name, scene); } catch { /* quiet is fine */ } }
   say(...keys) { const key = keys.find(k => k && PHRASES[k]); return key && !settings.get().muted ? speech.say(key) : Promise.resolve(); }
+  /** A line about this party (counter-lines.js), waited for. Nobody has read it out yet: then a sound, and the acting. */
+  async tell(part, sound) {
+    const key = 'party_' + this.now.id + '_' + part; this.told ||= {}; if ((this.told[key] = (this.told[key] || 0) + 1) > 2) return;
+    if (sound && !await hasOwnLine(key).catch(() => false)) this.play(sound); if (this.alive) await Promise.race([Promise.all([this.say(key), this.wait(700)]), this.wait(3600)]);
+  }
   hush() { try { speech.cancel?.(); } catch { /* quiet */ } }
 
   /**
@@ -147,7 +152,7 @@ export class Place {
   async go(need, params) {
     if (this.leaving) return; this.leaving = true;
     if (this.arriving) { Object.assign(this.arriving, { seen: true, home: true }); await saveParty(this.save); }
-    await this.wait(this.calm ? 40 : 320); if (!await sendFor(need.route, params)) { this.leaving = false; this.play('shop_hmm'); this.hop(this.needs.get(need.kind).inner, .6); }
+    await this.wait(this.calm ? 40 : 320); if (!await sendFor(need.route, params, 'party', { party: this.now.id, kind: need.kind, word: need.word, id: need.id, host: this.spec.host })) { this.leaving = false; this.play('shop_hmm'); this.hop(this.needs.get(need.kind).inner, .6); }
   }
   /** The rocket could carry anything: two ideas and a clean sheet. */
   async choose(need, b) {
@@ -162,7 +167,7 @@ export class Place {
   /** One thing at a time: her second tap waits for the first joke to finish. */
   async once(fn) { if (this.busy) return; this.busy = true; await fn(); this.busy = false; if (this.next) { const next = this.next; this.next = null; await this.once(next); } }
   /** The big one is never lost: if a small joke is still running, it comes straight after. */
-  begin(fn) { if (this.busy) this.next = fn; else void this.once(fn); }
+  begin(fn) { this.hush(); if (this.busy) this.next = fn; else void this.once(fn); }
 
   async arrivals() {
     const fresh = needsOf(this.now.id).filter(n => this.now.made[n.kind] && !this.now.made[n.kind].seen).sort((a, b) => this.now.made[a.kind].at - this.now.made[b.kind].at);
@@ -171,7 +176,15 @@ export class Place {
     });
     if (this.now.held) { this.phase = 'after'; await this.once(() => this.script.after(this)); return; }
     if (isReady(this.now)) { await this.once(() => this.evening()); return; }
-    this.phase = 'build'; if (!fresh.length) await this.script.visit?.(this);
+    this.phase = 'build'; if (!fresh.length) await this.script.visit?.(this); await this.whatsLeft();
+  }
+  /** What is still missing, shown while she stands there: every empty place gives a wriggle, and the
+   * hand goes to the next one. The first time of all, first what this is about. */
+  async whatsLeft() {
+    const since = performance.now(), on = () => this.phase === 'build' && !this.leaving && !this.bubble && this.handAt < since; if (!missing(this.now).length || !on()) return;
+    if (this.now.visits === 1 && !Object.keys(this.now.made).length) { this.pose(this.spec.host, this.script.hello || 'cheer', 2600); this.hop(this.spec.host, .6); await this.tell('start', this.script.hello || 'giggle'); if (!on()) return; }
+    for (const [i, { kind }] of missing(this.now).entries()) { this.play(['wall_toe', 'drip', 'pop'][i % 3]); this.hop(this.needs.get(kind).inner, 1.1); await this.wait(330); if (!on()) return; }
+    const next = this.ahead(); this.pose(this.spec.host, 'looking', 2000); this.point(next.el, next); this.patience.tick(0, next.key, true); this.patience.shown = 1; await this.tell(next.kind); this.patience.touch(); // that was the first sign; the next one is the hand
   }
   async evening() { this.phase = 'ready'; await this.script.ready(this); }
   /** Her last part is done: the party counts as given from here, whether or not she stays for
@@ -188,8 +201,8 @@ export class Place {
     if (this.phase !== 'build') return this.script.ask?.(this) || null;
     const left = missing(this.now); if (!left.length) return null;
     // The same place twice, first with a wriggle and then with the hand; after that the next one.
-    const { b, inner } = this.needs.get(left[(Math.max(1, this.now.visits) - 1 + Math.max(0, this.patience.shown - 1)) % left.length].kind);
-    return { key: left.map(n => n.kind).join(), el: b, sign: () => { this.hop(inner, 1); this.pose(this.spec.host, 'looking', 1300); } };
+    const { kind } = left[(Math.max(1, this.now.visits) - 1 + Math.max(0, this.patience.shown - 1)) % left.length], { b, inner } = this.needs.get(kind);
+    return { key: left.map(n => n.kind).join(), el: b, kind, sign: quiet => { if (!quiet) void this.tell(kind); this.hop(inner, 1); this.pose(this.spec.host, 'looking', 1300); } };
   }
   /** patience.js: help begins again whenever she gets further, ends with the hand doing the very
    * thing, goes on without a sound, and never stops for good. */
@@ -210,7 +223,7 @@ export class Place {
   /** Something has just become hers to do: she is shown at once, and after that only if she stops. */
   async yourTurn(after = 700) {
     await this.wait(after); let next = this.ahead(); if (!next || this.busy || performance.now() - this.handAt < 900) return;
-    this.patience.tick(0, next.key, true); next = this.ahead(); this.patience.shown = 2; this.help(next); this.patience.shown = 1;
+    if (this.phase === 'ready') void this.tell('ready'); this.patience.tick(0, next.key, true); next = this.ahead(); this.patience.shown = 2; this.help(next); this.patience.shown = 1;
   }
   point(el, { pull = false } = {}) {
     const at = this.box(el), far = Math.min(110, at.h * .5); this.hand.hidden = false; Object.assign(this.hand.style, { left: Math.min(this.root.clientWidth - 90, at.x) + 'px', top: at.y + 'px', width: '88px', height: '88px' });

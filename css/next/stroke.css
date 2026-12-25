@@ -300,6 +300,7 @@
 .sl-here .sl-crayon-art, .stroke-look-over[data-hand="left"] .sl-here .sl-crayon-art { transform: rotate(var(--sl-lean, 0deg)); }
 .sl-here-nod { position: absolute; left: 0; top: 0; width: 0; height: 0; display: block; animation: sl-here 2.2s ease-in-out infinite; }
 @keyframes sl-here { 0%, 30%, 100% { transform: none; } 62% { transform: translate(var(--sl-nx, 0px), var(--sl-ny, 0px)); } }
+.sl-here.is-away .sl-crayon-art { opacity: 0; } .sl-crayon.is-led .sl-crayon-art, .stroke-look-over[data-hand="left"] .sl-crayon.is-led .sl-crayon-art { transform: rotate(var(--sl-lean, 0deg)); }
 .sl-here.is-hopping .sl-here-nod { animation: sl-jump .62s var(--sl-over) 2; }
 .sl-crayon-body { fill: #9a7fe0; stroke: var(--sl-ink); stroke-width: 2.4; stroke-linejoin: round; }
 .sl-crayon-tip { fill: #6e4fd0; stroke: var(--sl-ink); stroke-width: 2.4; stroke-linejoin: round; }

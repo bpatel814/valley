@@ -18,7 +18,7 @@ import { WallAct } from './wall.js';
 import { RainAct } from './rain.js';
 import { WindAct } from './wind.js';
 import { keepable, saveKite } from './kite.js';
-import { bring } from '../asks.js';
+import { bring, sentFor } from '../asks.js';
 import { offerOnward } from './onward.js';
 import { DarkAct } from './dark.js';
 import { CartAct } from './cart.js';
@@ -187,7 +187,7 @@ class DrawRoom {
    */
   win({ lines = [], tries = 0, helped = false, kite } = {}) {
     if (this.won || !this.save || this.id === 'den') return; this.won = true; const act = this.act, body = kite || act.kiteBody?.();
-    if (body) { void saveKite(body); void bring('kite', { lines: (keepable(body) || []).map(line => ({ c: line.c, p: line.p.map(([x, y]) => [x / 10, y / 10]) })) }, { after: act.told ? 1600 : 12000, still: () => this.alive && this.act === act }); }
+    if (body) { void saveKite(body); void bring('kite', { lines: (keepable(body) || []).map(line => ({ c: line.c, p: line.p.map(([x, y]) => [x / 10, y / 10]) })) }, { after: act.told ? 1600 : sentFor('kite') ? 4200 : 12000, still: () => this.alive && this.act === act }); }
     const mine = kept(lines), next = this.plan[this.plan.indexOf(this.id) + 1] || 'den';
     this.save.kept = [...this.save.kept, { act: this.id, lines: mine, tries, helped, at: Date.now() }];
     this.save.made = { ...(this.id === this.plan[0] ? {} : this.save.made), [this.id]: mine };

@@ -8,8 +8,10 @@
 .rg-diya { position: absolute; width: var(--lamp); height: calc(var(--lamp) * .92); transform: translate(-50%, -55%); } .rg-diya img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; } .rg-diya .b { opacity: 0; transition: opacity .25s; } .rg-diya.is-lit .b { opacity: 1; } .rg-diya.is-lit .a { opacity: 0; }
 .rg-ba, .rg-bowl, .rg-lamp, .rg-cat { appearance: none; border: 0; background: none; padding: 0; touch-action: none; cursor: pointer; }
 .rg-ba, .rg-bowl, .rg-lamp { position: absolute; z-index: 4; } .rg-ba img { width: 100%; height: 100%; object-fit: contain; object-position: 0 100%; filter: drop-shadow(0 8px 5px rgba(40, 14, 8, .35)); }
-.rg-bowl { transition: scale .16s ease-out, opacity .4s, translate .4s; } .rg-bowl img { width: 94%; height: 94%; object-fit: contain; filter: drop-shadow(0 7px 4px rgba(40, 14, 8, .4)); }
-.rg-bowl.is-on { scale: 1.12; } .rg-bowl.is-on img { filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 12px #ffe07a) drop-shadow(0 7px 4px rgba(40, 14, 8, .4)); }
+/* On its side the painting has a pot of marigolds in the sound button's corner: the button hangs below the wall. */
+.rg:not(.is-tall) .mute { top: max(19.5%, 84px); }
+.rg-bowl { transition: scale .16s ease-out, opacity .4s, translate .4s; } .rg-bowl img { transition: scale .16s ease-out; width: 94%; height: 94%; object-fit: contain; filter: drop-shadow(0 7px 4px rgba(40, 14, 8, .4)); }
+.rg-bowl.is-on img { scale: 1.12; filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 12px #ffe07a) drop-shadow(0 7px 4px rgba(40, 14, 8, .4)); }
 .rg-broom.is-held { z-index: 20; scale: 1.5; transition: none; } .rg-lamp img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 7px 4px rgba(40, 14, 8, .45)); } .rg-lamp { animation: rg-glow 1.5s ease-in-out infinite; } .rg-lamp.is-held { z-index: 20; animation: none; }
 @keyframes rg-glow { 50% { filter: drop-shadow(0 0 14px #ffd257); } }
 .rg.is-evening .rg-bowl { opacity: 0; pointer-events: none; }

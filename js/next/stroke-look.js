@@ -695,7 +695,7 @@ class StrokeLook {
     if (!from) return;
     if (crayon) {
       this.pointer.classList.toggle('is-instant', !!instant); this.pointer.style.transform = `translate(${r1(from.x)}px,${r1(from.y)}px)`; const far = Math.min(26, part.g.len * .35);
-      this.nod.style.setProperty('--sl-nx', r1(from.dx * far) + 'px'); this.nod.style.setProperty('--sl-ny', r1(from.dy * far) + 'px'); this.nod.style.setProperty('--sl-lean', this._leanOf(from) + 'deg'); if (hop) this._hop(); return;
+      this.nod.style.setProperty('--sl-nx', r1(from.dx * far) + 'px'); this.nod.style.setProperty('--sl-ny', r1(from.dy * far) + 'px'); this._lean = this._leanOf(from); this.nod.style.setProperty('--sl-lean', this._lean + 'deg'); if (hop) this._hop(); return;
     }
     const w = this.w;
     // In a scene a gate bigger than the piece it starts would hide the piece, and whoever is
@@ -944,9 +944,11 @@ class StrokeLook {
       tail.style.strokeDasharray = r1(e * g.len) + ' ' + r1(g.len + this.w * 4);
     };
     if (this._calm()) { place(1); head.remove(); }
+    else if (crayon && this.opts.start === 'crayon') { this.pointer.classList.add('is-away'); head.classList.add('is-led'); head.style.setProperty('--sl-lean', (this._lean || 0) + 'deg'); }       // one crayon: the one that waits is the one that shows
     place(0);
     const job = { ms: this._calm() ? 1 : ms, tick: place, end: () => {
       head.classList.add('is-leaving');
+      this.pointer.classList.remove('is-away');
       this._later(() => head.remove(), 380);
       if (!hold) { tail.classList.add('is-leaving'); this._later(() => tail.remove(), 900); }
     } };
@@ -992,7 +994,7 @@ class StrokeLook {
     const demo = this._demo;
     this._demo = null;
     if (!demo) return;
-    demo.job.stop = true; demo.job.end = null;
+    demo.job.stop = true; demo.job.end = null; this.pointer.classList.remove('is-away');
     demo.head.remove();
     demo.tail.classList.add('is-leaving');
     this._later(() => demo.tail.remove(), 500);

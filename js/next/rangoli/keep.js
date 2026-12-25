@@ -54,6 +54,8 @@ export function saveRangoli(state) {
 export function updateRangoli(change) { tail = tail.then(async () => { const s = await loadRangoli(); change(s); await db.put('kv', RANGOLI_SAVE, restoredRangoli(s)); }).catch(e => console.info('[rangoli] save skipped', e?.name)); return tail; }
 /** The newest one she finished, still on the step or kept from before. */
 export async function latestRangoli() { const s = await loadRangoli(); return s.now?.done ? s.now : s.kept.at(-1) || null; }
+/** What lies on the step for Ba: one from today counts as soon as there is something to see, lamps or no lamps. */
+export function onTheStep(s, today, dayOf) { const n = s.now, begun = n && !n.done && linesIn(n) >= 3 && dayOf(n.at) === today; return n?.done ? n : begun ? { ...n, day: today } : s.kept.at(-1) || null; }
 
 // ------------------------------------------------------------------ shapes
 /** Keep the shape of her line in few points. */
