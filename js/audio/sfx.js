@@ -1124,13 +1124,16 @@ const STAGE_TRIM = {
   shop_rattle: 3, shop_scrape: 3, shop_lever: 2.5, shop_coil: 2.5, shop_cherry: 3,
 };
 
-// One 98 KB mono sprite, recorded with Sound. Cues share the actual materials
+// One mono sprite, recorded with Sound. Cues share the actual materials
 // under her hand. The bell belongs to the payoff, never to a missing part.
 const cuts = {
   bead: [.10,.277], snap: [.457,.254], pit: [.791,.297], beep: [1.168,.329],
   bell: [1.577,1.253], drawer: [2.91,.645], spring: [3.635,.691],
   crinkle: [4.406,.735], fold: [5.221,.32], rub: [5.621,.256],
-  tip: [5.957,.165], wax: [6.202,1.555],
+  tip: [5.957,.165], wax: [6.202,1.555], coins: [7.837,.59],
+  printWet: [8.507,.39], light: [8.977,.53], held: [9.587,.373],
+  chuckle: [10.040,2], foot: [12.120,.245], toe: [12.445,.40],
+  munch: [12.925,.586], air: [13.591,.45], giggle: [14.121,.45], cloth: [14.651,.493],
 };
 let hands, fetchingHands, nextAttempt = 0, contactIndex = 0;
 const contacts = ['bead','pit','snap'];
@@ -1151,7 +1154,7 @@ function warmHands() {
     .then(r => { if (!r.ok) throw Error(); return r.arrayBuffer(); })
     .then(bytes => ac.decodeAudioData(bytes))
     .then(buffer => {
-      if (buffer.duration < 7.75 || buffer.duration > 7.94) throw Error();
+      if (buffer.duration < 15.20 || buffer.duration > 15.31) throw Error();
       // Some decoders retain the MP3 priming frames. Locate the first knock.
       const pcm = buffer.getChannelData(0);
       const onset = pcm.findIndex(v => Math.abs(v) > .15) / buffer.sampleRate;
@@ -1171,6 +1174,18 @@ const gestures = {
   market_open: ['shop_lever', 550, ['drawer',.93,0,.81], ['bell',.45,.31,1.12]],
   market_pick: ['shop_pick', 75, ['tip',.75], ['wood',.45,0,1.25]],
   market_scan: ['shop_count', 85, ['beep',1], ['wood',1.14,.162,.94]],
+  market_five: ['shop_count', 305, ['snap',1.06,0,.87], ['wood',1.08,.074], ['wood',.61,.121,1.12]],
+  market_roll: ['shop_coin', 570, ['coins',1.38,0,.91]],
+  cat_print: ['heel_tap', 155, ['printWet',.92]],
+  cat_light: ['toy_click', 310, ['light',1.21]],
+  cat_crunch: ['crunch', 540, ['munch',.49,0,.92]],
+  cat_hold: ['squeak', 430, ['held',.66]],
+  cat_laugh: ['giggle', 720, ['giggle',.72,0,.94]],
+  cat_chuckle: ['chuckle', 1760, ['chuckle',.69]],
+  cat_steps: ['patter', 490, ['foot',.69], ['toe',.82,.175], ['foot',.47,.38]],
+  cat_back: ['patter', 490, ['toe',.44,0,1.06], ['foot',.7,.175], ['toe',.83,.38,1.06]],
+  cat_spin: ['whoosh', 360, ['air',.86,0,1.15]],
+  cat_peek: ['spring', 360, ['spring',.71,0,1.34]],
   market_mixup: ['squeak', 330, ['spring',.74,0,1.21]],
   market_fix: ['shop_coin', 160, ['beep',1], ['wood',1.1,.16], ['fold',.85,.29,1.2]],
   market_bag: ['unwrap', 300, ['crinkle',1.04,0,1.14]],

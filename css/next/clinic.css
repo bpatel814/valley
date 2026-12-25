@@ -1,0 +1,45 @@
+/* Doctor Rayna's clinic, js/next/clinic/room.js. */
+.next-clinic { position:absolute; inset:0; overflow:hidden; background:#ffe6c4; user-select:none; -webkit-user-select:none; }
+.next-clinic img { display:block; pointer-events:none; -webkit-user-drag:none; }
+:where(.next-clinic) button { border:0; padding:0; margin:0; background:none; cursor:pointer; touch-action:none; -webkit-tap-highlight-color:transparent; }
+.next-clinic button:focus-visible { outline:4px solid #7656a8; outline-offset:3px; border-radius:14px; }
+.next-clinic .next-hand { position:absolute; z-index:40; pointer-events:none; }
+.cl-back { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 100%; }
+.cl-frame { position:absolute; left:78.4%; top:19%; width:19.6%; height:23.5%; z-index:1; display:grid; place-items:center; } .cl-frame:not(:empty) { background:#fbf0dc; } .cl-frame img { width:100%; height:100%; object-fit:contain; }
+.cl-queue { position:absolute; left:50%; top:2.5%; transform:translateX(-50%); display:flex; gap:12px; z-index:3; }
+.cl-wait { width:clamp(48px,6.6vw,78px); aspect-ratio:1; border-radius:50%; overflow:hidden; background:#fff7e8; border:4px solid #e9b98a; box-sizing:border-box; opacity:.85; }
+.cl-wait img { width:150%; max-width:none; margin:4% 0 0 -25%; height:150%; object-fit:contain; object-position:50% 0; } .cl-wait.is-now { border-color:#e65c86; opacity:1; scale:1.12; } .cl-wait.is-well { border-color:#6bb36a; opacity:1; }
+.cl-rayna { position:absolute; left:3%; bottom:19%; width:24%; height:52%; z-index:2; } .cl-rayna img { width:100%; height:100%; object-fit:contain; object-position:50% 100%; filter:drop-shadow(0 5px 3px #6b3d1433); }
+.cl-bench { position:absolute; inset:0; z-index:4; pointer-events:none; } .cl-bench > * { pointer-events:auto; }
+.cl-patient { position:absolute; left:52%; bottom:31%; height:46%; aspect-ratio:var(--ratio,.8); transform:translateX(-50%); touch-action:none; cursor:pointer; }
+.cl-patient.is-tall { bottom:20%; height:62%; }
+.cl-body { position:absolute; inset:0; transform-origin:50% 100%; } .next-clinic .cl-pic { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; object-position:50% 100%; filter:drop-shadow(0 5px 3px #6b3d1433); }
+.cl-body.is-hot > .cl-pic { filter:drop-shadow(0 0 2px #fff) drop-shadow(0 0 16px #ffe07a); }
+.cl-patient[data-sign=shiver] .cl-body { animation:cl-shiver .16s linear infinite; }
+@keyframes cl-shiver { 25% { translate:-2px 1px; } 75% { translate:2px -1px; } }
+.next-clinic .cl-hidden { position:absolute; width:30%; aspect-ratio:1.1; translate:-50% -50%; } .cl-patient.is-tall .cl-hidden { width:40%; }
+.cl-hidden { transform:translate(24%,-6%) scale(.8); opacity:.0; pointer-events:none; transition:opacity .25s, transform .25s; } .cl-hidden img { width:100%; height:100%; object-fit:contain; }
+/* A bit of whatever it is shows now and then, for anybody who looks closely. */
+.cl-hidden:not(.is-found):not(.is-peeking) { animation:cl-peep 6.5s ease-in-out 3s infinite; }
+@keyframes cl-peep { 0%,78%,100% { opacity:0; } 84%,92% { opacity:.55; } }
+.cl-hidden.is-found, .cl-hidden.is-peeking { opacity:1; transform:none; pointer-events:auto; z-index:6; filter:drop-shadow(0 0 3px #fff) drop-shadow(0 3px 4px #5a3a2c55); } .cl-hidden.is-out { transition:left .5s ease-out, top .5s ease-out; }
+.cl-lens { position:absolute; width:46%; aspect-ratio:1; translate:-50% -50%; border-radius:50%; background:radial-gradient(#fff4f6 55%,#ffd4de); border:6px solid #e0336a; display:grid; place-items:center; z-index:5; box-shadow:0 4px 10px #5a3a2c44; box-sizing:border-box; pointer-events:none; } .cl-patient.is-tall .cl-lens { width:58%; }
+.cl-lens img { width:62%; animation:cl-beat .86s ease-in-out infinite; } .cl-lens.is-quick img { animation-duration:.42s; } .cl-lens[data-shows=bell] img { animation:cl-ring .5s ease-in-out infinite; }
+.cl-lens[data-shows=empty] { background:radial-gradient(#fdf6e6 55%,#f0dcae); border-color:#c98a3a; } .cl-lens[data-shows=empty] img { opacity:.32; filter:grayscale(1); animation:cl-wish 1.6s ease-in-out infinite; }
+@keyframes cl-beat { 12% { scale:1.22; } 26% { scale:1; } 38% { scale:1.13; } 52% { scale:1; } } @keyframes cl-ring { 25% { rotate:-22deg; } 75% { rotate:22deg; } } @keyframes cl-wish { 50% { opacity:.65; scale:1.1; } }
+.cl-therm { position:absolute; width:21%; translate:-20% -60%; rotate:18deg; z-index:5; pointer-events:none; filter:drop-shadow(0 3px 4px #5a3a2c44); } .cl-therm-fill rect, .cl-therm-bulb { fill:#b9b4ae; transition:fill .4s; } .cl-therm-fill { transform-origin:30px 140px; transform:scaleY(.1); transition:transform .8s ease-out; }
+.cl-therm.is-read[data-temp=cold] rect, .cl-therm.is-read[data-temp=cold] .cl-therm-bulb { fill:#3b8de0; } .cl-therm.is-read[data-temp=cold] .cl-therm-fill { transform:scaleY(.16); } .cl-therm.is-read[data-temp=ok] rect, .cl-therm.is-read[data-temp=ok] .cl-therm-bulb { fill:#4caf62; } .cl-therm.is-read[data-temp=ok] .cl-therm-fill { transform:scaleY(.55); } .cl-therm.is-read[data-temp=warm] rect, .cl-therm.is-read[data-temp=warm] .cl-therm-bulb { fill:#e8503a; } .cl-therm.is-read[data-temp=warm] .cl-therm-fill { transform:scaleY(1); }
+.next-clinic .cl-stuck { position:absolute; width:26%; translate:-50% -50%; z-index:5; }
+.cl-cover { position:absolute; left:-12%; right:-12%; bottom:-4%; height:52%; z-index:4; pointer-events:none; } .cl-cover svg { width:100%; height:100%; } .cl-cover.is-lifted { transform:rotate(-5deg) translateY(8%); }
+.next-clinic .cl-bite { position:absolute; width:34%; translate:-50% -50%; z-index:6; } .next-clinic .cl-popped { position:absolute; width:26%; translate:-50% -50%; z-index:7; }
+.cl-petal { position:absolute; width:14px; height:11px; border-radius:60% 40%; background:#f79a1c; z-index:7; } .next-clinic .cl-heart { position:absolute; width:20%; translate:-50% -50%; z-index:7; animation:cl-beat .86s ease-in-out infinite; }
+.cl-dark { position:absolute; inset:0; z-index:5; pointer-events:none; opacity:0; transition:opacity .2s; background:radial-gradient(circle clamp(80px,12vh,130px) at var(--x,50%) var(--y,50%),#fff6c800 0 62%,#2b2145b0 100%); } .cl-dark.is-on { opacity:1; }
+.cl-tray { position:absolute; left:5%; right:5%; bottom:2%; height:16%; z-index:8; display:flex; gap:2%; justify-content:center; }
+.cl-mat { display:flex; align-items:center; justify-content:space-around; gap:4px; border-radius:24px; padding:4px 10px; box-shadow:0 4px 0 #94694d55; border:3px solid; box-sizing:border-box; } .cl-mat.is-look { flex:3; background:#e6f1ffee; border-color:#8cb0d8; } .cl-mat.is-help { flex:4; background:#ffe9ecee; border-color:#e59db0; }
+.cl-mat, .cl-tool { min-height:0; min-width:0; } .cl-tool { height:100%; flex:1; max-width:150px; transition:scale .14s; } .cl-tool img { width:100%; height:100%; object-fit:contain; padding:7%; box-sizing:border-box; } .cl-tool.is-held { scale:1.2; z-index:20; }
+.next-clinic .cl-flying { position:absolute; z-index:20; object-fit:contain; pointer-events:none; } .next-clinic .cl-card { position:absolute; left:75%; top:15%; width:min(24vw,280px); z-index:12; filter:drop-shadow(0 8px 14px #5a3a2c66); }
+.cl-crowd { position:absolute; left:26%; right:4%; bottom:22%; height:52%; display:flex; align-items:flex-end; justify-content:space-around; } .cl-friend { height:62%; flex:1; } .cl-friend.is-tall { height:100%; } .cl-friend img { width:100%; height:100%; object-fit:contain; object-position:50% 100%; }
+.next-clinic .cl-again { position:absolute; right:4%; bottom:4%; width:104px; height:104px; z-index:12; } .next-clinic.is-done .cl-tray { visibility:hidden; }
+@media (orientation:portrait) { .cl-rayna { left:-1%; bottom:20.5%; width:34%; height:34%; } .cl-patient { left:60%; bottom:31%; height:33%; } .cl-patient.is-tall { bottom:22%; height:46%; } .cl-tray { left:2%; right:2%; height:18%; flex-direction:column; gap:6px; } .cl-mat { flex:1 1 0 !important; padding:2px 8px; } .cl-frame { display:none; } .cl-queue { top:9%; } .next-clinic .cl-card { left:62%; width:34vw; } .cl-crowd { left:2%; right:2%; bottom:24%; height:36%; } }
+@media (max-height:480px) { .cl-queue { gap:6px; } .cl-wait { width:44px; } .next-clinic .cl-again { width:76px; height:76px; } }
+html.reduced-motion .cl-body, html.reduced-motion .next-clinic * { animation:none !important; } @media (prefers-reduced-motion:reduce) { .next-clinic * { animation:none !important; } }

@@ -111,5 +111,5 @@ html.reduced-motion .kite-reel-guide,html.reduced-motion .kite-again,html.reduce
 .kite-studio-fly {position:absolute;right:4%;bottom:9%;width:clamp(110px,15vw,170px);opacity:.55}.kite-studio-fly img {width:100%;display:block}
 .kite-studio-fly.is-ready {opacity:1;animation:kite-ready 1.5s ease-in-out infinite}
 @keyframes kite-ready {50% {transform:scale(1.07) rotate(-4deg);filter:drop-shadow(0 0 14px #fff3a8)}}
-@media (orientation:portrait) {.kite-studio-kite {top:38%;height:min(62vh,104vw)} .kite-studio-tools {left:50%;top:auto;bottom:5%;transform:translateX(-68%);flex-direction:row} .kite-studio-crayon.is-on {translate:0 -14px} .kite-studio-fly {bottom:4%;right:3%} .kite-pick {gap:clamp(8px,3vw,28px)}}
+@media (orientation:portrait) {.kite-studio-kite {top:33%;height:min(54vh,98vw)} .kite-studio-tools {left:50%;top:auto;bottom:32%;transform:translateX(-68%);flex-direction:row} .kite-studio-crayon.is-on {translate:0 -14px} .kite-studio-fly {bottom:30%;right:3%} .kite-pick {gap:clamp(8px,3vw,28px)}}
 html.reduced-motion .kite-studio-fly.is-ready {animation:none}

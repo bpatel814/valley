@@ -1,7 +1,6 @@
 import music from '../audio/music.js';
-import speech from '../audio/speech.js';
+import speech, { hasLocalLine } from '../audio/speech.js';
 import sfx from '../audio/sfx.js';
-import db from '../state/db.js';
 import { today } from '../state/session.js';
 import { visitMandir, loadPuja, savePuja } from '../state/mandir.js';
 import { MANDIR_LINES, MANDIR_SAY } from '../data/mandir-phrases.js';
@@ -242,18 +241,11 @@ export function openMandir(host, onBack, { from } = {}) {
   // ------------------------------------------------------------ voice
   // A family recording of the Gujarati line wins; otherwise the English narrator.
   const recorded = new Set();
-  const recordingsRead = Promise.all(
-    Object.entries(MANDIR_LINES)
-      .filter(([, line]) => line.speaker !== 'guide')
-      .map(([key, line]) =>
-        db
-          .get('voices', line.speaker + '/' + key)
-          .then((rec) => {
-            if (rec) recorded.add(key);
-          })
-          .catch(() => {}),
-      ),
-  );
+  const localKeys = Object.keys(MANDIR_LINES).filter(k => MANDIR_LINES[k].speaker !== 'guide');
+  for (let n = 1; n <= 9; n++) localKeys.push('digit_' + n);
+  const recordingsRead = Promise.all(localKeys.map(async key => {
+    if (await hasLocalLine(key)) recorded.add(key);
+  }));
   function say(moment) {
     const [family, narrator] = MANDIR_SAY[moment] || [];
     const key = family && recorded.has(family) ? family : narrator;
@@ -263,7 +255,7 @@ export function openMandir(host, onBack, { from } = {}) {
   }
   function sayDigit(n) {
     speech.cancel();
-    void speech.say('digit_' + n);
+    void speech.say(recorded.has('digit_' + n) ? 'digit_' + n : 'gu_count_' + n);
   }
   // Under the Chalisa, and inside a surprise, the things she touches freely answer
   // with their own sound and picture but say nothing over the singing.

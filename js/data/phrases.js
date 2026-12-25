@@ -58,10 +58,10 @@ import { GAG_PHRASES } from './gag-phrases.js';
 import { COUNTER_LINES } from './counter-lines.js';
 import { VALLEY_LINES } from './valley-lines.js';
 export const PHRASES = {
-  ...Object.fromEntries(Object.entries(VALLEY_LINES).map(([key, text]) =>
-    [key, P(text, 'guide', 'Room narration')])),
   ...Object.fromEntries(Object.entries(COUNTER_LINES).map(([key, text]) =>
     [key, P(text, 'guide', key.startsWith('mkt_') ? 'Corner shop' : 'Pen guidance')])),
+  ...Object.fromEntries(Object.entries(VALLEY_LINES).map(([key, text]) =>
+    [key, P(text, 'guide', key.startsWith('gu_count_') ? 'Gujarati counting' : 'Room narration')])),
   beach_picnic_choose: P("Who wants a bite?", "guide", "Beach picnic opens"),
   beach_picnic_yum: P("Yum! Who else is hungry?", "guide", "Another toy is waiting"),
   beach_picnic_shell: P("A shell for sharing with your friends!", "guide", "All three toys had a snack"),

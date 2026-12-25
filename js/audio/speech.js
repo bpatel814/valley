@@ -250,6 +250,18 @@ export function speakerOrder(primary) {
   return out;
 }
 
+// Local recordings can also be made by a preferred speaker or the guide.
+export async function hasLocalLine(key) {
+  const phrase = PHRASES[key];
+  if (!phrase) return false;
+  for (const speaker of speakerOrder(phrase.speaker)) {
+    try {
+      if (blobOf(await dbGet('voices', speaker + '/' + key))?.size) return true;
+    } catch { /* try the next configured speaker */ }
+  }
+  return false;
+}
+
 async function resolveAndPlay(key, vars, my) {
   const phrase = PHRASES[key];
   if (!phrase) return;

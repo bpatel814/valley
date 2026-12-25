@@ -2,6 +2,8 @@
 // When she stops, they play her tune back, exactly as she timed it, and one of them adds
 // a beat at the end. If she can play it with the extra beat too, everybody cheers.
 // Nothing here is wrong: anything else she plays is simply the next tune.
+// She is not asked to remember it blind: every beat lights a lantern along the top in the
+// player's own colour, and a pool of that colour opens on the floor under whoever plays.
 // The painted piano is the way into the Birthday Piano, at its own public address.
 import router, { homeButton, muteButton, tapify } from '../world/router.js';
 import { openValleyDoor } from '../world/screens/map.js';
@@ -15,15 +17,17 @@ import { pictureOf } from './entry.js';
 
 const ART = 'assets/art/final/';
 export const PLAYERS = Object.freeze([
-  { id: 'ba', name: 'Ba and her dhol', sound: 'mandir_dhol', rest: 'people/ba/clapping.webp', play: 'people/ba/dhol.webp', happy: 'people/ba/garba.webp' },
-  { id: 'dada', name: 'Dada and his dandiya', sound: 'mandir_dandiya', rest: 'people/dada/dandiya.webp', play: 'people/dada/dandiya-clack.webp', happy: 'people/dada/laughing.webp' },
-  { id: 'mama', name: 'Mama and her trumpet', sound: 'mandir_trumpet', rest: 'people/mama/trumpet.webp', play: 'people/mama/trumpet.webp', happy: 'people/mama/sing.webp' },
-  { id: 'veer', name: 'Veer and his xylophone', sound: 'ding', rest: 'people/veer/looking.webp', play: 'people/veer/xylo.webp', happy: 'people/veer/jumprope.webp' },
+  { id: 'ba', name: 'Ba and her dhol', colour: '#f2645a', sound: 'mandir_dhol', rest: 'people/ba/clapping.webp', play: 'people/ba/dhol.webp', happy: 'people/ba/garba.webp' },
+  { id: 'dada', name: 'Dada and his dandiya', colour: '#9a7fe0', sound: 'mandir_dandiya', rest: 'people/dada/dandiya.webp', play: 'people/dada/dandiya-clack.webp', happy: 'people/dada/laughing.webp' },
+  { id: 'mama', name: 'Mama and her trumpet', colour: '#f5b21f', toot: [.9, .36], sound: 'mandir_trumpet', rest: 'people/mama/trumpet.webp', play: 'people/mama/trumpet.webp', happy: 'people/mama/sing.webp' },
+  { id: 'veer', name: 'Veer and his xylophone', colour: '#22b89a', sound: 'ding', rest: 'people/veer/looking.webp', play: 'people/veer/xylo.webp', happy: 'people/veer/jumprope.webp' },
 ].map(Object.freeze));
 export const PAUSE_MS = 1400, MAX_BEATS = 10;
+// While she is copying a tune that hangs there unlit, she gets longer to find the next player.
+export const FOLLOW_MS = 2400;
 // The painted treehouse. The piano stands on its shelf and Chellar lies on its windowsill.
 const PAINTED_ROOM = 'next/treehouse.webp', PAINTED_TALL = 'next/treehouse-tall.webp';
-const XYLOPHONE = '<svg class="next-music-prop" viewBox="0 0 200 90" aria-hidden="true"><g stroke="#4a2f22" stroke-width="5" stroke-linejoin="round"><path d="M8 74 28 22h146l18 52Z" fill="#c98a4f"/>' + ['#ef6f6c', '#f6a04d', '#f7d154', '#7cc576', '#5fa8e0', '#9a7fe0'].map((c, i) => `<rect x="${27 + i * 25}" y="${12 + i * 3}" width="20" height="${66 - i * 6}" rx="7" fill="${c}"/>`).join('') + '</g></svg>';
+const XYLOPHONE = 'next/xylophone.webp';
 
 /** Preserve even a quick double tap and a pause to find the next player. */
 export function echo(beats) {
@@ -33,6 +37,15 @@ export function echo(beats) {
 export function oneMore(order, ids = PLAYERS.map(p => p.id)) {
   const least = [...ids].sort((a, b) => order.filter(x => x === a).length - order.filter(x => x === b).length || (a === order.at(-1)) - (b === order.at(-1)))[0];
   return [...order, least];
+}
+/**
+ * The lanterns to hang for what she has played so far. While she is following the tune
+ * she was asked for, the whole of it hangs and hers are lit; anything else is her own
+ * new tune, all of it lit.
+ */
+export function rowFor(mine, asked) {
+  const following = !!asked && mine.length <= asked.length && mine.every((who, i) => who === asked[i]);
+  return { order: following ? asked : mine, lit: mine.length };
 }
 export const sameTune = (played, asked) => !!asked && played.length === asked.length && played.every((who, i) => who === asked[i]);
 
@@ -53,8 +66,11 @@ export const musicRoom = {
     for (const player of PLAYERS) {
       const b = el('button', 'next-music-player next-music-player--' + player.id); b.type = 'button'; b.setAttribute('aria-label', player.name);
       const img = pictureOf(ART + player.rest); b.append(img); band.append(b);
+      b.style.setProperty('--who', player.colour); b.dataset.pose = 'rest';
+      const glow = el('i', 'next-music-glow'); glow.setAttribute('aria-hidden', 'true'); b.append(glow);
+      if (player.toot) { const toot = el('i', 'next-music-toot'); toot.setAttribute('aria-hidden', 'true'); b.append(toot); }
       if (player.id === 'ba') b.append(pictureOf(ART + 'music-band/drum-v1.webp', 'next-music-prop'));
-      if (player.id === 'veer') b.insertAdjacentHTML('beforeend', XYLOPHONE);
+      if (player.id === 'veer') b.append(pictureOf(ART + XYLOPHONE, 'next-music-prop next-music-prop--xylophone'));
       for (const pose of [player.play, player.happy]) pictureOf(ART + pose);
       this._people.set(player.id, { player, b, img });
       b.addEventListener('pointerdown', event => { if (event.button === 0) this.touch(player.id, event.timeStamp); });
@@ -62,13 +78,14 @@ export const musicRoom = {
     }
     this._hand = pictureOf(ART + 'ui/hand.webp', 'next-hand'); this._hand.hidden = true;
     this._home = homeButton(); this._mute = muteButton();
-    room.append(this._piano, cat); root.append(room, band, this._hand, this._home, this._mute);
+    this._lights = el('div', 'next-music-lights'); this._lights.setAttribute('aria-hidden', 'true');
+    room.append(this._piano, cat); root.append(room, band, this._lights, this._hand, this._home, this._mute);
     host.append(root);
     this._bed = music.isPlaying?.(); music.stop?.(); // the band is the music here
     this._kit = treehouseKit();
     this._hide = () => {
       if (!document.hidden) return;
-      this.hush(); this._beats = []; clearTimeout(this._pause);
+      this.hush(); this._beats = []; clearTimeout(this._pause); clearTimeout(this._stale); this.lights(this._asked || [], 0);
     };
     document.addEventListener('visibilitychange', this._hide);
     this.later(() => { if (!this._beats.length) this.hit('veer', true); }, 900);
@@ -86,13 +103,18 @@ export const musicRoom = {
     if (at - (this._beats.at(-1)?.at ?? at) > 6000) this._beats = []; // that one was long ago
     if (this._beats.length >= MAX_BEATS) this._beats.shift();
     this._beats.push({ who, at });
-    clearTimeout(this._pause); this._pause = this.later(() => void this.answer(), PAUSE_MS);
+    const row = rowFor(this._beats.map(beat => beat.who), this._asked);
+    this.lights(row.order, row.lit); this.twinkle(row.lit - 1);
+    // A tune left half played goes dark again, as her beats themselves are forgotten.
+    clearTimeout(this._stale); this._stale = this.later(() => { if (!this._playing?.length) this.lights(this._asked || [], 0); }, 6200);
+    clearTimeout(this._pause); this._pause = this.later(() => void this.answer(), row.order === this._asked && row.lit < row.order.length ? FOLLOW_MS : PAUSE_MS);
     this.idle();
   },
   hit(who, soft = false, scheduled = false) {
     const person = this._people.get(who); if (!person) return;
     if (!scheduled) this._kit.tap(person.player, soft);
     this.pose(who, 'play', 260);
+    this.shine(person);
     if (!prefersReducedMotion()) {
       person.b.querySelector('.next-music-prop')?.animate?.([{ transform: 'none' }, { transform: 'scale(1.05,.9)', offset: .3 }, { transform: 'none' }], { duration: 240 });
       person.img.animate?.([{ transform: 'none' }, { transform: 'scale(1.06,.92)', offset: .2 }, { transform: 'translateY(-6%) scale(.97,1.05)', offset: .5 }, { transform: 'none' }], { duration: soft ? 320 : 380, easing: 'ease-out' });
@@ -102,17 +124,17 @@ export const musicRoom = {
   },
   pose(who, name, ms) {
     const person = this._people.get(who); if (!person) return;
-    person.img.src = ART + person.player[name]; clearTimeout(person.back);
-    if (ms) person.back = this.later(() => { person.img.src = ART + person.player.rest; }, ms);
+    person.img.src = ART + person.player[name]; person.b.dataset.pose = name; clearTimeout(person.back);
+    if (ms) person.back = this.later(() => { person.img.src = ART + person.player.rest; person.b.dataset.pose = 'rest'; }, ms);
   },
   hush() {
     this._kit.interrupt();
     for (const id of this._playing || []) { clearTimeout(id); this._timers.delete(id); }
     this._playing = []; this._cat.src = ART + 'hide/resting-cat.webp';
   },
-  play(tune, then) {
+  play(tune, then, each) {
     const scheduled = this._kit.answer(tune);
-    this._playing = tune.map(({ who, at }) => this.later(() => this.hit(who, true, scheduled), at));
+    this._playing = tune.map(({ who, at }, i) => this.later(() => { this.hit(who, true, scheduled); each?.(i); }, at));
     this._playing.push(this.later(then, (tune.at(-1)?.at || 0) + 620));
   },
   async answer() {
@@ -125,13 +147,52 @@ export const musicRoom = {
     // Her tune comes back, then one small wait, then the extra beat.
     const extra = { who: asked.at(-1), at: tune.at(-1).at + 520 };
     this._cat.src = ART + 'gags/chellar-crouch.webp';
-    this.play(beats.length === MAX_BEATS ? tune : [...tune, extra], () => { this._asked = asked; this._rounds++; this.pose(extra.who, 'happy', 900); this._cat.src = ART + 'gags/chellar-roll.webp'; this.later(() => { if (!this._playing.length) this._cat.src = ART + 'hide/resting-cat.webp'; }, 1600); this._playing = []; this.idle(); });
+    // Her lanterns jump one by one as it comes back, and the extra beat hangs a new one.
+    clearTimeout(this._stale); this.lights(order, order.length);
+    const heard = i => { if (i < order.length) { this.twinkle(i); return; } this.lights(asked, asked.length); this.twinkle(asked.length - 1); };
+    // Then they all go dark and wait for her: the whole tune hangs there to be lit again.
+    this.later(() => { if (this._asked === asked && !this._beats.length && !this._playing.length) this.lights(asked, 0); }, (tune.at(-1)?.at || 0) + 520 + 620 + 900);
+    this.play(beats.length === MAX_BEATS ? tune : [...tune, extra], () => { this._asked = asked; this._rounds++; this.pose(extra.who, 'happy', 900); this._cat.src = ART + 'gags/chellar-roll.webp'; this.later(() => { if (!this._playing.length) this._cat.src = ART + 'hide/resting-cat.webp'; }, 1600); this._playing = []; this.idle(); }, heard);
   },
   /** She played it with the extra beat: the whole room dances to her tune, then it grows. */
   cheer(beats) {
     const groove = echo(beats).map(({who, at}) => ({who, at:380 + at}));
     this._cat.src = ART + 'gags/chellar-roll.webp';
-    this.play(groove, () => { for (const id of this._people.keys()) this.pose(id, 'happy', 1500); sfx.play('giggle'); this._playing = []; this._asked = null; this.idle(); });
+    clearTimeout(this._stale); this.lights(beats.map(beat => beat.who), beats.length); this._lights.classList.add('is-cheering');
+    this.play(groove, () => {
+      for (const id of this._people.keys()) this.pose(id, 'happy', 1500); sfx.play('giggle'); this._playing = []; this._asked = null; this.idle();
+      this.later(() => { this._lights?.classList.remove('is-cheering'); if (!this._asked && !this._beats.length) this.lights([], 0); }, 1700);
+    }, i => this.twinkle(i));
+  },
+  /** A pool of their own colour opens on the floor under whoever plays; Mama's trumpet rings. */
+  shine(person) {
+    const b = person.b; b.classList.remove('is-playing'); void b.offsetWidth; b.classList.add('is-playing');
+    clearTimeout(person.dark); person.dark = this.later(() => b.classList.remove('is-playing'), 520);
+    const toot = person.player.toot && b.querySelector('.next-music-toot'), w = person.img.naturalWidth, h = person.img.naturalHeight;
+    if (!toot || !w || !h) return;
+    // Her picture is fitted into the button from the floor up: find the bell of the trumpet in it.
+    const scale = Math.min(b.clientWidth / w, b.clientHeight / h);
+    toot.style.left = (b.clientWidth - w * scale) / 2 + person.player.toot[0] * w * scale + 'px';
+    toot.style.top = b.clientHeight - h * scale + person.player.toot[1] * h * scale + 'px';
+  },
+  /** Hang one lantern per beat in the player's colour; the first `lit` of them are alight. */
+  lights(order = [], lit = 0) {
+    const row = this._lights; if (!row) return;
+    while (row.children.length > order.length) row.lastChild.remove();
+    order.forEach((who, i) => {
+      let lamp = row.children[i];
+      if (!lamp) {
+        lamp = document.createElement('i'); lamp.className = 'next-music-light'; row.append(lamp);
+        if (!prefersReducedMotion()) lamp.animate?.([{ transform: 'translateY(-26px) scale(.5)', opacity: 0 }, { transform: 'translateY(3px) scale(1.08)', opacity: 1, offset: .7 }, { transform: 'none', opacity: 1 }], { duration: 300, easing: 'ease-out' });
+      }
+      lamp.dataset.who = who; lamp.style.setProperty('--who', this._people.get(who)?.player.colour || '#f5b21f');
+      lamp.classList.toggle('is-lit', i < lit);
+    });
+  },
+  /** One lantern jumps: that is the beat being played right now. */
+  twinkle(i) {
+    const lamp = this._lights?.children[i]; if (!lamp || prefersReducedMotion()) return;
+    lamp.animate?.([{ transform: 'none' }, { transform: 'translateY(4px) scale(1.34)', offset: .3 }, { transform: 'none' }], { duration: 300, easing: 'ease-out' });
   },
   /** Nobody touching: the hand shows her own tune's next beat, or just somebody to touch. */
   idle() {
@@ -164,7 +225,7 @@ export const musicRoom = {
     this._alive = false; for (const id of this._timers) clearTimeout(id); this._timers.clear();
     this._home?.destroy?.(); this._mute?.destroy?.();
     if (this._bed && !settings.get().muted) music.start?.();
-    this.root = this._people = this._cat = this._hand = this._piano = null; this._playing = [];
+    this.root = this._people = this._cat = this._hand = this._piano = this._lights = null; this._playing = [];
   },
 };
 export default musicRoom;

@@ -347,6 +347,10 @@ export const home = {
     });
     // Everyone settles: Chellar curls up, the unicorn nods, Rayna closes her eyes.
     for (const character of this._chars) character.set?.(on ? 'sleepy' : 'idle');
+    // Their closed-eyes pictures are not part of this page's first load: fetch them, then ask again.
+    if (on) void art.ensure(['characters/unicorn_sleepy_grey', 'characters/unicorn_sleepy', 'characters/caterpillar_sleepy']).then(() => {
+      if (this.root?.classList.contains('is-night')) for (const character of this._chars) character.set?.('idle').set?.('sleepy');
+    }).catch(() => {});
     const cat = this.root.querySelector('.next-scene--home .next-cat'), keeper = this.root.querySelector('.next-shop-keeper img');
     for (const [img, asleep] of [[cat, 'hide/resting-cat.webp'], [keeper, 'people/rayna/hug.webp']]) {
       if (!img) continue;

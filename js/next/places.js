@@ -18,7 +18,7 @@ export const HOME_PLACES = Object.freeze([
 // Over the bridge: everything else she has played, a few at a time.
 export const LANE_PLACES = Object.freeze([
   { id: 'music', route: 'next-music', label: 'Music treehouse', sound: 'sparkle', art: 'assets/art/final/home/music-house.webp' },
-  { id: 'doctor', route: 'doctor', label: 'Doctor Rayna', sound: 'chime' },
+  { id: 'doctor', route: 'clinic', label: 'Doctor Rayna', sound: 'chime' },
   { id: 'icecream', route: 'ice-cream-shop', label: 'Ice cream shop', sound: 'chime', line: 'object_icecream' },
   { id: 'boat', route: 'riverlight', label: 'The Stowaway Picnic', sound: 'splash' },
   { id: 'garden', route: 'garden', label: 'Caterpillar garden', sound: 'nibble', line: 'ui_lets_feed' },

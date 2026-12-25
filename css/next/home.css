@@ -109,6 +109,9 @@ canvas.next-shop-sign { border-radius:50%; }
 .is-night .next-scene--home .next-place--shop .next-body, .is-night .next-scene--home .next-place--ba .next-body { filter:brightness(.9) saturate(1.04) drop-shadow(0 0 16px #ffca6a99); }
 .is-night .next-moon { filter:drop-shadow(0 0 16px #fff6cf) drop-shadow(0 0 44px #ffe08ccc); }
 .is-night :is(.next-customer, .next-visitor, .valley-family-visitor) { visibility:hidden; }
+/* Nothing on a sleeping valley should be brighter than the lantern: the way on and the grown-up corners dim too. */
+#app .next-home.is-night > .next-more { filter:brightness(.6) saturate(.8) drop-shadow(0 3px 0 #1d163559); animation:none; }
+.next-home.is-night > .next-grown, .next-home.is-night > .mute, #app:has(.next-home.is-night) ~ #parent-entry, :root:has(.next-home.is-night) #parent-entry { filter:brightness(.66) saturate(.8); }
 
 /* What waits under the tree is big enough to see from the path. */
 .next-field .valley-keepsake-tree .keepsake-waiting { width:52%; height:52%; right:-20%; bottom:-6%; }
@@ -121,7 +124,9 @@ canvas.next-shop-sign { border-radius:50%; }
 .next-home > .mute { min-width:64px; min-height:64px; z-index:150; }
 .next-home > .next-more, .next-home > .next-back { position:absolute; z-index:150; margin:0; padding:0; border:0; background:none; cursor:pointer; touch-action:manipulation; }
 .next-home > .next-more {
-  right:max(10px, env(safe-area-inset-right)); top:66%; width:clamp(72px,11.4vmin,100px); height:clamp(72px,11.4vmin,100px); border-radius:50%;
+  /* The shared round-button rule (css/way-back.css) sets the size from --disc-w and out-ranks a width given here. */
+  --disc-w:clamp(84px,10.8vmin,96px);
+  right:max(10px, env(safe-area-inset-right)); top:66%; width:var(--disc-w); height:var(--disc-w); border-radius:50%;
   filter:drop-shadow(0 0 2px #fffaf0) drop-shadow(0 4px 0 #3a221447);
 }
 .next-home > .next-more img { width:100%; height:100%; object-fit:contain; }
@@ -247,7 +252,40 @@ body:has(.next-home) #parent-entry .rv-parent-entry.is-compact, body:has(.next-h
 .next-music-player--ba { left:3%; } .next-music-player--dada { left:27%; } .next-music-player--mama { left:51%; } .next-music-player--veer { left:75%; height:38%; }
 .next-music-prop { position:absolute; left:20%; bottom:-4%; width:60%; height:40%; object-fit:contain; transform-origin:50% 100%; filter:drop-shadow(0 4px 4px #3b210c55); }
 svg.next-music-prop { left:8%; width:84%; height:34%; }
+.next-music-prop--xylophone { left:2%; bottom:-7%; width:96%; height:44%; }
 .next-music-note { position:absolute; left:50%; top:4%; width:42px; height:42px; }
+/* Who is playing: a pool of their own colour opens on the floor under them, every beat the same. */
+.next-music-player { isolation:isolate; }
+.next-music-glow { position:absolute; z-index:-1; left:-17%; right:-17%; bottom:-11%; height:33%; border-radius:50%; opacity:0; pointer-events:none;
+  background:radial-gradient(closest-side, #fffdf0 0 14%, var(--who) 52%, #fff7d6 60%, var(--who) 68%, transparent 100%); }
+.next-music-player.is-playing .next-music-glow { animation:next-music-glow .5s ease-out; }
+@keyframes next-music-glow { 0% { opacity:0; transform:scale(.55); } 16% { opacity:1; transform:scale(1.05); } 62% { opacity:.92; transform:scale(1); } 100% { opacity:0; transform:scale(1.14); } }
+/* Mama's rest and play pictures are the same one, so her trumpet rings instead. */
+.next-music-toot { position:absolute; width:0; height:0; pointer-events:none; }
+.next-music-toot::before, .next-music-toot::after { content:''; position:absolute; left:0; top:0; width:40px; height:40px; margin:-20px; box-sizing:border-box; border-radius:50%; border:6px solid #ffd24a; box-shadow:0 0 0 2px #7a4a1e, inset 0 0 0 2px #7a4a1e; opacity:0; }
+.next-music-player.is-playing .next-music-toot::before { animation:next-music-toot .46s ease-out; }
+.next-music-player.is-playing .next-music-toot::after { animation:next-music-toot .46s ease-out .1s; }
+@keyframes next-music-toot { 0% { opacity:1; transform:scale(.3); } 70% { opacity:.9; } 100% { opacity:0; transform:translate(56px,-22px) scale(2.2); } }
+/* The pictures of one person are framed differently: these keep them one size as they change pose. */
+.next-music-player[data-pose="play"] > img:first-child { inset:auto auto calc(var(--play-drop,0) * -1%) calc((1 - var(--play-grow,1)) * 50%); width:calc(var(--play-grow,1) * 100%); height:calc(var(--play-grow,1) * 100%); }
+.next-music-player[data-pose="happy"] > img:first-child { inset:auto auto calc(var(--happy-drop,0) * -1%) calc((1 - var(--happy-grow,1)) * 50%); width:calc(var(--happy-grow,1) * 100%); height:calc(var(--happy-grow,1) * 100%); }
+.next-music-player--veer { --play-grow:1.38; --play-drop:8; --happy-grow:1.32; --happy-drop:0; }
+/* Her tune, one paper lantern per beat, hung from the beam in the colour of whoever played it. */
+.next-music-lights { position:absolute; z-index:3; top:0; left:50%; transform:translateX(-50%); display:flex; align-items:flex-start; gap:clamp(6px,1.1vmin,11px); pointer-events:none; }
+.next-music-light { position:relative; flex:none; box-sizing:border-box; width:clamp(32px,6vmin,54px); aspect-ratio:5/6; margin-top:calc(max(16px, env(safe-area-inset-top)) + clamp(8px,1.6vmin,16px));
+  border:3px solid #4a2f22; border-radius:46% 46% 50% 50% / 40% 40% 60% 60%;
+  background:radial-gradient(circle at 50% 44%, #fffdf2 0 9%, var(--who) 64%); filter:saturate(.9) brightness(.64); transition:filter .22s, box-shadow .22s; }
+.next-music-light:nth-child(even) { margin-top:calc(max(16px, env(safe-area-inset-top)) + clamp(15px,2.7vmin,26px)); }
+.next-music-light::before { content:''; position:absolute; left:50%; bottom:100%; width:2px; height:90px; margin-left:-1px; background:#4a2f22; }
+.next-music-light::after { content:''; position:absolute; left:24%; right:24%; top:-6px; height:7px; border-radius:2px; background:#4a2f22; }
+/* A glow, not a spread box-shadow: Safari squares off the spread on an egg shape. */
+.next-music-light.is-lit { box-shadow:none; filter:drop-shadow(0 0 3px #fff3c4) drop-shadow(0 0 9px var(--who)); }
+html:not(.reduced-motion) .next-music-lights.is-cheering .next-music-light { animation:next-music-sway .5s ease-in-out infinite alternate; }
+html:not(.reduced-motion) .next-music-lights.is-cheering .next-music-light:nth-child(even) { animation-delay:-.25s; }
+@keyframes next-music-sway { from { rotate:-9deg; } to { rotate:9deg; } }
+@media (prefers-reduced-motion: reduce) { .next-music-player.is-playing .next-music-glow { animation:none; opacity:.95; } .next-music-toot::before, .next-music-toot::after { animation:none !important; } }
+html.reduced-motion .next-music-player.is-playing .next-music-glow { animation:none; opacity:.95; }
+html.reduced-motion .next-music-toot::before, html.reduced-motion .next-music-toot::after { animation:none !important; }
 @media (orientation:portrait) {
   .next-music-painting { width:max(100vw,66.667vh); aspect-ratio:2/3; }
   .next-music-room.is-tall { display:block; } .next-music-room.is-wide { display:none; }
