@@ -34,20 +34,43 @@ export function cleanLines(value, budget = OPEN_POINTS) {
   return out;
 }
 
+/** What she made on this trip, by problem. */
+export const ACTS = Object.freeze(['gap', 'rain', 'dark', 'den']);
+const madeOf = raw => Object.fromEntries(['gap', 'rain', 'dark'].map(act => [act, cleanLines(raw?.[act], KEPT_POINTS)]).filter(([, lines]) => lines.length));
+/** An old bridge as the river left it: both ends still hold, the middle has gone. */
+export function washedOut(lines, from = 350, to = 640) {
+  const out = [];
+  for (const line of lines || []) {
+    let run = [];
+    for (const p of line.p) { if (p[0] > from && p[0] < to) { if (run.length > 1) out.push({ c: line.c, p: run }); run = []; } else run.push(p); }
+    if (run.length > 1) out.push({ c: line.c, p: run });
+  }
+  return out;
+}
 const whole = n => Math.max(0, Math.min(1e6, Number(n) | 0));
 export function restoredDraw(raw) {
   const s = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
-  const now = s.now && typeof s.now.act === 'string' ? { act: s.now.act.slice(0, 16), lines: cleanLines(s.now.lines), ink: whole(s.now.ink) % INKS.length, tries: whole(s.now.tries), helped: s.now.helped === true } : null;
-  return { v: 1, trips: whole(s.trips), crossed: whole(s.crossed), now,
+  const now = s.now && ACTS.includes(s.now.act) ? { act: s.now.act, lines: cleanLines(s.now.lines), ink: whole(s.now.ink) % INKS.length, tries: whole(s.now.tries), helped: s.now.helped === true } : null;
+  return { v: 1, trips: whole(s.trips), crossed: whole(s.crossed), made: madeOf(s.made), now,
     kept: (Array.isArray(s.kept) ? s.kept : []).filter(k => typeof k?.act === 'string').slice(-MAX_KEPT)
       .map(k => ({ act: k.act.slice(0, 16), lines: cleanLines(k.lines, KEPT_POINTS), tries: whole(k.tries), at: Number(k.at) || 0 })).filter(k => k.lines.length) };
 }
 
 export async function loadDraw() { try { return restoredDraw(await db.get('kv', DRAW_SAVE)); } catch { return restoredDraw(null); } }
+/** Two copies of the game can be open. Neither may write over a drawing the other kept. */
+export function together(mine, stored) {
+  const seen = new Set(), key = k => `${k.act}:${k.at}`;
+  const kept = [...stored.kept, ...mine.kept].filter(k => !seen.has(key(k)) && seen.add(key(k))).sort((a, b) => a.at - b.at).slice(-MAX_KEPT);
+  return { ...mine, kept, trips: Math.max(mine.trips, stored.trips), crossed: Math.max(mine.crossed, stored.crossed) };
+}
 let tail = Promise.resolve();
 export function saveDraw(state) {
   const copy = restoredDraw(state);
-  const work = tail.then(() => db.put('kv', DRAW_SAVE, copy).then(() => true, () => false));
+  const work = tail.then(async () => {
+    // If the old record cannot be read, keep hers as it is now rather than nothing.
+    let stored = null; try { stored = await db.get('kv', DRAW_SAVE); } catch { /* below */ }
+    try { await db.put('kv', DRAW_SAVE, stored ? together(copy, restoredDraw(stored)) : copy); return true; } catch { return false; }
+  });
   tail = work;
   return work;
 }

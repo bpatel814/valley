@@ -4,9 +4,11 @@
 // BUILT_AT is stamped by `node tools/stamp-build.mjs` just before the release build
 // (then run tools/build_precache.py as always). To add a line, put a new entry on top:
 //   { at: '2026-12-25T09:30:00-05:00', title: 'Short name', play: 'One sentence a parent can act on.' }
-export const BUILT_AT = '2026-12-24T19:04:00-05:00';
+export const BUILT_AT = '2026-12-24T19:21:00-05:00';
 
 export const CHANGES = [
+  { at: '2026-12-24T19:21:00-05:00', title: 'Draw a way for Bear',
+    play: 'Chellar ran off with Bear’s blanket. She draws a bridge, a roof for the rain and a light for the dark, and they work or fail like real ones. Play to the end to see what her drawings become.' },
   { at: '2026-12-24T19:04:00-05:00', title: 'Write a whole name, and that person comes alive',
     play: 'Touch the unicorn. Someone comes up with a blank tag, and every letter she finishes appears on it. Leave a piece out and only that piece lights up. Then the person does something silly.' },
   { at: '2026-12-24T19:04:00-05:00', title: 'Home remembers her day',

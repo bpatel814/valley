@@ -480,10 +480,12 @@ export class Coach {
       const score = mean - (i === live.part ? 2 : 0) + i * 0.01;
       if (score < best) { best = score; part = i; }
     }
-    if (part !== live.part) { live.part = part; live.u = 0; }
+    if (part !== live.part) { live.part = part; live.u = 0; live.ran = 0; live.had = part == null ? 0 : partCover(targets[part], this._read(live.letter)).cover; }
+    else live.ran += step;
     if (part != null && live.on) {
       const path = targets[part], { at, d } = nearestOn(p, path);
-      if (d <= this.T.near) live.u = Math.max(live.u, at / (path.length - 1));
+      // The light grows with her line. Brushing past the far end of a part is not drawing it.
+      if (d <= this.T.near) live.u = Math.max(live.u, Math.min(at / (path.length - 1), live.had + (live.ran + 10) / pathLength(path)));
     }
     const out = { letter: live.letter, index: part ?? undefined, u: live.u, on: live.on, at: this.fromFrame(live.letter, [p])[0], changed: was !== live.on };
     this._say('track', out);

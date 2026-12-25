@@ -67,6 +67,9 @@ const musicRoom = lazyScreen('next-music', () => import('./next/music-room.js'))
 const LAZY_ACTIVITIES = [doctor, garden, meadow, bridge, studio, stories, discovery, treehouse, playStage, animalFriends, grandma,
   picnic, shop, buildLab, waterGarden, picturePost, toyWorkshop, rollingRun, townTracks, musicBand, riverRun, booHollow, cornerShop, drawRoom, wordsRoom];
 
+// The name room goes with the meadow's switch.
+const openRooms = () => settings.enabledActivities().flatMap(id => id === 'meadow' ? [id, 'words-room'] : [id]);
+
 let sessionStarted = false;
 let recapDue = false;
 let checkTimer = 0;
@@ -281,7 +284,7 @@ async function boot() {
   const locked = session.isBreakLocked();
   const showWelcome = new URL(window.location.href).searchParams.get('welcome') === '1';
   const raw = locked ? null : showWelcome ? await resume.peek() : await resume.take();
-  const available = ['map', ...settings.enabledActivities()].filter(id => router.registered().includes(id));
+  const available = ['map', ...openRooms()].filter(id => router.registered().includes(id));
   const saved = resume.resolve(raw, available);
   const updateReturnedHome = pwa.consumeUpdateReturn() || takeAsked();
   const launchURL = new URL(window.location.href);
@@ -313,7 +316,7 @@ async function boot() {
   // Fetch the open activities' code quietly once the first scene is up, so the
   // first tap from home does not wait (work order item 10).
   setTimeout(() => {
-    const open = new Set(settings.enabledActivities());
+    const open = new Set(openRooms());
     const later = () => void preloadScreens(LAZY_ACTIVITIES.filter(screen => open.has(screen.id)));
     if (typeof requestIdleCallback === 'function') requestIdleCallback(later, { timeout: 4000 }); else later();
   }, 1500);

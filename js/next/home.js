@@ -175,7 +175,9 @@ export const home = {
       this._leaving = true; this.hint(null);
       const href = VALLEY_THINGS[place.route]?.href;
       this._timers.push(setTimeout(async () => {
-        const moved = await openValleyDoor(place.route);
+        // The sign says RAYNA until she has written it, so that is the word she gets.
+        const word = place.id === 'names' && !this._now.written ? { word: this._child } : {};
+        const moved = await openValleyDoor(place.route, { go: (route, params, how) => router.go(route, { ...params, ...word }, how) });
         if (moved || !this._alive) return;
         this._leaving = false; answered = false; character?.set('idle');
         if (!prefersReducedMotion()) body?.animate?.([{ rotate: '0deg' }, { rotate: '-3deg' }, { rotate: '3deg' }, { rotate: '0deg' }], { duration: 380 });

@@ -10,13 +10,18 @@
 .dw-undo { position: absolute; left: 24px; top: 128px; width: 72px; height: 72px; padding: 9px; border: 0; border-radius: 22px; background: #fff6df; box-shadow: 0 4px 0 #cfa86a, 0 7px 12px rgb(50 30 20 / .3); }
 .dw-undo img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
 .dw-undo:active { transform: translateY(3px); box-shadow: 0 1px 0 #cfa86a; }
-.dw-undo[hidden], .dw-again[hidden] { display: none; }
-.dw-again { position: absolute; left: 50%; top: 30%; width: 132px; height: 132px; margin-left: -66px; padding: 26px; border: 6px solid #e39a37; border-radius: 50%; background: #fff6df; color: #2c8f5d; box-shadow: 0 7px 0 #b87427, 0 14px 24px rgb(50 30 20 / .32); animation: dw-in .45s cubic-bezier(.3, 1.6, .5, 1); }
-.dw-again svg { width: 100%; height: 100%; }
+.dw-undo[hidden], .dw-moon[hidden] { display: none; }
 .dw.is-over .dw-crayons, .dw.is-over .dw-undo { opacity: 0; pointer-events: none; }
 .dw.is-tall .dw-crayons { left: 6px; bottom: 34px; gap: 0; }
 .dw.is-tall .dw-crayon { width: 50px; height: 84px; }
 .dw.is-left .dw-crayons { left: auto; right: 18px; }
 .dw.is-left .dw-undo { left: auto; right: 24px; }
 @keyframes dw-in { from { transform: scale(.2); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .dw-again { animation: none; } }
+.dw-moon { position: absolute; left: 50%; top: 5%; width: 150px; height: 178px; margin-left: -75px; padding: 0; border: 0; background: none; filter: drop-shadow(0 0 22px rgb(255 224 140 / .9)); animation: dw-in .5s cubic-bezier(.3, 1.6, .5, 1), dw-moon 3s ease-in-out .5s infinite; }
+.dw-moon img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+@keyframes dw-moon { 50% { transform: rotate(4deg) translateY(6px); } }
+.dw-curtain { position: absolute; inset: 0; background: #2b2344; opacity: 0; pointer-events: none; transition: opacity .38s ease-in-out; }
+.dw.is-turning .dw-curtain { opacity: 1; pointer-events: auto; }
+.dw.is-asleep > :not(.goodnight, .home, .mute) { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .dw-moon { animation: none; } .dw-curtain { transition: none; } }
+.reduced-motion .dw-moon { animation: none; }

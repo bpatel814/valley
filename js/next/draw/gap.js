@@ -4,15 +4,8 @@
 // it: it holds where it touches a bank, bends under Bear, drops in the river when nothing
 // holds it, and springs him back if it is a knot. way.js decides what holds; this file
 // only makes it happen. Her line is never tidied, moved or replaced by a better one.
-import { readWay, measure, evenly, WAY } from './way.js';
-import { paintKit, clamp, ease, lerp } from '../../world/river-paint.js';
-import { feet } from '../../world/river-anchors.js';
-
-const soles = [[.419, .992], [.351, .992], [.343, .992], [.364, .992], [.425, .992], [.343, .992], [.343, .992], [.367, .992]];
-const STAND = -.15;                 // where Bear waits, left of his edge
-const PERCH = 1.17;                 // where Chellar waits, past hers
-const near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-const b_act = act => act.bear.act && act.clock >= act.bear.act.from && act.bear.act.to - act.clock > 80;
+import { readWay, measure, WAY } from './way.js';
+import { WayScene, STAND, PERCH, near, clamp, ease, lerp } from './scene.js';
 
 /** Where the banks are. One gap fits both ways of holding the iPad. */
 export function gapLayout(W, H) {
@@ -23,66 +16,17 @@ export function gapLayout(W, H) {
     ink: Math.max(15, width * .036), toPage: p => [left + p[0] * width, grass + p[1] * width], toGap: (x, y) => [(x - left) / width, (y - grass) / width] };
 }
 
-export class GapAct {
-  /**
-   * images: painted sprites by name · play(name): one sound per decision · clue: what
-   * stroke-look should show ({ gap, tries, level } or null) · changed(): worth saving ·
-   * done({ lines, tries, helped }): Bear is across and has gone on after Chellar.
-   */
-  constructor({ ctx, images, calm = false, lines = [], tries = 0, helped = false, play = () => {}, clue = () => {}, changed = () => {}, crossed = () => {}, done = () => {} }) {
-    Object.assign(this, { ctx, images, calm, play, clue, changed, crossed, done, tries, helped });
-    this.kit = paintKit(ctx, images);
-    this.lines = lines.map((line, i) => ({ ...line, id: i + 1, side: 0 }));   // {c, p: [[x, y]] in gap units}
-    this.nextId = this.lines.length + 1;
-    this.falling = []; this.drops = []; this.live = null;
-    this.clock = 0; this.phase = 'intro'; this.since = 0;
-    this.bear = { d: 0, path: measure([[0, 0]]), at: [STAND, 0], pose: 'sit', face: 1, wig: null, hopFrom: null, hop: 0, step: -1 };
-    this.cat = { x: STAND - .02, y: 0, pose: 'crouch', since: 0 };
+export class GapAct extends WayScene {
+  constructor(options) {
+    super(options);
+    this.bear.path = measure([[0, 0]]);
     this.sag = { left: 0, right: 0, mid: 0, vl: 0, vr: 0, vm: 0 };
-    this.way = readWay([]); this.wantAt = 0; this.quiet = 0; this.level = 0;
-    if (this.lines.length) { this.skipIntro(); this.settle({ resumed: true }); }
+    this.way = readWay([]);
+    // Last time's bridge, with the middle washed away: he goes to look once Chellar has run.
+    this.old = !!options.old;
+    if (this.lines.length && !this.old) { this.skipIntro(); this.settle({ resumed: true }); }
   }
-
-  layout(W, H) { this.L = gapLayout(W, H); }
-  get intro() { return this.phase === 'intro'; }
-  get busy() { return !!this.live || this.phase === 'gone'; }
-
-  // ---------------------------------------------------------------- her hand
-
-  begin(p, color) {
-    if (this.phase === 'cross' || this.phase === 'gone') return false;
-    if (this.intro) this.skipIntro();
-    this.wantAt = 0; this.quiet = 0; this.level = 0; this.clue(null);
-    this.live = { c: color, p: [p], id: this.nextId++, side: 0 };
-    return true;
-  }
-  extend(p) {
-    const line = this.live;
-    if (!line || near(line.p.at(-1), p) < .0045) return;
-    line.p.push(p);
-  }
-  /** Lifted: the line becomes a thing. Bear gives her a breath to go on before he tries. */
-  lift(discarded = false) {
-    const line = this.live; this.live = null;
-    if (!line || discarded) return;
-    const kind = readWay([line.p]).kinds[0];
-    if (kind === 'tap') { this.poke(line.p[0]); return; }
-    line.fresh = true;                 // hers exactly as drawn until Bear tries it
-    this.lines.push(line);
-    this.since = this.clock; this.wantAt = this.clock + (this.calm ? 250 : 420);
-    this.changed();
-  }
-  undo() {
-    if (this.live) { this.live = null; return true; }
-    if (!this.lines.length || this.phase === 'gone' || this.phase === 'cross') return false;
-    this.lines.pop(); this.clue(null); this.settle({ undone: true }); this.changed();
-    return true;
-  }
-  /** A tap on someone: they notice. Nothing is judged. */
-  poke(p) {
-    if (near(p, [this.bear.at[0], this.bear.at[1] - this.L.bear / 2]) < this.L.bear * .7) { this.react('laugh', 900); this.play('giggle'); }
-    else if (near(p, [this.cat.x, this.cat.y - this.L.bear / 2]) < this.L.bear * .7) { this.setCat('laugh', 900); this.play('meow'); }
-  }
+  place(W, H) { return gapLayout(W, H); }
 
   // ---------------------------------------------------------- what holds, what falls
 
@@ -153,11 +97,6 @@ export class GapAct {
     if (best[0] > .05) { b.hopFrom = b.at.slice(); b.hop = this.clock; }
   }
 
-  fall(line) {
-    const xs = line.p.map(p => p[0]), ys = line.p.map(p => p[1]);
-    const mid = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
-    this.falling.push({ line, mid, at: this.clock + 90, y: 0, v: 0, turn: (line.id % 2 ? 1 : -1) * .5, wet: 0, size: Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys), .08) });
-  }
 
   /** A scribble: he steps in, it winds up, and it sends him home wearing it. */
   tangle(line) {
@@ -172,14 +111,12 @@ export class GapAct {
 
   // ------------------------------------------------------------------- the actors
 
-  react(pose, ms, after = 0) { this.bear.act = { pose, from: this.clock + after, to: this.clock + after + ms }; }
-  setCat(pose, ms = 0, after = 0) { this.cat.act = { pose, from: this.clock + after, to: this.clock + after + (ms || 1e9) }; }
-
   skipIntro() {
     if (this.phase !== 'intro') return;
     this.phase = 'ready'; this.since = this.clock;
     Object.assign(this.cat, { x: PERCH, y: 0, pose: 'sit', act: null, blanket: true });
-    this.bear.at = [STAND, 0]; this.bear.pose = 'sit'; this.introOver = true;
+    this.bear.at = [STAND, 0]; this.bear.pose = 'sit';
+    if (this.old && this.lines.length && this.L) { this.old = false; this.settle({ resumed: true }); }
   }
 
   tickIntro() {
@@ -209,12 +146,8 @@ export class GapAct {
     return false;
   }
 
-  update(dt) {
-    this.clock += dt;
-    const { bear: b, cat, L } = this, t = this.clock - this.since;
-    if (this.intro) this.tickIntro();
-    if (this.wantAt && this.clock >= this.wantAt && !this.live) { this.wantAt = 0; this.settle(); this.changed(); }
-
+  step(dt) {
+    const { bear: b, cat } = this;
     if (this.phase === 'walk') {
       if (this.live) { /* he stops and watches her draw */ b.moving = false; }
       else if (this.walkTo(b.path.total, dt)) {
@@ -239,22 +172,10 @@ export class GapAct {
     this.spring('mid', 'vm', whole && on ? .026 : 0, dt);
 
     if (this.phase === 'knot') this.tickKnot();
-    if (this.phase === 'gone') this.tickGone(t);
+    if (this.phase === 'gone') this.tickGone(this.clock - this.since);
     if (this.fled) { cat.act = null; cat.pose = 'leap'; const u = (this.clock - this.fled) / 640; cat.x = PERCH + .95 * u; cat.y = -.22 * Math.abs(Math.sin(Math.PI * u)); }
-    this.tickFalling(dt);
-    this.tickHelp(dt);
-    if (cat.act && this.clock > cat.act.to) cat.act = null;
-    if (b.act && this.clock > b.act.to) b.act = null;
   }
 
-  spring(key, speed, want, dt) {
-    if (this.calm) { this.sag[key] = want; return; }
-    for (let left = dt; left > 0; left -= 8) {
-      const h = Math.min(8, left) / 1000;
-      this.sag[speed] += ((want - this.sag[key]) * 190 - this.sag[speed] * 7.5) * h;
-      this.sag[key] += this.sag[speed] * h;
-    }
-  }
 
   /** The end of what she drew, and he is standing on it. */
   arrived() {
@@ -271,7 +192,7 @@ export class GapAct {
     if (this.live || this.wantAt || !['ready', 'walk'].includes(this.phase) || this.bear.moving) { this.quiet = 0; return; }
     this.quiet += dt;
     // Someone has his blanket: he looks to her, and points.
-    if (this.phase === 'ready' && !b_act(this) && this.quiet % 3600 < 1500) this.react('reach', 60);
+    if (this.phase === 'ready' && !this.acting() && this.quiet % 3600 < 1500) this.react('reach', 60);
     const stuck = this.phase === 'walk';
     if (stuck && this.pointAt && this.clock >= this.pointAt) { this.pointAt = 0; this.level = 1; this.clue({ gap: this.way.gap, tries: this.tries, level: this.tries > 2 ? 3 : 1, why: this.way.why }); }
     // Left alone: a nudge, then the hand shows the first bit. Then it is quiet again.
@@ -308,21 +229,6 @@ export class GapAct {
     if (t > (this.calm ? 500 : 1700) && !this.told) { this.told = true; this.done({ lines: this.lines, tries: this.tries, helped: this.helped }); }
   }
 
-  tickFalling(dt) {
-    const water = this.surface();
-    for (const f of this.falling) {
-      if (this.clock < f.at) continue;
-      if (!f.wet) {
-        f.v += 3.1 * dt / 1000; f.y += f.v * dt / 1000; f.spin = (f.spin || 0) + f.turn * dt / 1000;
-        if (f.mid[1] + f.y >= water || this.calm) { f.y = water - f.mid[1]; f.wet = this.clock; this.play('splash'); }
-      }
-    }
-    this.falling = this.falling.filter(f => !f.wet || this.clock - f.wet < 3600);
-    for (const d of this.drops) if (this.clock >= d.at) {
-      if (!d.wet) { d.v += 3.1 * dt / 1000; d.y += d.v * dt / 1000; if (d.y >= water) { d.y = water; d.wet = this.clock; this.play('bubble'); } }
-    }
-    this.drops = this.drops.filter(d => !d.wet || this.clock - d.wet < 700);
-  }
 
   // -------------------------------------------------------------------- painting
 
@@ -339,17 +245,6 @@ export class GapAct {
     return [p[0], p[1] + dy];
   }
 
-  ink(ctx, line, map, width, alpha = 1) {
-    const pts = line.p.map(map);
-    if (!pts.length) return;
-    ctx.save(); ctx.globalAlpha *= alpha; ctx.lineCap = ctx.lineJoin = 'round';
-    const trail = (dx, dy) => { ctx.beginPath(); ctx.moveTo(pts[0][0] + dx, pts[0][1] + dy); if (pts.length === 1) ctx.lineTo(pts[0][0] + dx + .01, pts[0][1] + dy); for (let i = 1; i < pts.length - 1; i++) ctx.quadraticCurveTo(pts[i][0] + dx, pts[i][1] + dy, (pts[i][0] + pts[i + 1][0]) / 2 + dx, (pts[i][1] + pts[i + 1][1]) / 2 + dy); if (pts.length > 1) ctx.lineTo(pts.at(-1)[0] + dx, pts.at(-1)[1] + dy); };
-    trail(0, width * .1); ctx.strokeStyle = '#4b2c25'; ctx.lineWidth = width * 1.34; ctx.stroke();
-    trail(0, 0); ctx.strokeStyle = line.c; ctx.lineWidth = width; ctx.stroke();
-    // A little wax shine along the top edge, so it reads as a thing with a top.
-    trail(0, -width * .2); ctx.strokeStyle = 'rgba(255,246,222,.5)'; ctx.lineWidth = width * .16; ctx.setLineDash([width * 1.1, width * .8]); ctx.stroke();
-    ctx.restore();
-  }
 
   paintBack(ctx) {
     const { L } = this;
@@ -364,32 +259,12 @@ export class GapAct {
     }
   }
 
-  figure(name, pose, x, y, size, { flip = false, angle = 0, squash = 0 } = {}) {
-    const id = name + '-' + pose, img = this.images[id]; if (!img) return;
-    const [u, v] = feet[id] || [.5, .995];
-    const ctx = this.ctx; ctx.save(); ctx.translate(x, y); ctx.scale(1 + squash * .5, 1 - squash);
-    this.kit.draw(id, 0, 0, img.width * size / 390, img.height * size / 390, angle, u, v, flip); ctx.restore();
-  }
 
-  /** Held in his teeth at x, y: it streams behind him in the air and hangs when he sits. */
-  blanket(x, y, size, { flip = false, turn = 0 } = {}) {
-    const wave = this.calm ? 0 : Math.sin(this.clock / 210) * .05;
-    this.kit.draw('blanket', x, y, size, null, turn + wave, .965, .09, flip);
-  }
 
   paint() {
     const { ctx, L, kit, bear: b, cat } = this;
     const page = p => L.toPage(p), water = this.surface();
-    // Chellar and the blanket
-    const [cx, cy] = page([cat.x, cat.y]), catPose = cat.act && this.clock >= cat.act.from ? cat.act.pose : cat.pose, leaping = catPose === 'leap';
-    if (cat.x > -.7 && cat.x < 1.95) {
-      if (cat.y > -.02) kit.shadow(cx, cy, L.size * .4, .3);
-      const breathe = this.calm ? 0 : Math.sin(this.clock / 420) * .012, shake = catPose === 'laugh' && !this.calm ? Math.sin(this.clock / 55) * .03 : 0;
-      this.figure('cat', catPose, cx, cy, L.size * .86, { squash: breathe, angle: shake, flip: !leaping && cat.x > .5 });
-      if (cat.blanket && leaping) this.blanket(cx + L.size * .2, cy - L.size * .4, L.size * .92);
-      else if (cat.blanket && cat.x > .5) this.blanket(cx - L.size * .12, cy - L.size * .36, L.size * .74, { flip: true, turn: .62 });
-      else if (cat.blanket) this.blanket(cx + L.size * .3, cy - L.size * .22, L.size * .7);
-    }
+    this.paintCat(page);
 
     // Her ink: what is holding, what is in her hand, what is falling.
     for (const line of this.lines) this.ink(ctx, line, p => page(line.fresh ? p : this.hung(p, line.side)), L.ink);
@@ -405,6 +280,8 @@ export class GapAct {
     if (this.intro && !cat.blanket) { const [bx, by] = page(b.at); this.blanket(bx + L.size * .42, by - L.size * .3, L.size * .8, { turn: -.1 }); }
     if (this.live) this.ink(ctx, this.live, page, L.ink);
   }
+
+
 
   /** It lands, floats, and the river's fish tries it on. */
   paintFall(f, water) {
@@ -426,14 +303,6 @@ export class GapAct {
     }
   }
 
-  /** Something she drew, worn on a head. */
-  wear(line, x, y, size, angle = 0) {
-    const pts = line.p, xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
-    const w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys), k = size / Math.max(w, h, .05), mx = (Math.max(...xs) + Math.min(...xs)) / 2, my = Math.max(...ys);
-    const c = Math.cos(angle), s = Math.sin(angle);
-    this.ink(this.ctx, line, p => { const a = (p[0] - mx) * k, b = (p[1] - my) * k; return [x + a * c - b * s, y + a * s + b * c]; }, Math.max(4, this.L.ink * .34));
-  }
-
   paintBear(page) {
     const { L, kit, bear: b, clock } = this;
     let at = b.at; const onInk = b.d > .02 && ['walk', 'cross', 'ready'].includes(this.phase);
@@ -442,19 +311,12 @@ export class GapAct {
     let [x, y] = page(at); if (onInk) y -= L.ink * .5;
     const act = b.act && clock >= b.act.from && !b.moving ? b.act.pose : '';
     const lean = b.path.total ? b.path.lean(b.d) : 0, wiggle = this.calm ? 0 : Math.sin(clock / 380);
-    if (Math.abs(b.at[1]) < .02 && (b.at[0] < 0 || b.at[0] > 1)) kit.shadow(x, y, L.size * .42, .34);
-    let headY = y - L.size * .98, headX = x, tilt = 0;
+    const shadow = Math.abs(b.at[1]) < .02 && (b.at[0] < 0 || b.at[0] > 1);
     if (b.moving && this.phase !== 'intro') {
-      const frame = ((b.step % 8) + 8) % 8, img = this.images['walk' + frame] || this.images.walk0;
-      tilt = this.phase === 'gone' ? 0 : b.loop ? lean : clamp(lean, -.5, .5) * .8;
-      if (img) kit.draw('walk' + frame, x, y, img.width * L.size / 240, img.height * L.size / 240, tilt, ...soles[frame]);
-      headX = x + Math.sin(tilt) * L.size * .86 + L.size * .05; headY = y - Math.cos(tilt) * L.size * .95;
-    } else {
-      const pose = act || (b.pose === 'nap' ? 'sit' : this.phase === 'ready' ? 'peek' : this.phase === 'walk' ? 'sit' : b.pose);
-      if (b.spin) tilt = b.spin; else if (this.phase === 'walk') tilt = wiggle * .035;
-      this.figure('bear', pose, x, y, L.size * .98, { angle: tilt, squash: pose === 'land' ? .08 : wiggle * .008 });
-      if (b.spin) { headX = x + Math.sin(tilt) * L.size * .8; headY = y - Math.cos(tilt) * L.size * .8; } else { const img = this.images['bear-' + pose]; headX = x + L.size * (pose === 'land' ? 0 : .04); headY = y - (img ? img.height / 390 : 1) * L.size * .9; }
+      this.paintFigure(x, y, { walking: true, shadow, tilt: this.phase === 'gone' ? 0 : b.loop ? lean : clamp(lean, -.5, .5) * .8 });
+      return;
     }
-    if (b.wig) this.wear(b.wig, headX, headY + L.size * .2, L.size * .66, tilt + wiggle * .04);
+    const pose = act || (b.pose === 'nap' ? 'sit' : this.phase === 'ready' ? 'peek' : this.phase === 'walk' ? 'sit' : b.pose);
+    this.paintFigure(x, y, { pose, shadow, tilt: b.spin || (this.phase === 'walk' ? wiggle * .035 : 0) });
   }
 }

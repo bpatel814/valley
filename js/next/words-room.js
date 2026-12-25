@@ -50,13 +50,14 @@ export function normaliseRoom(raw) {
   out.recent = (Array.isArray(raw.recent) ? raw.recent : []).filter(okWord).slice(-12);
   return out;
 }
-/** Which word to open on: one she left half written, else a short friendly one at first. */
-export function openingWord(shelf, deck, { asked = null, finished = 0 } = {}) {
+/** Which word to open on: one she left half written, else at first the shortest name of someone she loves. */
+export function openingWord(shelf, deck, { asked = null, finished = 0, back = false } = {}) {
+  if (back && deck.some(w => w.word === shelf.word)) return shelf.word;      // the page was reloaded under her
   if (asked && deck.some(w => w.word === asked)) return asked;
   const half = shelf.word && shelf.drafts[shelf.word] ? shelf.word : Object.keys(shelf.drafts)[0];
   if (half) return half;
-  const fresh = deck.filter(w => !shelf.recent.slice(-4).includes(w.word)), near = (fresh.length ? fresh : deck).slice(0, 8);
-  return (finished < 3 ? near.reduce((a, b) => (b.word.length < a.word.length ? b : a)) : near[0]).word;
+  const fresh = deck.filter(w => !shelf.recent.slice(-4).includes(w.word)), near = fresh.length ? fresh : deck, names = near.filter(w => w.kind === 'name');
+  return (finished < 3 ? (names.length ? names : near).reduce((a, b) => (b.word.length < a.word.length ? b : a)) : near[0]).word;
 }
 export const purposeOf = word => (parcelPerson(word) ? 'tag' : TOYS.has(word) ? 'label' : 'sign');
 
@@ -117,7 +118,7 @@ class Room {
     this.observer?.observe(root);
     this.arrange();
     const finished = Object.keys(this.shelf.labels).length;
-    this.open(openingWord(this.shelf, this.deck, { asked: String(this.params.word || '').toUpperCase(), finished }));
+    this.open(openingWord(this.shelf, this.deck, { asked: String(this.params.word || '').toUpperCase(), finished, back: Array.isArray(this.params.strokes) }));
   }
 
   /** Today's friends: the old Valley's own order, short enough for one strip. */

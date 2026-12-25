@@ -12,13 +12,14 @@ export const HOME_PLACES = Object.freeze([
   { id: 'ba', route: 'grandma', label: 'Visit Ba', sound: 'door', line: 'halloween_ba_knock' },
   { id: 'cat', route: 'animal-friends', label: 'Chellar', sound: 'meow', line: 'object_cat' },
   { id: 'stories', route: 'stories', label: 'Stories', sound: 'chime', line: 'play_stage_invite' },
-  { id: 'icecream', route: 'ice-cream-shop', label: 'Ice cream shop', sound: 'chime', line: 'object_icecream' },
+  { id: 'way', route: 'draw-room', label: 'Draw a way for Bear', sound: 'pop', art: 'assets/art/final/next/way-door.webp' },
 ].map(Object.freeze));
 
 // Over the bridge: everything else she has played, a few at a time.
 export const LANE_PLACES = Object.freeze([
   { id: 'music', route: 'next-music', label: 'Music treehouse', sound: 'sparkle', art: 'assets/art/final/home/music-house.webp' },
   { id: 'doctor', route: 'doctor', label: 'Doctor Rayna', sound: 'chime' },
+  { id: 'icecream', route: 'ice-cream-shop', label: 'Ice cream shop', sound: 'chime', line: 'object_icecream' },
   { id: 'boat', route: 'riverlight', label: 'The Stowaway Picnic', sound: 'splash' },
   { id: 'garden', route: 'garden', label: 'Caterpillar garden', sound: 'nibble', line: 'ui_lets_feed' },
   { id: 'paint', route: 'studio', label: 'Paint and stamp', sound: 'pop', line: 'family_mural_intro' },
@@ -34,13 +35,13 @@ export const PAGES = Object.freeze({
     home: {
       shop: { x: 612, foot: 612, w: 440, h: 418 }, customer: { x: 340, foot: 632, w: 168, h: 232 },
       ba: { x: 116, foot: 470, w: 212, h: 192 }, tree: { x: 322, foot: 376, w: 140, h: 184 },
-      icecream: { x: 972, foot: 500, w: 174, h: 209 },
+      way: { x: 976, foot: 506, w: 206, h: 206 },
       draw: { x: 142, foot: 776, w: 218, h: 171 }, names: { x: 410, foot: 802, w: 176, h: 168 },
       cat: { x: 806, foot: 792, w: 214, h: 190 }, stories: { x: 1062, foot: 794, w: 204, h: 144 },
       visitor: { x: 902, foot: 652, w: 120, h: 162 }, moon: { x: 930, foot: 208, w: 98, h: 117 },
     },
     lane: {
-      music: { x: 196, foot: 470, w: 262, h: 248 }, doctor: { x: 566, foot: 452, w: 206, h: 209 },
+      music: { x: 196, foot: 470, w: 262, h: 248 }, doctor: { x: 566, foot: 452, w: 206, h: 209 }, icecream: { x: 822, foot: 476, w: 150, h: 180 },
       boat: { x: 1068, foot: 508, w: 184, h: 180 }, garden: { x: 200, foot: 776, w: 166, h: 224 },
       paint: { x: 560, foot: 786, w: 268, h: 226 }, tree: { x: 372, foot: 560, w: 190, h: 128 }, line: { x: 872, foot: 760, w: 270, h: 118 },
     },
@@ -49,13 +50,13 @@ export const PAGES = Object.freeze({
     home: {
       shop: { x: 420, foot: 738, w: 452, h: 429 }, customer: { x: 716, foot: 778, w: 176, h: 244, flip: true },
       ba: { x: 124, foot: 512, w: 216, h: 195 }, tree: { x: 108, foot: 722, w: 142, h: 187 },
-      icecream: { x: 724, foot: 512, w: 158, h: 190 },
+      way: { x: 712, foot: 424, w: 190, h: 176 },
       draw: { x: 196, foot: 936, w: 226, h: 177 }, names: { x: 560, foot: 944, w: 192, h: 184 },
       cat: { x: 206, foot: 1146, w: 226, h: 200 }, stories: { x: 560, foot: 1130, w: 226, h: 160 },
       visitor: { x: 716, foot: 1086, w: 128, h: 176 }, moon: { x: 596, foot: 236, w: 100, h: 119 },
     },
     lane: {
-      music: { x: 190, foot: 560, w: 292, h: 277 }, doctor: { x: 520, foot: 566, w: 210, h: 213 },
+      music: { x: 190, foot: 560, w: 292, h: 277 }, doctor: { x: 520, foot: 566, w: 210, h: 213 }, icecream: { x: 426, foot: 806, w: 140, h: 168 },
       boat: { x: 690, foot: 800, w: 206, h: 202 }, garden: { x: 180, foot: 860, w: 180, h: 242 },
       paint: { x: 300, foot: 1130, w: 290, h: 244 }, tree: { x: 640, foot: 1060, w: 210, h: 142 }, line: { x: 590, foot: 960, w: 270, h: 118 },
     },
@@ -64,13 +65,13 @@ export const PAGES = Object.freeze({
     home: {
       shop: { x: 206, foot: 482, w: 264, h: 251 }, customer: { x: 342, foot: 508, w: 92, h: 128, flip: true },
       ba: { x: 66, foot: 262, w: 118, h: 107 }, tree: { x: 200, foot: 238, w: 76, h: 100 },
-      icecream: { x: 334, foot: 270, w: 92, h: 111 },
+      way: { x: 326, foot: 270, w: 108, h: 108 },
       draw: { x: 92, foot: 634, w: 134, h: 105 }, names: { x: 262, foot: 640, w: 118, h: 113 },
       cat: { x: 92, foot: 778, w: 132, h: 117 }, stories: { x: 246, foot: 762, w: 126, h: 89 },
       visitor: { x: 40, foot: 516, w: 72, h: 100 }, moon: { x: 268, foot: 158, w: 66, h: 78 },
     },
     lane: {
-      music: { x: 100, foot: 330, w: 158, h: 150 }, doctor: { x: 288, foot: 340, w: 124, h: 126 },
+      music: { x: 100, foot: 330, w: 158, h: 150 }, doctor: { x: 288, foot: 340, w: 124, h: 126 }, icecream: { x: 192, foot: 494, w: 84, h: 101 },
       boat: { x: 302, foot: 492, w: 116, h: 114 }, garden: { x: 88, foot: 520, w: 104, h: 140 },
       paint: { x: 122, foot: 712, w: 170, h: 143 }, tree: { x: 300, foot: 640, w: 118, h: 80 }, line: { x: 268, foot: 800, w: 210, h: 92 },
     },
@@ -79,13 +80,13 @@ export const PAGES = Object.freeze({
     home: {
       shop: { x: 438, foot: 300, w: 224, h: 213 }, customer: { x: 296, foot: 314, w: 88, h: 122 },
       ba: { x: 88, foot: 226, w: 122, h: 110 }, tree: { x: 202, foot: 186, w: 72, h: 94 },
-      icecream: { x: 646, foot: 240, w: 92, h: 110 },
+      way: { x: 646, foot: 240, w: 108, h: 108 },
       draw: { x: 88, foot: 370, w: 124, h: 97 }, names: { x: 222, foot: 380, w: 98, h: 94 },
       cat: { x: 592, foot: 380, w: 118, h: 104 }, stories: { x: 726, foot: 372, w: 118, h: 83 },
       visitor: { x: 734, foot: 268, w: 72, h: 96 }, moon: { x: 590, foot: 100, w: 64, h: 76 },
     },
     lane: {
-      music: { x: 176, foot: 226, w: 132, h: 125 }, doctor: { x: 372, foot: 214, w: 104, h: 106 },
+      music: { x: 176, foot: 226, w: 132, h: 125 }, doctor: { x: 372, foot: 214, w: 104, h: 106 }, icecream: { x: 506, foot: 232, w: 86, h: 103 },
       boat: { x: 640, foot: 262, w: 104, h: 102 }, garden: { x: 150, foot: 378, w: 90, h: 122 },
       paint: { x: 360, foot: 380, w: 142, h: 120 }, tree: { x: 520, foot: 370, w: 112, h: 76 }, line: { x: 690, foot: 376, w: 200, h: 88 },
     },

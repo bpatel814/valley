@@ -338,13 +338,14 @@ class StrokeLook {
     if (!part) return;
     if (this.current !== part.id) this._setCurrent(part.id, { instant: true });
     if (!this._down) {
-      this._down = true;
+      this._down = true; this._lit = new Map();
       this.host.classList?.add('sl-drawing');
       this._settleMiss(part, { keepGap: true });
       this._stopDemos();
       this._placeStart();          // the gate and its star step away the moment she touches down
     }
     const u = Number(d.u);
+    if (!this._lit.has(part.id)) this._lit.set(part.id, part.target);
     if (Number.isFinite(u)) part.target = Math.max(part.target, clamp(u, 0, 1));
     part.on = d.on !== false;
     part.at = d.at != null ? toPoint(this.toPage(d.at)) : null;
@@ -352,6 +353,15 @@ class StrokeLook {
     clearTimeout(this._liftTimer);
     this._liftTimer = setTimeout(() => this._lift(), LIFT_AFTER_MS);
     this._wake();
+  }
+
+  /** Roads her line only brushed past go back to how they were before she touched down. */
+  _unlight(keep) {
+    for (const [id, u] of this._lit || []) {
+      const part = this.parts.get(id);
+      if (part && id !== keep && part.state !== 'done' && part.target > u) { part.u = part.target = u; this._paintFill(part); }
+    }
+    this._lit = new Map();
   }
 
   /** She took the pen off without the coach deciding anything (a pause mid-part). */
@@ -373,6 +383,7 @@ class StrokeLook {
     this.host.classList?.remove('sl-drawing');
     if (!part) return;
     const wasMissed = part.missed;
+    this._unlight(this.current);
     this._settleMiss(part);
     part.state = 'done'; part.mended = mended || part.mended; part.u = part.target = 1; part.on = true; part.at = null;
     this._paintPart(part);
@@ -417,8 +428,7 @@ class StrokeLook {
     this.host.classList?.remove('sl-drawing');
     if (!part) return;
     // The road she was lighting up did not count: its light goes out again.
-    const lit = this.parts.get(this.current);
-    if (lit && lit !== part && lit.state !== 'done' && lit.u) { lit.u = lit.target = 0; this._paintFill(lit); }
+    this._unlight(part.id);
     if (this.current !== part.id) this._setCurrent(part.id, { instant: true });
     const reason = String(d.reason || 'short'), tries = clamp(Number(d.tries) || 1, 1, 9);
     part.missed = true; part.tries = tries; part.on = true; part.at = null;
