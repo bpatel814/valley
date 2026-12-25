@@ -378,6 +378,28 @@ export function zoneShares(pts, zones) {
 
 const glyphInk = glyph => bounds(targetStrokes(glyph).flat());
 
+/** Does what was read hold a part the picture is made of (its head, its body), and not only
+ * whiskers and eyes? Any two lines are somebody's whiskers, in some size, somewhere. */
+function hasBody(matched, glyph) {
+  const long = targetStrokes(glyph).map(pathLength), most = Math.max(...long);
+  return [...matched].some(i => long[i] >= most * 0.6);
+}
+/** Is that really her own picture, standing there in that size? Then its body is there, and
+ * nearly all of her lines run along it; one stray line may lie beside it. A few marks that can
+ * be squeezed into a picture somewhere are not one, and the guide does not run after them. */
+function standsThere(strokes, { frame: f, matched }, glyph) {
+  if (!f || !hasBody(matched, glyph)) return false;
+  const targets = targetStrokes(glyph), paths = [...matched].map(i => targets[i]);
+  const lines = strokes.map(path => {
+    const away = resample(path.map(p => ({ x: (p.x - f.x) * 100 / f.w, y: (p.y - f.y) * 100 / f.h })), 3).map(p => Math.min(20, ...paths.map(q => pointToPolylineDistance(p, q))));
+    return { n: away.length, on: away.filter(d => d <= COACH.near).length, sum: away.reduce((a, d) => a + d, 0) };
+  });
+  const fits = list => { const n = list.reduce((a, l) => a + l.n, 0); return n > 0 && list.reduce((a, l) => a + l.on, 0) >= n * 0.85 && list.reduce((a, l) => a + l.sum, 0) <= n * 4.5; };
+  if (fits(lines)) return true;
+  const stray = lines.reduce((a, l) => (l.n - l.on > a.n - a.on ? l : a));
+  return lines.length > 2 && fits(lines.filter(l => l !== stray));
+}
+
 export class Coach {
   /**
    * word: capital letters. stages: the guide each letter opens at (0 road, 1 thin line,
@@ -452,10 +474,10 @@ export class Coach {
     const seen = traceParts(strokes, glyph, { free: true });
     if (seen.count === glyph.strokes.length || !strokes.length) return seen;
     // Her fish may swim the other way: the same picture, read in a mirror.
-    const x = centre(strokes.flat()).x, other = traceParts(mirror(strokes, x), glyph, { free: true });
-    if (other.count <= seen.count || !other.frame) return seen;
-    const f = other.frame;
-    return { ...other, frame: { x: 2 * x - f.x, y: f.y, w: -f.w, h: f.h } };
+    const x = centre(strokes.flat()).x, other = traceParts(mirror(strokes, x), glyph, { free: true }), f = other.frame;
+    const turned = other.count > seen.count && f ? { ...other, frame: { x: 2 * x - f.x, y: f.y, w: -f.w, h: f.h } } : null;
+    if (turned && (turned.count === glyph.strokes.length || standsThere(strokes, turned, glyph))) return turned;
+    return standsThere(strokes, seen, glyph) ? seen : { matched: new Set(), count: 0, next: 0 };
   }
   /**
    * Her strokes the way a tag, a sign or a banner needs them: a letter she wrote small, or
@@ -811,6 +833,14 @@ export class Coach {
     return null;
   }
 
+  /** Would this letter's guide stand off the paper there? Then it does not go: she could never
+   * finish it. (A picture's page follows its guide instead, strip-layout.js.) */
+  _offPaper(l, frame = l.frame) {
+    const f = this._frames?.[l.index], b = glyphInk(l.glyph), P = this.paper; if (this.drawing || !frame || !f || !P) return false;
+    const X = v => f.x + (frame.x + v * frame.w / 100) * f.w / 100, Y = v => f.y + (frame.y + v * frame.h / 100) * f.h / 100;
+    return Math.min(X(b.x), X(b.x + b.w)) < 0 || Math.max(X(b.x), X(b.x + b.w)) > P.w || Y(b.y) < 0 || Y(b.y + b.h) > P.h;
+  }
+
   /** Part of a letter, drawn her size and in her place: the guide comes to her. */
   _begun() {
     const l = this.letters[this.active]; if (!l || l.done || l.frame) return null;
@@ -823,7 +853,7 @@ export class Coach {
       const a = bounds(like.s), b = bounds(targets[i]), k = Math.max(a.w, a.h) / Math.max(b.w, b.h, 1); if (k < .3 || k > 1.5) continue;
       const c = centre(like.s), m = centre(targets[i]); frame = { x: c.x - m.x * k, y: c.y - m.y * k, w: 100 * k, h: 100 * k };
     }
-    if (!frame) return null;
+    if (!frame || this._offPaper(l, frame)) return null;
     const was = { frame: l.frame, matched: l.matched }; l.frame = { x: frame.x, y: frame.y, w: frame.w, h: frame.h };
     const read = strokes.map(s => this.inFrame(l.index, [s])[0]), matched = guidedParts(read, l.glyph);
     if (!matched.size || matched.size >= l.parts) { Object.assign(l, was); return null; }
@@ -839,6 +869,8 @@ export class Coach {
     const l = this.letters[letter]; if (stageLevel(l.stage) >= 3) return null;
     const mine = this.strokes.filter(s => s.letter === letter && (!s.free || this._due)), strokes = [...mine.map(s => s.pts), pts], seen = this._seen(strokes, l.glyph);
     if (!seen.frame || seen.count <= had) return null;
+    // The guide goes for the line she has just drawn, so that line has to be part of the picture there.
+    if (!standsThere([pts], seen, l.glyph)) return null;
     const f = seen.frame, k = Math.abs(f.w) / 100; if (k < .28 || k > 1.6) return null;
     const was = l.frame; l.frame = { ...f }; const matched = guidedParts(strokes.map(s => this.inFrame(letter, [s])[0]), l.glyph);
     if (matched.size <= had) { l.frame = was; return null; }
@@ -993,7 +1025,7 @@ export class Coach {
       if (view.blank && view.seen.count < l.parts) {
         // Blank paper: what an unfinished letter shows may still be re-read.
         l.matched = new Set(view.seen.matched);
-        if (view.seen.frame) l.frame = { ...view.seen.frame };
+        if (view.seen.frame && !this._offPaper(l, view.seen.frame)) l.frame = { ...view.seen.frame };
         steps.push({ letter, parts: view.gained, fixed: false, done: false });
         continue;
       }
@@ -1217,7 +1249,7 @@ export class Coach {
 
   _easier(l) {
     // Blank paper comes back as dots on her own letter, at her size, not as a new page.
-    if (l.stage === STAGE_PAPER) { l.stage = STAGE_DOTS; this._reread(l); }
+    if (l.stage === STAGE_PAPER) { l.stage = STAGE_DOTS; if (this._offPaper(l)) l.frame = null; this._reread(l); }
     else l.stage = Math.max(STAGE_ROAD, l.stage - 1);
   }
 
@@ -1355,7 +1387,7 @@ export class Coach {
     const flipped = this.drawing ? { count: 0 } : traceParts(mirror(strokes, x), l.glyph, { copyModel: true });
     const seen = this._seen(strokes, l.glyph);
     const backwards = !this.drawing && (seen.count === l.parts || (flipped.count === l.parts && isMirrored(strokes, l.char, l.glyph)));
-    if (seen.frame && !backwards) l.frame = { ...seen.frame };
+    if (seen.frame && !backwards && !this._offPaper(l, seen.frame)) l.frame = { ...seen.frame };
     l.matched = backwards ? new Set() : new Set(seen.matched);
     const missing = this.missing(l.index);
     const part = backwards ? (missing.find(i => partName(l.glyph, i) !== 'stem') ?? missing[0]) : missing[0];
@@ -1370,8 +1402,10 @@ export class Coach {
       if (backwards) { l.frame = this._frameFromStem(l, strokes, flipped); l.stage = STAGE_DOTS; }
       else this._easier(l);
       const keep = ink.filter(s => { const r = readStroke(this.inFrame(l.index, [s.pts])[0], l.glyph); return r.share >= 0.62 && r.far < 0.3; });
-      loose = ink.filter(s => !keep.includes(s)).map(s => s.pts);
-      if (loose.length) this._drop(ink.filter(s => !keep.includes(s)).map(s => s.id));
+      const rest = ink.filter(s => !keep.includes(s));
+      // On a picture they stay where she put them, as her own lines do beside a guide.
+      if (this.drawing) for (const s of rest) s.free = true;
+      else { loose = rest.map(s => s.pts); if (loose.length) this._drop(rest.map(s => s.id)); }
       if (backwards) this._settleIn(l);
       this._reread(l);
     }
@@ -1540,6 +1574,8 @@ export class Coach {
     if (Array.isArray(raw.card)) { this.card = true; this.T = { ...this._T, ...CARD_WAITS }; this.letters.forEach((l, i) => { l.shown = !!raw.card[i]; }); }
     this.touched = Number.isInteger(raw.touched) ? raw.touched : null;
     this.active = Number.isInteger(raw.active) ? Math.max(0, Math.min(this.letters.length - 1, raw.active)) : 0;
+    // A page kept from when a few marks could carry the guide off: it goes back to its place. Her lines stay.
+    if (this.drawing) for (const l of this.letters) if (l.frame && !l.done && l.glyph && !hasBody(l.matched, l.glyph)) { l.frame = null; l.own = false; this._rebuild(l); }
     this._pickActive();
     return true;
   }

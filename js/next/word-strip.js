@@ -215,11 +215,25 @@ export class WordStrip {
   _layoutFor(focus) {
     if (this.drawing) {
       const clue = focus != null && this.coach._clue, gap = clue && this.coach.gapOf(0, clue.part);
-      const near = gap?.length ? gap.reduce((m, p) => ({ x: m.x + p.x / gap.length, y: m.y + p.y / gap.length }), { x: 0, y: 0 }) : null;
-      const g = this.coach.letters[0].glyph, ink = g.strokes.length ? bounds(targetStrokes(g).flat()) : undefined;
-      return layoutSheet(this.W, this.H, { clear: this.lights ? 50 : 6, near, ink });
+      const near = gap?.length ? bounds(gap) : null;
+      const g = this.coach.letters[0].glyph, model = targetStrokes(g).flat(), ink = model.length ? bounds(model) : undefined;
+      return layoutSheet(this.W, this.H, { clear: this.lights ? 50 : 6, near, ink, guide: ink && bounds(this.coach.fromFrame(0, model)), hers: this._drawn() });
     }
     return layoutStrip(this.word, this.W, this.H, { focus, top: this.lights ? (this.H < 300 ? 22 : 38) : 0, clear: this.lights ? 62 : 0 });
+  }
+
+  /** The box round all she has drawn on this picture, the width of her line too. A line that ran
+   * off the paper counts as far as the paper went, so the page never moves for what she drew on it. */
+  _drawn() {
+    const on = this._shown || { x: -150, y: -150, w: 400, h: 400 }, inside = p => p.x >= on.x && p.x <= on.x + on.w && p.y >= on.y && p.y <= on.y + on.h;
+    const pts = [...this.coach.strokes, ...this.coach.pool].flatMap(s => s.pts.filter(inside)); if (!pts.length) return null;
+    const b = bounds(pts), half = (this.ink.width || 5.4) / 2, x = Math.max(on.x, b.x - half), y = Math.max(on.y, b.y - half);
+    return { x, y, w: Math.min(on.x + on.w, b.x + b.w + half) - x, h: Math.min(on.y + on.h, b.y + b.h + half) - y };
+  }
+  /** What part of the picture's own square the paper shows (all it has shown, since she came). */
+  _showing(f) {
+    const at = { x: -f.x * 100 / f.w, y: -f.y * 100 / f.h, w: this.W * 100 / f.w, h: this.H * 100 / f.h }, was = this._shown;
+    this._shown = was ? bounds([was, at].flatMap(b => [{ x: b.x, y: b.y }, { x: b.x + b.w, y: b.y + b.h }])) : at;
   }
 
   /** Fit the word to the space it has now. Never in the middle of a stroke. */
@@ -235,14 +249,14 @@ export class WordStrip {
     const w = this.page.clientWidth, h = this.page.clientHeight;
     if (!w || !h) return;
     const same = w === this.W && h === this.H && !first;
-    this.W = w; this.H = h;
+    this.W = w; this.H = h; this.coach.paper = { w, h };
     const dpr = Math.min(2, globalThis.devicePixelRatio || 1);
     if (!same || this._dpr !== dpr) {
       this._dpr = dpr;
       for (const c of [this.inkCanvas, this.liveCanvas]) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); c.getContext('2d')?.setTransform(dpr, 0, 0, dpr, 0, 0); }
     }
     const next = this._layoutFor(this.coach.zoom);
-    this.layout = next; this._move_ = null;
+    this.layout = next; this._move_ = null; this.el.classList.toggle('is-closer', !!next.zoomed);
     this.frames = next.frames;
     this._placed();
   }
@@ -259,7 +273,7 @@ export class WordStrip {
   /** Bring a letter closer, or let it go back to its place in the word. */
   _focus() {
     const next = this._layoutFor(this.coach.zoom);
-    const far = next.frames.some((f, i) => Math.abs(f.x - this.frames[i].x) > 1 || Math.abs(f.w - this.frames[i].w) > 1);
+    const far = next.frames.some((f, i) => Math.abs(f.x - this.frames[i].x) > 1 || Math.abs(f.y - this.frames[i].y) > 1 || Math.abs(f.w - this.frames[i].w) > 1);
     this.layout = next;
     this.el.classList.toggle('is-closer', !!next.zoomed);
     if (!far) return;
@@ -313,6 +327,7 @@ export class WordStrip {
     bus.emit('stroke:end', info.discarded ? { cancelled: true, discarded: true } : {});
     const wipe = () => this.liveCanvas.getContext('2d')?.clearRect(0, 0, this.W, this.H);
     if (info.discarded) { this.coach.penDown = false; this.coach.quietSince = clock(); wipe(); this._carryOn(live); return; }
+    if (this.drawing) this._showing(live.frames[0]);
     const decision = this.coach.lift(live.pts, live.frames, clock(), this.ink.pen || null);
     this._decide(decision, live);
     this._paintInk(clock());
@@ -356,7 +371,7 @@ export class WordStrip {
   _missed(d) {
     play(SOUND.hint);
     if (d.index != null && d.counted !== false || d.left) this._later(Math.max(260, SAY_QUIET_MS - (clock() - this._liftedAt)), () => this._say(clueLine(d), d.letter + ':' + (d.part ?? d.index)));
-    if (d.help) this._later(HELP_AFTER_MISS_MS, () => this._help(d.help));
+    if (d.help) this._later(HELP_AFTER_MISS_MS, () => this._help(d.help)); else if (this.drawing) this._focus();
     this._paintTools(); this.onChange(this.state());
   }
 
@@ -520,7 +535,7 @@ export class WordStrip {
       this._missed(d);
       return;
     }
-    if (d.zoom) this._focus();
+    if (d.zoom || this.drawing) this._focus();
     if (d.hushed) return;      // only to be seen
     if (d.level >= 2) play(SOUND.hint);
     if (d.level >= 2) this._say(this.coach.strokes.length ? clueLine(d) : LINES.start, d.letter + ':' + (d.part ?? d.index));

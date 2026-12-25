@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "cb0726dfb7e8";
+const CACHE_VERSION = "ab55c526610f";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -8255,7 +8255,7 @@ const PRECACHE_REVISIONS = {
   "./css/next/stories.css": "2095f1514d13",
   "./css/next/stroke.css": "62e56f25e8a3",
   "./css/next/till.css": "3dbe1f327517",
-  "./css/next/word-strip.css": "06842299f06e",
+  "./css/next/word-strip.css": "cd9bc21ff91b",
   "./css/next/words-room.css": "fb173dd74044",
   "./css/parent.css": "e1ffb80c5efc",
   "./css/picnic.css": "5a5f6dd9f06d",
@@ -8281,8 +8281,8 @@ const PRECACHE_REVISIONS = {
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/way-back.css": "d48c5cf155fe",
   "./css/word-alive.css": "3d0370737445",
-  "./demo.html": "10d5655ad2e4",
-  "./index.html": "98877095e61a",
+  "./demo.html": "62ae497b7387",
+  "./index.html": "a5dfc7c6697c",
   "./js/app.js": "6895e0b06da8",
   "./js/audio/ending-sounds.js": "440e239d6aac",
   "./js/audio/music.js": "db0cc486b379",
@@ -8476,11 +8476,11 @@ const PRECACHE_REVISIONS = {
   "./js/next/cat/plan.js": "98079f184c55",
   "./js/next/cat/prints.js": "97db725f25db",
   "./js/next/cat/save.js": "c3c5971dab9e",
-  "./js/next/changes.js": "8a19c58e6937",
+  "./js/next/changes.js": "e67234c60076",
   "./js/next/clinic/claws.js": "77011bac2cc3",
   "./js/next/clinic/plan.js": "0960b5219afd",
   "./js/next/clinic/room.js": "bd2ab668750d",
-  "./js/next/coach.js": "941664d22183",
+  "./js/next/coach.js": "07c095536c3b",
   "./js/next/crawl/crawl.js": "21ee068fece9",
   "./js/next/crawl/crawler.js": "0eb41a2bb840",
   "./js/next/crawl/land.js": "098b99c44a1b",
@@ -8600,7 +8600,7 @@ const PRECACHE_REVISIONS = {
   "./js/next/stories/stage.js": "7cc03f23cc1e",
   "./js/next/stories/walkon.js": "d26bfc3e91b9",
   "./js/next/stories/water.js": "0414a0cbe7f5",
-  "./js/next/strip-layout.js": "6794da7f33f6",
+  "./js/next/strip-layout.js": "d3bfd82e72f2",
   "./js/next/stroke-look.js": "8ac477ecbb0b",
   "./js/next/till/book.js": "cd07a7882656",
   "./js/next/till/layout.js": "6131f4833c07",
@@ -8608,7 +8608,7 @@ const PRECACHE_REVISIONS = {
   "./js/next/today.js": "30cc9852834d",
   "./js/next/whereabouts.js": "3afe8f6e5c2a",
   "./js/next/word-places.js": "d06dab2fbcd3",
-  "./js/next/word-strip.js": "b02017f54cf9",
+  "./js/next/word-strip.js": "ea750992c3b6",
   "./js/next/word-where-more.js": "5d3a58d8a3bc",
   "./js/next/word-where.js": "9b545be01028",
   "./js/next/words-about.js": "e9547cdf8168",

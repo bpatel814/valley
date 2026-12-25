@@ -65,17 +65,39 @@ export function layoutStrip(word, width, height, { focus = null, left = 0, right
   return { k, frames, line, tall: (FOOT - TOP) * k, zoomed: scales.some(s => s !== k) };
 }
 
+/** The least that has to change so that everything in `holds` is on the paper: moved if that
+ * is enough, else made smaller too. `side` and `top` are the pixels a box keeps from the edge. */
+function heldOn(f, width, height, holds) {
+  if (!holds.length) return f;
+  let k = f.w / 100;
+  for (const a of holds) for (const b of holds) {
+    const wide = b.x + b.w - a.x, tall = b.y + b.h - a.y;
+    if (wide > 0) k = Math.min(k, (width - a.side - b.side) / wide);
+    if (tall > 0) k = Math.min(k, (height - a.top - b.side) / tall);
+  }
+  const place = (at, low, high) => Math.min(high, Math.max(low, at)), shrunk = f.w - 100 * k;
+  return { w: 100 * k, h: 100 * k,
+    x: place(f.x + shrunk / 2, Math.max(...holds.map(b => b.side - b.x * k)), Math.min(...holds.map(b => width - b.side - (b.x + b.w) * k))),
+    y: place(f.y + shrunk / 2, Math.max(...holds.map(b => b.top - b.y * k)), Math.min(...holds.map(b => height - b.side - (b.y + b.h) * k))) };
+}
+
 /** One big picture on its page: its own ink (`ink`, a box on a 0..100 square) fitted under
- * the lights, as large as the page allows. `near` is a
- * place on it ({ x, y }) to bring closer; the page follows as far as its own edges. */
-export function layoutSheet(width, height, { clear = 0, near = null, closer = 1.55, ink = { x: 0, y: 0, w: 100, h: 100 }, pad = 7, foot = 0 } = {}) {
+ * the lights, as large as the page allows. `guide` is where the guide really stands (it may
+ * have come to her) and `hers` is all she has drawn: whatever shape the page has now, both
+ * are on it. `near` is a place ({ x, y, w, h }) to bring closer, never so close that it does
+ * not fit; the page follows as far as its own edges. */
+export function layoutSheet(width, height, { clear = 0, near = null, closer = 1.55, ink = { x: 0, y: 0, w: 100, h: 100 }, pad = 7, foot = 0, guide = null, hers = null } = {}) {
   const roomW = Math.max(60, width - 12), roomH = Math.max(60, height - clear - foot - 12);
   const k = Math.min(roomW / (ink.w + pad * 2), roomH / (ink.h + pad * 2), Math.min(roomW, roomH) / 100 * 1.4), size = 100 * k;
-  const home = { x: width / 2 - (ink.x + ink.w / 2) * k, y: clear + (height - clear - foot) / 2 - (ink.y + ink.h / 2) * k, w: size, h: size };
-  if (!near) return { k, frames: [home], line: home.y + size, tall: size, zoomed: false };
-  const big = size * closer, keep = (low, high, v) => Math.min(Math.max(low, high), Math.max(Math.min(low, high), v));
-  const x = keep(8, width - 8 - big, width / 2 - near.x * big / 100), y = keep(clear + 4, height - foot - 8 - big, clear + (height - clear - foot) / 2 - near.y * big / 100);
-  return { k, frames: [{ x, y, w: big, h: big }], line: y + big, tall: size, zoomed: true };
+  const middle = { x: width / 2 - (ink.x + ink.w / 2) * k, y: clear + (height - clear - foot) / 2 - (ink.y + ink.h / 2) * k, w: size, h: size };
+  const home = heldOn(middle, width, height - foot, [guide && { ...guide, side: 12, top: clear + 8 }, hers && { ...hers, side: 0, top: 0 }].filter(Boolean));
+  if (!near) return { k: home.w / 100, frames: [home], line: home.y + home.h, tall: home.h, zoomed: false };
+  const place = { w: 0, h: 0, ...near }, unit = home.w / 100, much = Math.max(1, Math.min(closer, (width - 32) / Math.max(1, place.w * unit), (height - foot - clear - 24) / Math.max(1, place.h * unit)));
+  // As far as the edge of everything there is on the page, and no further.
+  const all = [{ x: 0, y: 0, w: 100, h: 100 }, guide, hers].filter(Boolean), big = home.w * much, u = big / 100, keep = (low, high, v) => Math.min(Math.max(low, high), Math.max(Math.min(low, high), v));
+  const x = keep(8 - Math.min(...all.map(b => b.x)) * u, width - 8 - Math.max(...all.map(b => b.x + b.w)) * u, width / 2 - (place.x + place.w / 2) * u);
+  const y = keep(clear + 4 - Math.min(...all.map(b => b.y)) * u, height - foot - 8 - Math.max(...all.map(b => b.y + b.h)) * u, clear + (height - clear - foot) / 2 - (place.y + place.h / 2) * u);
+  return { k: unit, frames: [{ x, y, w: big, h: big }], line: y + big, tall: home.h, zoomed: true };
 }
 
 export const mixFrames = (a, b, u) => b.map((to, i) => {

@@ -9,6 +9,8 @@
 .nx-strip__page { position: relative; flex: 1 1 auto; min-width: 0; min-height: 0; order: 2; touch-action: none; }
 .nx-strip__page > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 .nx-strip__ink { z-index: 2; pointer-events: none; }
+/* Closer, a picture runs past the page: her line and the guide under it end at the same edge. */
+.nx-strip.is-closer .stroke-look-under { overflow: hidden; }
 .nx-strip__live { z-index: 3; }
 /* The string of lights keeps to its own strip of paper above the letters. */
 .nx-strip .stroke-look-trail { --sl-trail-top: 6px; padding: 5px 12px; }
