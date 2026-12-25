@@ -8,7 +8,7 @@ import sfx from '../../audio/sfx.js';
 import { PEOPLE, PLANS, catArt, planCase, nextFaces, lineUp, trailsOf, fits, thieves, hides, jokeArt, CHOCOLATE } from './plan.js';
 import { loadCat, saveCat } from './save.js';
 import { catLayout, spots, along, printSpots } from './layout.js';
-import { footprint, stamp, picture } from './prints.js';
+import { footprint, stamp, picture, forget } from './prints.js';
 import { Paper, printMarks } from '../shop/paper.js';
 
 const el = (cls, tag = 'div') => Object.assign(document.createElement(tag), { className: cls });
@@ -40,7 +40,7 @@ class Mystery {
     this.table = press('cm-table', 'The cookies', () => this.countCookies()); this.plate = el('cm-plate'); this.table.append(pic(catArt('table'), 'cm-table-art'), this.plate);
     this.quilt = press('cm-quilt', 'Somebody under a blanket'); this.quilt.append(pic(catArt('quilt-a'))); this.quilt.hidden = true;
     this.people.append(this.thing, this.table, this.quilt);
-    this.night = el('cm-night'); this.shade = el('cm-shade'); this.night.append(this.shade); this.eyes = el('cm-eyes'); this.eyes.append(el('', 'i'), el('', 'i')); this.eyes.hidden = true;
+    this.moon = el('cm-moon'); this.night = el('cm-night'); this.shade = el('cm-shade'); this.night.append(this.shade, this.moon); this.eyes = el('cm-eyes'); this.eyes.append(el('', 'i'), el('', 'i')); this.eyes.hidden = true;
     this.lamp = el('cm-lamp'); this.lamp.append(pic(catArt('lamp'))); this.cord = press('cm-cord', 'Pull the lamp cord'); this.cord.append(pic(catArt('cord')));
     this.air = el('cm-air'); this.hand = el('cm-hand'); this.hand.innerHTML = HAND; this.hand.hidden = true;
     root.append(this.room, this.doorway, this.frames, this.floor, this.people, this.night, this.eyes, this.lamp, this.cord, this.air, this.hand);
@@ -57,7 +57,7 @@ class Mystery {
     const W = this.root.clientWidth, H = this.root.clientHeight; if (!W || !H) return;
     if (this.held) this.letGo(true);
     const L = this.L = catLayout(W, H, { door: this.case?.trick === 'door' }); this.root.classList.toggle('is-tall', L.tall);
-    const src = catArt(L.tall ? 'room-tall' : 'room'); if (!this.room.src.endsWith(src)) this.room.src = src; put(this.room, L.room); put(this.doorway, L.door);
+    const src = catArt(L.tall ? 'room-tall' : 'room'); if (!this.room.src.endsWith(src)) this.room.src = src; put(this.room, L.room); put(this.doorway, L.door); Object.assign(this.moon.style, { left: L.door.x + L.door.w / 2 - W * .75 + 'px', top: L.door.y + L.door.h + 'px', width: W * 1.5 + 'px', height: H - L.door.y - L.door.h + 'px' });
     Object.assign(this.table.style, { left: L.table.x + 'px', top: L.table.y + 'px', width: L.table.w + 'px', zIndex: 10 + Math.round(L.table.y) });
     const t = PLANS[this.case?.plan]; Object.assign(this.thing.style, { left: L.thing.x + 'px', top: L.thing.y + 'px', width: L.thing.w * (t?.size || 1) + 'px', zIndex: 10 + L.thing.y });
     Object.assign(this.lamp.style, { left: L.lamp.x + 'px', top: L.lamp.y + 'px', width: L.lamp.w + 'px' });
@@ -97,6 +97,7 @@ class Mystery {
     this.dress(); this.setCookies(0); this.keep('paint'); await this.paint();
   }
   dress() {
+    forget();
     const c = this.case, t = PLANS[c.plan]; this.thing.firstChild.src = catArt(t.thing); this.thing.classList.remove('is-used'); this.thing.hidden = false; this.clearTrails(); this.quilt.hidden = true; this.setNight(false);
     for (const f of this.figs.values()) f.el.classList.remove('is-clear', 'is-chewing');
     this.setLine(c.cast); this.setPhase('dress'); this.arrange(); for (const n of ['quilt-a', 'quilt-b', 'quilt-c', ...c.cast.flatMap(id => ['held-' + id, 'joke-' + id, 'face-' + id + '-hold', 'face-' + id + '-laugh', 'mask-' + id]), t.pose, t.after || t.thing, ...(c.trick === 'door' ? ['walk-a', 'walk-b', 'spin'].map(n => 'daddy-' + n) : [])]) void picture(catArt(n));
@@ -389,7 +390,7 @@ class Mystery {
   async leave() { if (this.paper && this.now) { this.save.feet[this.now] = this.paper.marks; } if (this.case && this.savedPhase) await this.keep(); }
   destroy() {
     this.alive = false; clearInterval(this.idleTimer); clearTimeout(this.giggleOff); for (const t of this.timers) clearTimeout(t); for (const stop of [...this.stops]) stop(); if (this.held?.raf) cancelAnimationFrame(this.held.raf); cancelAnimationFrame(this.raf);
-    this.handMove?.cancel(); this.resize?.disconnect(); this.paper?.destroy(); this.home?.destroy?.(); this.mute?.destroy?.(); sfx.stopScratch?.(); this.root?.remove();
+    this.handMove?.cancel(); this.resize?.disconnect(); this.paper?.destroy(); this.home?.destroy?.(); this.mute?.destroy?.(); sfx.stopScratch?.(); this.root?.remove(); forget();
   }
 }
 function loadStyles() {

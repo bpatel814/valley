@@ -41,12 +41,15 @@
 .cm-prowl { position: absolute; left: 0; top: 0; width: auto; }
 
 /* the dark, and her own little light */
-.cm-night { --r: 170px; overflow: hidden; position: absolute; inset: 0; z-index: 6000; pointer-events: none; opacity: 0; background: rgba(20, 17, 58, .93); transition: opacity .16s; }
+.cm-night { --r: 170px; overflow: hidden; position: absolute; inset: 0; z-index: 6000; pointer-events: none; opacity: 0; background: rgba(24, 21, 70, .84); transition: opacity .16s; }
 .cm-night.is-on { opacity: 1; }
 /* Her light is one big painted sheet with a hole in it. Moving it costs nothing; repainting the dark did. */
 .cm-night.is-lit { background: none; }
-.cm-shade { position: absolute; left: 0; top: 0; width: 250vmax; height: 250vmax; opacity: 0; will-change: transform; background: radial-gradient(circle var(--r) at 50% 50%, rgba(255, 214, 110, .10) 0 62%, rgba(20, 17, 58, .93) 100%); }
+.cm-shade { position: absolute; left: 0; top: 0; width: 250vmax; height: 250vmax; opacity: 0; will-change: transform; background: radial-gradient(circle var(--r) at 50% 50%, rgba(255, 214, 110, .10) 0 62%, rgba(24, 21, 70, .84) 100%); }
 .cm-night.is-lit .cm-shade { opacity: 1; }
+/* moonlight falling in at the doorway: a soft pool, so nothing in it is cut by an edge */
+.cm-moon { position: absolute; background: radial-gradient(ellipse 50% 100% at 50% 0, rgba(182, 204, 255, .34), rgba(160, 188, 255, .16) 45%, rgba(160, 188, 255, 0) 100%); }
+.is-dark .cm-quilt > img { filter: brightness(1.32) saturate(1.1); }
 .cm-eyes { position: absolute; left: 0; top: 0; z-index: 6100; pointer-events: none; }
 .cm-eyes[hidden], .cm-hand[hidden], .cm-quilt[hidden], .cm-print[hidden] { display: none; }
 .cm-eyes i { position: absolute; width: 17px; height: 15px; border-radius: 50%; background: radial-gradient(circle, #2a1d12 0 24%, #ffd23c 28%); box-shadow: 0 0 10px #ffce3a; animation: cm-blink 2.7s infinite; }

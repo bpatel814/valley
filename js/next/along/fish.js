@@ -33,7 +33,7 @@ export class FishAct extends Act {
     if (this.phase === 'draw' && Math.abs(this.goal - me.x) < 0.02) this.goal = 0.42 + Math.random() * 0.46;
     const go = this.goal - me.x, step = Math.sign(go) * Math.min(Math.abs(go), dt / 1000 * (this.phase === 'draw' ? 0.13 : 0.55)); me.x += step;
     if (Math.abs(go) > 0.015) this.turn(go);
-    for (const [i, f] of (this.school || []).entries()) { const lead = i ? this.school[i - 1] : me; f.pose = { tail: { rot: Math.sin(t / 90 + i) * 0.42 }, eye: { sx: 1, sy: 1 } }; const gx = lead.x - (me.mirror === this.right ? 1 : -1) * 0.15 - f.x; f.x += gx * Math.min(1, dt / 420); f.y += (-10 - (i % 3) * 5 + Math.sin(t / 400 + i) * 1.5 - f.y) * Math.min(1, dt / 300); f.mirror = me.mirror; }
+    for (const [i, f] of (this.school || []).entries()) { const lead = i ? this.school[i - 1] : me; f.pose = { tail: { rot: Math.sin(t / 90 + i) * 0.42 }, eye: { sx: 1, sy: 1 } }; const gx = Math.max(0.07, Math.min(0.93, lead.x - (me.mirror === this.right ? 1 : -1) * 23 / s.wide)) - f.x; f.x += gx * Math.min(1, dt / 420); f.y += (-9 - (i % 2) * 11 + Math.sin(t / 400 + i) * 1.5 - f.y) * Math.min(1, dt / 300); f.mirror = me.mirror; }
   }
   /** The guide's fish looks left. Hers may look either way; either way it swims nose first. */
   turn(go) { const faces = this.pic.faces || -1; this.me.mirror = (go > 0) === (faces < 0); this.right = faces < 0; }
@@ -63,7 +63,7 @@ export class FishAct extends Act {
 
   async play() {
     const s = this.s, cat = this.cat; this.phase = 'play'; this.goal = 0.75; void s.to(this.me, { size: 46 }, 400);
-    this.school = Array.from({ length: this.many([0, 1, 2, 4, 6]) }, (_, i) => s.add({ puppet: this.another(i), x: 1.1 + i * 0.1, y: -16, size: 27 + (i % 3) * 3, z: 2, from: 'middle', pose: {}, faces: this.pic.faces }));
+    this.school = Array.from({ length: this.many([0, 1, 2, 4, 6]) }, (_, i) => s.add({ puppet: this.another(i), x: 1.1 + i * 0.1, y: -16, size: 23 + (i % 3) * 3, z: 2, from: 'middle', pose: {}, faces: this.pic.faces }));
     s.pose(cat, this.img.crouch);
     // One: right over his head.
     this.room.hint(0.62, 30); await s.wait(500); await this.forTouch(5200); this.room.hint(null);

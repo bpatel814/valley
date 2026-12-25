@@ -1135,6 +1135,8 @@ const cuts = {
   chuckle: [10.040,2], foot: [12.120,.245], toe: [12.445,.40],
   munch: [12.925,.586], air: [13.591,.45], giggle: [14.121,.45], cloth: [14.651,.493],
   pulse: [15.224,1.90], jet: [17.204,1.261], vapor: [18.545,.83],
+  quack: [19.455,.355], lump: [19.890,.23], swell: [20.200,1.518],
+  tipout: [21.798,.82], nose: [22.698,.81], sneeze: [23.588,1.453], liftoff: [25.121,3.045],
 };
 let hands, fetchingHands, nextAttempt = 0, contactIndex = 0;
 const contacts = ['bead','pit','snap'];
@@ -1155,7 +1157,7 @@ function warmHands() {
     .then(r => { if (!r.ok) throw Error(); return r.arrayBuffer(); })
     .then(bytes => ac.decodeAudioData(bytes))
     .then(buffer => {
-      if (buffer.duration < 19.44 || buffer.duration > 19.53) throw Error();
+      if (buffer.duration < 28.23 || buffer.duration > 28.33) throw Error();
       // Some decoders retain the MP3 priming frames. Locate the first knock.
       const pcm = buffer.getChannelData(0);
       const onset = pcm.findIndex(v => Math.abs(v) > .15) / buffer.sampleRate;
@@ -1194,6 +1196,14 @@ const gestures = {
   clinic_strip: ['doctor_plaster', 225, ['fold',.75,0,1.11], ['tip',.55,.155]],
   fire_jet: ['pour', 760, ['jet',.55,0,.92]],
   steam: ['whoosh', 540, ['vapor',.71]],
+  quack: ['duck_call', 240, ['quack',.62,0,1.11]],
+  hose_duck: ['duck_call', 290, ['lump',.65,0,1.21], ['quack',.71,.134]],
+  hose_lump: ['shop_pop', 78, ['lump',.69,0,1.12]],
+  hose_swell: ['stretch', 1280, ['swell',.72]],
+  elephant_in: ['mandir_sniff', 720, ['nose',.92,0,1.09]],
+  elephant_sneeze: ['mandir_choo', 1380, ['sneeze',.97]],
+  pour: ['splash', 620, ['tipout',.66]],
+  blast: ['rocket', 2730, ['liftoff',.76]],
   market_mixup: ['squeak', 330, ['spring',.74,0,1.21]],
   market_fix: ['shop_coin', 160, ['beep',1], ['wood',1.1,.16], ['fold',.85,.29,1.2]],
   market_bag: ['unwrap', 300, ['crinkle',1.04,0,1.14]],
@@ -1207,6 +1217,9 @@ const gestures = {
   ink_fix: ['pop', 160, ['wood',.99], ['beep',.55,.065,1.12]],
   ink_done: ['ding', 380, ['snap',.87], ['bell',.62,.058,1.05]],
   ink_undo: ['draw', 140, ['fold',.77,0,1.42]],
+  way_step: ['step', 188, ['foot',.45,0,.89]],
+  way_tug: ['unwrap', 420, ['cloth',.50,0,1.13]],
+  way_mend: ['place', 250, ['fold',.65,0,1.28], ['wood',.93,.135,.94]],
 };
 function gesture(key) {
   const [fallback, gap, ...layers] = gestures[key];

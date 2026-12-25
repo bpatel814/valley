@@ -1,0 +1,95 @@
+/* paint-box.css - Paint and stamp with one box of crayons. Loaded after studio.css; the screen
+   and its rules stay there, this only lays out what she sees. Every target is 84 px or more on
+   the iPad, and nothing is shown that cannot be used right now. */
+.studio .studio-button.is-crayon, .studio .studio-choice.is-crayon {
+  position: relative; padding: 0; border: 0; background: none; box-shadow: none; border-radius: 18px; overflow: visible;
+  width: 100%; height: 100%; min-width: 0; min-height: 0; transform: none;
+}
+.studio .is-crayon .studio-swatch { display: none; }
+/* The painting lies on the diagonal. Stand it up and crop its empty corners away. */
+.studio .is-crayon .crayon-face { position: absolute; left: 50%; top: 50%; width: auto; height: 122%; aspect-ratio: 1; transform: translate(-50%, -50%) rotate(45deg); filter: drop-shadow(0 4px 2px rgb(50 30 20 / .35)); transition: transform .16s ease-out; pointer-events: none; }
+.studio .is-crayon.is-selected { background: none; border: 0; box-shadow: none; outline: 0; }
+.studio .is-crayon.is-selected .crayon-face { transform: translate(-50%, -64%) rotate(45deg) scale(1.2); filter: drop-shadow(0 0 3px #fff) drop-shadow(0 0 7px #ffd45e) drop-shadow(0 8px 4px rgb(50 30 20 / .35)); }
+.studio .is-crayon:active .crayon-face { transform: translate(-50%, -44%) rotate(45deg) scale(.95); }
+.studio .studio-wax-star { position: absolute; width: 40%; height: auto; flex: none; right: 0; top: 6%; pointer-events: none; }
+.studio .studio-wax-star.is-1 { width: 26%; right: auto; left: 6%; top: 34%; }
+.studio .studio-wax-star.is-2 { width: 30%; right: 2%; top: 62%; }
+
+/* One button swaps crayons for stamps and back: only the other one is ever shown. */
+.studio.is-brush .studio-tool[data-brush="plain"], .studio.is-stamp .studio-tool[data-tool="stamp"], .studio.is-stamp .studio-brush-sample { display: none; }
+.studio .studio-tool[data-tool="stamp"], .studio .studio-tool[data-brush="plain"] { width: 100%; height: 92px; padding: 6px; border: 0; border-radius: 24px; background: #fffaf0; box-shadow: 0 5px 0 #d9b57e, 0 9px 12px rgb(50 30 20 / .22); }
+.studio-box-face { position: relative; display: block; width: 100%; height: 100%; }
+.studio-box-face canvas { position: absolute; left: 26%; top: -4%; height: 108%; width: auto; transform: rotate(14deg); }
+.studio-box-face canvas:first-child { left: 0; transform: rotate(-4deg); }
+.studio-box-face canvas:last-child { left: 46%; transform: rotate(34deg); }
+
+/* What makes sense right now, big. */
+.studio .studio-actions .studio-button { flex: 0 0 auto; width: 104px; height: 104px; min-width: 84px; min-height: 84px; padding: 13px; border: 0; border-radius: 30px; box-shadow: 0 6px 0 rgb(60 40 60 / .24), 0 11px 14px rgb(50 30 20 / .2); }
+.studio .studio-actions .studio-button[hidden] { display: none !important; }
+.studio .studio-paper-choice { width: 92px; height: 92px; border-radius: 24px; }
+
+@media (orientation: landscape) {
+  /* On their sides at the edge of the table, points toward the paper. The one in use slides out. */
+  .studio .studio-materials { display: flex; flex-direction: column; justify-content: flex-end; gap: 0; padding: 116px 0 14px; }
+  .studio .studio-tray, .studio .studio-main.has-capacity-cue .studio-tray { order: 1; display: grid; grid-template-columns: 1fr; grid-auto-rows: minmax(0, 66px); gap: 0; width: 100%; min-height: 0; flex: 0 1 auto; }
+  .studio .studio-tools { order: 2; display: grid; grid-template-columns: 1fr; gap: 0; width: 100%; flex: none; }
+  .studio.is-brush .studio-tools { grid-template-rows: 66px 66px 92px; }
+  .studio .studio-materials { position: relative; z-index: 3; }
+  .studio .is-crayon .crayon-face { left: 24%; height: 176px; transform: translate(-50%, -50%) rotate(135deg); }
+  .studio .is-crayon.is-selected .crayon-face { transform: translate(-22%, -50%) rotate(135deg) scale(1.06); }
+  .studio .is-crayon:active .crayon-face { transform: translate(-46%, -50%) rotate(135deg) scale(.98); }
+  .studio .studio-wax-star { width: 44px; right: auto; left: 8px; top: 8px; } .studio .studio-wax-star.is-1 { width: 28px; left: 56px; top: 2px; } .studio .studio-wax-star.is-2 { width: 32px; right: auto; left: 74px; top: 32px; }
+  .studio .studio-tool[data-tool="stamp"], .studio .studio-tool[data-brush="plain"] { width: 124px; justify-self: center; margin-top: 8px; height: 84px; order: 3; }
+  .studio.is-stamp .studio-tray { grid-template-columns: 1fr 1fr; grid-auto-rows: 72px; gap: 4px; padding: 0 3px; }
+  .studio.is-stamp .studio-tray .studio-choice, .studio.is-stamp .studio-tray .studio-page, .studio.is-stamp .studio-tray .studio-choice-gap { width: 100%; height: 100%; min-width: 0; }
+  .studio .studio-actions { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; padding: 0; }
+}
+@media (orientation: landscape) and (max-height: 760px) {
+  .studio .studio-tray, .studio .studio-main.has-capacity-cue .studio-tray { grid-auto-rows: minmax(0, 54px); }
+  .studio.is-brush .studio-tools { grid-template-rows: 54px 54px 80px; }
+  .studio .is-crayon .crayon-face { height: 150px; }
+  .studio .studio-tool[data-tool="stamp"], .studio .studio-tool[data-brush="plain"] { height: 72px; }
+}
+/* A phone on its side: the box lies three across. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .studio .studio-main { grid-template-columns: 206px minmax(0, 1fr) 100px; }
+  .studio .studio-materials { justify-content: center; padding: 4px; gap: 6px; }
+  .studio .studio-tray, .studio .studio-main.has-capacity-cue .studio-tray { grid-template-columns: repeat(3, 1fr); grid-auto-rows: 72px; }
+  .studio .studio-tools, .studio.is-brush .studio-tools { grid-template-columns: repeat(3, 1fr); grid-template-rows: 72px; }
+  .studio .is-crayon .crayon-face { left: 50%; height: 92px; transform: translate(-50%, -50%) rotate(45deg); }
+  .studio .is-crayon.is-selected .crayon-face { transform: translate(-50%, -60%) rotate(45deg) scale(1.12); }
+  .studio .studio-tool[data-tool="stamp"], .studio .studio-tool[data-brush="plain"] { grid-column: auto; width: 100%; height: 72px; margin: 0; border-radius: 18px; }
+  .studio.is-stamp .studio-tool[data-brush="plain"] { grid-column: 1 / -1; }
+  .studio .studio-actions { padding-top: 70px; gap: 14px; }
+  .studio .studio-actions .studio-button { width: 84px; height: 84px; }
+}
+@media (orientation: portrait), (max-aspect-ratio: 1.15) {
+  .studio .studio-main { grid-template-rows: 150px minmax(0, 1fr) 118px; }
+  .studio .studio-main.has-capacity-cue { grid-template-rows: 150px minmax(0, 1fr) 118px 48px; }
+  .studio .studio-materials { display: flex; align-items: flex-end; justify-content: center; gap: 4px; padding: 0 10px 6px; }
+  .studio .studio-tray { display: grid; grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: minmax(0, 72px); grid-template-rows: 106px; gap: 2px; width: auto; flex: 0 1 auto; }
+  .studio .studio-tools { display: grid; grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: minmax(0, 72px); grid-template-rows: 106px; gap: 2px; order: 2; }
+  .studio .studio-tool[data-tool="stamp"], .studio .studio-tool[data-brush="plain"] { width: 96px; height: 96px; margin: 0 0 8px 12px; align-self: end; order: 3; }
+  .studio.is-stamp .studio-tray { grid-auto-columns: 84px; grid-template-rows: 84px; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .studio.is-stamp .studio-tray .studio-choice, .studio.is-stamp .studio-tray .studio-page, .studio.is-stamp .studio-tray .studio-choice-gap { width: 84px; height: 84px; }
+  .studio .studio-actions { display: flex; align-items: center; justify-content: center; gap: 44px; }
+}
+/* Upright on the iPad the Home door hangs just above the first crayon: the resting ones sit low
+   behind the paper, so the chosen one stands out without its tip going under the door. */
+@media (orientation: portrait) and (min-width: 600px) {
+  .studio .is-crayon .crayon-face { transform: translate(-50%, -39%) rotate(45deg); }
+  .studio .is-crayon.is-selected .crayon-face { transform: translate(-50%, -49%) rotate(45deg) scale(1.08); }
+}
+/* A phone upright: two rows of crayons, the swap button beside them. */
+@media (orientation: portrait) and (max-width: 599px) {
+  .studio .studio-main { grid-template-rows: 218px minmax(0, 1fr) 100px; }
+  .studio .studio-main.has-capacity-cue { grid-template-rows: 218px minmax(0, 1fr) 100px 48px; }
+  .studio .studio-materials { flex-wrap: wrap; align-content: flex-end; }
+  .studio .studio-tray, .studio .studio-tools { grid-auto-columns: 46px; grid-template-rows: 72px; }
+  .studio.is-stamp .studio-tray { grid-auto-flow: row; grid-template-columns: repeat(3, 68px); grid-template-rows: 68px 68px; grid-auto-columns: 68px; }
+  .studio.is-stamp .studio-tray .studio-choice, .studio.is-stamp .studio-tray .studio-page, .studio.is-stamp .studio-tray .studio-choice-gap { width: 68px; height: 68px; }
+  .studio .studio-tool[data-tool="stamp"], .studio .studio-tool[data-brush="plain"] { width: 72px; height: 72px; margin: 0 0 0 10px; }
+  .studio .studio-actions .studio-button { width: 84px; height: 84px; }
+}
+@media (prefers-reduced-motion: reduce) { .studio .is-crayon .crayon-face { transition: none; } }
+.reduced-motion .studio .is-crayon .crayon-face { transition: none; }

@@ -1441,3 +1441,19 @@ html.dark-paper .scoop-swirls { background: #4f5e57; }
   60% { transform: translateX(-50%) rotate(5deg); }
   85% { transform: translateX(-50%) rotate(-2deg); }
 }
+
+/* A row with one missing: what comes next? (js/next/icecream/extra.js) */
+.scoop-row { position: absolute; left: 24%; right: 24%; bottom: 30%; height: 20%; z-index: 2; display: flex; justify-content: center; gap: 1%; pointer-events: none; }
+.scoop-row-one { position: relative; height: 100%; flex: 0 1 17%; } .scoop-row .scoop-stack { position: absolute; left: 50%; bottom: 0; height: 118%; width: auto; aspect-ratio: .74; translate: -50% 0; }
+.scoop-row-one.is-missing::before { content: ''; position: absolute; left: 50%; bottom: 4%; width: 74%; aspect-ratio: .8; translate: -50% 0; border-radius: 46% 46% 40% 40%; border: 5px dashed #c9762c; background: rgba(255, 249, 223, .75); }
+.scoop-row-one.is-playing { animation: scoop-row-hop .34s ease-out; } @keyframes scoop-row-hop { 45% { transform: translateY(-16%); } } .scoop-row-one.is-missing.is-playing::before, .scoop-row-one.is-asked::before { animation: scoop-row-ask .7s ease-in-out infinite; } @keyframes scoop-row-ask { 50% { box-shadow: 0 0 0 7px #ffe27a, 0 0 22px 8px #ffc83d; } }
+.scoop-stack img.is-asked { filter: drop-shadow(0 0 5px #fff) drop-shadow(0 0 10px #ff9d2b) drop-shadow(0 0 18px #ffc83d); animation: scoop-asked .8s ease-in-out infinite; } @keyframes scoop-asked { 50% { scale: 1.08; } }
+.scoop-invent { position: absolute; inset: 6%; } .scoop-invent img { position: absolute; width: 42%; height: auto; } .scoop-invent img:nth-of-type(1) { left: 6%; top: 24%; } .scoop-invent img:nth-of-type(2) { left: 52%; top: 24%; } .scoop-invent img:nth-of-type(3) { left: 29%; top: 8%; } .scoop-invent img:nth-of-type(4) { left: 16%; top: 38%; } .scoop-invent img:nth-of-type(5) { left: 42%; top: 38%; } .scoop-invent img:last-of-type { left: 33%; top: 52%; width: 34%; } .scoop-invent-star { position: absolute; left: 34%; top: 28%; width: 32%; color: #b5712c; z-index: 2; animation: scoop-asked 1.2s ease-in-out infinite; } .scoop-present .scoop-invent.is-landing { animation: scoop-row-hop .5s ease-out; }
+/* Upright, sizes were shares of a tall screen and every ice cream came out stretched thin. */
+@media (orientation: portrait) {
+  .scoop-row { left: 3%; right: 17%; bottom: 27.5%; height: 14%; }
+  .scoop-ticket { left: 60%; top: 17%; width: 36%; height: 30%; }
+  .scoop-plate, .scoop-delivery { left: 40%; width: 34%; height: 28.5%; }
+  .scoop-undo { left: 76%; }
+  .scoop-receipt { left: 66%; width: 18%; height: 15%; }
+}

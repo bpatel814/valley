@@ -2,9 +2,10 @@
 // is there and what her hand does; the stage paints, times and cleans up.
 // Space: 1 = the short side of the screen, y down. The same story fits both ways round.
 import sfx from '../../audio/sfx.js';
-import speech from '../../audio/speech.js';
+import speech, { hasLocalLine } from '../../audio/speech.js';
 import { PenInput } from '../../engine/pen.js';
 import settings from '../../state/settings.js';
+import { soundFor } from '../stand-in.js';
 import session from '../../state/session.js';
 import bus from '../../world/bus.js';
 
@@ -20,6 +21,8 @@ export function picture(file) {
   if (!box.has(file)) box.set(file, (async () => { const img = new Image(); img.src = A + file + '.webp'; try { await img.decode(); return img; } catch { box.delete(file); return null; } })());
   return box.get(file);
 }
+/** Paintings are big. Nothing is held on to once nobody is showing it. */
+export const forget = () => box.clear();
 export async function pictures(files) { const out = {}; await Promise.all(Object.entries(files).map(async ([key, file]) => { out[key] = await picture(file); })); return out; }
 
 const el = (cls, tag = 'div') => Object.assign(document.createElement(tag), { className: cls });
@@ -76,11 +79,19 @@ export class Stage {
   repaint() { if (!this.story?.paintBack) return; const g = this.back.getContext('2d'); g.setTransform(this.ratio, 0, 0, this.ratio, 0, 0); g.clearRect(0, 0, this.W, this.H); this.story.paintBack(new Brush(g, this.images, this.S), this); }
   cue(ms, fn) { const c = { at: this.clock + (this.calm ? Math.min(ms, 500) : ms), fn }; this.cues.push(c); return c; }
   drop(c) { this.cues = this.cues.filter(x => x !== c); }
-  play(name) { if (this.alive) { try { sfx.play(name); } catch { /* a missing sound never stops play */ } } }
-  /** One short line, and never over a moving hand. */
-  say(key) { if (this.alive && !this.hand) void speech.say(key); }
+  play(name) { if (this.alive) { try { sfx.play(soundFor(name)); } catch { /* a missing sound never stops play */ } } }
+  /** Button counts answer on press. Other lines wait for a free hand. */
+  async say(key, { button = false } = {}) {
+    const story = this.story, run = this.voiceRun = (this.voiceRun || 0) + 1;
+    const ready = () => this.alive && (!this.hand || (button && this.hand.button));
+    if (!ready()) return;
+    // Share the shop's local count recordings. The larger digits have no bundled English take.
+    const n = /^(?:digit|mkt_count)_(1\d|20)$/.exec(key)?.[1];
+    if (n) key = (await hasLocalLine('mkt_count_' + n) ? 'mkt_count_' : 'gu_count_') + n;
+    if (ready() && this.story === story && this.voiceRun === run) void speech.say(key);
+  }
   unit(p) { return [p.x / this.S, p.y / this.S]; }
-  down(p) { if (!this.story) return; const at = this.unit(p); this.hand = { from: at, at, moved: 0, held: false, points: [at] }; speech.cancel?.(); this.hand.taken = this.story.begin?.(at, this.hand) !== false; bus.emit('stroke:start', { screen: 'story-room' }); }
+  down(p) { if (!this.story) return; const at = this.unit(p); this.hand = { from: at, at, moved: 0, held: false, points: [at] }; this.voiceRun = (this.voiceRun || 0) + 1; speech.cancel?.(); this.hand.taken = this.story.begin?.(at, this.hand) !== false; bus.emit('stroke:start', { screen: 'story-room' }); }
   move(p) { const h = this.hand; if (!h || !this.story) return; const at = this.unit(p), d = far(at, h.at); if (d < .003) return; h.moved += d; h.last = h.at; h.at = at; h.points.push(at); if (h.taken) { this.story.extend?.(at, h); if (h.inking) sfx.scratch?.(p.v); } }
   up(info) { const h = this.hand; this.hand = null; sfx.stopScratch?.(); bus.emit('stroke:end', { screen: 'story-room' }); if (h && this.story) { if (info.discarded) this.story.cancel?.(h); else if (h.moved < .03) this.story.tap?.(h.from, h); else if (h.taken) this.story.lift?.(h.at, h); } if (this.turned) this.arrange(); }
   tick(now) {

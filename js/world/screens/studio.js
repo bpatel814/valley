@@ -5,6 +5,8 @@ import { paintArrow, paintClose } from '../way-back.js';
 // Open Rainbow Studio: blank paper, child-led marks, stamps, undo, save, and remix.
 import { strokeWidthAt, makeSurface, copyPatch } from "../../engine/ink.js";
 import { rainbowAt } from "../palette.js";
+import { crayon } from "../../next/crayon-box.js";
+import { nextHomeOn } from "../../next/pref.js";
 import { PenInput } from "../../engine/pen.js";
 import { drawingSVG } from "../../data/drawings.js";
 import {
@@ -661,15 +663,18 @@ export const studio = {
     stamp.dataset.tool = "stamp";
     // Rainbow and sparkle show the paint they make, not a stamp's picture.
     const tips = ['rainbow','sparkle'].map(kind => {
-      const tip = this._button('brush', kind + ' brush', 'studio-tool studio-brush-sample', () => this._setMode('brush', kind));
+      // A second touch puts it back: it is a crayon like the others, not a mode to get stuck in.
+      const tip = this._button('brush', kind + ' brush', 'studio-tool studio-brush-sample', () => this._setMode('brush', this._mode === 'brush' && this._brush === kind ? 'plain' : kind));
       tip.dataset.tool = 'brush'; tip.dataset.brush = kind;
-      const sample = document.createElement('canvas');
-      sample.width = 112; sample.height = 112;
-      sample.setAttribute('aria-hidden', 'true');
-      tip.replaceChildren(sample);
+      tip.classList.add('is-crayon');
       return tip;
     });
+    // One box: every colour is a crayon, rainbow and sparkle lie with them, and one button swaps
+    // the box for the stamps and back (css/next/paint-box.css shows only the one that is needed).
     host.append(brush, stamp, ...tips);
+    if (!document.querySelector?.('link[href*="paint-box.css"]')) document.head?.append?.(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'css/next/paint-box.css' }));
+    const box = document.createElement('span'); box.className = 'studio-box-face';
+    box.append(...['#f2799b', '#5aa9e6', '#e8c73c'].map(c => crayon(c))); brush.replaceChildren(box);
     this._paintToolFaces();
     this._markTools();
   },
@@ -681,15 +686,13 @@ export const studio = {
     const color = (STUDIO_COLOR_BY_ID[this._color] || STUDIO_COLORS[0]).value;
     const tip = host.querySelector('[data-brush="plain"] svg path:nth-of-type(2)');
     if (tip) tip.setAttribute('fill', color);
+    // The rainbow crayon is every colour. The sparkle one is the crayon in her hand, with stars.
     for (const button of host.querySelectorAll('.studio-brush-sample')) {
-      const sample = button.querySelector('canvas'), ctx = sample?.getContext?.('2d');
-      if (!ctx) continue;
-      ctx.clearRect(0, 0, sample.width, sample.height);
-      const points = Array.from({ length: 24 }, (_, i) => ({ x: .14 + .72 * i / 23, y: .5 - .26 * Math.sin(i / 23 * Math.PI * 2), p: .5, t: 0 }));
-      const frame = { x: 0, y: 0, width: sample.width, height: sample.height };
-      // Snow-white paint needs a soft edge to show on the cream button.
-      if (button.dataset.brush !== 'rainbow' && this._color === 'snow') drawPaintStroke(ctx, { brush: 'plain', color: '#9fc3dc', width: .2, points }, frame, Infinity);
-      drawPaintStroke(ctx, { brush: button.dataset.brush, color, width: .16, points }, frame, Infinity);
+      const sparkle = button.dataset.brush === 'sparkle', want = sparkle ? color : 'rainbow';
+      if (button.dataset.wax === want) continue;
+      button.dataset.wax = want;
+      const stars = sparkle ? [0, 1, 2].map(i => Object.assign(new Image(), { src: 'assets/art/final/riverlight/star.webp', alt: '', className: 'studio-wax-star is-' + i })) : [];
+      button.replaceChildren(crayon(want), ...stars);
     }
   },
 
@@ -699,6 +702,15 @@ export const studio = {
       button.classList.toggle("is-selected", selected);
       button.setAttribute("aria-pressed", String(selected));
     }
+  },
+
+  /** Her picture is kept and the paper is clean: someone may come by for her. Never while she draws. */
+  _offerOnward() {
+    const visit = this._visit;
+    void import("../../next/draw/onward.js").then(({ offerOnward }) => {
+      if (!this._alive || visit !== this._visit || this.pen?.drawing) return;
+      this._onward?.destroy(); this._onward = offerOnward(this.root, { from: 'free', onGo: async () => !this._editingBlocked() });
+    }).catch(() => {});
   },
 
   _buildCapacityCue() {
@@ -745,9 +757,11 @@ export const studio = {
     this.guideButton = this._button("guide", "draw with a guide", "studio-guide", () => {
       if (this._editingBlocked()) return;
       sfx.play("tap");
-      void router.go("bridge");
+      // The new picture room in the new Valley, the old one in the old.
+      void router.go(nextHomeOn() ? "draw-along" : "bridge");
     });
-    host.append(this.undoButton, this.clearButton, this.picturesButton, this.saveButton);
+    // No broom out here: keeping a picture gives her fresh paper, and nothing of hers is lost.
+    host.append(this.undoButton, this.picturesButton, this.saveButton);
     if (settings.isRegionEnabled("bridge")) host.appendChild(this.guideButton);
     if (this._workshopReturnTo) {
       this._returnToHill = this._button("back", "back to the hill with my current run", "studio-return", () => {
@@ -780,7 +794,17 @@ export const studio = {
   },
 
   _trayList() {
-    return this._mode === "brush" ? studioColorChoices(settings.get()) : studioStampChoices(settings.get());
+    if (this._mode !== "brush") return studioStampChoices(settings.get());
+    // Snow ink is for the dark tree paper. On white paper it would draw nothing she can see.
+    return studioColorChoices(settings.get()).filter(item => item.id !== 'snow' || this._document?.paper === 'winter-tree');
+  },
+
+  /** The paper changed under her crayon: take away one that would not show, offer one that would. */
+  _fitCrayons() {
+    if (!this.tray || this._mode !== 'brush') return;
+    const list = this._trayList();
+    if (!list.some(item => item.id === this._color)) { this._color = list[0].id; this._paintToolFaces(); }
+    this._renderTray();
   },
 
   _remember() {
@@ -791,9 +815,9 @@ export const studio = {
     if (!this.tray) return;
     const isBrush = this._mode === "brush";
     const list = this._trayList();
-    const page = trayPage(list, isBrush ? this._colorPage : this._stampPage);
+    const page = isBrush ? { items: list, page: 0, pages: 1 } : trayPage(list, this._stampPage);
     // Rebuild only when the page itself changes; a pick just moves the ring.
-    const key = `${this._mode}:${page.page}:${list.length}`;
+    const key = `${this._mode}:${page.page}:${list.length}:${isBrush ? list[0].id : ''}`;
     if (key === this._trayKey && this.tray.children?.length) { this._refreshTraySelection(); return; }
     this._trayKey = key;
     this.tray.setAttribute("aria-label", isBrush ? "choose a color" : "choose a picture stamp");
@@ -809,6 +833,7 @@ export const studio = {
         swatch.className = "studio-swatch";
         swatch.style.backgroundColor = item.value;
         button.appendChild(swatch);
+        button.classList.add('is-crayon'); button.appendChild(crayon(item.value));
       } else {
         this._appendStampPreview(button, item);
         this._installTrayDrag(button, item);
@@ -817,7 +842,7 @@ export const studio = {
       cells.push(button);
     }
     // Always six cells: the arrow and every tile keep their place while she pages.
-    const room = STUDIO_TRAY_CELLS - (page.pages > 1 ? 1 : 0);
+    const room = isBrush ? 0 : STUDIO_TRAY_CELLS - (page.pages > 1 ? 1 : 0);
     while (cells.length < room) {
       const gap = document.createElement("span");
       gap.className = "studio-choice-gap";
@@ -1027,6 +1052,7 @@ export const studio = {
   },
 
   _strokeStart(point) {
+    if (this._onward) { this._onward.destroy(); this._onward = null; }
     if (this._inputBlocked()) return;
     bus.emit("stroke:start", { screen: this.id });
     const rect = this.canvas.getBoundingClientRect();
@@ -1449,6 +1475,7 @@ export const studio = {
   _hangPictures(rows) {
     this._keptRows = rows.filter(row => row.png).slice(0,3).map(({key,png}) => ({key,png}));
     this._setPicturesFace(this.picturesButton, this._keptRows[0]?.png);
+    if (this.picturesButton && !this._document.actions.length) this._updateActions();
     this.keptLine.replaceChildren(...this._keptRows.map(({png}) => {
       const picture = new Image();
       picture.src = png; picture.alt = '';
@@ -1495,6 +1522,7 @@ export const studio = {
       this._closeOverlay();
       this._scheduleRender();
       this._updateActions();
+      this._offerOnward();
     });
     const pictures = this._button("pictures", "my pictures", "studio-dialog-pictures", () => {
       this._closeOverlay();
@@ -1781,8 +1809,12 @@ export const studio = {
       else if (!bringsBack) this._sweptFace?.remove?.();
     }
     if (this.clearButton) { this.clearButton.hidden = !hasContent; this.clearButton.disabled = blocked || !hasContent; }
-    if (this.picturesButton) this.picturesButton.disabled = blocked;
-    if (this.guideButton) this.guideButton.disabled = blocked;
+    // Only what makes sense now. Clean paper: look at her pictures, or draw someone. Once there is
+    // something on it: take back, or keep.
+    const begun = hasContent || hasActions;
+    if (this.picturesButton) { this.picturesButton.disabled = blocked; this.picturesButton.hidden = begun || !this._keptRows?.length; }
+    if (this.guideButton) { this.guideButton.disabled = blocked; this.guideButton.hidden = begun; }
+    this._fitCrayons();
     for (const button of this.root?.querySelectorAll(".studio-tool, .studio-choice, .studio-page") || []) button.disabled = blocked;
     if (this.saveButton) {
       this.saveButton.hidden = !hasContent;
@@ -2130,6 +2162,7 @@ export const studio = {
   async beforeBreak() { await this._pendingSave?.catch(() => undefined); return this.beforeLeave(); },
 
   unmount() {
+    this._onward?.destroy(); this._onward = null;
     this._idleHelp?.(); this._idleHelp = null; this._offIdleSettings?.(); this._offIdleSettings = null; this._idleMotion?.cancel?.(); this._idleMotion = null;
     this._flight?.cancel();
     this._flight = null;

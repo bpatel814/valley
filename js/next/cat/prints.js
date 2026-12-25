@@ -5,6 +5,8 @@ import { catArt } from './plan.js';
 const loads = new Map();
 export function picture(src) { if (!loads.has(src)) loads.set(src, new Promise(done => { const i = new Image(); i.onload = () => done(i); i.onerror = () => { loads.delete(src); done(null); }; i.src = src; })); return loads.get(src); }
 const PADS = ['chellar', 'bear'];   // furry feet press only their pads
+/** Let go of last night's pictures. The browser still has the small files; only the big decoded copies go. */
+export const forget = () => loads.clear();
 export const FOOT_W = 300, FOOT_H = 400;
 
 /** One canvas for a foot: a pale wash of its first colour in the shape of the foot, with her marks on top. */
@@ -15,7 +17,7 @@ export async function footprint(who, marks, scale = 1) {
   const color = marks?.[0]?.c || '#9b8b7a', layer = (paint, mask, alpha) => {
     const t = document.createElement('canvas'); t.width = w; t.height = h; const q = t.getContext('2d'); paint(q); if (mask) { q.globalCompositeOperation = 'destination-in'; q.drawImage(mask, 0, 0, w, h); } g.globalAlpha = alpha; g.drawImage(t, 0, 0); g.globalAlpha = 1;
   };
-  layer(q => { q.fillStyle = color; q.fillRect(0, 0, w, h); }, pads || shape, .34);
+  layer(q => { q.fillStyle = color; q.fillRect(0, 0, w, h); }, pads || shape, .46);
   layer(q => q.drawImage(ink, 0, 0, w, h), shape, 1);
   return c;
 }

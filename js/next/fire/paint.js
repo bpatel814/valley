@@ -1,6 +1,6 @@
 // paint.js - what the rescue looks like. Reads the scene (scene.js) and draws it: nothing
 // here decides anything.
-import { SOURCES, STUCK, TOWERS, GUESTS } from './plan.js';
+import { SOURCES, STUCK, TOWERS, GUESTS, SITTERS } from './plan.js';
 import { ENGINE_ART } from './scene.js';
 import { clamp, ease, lerp } from '../../world/river-paint.js';
 import { feet } from '../../world/river-anchors.js';
@@ -269,6 +269,7 @@ export function paint(r) {
       if (!joined && !line && r.phase === 'draw' && r.act < 3) ring(r, tip);
     }
   }
+  if (r.parade && t > r.parade.at) { parade(r); return; }
   engine(r); if (r.L.helmet) girl(r); sparks(r, true); if (!r.L.helmet) girl(r); sparks(r, false);
   bigOne(r);
   piles(r);
@@ -280,6 +281,22 @@ export function paint(r) {
   for (const f of r.flights) { const k = clamp((t - f.at) / f.ms), x = lerp(f.from[0], f.to[0], k), y = lerp(f.from[1], f.to[1], k) - f.arc * 4 * k * (1 - k); r.kit.draw(f.key, x * S, y * S, S * f.size * lerp(.6, 1, Math.min(1, k * 3)), null, f.spin * k + (f.spin ? 0 : lerp(-.5, .3, k)), .5, .5, !f.spin && f.to[0] < f.from[0]); }
   for (const p of r.puffs) puff(r, p);
   if (r.loose) balloon(r);
+}
+/** Everybody home along her own lines. They light up as the engine goes over them. */
+function parade(r) {
+  const q = r.parade, t = r.clock, { path } = q, k = clamp((t - q.at) / q.ms), front = path.total * k, who = STUCK[r.plan.who], tail = .19, hop = i => r.calm ? 0 : Math.abs(Math.sin(t / 150 + i * 1.3)) * (k >= 1 ? .035 : .016), S = r.L.S, { ctx } = r;
+  const color = ['#ff7fb8', '#ffb13d', '#4fd3c4']; q.roads.forEach((road, i) => { if (road.length < 2) return; hose(r, road, { alpha: .5 }); ctx.save(); ctx.lineCap = ctx.lineJoin = 'round'; trace(ctx, road.map(p => [p[0] * S, p[1] * S])); ctx.strokeStyle = color[i]; ctx.globalAlpha = .9; ctx.lineWidth = S * .022; ctx.stroke(); ctx.restore(); });
+  piles(r); for (const o of r.litter) if (o.id !== 'ducks') stand(r, o.key, [o.x, o.y], { w: o.size, angle: o.turn });
+  const ducks = r.used.includes('ducks') ? 3 : 0, crew = [['engine'], ['girl'], ['guest'], ...(r.sat ? [['sitter']] : []), ...Array.from({ length: ducks }, () => ['duck'])], list = crew.map(([kind], i) => { const d = Math.max(0, front - i * tail - (i ? .06 : 0)), [x, y] = path.point(d), ahead = path.point(Math.min(path.total, d + .05)); return { kind, i, x: x - (d <= 0 ? i * .05 : 0), y, left: ahead[0] < x - .004 }; }).sort((a, b) => a.y - b.y);
+  for (const { kind, i, x, y, left } of list) {
+    const up = y - hop(i);
+    if (kind === 'engine') { const w = .25, h = w * .637; stand(r, k >= 1 ? 'engine-laugh' : 'engine-calm', [x, up + .02], { w, flip: left }); const s = left ? 1 : -1; if (r.plan.rider && r.plan.rider !== r.plan.who) figure(r, STUCK[r.plan.rider].happy, [x + s * .09, up - h * .72], STUCK[r.plan.rider].size * .5); figure(r, who.happy, [x + s * .035, up - h * .74], who.size * .62, { tint: r.stuck.wear === 'colours' ? RAINBOW : '' }); if (r.stuck.wear && r.stuck.wear !== 'colours') wear(r, r.stuck.wear, x + s * .035, up - h * .74 - who.size * .5, who.size * .62); }
+    else if (kind === 'girl') stand(r, 'rayna-cheer', [x, up + .02], { h: .20, flip: left });
+    else if (kind === 'guest') { const key = GUESTS[r.plan.guest][1]; stand(r, key, [x, up + .02], { h: .26, flip: left, tint: r.used.includes('colours') ? RAINBOW : '' }); (r.guest?.wear || []).slice(0, 1).forEach(id => wear(r, id, x, up + .02 - .235, .11)); }
+    else if (kind === 'sitter') { const s = SITTERS[r.plan.sitter]; stand(r, s.sit, [x, up + .02], { h: s.h * .85, flip: left }); }
+    else stand(r, 'duck', [x, up + .02], { w: .062, flip: left });
+  }
+  for (const p of r.puffs) puff(r, p);
 }
 const moving = r => r.engineX < -.005;
 const angleAt = pts => { const b = pts.at(-1); let i = pts.length - 1; while (i > 0 && Math.hypot(pts[i][0] - b[0], pts[i][1] - b[1]) < .05) i--; return Math.atan2(b[1] - pts[i][1], b[0] - pts[i][0]); };

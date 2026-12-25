@@ -3,7 +3,7 @@
 import db from '../../state/db.js';
 
 export const STORY_SAVE = 'next:stories:v1';
-export const TALES = Object.freeze(['birthday', 'doorway', 'glasses', 'rain']);
+export const TALES = Object.freeze(['birthday', 'doorway', 'glasses', 'rain', 'rocket']);
 export const MAX_PAGES = 12, LINES = 60, POINTS = 1800;
 const whole = (n, top = 1e6) => Math.max(0, Math.min(top, Math.floor(Number(n)) || 0)), COLOR = /^#[0-9a-f]{6}$/i, WORD = /^[a-z0-9-]{1,24}$/;
 /** Lines of whole numbers. A very long one gets fewer points; none is dropped below LINES of them. */

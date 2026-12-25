@@ -43,7 +43,7 @@ export const ART_SIZES = Object.freeze({
   'stickers/draw_tree': [480, 480],
   'stickers/draw_veer': [480, 480],
   'stickers/draw_witchhat-v2': [1254, 1254],
-  'stories/black-cat': [1145, 1374],
+  'stories/black-cat': [833, 1000],
   'stories/boat': [480, 439],
   'stories/everyday/boots': [360, 348],
   'stories/everyday/cake': [353, 360],

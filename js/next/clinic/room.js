@@ -11,7 +11,8 @@ import sfx from '../../audio/sfx.js';
 import speech from '../../audio/speech.js';
 import { pictureOf } from '../entry.js';
 import { carry } from '../carry.js';
-import { CAUSES, FRIENDS, LOOK_TOOLS, HELP_TOOLS, PER_VISIT, toolArt, cardArt, planVisit, tryHelp, restoredClinic } from './plan.js';
+import { CAUSES, FRIENDS, LOOK_TOOLS, HELP_TOOLS, PER_VISIT, BUSY, toolArt, cardArt, planVisit, tryHelp, restoredClinic } from './plan.js';
+import { openClaws, paintedPaw } from './claws.js';
 
 export const CLINIC_SAVE = 'next:clinic:v1';
 const ART = 'assets/art/final/', DOC = ART + 'doctor/';
@@ -38,7 +39,8 @@ class Clinic {
     this.frame = make('div', 'cl-frame'); this.bench = make('div', 'cl-bench'); this.dark = make('div', 'cl-dark'); this.tray = make('div', 'cl-tray');
     this.hand = pictureOf(ART + 'ui/hand.webp', 'next-hand'); this.hand.hidden = true;
     this.home = homeButton(); this.mute = muteButton();
-    root.append(pictureOf(DOC + 'room.webp', 'cl-back'), this.frame, this.queue, this.rayna, this.bench, this.dark, this.tray, this.hand);
+    const scene = make('div', 'cl-scene'); scene.append(pictureOf(DOC + 'room.webp', 'cl-back is-wide'), pictureOf(ART + 'next/clinic-tall.webp', 'cl-back is-tall'), this.frame);
+    root.append(scene, this.queue, this.rayna, this.bench, this.dark, this.tray, this.hand);
     this.host.append(root, this.home, this.mute); this.layTray();
     const touch = e => { if (e.type === 'pointerdown' || e.buttons) { this.touched = performance.now(); this.hand.hidden = true; } };
     for (const type of ['pointerdown', 'pointermove']) root.addEventListener(type, touch, { capture: true });
@@ -62,7 +64,7 @@ class Clinic {
   // ------------------------------------------------------------ who is on the bench
   get case() { return this.save.now?.line[this.save.now.done] || null; }
   next() {
-    const c = this.case; this.token++; this.shine(null); this.bench.replaceChildren(); this.root.classList.remove('is-done');
+    const c = this.case; this.token++; this.shine(null); this.pose('welcome'); this.bench.replaceChildren(); this.root.classList.remove('is-done');
     this.drawQueue(); if (!c) { this.finish(); return; }
     const f = FRIENDS[c.id], why = CAUSES[c.cause]; this.friend = f; this.why = why; this.cause = c.cause; this.found = false; this.solved = false; this.rubbed = 0; this.wrong = 0; this.looked = new Set();
     const p = this.patient = make('div', 'cl-patient' + (f.tall ? ' is-tall' : '')); p.dataset.id = c.id; p.dataset.sign = why.sign;
@@ -71,6 +73,10 @@ class Clinic {
       const thing = this.thing = press('cl-hidden', this.cause === 'spider' ? 'Squishy Spider' : 'The flower'); thing.dataset.kind = this.cause; thing.append(pictureOf(why.hides)); this.at(thing, f.ear); this.body.prepend(thing);
       carry(thing, { start: () => sfx.play('tap'), drop: () => this.take(), tap: () => this.take() });
     } else this.thing = null;
+    if (this.cause === 'claws') {
+      const paw = this.paw = press('cl-nibble', 'Look at her sore paw'); this.body.append(paw); this.admired = false;
+      for (const el of [paw, p]) el.addEventListener('click', e => { if (el === paw || !e.target.closest('button')) this.claws(); });
+    } else this.paw = null;
     this.rubbing(p);
     this.pic.decode?.().catch(() => {}).finally(() => { if (!this.alive) return; this.move(p, [{ translate: '46vw 0' }, { translate: '0 0' }], { duration: 760, easing: 'cubic-bezier(.3,.8,.4,1)' }); });
     this.act(true); this.loop();
@@ -78,9 +84,10 @@ class Clinic {
   at(el, [x, y]) { el.style.left = x + '%'; el.style.top = y + '%'; }
   /** What is the matter shows, again and again, but quietly after a few times. */
   act(loud) {
-    const sign = this.why.sign, sound = { shiver: 'squeak', sneeze: 'mandir_choo', tummy: this.cause === 'bell' ? 'jingle' : 'bubble', owie: 'boing' }[sign];
+    const sign = this.why.sign, sound = { shiver: 'squeak', sneeze: 'mandir_choo', tummy: this.cause === 'bell' ? 'jingle' : 'bubble', owie: 'boing', nibble: 'nibble' }[sign];
     if (loud) sfx.play(sound);
     if (sign === 'sneeze') this.move(this.body, [{ transform: 'none' }, { transform: 'rotate(-7deg) scale(.97,1.05)', offset: .5 }, { transform: 'rotate(9deg) scale(1.05,.93)', offset: .66 }, { transform: 'none' }], { duration: 900, easing: 'ease-in-out' });
+    if (sign === 'nibble' && !this.admired) this.move(this.body, Array.from({ length: 9 }, (_, i) => ({ transform: i % 2 ? 'translateY(1.5%) rotate(-1.2deg)' : 'none' })), { duration: 900 });
     if (sign === 'tummy') this.move(this.body, [{ transform: 'none' }, { transform: 'scale(1.06,.95)', offset: .3 }, { transform: 'scale(.97,1.04)', offset: .6 }, { transform: 'none' }], { duration: 620 });
   }
   loop() { const mine = this.token; let n = 0; const again = () => { if (this.token !== mine || this.solved) return; if (!document.hidden && performance.now() - (this.touched || 0) > 1600) { n++; this.act(n <= 3); } this.later(again, 4200); }; this.later(again, 4200); }
@@ -95,10 +102,13 @@ class Clinic {
   near(a, b, reach) { const r = this.pic.getBoundingClientRect(); return Math.hypot((a[0] - b[0]) / 100 * r.width, (a[1] - b[1]) / 100 * r.height) < reach * r.height; }
 
   // -------------------------------------------------------------------- the tools
+  /** She only cheers when somebody is better. Otherwise she leans in and looks. */
+  pose(name) { clearTimeout(this.leaning); this.rayna.classList.toggle('is-leaning', name === 'listen'); this.raynaPic.src = DOC + `rayna-${name}.webp`; }
+  leanIn(ms) { this.pose('listen'); this.leaning = this.later(() => { if (!this.solved) this.pose('welcome'); }, ms); }
   use(id, at, from) {
     if (!this.case || this.solved) return;
     if (from) this.fly(from, id);
-    if (LOOK_TOOLS.includes(id)) { this.looked.add(id); this.raynaPic.src = DOC + 'rayna-listen.webp'; this.later(() => { if (!this.solved) this.raynaPic.src = DOC + 'rayna-welcome.webp'; }, 2600); this[id](); }
+    if (LOOK_TOOLS.includes(id)) { this.looked.add(id); this.leanIn(2600); this[id](); }
     else this.help(id, at ? this.spotOf(at.x, at.y) : null);
   }
   fly(from, id) { const a = from.getBoundingClientRect(), b = this.pic.getBoundingClientRect(), r = this.root.getBoundingClientRect(), copy = pictureOf(toolArt(id), 'cl-flying'); Object.assign(copy.style, { left: a.left - r.left + 'px', top: a.top - r.top + 'px', width: a.width + 'px', height: a.height + 'px' }); this.root.append(copy); const run = this.move(copy, [{ transform: 'none' }, { transform: `translate(${b.left + b.width / 2 - a.left - a.width / 2}px,${b.top + b.height * .5 - a.top - a.height / 2}px)` }], { duration: 260, easing: 'ease-in' }); if (run) run.finished.finally(() => copy.remove()); else copy.remove(); }
@@ -135,11 +145,11 @@ class Clinic {
       // A bandage goes exactly where she puts it, on anybody. On the owie it is the right one.
       const where = spot || this.friend.spot && this.why.sign === 'owie' && this.friend.spot || [50, 40]; this.stick(where);
       if (result.better && this.near(where, this.friend.spot, .2)) { this.better(); return; }
-      this.wrong++; this.later(() => { if (!this.solved) { this.hop(this.body, .5); sfx.play('giggle'); } }, 300); return;
+      this.wrong++; this.leanIn(3200); this.later(() => { if (!this.solved) this.hop(this.body, .5); }, 300); return;
     }
     if (id === 'blanket') this.cover(); if (id === 'tissue') { sfx.play('whoosh'); this.hop(this.body, .4); } if (id === 'snack') { sfx.play('munch'); this.eat(); }
     if (result.better) { this.later(() => this.better(), id === 'blanket' ? 900 : 700); return; }
-    this.wrong++; this.later(() => this.giveAway(result.clue), 950);
+    this.wrong++; this.leanIn(4200); this.later(() => this.giveAway(result.clue), 950);
   }
   stick(spot) { const b = pictureOf(DOC + 'bandage.webp', 'cl-stuck'); this.at(b, spot); b.style.rotate = (this.wrong * 37 % 50) - 25 + 'deg'; this.body.append(b); sfx.play('clinic_strip'); this.move(b, [{ scale: '1.7' }, { scale: '.9' }, { scale: '1' }], { duration: 240 }); const all = this.body.querySelectorAll('.cl-stuck'); if (all.length > 6) all[0].remove(); }
   cover() { this.body.querySelector('.cl-cover')?.remove(); const c = this.blanket = make('span', 'cl-cover'); c.innerHTML = '<svg viewBox="0 0 200 130" preserveAspectRatio="none" aria-hidden="true"><path d="M22 20Q100-8 178 20q18 50 14 92-24 16-46 4-22 14-46 2-24 12-46-2-22 12-46-4Q4 70 22 20Z" fill="#6fb7d6" stroke="#234f68" stroke-width="5" stroke-linejoin="round"/><path d="M60 8v108M104 6v112M146 9v108M12 50h176M10 86h182" stroke="#8fd3c4" stroke-width="9" opacity=".75"/><path d="m100 38 7 15 16 2-12 11 3 16-14-8-14 8 3-16-12-11 16-2Z" fill="#ffd95e" stroke="#234f68" stroke-width="3"/></svg>'; this.body.append(c); sfx.play('patter'); this.move(c, [{ translate: '0 -60%', opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 320, easing: 'ease-out' }); }
@@ -175,23 +185,44 @@ class Clinic {
     this.move(bell, [{ transform: 'scale(.3)' }, { transform: 'translate(120%,-170%) scale(1) rotate(200deg)', offset: .5 }, { transform: 'translate(230%,170%) rotate(380deg)' }], { duration: 1000, easing: 'ease-in-out', fill: 'forwards' }); this.later(() => sfx.play('mandir_bell'), 900); this.better('bell');
   }
 
+  // ------------------------------------------------------- the kitten and her claws
+  claws() {
+    if (this.solved || this.closeUp || this.admired || !this.paw) return; this.found = true; sfx.play('pop'); this.hand.hidden = true;
+    this.closeUp = openClaws(this.root, { marks: this.save.claws, onChange: marks => { this.save.claws = marks; void this.keep(); }, onDone: ({ marks }) => { this.closeUp = null; this.save.claws = marks; void this.keep(); this.admire(marks); } });
+  }
+  /** She holds her paw up and looks. Then the wish to nibble comes back, as it does. */
+  admire(marks) {
+    const mine = this.token; this.admired = true; this.touched = performance.now(); this.paw.replaceChildren(paintedPaw(marks)); this.paw.classList.add('is-lovely'); this.pic.src = this.friend.well; sfx.play('twinkle'); this.hop(this.body, 1.2);
+    this.later(() => { if (this.token !== mine) return; this.pic.src = this.friend.signs.nibble; this.move(this.paw, [{ transform: 'none' }, { transform: 'translateY(-46%)', offset: .4 }, { transform: 'translateY(-46%) rotate(-5deg)', offset: .75 }, { transform: 'translateY(-30%)' }], { duration: 1300, easing: 'ease-in-out', fill: 'forwards' }); sfx.play('shop_hmm'); }, 1700);
+    this.later(() => { if (this.token !== mine) return; const box = make('div', 'cl-busy'); for (const b of BUSY) { const one = press('', b.label); one.append(pictureOf(b.art)); carry(one, { over: (x, y) => this.onPatient(x, y) ? { el: this.body } : null, start: () => sfx.play('tap'), drop: at => { if (at) this.busyPaws(b, box); }, tap: () => this.busyPaws(b, box) }); box.append(one); } this.root.append(box); this.busyBox = box; this.move(box, [{ translate: '0 -40px', opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 320, easing: 'ease-out' }); }, 3100);
+  }
+  /** A crunch, a squeeze or a ring: her paws have something better to do. */
+  busyPaws(b, box) {
+    if (this.solved || !box.isConnected) return; box.remove(); this.busyBox = null; for (const a of this.paw.getAnimations?.() || []) a.cancel(); this.pic.src = this.friend.well;
+    const toy = pictureOf(b.art, 'cl-toy' + (b.id === 'carrot' ? ' is-food' : '')); this.body.append(toy);
+    for (const i of [0, 1, 2]) this.later(() => { if (!toy.isConnected) return; sfx.play(b.sound); this.move(toy, b.id === 'carrot' ? [{ scale: '1' }, { scale: '.86', rotate: '6deg' }, { scale: '1' }] : b.id === 'bell' ? [{ rotate: '0deg' }, { rotate: '-24deg' }, { rotate: '24deg' }, { rotate: '0deg' }] : [{ scale: '1' }, { scale: '1.3 .6' }, { scale: '1' }], { duration: 380 }); if (b.id === 'carrot') toy.style.clipPath = `inset(0 0 0 ${(i + 1) * 24}%)`; this.hop(this.body, .4); }, i * 520);
+    this.later(() => { toy.remove(); this.better('claws'); }, 1900);
+  }
+
   // ----------------------------------------------------------------- all better
   better(how = '') {
     if (this.solved) return; this.solved = true; const mine = ++this.token, c = this.case;
     this.save.cured++; if (!this.wrong) this.save.first++; this.save.last[this.why.sign] = this.cause; this.save.recent = [...this.save.recent, c.id].slice(-12); this.save.now.done++; void this.keep();
-    this.shine(null); this.body.querySelectorAll('.cl-lens, .cl-therm').forEach(e => e.remove());
-    this.patient.dataset.sign = 'well'; this.pic.src = this.friend.well; this.raynaPic.src = DOC + 'rayna-joy.webp'; sfx.play(this.friend.sound); this.hop(this.body, 1.5); this.hop(this.rayna);
+    this.shine(null); this.body.querySelectorAll('.cl-lens, .cl-therm').forEach(e => e.remove()); this.busyBox?.remove(); this.busyBox = null;
+    this.patient.dataset.sign = 'well'; this.pic.src = this.friend.well; this.pose('joy'); sfx.play(this.friend.sound); this.hop(this.body, 1.5); this.hop(this.rayna);
     if (how === 'hug' && this.thing) { this.at(this.thing, [98, 74]); this.move(this.thing, [{ transform: 'none' }, { transform: 'translateY(-40%) rotate(-12deg)' }, { transform: 'none' }], { duration: 480, iterations: 3 }); this.later(() => { if (this.token === mine) { const h = pictureOf(ART + 'ui/heart.webp', 'cl-heart'); this.at(h, [86, 46]); this.body.append(h); sfx.play('kiss'); } }, 900); }
     if (how === 'last' && this.thing) { this.at(this.thing, [100, 60]); this.later(() => { if (this.token === mine) { sfx.play('mandir_choo'); this.move(this.thing, [{ transform: 'none' }, { transform: 'translate(160%,-220%) rotate(320deg)', opacity: 0 }], { duration: 700, fill: 'forwards' }); this.hop(this.body, 1.2); } }, 900); }
     if (this.why.line) this.later(() => { if (this.token === mine) void speech.say(this.why.line); }, 500);
-    this.later(() => { if (this.token !== mine) return; const card = pictureOf(cardArt(c.id), 'cl-card'); this.root.append(card); this.move(card, [{ transform: 'translate(-120%,90%) scale(.3) rotate(-14deg)', opacity: 0 }, { transform: 'scale(1.1) rotate(3deg)', opacity: 1, offset: .5 }, { transform: 'none' }], { duration: 700, easing: 'ease-out' }); this.later(() => { card.remove(); this.frame.replaceChildren(pictureOf(cardArt(c.id))); }, 1200); }, 2100);
+    this.later(() => { if (this.token !== mine) return; const card = this.card(c, 'cl-card'); this.root.append(card); this.move(card, [{ transform: 'translate(-120%,90%) scale(.3) rotate(-14deg)', opacity: 0 }, { transform: 'scale(1.1) rotate(3deg)', opacity: 1, offset: .5 }, { transform: 'none' }], { duration: 700, easing: 'ease-out' }); this.later(() => { card.remove(); this.frame.replaceChildren(this.card(c)); }, 1200); }, 2100);
     this.drawQueue(); this.later(() => { if (this.token === mine) this.next(); }, 3900);
   }
+  /** What they drew to say thank you. The kitten's is a print of the claws Rayna painted. */
+  card(c, cls = '') { if (c.id !== 'kitten') return pictureOf(cardArt(c.id), cls); const el = make('span', 'cl-print ' + cls); el.append(paintedPaw(this.save.claws), pictureOf(ART + 'ui/heart.webp')); return el; }
   /** Everybody she helped, all together, and a door for the next four. */
   finish() {
-    this.save.visits++; const line = this.save.now.line; this.save.now = null; void this.keep(); this.root.classList.add('is-done'); this.raynaPic.src = DOC + 'rayna-joy.webp'; sfx.play('cheer');
-    const crowd = make('div', 'cl-crowd'); for (const [i, c] of line.entries()) { const f = FRIENDS[c.id], one = press('cl-friend' + (f.tall ? ' is-tall' : ''), c.id); one.append(pictureOf(f.well)); one.addEventListener('click', () => { sfx.play(f.sound); this.hop(one, 1.3); }); crowd.append(one); this.later(() => this.hop(one, 1.3), 200 + i * 190); }
-    const again = paintArrow(press('cl-again', 'More friends to help'), 'next'); again.addEventListener('click', () => { this.save.now = { line: planVisit(this.save), done: 0 }; void this.keep(); this.raynaPic.src = DOC + 'rayna-welcome.webp'; sfx.play('door'); again.remove(); this.next(); });
+    this.save.visits++; const line = this.save.now.line; this.save.now = null; void this.keep(); this.root.classList.add('is-done'); this.pose('joy'); sfx.play('cheer');
+    const crowd = make('div', 'cl-crowd'); for (const [i, c] of line.entries()) { const f = FRIENDS[c.id], one = press('cl-friend' + (f.tall ? ' is-tall' : '') + (c.id === 'kitten' ? ' is-kitten' : ''), c.id); one.append(pictureOf(f.well)); if (c.id === 'kitten') { const held = make('span', 'cl-held'); held.append(paintedPaw(this.save.claws)); one.append(held); } one.addEventListener('click', () => { sfx.play(f.sound); this.hop(one, 1.3); }); crowd.append(one); this.later(() => this.hop(one, 1.3), 200 + i * 190); }
+    const again = paintArrow(press('cl-again', 'More friends to help'), 'next'); again.addEventListener('click', () => { this.save.now = { line: planVisit(this.save), done: 0 }; void this.keep(); sfx.play('door'); again.remove(); this.next(); });
     this.bench.append(crowd); this.root.append(again);
   }
 
@@ -207,6 +238,7 @@ class Clinic {
     this.later(look, 3000);
   }
   hint() {
+    if (this.busyBox) return this.point(this.busyBox.children[1], this.pic); if (this.closeUp) return; if (this.paw) return this.point(this.paw);
     // Once something is found, what to do about it. Before that, a tool that would tell her.
     if (this.found && this.thing) return this.point(this.thing);
     if (this.found && this.cause === 'bell') return this.point(this.pic, null, true);
@@ -219,7 +251,7 @@ class Clinic {
     const frames = rub ? Array.from({ length: 17 }, (_, i) => ({ transform: `translate(${Math.cos(i * Math.PI / 4) * 34}px,${Math.sin(i * Math.PI / 4) * 26}px)`, opacity: i && i < 16 ? 1 : 0 })) : [{ transform: 'none', opacity: 0 }, { transform: 'scale(.85)', opacity: 1, offset: .25 }, { transform: `translate(${dx}px,${dy}px) scale(.85)`, opacity: 1, offset: .8 }, { transform: `translate(${dx}px,${dy}px)`, opacity: 0 }];
     this.move(this.hand, frames, { duration: 2000, easing: 'ease-in-out' }); this.later(() => { this.hand.hidden = true; }, 1980);
   }
-  stop() { this.alive = false; for (const id of this.timers) clearTimeout(id); this.home?.destroy?.(); this.mute?.destroy?.(); speech.cancel(); }
+  stop() { this.alive = false; this.closeUp?.close(); for (const id of this.timers) clearTimeout(id); this.home?.destroy?.(); this.mute?.destroy?.(); speech.cancel(); }
 }
 export { PER_VISIT };
 export const screen = {
@@ -227,6 +259,6 @@ export const screen = {
   async mount(host) { clinic = new Clinic(host); await clinic.start(); },
   unmount() { clinic?.stop(); clinic = null; },
   busy: () => false,
-  onBack() { void router.go('map', {}, { dir: 'right' }); },
+  onBack() { if (clinic?.closeUp) { clinic.closeUp.close(); clinic.closeUp = null; return; } void router.go('map', {}, { dir: 'right' }); },
 };
 export default screen;

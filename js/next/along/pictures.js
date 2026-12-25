@@ -37,6 +37,12 @@ const list = [
     part('sun', ring(50, 50, 22)),
     ...[[50, 22, 50, 5], [70, 30, 82, 18], [78, 50, 95, 50], [70, 70, 82, 82], [50, 78, 50, 95], [30, 70, 18, 82], [22, 50, 5, 50], [30, 30, 18, 18]]
       .map(([a, b, c, d], i) => part('ray ' + (i + 1), `M${a} ${b} L${c} ${d}`, { layer: 'rays', at: [50, 50] }))] },
+  { id: 'spider', act: 'spider', label: 'spider', who: 'cat', pen: 5, parts: [
+    part('body', ring(50, 48, 17)),
+    part('eye', 'M44 40 L44 49', { layer: 'eyes', at: [50, 45] }),
+    part('other eye', 'M56 40 L56 49', { layer: 'eyes', at: [50, 45] }),
+    ...['M36 37 C26 25 16 23 7 30', 'M33 45 C22 39 13 41 5 50', 'M34 55 C23 55 14 61 8 72', 'M39 62 C30 67 22 77 18 90', 'M64 37 C74 25 84 23 93 30', 'M67 45 C78 39 87 41 95 50', 'M66 55 C77 55 86 61 92 72', 'M61 62 C70 67 78 77 82 90']
+      .map((d, i) => part('leg ' + (i + 1), d, { layer: (i + (i > 3 ? 1 : 0)) % 2 ? 'legsB' : 'legsA', at: [50, 48] }))] },
   old('cookie', 'eat', { who: 'daddy', pen: 3, names: ['cookie', 'chip', 'chip', 'chip'] }),
   old('icecream', 'eat', { who: 'dada', pen: 4, names: ['scoop', 'cone', 'line', 'line'] }),
   old('partycake', 'eat', { who: 'veer', pen: 4, names: ['cake', 'frosting', 'candle', 'flame'] }),

@@ -368,7 +368,7 @@ class Shop {
     // Once she has really heard "saat", the folded order can be just Ba's face and an ear.
     if (job.skill === 'count' || job.skill === 'price') return this.number(job.want, true).then(key => { if (this.alive && String(key).startsWith('gu_')) this.slip.classList.add('is-heard'); });
     if (job.skill === 'more') return this.say('mkt_job_' + beside[job.d] + '_' + job.other);
-    return this.say('mkt_job_' + ({ compare: job.fewest ? 'fewest' : 'most', take: 'hidden', join: this.bench?.lined ? 'join' : 'push' }[job.skill] || job.skill));
+    return this.say('mkt_job_' + ({ compare: job.fewest ? 'fewest' : 'most', take: 'hidden', join: this.bench?.lined ? 'join' : 'push', ten: job.cells === 10 ? 'ten' : 'fill' }[job.skill] || job.skill));
   }
   async askBench(short = false) {
     const b = this.bench, job = this.order.job; if (!b) return;

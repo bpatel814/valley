@@ -59,7 +59,7 @@ export class MeetAct extends Act {
       await s.walk(a, slot, { ms: 720 }); this.room.hint(slot, a.h * 0.7); await this.forTouch(2600); this.room.hint(null); s.pose(a, this.img[f.key], false); this.give(a, this.another(i - 1)); s.play(i % 2 ? 'boing' : 'shop_plop'); await s.to(a, { sy: 1 }, 260, 'back', { sy: 0.84 }); this.room.count(i + 1);
     }
     // One dance, all together, and then who is who?
-    s.play('jingle'); for (let beat = 0; beat < 8; beat++) { s.play(beat % 2 ? 'tap' : 'step'); await Promise.all(this.wearers.map((a, i) => Promise.all([s.hop(a, { x: a.x + (beat % 2 ? -1 : 1) * 0.022 }, { ms: 250, high: 6 }), s.to(a, { rot: (beat + i) % 2 ? 0.11 : -0.11 }, 240)]))); }
+    s.play('jingle'); for (let beat = 0; beat < 8; beat++) { s.play(beat % 2 ? 'tap' : 'heel_tap'); await Promise.all(this.wearers.map((a, i) => Promise.all([s.hop(a, { x: a.x + (beat % 2 ? -1 : 1) * 0.022 }, { ms: 250, high: 6 }), s.to(a, { rot: (beat + i) % 2 ? 0.11 : -0.11 }, 240)]))); }
     for (const a of this.wearers) void s.to(a, { rot: 0 }, 200); await s.wait(260);
     if (this.face) { s.play('success'); await Promise.all(this.wearers.map(async (a, i) => { await s.wait(i * 80); await this.boo(a); })); } else await Promise.all(this.wearers.map((a, i) => s.script(async () => { await s.wait(i * 110); await this.boo(a); })));
     s.stars(0.5, 60, 12); this.phase = 'after'; await s.wait(400);

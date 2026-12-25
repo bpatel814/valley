@@ -84,6 +84,7 @@ class BaRoom {
     if (this.words.has(this.fresh)) this.later(() => { const who = HOSTS.find(h => !this.state.worn[h]) || 'dada', tag = this.rug.querySelector('.nb-tag'); this.hop(who); sfx.play('sparkle'); void this.say('stick'); if (tag) this.point(tag, this.people.get(who).b); }, 700);
     else this.hello();
     this.idle(FIRST_HINT_MS);
+    this.turned = () => { for (const p of this.people.values()) this.fit(p); }; addEventListener('resize', this.turned);
   }
   sourceOf(png) { if (!(png instanceof Blob)) return png; const url = URL.createObjectURL(png); this.urls.push(url); return url; }
 
@@ -101,7 +102,8 @@ class BaRoom {
   }
 
   // ---------------------------------------------------------------- the family
-  rest(who) { return christmasActive(settings.get()) ? personPose(who, 'christmas-wave') : personPose(who, 'standing'); }
+  // Santa hats are painted on one pose only, so they blinked off whenever anybody moved.
+  rest(who) { return personPose(who, 'standing'); }
   addPerson(who, { here = true } = {}) {
     const b = press('nb-person nb-person--' + (HOSTS.includes(who) ? who : 'guest'), PEOPLE.find(p => p.id === who)?.name || who);
     b.dataset.who = who;
@@ -112,7 +114,14 @@ class BaRoom {
     if (!here) this.move(b, [{ translate: '60vw 0' }, { translate: '0 0' }], { duration: 900, easing: 'cubic-bezier(.3,.8,.4,1)' });
     return this.people.get(who);
   }
-  show(p, src, size) { p.img.src = src; p.b.style.setProperty('--size', size); }
+  show(p, src, size) { p.img.src = src; p.b.style.setProperty('--size', size); p.size = size; void p.img.decode?.().catch(() => {}).then(() => this.fit(p)); }
+  /** Some poses are wide (a cat, a sleigh). Whoever stands near the edge steps in for them. */
+  fit(p) {
+    if (!this.alive || !p.img.naturalWidth || !p.b.isConnected) return;
+    const room = this.root.clientWidth, half = p.b.offsetHeight * (p.size || p.small) * p.img.naturalWidth / p.img.naturalHeight / 2, x = p.b.offsetLeft + p.b.offsetWidth / 2, edge = 8;
+    const shift = half * 2 > room - edge * 2 ? room / 2 - x : Math.max(edge + half - x, 0) + Math.min(room - edge - half - x, 0);
+    p.body.style.left = shift + 'px'; p.body.style.right = -shift + 'px'; p.tag?.style.setProperty('--step', shift + 'px');
+  }
   /** A pose for a moment, then back to whoever they are just now. */
   pose(who, name, ms = 1400) {
     const p = this.people.get(who); if (!p) return;
@@ -159,7 +168,7 @@ class BaRoom {
     void speech.say('word_' + word);
     this.later(() => {
       if (this.state.worn[who]?.word !== word) return;
-      clearTimeout(p.back); this.puff(p.b); turn(); sfx.play(did.sound);
+      clearTimeout(p.back); this.puff(p.body); turn(); sfx.play(did.sound);
       this.move(p.body, [{ transform: 'scale(.7,1.25)' }, { transform: 'scale(1.18,.86)', offset: .4 }, { transform: 'none' }], { duration: 460, easing: 'ease-out' });
       const other = HOSTS.find(h => h !== who && !this.state.worn[h]);
       if (other) this.later(() => { this.pose(other, other === 'ba' ? 'clapping' : 'laughing', 1700); this.hop(other); if (this.recorded.has('ba_oh')) void this.say('oh'); else sfx.play('giggle'); }, 750);
@@ -436,7 +445,7 @@ class BaRoom {
     void router.go('map', {}, { dir: 'right' });
   }
   stop() {
-    this.alive = false; for (const id of this.timers) clearTimeout(id); this.light?.stop(); this.mandir?.close(); this.mandir = null; for (const url of this.urls) URL.revokeObjectURL(url);
+    this.alive = false; removeEventListener('resize', this.turned); for (const id of this.timers) clearTimeout(id); this.light?.stop(); this.mandir?.close(); this.mandir = null; for (const url of this.urls) URL.revokeObjectURL(url);
     this.home?.destroy?.(); this.mute?.destroy?.(); speech.cancel(); this.host.classList.remove('family-home', 'next-ba-host');
   }
 }

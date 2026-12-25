@@ -55,7 +55,7 @@ export function planCase(state, { invited = null, rnd = Math.random } = {}) {
     const who = GUESTS.includes(invited) ? invited : nextFaces(state, rnd)[0];
     let kind = ['', 'door', 'cat', 'rayna', 'pair', 'hide'][n];
     if (!kind) { const deck = ['plain', 'plain', 'hide', 'cat', 'rayna', 'door', 'pair', 'pair'].filter(k => !(k === 'door' && recent.includes('daddy')) && k !== state.kinds.at(-1) && !(k === 'cat' && recent.includes('chellar')) && !(k === 'rayna' && recent.includes('rayna'))); kind = pick(deck, rnd); }
-    if (n >= 7 && n % 3 === 1) pots = 'one';   // one pot of chocolate: the colour no longer tells, only what she drew
+    if (n >= 3 && n % 3 === 0) pots = 'one';   // one pot of chocolate: the colour no longer tells, only what she drew
     const crowd = n >= 6 && pots === 'all' && kind !== 'door' ? 3 : 2, alone = { rayna: 'rayna', door: 'daddy' }[kind];
     cast = [who, ...others([who])].filter(id => id !== alone).slice(0, alone ? crowd - 1 : crowd);
     if (alone) cast.push(alone);

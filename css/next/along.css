@@ -9,8 +9,10 @@
 .is-left .da-sheet { transform: translateX(-26%) rotate(-2deg); }
 .is-tall .da-sheet { transform: translateY(18%); }
 .da-sheet.is-here { transform: none; opacity: 1; }
-.da-sheet.is-given { pointer-events: none; opacity: 0; transform: translateX(-38%) scale(.4) rotate(-6deg); transition: transform .5s cubic-bezier(.5, 0, .8, .6), opacity .22s ease-in .26s; }
-.is-tall .da-sheet.is-given { transform: translateY(-40%) scale(.4); }
+/* The page goes away blank: what was on it is in the scene now. */
+.da-sheet.is-given { border: 4px solid #5b4639; border-radius: 26px; background: #fffdf6; pointer-events: none; opacity: 0; transform: translateX(-38%) scale(.4) rotate(-6deg); transition: transform .5s cubic-bezier(.5, 0, .8, .6), opacity .22s ease-in .26s; }
+/* Upright, her page goes down like a curtain, exactly as fast as the scene grows behind it. */
+.is-tall .da-sheet.is-given { opacity: 1; transform: translateY(calc(100% + 12px)); transition: transform .62s cubic-bezier(.215, .61, .355, 1); }
 .da .nx-strip--paper { border: 4px solid #5b4639; border-radius: 26px; background: #fffdf6; box-shadow: 0 8px 0 rgba(74, 59, 52, .18), 0 14px 34px rgba(74, 59, 52, .2); }
 .da .nx-strip--paper .nx-strip__page::before { display: none; }
 

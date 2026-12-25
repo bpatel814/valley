@@ -1,4 +1,4 @@
-// Chellar card picture: stories/black-cat (1145x1374). Numbers are fractions of it.
+// Chellar card picture: stories/black-cat (833x1000). Numbers are fractions of it.
 // Guide strokes: 0 head with ears, 1 tail, 2 and 3 closed eyes (arcs),
 // 4 nose and mouth, 5 to 8 whiskers.
 // Her first visit is the outline alone: Chellar's painted face fills it. On

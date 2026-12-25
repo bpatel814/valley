@@ -59,6 +59,8 @@ export default class Doorway {
   }
 
   // ------------------------------------------------------------------- going past
+  // The whole length of the wall: his back at the window, all of him at the door, then his
+  // hair in the porthole and his feet at the cat flap.
   go(kind, who = 'daddy', delay = 0) {
     const t = { walk: 2900, back: 3100, spin: 2900, cow: 4200, duck: 3700, tiptoe: 4300 }[kind] * (this.s.tall ? .8 : 1) * (who === 'daddy' ? 1 : 1.08);
     this.actors.push({ kind, who, at: this.s.clock + delay, ms: t }); return t + delay;
@@ -97,7 +99,7 @@ export default class Doorway {
     s.cue(20000, () => { this.phase = 'end'; this.done({ who: this.copy || 'daddy', caught: this.caught }); });
   }
   update(dt) {
-    const s = this.s; this.open += (this.want - this.open) * (this.pull !== undefined ? .6 : 1 - Math.exp(-dt / 90)); this.actors = this.actors.filter(a => s.clock < a.at + a.ms); // through the window, past the door, feet at the cat flap this.stars = this.stars.filter(q => s.clock - q.at < 800); if (this.boo && !this.dizzy && s.clock - this.boo > 1300) this.boo = 0;
+    const s = this.s; this.open += (this.want - this.open) * (this.pull !== undefined ? .6 : 1 - Math.exp(-dt / 90)); this.actors = this.actors.filter(a => s.clock < a.at + a.ms); this.stars = this.stars.filter(q => s.clock - q.at < 800); if (this.boo && !this.dizzy && s.clock - this.boo > 1300) this.boo = 0;
     if (this.phase === 'passes' && this.isOpen && !this.boo && !this.actors.length && s.clock > this.waitAt) { if (this.pass < this.passes.length) this.nextPass(); else { this.phase = 'pops'; this.waitAt = s.clock + 1700; this.changed(); } }
     if (this.phase === 'pops') { const o = this.now; if (o && (o.got ? s.clock - o.got > 900 : s.clock > o.at + o.hold)) { if (!o.got) s.play('giggle'); this.now = null; this.waitAt = s.clock + 750; } if (!this.now && s.clock > this.waitAt && this.caught < CATCHES) this.popNext(); }
     if (this.patience.tick(dt, this.phase + this.isOpen + this.caught, !!s.hand || !!this.actors.length || !!this.boo || (this.phase === 'passes' ? this.isOpen : this.phase !== 'pops'))) { const d = this.holes.door; if (this.phase === 'passes') { this.knock(); if (this.patience.shown > 1 || !this.pass) s.point({ tap: [(d[0] + d[2]) / 2, d[1] + this.dh * .55] }); } else if (this.now && !this.now.got) s.point({ tap: this.headAt(this.now) }); }
@@ -126,7 +128,7 @@ export default class Doorway {
     if (this.boo && !this.dizzy) { const k = pop((t - this.boo) / 240) * (1 - ease((t - this.boo - 1050) / 250)); b.put('boo', (d[0] + d[2]) / 2, d[3] + .04 + (1 - k) * this.dh, { w: this.dw * 1.12, sy: 1 + Math.sin(t / 50) * .012 }); }
     if (this.dizzy) { const k = clamp((t - this.boo) / 700); b.put('caught', (d[0] + d[2]) / 2, d[3] + .02 + (k < 1 ? -.35 * (1 - k * k) : 0), { w: this.dw * .92, angle: k < 1 ? (1 - k) * -2 : Math.sin(t / 300) * .06 }); }
     if (this.phase === 'pops' && this.now) { const o = this.now, edge = ['low', 'mid', 'high'].includes(o.id); ctx.save(); if (edge) { ctx.beginPath(); ctx.rect((d[0] - .02) * S, 0, (this.dw + .04) * S, s.H); ctx.clip(); } this.head(b, o, t); ctx.restore(); }
-    if (this.all) { const k = pop((t - this.all) / 260), jig = s.calm ? 0 : Math.sin(t / 70) * .03; b.put('boo', (d[0] + d[2]) / 2, d[3] + .04 + (1 - k) * this.dh, { w: this.dw * 1.1, angle: jig * .5 }); for (const [id, art, big] of [['port', 'dada-look', 2.6], ['window', 'mama-look', 2.2], ['flap', 'cat-look', 1.1]]) { const r = this.holes[id], w = r[2] - r[0]; b.put(art, (r[0] + r[2]) / 2, r[3] + (id === 'flap' ? .02 : w * big * .55) + (1 - k) * w, { h: w * big, angle: jig }); } }
+    if (this.all) { const k = pop((t - this.all) / 260), jig = s.calm ? 0 : Math.sin(t / 70) * .03; b.put('boo', (d[0] + d[2]) / 2, d[3] + .04 + (1 - k) * this.dh, { w: this.dw * 1.1, angle: jig * .5 }); for (const [id, art, big] of [['port', 'dada-look', 2.6], ['window', 'mama-look', 2.2], ['flap', 'cat-look', 1.1]]) { const r = this.holes[id], w = r[2] - r[0]; ctx.save(); ctx.beginPath(); ctx.rect((r[0] - .02) * S, (r[1] - .02) * S, (w + .04) * S, (r[3] - r[1] + .04) * S); ctx.clip(); b.put(art, (r[0] + r[2]) / 2, r[3] + (id === 'flap' ? .02 : w * big * .55) + (1 - k) * w, { h: w * big, angle: jig }); ctx.restore(); } }
     // The wall is in front of all of it. His head may lean out over the frame.
     b.put(this.key, this.wall[0] + this.wall[2], this.wall[1], { w: this.wall[2], u: 0, v: 0, flip: true });
     if (this.tuft && t - this.tuft.at < 700) { const r = this.holes[this.tuft.id]; b.dot((r[0] + r[2]) / 2, (r[1] + r[3]) / 2, .001, '#fff'); }

@@ -7,7 +7,7 @@
 // the thing, `foot` is where it touches the ground, both in that page's own pixels.
 export const HOME_PLACES = Object.freeze([
   { id: 'shop', route: 'corner-shop', label: 'Rayna’s shop', sound: 'chime' },
-  { id: 'draw', route: 'bridge', label: 'Draw a picture', sound: 'pop', line: 'ui_lets_draw' },
+  { id: 'draw', route: 'draw-along', was: 'bridge', looks: 'bridge', label: 'Draw a picture', sound: 'pop', line: 'ui_lets_draw' },
   { id: 'names', route: 'words-room', label: 'Write a name with the unicorn', sound: 'sparkle', line: 'ui_write_your_name' },
   { id: 'ba', route: 'ba-house', looks: 'grandma', label: 'Visit Ba', sound: 'door', line: 'halloween_ba_knock' },
   { id: 'cat', route: 'cat-mystery', was: 'animal-friends', label: 'Chellar', sound: 'meow', line: 'object_cat' },

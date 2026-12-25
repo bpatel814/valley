@@ -1,15 +1,15 @@
-// The story room, route story-room. Four stories she knows, told by what her hand does in
+// The story room, route story-room. Five stories, told by what her hand does in
 // them. The covers are hers: each shows what she made in it last time. Her old storybook is
 // still on the shelf.
 import router, { homeButton, muteButton, tapify, iconSVG } from '../../world/router.js';
 import settings from '../../state/settings.js';
 import sfx from '../../audio/sfx.js';
 import bus from '../../world/bus.js';
-import { Stage, Brush, pictures, A } from './stage.js';
+import { Stage, Brush, pictures, forget, A } from './stage.js';
 import { loadStories, saveStories, TALES } from './save.js';
 import { paintCover, COVER_FILES, LABELS } from './covers.js';
 
-const LOAD = { birthday: () => import('./birthday.js'), doorway: () => import('./doorway.js'), glasses: () => import('./glasses.js'), rain: () => import('./rain.js') };
+const LOAD = { birthday: () => import('./birthday.js'), doorway: () => import('./doorway.js'), glasses: () => import('./glasses.js'), rain: () => import('./rain.js'), rocket: () => import('./rocket.js') };
 const el = (cls, tag = 'div') => Object.assign(document.createElement(tag), { className: cls });
 const press = (cls, label, act) => { const b = el(cls, 'button'); b.type = 'button'; b.setAttribute('aria-label', label); tapify(b, act); return b; };
 const pic = (src, cls = '') => { const i = el(cls, 'img'); i.src = A + src + '.webp'; i.alt = ''; i.draggable = false; return i; };
@@ -25,7 +25,7 @@ class StoryRoom {
     const [save, , images] = await Promise.all([loadStories(), dress(), pictures(COVER_FILES)]); if (!this.alive) return; this.save = save; this.images = images;
     const root = this.root = el('sr'); root.dataset.ready = 'false';
     this.shelf = el('sr-shelf'); this.wall = el('sr-wall'); for (const cls of ['is-wide', 'is-tall']) this.wall.append(pic('next/stories/' + (cls === 'is-wide' ? 'lookroom' : 'lookroom-tall'), cls));
-    this.grid = el('sr-grid'); this.old = press('sr-old', 'My old storybook', () => { sfx.play('pop'); void router.go('stories'); }); this.old.append(pic('home/storybook-door')); this.shelf.append(this.wall, this.grid, this.old);
+    this.grid = el('sr-grid'); this.old = press('sr-old', 'My old storybook', () => { sfx.play('pop'); void router.go('stories'); }); this.old.append(pic('home/storybook-door')); this.shelf.append(this.wall, this.grid);
     this.scene = el('sr-scene'); this.scene.hidden = true;
     this.undo = press('sr-undo', 'Take back my last line', () => { if (this.tale?.undo?.()) this.tools(); }); this.undo.append(pic('ui/undo')); this.book = press('sr-book', 'All the stories', () => { sfx.play('pop'); void this.toShelf(); }); this.book.append(pic('home/storybook-door'));
     this.again = press('sr-again', 'Tell it another way', () => { sfx.play('pop'); void this.open(this.id, true); }); this.again.innerHTML = iconSVG('next'); this.again.hidden = this.undo.hidden = true; this.book.hidden = true;
@@ -37,7 +37,7 @@ class StoryRoom {
   // ------------------------------------------------------------------ the shelf
   fill() {
     this.covers = TALES.map(id => { const b = press('sr-cover', LABELS[id], () => { sfx.play('chime'); void this.open(id); }); b.dataset.story = id; const c = el('', 'canvas'); b.append(c); if (this.save.now[id]) b.append(el('sr-ribbon', 'span')); return { id, b, c }; });
-    this.grid.replaceChildren(...this.covers.map(x => x.b)); this.paintCovers();
+    this.grid.replaceChildren(...this.covers.map(x => x.b), this.old); this.paintCovers();
   }
   paintCovers() {
     for (const { id, b, c } of this.covers || []) {
@@ -45,14 +45,14 @@ class StoryRoom {
       paintCover(id, new Brush(g, this.images, h), w / h, this.save.pages[id].at(-1) || null, w, h);
     }
   }
-  async toShelf() { if (this.busyNow) return; this.keep(); this.stage?.destroy(); this.stage = null; this.tale = null; this.id = null; this.scene.replaceChildren(); this.scene.hidden = true; this.shelf.hidden = false; this.again.hidden = this.undo.hidden = this.book.hidden = true; this.root.classList.remove('is-over'); this.fill(); }
+  async toShelf() { if (this.busyNow) return; this.keep(); this.stage?.destroy(); this.stage = null; this.tale = null; this.id = null; forget(); this.scene.replaceChildren(); this.scene.hidden = true; this.shelf.hidden = false; this.again.hidden = this.undo.hidden = this.book.hidden = true; this.root.classList.remove('is-over'); this.fill(); }
 
   // ------------------------------------------------------------------- a story
   async open(id, fresh = false) {
     if (this.busyNow) return; this.busyNow = true;
     try {
       const [{ default: Tale }] = await Promise.all([LOAD[id](), new Promise(r => setTimeout(r, 60))]); if (!this.alive) return;
-      this.stage?.destroy(); this.scene.replaceChildren(); this.scene.hidden = false; this.id = id; this.over = false; this.root.classList.remove('is-over'); this.again.hidden = true;
+      this.stage?.destroy(); if (this.id && this.id !== id) forget(); this.scene.replaceChildren(); this.scene.hidden = false; this.id = id; this.over = false; this.root.classList.remove('is-over'); this.again.hidden = true;
       const { save } = this, pages = save.pages[id], times = {}; for (const p of pages) if (p.who) times[p.who] = (times[p.who] || 0) + 1;
       this.stage = new Stage(this.scene); this.tale = new Tale({ now: fresh ? null : save.now[id] || null, times, visits: save.visits[id], last: pages.at(-1) || null, changed: () => { this.keep(); this.tools(); }, tools: () => this.tools(), done: page => this.finished(page) });
       if (await this.stage.open(this.tale) && this.alive) { this.shelf.hidden = true; this.book.hidden = false; this.tools(); }
@@ -66,7 +66,7 @@ class StoryRoom {
   }
   busy() { return !!this.stage?.busy(); }
   async leave() { this.keep(); await this.saving; return true; }
-  destroy() { this.alive = false; this.stage?.destroy(); this.watch?.disconnect(); this.home?.destroy?.(); this.mute?.destroy?.(); this.root?.remove(); }
+  destroy() { this.alive = false; forget(); this.stage?.destroy(); this.watch?.disconnect(); this.home?.destroy?.(); this.mute?.destroy?.(); this.root?.remove(); }
 }
 let room = null;
 export default {

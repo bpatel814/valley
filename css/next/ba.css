@@ -52,7 +52,7 @@
 .nb-person[data-move=ride] .nb-body > img:first-child { bottom:17%; }
 .next-ba .nb-heart { position:absolute; width:42px; right:0; top:4%; }
 
-.nb-worn { position:absolute; z-index:6; bottom:calc(21% + var(--ph) * .27); width:128px; height:66px; margin-left:-64px; rotate:-4deg; }
+.nb-worn { position:absolute; z-index:6; bottom:calc(21% + var(--ph) * .27); width:128px; height:66px; margin-left:calc(-64px + var(--step, 0px)); rotate:-4deg; }
 .nb-worn--ba { left:17.5%; bottom:calc(15.5% + var(--ph) * .27); } .nb-worn--dada { left:73%; bottom:calc(17.5% + var(--ph) * .27); } .nb-worn--guest { left:46%; }
 .nb-tagface { position:absolute; inset:0; display:grid; place-items:center; padding:8px 10px 8px 24px; box-sizing:border-box; background:linear-gradient(#fffaea,#fbe9c2); border:3px solid #6b4326; border-radius:12px; box-shadow:0 3px 6px #4a2e1840; }
 .nb-tagface::before { content:""; position:absolute; left:8px; top:50%; width:8px; height:8px; margin-top:-5px; border-radius:50%; background:#a5682f; box-shadow:0 0 0 2px #6b4326; }
@@ -107,7 +107,7 @@
   .nb-tag { width:clamp(92px,19vw,168px); height:clamp(54px,11vw,94px); } .nb-picture { width:clamp(74px,14vw,120px); } .nb-food { width:clamp(70px,14vw,116px); height:clamp(78px,15.6vw,130px); } .nb-flowers { width:clamp(72px,14vw,116px); }
   .next-ba .fh-xmas-stocking, .next-ba.fh-room .fh-xmas-stocking-button { left:53%; top:42%; width:8%; height:9%; }
 }
-@media (max-width:560px), (max-height:480px) { .nb-worn { width:86px; height:46px; margin-left:-43px; } .nb-tagface { padding:5px 6px 5px 17px; border-width:2px; } .nb-tagface::before { left:5px; width:5px; height:5px; } .nb-tagface b { font-size:20px; } .nb-more { width:48px; height:48px; } .nb-count { font-size:52px; } }
+@media (max-width:560px), (max-height:480px) { .nb-worn { width:86px; height:46px; margin-left:calc(-43px + var(--step, 0px)); } .nb-tagface { padding:5px 6px 5px 17px; border-width:2px; } .nb-tagface::before { left:5px; width:5px; height:5px; } .nb-tagface b { font-size:20px; } .nb-more { width:48px; height:48px; } .nb-count { font-size:52px; } }
 
 .nb-aarti { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:7; }
 .nb-aarti-on .mandir-murti-paint { filter:brightness(calc(1 + var(--aarti, 0) * .28)) drop-shadow(0 0 calc(var(--aarti, 0) * 22px) #ffd46b); }

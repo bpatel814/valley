@@ -4,6 +4,7 @@
 // the only way to float it is to bring the water there: a line that goes downhill.
 import { clamp, ease, lerp, far, pop, INKS, Patience, TAU } from './stage.js';
 import { roof, step, shelter, meets } from './water.js';
+import { umbrellaRain } from '../../audio/umbrella.js';
 
 const F = 'next/stories/', P = 'people/';
 export const FILES = { rain: F + 'rain', 'rain-tall': F + 'rain-tall', yard: 'next/fire/yard', 'yard-tall': 'next/fire/yard-tall', cloud: F + 'cloud', boat: F + 'paper-boat', tub: 'next/fire/tub-empty', splash: 'riverlight/splash', hand: 'ui/hand', girl: F + 'rayna-rain', daddy: P + 'daddy/looking', 'daddy-wet': 'next/fire/daddy-wet',
@@ -15,7 +16,7 @@ export const castFor = visits => [{ one: 'ba', two: ['dada', 'bear'], sail: 'cat
 export default class Rain {
   constructor({ now = null, visits = 0, done = () => {}, changed = () => {}, tools = () => {} } = {}) {
     Object.assign(this, { visits, done, changed, tools }); this.files = FILES; this.cast = castFor(visits); this.flipped = visits % 2 === 1;
-    this.act = clamp(now?.act || 0, 0, 2); this.kept = (now?.marks || []).map(m => ({ c: m.c, p: m.p.map(([x, y]) => [x / 1000, y / 1000]) })); this.roofs = []; this.drops = []; this.bits = []; this.fill = 0; this.sun = 0; this.phase = 'rain'; this.falling = []; this.patience = new Patience(5200, 9000); this.fresh = !now;
+    this.act = clamp(now?.act || 0, 0, 2); this.kept = (now?.marks || []).map(m => ({ c: m.c, p: m.p.map(([x, y]) => [x / 1000, y / 1000]) })); this.roofs = []; this.drops = []; this.bits = []; this.fill = 0; this.sun = 0; this.phase = 'rain'; this.falling = []; if (this.act === 2) this.tubAt = -9999; this.patience = new Patience(5200, 9000); this.fresh = !now;
   }
   layout(s) {
     const old = this.s && { w: this.w, h: this.h }; this.s = s; this.w = s.w; this.h = s.h; this.ground = s.h * (s.tall ? .83 : .86); const map = p => old ? [p[0] / old.w * s.w, p[1] / old.h * s.h] : p;
@@ -33,7 +34,8 @@ export default class Rain {
   cloudHome() { const { w } = this, tall = this.s.tall; if (this.act === 0) return { x: this.folk[0].x, half: .20 }; if (this.act === 1) return { x: w * .5, half: w * (tall ? .44 : .36) }; return { x: this.side(w * (tall ? .27 : .26)), half: .17 }; }
   get cloudY() { return this.s.tall ? .34 : .17; }
   paintBack(b, s) { b.cover(s.tall ? 'rain-tall' : 'rain', s.W, s.H, .6); }
-  start() { const s = this.s; s.play('drip'); if (this.fresh) s.cue(700, () => { s.play('shop_hmm'); this.folk[0].jump = s.clock; }); this.tools(); }
+  start() { this.rain = umbrellaRain(); const s = this.s; s.play('drip'); if (this.fresh) s.cue(700, () => { s.play('shop_hmm'); this.folk[0].jump = s.clock; }); this.tools(); }
+  stop() { this.rain?.stop(); this.rain = null; }
 
   // ------------------------------------------------------------------- her hand
   begin(p, hand) { hand.inking = this.phase === 'rain'; if (hand.inking) this.s.play('ink_touch'); return hand.inking; }
@@ -51,7 +53,7 @@ export default class Rain {
     for (const d of this.drops) {
       const what = step(d, this.roofs, dt); if (d.gone && what !== 'tip') continue;
       if (what === 'tip') { this.tip(d); continue; } if (d.on) continue;
-      const t = this.tub; if (this.act === 2 && Math.abs(d.x - t.x) < t.w * .40 && d.y > t.y - t.w * .34) { d.gone = true; this.fill = Math.min(1, this.fill + .0075); if (Math.random() < .25) this.splash(d.x, t.y - t.w * .34, .05); if (!this.heard || s.clock - this.heard > 260) { this.heard = s.clock; s.play('drip'); } continue; }
+      const t = this.tub; if (this.act === 2 && this.tubAt && Math.abs(d.x - t.x) < t.w * .40 && d.y > t.y - t.w * .34) { d.gone = true; this.fill = Math.min(1, this.fill + .0042); if (Math.random() < .25) this.splash(d.x, t.y - t.w * .34, .05); if (!this.heard || s.clock - this.heard > 260) { this.heard = s.clock; s.play('drip'); } continue; }
       const o = this.folk.find(f => Math.abs(d.x - f.x) < f.half && d.y > f.head && d.y < f.head + .12); if (o) { d.gone = true; o.hits = (o.hits || 0) + 1; o.hitAt = s.clock; if (Math.random() < .5) this.splash(d.x, f_head(o), .045); continue; }
       if (d.y > this.ground + .04 + ((d.x * 97) % 1) * .06) { d.gone = true; if (Math.random() < .6) this.splash(d.x, d.y, .04); }
     }
@@ -64,7 +66,12 @@ export default class Rain {
   }
   look() {
     const s = this.s; let all = true;
-    for (const f of this.folk) { const covered = shelter(this.roofs, f.x, f.half, f.head), quiet = s.clock - (f.hitAt ?? -9999); f.covered = covered; const dry = covered > .8 && quiet > 900; if (dry && !f.dry) { f.dry = true; f.jump = s.clock; if (this.act < 2) { s.play('shop_pop'); s.play(f.who === 'cat' ? 'purr' : 'giggle'); } } else if (!dry && f.dry && quiet < 200) f.dry = false; all &&= f.dry; }
+    for (const f of this.folk) { const covered = shelter(this.roofs, f.x, f.half, f.head), quiet = s.clock - (f.hitAt ?? -9999); f.covered = covered; const dry = covered > .8 && quiet > 900; if (dry && !f.dry) { f.dry = true; f.jump = s.clock; if (this.act < 2) { s.play(f.who === 'cat' ? 'purr' : 'giggle'); } } else if (!dry && f.dry && quiet < 200) f.dry = false; all &&= f.dry; }
+    const count = this.folk.filter(f => f.dry).length;
+    if (count !== this.under || this.total !== this.folk.length) {
+      this.under = count; this.total = this.folk.length;
+      this.rain?.shelter(count / this.total);
+    }
     return all;
   }
 
@@ -72,13 +79,14 @@ export default class Rain {
   next() {
     const s = this.s; this.phase = 'between'; this.tools(); this.cross = s.clock; s.play('ink_done');
     if (this.act === 0) { s.cue(1300, () => { s.play('shop_hmm'); this.act = 1; this.places(); this.moveCloud(); for (const f of this.folk.slice(1)) { f.enter = s.clock; } s.play('patter'); }); s.cue(2400, () => { this.phase = 'rain'; this.changed(); this.tools(); }); }
-    else { s.cue(1300, () => { this.act = 2; this.leaving = s.clock; this.moveCloud(); s.play('whoosh'); }); s.cue(2300, () => { this.falling.push(...this.roofs.map(r => ({ r, at: s.clock, keep: true }))); this.gifts = this.roofs.map(r => ({ c: r.c, p: r.p })); this.roofs = []; this.drops = []; this.tubAt = s.clock; s.play('shop_thunk'); s.play(this.cast.sail === 'cat' ? 'meow' : 'giggle'); this.phase = 'rain'; this.changed(); this.tools(); }); }
+    else { s.cue(1300, () => { this.act = 2; this.leaving = s.clock; this.moveCloud(); s.play('whoosh'); }); s.cue(2300, () => { this.falling.push(...this.roofs.map(r => ({ r, at: s.clock, keep: true }))); this.gifts = this.roofs.map(r => ({ c: r.c, p: r.p })); this.roofs = []; this.drops = []; this.fill = 0; this.tubAt = s.clock; s.play('shop_thunk'); s.play(this.cast.sail === 'cat' ? 'meow' : 'giggle'); this.phase = 'rain'; this.changed(); this.tools(); }); }
   }
   moveCloud() { this.cloudFrom = this.cloudX; this.cloudAt = this.s.clock; }
   float() {
-    const s = this.s; this.phase = 'float'; this.tools(); this.floatAt = s.clock; s.play('ink_done'); s.play('slide_up'); s.cue(900, () => { this.calmed = true; s.play('cheer'); this.sunAt = s.clock; }); s.cue(1500, () => s.play('twinkle')); s.cue(2600, () => { this.sailAt = s.clock; s.play('splash'); s.play('boing'); });
+    this.stop();
+    const s = this.s; this.phase = 'float'; this.tools(); this.floatAt = s.clock; s.play('ink_done'); s.cue(900, () => { this.calmed = true; this.sunAt = s.clock; }); s.cue(1500, () => s.play('twinkle')); s.cue(2600, () => { this.sailAt = s.clock; s.play('splash'); });
     s.cue(3300, () => { this.playAt = s.clock; s.play('giggle'); }); for (let i = 0; i < 5; i++) s.cue(3600 + i * 420, () => { s.play('splash'); for (const f of this.folk) if (Math.random() < .6) this.splash(f.x, this.ground + .03, .16); });
-    s.cue(6000, () => { this.guest = s.clock; s.play('step'); }); s.cue(7400, () => { this.lastCloud = s.clock; s.play('squeak'); }); s.cue(8300, () => { this.guestWet = s.clock; s.play('pour'); s.play('splash'); }); s.cue(9000, () => s.play('giggle'));
+    s.cue(6000, () => { this.guest = s.clock; s.play('step'); }); s.cue(7400, () => { this.lastCloud = s.clock; s.play('squeak'); }); s.cue(8300, () => { this.guestWet = s.clock; s.play('pour'); }); s.cue(9000, () => s.play('giggle'));
     s.cue(10200, () => { this.phase = 'end'; this.done({ who: this.cast.one, marks: this.picture() }); });
   }
   picture() { const all = [...(this.gifts || []), ...this.roofs]; return all.map(r => ({ c: r.c, p: r.p.map(([x, y]) => [Math.round(x / this.w * 1000), Math.round(y / this.h * 1000)]) })); }

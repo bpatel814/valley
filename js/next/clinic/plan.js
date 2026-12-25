@@ -2,6 +2,7 @@
 // patient is not enough: she has to find out. Any tool, any order. Every tool tells the
 // truth, and the wrong help is funny and gives something away. Pure data and choosing.
 import { PATIENTS as OLD } from '../../data/doctor.js';
+import { cleanMarks } from '../shop/save.js';
 
 const ART = 'assets/art/final/', DOC = ART + 'doctor/';
 /** `sign` is what she sees at once. The rest is what the tools find. */
@@ -13,8 +14,10 @@ export const CAUSES = Object.freeze({
   hungry: { sign: 'tummy', temp: 'ok', tummy: 'empty', fix: 'snack' },
   bell: { sign: 'tummy', temp: 'ok', tummy: 'bell', fix: 'rub' },
   owie: { sign: 'owie', temp: 'ok', fix: 'bandage', line: 'doctor_rule_bandage' },
+  // A kitten who nibbles her claws: see claws.js.
+  claws: { sign: 'nibble', temp: 'ok', fix: 'claws' },
 });
-export const PAIRS = Object.freeze({ shiver: ['cold', 'spider'], sneeze: ['nose', 'flower'], tummy: ['hungry', 'bell'], owie: ['owie'] });
+export const PAIRS = Object.freeze({ shiver: ['cold', 'spider'], sneeze: ['nose', 'flower'], tummy: ['hungry', 'bell'], owie: ['owie'], nibble: ['claws'] });
 export const LOOK_TOOLS = Object.freeze(['stethoscope', 'thermometer', 'earlight']);
 export const HELP_TOOLS = Object.freeze(['blanket', 'tissue', 'snack', 'bandage']);
 export const toolArt = id => id === 'snack' ? ART + 'next/shop/mango.webp' : DOC + id + '.webp';
@@ -25,6 +28,8 @@ const who = (id, signs, more = {}) => ({ id, signs, well: DOC + id + '-well.webp
 export const FRIENDS = Object.freeze({
   bear: who('bear', { shiver: ART + 'next/clinic/bear-chilly.webp', sneeze: DOC + 'bear-sneezy.webp', tummy: DOC + 'bear-poorly.webp', owie: DOC + 'bear-scrape.webp' }, { spot: [76, 73] }),
   kitty: who('kitty', { shiver: ART + 'next/clinic/kitty-chilly.webp', sneeze: DOC + 'kitty-sneezy.webp', owie: DOC + 'kitty-poorly.webp' }, { spot: [37, 16] }),
+  // Painted with her paw at her mouth. Her own painted claws go on top once she has them.
+  kitten: { id: 'kitten', signs: { nibble: ART + 'next/clinic/kitten-nibble.webp' }, well: ART + 'next/clinic/kitten-nibble.webp', chest: [54, 64], arm: [84, 60], ear: [78, 17], tummy: [50, 78], sound: 'meow' },
   chellar: who('chellar', { shiver: DOC + 'chellar-chilly.webp', sneeze: DOC + 'chellar-sneezy.webp', owie: DOC + 'chellar-poorly.webp' }, { spot: [70, 51] }),
   daddy: who('daddy', { sneeze: DOC + 'daddy-poorly.webp' }, { tall: true }),
   dada: who('dada', { tummy: ART + 'people/dada/snowman.webp', owie: DOC + 'dada-poorly.webp' }, { tall: true, spot: [43, 12], tummy: [50, 48] }),
@@ -40,8 +45,11 @@ const FIRST = [['bear', 'cold'], ['kitty', 'spider'], ['daddy', 'nose'], ['dada'
 export function planVisit(save = {}, rnd = Math.random) {
   if (!save.visits) return FIRST.map(([id, cause]) => ({ id, cause }));
   const last = { ...save.last }, seen = [...(save.recent || [])], line = [];
-  const signs = ['shiver', 'sneeze', 'tummy', 'owie'].map(s => [rnd(), s]).sort((a, b) => a[0] - b[0]).map(p => p[1]);
-  for (const sign of signs.slice(0, PER_VISIT)) {
+  // The kitten comes on her second visit, and after that when it is her turn.
+  if (save.visits === 1) line.push({ id: 'kitten', cause: 'claws' });
+  const signs = ['shiver', 'sneeze', 'tummy', 'owie', ...(save.visits > 1 ? ['nibble'] : [])].map(s => [rnd(), s]).sort((a, b) => a[0] - b[0]).map(p => p[1]);
+  for (const sign of signs) {
+    if (line.length >= PER_VISIT) break;
     const can = Object.values(FRIENDS).filter(f => f.signs[sign] && !line.some(l => l.id === f.id)).sort((a, b) => seen.lastIndexOf(a.id) - seen.lastIndexOf(b.id));
     const pair = PAIRS[sign], other = pair.find(c => c !== last[sign]) || pair[0];
     // Usually the other reason from last time, not always: she cannot answer from memory.
@@ -59,6 +67,12 @@ export function tryHelp(cause, help) {
   const clue = { blanket: { spider: 'legs', nose: 'blown', flower: 'blown' }, tissue: { flower: 'petals' }, snack: { bell: 'jingles', spider: 'shares' }, bandage: {} }[help]?.[cause] || 'nothing';
   return { better: false, clue };
 }
+/** Something better for busy paws when the wish to nibble comes back. All of them work. */
+export const BUSY = Object.freeze([
+  { id: 'carrot', art: ART + 'next/shop/carrot.webp', sound: 'crunch', label: 'A crunchy carrot' },
+  { id: 'spider', art: ART + 'hide/squishy_spider_idle.webp', sound: 'squeak', label: 'Squeeze Squishy Spider' },
+  { id: 'bell', art: ART + 'music-band/bell-v1.webp', sound: 'mandir_bell', label: 'Ring a bell' },
+].map(Object.freeze));
 export function restoredClinic(raw) {
   const s = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}, n = v => Math.max(0, Math.min(1e6, Number(v) | 0));
   const okCase = c => FRIENDS[c?.id] && CAUSES[c.cause] && FRIENDS[c.id].signs[CAUSES[c.cause].sign];
@@ -66,5 +80,6 @@ export function restoredClinic(raw) {
   return { v: 1, visits: n(s.visits), cured: n(s.cured), first: n(s.first),
     last: Object.fromEntries(Object.entries(s.last || {}).filter(([sign, c]) => PAIRS[sign]?.includes(c))),
     recent: (Array.isArray(s.recent) ? s.recent : []).filter(id => FRIENDS[id]).slice(-12),
+    claws: cleanMarks(s.claws, 4000), // the claws as she last painted them
     now: line.length ? { line, done: Math.min(n(s.now.done), line.length) } : null };
 }

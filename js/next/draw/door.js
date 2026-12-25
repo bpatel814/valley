@@ -79,11 +79,11 @@ export class DoorAct extends WayScene {
   tickOpen(t) {
     const quick = this.calm ? .25 : 1, say = (n, sound) => { if (this.jokes < n) { this.jokes = n; if (sound) this.play(sound); } }; t /= quick;
     if (t > 350) { say(1, 'door'); this.swing = ease((t - 350) / 750); this.strip?.destroy?.(); this.strip = null; }
-    const at = [[1500, 'whoosh'], [3100, 'whoosh'], [4800, 'spring'], [6500, 'pop'], [7600, 'pop'], [8700, 'boing']];
+    const at = [[1500, 'cat_steps'], [3100, 'cat_back'], [4800, 'cat_spin'], [6500, 'cat_peek'], [7600, 'cat_peek'], [8700, 'boing']];
     at.forEach(([ms, sound], i) => { if (t > ms) say(i + 2, sound); });
     // Bear cannot believe it, and then he can.
     if (t > 1500 && t < 9800) this.react(t < 3000 ? 'wow' : t < 6500 ? ['wow', 'laugh'][Math.floor(t / 700) % 2] : 'laugh', 60);
-    if (t > 6500 && t < 9800 && this.giggle !== this.jokes) { this.giggle = this.jokes; this.play('giggle'); }
+    if (t > 9190 && t < 9800 && !this.giggle) { this.giggle = true; this.play('giggle'); }
     if (t > 9900) { this.phase = 'gone'; this.since = this.clock; this.play('ink_done'); }
     this.show = t;
   }

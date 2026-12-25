@@ -6,9 +6,9 @@
 import { clamp, ease, lerp, far, pop, INKS, Patience, TAU } from './stage.js';
 
 export const WHO = Object.freeze({
-  bear: { ages: [[2, 'baby'], [6, 'self'], [10, 'grown'], [99, 'old']], wants: [4, 8, 3, 12], voice: 'giggle' },
-  cat: { ages: [[2, 'baby'], [6, 'self'], [10, 'grown'], [99, 'old']], wants: [5, 7, 2, 11], voice: 'meow' },
-  daddy: { ages: [[2, 'baby'], [6, 'boy'], [10, 'self'], [99, 'old']], wants: [6, 10, 1, 13], voice: 'hoho' },
+  bear: { ages: [[2, 'baby'], [6, 'self'], [10, 'grown'], [99, 'old']], wants: [6, 9, 3, 12], voice: 'giggle' },
+  cat: { ages: [[2, 'baby'], [6, 'self'], [10, 'grown'], [99, 'old']], wants: [7, 5, 11, 2], voice: 'meow' },
+  daddy: { ages: [[2, 'baby'], [6, 'boy'], [10, 'self'], [99, 'old']], wants: [9, 5, 1, 13], voice: 'hoho' },
 });
 export const MOST = 20;
 /** How old that many candles makes them look. */

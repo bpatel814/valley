@@ -13,7 +13,7 @@ export class BalloonAct extends Act {
     this.cat = s.add({ img: this.img.cat, x: 0.62, y: 63, h: 20, z: 2 });
     this.bear = s.add({ img: this.img.reach, x: 0.22, y: 0, h: 27, z: 4, shadow: 10 });
     s.tick = () => { const sway = Math.sin(s.t / 900); this.cloud.x = this.cat.x = 0.62 + sway * 0.012; if (this.me && this.phase === 'draw') { this.me.pose = this.faces(); this.me.y = 34 + Math.sin(s.t / 520) * 1.6; this.me.rot = sway * 0.05; } };
-    void s.script(async () => { while (this.phase === 'draw') { await s.wait(this.has('string') ? 3200 : 1500); if (this.phase !== 'draw') return; await s.hop(this.bear, {}, { high: this.has('string') ? 1.5 : 7, ms: 420 }); if (!this.parts.size) s.play('step'); } });
+    void s.script(async () => { while (this.phase === 'draw') { await s.wait(this.has('string') ? 3200 : 1500); if (this.phase !== 'draw') return; await s.hop(this.bear, {}, { high: this.has('string') ? 1.5 : 7, ms: 420 }); if (!this.parts.size) s.play('heel_tap'); } });
   }
   faces() { return { eyes: { sx: 1, sy: this.blink() }, string: { rot: Math.sin(this.s.t / 420) * 0.12 } }; }
   async part(name) {
@@ -47,7 +47,7 @@ export class BalloonAct extends Act {
     this.on = true; const cx = this.cat.x, cy = this.cat.y; let t = 0; this.on = false; await s._hold(dt => { t += dt; const u = Math.min(1, t / 380); this.cat.x = cx + (this.px + 5 / s.wide - cx) * u; this.cat.y = cy + (this.py - 38 - cy) * u + 20 * u * (1 - u); return u >= 1; });
     this.on = true; this.cat.z = 5; s.pose(this.cat, this.img.cathug, false); s.pose(this.bear, this.img.laugh, false); s.play('giggle'); await s.to(this, { py: 62 }, 300); await s.to(this, { py: 66 }, 500); await s.wait(500);
     // Cats have claws.
-    this.on = false; this.cat.h = 19; const bx = this.px; s.pose(this.cat, this.img.catcrouch, false); await s.hop(this.cat, { x: bx, y: this.py + size * 0.42 }, { ms: 420, high: 9 }); s.play('scratch'); await s.wait(520);
+    this.on = false; this.cat.h = 19; const bx = this.px; s.pose(this.cat, this.img.catcrouch, false); await s.hop(this.cat, { x: bx, y: this.py + size * 0.42 }, { ms: 420, high: 9 }); s.play('squeak'); await s.wait(520);
     s.play('pop'); s.stars(bx, this.py + size * 0.4, 12); s.shake = 0.7; this.free = true; s.pose(this.cat, this.img.catwow, false); s.pose(this.bear, this.img.wow, false);
     await s.wait(240); void s.script(() => this.whizz(me)); this.bunch.slice(1).forEach((b, i) => void s.script(async () => { await s.wait(120 + i * 150); await s.to(b, { y: 150, x: b.x + (i % 2 ? 0.12 : -0.12) }, 2600, 'in'); s.drop(b); }));
     s.play('fall_whistle');

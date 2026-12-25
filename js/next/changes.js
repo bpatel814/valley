@@ -4,9 +4,21 @@
 // BUILT_AT is stamped by `node tools/stamp-build.mjs` just before the release build
 // (then run tools/build_precache.py as always). To add a line, put a new entry on top:
 //   { at: '2026-12-25T09:30:00-05:00', title: 'Short name', play: 'One sentence a parent can act on.' }
-export const BUILT_AT = '2026-12-24T20:21:00-05:00';
+export const BUILT_AT = '2026-12-24T20:39:00-05:00';
 
 export const CHANGES = [
+  { at: '2026-12-24T20:39:00-05:00', title: 'Her drawings do the job',
+    play: 'Tap the clipboard. Bear is wet, so she draws him a house, and each part appears as she finishes it. Her spider plays tag with Daddy. Her own picture can ride a boat, a balloon or a rocket.' },
+  { at: '2026-12-24T20:39:00-05:00', title: 'A kitten at Doctor Rayna’s',
+    play: 'On her second visit. She soaks the paw, pops the bubbles, files the claws round and paints them any colours.' },
+  { at: '2026-12-24T20:39:00-05:00', title: 'Ba and the rocket',
+    play: 'A new story. Whatever she draws is the rocket. She counts down from ten and it goes.' },
+  { at: '2026-12-24T20:39:00-05:00', title: 'Ice cream that listens',
+    play: 'A wrong cone is never taken. The friend points at the part that is different and she fixes it.' },
+  { at: '2026-12-24T20:39:00-05:00', title: 'Paint and stamp, cleaner',
+    play: 'Bigger page, nicer crayons and stamps, and doors between the drawing rooms.' },
+  { at: '2026-12-24T20:39:00-05:00', title: 'A kitten at the clinic',
+    play: 'A kitten who nibbles her claws visits Doctor Rayna. Soak, file, paint them any way she likes, then find her paws something better to do.' },
   { at: '2026-12-24T20:21:00-05:00', title: 'Math in the shop, by helping people',
     play: 'Dada brings two piles to put together. Veer wants one more than Dada. Mama needs fair shares for two boys. Cookies go missing under a cloth. It starts where she is and steps up only when she gets one alone. Ba and Dada ask in Gujarati.' },
   { at: '2026-12-24T20:21:00-05:00', title: 'A big till for her real toys',

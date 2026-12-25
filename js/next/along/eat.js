@@ -55,7 +55,7 @@ export class EatAct extends Act {
     const bear = s.add({ img: this.img.roll, x: -0.3, y: 0, h: 25, z: 7, turns: false }); holder = bear; s.play('giggle'); bear.x = 1.2; e.mirror = cat.mirror = bear.mirror = true; e.x = 1.42; cat.x = 1.66; await Promise.all([this.dash(bear, 0.44, 900), this.dash(e, 0.72, 1150), this.dash(cat, 0.2, 1500)]);
     // Gone in one gulp by the smallest of them.
     holder = null; bear.mirror = false; e.sx = cat.sx = 1; await s.to(me, { y: 40, x: bear.x }, 260, 'out'); s.play('slide_up'); await s.to(me, { y: 14, size: 5 }, 260, 'in'); me.alpha = 0; s.pose(bear, this.img.mouse); bear.h = 30; s.play('munch'); await s.wait(420);
-    s.pose(e, this.who('full'), false); e.h = (EATERS[this.pic.id] || EATERS.cookie).h * 0.92; cat.mirror = false; this.eater = e; s.play('burp'); s.play('boing'); await s.to(e, { sx: 1, sy: 1 }, 520, 'back', { sx: 1.2, sy: 0.84 }); s.play('giggle'); this.phase = 'after'; await s.wait(600);
+    s.pose(e, this.who('full'), false); e.h = (EATERS[this.pic.id] || EATERS.cookie).h * 0.92; cat.mirror = false; this.eater = e; s.play('cookie_burp'); s.play('boing'); await s.to(e, { sx: 1, sy: 1 }, 520, 'back', { sx: 1.2, sy: 0.84 }); s.play('giggle'); this.phase = 'after'; await s.wait(600);
   }
   async dash(who, x, ms) { const s = this.s, from = who.x; let t = 0; await s._hold(dt => { t += dt; const u = Math.min(1, t / ms); who.x = from + (x - from) * u; who.y = s.calm ? 0 : Math.abs(Math.sin(t / 70)) * 3; who.rot = Math.sin(t / 70) * 0.06; if (Math.random() < 0.12) s.burst(who.x, 1, { n: 2, colors: ['#e9d8bd'], size: 1.6, up: 8, out: 8, life: 380 }); return u >= 1; }); who.y = 0; who.rot = 0; }
 }

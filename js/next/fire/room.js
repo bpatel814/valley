@@ -8,6 +8,7 @@ import sfx from '../../audio/sfx.js';
 import speech from '../../audio/speech.js';
 import { PenInput } from '../../engine/pen.js';
 import { attach as attachLook } from '../stroke-look.js';
+import { soundFor } from '../stand-in.js';
 import { Rescue } from './scene.js';
 import { paint, paintBack } from './paint.js';
 import { SOURCES, STUCK, GUESTS, SITTERS } from './plan.js';
@@ -67,7 +68,7 @@ class FireRoom {
     this.arrange(); this.mark(); root.dataset.ready = 'true';
     this.prior = performance.now(); this.tick = this.tick.bind(this); this.raf = requestAnimationFrame(this.tick);
   }
-  play(name) { if (this.alive) { try { sfx.play(name); } catch { /* a missing sound never stops play */ } } }
+  play(name) { if (this.alive) { try { sfx.play(soundFor(name)); } catch { /* a missing sound never stops play */ } } }
   newAct(plan, now = null) {
     this.act = new Rescue({ ctx: this.ctx, images: this.images, plan, now, calm: calm(), play: name => this.play(name), say: key => { if (this.alive) void speech.say(key); },
       clue: d => this.clue(d), hand: d => { this.pointer = d ? { ...d, at: performance.now() } : null; }, changed: () => { this.mark(); this.keep(); }, done: r => this.finished(r) });

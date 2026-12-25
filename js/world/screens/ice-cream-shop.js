@@ -8,6 +8,8 @@ import sfx from '../../audio/sfx.js';
 import { installIdleHelp } from '../idle-help.js';
 import { shareMilk } from '../family-christmas.js';
 import { christmasActive, christmasArt, snowySeason } from '../../data/season.js';
+import { nextHomeOn } from '../../next/pref.js';
+import { NOTE, loadExtra, saveExtra, afterExtra } from '../../next/icecream/extra.js';
 import {
   SHOP_KEY,
   MEMORY_KEY,
@@ -128,10 +130,11 @@ async function present(game, replay = false) {
   scene.dataset.presenting = 'true';
   const dim = node('div', 'scoop-present-dim');
   const card = node('div', 'scoop-present');
+  if (order.kind === 'row') return void presentRow(game, replay, run, alive);
   // A favourite asked by heart arrives as their face and a heart: she has to remember the rest.
   const byHeart = !replay && recallHidden(game);
-  const stack = byHeart ? recallPicture(order.guest) : fitInBubble(dishPicture(order), order);
-  const parts = byHeart ? [] : [...stack.children];
+  const stack = order.kind === 'invent' ? inventPicture() : byHeart ? recallPicture(order.guest, order.kind === 'special') : fitInBubble(dishPicture(order), order);
+  const parts = byHeart || order.kind === 'invent' ? [] : [...stack.children];
   for (const part of parts) part.classList.add('is-waiting');
   card.append(stack);
   scene.append(dim, card);
@@ -143,7 +146,14 @@ async function present(game, replay = false) {
   scene.addEventListener('pointerdown', tapped, true);
   try {
     await wait(replay ? 120 : 300);
+    if (!alive()) return;
     let named = Promise.resolve();
+    if (order.kind && !replay) {
+      stack.classList.add('is-landing');
+      named = speech.say(order.kind === 'invent' ? 'ice_invent' : 'ice_special');
+      await Promise.all([wait(calm ? 400 : 900), Promise.race([named, wait(2650)])]);
+      if (!alive()) return;
+    }
     if (order.favorite && !replay) {
       named = say('fav_' + order.guest.replaceAll('-', '_'));
       if (byHeart) stack.classList.add('is-landing');
@@ -202,6 +212,58 @@ async function present(game, replay = false) {
       game.quietUntil = performance.now() + 7000;
     }
   }
+}
+/**
+ * A row of ice creams along the counter with one place empty. It is seen and heard: each
+ * flavour has its own little sound, and the empty place is a beat of silence that asks.
+ */
+async function presentRow(game, replay, run, alive) {
+  game.presenting = true;
+  game.scene.dataset.presenting = 'true';
+  try {
+    const row = game.scene.querySelector('.scoop-row') || game.scene.appendChild(paintRow(game));
+    await wait(replay ? 80 : 420);
+    await playRow(row, alive);
+    // Leave the missing scoop a beat of silence. Ask while her hands are free.
+    if (!replay && alive()) void speech.say('ice_row');
+  } finally {
+    if (game.presentRun === run) {
+      game.presenting = false;
+      delete game.scene.dataset.presenting;
+      game.quietUntil = performance.now() + 7000;
+    }
+  }
+}
+async function playRow(row, alive) {
+  for (const one of row.children) {
+    if (!alive()) return;
+    one.classList.remove('is-playing');
+    void one.offsetWidth;
+    one.classList.add('is-playing');
+    const note = NOTE[one.dataset.top];
+    if (note) sfx.play(note);
+    await wait(calmMotion() ? 160 : one.classList.contains('is-missing') ? 520 : 330);
+  }
+}
+/** `done`: the ice cream she just made for the empty place. */
+function paintRow(game, done = null) {
+  const order = done ? game.rowDone : orderNow(game), row = node('div', 'scoop-row');
+  row.dataset.n = order.row.length + 1;
+  for (const dish of [...order.row, done]) {
+    const one = node('div', 'scoop-row-one' + (dish ? '' : ' is-missing'));
+    if (dish) { one.dataset.top = dish.scoops.at(-1); one.append(dishPicture({ topping: '', ...dish })); }
+    row.append(one);
+  }
+  return row;
+}
+/** "Surprise me": every colour there is, and a star. No right answer. */
+function inventPicture() {
+  const box = node('span', 'scoop-invent');
+  for (const id of ['strawberry', 'mint', 'vanilla', 'blueberry', 'chocolate']) box.append(image(shopArt(id)));
+  const star = node('span', 'scoop-invent-star');
+  star.innerHTML = iconSVG('star');
+  box.append(star, image(shopArt('cone')));
+  return box;
 }
 let current = null,
   writes = Promise.resolve();
@@ -284,17 +346,18 @@ function mountControls(game) {
   game.host.append(game.home, game.mute);
 }
 /** What the shop has and what she knows by heart, which shape the next order. */
-const shopNow = (game) => ({ ...game.visit, favs: game.favs });
+const shopNow = (game) => ({ ...game.visit, favs: game.favs, extra: game.extra || null });
 /** A favourite asked by heart, with nothing yet looked at: the bubble shows only their face and a heart. */
 function recallHidden(game) {
   const order = orderNow(game), pin = game.memory?.current;
-  if (!order.recall || !pin || pin.served !== game.state.served) return false;
+  if (!(order.recall || order.kind === 'special') || !pin || pin.served !== game.state.served) return false;
   return pin.peeks + (pin.returned ? 1 : 0) + (pin.paused ? 1 : 0) === 0 && !fixing(game);
 }
-function recallPicture(guest) {
+function recallPicture(guest, special = false) {
+  if (special) guest = 'rayna';
   const box = node('span', 'scoop-recall');
   const face = node('span', 'scoop-recall-face');
-  face.append(image(guestArt(guest, 'ordering')));
+  face.append(image(special ? 'assets/art/final/people/rayna/giggle.webp' : guestArt(guest, 'ordering')));
   const heart = image('assets/art/final/stickers/draw_heart.webp');
   heart.className = 'scoop-recall-heart';
   box.append(face, heart);
@@ -317,7 +380,7 @@ function noteOrder(game, change) {
 function beginOrder(game, returning = false) {
   const { served, dish } = game.state;
   // Each order gets its own two "show me the way" taps and a fresh-sized catch.
-  Object.assign(game, { taps: 0, misses: 0, offers: 0, gap: null, sprinkles: null, machine: null, idleHints: 0, fixHints: 0, quietHints: 0 });
+  Object.assign(game, { wrongs: 0, taps: 0, misses: 0, offers: 0, gap: null, sprinkles: null, machine: null, idleHints: 0, fixHints: 0, quietHints: 0 });
   game.memory = planOrder(game.memory, served, game.winter, session.today(), Date.now(), dish, shopNow(game));
   const pin = game.memory.current, order = orderNow(game);
   if (!dishFits(dish, pin.order, served, game.winter))
@@ -346,6 +409,7 @@ function fitInBubble(stack, order) {
   return stack;
 }
 function showOrder(game, look = false, tap = look, replay = false) {
+  if (tap && !game.presenting && !game.state.last && orderNow(game).kind === 'row') { sfx.play('tap'); return void present(game, true); }
   const ticket = game.scene.querySelector('.scoop-ticket');
   if (!ticket || game.presenting) return;
   const recall = ticket.classList.contains('is-recall');
@@ -378,6 +442,7 @@ function nextStep(game) {
   if (!dish.base) return [order.base === 'kulfi' ? 'kulfi' : order.guest === 'santa' ? 'cocoa' : 'intro', '.scoop-options'];
   if (game.machine && !dish.swirl) return ['lever', '.scoop-machine-lever'];
   if (order.swirl && !dish.swirl && !dish.scoops.length) return ['scoop', '.scoop-swirls'];
+  if (order.kind === 'invent' && dish.scoops.length) return ['serve', '.scoop-bell'];
   if (dish.swirl) return order.topping && !dish.topping ? ['topping', '.scoop-toppings'] : ['serve', '.scoop-bell'];
   if (!solo(dish.base) && dish.scoops.length < order.limit) return ['scoop', '.scoop-options'];
   if (order.topping && !dish.topping) return ['topping', '.scoop-toppings'];
@@ -475,23 +540,25 @@ function paintCabinet(game, order) {
   const cabinet = node('div', 'scoop-cabinet');
   cabinet.setAttribute('role', 'group');
   cabinet.setAttribute('aria-label', 'Ice cream ingredients');
-  const choices = dish.base ? (solo(dish.base) ? [] : flavorsFor(served, game.visit?.owned)) : basesNow(game);
-  if (dish.base && !solo(dish.base) && order.guest === 'chellar') choices.push('salmon');
+  // Only the cone or cup is wrong: the right one waits here and her scoops move over to it.
+  const swap = canSwap(game);
+  const choices = swap ? [...BASES] : dish.base ? (solo(dish.base) ? [] : flavorsFor(served, game.visit?.owned)) : basesNow(game);
+  if (!swap && dish.base && !solo(dish.base) && order.guest === 'chellar') choices.push('salmon');
   // On a topping order the topping row is there from the cone or cup on (waiting
   // until a scoop is in), so the flavours never jump up under her finger.
-  const topChoices = dish.base && (order.topping || dish.base === 'cocoa') ? TOPPINGS : [];
+  const topChoices = dish.base && !swap && (order.topping || order.kind === 'invent' || dish.base === 'cocoa') ? TOPPINGS : [];
   function shelf(ids, toppings, folded = false) {
     if (!ids.length) return;
     const group = node('div', toppings ? 'scoop-toppings' : 'scoop-options');
     if (folded) fold(group);
-    group.dataset.bases = String(!dish.base);
+    group.dataset.bases = String(!dish.base || swap);
     group.dataset.count = ids.length;
     ids.forEach((id) => {
       // Fingers are handled on touch-down (drag, tap); a click with no touch before it (keyboard, switch) places it.
       const b = button('scoop-pot', LABELS[id], () => performance.now() - (game.pointerAt || 0) > 900 && select(game, id));
       b.dataset.ingredient = id;
       b.append(image(shopArt(id)));
-      if (!toppings && dish.base && (dish.scoops.length >= order.limit || dish.swirl)) b.disabled = true;
+      if (!toppings && !swap && dish.base && (dish.scoops.length >= order.limit || dish.swirl)) b.disabled = true;
       if (toppings && !toppingsOpen(dish, order)) b.disabled = true;
       if (id === dish.topping) b.classList.add('chosen');
       group.append(b);
@@ -501,7 +568,7 @@ function paintCabinet(game, order) {
   // Only what her next move can be: once soft serve is chosen, the scoop tubs fold away
   // (undo takes the cone back to choose again); once a scoop is in, the swirls do.
   // A folded row keeps its place, so nothing she can still use moves under her finger.
-  const machine = game.visit?.owned.includes('machine') && BASES.includes(dish.base);
+  const machine = !swap && !order.kind && game.visit?.owned.includes('machine') && BASES.includes(dish.base);
   shelf(choices, false, !!(dish.base && (game.machine || dish.swirl)));
   // With the machine in the shop, the three soft-serve flavours have their own row.
   if (machine) {
@@ -531,7 +598,8 @@ function select(game, id, { quiet = false } = {}) {
   if (current !== game || game.busy || game.presenting || game.state.last) return;
   const { dish, served } = game.state;
   const order = orderNow(game);
-  let next = changeDish(dish, id, order, served, game.winter);
+  const swapped = BASES.includes(id) && dish.base !== id && canSwap(game);
+  let next = swapped ? { ...dish, base: id } : changeDish(dish, id, order, served, game.winter);
   if (JSON.stringify(next) === JSON.stringify(dish)) return;
   // A scoop tapped off her dish leaves its place: the next scoop goes back into
   // that place (the ones above lift to make room), so a wrong bottom scoop can
@@ -556,7 +624,10 @@ function select(game, id, { quiet = false } = {}) {
     : next.scoops.length > dish.scoops.length ? `.scoop-ball[data-index="${placed}"]`
     : '.scoop-top';
   render(game, true);
+  if (swapped) for (const ball of game.scene.querySelectorAll('.scoop-plate .scoop-ball')) ball.classList.add('is-plopping');
   if (id === 'undo') return;
+  // Put right: the bell says so, quietly.
+  if (fixing(game) && exactDish(next, order)) { sfx.play('market_fix'); game.scene.querySelector('.scoop-bell')?.classList.add('scoop-hint'); }
   if (served === 0) guide(game, nextStep(game)[0]);
   else introduce(game, dish, next, order);
 }
@@ -673,8 +744,10 @@ async function serve(game, rung = false, offeredFrom = '') {
   const { state } = game,
     order = orderNow(game);
   const matched = exactDish(state.dish, order);
-  // The first time a dish is not what they asked for, she gets to look again and fix it.
-  if (!matched && !fixing(game)) {
+  // What they asked for is what they asked for: a dish that is not it always comes back to be
+  // put right, the wrong part named and shown. (It used to be taken the second time as "a
+  // surprise flavor", even when only the cup was wrong.) A real surprise has its own customer.
+  if (!matched) {
     if (offeredFrom) {
       const stack = game.scene.querySelector('.scoop-plate .scoop-stack');
       stack.style.setProperty('--offered-from', offeredFrom);
@@ -699,6 +772,12 @@ async function serve(game, rung = false, offeredFrom = '') {
   game.memory = judgeOrder(game.memory, state.dish, session.today(), Date.now());
   // A customer served right (first time or fixed) leaves a coin in the tip jar.
   game.coinFlight = matched;
+  if (game.extra && order.kind) {
+    game.extra = afterExtra(game.extra, order, state.dish, { clean: matched && !game.fixedNow, served: state.served });
+    void saveExtra(game.extra);
+    game.rowDone = order.kind === 'row' ? order : null;
+  }
+  game.kindNow = order.kind || '';
   if (matched) game.visit = payCoin(game.visit);
   game.machine = null;
   state.served++;
@@ -733,12 +812,6 @@ async function lookAgain(game, rung) {
     sfx.play('shop_hmm');
     await wait(380);
     if (!alive()) return;
-    const order = orderNow(game);
-    const missedBase = mismatch(game.state.dish, order).base;
-    const clue = missedBase && (order.base === 'cup' || order.base === 'cone')
-      ? speech.say('mkt_' + order.base) : say('again');
-    await Promise.all([Promise.race([clue, wait(2000)]), wait(calm ? 300 : 1150)]);
-    if (!alive()) return;
     delete scene.dataset.looking;
     delete scene.dataset.ringing;
     await wait(calm ? 0 : 420);
@@ -748,10 +821,45 @@ async function lookAgain(game, rung) {
     game.busy = false;
     delete scene.dataset.looking;
   }
-  // The order plays again, big (present() blocks every tap from its first line).
-  await present(game, true);
   if (!alive()) return;
-  wobbleWrong(game);
+  game.wrongs = (game.wrongs || 0) + 1;
+  showDifference(game);
+}
+/** Scoops only move over when the cone or cup is all that is wrong with it so far. */
+function canSwap(game) {
+  const dish = game.state.dish;
+  return fixing(game) && BASES.includes(dish.base) && mismatch(dish, orderNow(game)).base && BASES.includes(orderNow(game).base);
+}
+/**
+ * One thing at a time, and the same thing in both places: the part that is wrong wobbles on
+ * her dish while the part they asked for glows in the order. One line says it. The second
+ * time, the wrong part comes off by itself and the right one is lit on the shelf. It is
+ * always her hand that puts it there.
+ */
+function showDifference(game) {
+  const { scene } = game, order = orderNow(game), dish = game.state.dish, miss = mismatch(dish, order), stack = workStack(game), again = game.wrongs >= 2;
+  const ask = scene.querySelector('.scoop-ticket .scoop-stack') || scene.querySelector('.scoop-row .is-missing');
+  const glow = (sel) => { const part = ask?.querySelector?.(sel) || (ask?.classList.contains('is-missing') ? ask : null); if (part) { part.classList.add('is-asked'); setTimeout(() => part.classList.remove('is-asked'), 6000); } };
+  const wobble = (part) => { if (!part) return; part.classList.remove('is-wrong'); void part.offsetWidth; part.classList.add('is-wrong'); };
+  const lit = (id) => scene.querySelector(`.scoop-pot[data-ingredient="${id}"]`)?.classList.add('scoop-hint');
+  sfx.play('shop_wobble');
+  if (miss.base) {
+    wobble(stack?.querySelector('.scoop-base')); glow('.scoop-base'); lit(order.base);
+    if (BASES.includes(order.base)) void speech.say('mkt_' + order.base);
+    else void say('name_' + order.base);
+    return;
+  }
+  if (miss.swirl) { wobble(stack?.querySelector('.scoop-swirl')); glow('.scoop-swirl'); void say('name_swirl_' + (order.swirl?.flavor || dish.swirl.flavor)); return; }
+  const wrong = miss.scoops[0] ?? (miss.needsScoop ? dish.scoops.length : -1);
+  if (wrong >= 0) {
+    const part = stack?.querySelector(`.scoop-ball[data-index="${wrong}"]`), want = order.scoops[wrong];
+    wobble(part); glow(`.scoop-ball[data-index="${wrong}"]`); if (want) void say('name_' + want);
+    if (again && part && wrong < dish.scoops.length) setTimeout(() => { if (current === game && !game.busy && fixing(game) && part.isConnected) { takeOff(game, part); if (want) scene.querySelector(`.scoop-pot[data-ingredient="${want}"]`)?.classList.add('scoop-hint'); } }, calmMotion() ? 300 : 1300);
+    else if (!part && want) lit(want);
+    return;
+  }
+  if (miss.topping) { wobble(stack?.querySelector('.scoop-top')); if (order.topping) { glow('.scoop-top'); void say('name_' + order.topping); lit(order.topping); } else void say('again'); if (again && !order.topping) setTimeout(() => current === game && !game.busy && stack.querySelector('.scoop-top') && takeOff(game, stack.querySelector('.scoop-top')), 1300); return; }
+  if (miss.needsTopping) { glow('.scoop-top'); lit(order.topping); void say('name_' + order.topping); }
 }
 async function finishOrder(game) {
   const state = game.state,
@@ -794,7 +902,10 @@ async function react(game, last, coin, fixed, remembered) {
   if (!alive()) return;
   // Each line is waited for, but never longer than a slow clip deserves.
   const spoken = (key) => Promise.race([say(key), wait(2600)]);
-  if (fixed) await spoken('fixed');
+  if (game.rowDone && game.scene.querySelector('.scoop-row')) await playRow(game.scene.querySelector('.scoop-row'), alive);
+  if (!alive()) return;
+  if (game.kindNow === 'invent') { heartRise(game); await Promise.race([speech.say('ice_new'), wait(2650)]); }
+  else if (fixed) await spoken('fixed');
   else if (remembered) {
     // Their favourite, from memory: a heart rises from them and they thank her their own way.
     heartRise(game);
@@ -1190,14 +1301,17 @@ function render(game, editing = false, coinIncoming = false) {
     scene.append(delivery);
     delivery.addEventListener('animationend', () => delivery.remove(), { once: true });
   }
-  if (!last && !away) {
+  if (last && game.rowDone && !away) scene.append(paintRow(game, last.dish));
+  if (!last && !away && order.kind === 'row') scene.append(paintRow(game));
+  if (!last && !away && order.kind !== 'row') {
     const ticket = button('scoop-ticket', 'Picture of the order', () => showOrder(game, true, true, true));
     // The dish picture is the whole order, as large as the bubble allows.
     if (recallHidden(game)) {
       ticket.classList.add('is-hidden-order', 'is-recall');
       ticket.setAttribute('aria-label', guestName(order.guest) + '’s favourite: tap to see it');
-      ticket.append(recallPicture(order.guest));
-    } else ticket.append(fitInBubble(dishPicture(order), order));
+      ticket.append(recallPicture(order.guest, order.kind === 'special'));
+    } else if (order.kind === 'invent') ticket.append(inventPicture());
+    else ticket.append(fitInBubble(dishPicture(order), order));
     // A customer waits for her to start. When it hides, a pale ghost of the same
     // dish stays in the bubble; a tap brings it back. After a second look, or
     // once she is putting a dish right, the picture stays beside her.
@@ -2058,7 +2172,8 @@ function handsInteractions(game) {
     carry.classList.remove('is-lifting');
     if (tapped) {
       // A plain tap: the first two in an order show the way; after that a tap places it.
-      if ((game.taps || 0) < 2) {
+      // In the new Valley a tap is enough from the first one: sliding is nicer, never required.
+      if ((game.taps || 0) < 2 && !game.extra) {
         game.taps = (game.taps || 0) + 1;
         void hop(game, carry, home);
         // Once a visit, the guide says what the hop is showing.
@@ -2132,6 +2247,9 @@ export async function mount(host) {
   const rawFavs = await db.getStrict('kv', FAVORITES_KEY);
   if (current !== game) return;
   game.favs = cleanFavorites(rawFavs);
+  // The three new kinds of customer belong to the new Valley; from the old map the shop is as it was.
+  game.extra = nextHomeOn() ? await loadExtra() : null;
+  if (current !== game) return;
   game.state = restoredShop(raw, game.winter);
   game.memory = restoredMemory(rawMemory, game.state.served, session.today(), Date.now());
   game.visit = restoredVisit(rawVisit, game.state.served, easyTonight(game.memory, session.today()), !!game.state.last);

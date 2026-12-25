@@ -1,6 +1,7 @@
 import { PEOPLE, TOYS, personPose } from './people.js';
 import { christmasArt } from './season.js';
 import { FAMILY_FAVORITES } from './shop-favorites.js';
+import { extraOrder } from '../next/icecream/extra.js';
 
 export const SHOP_KEY = 'ice-cream-shop:v1';
 const ROOT = 'assets/art/final/ice-cream-shop/';
@@ -184,6 +185,9 @@ export function favoriteTurn(served, winter) {
 export function orderFor(served, winter, level = 1, easy = false, shop = null) {
   const guest = guestFor(served, winter);
   const step = clampLevel(level);
+  // The new Valley's own customers (js/next/icecream/extra.js). The old one passes nothing here.
+  const extra = !easy && !tubDay(served, shop) && extraOrder(served, guest, shop?.extra, { level: step });
+  if (extra) return extra;
   // Favourites come with the shop's record of them (the counter always passes it).
   const turn = served > 0 && !!shop?.favs && !tubDay(served, shop) && favoriteTurn(served, winter);
   const fav = turn && canMake(FAVORITES[turn], shop) ? turn : null;
@@ -278,6 +282,7 @@ export const freshDish = () => ({ base: '', scoops: [], topping: '' });
 export const readyDish = (dish) => solo(dish.base) || dish.scoops.length > 0 || dish.swirl?.coils > 0;
 const swirlKey = (d) => (d.swirl ? d.swirl.flavor + ':' + d.swirl.coils : '');
 export const exactDish = (dish, order) =>
+  order.kind === 'invent' ? readyDish(dish) && dish.scoops.length > 0 :
   dish.base === order.base && dish.topping === order.topping && dish.scoops.join() === order.scoops.join() && swirlKey(dish) === swirlKey(order);
 /** A dish with no swirl has no `swirl` key at all, exactly as every earlier save. */
 function plain(dish) {
@@ -288,7 +293,7 @@ function plain(dish) {
 export const dishSteps = (dish) =>
   [dish.base, ...dish.scoops, ...(dish.swirl ? Array(dish.swirl.coils).fill('pour:' + dish.swirl.flavor) : []), dish.topping].filter(Boolean);
 /** The topping shelf is out only when this customer wants a topping. */
-export const toppingsOpen = (dish, order) => readyDish(dish) && (!!order.topping || dish.base === 'cocoa');
+export const toppingsOpen = (dish, order) => readyDish(dish) && (!!order.topping || order.kind === 'invent' || dish.base === 'cocoa');
 export function changeDish(dish, id, order, served, winter) {
   if (id === 'undo') {
     if (dish.topping) return { ...dish, topping: '' };
@@ -379,6 +384,12 @@ export const VISIT_GAP_MS = 3 * 60 * 60 * 1000;
 export const MARKS = ['remembered', 'peeked', 'fixed', 'surprise'];
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const known = (id) => queue.includes(id) || id === 'santa';
+/** The kind of a new-Valley order, kept only when it is whole; without it the order is a plain one. */
+function cleanKind(raw) {
+  if (raw.kind === 'invent' || raw.kind === 'special') return { kind: raw.kind };
+  const ok = raw.kind === 'row' && Array.isArray(raw.row) && raw.row.length >= 2 && raw.row.length <= 6 && raw.row.every(d => BASES.includes(d?.base) && Array.isArray(d.scoops) && d.scoops.length > 0 && d.scoops.length <= 3 && d.scoops.every(id => FLAVORS.includes(id)));
+  return ok ? { kind: 'row', row: raw.row.map(d => ({ base: d.base, scoops: [...d.scoops] })) } : {};
+}
 function cleanOrder(raw) {
   if (!raw || typeof raw !== 'object' || !known(raw.guest)) return null;
   if (!(BASES.includes(raw.base) || solo(raw.base))) return null;
@@ -397,6 +408,7 @@ function cleanOrder(raw) {
     memory: raw.memory === true,
     level: clampLevel(raw.level),
     easy: raw.easy === true,
+    ...(cleanKind(raw)),
     ...(raw.favorite === true && FAVORITES[raw.guest] ? { favorite: true, recall: raw.recall === true } : {}),
   };
 }
@@ -489,7 +501,7 @@ export function judgeOrder(memory, dish, day, at) {
   // What was asked and what was made, for a grown-up to read back (every order).
   m.log = [...m.log, { guest: c.order.guest, asked: dishOf(c.order), made: dishOf(dish), matched, fixed, ...(c.order.favorite ? { favorite: true } : {}), at }].slice(-5);
   // A favourite is its own memory game (counted by heart, beside the ladder): it never moves the level.
-  if (!c.order.memory || c.order.easy || c.order.favorite || easyTonight(memory, day)) return m;
+  if (!c.order.memory || c.order.easy || c.order.favorite || c.order.kind || easyTonight(memory, day)) return m;
   // A look is a peek, a pause hint or coming back mid-order. One holds; two is a struggle.
   // (`paused` is only on orders pinned by the first release, where it meant one hint.)
   const looks = c.peeks + (c.returned ? 1 : 0) + (c.paused ? 1 : 0);

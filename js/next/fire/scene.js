@@ -206,13 +206,14 @@ export class Rescue {
     }
     for (const l of this.lumps) {
       if (l.wait > 0) { l.wait -= dt; continue; }
+      if (!l.heard) { l.heard = true; this.play('hose_lump'); }
       const queue = wall < Infinity ? wall - .012 * l.k : Infinity;
       l.d = Math.min(total, queue, l.d + step);
       if (l.d >= total && !l.out) { l.out = true; this.popOut(l); }
     }
     this.lumps = this.lumps.filter(l => !l.out);
     if (wall < Infinity && w.front >= wall) {
-      if (!w.held) { w.held = this.clock; this.play('stretch'); this.setFace('full'); }
+      if (!w.held) { w.held = this.clock; this.play('hose_swell'); this.setFace('full'); }
       s.lift = Math.min(1, s.lift + dt / 1500);
       if (this.clock - w.held > 2100 && !s.hinted) { s.hinted = true; this.hand({ tap: [s.x, s.y - .05] }); }
       return;
@@ -227,7 +228,7 @@ export class Rescue {
   popOut(l) {
     const kind = SOURCES[l.id], goal = this.goal, tip = this.path.point(this.path.total), n = l.k, spread = (n % 2 ? 1 : -1) * (.03 + .024 * n);
     const to = goal.hit ? [goal.x + spread * (goal.hit.id === 'spark' ? 1.5 : 1), goal.y + (goal.hit.id === 'big' ? -.02 - .015 * n : .03 + .012 * (n % 3))] : [goal.x + spread * 1.4, goal.y + .03 * ((n % 3) - 1)];
-    this.play(kind.out);
+    this.play(l.id === 'ducks' ? 'hose_duck' : kind.out);
     this.toss(kind.items[n % kind.items.length], tip, to, { ms: 520, arc: .2 + .03 * (n % 3), spin: l.id === 'ducks' ? 0 : (n % 2 ? 5 : -5), size: this.itemSize(l.id), id: l.id, then: f => this.landed(l, to, f) });
   }
   itemSize(id) { return { ducks: .085, socks: .085, bubbles: .1, flowers: .068, ladoos: .06, colours: .15 }[id]; }
@@ -244,7 +245,7 @@ export class Rescue {
   /** A knot lets nothing past. It swells, and then it goes. */
   tickKnot(dt) {
     const w = this.water; w.knot = Math.min(1, (w.knot || 0) + dt / 1500);
-    if (!w.swell) { w.swell = true; this.play('stretch'); this.setFace('full'); }
+    if (!w.swell) { w.swell = true; this.play('hose_swell'); this.setFace('full'); }
     if (w.knot < 1 || this.phase !== 'flow') return;
     const i = this.read.knot, line = this.lines[i]; this.lines = this.lines.filter((_, j) => j !== i);
     const xs = line.map(p => p[0]), ys = line.map(p => p[1]);
@@ -356,7 +357,7 @@ export class Rescue {
     const got = { id: right.at(-1) }; this.hoses[2] = this.keepLines();
     this.cue(700, () => this.stopWater());
     this.cue(900, () => { this.stuck.jump = this.clock; this.play(who.call); this.play('fall_whistle'); });
-    this.cue(1650, () => { this.stuck.jump = 0; this.stuck.down = this.clock; this.stuck.gone = true; this.stuck.wear = got.id; this.play({ ducks: 'squeak', socks: 'shop_thunk', bubbles: 'boing', flowers: 'shop_thunk', ladoos: 'shop_plop', colours: 'whoosh' }[got.id]); for (const q of this.piles) q.hit = this.clock; this.girl.cheer = this.clock; });
+    this.cue(1650, () => { this.stuck.jump = 0; this.stuck.down = this.clock; this.stuck.gone = true; this.stuck.wear = got.id; this.play({ ducks: 'quack', socks: 'shop_thunk', bubbles: 'boing', flowers: 'shop_thunk', ladoos: 'shop_plop', colours: 'whoosh' }[got.id]); for (const q of this.piles) q.hit = this.clock; this.girl.cheer = this.clock; });
     this.cue(2300, () => this.play('giggle'));
     this.cue(3400, () => { this.ride = { at: this.clock, d: this.path.total }; this.play('slide_up'); });
   }
@@ -400,9 +401,9 @@ export class Rescue {
   }
   achoo() {
     if (this.phase !== 'full') return;
-    this.phase = 'show'; this.hand(null); this.setFace('sneeze'); this.play('mandir_sniff');
+    this.phase = 'show'; this.hand(null); this.setFace('sneeze'); this.play('elephant_in');
     this.cue(900, () => {
-      this.setFace('laugh'); this.play('mandir_trumpet'); this.play('mandir_choo'); this.wobble.engine = this.clock; this.blast = this.clock;
+      this.setFace('laugh'); this.play('elephant_sneeze'); this.wobble.engine = this.clock; this.blast = this.clock;
       const from = this.L.out, ids = this.used.length ? this.used : ['ducks']; let k = 0;
       for (let i = 0; i < 9; i++) {
         const id = ids[i % ids.length], kind = SOURCES[id], onGuest = i % 3 !== 2, to = onGuest ? [this.guest.x + (i % 2 ? .05 : -.04) + .02 * i - .08, this.guest.y - .26 + .03 * (i % 3)] : [this.L.sx * (.36 + .06 * i), this.L.sy * (.66 + .03 * (i % 4))];
@@ -415,8 +416,17 @@ export class Rescue {
       }
       this.cue(900, () => { this.girl.wet = this.clock; this.girl.stay = true; });
       this.cue(1500, () => this.play('giggle'));
-      this.cue(2600, () => { this.play('ink_done'); this.phase = 'end'; this.done({ hoses: this.hoses, used: this.used, tries: this.tries }); });
+      this.cue(2600, () => { this.play('ink_done'); this.phase = 'end'; this.startParade(); this.done({ hoses: this.hoses, used: this.used, tries: this.tries }); });
     });
+  }
+
+  /** Home, along every hose she drew today, one after the other, with everybody behind. */
+  startParade() {
+    const back = h => (h || []).map(line => line.map(p => fromShare(this.L, [p[0] / 1000, p[1] / 1000]))), roads = [0, 1, 2].map(i => readHose(back(this.hoses[i]), this.L.out).path), all = [...roads[0], ...[...roads[1]].reverse(), ...roads[2]];
+    if (all.length < 8) return;
+    const path = measure(all), ms = clamp(path.total / .75, 4, 8.5) * 1000; this.parade = { path, roads, at: this.clock + 300, ms: this.calm ? 900 : ms };
+    this.cue(300, () => this.play('mandir_trumpet')); for (let i = 1; i < 6; i++) this.cue(300 + ms * i / 6, () => this.play(i % 2 ? 'patter' : 'giggle'));
+    this.cue(400 + ms, () => { this.play('mandir_trumpet'); this.play('cheer'); });
   }
 
   // --------------------------------------------------------------------- the clock

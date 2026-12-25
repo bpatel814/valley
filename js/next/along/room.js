@@ -22,7 +22,7 @@ import { CRAYONS, DRAWING_TUNING, OWN, pictureById } from './pictures.js';
 import { BESIDE, MEMORY, climb, loadAlong, saveAlong, cleanInk, nextPictures, stageOf } from './save.js';
 
 const ACTS = {
-  house: () => import('./house.js'), fish: () => import('./fish.js'), balloon: () => import('./balloon.js'), car: () => import('./car.js'),
+  house: () => import('./house.js'), fish: () => import('./fish.js'), spider: () => import('./spider.js'), balloon: () => import('./balloon.js'), car: () => import('./car.js'),
   sun: () => import('./sun.js'), eat: () => import('./eat.js'), meet: () => import('./meet.js'), own: () => import('./own.js'),
 };
 /** The friend who asks, as a small face for the button that sends her drawing off. */

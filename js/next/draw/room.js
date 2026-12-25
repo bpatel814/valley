@@ -17,6 +17,7 @@ import { WallAct } from './wall.js';
 import { RainAct } from './rain.js';
 import { WindAct } from './wind.js';
 import { saveKite } from './kite.js';
+import { offerOnward } from './onward.js';
 import { DarkAct } from './dark.js';
 import { CartAct } from './cart.js';
 import { DoorAct, DOOR_PICTURES } from './door.js';
@@ -28,7 +29,8 @@ const POSES = ['sit', 'crouch', 'leap', 'land', 'wow', 'laugh', 'reach', 'peek',
 const ACT = { gap: GapAct, wall: WallAct, rain: RainAct, wind: WindAct, dark: DarkAct, cart: CartAct, door: DoorAct, den: DenAct };
 const BACKDROP = { gap: 'gorge', wall: 'wall', rain: 'rain', wind: 'wind', dark: 'cave', cart: 'road', door: 'porch', den: 'den' };
 /** Counted out loud as Bear climbs what she made: Gujarati on every other trip once it is recorded. */
-const countKey = (n, gujarati) => [...(gujarati ? ['gu_count_'] : []), 'mkt_count_', 'digit_'].map(k => k + n).find(key => PHRASES[key]);
+const countKey = (n, gujarati) => [gujarati || n >= 10 ? 'gu_count_' : n > 5 ? 'digit_' : 'mkt_count_', 'digit_'].map(k => k + n).find(key => PHRASES[key]);
+const bearSounds = { step: 'way_step', spring: 'way_tug', ink_fix: 'way_mend', twinkle: 'tiny_peep' };
 const page = lines => (lines || []).map(line => ({ c: line.c, p: line.p.map(([x, y]) => [x / 1000, y / 1000]) }));
 const kept = lines => cleanLines((lines || []).map(line => ({ c: line.c, p: line.p.map(([x, y]) => [x * 1000, y * 1000]) })));
 const PICTURES = { ...Object.fromEntries(['bear', 'cat'].flatMap(who => POSES.map(pose => [`${who}-${pose}`, `riverlight/${who}-${pose}`]))),
@@ -112,7 +114,7 @@ class DrawRoom {
       count: n => { const key = countKey(n, this.save.trips % 2 === 1); if (key && this.alive) void say(key).catch(() => {}); },
       made: Object.fromEntries(Object.entries(this.save.made).map(([act, lines]) => [act, page(lines)])),
       lines: page(now?.lines?.length ? now.lines : before),
-      play: name => { if (this.alive) { try { sfx.play(name); } catch { /* a missing sound never stops play */ } } },
+      play: name => { if (this.alive) { try { sfx.play(bearSounds[name] || name); } catch { /* a missing sound never stops play */ } } },
       say: key => { if (this.alive && !this.pen?.drawing && !document.hidden && !settings.get().muted && PHRASES[key]) void say(key).catch(() => {}); },
       clue: detail => this.clue(detail), changed: () => { this.mark(); this.keep(); },
       crossed: () => { this.mark(); this.keep(); }, done: result => this.arrived(result), board: now?.board || null, openBoard: (word, how) => this.openBoard(word, how), sayWord: word => { if (this.alive && !document.hidden && !settings.get().muted) void speech.word(word)?.catch?.(() => {}); },
@@ -170,7 +172,7 @@ class DrawRoom {
   /** Bear is through. What she drew goes in the album and along on the trip. */
   arrived({ lines = [], tries, helped, kite }) {
     if (!this.alive) return;
-    if (this.id === 'den') { this.save.trips += 1; this.save.now = null; this.saving = saveDraw(this.save); this.moon.hidden = false; return; }
+    if (this.id === 'den') { this.save.trips += 1; this.save.now = null; this.saving = saveDraw(this.save); this.moon.hidden = false; this.offer(); return; }
     if (kite) void saveKite(kite);
     const mine = kept(lines), next = this.plan[this.plan.indexOf(this.id) + 1] || 'den';
     this.save.kept = [...this.save.kept, { act: this.id, lines: mine, tries, helped, at: Date.now() }];
@@ -180,6 +182,12 @@ class DrawRoom {
     this.saving = saveDraw(this.save);
     bus.emit('draw:crossed', { act: this.id, tries, helped });
     this.nextAct = next;
+  }
+
+  /** The evening is done. Someone from the trip may ask to be drawn, or there is clean paper. */
+  offer() {
+    const met = [...(this.save.made.gap ? ['fish'] : []), ...(this.save.made.dark ? ['spider', 'kitty'] : [])];
+    this.onward?.destroy(); this.onward = offerOnward(this.root, { from: 'way', met, after: 3200, onGo: async () => { await this.saving; return true; } });
   }
 
   /** A new trip: which problems, in which order. */
@@ -195,7 +203,7 @@ class DrawRoom {
 
   /** The bedtime from the boat trip, with this trip's drawings on the quilt. */
   async bedtime() {
-    if (this.night || !this.alive) return;
+    if (this.night || !this.alive) return; this.onward?.destroy(); this.onward = null;
     this.night = createNightSound(); this.lullaby = voyageVoice(this.root); this.moon.hidden = true; sfx.play('pop');
     try {
       const { openGoodnight } = await import('../../world/goodnight.js'); if (!this.alive) return;
@@ -238,7 +246,7 @@ class DrawRoom {
   busy() { return !!this.pen?.drawing || (this.id === 'door' && !!this.act?.busy); }
   async leave() { if (this.id !== 'den') this.keep(); await this.saving; return true; }
   destroy() {
-    this.alive = false; cancelAnimationFrame(this.raf); this.resize?.disconnect(); this.pen?.destroy(); sfx.stopScratch?.();
+    this.alive = false; this.onward?.destroy(); cancelAnimationFrame(this.raf); this.resize?.disconnect(); this.pen?.destroy(); sfx.stopScratch?.();
     this.act?.destroy?.(); for (const off of this.offs || []) off();
     this.sleep?.(); this.night?.dispose?.(); this.cover?.remove();
     this.look?.destroy(); this.home?.destroy?.(); this.mute?.destroy?.(); this.root?.remove();
