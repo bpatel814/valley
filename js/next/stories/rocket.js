@@ -1,3 +1,4 @@
+import { laughFor } from '../../audio/room-sounds.js';
 // rocket.js - "Ba watches the rocket". Whatever she draws is the rocket. She counts it down,
 // one press at a time, and it goes: Daddy is a flag, Mama is an opera, Dada is upside down.
 // Ba finishes her chai. Then it flies where her finger goes, loops and all, and every time
@@ -55,7 +56,7 @@ export default class Rocket {
   lift(_p, hand) { if (!hand.inking || this.phase !== 'draw') return; this.marks.push({ c: INKS[this.marks.length % INKS.length], p: hand.points.map(([x, y]) => [x - this.padTop[0], y - this.padTop[1]]) }); this.s.play('ink_step'); this.wag = this.s.clock; this.changed(); this.tools();
     const n = this.marks.length; this.s.cue(n > 1 ? 2600 : 1700, () => { if (this.phase !== 'draw' || this.marks.length !== n || this.s.hand) return; tell(this.s, 'story_rocket_button'); this.nudge = this.s.clock; this.s.point({ tap: [this.button[0], this.button[1] - this.bs * .66] }); }); }
   tap(p, hand) {
-    const s = this.s; if (hand.button) return; this.patience.fumble(); const o = this.crowd.find(q => Math.abs(q.x - p[0]) < .08 && p[1] > q.y - .3 && p[1] < q.y + .03); if (o) { o.jump = s.clock; s.play(o.who === 'pet' && this.pet === 'cat' ? 'meow' : o.who === 'ba' ? 'shop_lick' : 'giggle'); return; }
+    const s = this.s; if (hand.button) return; this.patience.fumble(); const o = this.crowd.find(q => Math.abs(q.x - p[0]) < .08 && p[1] > q.y - .3 && p[1] < q.y + .03); if (o) { o.jump = s.clock; s.play(o.who === 'pet' && this.pet === 'cat' ? 'meow' : o.who === 'ba' ? 'shop_lick' : laughFor(o.who)); return; }
     if (far(p, this.moon) < .12) { this.moonAt = s.clock; s.play('twinkle'); return; } if (this.phase === 'draw') { this.wag = s.clock; s.play('tap'); }
   }
   undo() { if (this.phase !== 'draw' || !this.marks.length) return false; this.marks.pop(); this.s.play('ink_undo'); this.changed(); return true; }

@@ -1,7 +1,8 @@
+import { laughFor } from '../../audio/room-sounds.js';
 // cast.js - who comes to ride on her lines. Everybody here is already in the game; this only
 // says which of their pictures is for sitting, for going fast, for the air, and for afterwards.
 const T = 'next/';
-const one = (id, name, sit, go, air, more = {}) => Object.freeze({ id, name, sit, go, air, dizzy: more.dizzy || go, voice: more.voice || 'giggle', big: more.big || 1, sat: more.sat ?? 1, faces: more.faces || '', wait: more.wait || go });
+const one = (id, name, sit, go, air, more = {}) => Object.freeze({ id, name, sit, go, air, dizzy: more.dizzy || go, voice: more.voice || laughFor(id), big: more.big || 1, sat: more.sat ?? 1, faces: more.faces || '', wait: more.wait || go });
 export const CAST = Object.freeze([
   one('bear', 'Bear', T + 'party/bear-peek', T + 'clinic/bear-well', T + 'party/bear-fly', { voice: 'chuckle', dizzy: T + 'party/bear-asleep' }),
   one('daddy', 'Daddy', 'people/daddy/row', 'people/daddy/row', 'people/daddy/kite-cheer', { big: 1.12, dizzy: 'people/daddy/tada', wait: 'people/daddy/kite-cheer' }),

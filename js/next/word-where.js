@@ -1,3 +1,4 @@
+import { laughFor } from '../audio/room-sounds.js';
 // word-where.js - "where does it go?" Her word is a real sign now, in her own ink, and six
 // places want it: the little stage, Dada at Ba's house, the boat, Daddy's back, a house with
 // nobody's name on it, and a cake. She carries it to one, or touches the one she wants. It
@@ -9,7 +10,7 @@
 import { Stage, picture } from './along/stage.js';
 import { signOf, icingOf } from './word-places.js';
 import { Patience } from './patience.js';
-import { whatHappens, HERE, poseFor, poseArt, POSE_SIZE } from './ba/plan.js';
+import { whatHappens, COMES, HERE, poseFor, poseArt, POSE_SIZE } from './ba/plan.js';
 import { housePicture, HOUSE, CAKE, door, cake } from './word-where-more.js';
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), file = path => path.replace(/^.*assets\/art\/final\//, '').replace(/\.webp$/, '');
@@ -22,7 +23,7 @@ const FIRST = ['stage', 'dada', 'hull', 'mast', 'back', 'house', 'cake'];
 export const PLACES = Object.freeze(['stage', 'door', 'dada', 'boat', 'back', 'cake']);
 const VOICE = { CHELLAR: 'meow', RAYNA: 'giggle', MAMA: 'giggle', DADDY: 'giggle', BA: 'giggle', DADA: 'giggle', VEER: 'giggle', ISHAN: 'giggle', HIRALBA: 'giggle' };
 /** What the word itself sounds like: a cow says moo, a bus goes beep. */
-export const voiceOf = word => VOICE[word] || whatHappens(word, 'dada')?.sound || 'giggle';
+export const voiceOf = word => laughFor(COMES[word] || word.toLowerCase(), VOICE[word] || whatHappens(word, 'dada')?.sound || 'giggle');
 
 /** The meadow behind it is already painted: this stage only owns what moves. */
 class Field extends Stage {
@@ -162,12 +163,12 @@ export class WhereTo {
   async visit(a, did) {
     const s = this.s, im = this.img, H = a.h, low = this.low; const cheer = who => s.hop(who, {}, { high: 9, ms: 400 });
     if (did.kind === 'comes' && im.guest) {
-      s.pose(a, im.dadacall); s.play('jingle'); await this.forTouch(3200, () => ({ x: a.x, y: a.y + a.h * .5 })); void s.hop(a, {}, { high: 6 }); const small = { veer: .76, ishan: .6 }[did.guest] || 1, g = s.add({ img: im.guest, x: 1.2, y: low, h: H * small, z: 3.4, shadow: 10 }); s.play('patter'); await s.walk(g, this.mid + (this.tall ? .3 : .2), { ms: 900, bob: 4 }); s.pose(a, im.dadacheer); s.play('giggles'); s.burst(this.mid + .1, low + H * .8, { n: 8, shape: 'heart', colors: ['#e8476a', '#ff9fb2'], size: 2.6, up: 26, out: 18, fall: 12, life: 900 }); await Promise.all([cheer(a), cheer(g)]);
-      this.touch = kind => { if (kind === 'down' && !this.busy) { this.busy = true; void s.script(async () => { s.play('giggle'); await Promise.all([cheer(a), cheer(g)]); this.busy = false; }); } }; return;
+      s.pose(a, im.dadacall); s.play('jingle'); await this.forTouch(3200, () => ({ x: a.x, y: a.y + a.h * .5 })); void s.hop(a, {}, { high: 6 }); const small = { veer: .76, ishan: .6 }[did.guest] || 1, g = s.add({ img: im.guest, x: 1.2, y: low, h: H * small, z: 3.4, shadow: 10 }); s.play('patter'); await s.walk(g, this.mid + (this.tall ? .3 : .2), { ms: 900, bob: 4 }); s.pose(a, im.dadacheer); s.play(laughFor('dada', 'giggles')); s.burst(this.mid + .1, low + H * .8, { n: 8, shape: 'heart', colors: ['#e8476a', '#ff9fb2'], size: 2.6, up: 26, out: 18, fall: 12, life: 900 }); await Promise.all([cheer(a), cheer(g)]);
+      this.touch = kind => { if (kind === 'down' && !this.busy) { this.busy = true; void s.script(async () => { s.play('laugh_dada'); await Promise.all([cheer(a), cheer(g)]); this.busy = false; }); } }; return;
     }
     // His own name, or Ba's: whoever it is comes to fetch it.
     if (HERE[this.o.word] === 'ba') { const ba = s.add({ img: im.ba, x: -.2, y: low, h: H * .95, z: 3.4, shadow: 9 }); await s.walk(ba, this.mid - (this.tall ? .3 : .2), { ms: 900 }); this.loose = true; s.play('whoosh'); await s.hop(this.sign, { x: ba.x, y: low + H * .4 }, { ms: 460, high: 9 }); this.loose = false; this.pinned = ba; this.spotOn = (_p, b = ba) => ({ x: b.x, y: b.y + b.h * .4, w: 26, h: 10.5 }); s.pose(ba, im.baclap); s.play('giggles'); await Promise.all([cheer(ba), cheer(a)]); this.touch = kind => { if (kind === 'down') { s.play('giggle'); void cheer(ba); } }; return; }
-    s.pose(a, im.dadacheer); s.play('success'); for (let i = 0; i < 3; i++) { await cheer(a); s.play('giggle'); } this.touch = kind => { if (kind === 'down') { s.play('giggle'); void cheer(a); } };
+    s.pose(a, im.dadacheer); s.play('success'); for (let i = 0; i < 3; i++) { await cheer(a); s.play('laugh_dada'); } this.touch = kind => { if (kind === 'down') { s.play('laugh_dada'); void cheer(a); } };
   }
 
   // ------------------------------------------------------------------ the boat
@@ -207,20 +208,20 @@ export class WhereTo {
     const face = (front, img) => { this.hidden = front; a.img = img || (front ? im.front : im.back); }, half = async (front, img, ms = 120) => { await s.to(a, { sx: .08 }, ms, 'in'); face(front, img); await s.to(a, { sx: 1 }, ms, 'out'); };
     const [one, two] = this.friends(), bear = s.add({ img: one[1], x: mid - wide, y: -40, h: one[2] + 2, z: 2, alpha: 0 }), cat = s.add({ img: two[1], x: mid + wide, y: -40, h: two[2] + 2, z: 2, alpha: 0, mirror: true });
     const up = async on => { for (const f of [bear, cat]) if (on) { f.alpha = 1; f.sy = .1; } await Promise.all([bear, cat].map(f => s.to(f, { sy: on ? 1 : .05 }, on ? 240 : 110, on ? 'back' : 'in'))); if (!on) bear.alpha = cat.alpha = 0; }; bear.y = cat.y = low;
-    await s.wait(300); await up(true); s.play('giggle'); await s.wait(520);
+    await s.wait(300); await up(true); s.play('laugh_daddy'); await s.wait(520);
     const n = 4, ring = () => ({ x: a.x, y: a.y + a.h * .58, r: 11 });
     for (let i = 0; i < n; i++) {
       await this.forTouch(i ? 3000 : 4800, ring); s.play(voice); void s.hop(a, {}, { high: 5, ms: 260 }); await s.wait(260); void up(false); await half(true, i % 2 ? im.huh : im.front); s.play('shop_hmm'); a.mirror = false; await s.wait(420); a.mirror = true; await s.wait(420); a.mirror = false; if (i === n - 1) break;
-      await half(false); void up(true); s.play('giggle'); if (i > 0) { a.img = im.backlook; s.play('stretch'); await s.to(a, { rot: .1 }, 200); await s.to(a, { rot: -.1 }, 260); await s.to(a, { rot: 0 }, 160); a.img = im.back; } await s.wait(200);
+      await half(false); void up(true); s.play('laugh_daddy'); if (i > 0) { a.img = im.backlook; s.play('stretch'); await s.to(a, { rot: .1 }, 200); await s.to(a, { rot: -.1 }, 260); await s.to(a, { rot: 0 }, 160); a.img = im.back; } await s.wait(200);
     }
     // It must be behind him. Round and round, faster and faster.
     await this.forTouch(2600, () => ({ x: a.x, y: a.y + a.h * .5, r: 11 })); s.play('whoosh'); void up(true); for (let i = 0; i < 11; i++) { await half(i % 2 === 1, null, Math.max(38, 105 - i * 9)); if (i % 3 === 0) s.play(i % 2 ? 'whoosh' : 'boing'); }
-    face(true, im.dizzy); s.play('shop_wobble'); s.stars(a.x, a.y + a.h, 8); for (let i = 0; i < 6; i++) await s.to(a, { rot: i % 2 ? .12 : -.12, x: mid + (i % 2 ? .02 : -.02) }, 170); await s.to(a, { rot: 0, x: mid }, 160); await half(false); s.play('giggles');
+    face(true, im.dizzy); s.play('shop_wobble'); s.stars(a.x, a.y + a.h, 8); for (let i = 0; i < 6; i++) await s.to(a, { rot: i % 2 ? .12 : -.12, x: mid + (i % 2 ? .02 : -.02) }, 170); await s.to(a, { rot: 0, x: mid }, 160); await half(false); s.play(laughFor('daddy', 'giggles'));
     // And here comes the thing itself. It can read: he must be one of them. (Mama, when it says who he is.)
     for (const f of [bear, cat]) f.sy = 1; const pal = s.add({ img: this.o.word === 'DADDY' ? im.mama : this.o.picture, x: 1.2, y: low, h: this.o.person ? H * .92 : 27, z: 3.6, shadow: 9 }), near = mid + (this.tall ? .24 : .17); void s.to(cat, { x: mid + wide * 1.45, alpha: this.tall ? 0 : 1 }, 500); s.play(voice); await s.walk(pal, near, { ms: 1000, bob: 3 }); pal.mirror = false;
     await this.forTouch(2600, () => ({ x: pal.x, y: pal.y + pal.h * .5, r: 10 })); s.play(voice); await s.hop(pal, {}, { high: 6, ms: 320 }); s.play('mwah'); s.burst(mid + .08, low + H * .7, { n: 7, shape: 'heart', colors: ['#e8476a', '#ff9fb2'], size: 2.6, up: 24, out: 16, fall: 12, life: 900 }); void s.to(pal, { x: near - .035 }, 160).then(() => s.to(pal, { x: near }, 200), () => {}); await s.wait(260);
-    await half(true, im.huh, 70); s.play('boing'); await s.hop(a, {}, { high: 20, ms: 460 }); await s.wait(300); await half(false); s.play('giggles'); this.pal = pal;
-    this.touch = kind => { if (kind !== 'down' || this.busy) return; this.busy = true; void s.script(async () => { s.play(voice); void up(false); await half(true, im.huh); s.play('shop_hmm'); await s.wait(520); await half(false); s.play('giggle'); void s.hop(this.pal, {}, { high: 6, ms: 320 }); await up(true); this.busy = false; }); };
+    await half(true, im.huh, 70); s.play('boing'); await s.hop(a, {}, { high: 20, ms: 460 }); await s.wait(300); await half(false); s.play(laughFor('daddy', 'giggles')); this.pal = pal;
+    this.touch = kind => { if (kind !== 'down' || this.busy) return; this.busy = true; void s.script(async () => { s.play(voice); void up(false); await half(true, im.huh); s.play('shop_hmm'); await s.wait(520); await half(false); s.play('laugh_daddy'); void s.hop(this.pal, {}, { high: 6, ms: 320 }); await up(true); this.busy = false; }); };
   }
 }
 export default WhereTo;

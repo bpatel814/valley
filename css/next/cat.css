@@ -158,6 +158,8 @@
 .cm-reason { position: absolute; z-index: 5; left: 136px; top: 18px; height: 88px; display: flex; align-items: center; gap: 8px; padding: 6px 14px; box-sizing: border-box; border-radius: 26px; background: #fffaf0; border: 4px solid #5b4033; box-shadow: 0 5px 0 rgba(91, 64, 51, .3); pointer-events: none; }
 .cm-reason.is-big { z-index: 6400; left: 50%; top: 40%; translate: -50% -50%; height: clamp(150px, 27vmin, 240px); gap: 2.2vmin; padding: 14px 30px; border-radius: 48px; border-width: 5px; animation: cm-pop .34s cubic-bezier(.3, 1.6, .5, 1) both; }
 .cm-reason-foot { position: relative; height: 100%; aspect-ratio: .75; } .cm-reason-foot img { width: 100%; height: 100%; object-fit: contain; } .cm-reason-plate { height: 100%; }
-.cm-reason-ink, .cm-reason-print { background: #e2463f; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; display: block; } .cm-reason-ink { position: absolute; inset: 0; opacity: .75; }
+.cm-reason-ink, .cm-reason-print { background: var(--dye, #e2463f); -webkit-mask-size: 100% 100%; mask-size: 100% 100%; display: block; } .cm-reason-ink { position: absolute; inset: 0; opacity: .75; }
 .cm-reason-print { height: 46%; aspect-ratio: .75; rotate: 78deg; translate: 0 calc(var(--i) * var(--i) * 26% - var(--i) * 52% + 12%); }
 .cm-gap { position: absolute; left: 62%; top: 24%; width: 33%; aspect-ratio: 1.2; translate: -50% -50%; box-sizing: border-box; border-radius: 50%; border: 5px dashed #e2463f; background: rgba(255, 255, 255, .55); z-index: 6; animation: cm-ready .7s ease-in-out infinite; } .cm-reason.is-big .cm-reason-print { animation: cm-pop .3s calc(.5s + var(--i) * .28s) cubic-bezier(.3, 1.6, .5, 1) both; }
+/* the cookie on their minds: only its outline is left */
+.cm-bubble--gone > img { width: 66px; opacity: .38; } .cm-bubble--gone::after { content: ""; position: absolute; width: 68px; height: 68px; border: 5px dashed #e2463f; border-radius: 50%; box-sizing: border-box; }

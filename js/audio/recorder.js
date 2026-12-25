@@ -5,6 +5,7 @@
 // lines once and Grandma is in the game forever.
 
 import * as dbMod from "../state/db.js";
+import { emit } from "../world/bus.js";
 import { PHRASES, SPEAKERS } from "../data/phrases.js";
 
 const DB = () => dbMod.default || dbMod;
@@ -112,6 +113,7 @@ export async function startRecording(speaker, key) {
             await call("put", STORE, idOf(speaker, key), {
               blob, mime: type, at: Date.now(), speaker, key,
             });
+            if (key.startsWith('laugh_')) emit('laugh:changed', key);
             resolve(blob);
           } catch (e) { reject(e); }
         };
@@ -183,6 +185,7 @@ export function recordableKeys(speaker) {
 /** Delete one recording. The phrase falls back to a clip file or TTS again. */
 export async function deleteRecording(speaker, key) {
   await call("del", STORE, idOf(speaker, key));
+  if (key.startsWith('laugh_')) emit('laugh:changed', key);
   return true;
 }
 

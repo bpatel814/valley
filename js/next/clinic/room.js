@@ -100,7 +100,7 @@ class Clinic {
   }
   howCome(cause, then) {
     const to = this.spotAt(cause === 'bell' ? 'mouth' : 'nose'), from = { x: Math.max(this.r, to.x - this.r * 2.6), y: to.y + this.r * 1.1 }, n = pictureOf(cause === 'bell' ? ART + 'music-band/bell-v1.webp' : this.why.hides, 'cl-tossed'); Object.assign(n.style, { left: from.x + 'px', top: from.y + 'px', width: this.r * 1.3 + 'px' }); this.root.append(n); sfx.play(cause === 'bell' ? 'jingle' : 'twinkle');
-    const at = (x, y, more) => ({ transform: `translate(calc(-50% + ${x}px),calc(-50% + ${y}px)) ${more}` }), dx = to.x - from.x, dy = to.y - from.y, run = this.move(n, [at(0, 0, 'scale(.3)'), { ...at(0, 0, 'scale(1.15)'), offset: .16 }, { ...at(0, 0, 'rotate(-14deg)'), offset: .26 }, { ...at(0, 0, 'rotate(14deg)'), offset: .36 }, { ...at(0, 0, 'none'), offset: .5 }, { ...at(dx, dy - 10, 'scale(.8)'), offset: .82 }, at(dx, dy, 'scale(.12)')], { duration: 1500, easing: 'ease-in-out' });
+    const at = (x, y, more) => ({ transform: `translate(calc(-50% + ${x}px),calc(-50% + ${y}px)) ${more}` }), dx = to.x - from.x, dy = to.y - from.y, run = this.move(n, [at(0, 0, 'scale(.3)'), { ...at(0, 0, 'scale(1.15)'), offset: .16 }, { ...at(0, 0, 'rotate(-14deg)'), offset: .26 }, { ...at(0, 0, 'rotate(14deg)'), offset: .36 }, { ...at(0, 0, 'rotate(0deg)'), offset: .5 }, { ...at(dx, dy - 10, 'scale(.8)'), offset: .82 }, at(dx, dy, 'scale(.12)')], { duration: 1500, easing: 'ease-in-out' });
     if (cause === 'bell' && this.who === 'dada') this.soon(() => { this.pic.src = HERE + 'dada-burp.webp'; }, 820);
     this.soon(() => { n.remove(); sfx.play(cause === 'bell' ? 'gulp' : 'snuffle'); this.hop(this.body, .6); }, run ? 1460 : 900); this.soon(then, run ? 1750 : 1100);
   }

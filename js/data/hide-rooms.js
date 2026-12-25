@@ -116,7 +116,7 @@ const react = (found, tap, line, sound) => Object.freeze({ found, tap, line, sou
 export const HIDE_REACTIONS = Object.freeze({
   mama: react('clapping', 'catching', 'hide_found_mama', 'kiss'),
   daddy: react('sneaking-cookie', 'duck', 'hide_found_daddy', 'crunch'),
-  dada: react('laughing', 'sock', 'hide_found_dada', 'giggle'),
+  dada: react('laughing', 'sock', 'hide_found_dada', 'laugh_dada'),
   ba: react('namaste', 'top', 'hide_found_ba', 'chime'),
   hiralba: react('cocoa', 'cheer', 'hide_found_hiralba', 'giggle'),
   veer: react('chasing', 'cheer', 'hide_found_veer', 'boing'),

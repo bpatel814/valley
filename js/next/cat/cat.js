@@ -1,3 +1,4 @@
+import { laughFor } from '../../audio/room-sounds.js';
 // Who took the cookie? She paints the feet, puts the lamp out, and in the morning-dark
 // somebody has walked across the floor on her own drawings. Everybody blames Chellar.
 // She picks people up and stands them on the prints until she knows who it was.
@@ -103,7 +104,7 @@ class Mystery {
     const beat = ms => Promise.race([this.wait(ms), new Promise(done => { on = () => done(this.alive); })]);
     await this.wait(700); if (!this.alive) return; this.hop(this.plate, 'pulse'); this.play('pop'); await beat(900); if (!this.alive) return;
     this.play('cat_light'); this.setNight(true); await beat(650); if (!this.alive) return; this.play('cat_crunch'); await beat(750); if (!this.alive) return;
-    this.setCookies(1); const gap = el('cm-gap', 'i'); this.plate.append(gap); this.keep('paint'); this.play('cat_light'); this.setNight(false); this.crumbs(this.table, 9); this.hop(this.plate, 'pulse'); this.say('cat_missing'); for (const f of this.figs.values()) this.hop(f.el.firstChild, 'shake'); await beat(1500); if (!this.alive) return;
+    this.setCookies(1); const gap = el('cm-gap', 'i'); this.plate.append(gap); this.keep('paint'); this.play('cat_light'); this.setNight(false); this.crumbs(this.table, 9); this.hop(this.plate, 'pulse'); this.say('cat_missing'); const thoughts = [...this.figs.values()].map(f => { this.hop(f.el.firstChild, 'hop'); const b = el('cm-bubble cm-bubble--gone'); b.append(pic(COOKIE)); f.el.append(b); return b; }); await beat(1900); for (const b of thoughts) b.remove(); if (!this.alive) return;
     // Paint on a foot, prints on the floor, and they lead to whoever it was.
     const card = this.reason('is-big'); this.root.append(card); this.play('pop'); this.say('cat_catch'); await beat(3200); this.root.removeEventListener('pointerdown', tap); card.remove(); gap.remove();
   }
@@ -141,8 +142,8 @@ class Mystery {
   async paintFoot(id, next = false) {
     const { sheet, foot, ink, face } = this.footSheet(id, 'paint'), pots = el('cm-pots'), one = this.case.pots === 'one', colors = one ? [CHOCOLATE] : INKS; this.now = id;
     let paper; const mine = INKS.indexOf(this.save.feet[id]?.at(-1)?.c), used = this.case.cast.map(x => this.save.feet[x]?.[0]?.c), free = INKS.map((c, i) => i).filter(i => !used.includes(INKS[i])), start = one ? 0 : mine >= 0 ? mine : free[(this.save.solved + 1) % free.length] ?? 0;
-    const inks = colors.map((c, i) => { const b = press('cm-pot', 'paint', () => { paper.color = c; for (const o of inks) o.classList.toggle('is-on', o === b); this.play('tap'); }); b.style.setProperty('--c', c); b.classList.toggle('is-on', i === start); return b; }); pots.append(...inks);
-    const undo = press('cm-undo', 'Undo', () => paper.undo()); undo.innerHTML = iconSVG('undo'); const go = press('cm-next', 'Done with this foot'); go.innerHTML = iconSVG('next'); sheet.append(this.reason(), pots, undo, go);
+    const inks = colors.map((c, i) => { const b = press('cm-pot', 'paint', () => { paper.color = c; dye(c); for (const o of inks) o.classList.toggle('is-on', o === b); this.play('tap'); }); b.style.setProperty('--c', c); b.classList.toggle('is-on', i === start); return b; }); pots.append(...inks);
+    const undo = press('cm-undo', 'Undo', () => paper.undo()); undo.innerHTML = iconSVG('undo'); const go = press('cm-next', 'Done with this foot'); go.innerHTML = iconSVG('next'); const why = this.reason(), dye = c => why.style.setProperty('--dye', c); dye(colors[start]); sheet.append(why, pots, undo, go);
     const show = m => { go.classList.toggle('is-ready', m.length > 0); go.disabled = !m.length; undo.disabled = !m.length; };
     const giggle = on => { clearTimeout(this.giggleOff); if (on) { if (!face.classList.contains('is-laughing')) { face.classList.add('is-laughing'); this.play(this.laughOf(id)); } this.giggleOff = setTimeout(() => { if (this.alive) { face.classList.remove('is-laughing'); } }, 620); } };
     paper = this.paper = new Paper(ink, { marks: this.save.feet[id] || [], color: colors[start], width: 38, onChange: m => { this.save.feet[id] = m; if (!m.length) delete this.save.feet[id]; show(m); this.keep('paint'); if (this.sheet === sheet) this.hop(foot, 'wiggle'); } });
@@ -152,7 +153,7 @@ class Mystery {
     await this.until(done => { for (const t of ['pointerup', 'click']) go.addEventListener(t, () => { if (paper.marks.length && !paper.live) done(true); }); });
     if (!this.alive) return; this.save.feet[id] = paper.marks; paper.destroy(); this.paper = null; clearTimeout(this.giggleOff); this.play('market_stamp'); await this.closeSheet();
   }
-  laughOf(id) { return id === 'chellar' ? 'purr' : id === 'ishan' ? 'baby_laugh' : ['daddy', 'dada'].includes(id) ? 'cat_chuckle' : 'cat_laugh'; }
+  laughOf(id) { return id === 'chellar' ? 'purr' : id === 'ishan' ? 'baby_laugh' : laughFor(id, ['daddy', 'dada'].includes(id) ? 'cat_chuckle' : 'cat_laugh'); }
 
   // ------------------------------------------------------------------ one more look, then the lamp
   async ready() {
@@ -297,7 +298,7 @@ class Mystery {
     if (this.eaten >= 4) return; const c = this.case, who = thieves(c).find(id => !this.found.includes(id)), t = c.trick === 'hide' ? this.quilt : c.trick === 'door' ? this.doorway : this.figs.get(who)?.el; if (!t) return;
     this.setCookies(this.eaten + 1); this.play('crunch'); this.crumbs(this.table, 5); this.keep('look'); await this.wait(500); if (!this.alive) return; this.play('munch'); t.classList.add('is-chewing'); this.crumbs(t.firstChild, 9); this.hop(t.firstChild, 'chew'); await this.wait(1100); t.classList.remove('is-chewing');
   }
-  async unwrap() { if (this.phase !== 'look' || this.quilt.hidden) return; this.setPhase('test'); const q = this.quilt, id = this.case.thief, p = this.L.lump; this.play('sheet_swish'); this.setLine([...this.line, id]); const f = this.fig(id); f.away = true; this.place(f, p); q.animate?.([{ opacity: 1 }, { transform: `translate(${p.x + 60}px,${p.y - this.L.H * .5}px) rotate(50deg)`, opacity: 0 }], { duration: 520, easing: 'ease-in' }); await this.wait(480); if (!this.alive) return; q.hidden = true; this.hop(f.el.firstChild, 'shake'); this.play('giggle'); await this.wait(800); if (!this.alive) return; this.setPhase('look'); await this.test(f, { x: p.x + this.L.foot, y: p.y + this.L.H * .04 }); }
+  async unwrap() { if (this.phase !== 'look' || this.quilt.hidden) return; this.setPhase('test'); const q = this.quilt, id = this.case.thief, p = this.L.lump; this.play('sheet_swish'); this.setLine([...this.line, id]); const f = this.fig(id); f.away = true; this.place(f, p); q.animate?.([{ opacity: 1 }, { transform: `translate(${p.x + 60}px,${p.y - this.L.H * .5}px) rotate(50deg)`, opacity: 0 }], { duration: 520, easing: 'ease-in' }); await this.wait(480); if (!this.alive) return; q.hidden = true; this.hop(f.el.firstChild, 'shake'); this.play(laughFor(id)); await this.wait(800); if (!this.alive) return; this.setPhase('look'); await this.test(f, { x: p.x + this.L.foot, y: p.y + this.L.H * .04 }); }
   /** Daddy goes by the doorway. Once, and short: forwards, backwards or spinning, a different
    *  way each time. (His whole doorway routine belongs to Ba's door in Draw the way.) The
    *  prints lead here, so she only has to look where they go and tap. */
@@ -314,7 +315,7 @@ class Mystery {
       if (!on()) return;
     }
   }
-  async nab() { if (this.phase !== 'look') return; this.pranceId++; this.dad.hidden = true; this.setPhase('test'); const id = this.case.thief, p = { x: this.L.door.x + this.L.door.w * .5, y: this.L.line.y }; this.play('giggle'); this.setLine([...this.line, id]); const f = this.fig(id); f.away = true; this.place(f, p); this.hop(f.el.firstChild, 'shake'); await this.wait(800); if (!this.alive) return; this.setPhase('look'); await this.test(f); }
+  async nab() { if (this.phase !== 'look') return; this.pranceId++; this.dad.hidden = true; this.setPhase('test'); const id = this.case.thief, p = { x: this.L.door.x + this.L.door.w * .5, y: this.L.line.y }; this.play(laughFor(id)); this.setLine([...this.line, id]); const f = this.fig(id); f.away = true; this.place(f, p); this.hop(f.el.firstChild, 'shake'); await this.wait(800); if (!this.alive) return; this.setPhase('look'); await this.test(f); }
   /** What Chellar was really doing. His own prints lead to it, and she may look any time. */
   async showPlan(auto = false) {
     if (this.planUp || !this.case || !(auto || ['look', 'ready'].includes(this.phase))) return; const c = this.case, plan = PLANS[c.plan];
@@ -333,7 +334,7 @@ class Mystery {
       const add = d => { sum += d; const now = performance.now(); if (now - last > 420) { last = now; this.play(sum > TICKLE * .45 ? this.laughOf(id) : 'squeak'); this.hop(foot, 'wiggle'); } meter(); if (sum >= TICKLE) done(); };
       sheet.addEventListener('pointerdown', e => { was = [e.clientX, e.clientY]; add(130); }); sheet.addEventListener('pointermove', e => { if (!was || !(e.buttons || e.pressure)) return; const d = Math.hypot(e.clientX - was[0], e.clientY - was[1]); was = [e.clientX, e.clientY]; add(Math.min(60, d)); }); for (const t of ['pointerup', 'pointercancel']) sheet.addEventListener(t, () => { was = null; });
     });
-    if (!this.alive) return; this.over = this.counts(id); face.classList.add('is-laughing'); this.play('giggles'); await this.wait(650); if (!this.alive) return; void this.closeSheet(); await this.joke();
+    if (!this.alive) return; this.over = this.counts(id); face.classList.add('is-laughing'); this.play(laughFor(id, 'giggles')); await this.wait(650); if (!this.alive) return; void this.closeSheet(); await this.joke();
   }
   async joke() {
     this.setPhase('joke'); const id = this.hit, over = this.over ?? this.counts(id); this.over = undefined; const stage = el('cm-stage'), actor = el('cm-actor'), body = pic(catArt('stand-' + id)); actor.append(body); stage.append(el('cm-glow'), actor); this.root.append(stage); this.stage = stage;

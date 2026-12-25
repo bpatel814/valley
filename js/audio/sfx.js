@@ -7,7 +7,8 @@
 
 import { endingSounds } from './ending-sounds.js';
 import { reedSounds } from './reeds.js';
-import { warmRooms, roomSound, stopRooms } from './room-sounds.js';
+import { warmRooms, roomSound, stopRooms, warmLaughs, familyLaugh, laughLevel, LAUGH_NAMES } from './room-sounds.js';
+import { get as getRecording } from '../state/db.js';
 import bus from "../world/bus.js";
 import * as settingsMod from "../state/settings.js";
 
@@ -213,6 +214,7 @@ export function unlock() {
   if (!muted && effectsGain()) {
     warmHands();
     warmRooms(ctx);
+    warmLaughs(ctx, id => getRecording('voices', id));
   }
   resumeAudio();
   return ctx;
@@ -296,9 +298,13 @@ bus.on("mute:changed", (d) => {
 // through, so nothing needs to touch each voice individually.
 bus.on("settings:changed", () => {
   if (!effectsGain()) { clearHands(); stopScratch(); }
+  laughLevel(ctx, clamp01(currentSettings().voiceVolume, 1));
   applyCeiling(0.08); stageVolume();
 });
 bus.on("screen:leave", () => { soundtrack?.stop(); stopScratch(); clearHands(); });
+bus.on("laugh:changed", key => warmLaughs(ctx, id => getRecording('voices', id), key));
+bus.on("say:start", line => laughLevel(ctx, clamp01(currentSettings().voiceVolume, 1), line?.path === 'silent' ? '' : line?.key));
+bus.on("say:end", () => laughLevel(ctx, clamp01(currentSettings().voiceVolume, 1), ''));
 
 // Pick up a persisted mute once, at unlock. A later settings read must never undo a
 // mute the child just tapped, so an explicit setMuted() or a bus event wins forever.
@@ -1278,7 +1284,7 @@ function gesture(key) {
 }
 
 /** Names play() accepts. */
-export const NAMES = [...Object.keys(SOUNDS), ...Object.keys(gestures)];
+export const NAMES = [...Object.keys(SOUNDS), ...Object.keys(gestures), ...LAUGH_NAMES];
 
 function readyForEffect() {
   if (muted || effectsGain() === 0 || hidden()) return false;
@@ -1294,6 +1300,12 @@ function readyForEffect() {
 /** Play a one-shot sound effect by name. Never throws, never blocks. */
 export function play(name, scene) {
   if (!readyForEffect()) return;
+  if (typeof name === 'string' && name.startsWith('laugh_')) {
+    const [key, fallback = 'giggle'] = name.split(':');
+    try { if (familyLaugh(key, ctx, bellMaster, clamp01(currentSettings().voiceVolume, 1))) return; }
+    catch { /* use the room's original cue */ }
+    name = fallback;
+  }
   if (Object.hasOwn(gestures, name)) {
     try { gesture(name); } catch { /* feedback must never block input */ }
     return;

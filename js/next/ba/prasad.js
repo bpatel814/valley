@@ -1,3 +1,4 @@
+import { laughFor } from '../../audio/room-sounds.js';
 // After the aarti, prasad for everybody. The plate has one ladoo for each of them and one
 // for her. They come in one at a time with their hands out and she gives. Some days Daddy
 // comes back for another with a hat and a big moustache. If she lets him have it there is none left
@@ -32,7 +33,7 @@ export function sharePrasad(room, turn, done) {
   }
   function ask(who) { const p = room.people.get(who); if (!p) return; room.show(p, ART + 'people/' + who + '/ordering.webp', p.small); p.b.classList.add('is-asking'); room.hop(who); sfx.play(sfx.familyCue(who)); }
   async function give(sweet, to) {
-    if (busy || over || !now) return; if (to && to !== now) { room.hop(to); sfx.play('giggle'); room.hop(now); return; }
+    if (busy || over || !now) return; if (to && to !== now) { room.hop(to); sfx.play(laughFor(to)); room.hop(now); return; }
     busy = true; const who = now, p = room.people.get(who); p.b.classList.remove('is-asking'); fly(sweet, p.b); await room.wait(calm ? 80 : 330); if (!room.alive) return; sweet.remove(); sfx.play('munch');
     if (tricked) return shareHalf(p);
     room.show(p, who === 'daddy' ? HERE + 'daddy-full.webp' : ART + 'people/' + who + '/tasting.webp', p.small); room.hop(who, .7); await room.wait(500); sfx.play('munch'); await room.wait(800); if (!room.alive) return;

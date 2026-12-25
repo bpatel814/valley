@@ -1,3 +1,4 @@
+import { laughFor } from '../audio/room-sounds.js';
 // words-about.js - her words, out in the valley. The boat over the bridge has the name she
 // gave it. Dada looks out of Ba's window as whatever she made him. And Daddy comes past the
 // shop with her word on his back, still wondering what everybody is laughing at, and goes
@@ -10,7 +11,7 @@ import { housePicture, HOUSE } from './word-where-more.js';
 import { picture } from './along/stage.js';
 import { wordInfo } from '../data/words.js';
 import { loadBa } from './ba/save.js';
-import { whatHappens } from './ba/plan.js';
+import { COMES, whatHappens } from './ba/plan.js';
 import { pictureOf } from './entry.js';
 import { HOSTS } from './whereabouts.js';
 import { prefersReducedMotion } from '../world/scene.js';
@@ -36,7 +37,7 @@ function hang(on, marks, { x, y, w, h, shape, tilt = 0, paint = signOf }) {
   Object.assign(card.style, { left: x + '%', top: y + '%', width: wide + '%', rotate: tilt + 'deg' }); on.append(card); return card;
 }
 
-const wait = ms => new Promise(done => setTimeout(done, ms)), voiceOf = word => word === 'CHELLAR' ? 'meow' : whatHappens(word, 'dada')?.sound || 'giggle';
+const wait = ms => new Promise(done => setTimeout(done, ms)), voiceOf = word => word === 'CHELLAR' ? 'meow' : laughFor(COMES[word] || word.toLowerCase(), whatHappens(word, 'dada')?.sound || 'giggle');
 /** Daddy from behind. He turns round at every touch, and finds nothing. */
 function daddy(sign) {
   const el = node('button', 'next-daddy'), body = node('span', 'next-body'), turn = node('span', 'next-daddy-turn'), back = pictureOf(ART + 'back.webp', 'next-daddy-pic'), front = pictureOf(ART + 'looking.webp', 'next-daddy-pic'), look = pictureOf(ART + 'back-look.webp', 'next-daddy-pic'); el.type = 'button'; el.dataset.word = sign.word; el.setAttribute('aria-label', 'Daddy, with ' + sign.word + ' on his back');
@@ -46,7 +47,7 @@ function daddy(sign) {
   /** The word makes its noise behind him. */
   const joke = async () => {
     if (busy) return; busy = true; el.dispatchEvent(new CustomEvent('joke')); sfx.play(voice); if (!speech.isSpeaking()) void speech.word(sign.word); await wait(260); await half(front); front.style.scale = '1 1'; await wait(420); front.style.scale = '-1 1'; sfx.play('shop_hmm'); await wait(460); front.style.scale = ''; await half(look); await wait(620);
-    for (let i = 0; i < 3 && el.isConnected && !calm; i++) { await half(front, 70); await half(back, 70); } show(back); if (el.isConnected) sfx.play('giggle'); busy = false; el.dispatchEvent(new CustomEvent('joked'));
+    for (let i = 0; i < 3 && el.isConnected && !calm; i++) { await half(front, 70); await half(back, 70); } show(back); if (el.isConnected) sfx.play('laugh_daddy'); busy = false; el.dispatchEvent(new CustomEvent('joked'));
   };
   el.addEventListener('pointerdown', e => { if (e.button === 0) void joke(); }); el.addEventListener('click', e => { if (e.detail === 0) void joke(); });
   return { el, joke, show, back, look };
@@ -67,7 +68,7 @@ export async function houseOf(sign) {
   const swing = (from, to, ms = 190) => prefersReducedMotion() ? draw(to) : new Promise(done => { const t0 = performance.now(), step = t => { const u = Math.max(0, Math.min(1, (t - t0) / ms)); draw(from + (to - from) * u); if (u < 1 && el.isConnected) requestAnimationFrame(step); else done(); }; requestAnimationFrame(step); });
   touch(el, async () => {
     for (let i = 0; i < 3; i++) { sound(el, 'knock'); void act(paper, [{ transform: 'none' }, { transform: 'scale(1.03,.985)' }, { transform: 'none' }], 130); await wait(170); } await wait(140); sound(el, 'door'); await swing(0, 1); if (!el.isConnected) return; sfx.play(voiceOf(sign.word)); say(sign.word);
-    if (who) { who.hidden = false; const small = 'translate(-28%,-6%) scale(.24)'; await act(who, [{ transform: small }, { transform: 'translate(-8%,-34%) scale(.8)', offset: .5 }, { transform: 'none' }], 460); await wait(300); void act(who, [{ transform: 'none' }, { transform: 'translateY(-14%)' }, { transform: 'none' }], 380); sound(el, 'giggle'); await wait(1300); sound(el, 'whoosh'); await act(who, [{ transform: 'none' }, { transform: small }], 320, 'ease-in'); who.hidden = true; } else await wait(900);
+    if (who) { who.hidden = false; const small = 'translate(-28%,-6%) scale(.24)'; await act(who, [{ transform: small }, { transform: 'translate(-8%,-34%) scale(.8)', offset: .5 }, { transform: 'none' }], 460); await wait(300); void act(who, [{ transform: 'none' }, { transform: 'translateY(-14%)' }, { transform: 'none' }], 380); sound(el, laughFor(COMES[sign.word] || sign.word.toLowerCase())); await wait(1300); sound(el, 'whoosh'); await act(who, [{ transform: 'none' }, { transform: small }], 320, 'ease-in'); who.hidden = true; } else await wait(900);
     await swing(1, 0, 130); sound(el, 'shop_thunk'); void act(body, [{ transform: 'none' }, { transform: 'scale(1.05,.95)' }, { transform: 'none' }], 260);
   });
   return el;
@@ -78,7 +79,7 @@ export function cakeOf(sign) {
   if (who) { who.hidden = true; hole.append(who); } body.append(hole, pic); hang(body, sign.marks, { x: 50, y: 24.5, w: 66, h: 36, shape: 725 / 1200, paint: icingOf }); el.append(body);
   touch(el, async () => {
     sound(el, 'boing'); await act(body, [{ transform: 'none' }, { transform: 'scale(1.08,.86)', offset: .3 }, { transform: 'translateY(-12%) scale(.96,1.06)', offset: .65 }, { transform: 'none' }], 380); if (!el.isConnected) return; sfx.play('pop'); sfx.play(voiceOf(sign.word)); say(sign.word); if (!who) return;
-    who.hidden = false; await act(who, [{ transform: 'translateY(100%)' }, { transform: 'translateY(-9%)', offset: .7 }, { transform: 'none' }], 340); await wait(350); void act(who, [{ transform: 'none' }, { transform: 'translateY(-8%) rotate(-5deg)' }, { transform: 'rotate(5deg)' }, { transform: 'none' }], 520); sound(el, 'giggle'); await wait(1500); await act(who, [{ transform: 'none' }, { transform: 'translateY(100%)' }], 200, 'ease-in'); who.hidden = true; sound(el, 'shop_plop');
+    who.hidden = false; await act(who, [{ transform: 'translateY(100%)' }, { transform: 'translateY(-9%)', offset: .7 }, { transform: 'none' }], 340); await wait(350); void act(who, [{ transform: 'none' }, { transform: 'translateY(-8%) rotate(-5deg)' }, { transform: 'rotate(5deg)' }, { transform: 'none' }], 520); sound(el, laughFor(COMES[sign.word] || sign.word.toLowerCase())); await wait(1500); await act(who, [{ transform: 'none' }, { transform: 'translateY(100%)' }], 200, 'ease-in'); who.hidden = true; sound(el, 'shop_plop');
   });
   return el;
 }

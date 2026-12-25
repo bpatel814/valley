@@ -1,6 +1,8 @@
 import { NEXT_SAVE_KEYS } from '../next/saves.js';
 import { playStart } from './play-start.js';
 import { recordingHold } from './recording-hold.js';
+import { packVoices, unpackVoices } from './voice-backup.js';
+import { LAUGH_OWNERS } from '../audio/room-sounds.js';
 import { prepareToyPhoto, addToyPhoto, flushToyPhotos, withPhotoImportsPaused, photoImportTicket } from '../state/toy-photos.js';
 // corner.js - the parent corner, screen id 'parent'.
 //
@@ -93,7 +95,10 @@ import { DOCTOR_KEY, cleanDoctor, doctorProgressWords } from '../data/doctor.js'
 import { TOWN_TRACKS_KEY, flushTownTracks } from '../state/town-tracks.js';
 export const SPEAKERS = ["grandma", "grandpa", "mama", "papa", "veer"];
 // Storage IDs stay stable so existing family recordings still work.
-const SPEAKER_LABELS = { grandma: "Ba", grandpa: "Dada", mama: "Mama", papa: "Daddy", veer: "Veer" };
+const SPEAKER_LABELS = { grandma: "Ba", grandpa: "Dada", mama: "Mama", papa: "Daddy", veer: "Veer", rayna: "Rayna" };
+const LAUGHS = Object.entries(LAUGH_OWNERS).map(([key, owner]) => ({
+  key: () => key, owner, label: SPEAKER_LABELS[owner] + '’s laugh',
+}));
 
 const LAST_ROW = {
   grandpa: { key: "grandpa_proud", label: "Dada is proud" },
@@ -191,6 +196,7 @@ export async function importVoiceFile(file, speaker, key) {
   await db.put("voices", String(speaker) + "/" + String(key), {
     blob, mime, at: Date.now(), speaker: String(speaker), key: String(key), source: "local-import",
   });
+  if (key.startsWith('laugh_')) busEmit('laugh:changed', key);
   return { mime, bytes: file.size };
 }
 
@@ -229,7 +235,8 @@ function checkedBackupEnvelope(obj) {
     if (!isBackupRecord(obj.kv) || !Array.isArray(obj.gallery) || (obj.settings != null && !isBackupRecord(obj.settings))) {
       throw backupImportError("backup-format", "This backup is incomplete or has an invalid saved-play section.");
     }
-    return { kind: "full", progress: checkedBackupProgress(obj.progress), settings: obj.settings == null ? null : jsonCopy(obj.settings), kv: obj.kv, gallery: obj.gallery };
+    const voices = unpackVoices(obj, MAX_VOICE_IMPORT_BYTES, MAX_BACKUP_IMPORT_BYTES);
+    return { kind: "full", progress: checkedBackupProgress(obj.progress), settings: obj.settings == null ? null : jsonCopy(obj.settings), kv: obj.kv, gallery: obj.gallery, voices };
   }
   // Original progress files used kind:"progress", or a raw progress object.
   // A foreign or incomplete full backup must never become a blank progress save.
@@ -335,7 +342,7 @@ export async function flushSavedPlayWrites() {
 
 export async function buildBackup() {
   await flushSavedPlayWrites();
-  const snapshot = await db.snapshot(['kv', 'gallery']);
+  const snapshot = await db.snapshot(['kv', 'gallery', 'voices']);
   const savedKv = new Map(snapshot.kv);
   const kv = {};
   for (const key of BACKUP_KV_KEYS) {
@@ -357,7 +364,9 @@ export async function buildBackup() {
     settings: jsonCopy(settings.normaliseSettings(savedKv.get('settings') || settings.get())),
     kv,
     gallery: creations,
-    recordedVoicesIncluded: false,
+    // Keep the exact older v2 shape when the family has no recordings.
+    recordedVoicesIncluded: snapshot.voices.length > 0,
+    ...(snapshot.voices.length ? { voices: await packVoices(snapshot.voices, MAX_VOICE_IMPORT_BYTES, MAX_BACKUP_IMPORT_BYTES) } : {}),
   };
 }
 
@@ -443,9 +452,14 @@ async function restoreCheckedBackup(obj) {
     ['kv', 'progress', progress.normaliseImportedProgress(backup.progress)],
     ...[...cleanKv].map(([key, value]) => ['kv', key, value]),
     ...rowsToRestore.map(([key, row]) => ['gallery', key, row]),
+    ...backup.voices.map(([key, row]) => ['voices', key, row]),
   ];
   if (backup.settings) puts.push(['kv', 'settings', settings.normaliseSettings(backup.settings, settings.get())]);
   await db.atomicWrite({ put: puts, del: [...replacedKeys(obj), 'resume'].map(key => ['kv', key]), clear: ['gallery'] });
+  for (const [id] of backup.voices) {
+    const key = id.split('/')[1];
+    if (key.startsWith('laugh_')) busEmit('laugh:changed', key);
+  }
   await Promise.all([progress.load(), settings.load()]);
   busEmit('progress:changed', { kind: 'import' });
   if (backup.settings) busEmit('settings:changed', { patch: backup.settings, settings: settings.get() });
@@ -1303,7 +1317,7 @@ function narrationReviewSection() {
   return card("Narration review", [details], "rv-listening-card");
 }
 
-// The two short lists share the regular hold, preview, import and delete controls.
+// The short lists share the regular hold, preview, import and delete controls.
 // A reader filter only changes which cards are visible, never a recording ID.
 function voiceList(title, intro, items, gujarati = false) {
   const list = h("div", { class: "rv-voice-rows rv-first-rows" });
@@ -1334,7 +1348,7 @@ function voiceList(title, intro, items, gujarati = false) {
     filter.setAttribute("role", "group");
     filter.setAttribute("aria-label", "Whose Gujarati lines to show");
   }
-  const box = h("details", { class: "rv-fold rv-voice-group rv-first-voices " + (gujarati ? "rv-gujarati" : "rv-english") }, [
+  const box = h("details", { class: "rv-fold rv-voice-group rv-first-voices " + (gujarati ? "rv-gujarati" : items === LAUGHS ? "rv-laughs" : "rv-english") }, [
     h("summary", {}, [h("span", { class: "rv-fold-title", text: title }), total]),
     h("div", { class: "rv-fold-body" }, [
       note(intro), filter,
@@ -1378,7 +1392,10 @@ function voicesSection(refreshers) {
   const english = voiceList("Better in a voice she knows",
     "The game already says these. Anyone in the family can say them instead, and she hears that voice from then on. Hold to record, release to save here on this device, then tap Next.",
     FIRST_VOICES);
-  const shortLists = [gujarati, english];
+  const laughs = voiceList("Family laughs",
+    "Hold to catch one little laugh, then let go and tap play. About a second is plenty. The game uses just the start when that person laughs. Save a backup to keep the full recording.",
+    LAUGHS);
+  const shortLists = [gujarati, english, laughs];
   const status = h("p", { class: "rv-note" });
 
   const paintRows = async () => {
@@ -1414,13 +1431,13 @@ function voicesSection(refreshers) {
     };
     const ready = [], mainStatus = status;
     for (const group of shortLists) group.list.textContent = "";
-    for (const spec of [...GUJARATI_VOICES, ...FIRST_VOICES, ...records]) {
+    for (const spec of [...GUJARATI_VOICES, ...FIRST_VOICES, ...LAUGHS, ...records]) {
       const key = spec.key(speaker);
-      const who = storeSpeaker(key, speaker);
+      const who = spec.owner || storeSpeaker(key, speaker);
       const full = typeof spec.label === "function" ? spec.label(speaker) : spec.label;
       const placed = /^(Ba’s house|Mandir|Halloween|Shop|Writing)(?: ·|:) (.+)$/.exec(full);
       const label = placed ? placed[2] : full;
-      const group = spec.first ? english : GUJARATI_VOICES.includes(spec) ? gujarati
+      const group = spec.owner ? laughs : spec.first ? english : GUJARATI_VOICES.includes(spec) ? gujarati
         : groupOf(spec.place || (placed ? placed[1] : HELLO));
       const status = group.status || mainStatus;
       const dot = h("span", { class: "rv-rec-dot" });
@@ -1454,7 +1471,7 @@ function voicesSection(refreshers) {
         if (!file) return;
         try {
           await importVoiceFile(file, who, key);
-          status.textContent = "Imported that recording. It stays on this tablet.";
+          status.textContent = "Saved on this device. Your next backup will include this recording.";
         } catch (err) {
           status.textContent = (err && err.message) || "That audio file could not be imported.";
         }
@@ -1516,7 +1533,7 @@ function voicesSection(refreshers) {
           h("span", { class: "rv-voice-title", text: label }),
           state,
           spec.first ? h("span", { class: "rv-first-hint", text: spec.first.who + " · " + spec.first.hint })
-            : isShared(key) ? h("span", { class: "rv-voice-state", text: "shared line" }) : null,
+            : !spec.owner && isShared(key) ? h("span", { class: "rv-voice-state", text: "shared line" }) : null,
         ]),
         h("div", { class: "rv-btn-row" }, [recBtn, playBtn, importBtn, delBtn]),
         importInput,
@@ -1562,12 +1579,12 @@ function voicesSection(refreshers) {
   );
 
   return card("Voices", [
-    gujarati.box, english.box,
+    gujarati.box, english.box, laughs.box,
     note("More lines, including the kite roof, are under each speaker below. Hold to record for up to ten seconds or import family audio under 5 MB in WebM, MP3, M4A, OGG or WAV."),
     tabs, shared, rows, status,
     h("h3", { class: "rv-h3", text: "Whose voice does Rayna hear first" }),
     prefer,
-    note("This stores the real recording you choose. It does not clone, synthesize, or imitate anyone's voice. A shared line plays whoever recorded it; a family line stays that person's own."),
+    note("Only the recording you choose plays. A shared line plays whoever recorded it. A family line stays that person’s own. Save a new private backup after recording to keep a copy of their voice."),
   ], "rv-card-wide");
 }
 
@@ -1773,13 +1790,15 @@ function dataSection(refreshers) {
   const doExport = async () => {
     status.textContent = "Preparing the backup…";
     try {
-    const blob = backupDownloadBlob(await buildBackup());
+    const backup = await buildBackup();
+    const blob = backupDownloadBlob(backup);
     const url = URL.createObjectURL(blob);
     const a = h("a", { attrs: { href: url, download: "valley-" + savedWorld.id + "-" + session.today() + ".json" }, style: { display: "none" } });
     document.body.appendChild(a);
     a.click();
     setTimeout(() => { if (a.parentNode) a.parentNode.removeChild(a); URL.revokeObjectURL(url); }, 4000);
-    status.textContent = "Backup download started. Check that the JSON file finished downloading. Recorded voices stay on this tablet.";
+    status.textContent = "Backup download started. Check that the JSON file finished downloading." +
+      (backup.voices?.length ? ` It includes ${backup.voices.length} family recording${backup.voices.length === 1 ? "" : "s"}. Keep it private and save a copy off this device.` : "");
     } catch (error) {
       status.textContent = "A complete backup could not be prepared. Keep the game open. " + (error?.message || "Please retry.");
     }
@@ -1835,7 +1854,7 @@ function dataSection(refreshers) {
     importBtn.disabled = true;
     loadRow.textContent = "";
     loadRow.append(
-      h("span", { class: "rv-confirm-text", text: `Loading a backup replaces the play in ${savedWorld.label} with the file’s. Save a backup first if you want to keep today’s.` }),
+      h("span", { class: "rv-confirm-text", text: `Loading a backup replaces the play in ${savedWorld.label} and any matching recordings. Other recordings stay here. Save a backup first if you want to keep today’s.` }),
       btn("choose the backup file", () => { closeLoad(); file.click(); }, "rv-btn-warn"),
       btn("cancel", closeLoad, "rv-btn-soft"),
     );
@@ -1884,14 +1903,15 @@ function dataSection(refreshers) {
     h("p", { class: "rv-value", text: `Open now: ${savedWorld.label}.` }),
     h("div", { class: "rv-btn-row" }, [btn("save a backup", doExport, "rv-btn-go"), importBtn]),
     loadRow, file, status, offer,
-    note("A backup is one .json file with this saved world’s play history, drawings, drafts and parent choices. In Safari tap Download; it lands in Files → Downloads. Recorded voices are not in it. Nothing is uploaded."),
+    note("The .json file includes this world’s play history, drawings, drafts, parent choices and family recordings. In Safari tap Download and look in Files → Downloads. Save a private copy somewhere safe off this device. The game uploads nothing."),
     homeScreenMoveCard({ today: session.today() }),
   ], "rv-card-backups");
   const startOver = card("Start over", [
     wipeWrap, wipeStatus,
     note("Erases this saved world’s play history and creations. Recorded voices and parent choices stay. Save a backup first if you might want them back."),
   ]);
-  const quickSave = btn("Save a backup", doExport, "rv-btn-go");
+  const quickSave = btn("Save a backup", doExport, "rv-btn-go rv-save-private");
+  quickSave.appendChild(h("span", { class: "rv-row-hint", text: "Includes family recordings" }));
   return { backups, startOver, temporary, quickSave, topStatus, comeToLoad };
 }
 
@@ -1994,7 +2014,7 @@ function build() {
   const folds = h("div", { class: "rv-folds" }, [
     group("Learning and voices", [
       fold("letters", "Letters and words", "How much help each one still gets", progressSection(refreshers)),
-      fold("voices", "Family voices", "Record Ba, Dada, Mama, Daddy or Veer", [voicesSection(refreshers), narrationReviewSection()]),
+      fold("voices", "Family voices", "Record a line or a family laugh", [voicesSection(refreshers), narrationReviewSection()]),
       fold("endings", "Funny endings", "Watch them all and mark the good ones", endingsSection()),
       fold("toys", "Add a toy photo", "Your own toys in the toy games", toyPhotoSection(refreshers)),
     ]),

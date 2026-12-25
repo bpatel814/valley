@@ -45,7 +45,7 @@ export async function doorway(shop, rnd = Math.random) {
     place(); const ratio = pose(face), h = G.h * p.size, w = h * ratio, out = p.side === 'bottom' ? [0, h * 1.05] : p.side === 'top' ? [0, -h * 1.1] : [(p.side === 'left' ? -1 : 1) * w * 1.1, 0], flip = p.turn ? ` rotate(${p.turn}deg)` : '';
     const x = p.side === 'right' ? G.w - w * .7 : p.side === 'left' ? -w * .3 : G.w * p.at - w / 2, y = p.side === 'bottom' ? G.h - h * .985 : p.side === 'top' ? -h * .02 : G.h * p.at - h * .35; Object.assign(man.style, { height: h + 'px', left: x + 'px', top: y + 'px', transform: `translate(${out[0]}px,${out[1]}px)${flip}` });
     const at = (a, b) => still ? Promise.resolve(man.style.transform = `translate(${b[0]}px,${b[1]}px)${flip}`) : man.animate([{ transform: `translate(${a[0]}px,${a[1]}px)${flip}` }, { transform: `translate(${b[0]}px,${b[1]}px)${flip}` }], { duration: p === LAST ? 420 : 190, easing: 'cubic-bezier(.3,1.5,.5,1)', fill: 'forwards' }).finished.catch(() => {});
-    shop.play(p === LAST ? 'boing' : 'pop'); await at(out, [0, 0]); if (!ok()) return; if (p === LAST) shop.play('giggle');
+    shop.play(p === LAST ? 'boing' : 'pop'); await at(out, [0, 0]); if (!ok()) return; if (p === LAST) shop.play('laugh_daddy');
     await Promise.race([shop.wait(p.stay), new Promise(go => { duck = () => { pokes++; shop.play('squeak'); go(); }; })]); duck = null; if (!ok()) return; await at([0, 0], out); man.getAnimations?.().forEach(a => a.cancel()); man.style.transform = 'translateX(-900%)';
   };
   box.addEventListener('pointerdown', e => { const r = man.getBoundingClientRect(); if (e.clientX > r.left - 20 && e.clientX < r.right + 20 && e.clientY > r.top - 20 && e.clientY < r.bottom + 20) duck?.(); });

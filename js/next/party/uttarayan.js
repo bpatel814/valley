@@ -1,3 +1,4 @@
+import { laughFor } from '../../audio/room-sounds.js';
 // Uttarayan, up on the roof. Dada has the string in his hand and nothing on the other end.
 //
 // The kite is hers, from the wind in the draw room. DADA is in her writing, one letter on
@@ -99,14 +100,14 @@ async function everybodyUp(p) {
   await next('ba'); await p.wait(600);
   // Daddy is heavy. For a moment it is all over.
   await next('daddy'); p.sim.to.y = H * .2; p.play('rubber_pull'); p.pose('daddy', 'proud'); await p.wait(1250);
-  p.play('purr'); p.pose('daddy', 'tickle'); await p.wait(700); p.play('giggle'); p.pose('daddy', JOY.daddy); p.sim.to.y = H * .13; await p.wait(350); await next('veer');
+  p.play('purr'); p.pose('daddy', 'tickle'); await p.wait(700); p.play('laugh_daddy'); p.pose('daddy', JOY.daddy); p.sim.to.y = H * .13; await p.wait(350); await next('veer');
   await away(p);
 }
 /** Everybody sits on Dada. Nobody was watching the other end of the string. */
 async function catUp(p) {
   const W = p.root.clientWidth, H = p.root.clientHeight; await gust(p, .6); p.play('patter'); const d = p.box(p.people.get('dada').b);
   for (const [i, who] of ['ba', 'daddy', 'mama', 'veer'].entries()) { const q = p.people.get(who), at = p.box(q.b); p.later(() => { p.pose(who, 'catching'); void p.glide(q.b, [{ transform: 'none' }, { transform: `translate(${(d.x + [-.5, .55, -1, 1.05][i] * d.w * .62 - at.x)}px,0)` }], { duration: 480, easing: 'ease-out', fill: 'forwards' }); p.play('boing'); }, i * 210); }
-  await p.wait(1350); p.pose('dada', 'squint'); p.play('giggles'); await tug(p, { high: 2 }); p.pose('dada', 'laughing'); await p.wait(400);
+  await p.wait(1350); p.pose('dada', 'squint'); p.play(laughFor('dada', 'giggles')); await tug(p, { high: 2 }); p.pose('dada', 'laughing'); await p.wait(400);
   const bag = p.needs.get('bag'), at = p.box(bag.b), c = p.box(p.catEl); p.cat('crouch'); p.play('snuffle'); await p.glide(p.catEl, [{ transform: 'none' }, { transform: `translateX(${at.x + at.w * .6 - c.x}px)`, offset: .7 }, { transform: `translate(${at.x - c.x}px,${at.top - c.y}px) scale(.8)` }], { duration: 1100, easing: 'ease-in-out' });
   p.catEl.style.visibility = 'hidden'; const face = make('span', 'np-peep'); face.append(Object.assign(new Image(), { src: ART + CAT.sit + '.webp', alt: '' })); bag.inner.prepend(face); p.play('munch'); p.hop(bag.inner, .6); await p.wait(800);
   // The string is round the handle.
@@ -184,7 +185,7 @@ export default {
     p.lines = make('canvas', 'np-lines'); p.floor.before(p.lines);
     for (const [i, c] of ['red', 'green', 'blue', 'pink'].entries()) { const far = make('span', 'np-far np-far--' + i); far.append(Object.assign(new Image(), { src: ART + 'january/patang-' + c + '.webp', alt: '' })); p.behind.append(far); far.addEventListener('pointerdown', () => { p.play('pop'); p.move(far.firstChild, [{ transform: 'none' }, { transform: 'translateY(-30%) rotate(24deg)' }, { transform: 'none' }], { duration: 620, easing: 'ease-out' }); }); }
     p.kite = p.need('kite', AT.kite, 'np-kite'); p.kite.style.zIndex = 60; p.tail = p.need('word', null, 'np-tail'); p.tail.style.zIndex = 62; p.need('bag', AT.bag, 'np-weight');
-    p.person('dada', AT.dada, { pose: p.now.made.kite ? 'kite-spool' : w[0], label: 'Dada', tap: () => { p.play(p.now.made.kite ? 'giggle' : w[1]); p.hop('dada', 1.2); if (p.now.made.kite) void gust(p, .5); } });
+    p.person('dada', AT.dada, { pose: p.now.made.kite ? 'kite-spool' : w[0], label: 'Dada', tap: () => { p.play(laughFor('dada', p.now.made.kite ? 'giggle' : w[1])); p.hop('dada', 1.2); if (p.now.made.kite) void gust(p, .5); } });
     p.catEl = p.at(press('np-cat', 'Chellar'), AT.cat); p.catEl.append(Object.assign(new Image(), { alt: '' })); p.floor.append(p.catEl); p.cat = pose => { p.catEl.firstChild.src = ART + CAT[pose] + '.webp'; }; p.cat('sit'); p.catEl.addEventListener('click', () => { p.hop(p.catEl.firstChild, 1); if (!p.busy) p.play(p.now.made.bag ? 'kitten_ask' : 'meow'); });
     pull(p); measure(p); p.resize = new ResizeObserver(() => measure(p)); p.resize.observe(p.root); p.raf = requestAnimationFrame(t => draw(p, t));
     for (const who of ALL) new Image().src = ART + 'people/' + who + '/kite-cheer.webp';
@@ -204,7 +205,7 @@ export default {
   tap: { kite: p => { if (p.flying) return true; if (p.phase === 'ready') p.begin(() => show(p)); else if (p.phase === 'build' || p.phase === 'open') return false; return true; } },
   arrive: {
     async kite(p) { const inner = p.needs.get('kite').inner; inner.style.visibility = 'hidden'; p.pose('dada', 'looking'); await p.wait(250); const at = p.box(p.kite), fly = make('span'); fly.append(thing('kite', p.now.made.kite)); p.play('whoosh'); await p.throwTo(fly, { x: 60, y: 60 }, at, { ms: 900, arc: -at.h * .3, spin: 360, size: at.w }); fly.remove(); inner.style.visibility = ''; p.pose('dada', 'kite-spool'); p.play('wool_flap'); await p.wait(300); await tug(p); },
-    async word(p) { for (const [i, f] of p.flags.entries()) { f.style.opacity = 0; p.later(() => { f.style.opacity = ''; p.play(['drip', 'pop', 'bubble', 'boing'][i]); p.move(f.firstElementChild || f, [{ transform: 'scale(.2)' }, { transform: 'scale(1.3)', offset: .6 }, { transform: 'none' }], { duration: 340, easing: 'ease-out' }); }, i * 260); } await p.wait(1250); await p.say('word_DADA'); p.pose('dada', 'laughing', 1500); p.play('chuckle'); p.hop('dada', 1.4); await p.wait(900); },
+    async word(p) { for (const [i, f] of p.flags.entries()) { f.style.opacity = 0; p.later(() => { f.style.opacity = ''; p.play(['drip', 'pop', 'bubble', 'boing'][i]); p.move(f.firstElementChild || f, [{ transform: 'scale(.2)' }, { transform: 'scale(1.3)', offset: .6 }, { transform: 'none' }], { duration: 340, easing: 'ease-out' }); }, i * 260); } await p.wait(1250); await p.say('word_DADA'); p.pose('dada', 'laughing', 1500); p.play(laughFor('dada', 'chuckle')); p.hop('dada', 1.4); await p.wait(900); },
     async bag(p) { await handover(p); },
   },
   again: { kite: p => tug(p), word: async p => { p.flags.forEach((f, i) => p.later(() => { p.play('drip'); p.hop(f.firstElementChild, 1.4); }, i * 160)); await p.wait(800); await p.say('word_DADA'); }, bag: async p => { p.play('stock_rustle'); p.hop(p.needs.get('bag').inner, .7); await p.wait(300); p.play('kitten_ask'); p.hop(p.catEl, .8); await p.wait(400); } },

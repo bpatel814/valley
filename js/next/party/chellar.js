@@ -1,3 +1,4 @@
+import { laughFor } from '../../audio/room-sounds.js';
 // Chellar's birthday. What he really wanted was the box.
 //
 // CAT is on it in her writing. Her tune is what they all dance to, and the dhol is hers: one
@@ -113,7 +114,7 @@ async function hisTurn(p, n) {
 }
 async function tiptoe(p, who, act) {
   const q = p.people.get(who), at = p.box(q.b), c = p.box(p.catEl), side = at.x < c.x ? -1 : 1, dx = c.x + side * c.w * .75 - at.x, dy = c.bottom - at.bottom, steps = Array.from({ length: 7 }, (_, i) => ({ transform: `translate(${dx * i / 6}px,${dy * i / 6 - (i % 2 ? 14 : 0)}px)` })); q.b.style.zIndex = 105; p.play('patter');
-  await p.glide(q.b, steps, { duration: 800, easing: 'linear', fill: 'forwards' }); act(); p.hop(who, .6); await p.wait(420); await p.glide(q.b, [...steps].reverse(), { duration: 560, easing: 'linear' }); q.b.getAnimations?.().forEach(a => a.cancel()); q.b.style.zIndex = ''; p.at(q.b, AT[who]); p.play('giggle');
+  await p.glide(q.b, steps, { duration: 800, easing: 'linear', fill: 'forwards' }); act(); p.hop(who, .6); await p.wait(420); await p.glide(q.b, [...steps].reverse(), { duration: 560, easing: 'linear' }); q.b.getAnimations?.().forEach(a => a.cancel()); q.b.style.zIndex = ''; p.at(q.b, AT[who]); p.play(laughFor(who));
 }
 async function boxed(p) {
   // Two of them lift the box, very carefully, and put it down over him.
@@ -156,7 +157,7 @@ export default {
     p.boxBack = p.prop('next/party/box.webp', BIG.box, 'np-box'); p.boxBack.style.zIndex = 94; p.box_ = p.need('word', BIG.box, 'np-box'); p.box_.style.zIndex = 98; p.box_.prepend(Object.assign(new Image(), { src: ART + 'next/party/box.webp', alt: '', className: 'np-skin' }));
     p.catEl = p.at(press('np-cat np-cat--box', 'Chellar'), BIG.cat); p.catBody = make('span', 'np-catbody'); p.catPic = Object.assign(new Image(), { alt: '' }); p.catBody.append(p.catPic); p.catEl.append(p.catBody); p.catEl.style.zIndex = 95; p.floor.append(p.catEl); const c = spot(p, 'cat'); p.catHome = { x: c.x, y: c.y }; p.catAt = { ...p.catHome }; catLooks(p, 'sit', false);
     p.catEl.addEventListener('click', () => { p.hop(p.catPic, .8); if (!p.busy) p.play(p.now.made.cone ? 'kitten_ask' : 'meow'); });
-    p.person('veer', BIG.veer, { pose: w[0], label: 'Veer', tap: () => { p.play(p.phase === 'build' ? w[1] : 'giggle'); p.hop('veer', 1.2); } });
+    p.person('veer', BIG.veer, { pose: w[0], label: 'Veer', tap: () => { p.play(p.phase === 'build' ? w[1] : 'laugh_veer'); p.hop('veer', 1.2); } });
     p.resize = new ResizeObserver(() => { const s = spot(p, 'cat'), moved = p.catAt.x === p.catHome.x && p.catAt.y === p.catHome.y; p.catHome = { x: s.x, y: s.y }; if (moved) { p.catAt = { ...p.catHome }; p.catEl.style.transform = ''; } }); p.resize.observe(p.root);
     for (const who of ROW) for (const pose of STATUE[who]) new Image().src = ART + 'people/' + who + '/' + pose + '.webp'; for (const c2 of Object.values(CAT)) new Image().src = ART + c2 + '.webp';
     // One touch anywhere stops the music or starts it. While he is still busy it is kept for him.
@@ -170,7 +171,7 @@ export default {
   },
   arrive: {
     // Veer cannot keep still when he hears it, and when it stops he is a statue already.
-    async tune(p) { p.lamps.forEach((el, i) => { el.style.opacity = 0; p.later(() => { el.style.opacity = ''; p.play('drip'); p.move(el, [{ transform: 'translate(-50%,-160%)' }, { transform: 'translate(-50%,14%)', offset: .7 }, { transform: 'translate(-50%,0)' }], { duration: 380, easing: 'ease-out' }); }, i * 110); }); await p.wait(p.lamps.length * 110 + 400); p.tune ||= new Tune(p, p.now.made.tune.beats, p.lamps); await p.tune.play({ hit: () => { p.hop('veer', 1.2); p.hop(p.catBody, .7); } }); p.pose('veer', 'antlers', 1500); p.play('big_inhale'); await p.wait(1300); p.play('giggle'); p.hop('veer', 1); await p.wait(300); },
+    async tune(p) { p.lamps.forEach((el, i) => { el.style.opacity = 0; p.later(() => { el.style.opacity = ''; p.play('drip'); p.move(el, [{ transform: 'translate(-50%,-160%)' }, { transform: 'translate(-50%,14%)', offset: .7 }, { transform: 'translate(-50%,0)' }], { duration: 380, easing: 'ease-out' }); }, i * 110); }); await p.wait(p.lamps.length * 110 + 400); p.tune ||= new Tune(p, p.now.made.tune.beats, p.lamps); await p.tune.play({ hit: () => { p.hop('veer', 1.2); p.hop(p.catBody, .7); } }); p.pose('veer', 'antlers', 1500); p.play('big_inhale'); await p.wait(1300); p.play('laugh_veer'); p.hop('veer', 1); await p.wait(300); },
     async word(p) { const row = [...p.box_.querySelectorAll('.np-inner i')]; for (const [i, el] of row.entries()) { p.play(['drip', 'pop', 'boing'][i % 3]); p.move(el, [{ transform: 'scale(.2)' }, { transform: 'scale(1.3)', offset: .6 }, { transform: 'none' }], { duration: 340, easing: 'ease-out' }); await p.wait(260); } await p.say('word_CAT'); p.play('purr'); p.hop(p.catBody, 1); await p.wait(500); p.move(p.catEl, [{ transform: 'none' }, { transform: 'translateY(55%)', offset: .3 }, { transform: 'translateY(55%)', offset: .7 }, { transform: 'none' }], { duration: 1300, easing: 'ease-in-out' }); await p.wait(1200); p.play('kitty_pop'); },
     async cone(p) { const at = p.box(p.cone); p.cone.style.visibility = 'hidden'; const fly = make('span'); fly.append(thing('cone', p.now.made.cone)); p.play('whoosh'); await p.throwTo(fly, { x: p.root.clientWidth * .5, y: -20 }, at, { ms: 760, arc: 20, spin: 360, size: at.w }); fly.remove(); p.cone.style.visibility = ''; p.play('shop_plop'); p.hop(p.cone, .6); await p.wait(300); p.play('kitten_ask'); p.move(p.catEl, [{ transform: 'none' }, { transform: 'translateY(-34%)', offset: .4 }, { transform: 'translateY(-34%)', offset: .8 }, { transform: 'none' }], { duration: 1200, easing: 'ease-in-out' }); await p.wait(1250); p.pose('veer', 'looking', 900); p.play('shop_hmm'); await p.wait(700); },
   },

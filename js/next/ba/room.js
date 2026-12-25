@@ -1,3 +1,4 @@
+import { laughFor } from '../../audio/room-sounds.js';
 // Ba's house (route `ba-house`). What she made matters here.
 //  - A word she wrote, stuck on Dada or Ba, turns them into it. MAMA brings Mama in.
 //    If she leaves Dada a cat, he is still a cat when she comes back.
@@ -179,7 +180,7 @@ class BaRoom {
       clearTimeout(p.back); this.puff(p.body); turn(); sfx.play(did.sound);
       this.move(p.body, [{ transform: 'scale(.7,1.25)' }, { transform: 'scale(1.18,.86)', offset: .4 }, { transform: 'none' }], { duration: 460, easing: 'ease-out' });
       const other = HOSTS.find(h => h !== who && !this.state.worn[h]);
-      if (other) this.later(() => { this.pose(other, other === 'ba' ? 'clapping' : 'laughing', 1700); this.hop(other); if (this.recorded.has('ba_oh')) void this.say('oh'); else sfx.play('giggle'); }, 750);
+      if (other) this.later(() => { this.pose(other, other === 'ba' ? 'clapping' : 'laughing', 1700); this.hop(other); if (this.recorded.has('ba_oh')) void this.say('oh'); else sfx.play(laughFor(other)); }, 750);
     }, 820);
   }
   puff(el) {
@@ -208,7 +209,7 @@ class BaRoom {
     if (did.kind === 'theirs') { this.lay(word); this.pose(who, 'cheer', 1500); this.hop(who, 1.5); sfx.play('cheer'); void speech.say('word_' + word); return; }
     // DADA on Ba: she reads it, points across, and the tag goes to the right person.
     this.pose(who, who === 'ba' ? 'huh' : 'squint', 800); void speech.say('word_' + word);
-    this.later(() => { this.pose(who, 'ordering', 1200); sfx.play('giggle'); }, 800);
+    this.later(() => { this.pose(who, 'ordering', 1200); sfx.play(laughFor(who)); }, 800);
     this.later(() => { this.pose(did.to, 'cheer', 1500); this.hop(did.to, 1.4); }, 1500);
     this.lay(word);
   }

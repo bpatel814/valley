@@ -32,7 +32,7 @@ const DO = {
   BOO: { sound: 'halloween_boo', move: 'sway', dada: 'hide', mama: 'boo', daddy: 'boothands', all: 'counting', prop: ['halloween/friendly-ghost-word', 'over'] },
   GHOST: { sound: 'halloween_boo', move: 'float', dada: 'hide', mama: 'boo', daddy: 'boothands', all: 'counting', prop: ['halloween/friendly-ghost-word', 'over'] },
   PUMPKIN: { sound: 'boing', move: 'ride', all: 'cheer', prop: ['halloween/pumpkin-paper-v1-runtime', 'ride'] },
-  RAYNA: { sound: 'giggle', move: 'wobble', dada: 'baby', ba: 'top', mama: 'sack', daddy: 'tickle', hiralba: 'cape', veer: 'jumprope', ishan: 'rabbit', all: 'cheer' },
+  RAYNA: { sound: 'laugh_rayna', move: 'wobble', dada: 'baby', ba: 'top', mama: 'sack', daddy: 'tickle', hiralba: 'cape', veer: 'jumprope', ishan: 'rabbit', all: 'cheer' },
 };
 /** Names of family who are not in the room yet: writing one brings them. */
 export const COMES = Object.freeze({ MAMA: 'mama', MOM: 'mama', DADDY: 'daddy', DAD: 'daddy', MASA: 'daddy', VEER: 'veer', ISHAN: 'ishan', HIRALBA: 'hiralba' });

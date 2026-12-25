@@ -209,7 +209,7 @@ class Step {
     this.lampReady();
   }
   hopBa() { this.ba.animate?.([{ transform: 'none' }, { transform: 'translateY(-10px) scale(1.03)' }, { transform: 'none' }], { duration: 420, easing: 'ease-out' }); }
-  cheer() { this.play('giggle'); this.hopBa(); }
+  cheer() { this.play('laugh_ba'); this.hopBa(); }
   /** Ba shows the next join, or gives her own rangoli a few dots to grow from. */
   askBa() {
     this.play(sfx.familyCue('ba')); this.hopBa(); if (this.now.done && !this.dots.length) { this.wiggle(this.broom); this.showSweep(); return; }

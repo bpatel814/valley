@@ -1,3 +1,4 @@
+import { laughFor } from '../../audio/room-sounds.js';
 // scene.js - what every page of her book is made of: her lines, put down anywhere in the ink
 // she knows, and a scene that answers a touch.
 import { clamp } from '../stories/stage.js';
@@ -19,7 +20,7 @@ export class Scene {
   constructor(thing) { this.thing = thing; this.hit = 0; this.hits = 0; this.files = {}; this.back = []; this.sound = 'giggle'; }
   place(g) { this.g = g; }
   draw(b, marks, x, y, size, o = {}) { inkBox(b, marks, x, y, size, { look: lookOf(this.thing.kind), ...o }); }
-  touch(p, t, s) { this.hit = t; this.hits++; s.play(this.sound); return true; }
+  touch(p, t, s) { this.hit = t; this.hits++; s.play(laughFor(this.thing?.who, this.sound)); return true; }
   since(t) { return this.hit ? t - this.hit : 1e9; }
   paint() {}
 }

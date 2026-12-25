@@ -1,3 +1,4 @@
+import { laughFor } from '../../audio/room-sounds.js';
 // New Year's Eve. Daddy has a rocket, and that is all he has thought of.
 //
 // Her drawing goes on the rocket and is what comes out of it. Her tune is the lights on the
@@ -147,7 +148,7 @@ export default {
     p.table = p.prop('next/party/table.webp', AT.table, 'np-table');
     p.stand = p.prop('next/party/stand.webp', AT.stand, 'np-stand'); p.stand.style.zIndex = 88; p.need('cone', AT.stand).style.zIndex = 89;
     p.rocket = p.need('picture', AT.rocket, 'np-rocket'); const skin = Object.assign(new Image(), { src: ART + 'next/party/rocket.webp', alt: '', className: 'np-skin' }); p.rocket.prepend(skin, make('span', 'np-flame'));
-    p.person('daddy', AT.daddy, { pose: p.now.held ? 'tada' : w[0], label: 'Daddy', tap: () => { p.play(p.phase === 'build' ? w[1] : 'chuckle'); p.hop('daddy', 1.2); } });
+    p.person('daddy', AT.daddy, { pose: p.now.held ? 'tada' : w[0], label: 'Daddy', tap: () => { p.play(laughFor('daddy', p.phase === 'build' ? w[1] : 'chuckle')); p.hop('daddy', 1.2); } });
     p.catEl = p.at(press('np-cat', 'Chellar'), AT.cat); p.catEl.append(Object.assign(new Image(), { alt: '' })); p.floor.append(p.catEl); p.cat = pose => { p.catEl.firstChild.src = ART + CAT[pose] + '.webp'; }; p.cat(p.now.made.cone ? 'crouch' : p.now.visits % 2 ? 'sit' : 'asleep'); p.catEl.addEventListener('click', () => { p.hop(p.catEl.firstChild, 1); if (!p.busy) p.play(p.now.made.cone ? 'kitten_ask' : 'meow'); });
     for (const who of Object.keys(PLAY)) for (const pose of [PLAY[who], HAPPY[who]]) new Image().src = ART + 'people/' + who + '/' + pose + '.webp';
   },
@@ -167,7 +168,7 @@ export default {
   /** Coming back another day: he has been waiting, in his own way. */
   async visit(p) { if (!p.newDay) return; await p.wait(500); p.play(WAITING[(p.now.visits - 1) % WAITING.length][1]); p.hop('daddy', 1); },
   async ready(p) {
-    await p.wait(300); p.play('way_tug'); p.root.classList.add('is-night'); await p.wait(1300); p.pose('daddy', 'tada'); p.play('hoho');
+    await p.wait(300); p.play('way_tug'); p.root.classList.add('is-night'); await p.wait(1300); p.pose('daddy', 'tada'); p.play(laughFor('daddy', 'hoho'));
     // The ice cream is his now, and he is not going to put it down.
     const cone = p.needs.get('cone').b; p.stand.style.visibility = 'hidden'; cone.classList.add('is-held'); p.at(cone, AT.held); cone.style.zIndex = 250; p.move(cone, [{ transform: 'translate(60%,40%)' }, { transform: 'none' }], { duration: 380, easing: 'ease-out' });
     ['ba', 'dada', 'mama', 'veer'].forEach((who, i) => { p.person(who, AT[who], { pose: 'standing', label: who }); const b = p.people.get(who).b; p.move(b, [{ translate: (i % 2 ? 90 : -70) + 'vw 0' }, { translate: '-50% 0' }], { duration: 900 + i * 120, easing: 'cubic-bezier(.3,.8,.4,1)' }); }); p.play('cat_steps'); await p.wait(1250);

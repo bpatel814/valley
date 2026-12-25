@@ -1,3 +1,4 @@
+import { laughFor } from '../audio/room-sounds.js';
 // Uttarayan on Dada's roof (January 2 to 31, or any day through Grown-ups > Seasons).
 //
 // A visit: pick a patang; fly it with her finger (the kite follows, with the wind's lag);
@@ -868,7 +869,7 @@ export function openKiteRoof(root, { onClose, showAlbum, date = seasonNow() }) {
   }
   function feed(id) {
     if (phase !== 'sweets' || fed.has(id)) {
-      if (phase !== 'sweets') sfx.play('giggle');
+      if (phase !== 'sweets') sfx.play(laughFor(id));
       return;
     }
     fed.add(id);
@@ -877,7 +878,7 @@ export function openKiteRoof(root, { onClose, showAlbum, date = seasonNow() }) {
     later(() => {
       sfx.play('munch');
       pose(id, 'tasting', 2200);
-      if (YUM[id]) void say(YUM[id]); else sfx.play('giggle');
+      if (YUM[id]) void say(YUM[id]); else sfx.play(laughFor(id));
     }, 450);
   }
   function tossSweet(to) {
@@ -898,7 +899,7 @@ export function openKiteRoof(root, { onClose, showAlbum, date = seasonNow() }) {
       fed.add('rayna');
       sweetsTouched();
       sfx.play('munch');
-      later(() => sfx.play('giggle'), 400);
+      later(() => sfx.play('laugh_rayna'), 400);
       rayna.animate?.([{ transform: 'none' }, { transform: 'translateY(-6%)' }, { transform: 'none' }], { duration: 420 });
     } else {
       const next = [...people.keys()].find(id => !fed.has(id));

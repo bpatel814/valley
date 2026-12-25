@@ -63,6 +63,90 @@ const active = new Set();
 const last = new Map();
 let buffer, loading, delay = 0, retry = 0;
 
+// A laugh follows the person on screen, independent of the chosen narrator.
+export const LAUGH_OWNERS = Object.freeze({
+  laugh_daddy: 'papa', laugh_dada: 'grandpa', laugh_ba: 'grandma',
+  laugh_mama: 'mama', laugh_veer: 'veer', laugh_rayna: 'rayna',
+});
+const laughKeys = Object.keys(LAUGH_OWNERS);
+const laughSlots = new Map();
+export function laughFor(who, fallback = 'giggle') {
+  const key = 'laugh_' + who;
+  if (!Object.hasOwn(LAUGH_OWNERS, key)) return fallback;
+  // Giggle, giggles and chuckle share the same original recording.
+  if (['giggle', 'giggles', 'chuckle'].includes(fallback)) return key;
+  return ['cat_laugh', 'cat_chuckle', 'hoho'].includes(fallback) ? key + ':' + fallback : fallback;
+}
+export const LAUGH_NAMES = laughKeys.flatMap(key => [key, key + ':cat_laugh', key + ':cat_chuckle', key + ':hoho']);
+
+// Keep at most one short reaction per person in memory. The original stays
+// whole in Grown-ups and in the backup, including any quiet lead-in.
+function shortLaugh(context, audio) {
+  const samples = audio.getChannelData(0), rate = audio.sampleRate;
+  let peak = 0;
+  for (let i = 0; i < samples.length; i++) peak = Math.max(peak, Math.abs(samples[i]));
+  if (!(peak >= .004)) return null;
+  const edge = Math.max(.002, peak * .045);
+  let a = 0, b = samples.length;
+  while (Math.abs(samples[a]) < edge) a++;
+  while (Math.abs(samples[b - 1]) < edge) b--;
+  a = Math.max(0, a - Math.round(.035 * rate));
+  b = Math.min(samples.length, b + Math.round(.05 * rate), a + Math.round(1.35 * rate));
+  if (b - a < .10 * rate) return null;
+  const clip = context.createBuffer(1, b - a, rate), out = clip.getChannelData(0);
+  let power = 0, count = 0;
+  for (let i = a; i < b; i++) {
+    const x = samples[i];
+    if (Math.abs(x) >= edge) { power += x * x; count++; }
+    out[i - a] = x * Math.min(1, (i - a) / (.008 * rate), (b - i) / (.09 * rate));
+  }
+  return { clip, gain: Math.min(6, .57 / peak, .145 / Math.sqrt(power / count)) };
+}
+
+export function warmLaughs(context, read, changed) {
+  if (!context?.decodeAudioData || (!changed && laughSlots.size === laughKeys.length)) return;
+  for (const [key, owner] of Object.entries(LAUGH_OWNERS)) {
+    if (changed ? changed !== key : laughSlots.has(key)) continue;
+    const slot = {};
+    laughSlots.set(key, slot);
+    Promise.resolve().then(() => read(owner + '/' + key)).then(async row => {
+      const blob = row?.blob ?? row;
+      if (!blob?.size || blob.size > 5 * 1024 * 1024 || laughSlots.get(key) !== slot) return;
+      const decoded = await context.decodeAudioData(await blob.arrayBuffer());
+      if (laughSlots.get(key) === slot) slot.take = shortLaugh(context, decoded);
+    }).catch(() => { /* unsupported local format keeps the original effect */ });
+  }
+}
+
+let laughing = null, talking = '';
+export function laughLevel(context, volume, speechKey = talking) {
+  talking = speechKey;
+  if (!laughing || !context) return;
+  const { level, gain } = laughing;
+  level.gain.setTargetAtTime(gain * volume * (talking ? .22 : 1), context.currentTime, .025);
+}
+
+// A late decode never starts a laugh after the moment has passed.
+export function familyLaugh(key, context, out, volume) {
+  const take = laughSlots.get(key)?.take;
+  if (!take) return false;
+  const now = context.currentTime;
+  if (!volume || now < (last.get('family-laugh') ?? 0)) return true;
+  const src = context.createBufferSource(), level = context.createGain();
+  src.buffer = take.clip;
+  level.gain.value = take.gain * volume * (talking ? .22 : 1);
+  src.connect(level).connect(out);
+  src.onended = () => {
+    if (laughing?.level === level) laughing = null;
+    active.delete(src); src.disconnect(); level.disconnect();
+  };
+  src.start(now);
+  laughing = { level, gain: take.gain };
+  active.add(src);
+  last.set('family-laugh', now + Math.max(.82, take.clip.duration + .12));
+  return true;
+}
+
 export function warmRooms(context) {
   if (buffer || loading || !context?.decodeAudioData || typeof fetch !== 'function' || Date.now() < retry) return;
   loading = fetch('assets/audio/valley.mp3')
@@ -80,6 +164,7 @@ export function warmRooms(context) {
 }
 
 export function stopRooms() {
+  laughing = null;
   for (const src of active) {
     try { src.stop(); src.disconnect(); } catch {}
   }

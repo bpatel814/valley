@@ -1,3 +1,4 @@
+import { laughFor } from '../../audio/room-sounds.js';
 // book.js - the bedtime book. It lies shut on her quilt with her own marks on the cover. She
 // opens it, and every page is something she did today, still going. Somebody holds the top
 // of it and listens, and cannot take the silliest page. The last page is the night with
@@ -61,7 +62,7 @@ export default class DayBook {
     if (page?.night) { this.night = s.clock; s.play('velvet_scritch'); s.cue(900, () => s.play('sleep_yawn')); return; }
     if (this.i === this.book.silly) s.cue(1500, () => { if (this.i === this.book.silly && this.phase === 'read') this.laugh(); });
   }
-  laugh() { const s = this.s; if (this.laughAt && s.clock - this.laughAt < 1800) return; this.laughAt = s.clock; s.play(this.who === 'mama' || this.who === 'ba' ? 'giggles' : 'cat_laugh'); }
+  laugh() { const s = this.s; if (this.laughAt && s.clock - this.laughAt < 1800) return; this.laughAt = s.clock; s.play(laughFor(this.who, this.who === 'mama' || this.who === 'ba' ? 'giggles' : 'cat_laugh')); }
   turn(way) {
     const s = this.s, to = this.i + way; if (this.phase !== 'read' || this.turning) return; if (to < 0) { s.play('tap'); return; } if (to > this.last) { this.shut(); return; }
     void this.ready(to); this.turning = { from: this.i, to, way, at: s.clock }; this.snap = this.photo(); s.play('sheet_swish'); s.cue(TURN, () => { this.i = to; this.turning = null; this.snap = null; this.arrive(); });

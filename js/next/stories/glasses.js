@@ -1,3 +1,4 @@
+import { laughFor } from '../../audio/room-sounds.js';
 // glasses.js - "Where are Daddy's glasses?" They are on his head, and she can see that. He
 // can't. If she shows him, by a touch or by pulling them down, she is right: there they are,
 // and he sees. Then somebody else walks off in them, so he still needs a pair: she draws him one,
@@ -68,15 +69,15 @@ export default class Glasses {
   /** Where they are when nobody is holding them: up in his hair, or wherever she put them while he sleeps. */
   realAt() { if (this.rests) return this.toPage(this.rests); const h = this.toPage(FACE[this.who].hair); return [h[0], h[1] + .035]; }
   letGo(p) {
-    const s = this.s; this.pull = null; if (!this.onFace(p)) { this.slip = { from: p, home: s.clock }; s.play('spring'); s.cue(260, () => s.play('giggle')); return; }
+    const s = this.s; this.pull = null; if (!this.onFace(p)) { this.slip = { from: p, home: s.clock }; s.play('spring'); s.cue(260, () => s.play(laughFor(this.who))); return; }
     if (this.asleep) { this.rests = this.toFace(p); s.play('squeak'); this.stir(); this.changed(); return; }
     this.shown(p);
   }
   /** She was right, there they are! He sees, and laughs. Then somebody goes off in them, where she can watch. */
   shown(from) {
     const s = this.s, still = fn => () => { if (this.gag && this.phase === 'draw') fn(); }; if (this.gag || this.taken || this.phase !== 'draw') return; this.gag = { at: s.clock, from }; this.point = null; s.play('sparkle'); this.tools();
-    s.cue(250, still(() => s.say(FOUND))); s.cue(SHOWN.laugh, still(() => s.play('cheer'))); s.cue(1500, still(() => s.play('giggle'))); s.cue(SHOWN.comes, still(() => s.play(this.taker === 'cat' ? 'meow' : 'pop')));
-    s.cue(SHOWN.takes, still(() => { this.taken = true; s.play(this.taker === 'cat' ? 'whoosh' : 'boing'); this.changed(); })); s.cue(SHOWN.sits, still(() => { this.nod = s.clock; s.play('shop_hmm'); })); s.cue(SHOWN.sits + 700, still(() => s.play('giggle'))); s.cue(SHOWN.goes, still(() => s.play('patter')));
+    s.cue(250, still(() => s.say(FOUND))); s.cue(SHOWN.laugh, still(() => s.play('cheer'))); s.cue(1500, still(() => s.play(laughFor(this.who)))); s.cue(SHOWN.comes, still(() => s.play(this.taker === 'cat' ? 'meow' : 'pop')));
+    s.cue(SHOWN.takes, still(() => { this.taken = true; s.play(this.taker === 'cat' ? 'whoosh' : 'boing'); this.changed(); })); s.cue(SHOWN.sits, still(() => { this.nod = s.clock; s.play('shop_hmm'); })); s.cue(SHOWN.sits + 700, still(() => s.play(laughFor(this.taker)))); s.cue(SHOWN.goes, still(() => s.play('patter')));
     s.cue(SHOWN.over, still(() => { this.gag = null; this.tools(); if (this.eyes.l.clear && this.eyes.r.clear) { this.sees(); return; } this.ask(); }));
   }
   /** He has none now. She is asked, and the frames he would like stand on his nose, dotted. */
@@ -108,13 +109,13 @@ export default class Glasses {
   /** Nobody can see through a scribble. He shakes his head, off it comes, and there is his eye again. */
   shakeOff() {
     const s = this.s; if (this.phase !== 'draw' || s.hand) return; let any = false; while ((this.eyes.l.dark || this.eyes.r.dark) && this.lines.length) { this.falling.push({ l: this.lines.pop(), at: s.clock }); this.read(); any = true; }
-    if (!any) return; this.nod = this.shook = s.clock; s.play('spring'); s.cue(300, () => s.play('giggle')); this.changed(); this.tools(); s.cue(800, () => { if (!s.hand && this.phase === 'draw') this.trace(); });
+    if (!any) return; this.nod = this.shook = s.clock; s.play('spring'); s.cue(300, () => s.play(laughFor(this.who))); this.changed(); this.tools(); s.cue(800, () => { if (!s.hand && this.phase === 'draw') this.trace(); });
   }
   tap(p, hand) {
     const s = this.s; if (hand.pair) { hand.pair.held = false; return; } if (hand.thing) { hand.thing.at = null; this.tryOn(hand.thing); return; }
-    if (this.phase === 'share') { const o = this.spots.find(q => far(p, [q.x, q.y - FRIENDS[q.id].h * .5]) < .16); if (o) { const pair = this.pairs?.find(q => !q.on); if (pair && !this.pairs.some(q => q.on === o.id)) { pair.x = o.x; pair.y = o.y - FRIENDS[o.id].h * .74; this.dropPair(pair); } else { o.jump = s.clock; s.play('giggle'); } } return; }
+    if (this.phase === 'share') { const o = this.spots.find(q => far(p, [q.x, q.y - FRIENDS[q.id].h * .5]) < .16); if (o) { const pair = this.pairs?.find(q => !q.on); if (pair && !this.pairs.some(q => q.on === o.id)) { pair.x = o.x; pair.y = o.y - FRIENDS[o.id].h * .74; this.dropPair(pair); } else { o.jump = s.clock; s.play(laughFor(o.id)); } } return; }
     if (this.phase === 'draw' && this.onAlarm(p)) { this.wake(); return; } if (this.asleep) { this.popBubble(p); if (this.onFace(p)) this.stir(); return; }
-    if (this.gag) { if (this.onTaker(p)) { this.gag.jump = s.clock; s.play(this.taker === 'cat' ? 'meow' : 'giggle'); } return; }
+    if (this.gag) { if (this.onTaker(p)) { this.gag.jump = s.clock; s.play(this.taker === 'cat' ? 'meow' : laughFor(this.taker)); } return; }
     if (this.onReal(p)) { this.shown(this.realAt()); return; } if (this.onFace(p)) { this.blink = s.clock; s.play('squeak'); if (this.taken) { const [l, r] = ['l', 'r'].map(k => far(p, this.toPage(FACE[this.who][k]))), k = l < r ? 'l' : 'r'; this.trace(this.eyes[k].clear ? this.next : k); } else this.patience.fumble(); }   // a tap on his eye is asking how
   }
   undo() { if (this.phase !== 'draw' || !this.lines.length) return false; this.falling.push({ l: this.lines.pop(), at: this.s.clock }); this.read(); this.s.play('ink_undo'); this.changed(); return true; }
@@ -125,22 +126,22 @@ export default class Glasses {
   stir() { const s = this.s; this.nod = s.clock; this.snoreAt = s.clock + 1500;
     if (s.clock < this.tickledUntil) return;
     this.tickledUntil = s.clock + 820;
-    s.play(['cat_laugh', 'cat_hold', 'pond_lip'][this.lines.length % 3]); }
+    s.play([laughFor(this.who, 'cat_laugh'), 'cat_hold', 'pond_lip'][this.lines.length % 3]); }
   nosePoint() { const [x, y] = this.toPage([.5, FACE[this.who].nose]); return [x + .035, y]; }
   popBubble(p) { const s = this.s, n = this.nosePoint(); if (this.phase !== 'draw' || this.bubble < .035 || this.popped || far(p, [n[0] + this.bubble * .8, n[1] - this.bubble * .3]) > this.bubble + .02) return; this.popped = s.clock; s.play('pond_lip'); this.nod = s.clock; }
   /** The kitten is the alarm clock, and she says when. With nothing on his face yet, the kitten only yawns. */
   wake() {
     const s = this.s; this.alarmAt = s.clock; if (!this.lines.length) { s.play('cat_stretch'); return; }
-    s.play('meow'); this.phase = 'wow'; this.tools(); s.cue(320, () => { this.up = this.wowAt = s.clock; }); s.cue(1500, () => { this.laughAt = s.clock; s.play('cat_chuckle'); });
+    s.play('meow'); this.phase = 'wow'; this.tools(); s.cue(320, () => { this.up = this.wowAt = s.clock; }); s.cue(1500, () => { this.laughAt = s.clock; s.play(laughFor(this.who, 'cat_chuckle')); });
     s.cue(3500, () => { this.phase = 'share'; this.shareAt = s.clock; this.pairs = null; s.play('patter'); this.changed(); this.tools(); });
   }
 
   /** Two cookies are not glasses either. He wears whatever she hands him, for as long as he can. */
   tryOn(t) {
-    const s = this.s; t.gone = true; this.on = { id: t.id, at: s.clock }; s.play('shop_pop'); s.cue(650, () => s.play('shop_hmm')); s.cue(1350, () => { this.on.off = s.clock; s.play({ cookie: 'munch', ladoo: 'munch', banana: 'munch', socks: 'mandir_choo', kitty: 'meow', duck: 'squeak' }[t.id]); }); s.cue(1700, () => s.play('giggle')); s.cue(2200, () => { this.on = null; });
+    const s = this.s; t.gone = true; this.on = { id: t.id, at: s.clock }; s.play('shop_pop'); s.cue(650, () => s.play('shop_hmm')); s.cue(1350, () => { this.on.off = s.clock; s.play({ cookie: 'munch', ladoo: 'munch', banana: 'munch', socks: 'mandir_choo', kitty: 'meow', duck: 'squeak' }[t.id]); }); s.cue(1700, () => s.play(laughFor(this.who))); s.cue(2200, () => { this.on = null; });
   }
   sees() {
-    const s = this.s; this.phase = 'wow'; this.tools(); this.wowAt = s.clock; s.play('ink_done'); s.cue(500, () => s.play('cheer')); s.cue(2100, () => { this.laughAt = s.clock; s.play('giggle'); }); s.cue(3300, () => { this.phase = 'share'; this.shareAt = s.clock; this.pairs = null; s.play('patter'); this.changed(); this.tools(); });
+    const s = this.s; this.phase = 'wow'; this.tools(); this.wowAt = s.clock; s.play('ink_done'); s.cue(500, () => s.play('cheer')); s.cue(2100, () => { this.laughAt = s.clock; s.play(laughFor(this.who)); }); s.cue(3300, () => { this.phase = 'share'; this.shareAt = s.clock; this.pairs = null; s.play('patter'); this.changed(); this.tools(); });
   }
 
   // ------------------------------------------------------------- a pair for everyone
@@ -149,8 +150,8 @@ export default class Glasses {
   dropPair(q) {
     const s = this.s; q.held = false; const free = this.spots.filter(o => !this.pairs.some(k => k.on === o.id)), o = free.find(f => Math.abs(q.x - f.x) < .15 && q.y > f.y - FRIENDS[f.id].h * 1.08 && q.y < f.y + .02); if (!o) { q.back = s.clock; q.from = [q.x, q.y]; s.play('place'); return; }
     // Near the eyes is on the eyes; anywhere else is where she put them.
-    q.on = o.id; q.dx = q.x - o.x; q.dy = (o.y - q.y) / FRIENDS[o.id].h; q.at = s.clock; o.jump = s.clock; const f = FRIENDS[o.id], face = q.dy > .55 && Math.abs(q.dx) < .11; if (face) { q.dx = f.eye[0] * f.h; q.dy = f.eye[1]; q.a = f.a || 0; } s.play(face ? 'sparkle' : 'boing'); s.cue(300, () => s.play(o.id === 'cat' ? 'meow' : 'giggle'));
-    if (this.pairs.every(k => k.on)) { this.phase = 'all'; this.earned(this.told()); this.tools(); s.cue(1500, () => { this.finale = s.clock; s.play('step'); }); s.cue(3300, () => { this.found = s.clock; s.play('market_joke'); }); s.cue(4300, () => s.play('giggle')); s.cue(6000, () => { this.phase = 'end'; this.done(this.told()); }); }
+    q.on = o.id; q.dx = q.x - o.x; q.dy = (o.y - q.y) / FRIENDS[o.id].h; q.at = s.clock; o.jump = s.clock; const f = FRIENDS[o.id], face = q.dy > .55 && Math.abs(q.dx) < .11; if (face) { q.dx = f.eye[0] * f.h; q.dy = f.eye[1]; q.a = f.a || 0; } s.play(face ? 'sparkle' : 'boing'); s.cue(300, () => s.play(o.id === 'cat' ? 'meow' : laughFor(o.id)));
+    if (this.pairs.every(k => k.on)) { this.phase = 'all'; this.earned(this.told()); this.tools(); s.cue(1500, () => { this.finale = s.clock; s.play('step'); }); s.cue(3300, () => { this.found = s.clock; s.play('market_joke'); }); s.cue(4300, () => s.play(laughFor(this.who))); s.cue(6000, () => { this.phase = 'end'; this.done(this.told()); }); }
   }
   told() { return { who: this.who, ...(this.asleep ? { asleep: true } : {}), marks: this.packed() }; }
   packed() { return this.lines.map(l => ({ c: l.c, p: l.p.map(([x, y]) => [Math.round(x * 1000), Math.round(y * 1000)]) })); }

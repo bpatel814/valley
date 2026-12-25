@@ -129,7 +129,7 @@ export class HouseAct extends Act {
     await s.wait(1250);
     // Her house comes down as Dada's hat.
     s.play('shop_thunk'); me.rot = 0; me.z = 8; me.from = 'base'; void s.to(me, { size: 46, y: 41, sx: 1, sy: 1 }, 170); await s.to(dizzy, { sy: 0.8 }, 90); await s.to(dizzy, { sy: 1 }, 280, 'back');
-    await s.wait(420); s.pose(dizzy, this.img.dadalaugh); s.play('giggle'); this.phase = 'after';
+    await s.wait(420); s.pose(dizzy, this.img.dadalaugh); s.play('laugh_dada'); this.phase = 'after';
     void s.script(async () => { for (;;) { await s.to(me, { rot: 0.07 }, 420); await s.to(me, { rot: -0.07 }, 420); } });
     await s.wait(900);
   }

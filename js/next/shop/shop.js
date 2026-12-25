@@ -1,3 +1,4 @@
+import { laughFor } from '../../audio/room-sounds.js';
 // Rayna's shop. She pulls the shutter up, somebody comes with what they chose, and she runs it:
 // scan it, catch the toy who is not a mango, ring it up, take their money, make the bag theirs,
 // and see what they do with what she sold them. The sale itself is in sale.js.
@@ -41,7 +42,10 @@ class Shop {
     if (!this.alive) return Promise.resolve();
     const line = this.latestLine = speech.say(key, context);
     this.naming = key.startsWith('mkt_want_');
-    this.counting = /^(mkt_count|mkt_total|gu_count)_/.test(key);
+    // A fast scan or coin may land halfway through the spoken instruction.
+    // Move the object immediately and let the number wait for the last word.
+    this.counting = /^(mkt_count|mkt_total|gu_count)_/.test(key)
+      || ['mkt_scan', 'mkt_here_you_go', 'mkt_coins_in'].includes(key);
     return line;
   }
   /** One calm voice: a hint is one short line, at most twice for any one task, and never
@@ -50,6 +54,16 @@ class Shop {
   /** Until a line is over. One that never comes is not waited for; one that came late, on a slow
    * first visit, still gets to finish instead of being cut by the next. */
   heard(line) { return Promise.race([line, this.wait(3200, true).then(async () => { for (let i = 0; i < 16 && this.alive && speech.isSpeaking(); i++) await this.wait(150, true); })]); }
+  async finishCount() {
+    // A queued final number can take the place of the instruction as it ends.
+    const talking = this.counting && speech.isSpeaking();
+    for (let i = 0; i < 2 && this.alive && this.counting; i++) {
+      const line = this.latestLine;
+      await this.heard(line);
+      if (line === this.latestLine) break;
+    }
+    if (talking && this.alive) await this.wait(150);
+  }
   // Play the scanner immediately. The name of the thing is finished before the number (it is
   // little more than a second long). Of two quick beeps only the newest number is said.
   async count(n) {
@@ -276,7 +290,7 @@ class Shop {
     item.el.firstChild.src = shopArt(s.caught); item.el.classList.remove('is-sneak'); item.el.classList.add('is-laughing');
     void (async () => {
       const c = mid(this.L.scanner); await this.fly(item.el, at, { x: c.x, y: c.y - this.L.scanner.h * .8 }, { ms: 260, arc: 60 }); if (!this.alive) return;
-      this.play('cat_laugh'); this.hop(this.guestEl, 'nod'); await this.wait(1500); if (!this.alive) return;
+      this.play(laughFor(this.order.who, 'cat_laugh')); this.hop(this.guestEl, 'nod'); await this.wait(1500); if (!this.alive) return;
       if (!this.save.toys.includes(s.toy)) this.save.toys.push(s.toy);
       item.el.remove(); this.keep('shop'); this.bagged(); this.setToys(s.toy, { x: c.x, y: c.y - this.L.scanner.h * .8 });
     })();
@@ -296,7 +310,7 @@ class Shop {
   async toyHome(t, at) { this.play('giggle'); await this.fly(t.el, at, t.spot, { ms: 360, arc: 80 }); if (this.alive) this.setToys(); }
   async toyInBag(t, at) {
     const b = this.L.bag, top = { x: b.x + b.w * .5, y: b.y + b.h * .22 };
-    await this.fly(t.el, at, top, { ms: 260, arc: 60 }); if (!this.alive) return; this.play('market_bag'); this.pose('happy'); this.hop(this.guestEl); await this.wait(420); this.play('giggle'); this.hop(this.bagEl, 'pulse'); await this.wait(500);
+    await this.fly(t.el, at, top, { ms: 260, arc: 60 }); if (!this.alive) return; this.play('market_bag'); this.pose('happy'); this.hop(this.guestEl); await this.wait(420); this.play(laughFor(this.order.who)); this.hop(this.bagEl, 'pulse'); await this.wait(500);
     if (this.alive) { if (this.phase.startsWith('shop')) this.pose('ask'); await this.toyHome(t, top); }
   }
 
@@ -439,7 +453,7 @@ class Shop {
     // The first time it is their own joke. After that, now and then, her amount is the joke.
     const been = this.save.bags.filter(b => b.who === who).length - 1, much = this.order.job ? this.order.job.want || this.order.job.n : this.order.lines.find(l => l.good === this.order.star).count, mine = been % 2 === 1 ? amountJoke(who, this.order.star, much) : null;
     for (const beat of mine || jokeFor(this.order)) {
-      if (!this.alive) return; await this.show(body, beat); if (!this.alive) return; actor.dataset.move = beat.move || ''; actor.classList.toggle('is-wait', !!beat.wait); if (beat.sound) this.play(beat.sound); if (beat.spray) this.spray(lane, actor, beat.spray); if (beat.juggle) this.juggle(actor, beat.juggle, beat.hold || beat.wait, beat.count || 3); if (beat.stack) await this.pileUp(actor, body, bag, beat.stack); if (beat.topple) this.topple(lane);
+      if (!this.alive) return; await this.show(body, beat); if (!this.alive) return; actor.dataset.move = beat.move || ''; actor.classList.toggle('is-wait', !!beat.wait); if (beat.sound) this.play(laughFor(who, beat.sound)); if (beat.spray) this.spray(lane, actor, beat.spray); if (beat.juggle) this.juggle(actor, beat.juggle, beat.hold || beat.wait, beat.count || 3); if (beat.stack) await this.pileUp(actor, body, bag, beat.stack); if (beat.topple) this.topple(lane);
       if (beat.wait) await Promise.race([new Promise(r => { go = r; }), this.wait(beat.wait)]); else await this.wait(beat.hold); go = null; actor.classList.remove('is-wait');
       if (beat.leave) { actor.dataset.move = 'leave'; this.play('patter'); await this.wait(1500); }
     }

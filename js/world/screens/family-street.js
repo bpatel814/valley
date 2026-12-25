@@ -429,7 +429,7 @@ function wholeHouse(building, house, plays) {
 // Rayna herself giggles and hops when she is tapped.
 function raynaTarget(stage) {
   return touchTarget("fh-rayna-target", "Rayna", () => {
-    sfx.play("giggle");
+    sfx.play('laugh_rayna');
     hop(stage.querySelector(".fh-rayna"));
   });
 }

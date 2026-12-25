@@ -1,3 +1,4 @@
+import { laughFor } from '../../audio/room-sounds.js';
 // rain.js - "Rain at Ba's". A cross little cloud sits over somebody. She draws a line and it
 // is an umbrella: the rain lands on it, runs down it, and pours off whichever end is lower.
 // A dip fills up and tips. Then the boat is on dry grass with somebody hopeful in it, and
@@ -88,7 +89,7 @@ export default class Rain {
   canUndo() { return this.phase === 'ask' ? !!this.wish.length : this.phase === 'rain' && !!this.roofs.length; }
   /** Who is standing out in it. For the slide they have all gone to watch, and rain falls straight past. */
   get out() { return this.act < 2 ? this.folk : []; }
-  tap(p) { if (this.phase === 'ask') { const c = this.belly; if (Math.hypot((p[0] - c.x) / 1.5, p[1] - c.y) < c.r * 1.1) { this.jiggle = this.s.clock; if (this.wish.length) this.feed(); else { this.s.play('cloud_puff'); this.patience.fumble(); } } return; } this.patience.fumble(); const s = this.s, o = this.out.find(f => Math.abs(f.x - p[0]) < .12 && p[1] > f.head - .05); if (far(p, [this.cloudX, this.cloudY]) < .2) { this.cross = s.clock; s.play('squeak'); this.burst = s.clock; return; } if (o) { o.jump = s.clock; s.play(o.who === 'cat' ? 'meow' : 'giggle'); if (!o.dry && this.phase === 'rain') this.help(true, o); return; } this.splash(p[0], p[1], .06); s.play('drip'); }
+  tap(p) { if (this.phase === 'ask') { const c = this.belly; if (Math.hypot((p[0] - c.x) / 1.5, p[1] - c.y) < c.r * 1.1) { this.jiggle = this.s.clock; if (this.wish.length) this.feed(); else { this.s.play('cloud_puff'); this.patience.fumble(); } } return; } this.patience.fumble(); const s = this.s, o = this.out.find(f => Math.abs(f.x - p[0]) < .12 && p[1] > f.head - .05); if (far(p, [this.cloudX, this.cloudY]) < .2) { this.cross = s.clock; s.play('squeak'); this.burst = s.clock; return; } if (o) { o.jump = s.clock; s.play(o.who === 'cat' ? 'meow' : laughFor(o.who)); if (!o.dry && this.phase === 'rain') this.help(true, o); return; } this.splash(p[0], p[1], .06); s.play('drip'); }
   splash(x, y, w = .05) { this.bits.push({ x, y, w, at: this.s.clock }); if (this.bits.length > 40) this.bits.shift(); }
 
   // ------------------------------------------------------------------- the rain
@@ -111,12 +112,12 @@ export default class Rain {
   /** The dip tips: everything it was holding, all at once, on whoever is under it. */
   tip(d) {
     const s = this.s; this.dump = { x: d.x, y: d.y, at: s.clock }; s.play('pour'); const under = meets(this.roofs.filter(r => r !== d.on), d.x, d.y + .02, 9), o = !under && this.out.find(f => Math.abs(d.x - f.x) < f.half + .05);
-    s.cue(300, () => { s.play('splash'); const q = this.act === 2 && this.tubs.find(k => Math.abs(d.x - k.x) < k.w * .45); if (q) q.fill = Math.min(1, q.fill + .2); if (this.act === 2 && this.nap && Math.abs(d.x - this.nap.x) < this.nap.half) { this.nap.hitAt = s.clock; this.nap.jump = s.clock; s.play('giggle'); } if (o) { o.hits = (o.hits || 0) + 12; o.hitAt = s.clock; o.jump = s.clock; o.dry = false; s.play('giggle'); } if (this.sprite) for (let i = 0; i < 9; i++) this.bounce(d.x + (Math.random() - .5) * .12, (o ? o.head : this.ground) + Math.random() * .03); else this.splash(d.x, o ? o.head : this.ground, .3); });
+    s.cue(300, () => { s.play('splash'); const q = this.act === 2 && this.tubs.find(k => Math.abs(d.x - k.x) < k.w * .45); if (q) q.fill = Math.min(1, q.fill + .2); if (this.act === 2 && this.nap && Math.abs(d.x - this.nap.x) < this.nap.half) { this.nap.hitAt = s.clock; this.nap.jump = s.clock; s.play('giggle'); } if (o) { o.hits = (o.hits || 0) + 12; o.hitAt = s.clock; o.jump = s.clock; o.dry = false; s.play(laughFor(o.who)); } if (this.sprite) for (let i = 0; i < 9; i++) this.bounce(d.x + (Math.random() - .5) * .12, (o ? o.head : this.ground) + Math.random() * .03); else this.splash(d.x, o ? o.head : this.ground, .3); });
   }
   look() {
     const s = this.s; let all = true; if (this.sprite && s.clock - (this.homeAt ?? -9999) < 2600) return false; // long enough to see what falls
    
-    for (const f of this.folk) { const covered = shelter(this.roofs, f.x, f.half, f.head), quiet = s.clock - (f.hitAt ?? -9999); f.covered = covered; const dry = covered > .8 && quiet > 900; if (dry && !f.dry) { f.dry = true; f.jump = s.clock; if (this.act < 2) { s.play(f.who === 'cat' ? 'purr' : 'giggle'); } } else if (!dry && f.dry && quiet < 200) f.dry = false; all &&= f.dry; }
+    for (const f of this.folk) { const covered = shelter(this.roofs, f.x, f.half, f.head), quiet = s.clock - (f.hitAt ?? -9999); f.covered = covered; const dry = covered > .8 && quiet > 900; if (dry && !f.dry) { f.dry = true; f.jump = s.clock; if (this.act < 2) { s.play(f.who === 'cat' ? 'purr' : laughFor(f.who)); } } else if (!dry && f.dry && quiet < 200) f.dry = false; all &&= f.dry; }
     const count = this.folk.filter(f => f.dry).length;
     if (count !== this.under || this.total !== this.folk.length) {
       this.under = count; this.total = this.folk.length;
@@ -129,7 +130,7 @@ export default class Rain {
   next() {
     const s = this.s; this.phase = 'between'; this.tools(); this.cross = s.clock; s.play('ink_done');
     if (this.act === 0) { s.cue(1300, () => { s.play('shop_hmm'); this.act = 1; this.places(); this.moveCloud(); for (const f of this.folk.slice(1)) { f.enter = s.clock; } s.play('patter'); }); s.cue(2400, () => { this.phase = 'rain'; tell(s, 'story_rain_more'); this.changed(); this.tools(); }); }
-    else { s.cue(1300, () => { this.act = 2; this.leaving = s.clock; this.moveCloud(); s.play('whoosh'); }); s.cue(2300, () => { this.falling.push(...this.roofs.map(r => ({ r, at: s.clock, keep: true }))); this.gifts = this.roofs.map(r => ({ c: r.c, p: r.p })); this.roofs = []; this.drops = []; for (const q of this.tubs) q.fill = 0; this.goes = 0; this.tubAt = s.clock; s.play('shop_thunk'); s.play({ cat: 'meow', duck: 'quack' }[this.cast.sail] || 'giggle'); this.phase = 'rain'; s.cue(700, () => this.bid()); this.first(2200); this.changed(); this.tools(); }); }
+    else { s.cue(1300, () => { this.act = 2; this.leaving = s.clock; this.moveCloud(); s.play('whoosh'); }); s.cue(2300, () => { this.falling.push(...this.roofs.map(r => ({ r, at: s.clock, keep: true }))); this.gifts = this.roofs.map(r => ({ c: r.c, p: r.p })); this.roofs = []; this.drops = []; for (const q of this.tubs) q.fill = 0; this.goes = 0; this.tubAt = s.clock; s.play('shop_thunk'); s.play({ cat: 'meow', duck: 'quack' }[this.cast.sail] || laughFor(this.cast.sail)); this.phase = 'rain'; s.cue(700, () => this.bid()); this.first(2200); this.changed(); this.tools(); }); }
   }
   /** What today's water is wanted for. */
   bid() { const s = this.s; tell(s, this.job.nap ? 'story_rain_nap_' + this.nap.who : this.job.both ? 'story_rain_both' : 'story_rain_tub'); if (this.nap) { this.nap.jump = s.clock; s.play('shh'); } }

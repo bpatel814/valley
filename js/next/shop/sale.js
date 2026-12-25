@@ -110,8 +110,15 @@ export const Sale = {
   async ringStep() {
     this.basket.classList.remove('is-out'); this.setPhase('ring'); this.keep('ring'); this.tally(); this.till.classList.add('is-ready');
     if (this.early) { this.early = false; this.till.classList.remove('is-ready'); return; }
-    if (this.nums.sales < 4) { const line = this.latestLine; if (speech.isSpeaking()) await Promise.race([line, this.wait(1200, true)]); if (this.alive && this.phase === 'ring') this.say('mkt_ring_up'); }
-    await new Promise(done => { const go = () => { this.stops.delete(go); done(); }; this.stops.add(go); this.pressed = go; }); this.pressed = null; this.till.classList.remove('is-ready');
+    const pressed = new Promise(done => {
+      const go = () => { this.stops.delete(go); this.pressed = null; done(); };
+      this.stops.add(go); this.pressed = go;
+    });
+    if (this.nums.sales < 4) {
+      await this.finishCount();
+      if (this.alive && this.pressed && this.phase === 'ring') this.say('mkt_ring_up');
+    }
+    await pressed; this.till.classList.remove('is-ready');
   },
   /** The till is a button: it rings a sale up, and it shuts the drawer on the coins. */
   tillPressed() {
@@ -144,8 +151,14 @@ export const Sale = {
     this.root.dataset.by = o.by; this.setPhase('pay'); this.pose('ask');
     if (o.by === 'card') await this.payCard(); else ({ from, leaves } = await this.payCoins(n) || {}); if (!this.alive) return;
     this.pose('happy'); this.hop(this.guestEl); this.hop(this.till, 'pulse'); this.play('market_pay'); await this.wait(420); if (!this.alive) return;
-    this.setPhase('jar'); from ||= { x: this.L.till.x + this.L.till.w / 2, y: this.L.till.y + this.L.till.h * .8 }; if (this.nums.sales <= 3) this.say('mkt_jar_in');
+    await this.finishCount(); if (!this.alive) return;
+    this.setPhase('jar'); from ||= { x: this.L.till.x + this.L.till.w / 2, y: this.L.till.y + this.L.till.h * .8 };
+    const jarLine = this.nums.sales <= 3 && this.say('mkt_jar_in');
     this.stand('glad'); await this.jar.add(n, from, leaves); this.stand(null); if (!this.alive) return; if (this.drawer.classList.contains('is-out')) { this.drawer.classList.remove('is-out'); this.play('shop_thunk'); this.endBench(); this.hop(this.till, 'pulse'); } this.receipt.classList.add('is-torn'); this.play('unwrap'); await this.wait(320); this.receipt.classList.remove('is-out', 'is-torn'); this.receiptKey = ''; this.receiptIn.replaceChildren(); this.lights.dataset.sum = ''; this.lights.replaceChildren(); this.rung = false;
+    if (jarLine && speech.isSpeaking()) {
+      await this.heard(jarLine);
+      if (this.alive) await this.wait(160);
+    }
   },
   async payCoins(n) {
     if (!this.price) { this.price = planPrice(this.nums.sales ? this.nums.skills.price.at : 0, n); this.missed = this.shown = this.peeks = 0; this.coinsIn = []; }

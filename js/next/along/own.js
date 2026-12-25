@@ -43,7 +43,7 @@ export class OwnAct extends Act {
     await s.to(r, { y: 22, x: 0.36 }, 1100, 'out'); this.fast = false; void s.to(moon, { y: 30 }, 1200, 'back'); await s.wait(900); s.play('wall_snore'); await s.wait(700);
     this.room.hint(0.7, 48); await this.forTouch(4600); this.room.hint(null); await s.to(r, { x: 0.58, y: 38, rot: 0.3 }, 520, 'in'); s.play('boing'); s.pose(moon, this.img.moonup); s.stars(0.64, 60, 14); s.shake = 0.6; s.play('mandir_choo'); this.fire = false;
     void s.to(moon, { y: 150 }, 900, 'in'); await s.to(r, { y: 160, x: 0.4, rot: 9.42 }, 620, 'in'); await s.to({ set v(v) { dark = v; }, get v() { return dark; } }, { v: 0 }, 400); r.alpha = 0;
-    const dada = s.add({ img: this.img.dada, x: 0.4, y: 0, h: 58, z: 3, shadow: 14 }); s.tick = null; me.rot = 0; me.x = 0.4; me.y = 130; s.play('fall_whistle'); await s.to(me, { y: 52, size: 40 }, 620, 'in'); s.play('shop_thunk'); s.pose(dada, this.img.dadawow); await s.to(dada, { sy: 1 }, 360, 'back', { sy: 0.8 }); s.play('giggle'); s.tick = () => { me.rot = Math.sin(s.t / 300) * 0.06; }; await s.wait(500);
+    const dada = s.add({ img: this.img.dada, x: 0.4, y: 0, h: 58, z: 3, shadow: 14 }); s.tick = null; me.rot = 0; me.x = 0.4; me.y = 130; s.play('fall_whistle'); await s.to(me, { y: 52, size: 40 }, 620, 'in'); s.play('shop_thunk'); s.pose(dada, this.img.dadawow); await s.to(dada, { sy: 1 }, 360, 'back', { sy: 0.8 }); s.play('laugh_dada'); s.tick = () => { me.rot = Math.sin(s.t / 300) * 0.06; }; await s.wait(500);
   }
 }
 export default OwnAct;

@@ -24,7 +24,7 @@ export function homeScreenMoveSteps({ world = savedWorld.id, standalone = launch
       "Close the app from the app switcher and open it from the icon again. Her things must still be there.",
       "Keep the .json file in Files. From now on she plays from the icon.",
     ],
-    after: "Recorded family voices are not in backups: record them again here in Family voices.",
+    after: "New backups carry family voices and laughs. Check one in Record a voice. If an older backup left them out, save a new one in Safari.",
   };
   if (world !== "rayna") return {
     summary: "Move to the Home Screen",
@@ -44,7 +44,7 @@ export function homeScreenMoveSteps({ world = savedWorld.id, standalone = launch
       "Close the app from the app switcher and open it from the icon again. Her things must still be there.",
       "Keep the .json file in Files. From now on she plays from the icon; this Safari copy can be left alone.",
     ],
-    after: "Recorded family voices are not in backups: record them again inside the app in Family voices.",
+    after: "The backup includes family voices and laughs. Keep it private and check a recording inside the app in Record a voice.",
   };
 }
 

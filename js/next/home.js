@@ -1,3 +1,4 @@
+import { laughFor } from '../audio/room-sounds.js';
 // The new home. One picture with one obvious thing to do (her shop), a few old
 // favourites standing around it, and an arrow to the next bit of the valley.
 // She is almost four and cannot read: size, light and somebody waiting say "here".
@@ -335,7 +336,7 @@ export const home = {
       let turn = guest.poses.length - 1;
       const laugh = () => {
         turn = (turn + 1) % guest.poses.length; pose.src = guest.poses[turn]; size(guest.poses[turn]);
-        sfx.play(turn ? 'boing' : 'giggle');
+        sfx.play(turn ? 'boing' : laughFor(guest.who));
         if (!prefersReducedMotion()) body.animate?.([{ transform: 'none' }, { transform: 'translateY(-9%) rotate(-4deg)' }, { transform: 'rotate(4deg)' }, { transform: 'none' }], { duration: 560, easing: 'ease-in-out' });
       };
       el.addEventListener('pointerdown', event => { if (event.button === 0) laugh(); });

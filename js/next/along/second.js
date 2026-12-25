@@ -79,7 +79,7 @@ export class WalkAct extends Act {
   }
   async play() {
     const s = this.s, me = this.me, n = this.many([3, 4, 5, 5, 6]); this.phase = 'play'; me.z = 6; s.play('jingle'); this.lead = true; this.pets[0].home = 0.62; void s.to(me, { x: 0.32, size: 42 }, 600); await s.wait(900);
-    const more = [['daddy', 34, 'moo'], ['mama', 23, 'giggle']].slice(0, this.level > 1 ? 2 : 1); for (const [key, h, sound] of more) { const p = this.pet(key, 1.2, h, sound); p.home = this.pets.length === 1 ? 0.84 : 0.46; this.pets.push(p); s.play('patter'); await s.wait(700); s.play(sound); await s.wait(300); }
+    const more = [['daddy', 34, 'moo'], ['mama', 23, 'laugh_mama']].slice(0, this.level > 1 ? 2 : 1); for (const [key, h, sound] of more) { const p = this.pet(key, 1.2, h, sound); p.home = this.pets.length === 1 ? 0.84 : 0.46; this.pets.push(p); s.play('patter'); await s.wait(700); s.play(sound); await s.wait(300); }
     for (let i = 0; i < n; i++) { this.at = null; if (i < 2) this.room.hint(i % 2 ? 0.16 : 0.84, 14); await this.forTouch(i ? 4200 : 5600); this.room.hint(null); await this.throwTo(this.at ? this.at.x : i % 2 ? 0.12 : 0.9); this.room.count(i + 1); this.pets.forEach((p, k) => { p.home = p.x + (k ? 0.12 * k : 0) * (p.x > 0.6 ? -1 : 1); }); }
     // Tired. All in one heap, and Chellar on the top of it.
     await s.wait(300); this.pets.forEach((p, i) => { p.home = [0.5, 0.62, 0.38][i]; }); await s.wait(1100); this.lead = false; me.free = true; s.play('sleep_yawn'); this.pets.forEach((p, i) => { p.z = 4 + i * 0.1; void s.to(p, { y: i ? 0 : 0, rot: i % 2 ? 0.08 : -0.08 }, 400); }); me.from = 'middle'; await s.hop(me, { x: 0.5, y: 38 }, { ms: 620, high: 22 }); s.play('shop_plop'); await Promise.all(this.pets.map(p => s.to(p, { sy: 1 }, 320, 'back', { sy: 0.8 }))); s.play('purr'); await s.to(me, { rot: 0.12 }, 400);
@@ -184,7 +184,7 @@ export class WaitAct extends CarAct {
   async scoot(to) {
     const s = this.s, me = this.me, d = this.mama, was = me.x, right = to > was ? 1 : -1; s.play('beep'); this.as('air'); s.play('spring');
     const up = s.hop(d, { x: was }, { ms: 760, high: 52 }); await s.to(this, { jump: 5 }, 90, 'out'); void s.to(this, { jump: 0 }, 160, 'in'); this.speed = right * 15; s.burst(was - right * 0.12, 1, { n: 8, colors: ['#e9d3b4', '#fff3df'], size: 1.9, up: 12, out: 14, life: 460 }); await s.to(me, { x: to }, 560, 'both'); this.speed = 0; s.play('squeak'); this.tip = right * 0.07; void s.to(this, { tip: 0 }, 320, 'back'); await up;
-    this.as('floor'); d.mirror = right > 0; s.play('shop_plop'); s.shake = 0.35; await s.to(d, { sy: 1 }, 300, 'back', { sy: 0.7 }); s.play(this.count++ % 2 ? 'giggle' : 'moo'); await s.wait(420);
+    this.as('floor'); d.mirror = right > 0; s.play('shop_plop'); s.shake = 0.35; await s.to(d, { sy: 1 }, 300, 'back', { sy: 0.7 }); s.play(this.count++ % 2 ? 'laugh_daddy' : 'moo'); await s.wait(420);
   }
   async play() {
     const s = this.s, me = this.me, d = this.mama, half = () => me.size * 0.42 / s.wide, end = k => (k ? 0.97 - half() : half() + 0.03), n = this.many([3, 4, 4, 5, 5]); this.phase = 'play'; this.count = 0; this.tall = 47; d.z = 6; if (me.puppet.flip) me.mirror = !me.mirror;
@@ -208,7 +208,7 @@ export class WaitAct extends CarAct {
       if (this.goal != null && this.phase === 'after') { const far = Math.max(half(), Math.min(0.98 - half(), this.goal)) - me.x, v = Math.sign(far) * Math.min(0.5, Math.abs(far) * 3); me.x += v * dt / 1000; this.speed = v * s.wide / (11 * me.size / 100); }
       tick(dt); d.x = me.x - me.rot * 0.1; d.y = me.y + me.size * 0.6; const on = Math.abs(this.speed) > 0.5; d.rot = me.rot + Math.sin(s.t / (on ? 130 : 420)) * (on ? 0.13 : 0.05); d.sx = 1 + Math.sin(s.t / 130) * (on ? 0.05 : 0); if (on && (stroke += dt) > 820) { stroke = 0; s.play('whoosh'); }
     };
-    await s.wait(500); s.play('jingle'); this.speed = 9; await s.to(me, { x: 1.4 }, 1000, 'in'); await s.place('beach'); me.x = -0.4; await s.to(me, { x: 0.5 }, 1500, 'out'); this.speed = 0; s.play('giggles'); s.stars(0.5, 78, 12); this.phase = 'after'; await s.wait(400);
+    await s.wait(500); s.play('jingle'); this.speed = 9; await s.to(me, { x: 1.4 }, 1000, 'in'); await s.place('beach'); me.x = -0.4; await s.to(me, { x: 0.5 }, 1500, 'out'); this.speed = 0; s.play('laugh_daddy'); s.stars(0.5, 78, 12); this.phase = 'after'; await s.wait(400);
   }
 }
 
@@ -239,7 +239,7 @@ export class GlassesAct extends FishAct {
     const s = this.s, me = this.me, d = this.cat, n = this.many([2, 3, 3, 4, 5]); this.phase = 'play'; this.goal = 0.7; void s.to(me, { size: 50 }, 400); this.as('peek'); d.mirror = false;
     await s.wait(450); this.room.hint(0.66, 6); await this.forTouch(5200); this.room.hint(null);
     // Over his head, and they are gone.
-    await this.leap(0.03, 50, u => { if (u > 0.62 && !this.worn) { this.worn = true; this.as('lost'); s.play('pop'); s.stars(d.x, 48, 6); } }); s.play('giggle'); await s.wait(500); s.play('shop_hmm'); for (let k = 0; k < 2; k++) { d.mirror = !d.mirror; await s.wait(380); }
+    await this.leap(0.03, 50, u => { if (u > 0.62 && !this.worn) { this.worn = true; this.as('lost'); s.play('pop'); s.stars(d.x, 48, 6); } }); s.play('laugh_daddy'); await s.wait(500); s.play('shop_hmm'); for (let k = 0; k < 2; k++) { d.mirror = !d.mirror; await s.wait(380); }
     for (let i = 0; i < n; i++) {
       this.want = null; const by = [0.62, 0.44, 0.8, 0.5, 0.7][i]; this.room.hint(by, -4); await this.forTouch(i ? 3400 : 5200); this.room.hint(null); await this.popUp(this.want ?? by); this.room.count(i + 1); await s.wait(260); const away = this.dive();
       // Was that something? He turns round just too late.
@@ -252,7 +252,7 @@ export class GlassesAct extends FishAct {
     this.as('fall'); s.play('success'); for (let k = 0; k < 2; k++) await s.hop(d, {}, { high: 6, ms: 300 }); for (let k = 0; k < 5; k++) await s.to(d, { rot: k % 2 ? 0.13 : -0.13 }, 150); s.play('fall_whistle'); d.z = 1.9; await s.hop(d, { x: 0.38, y: -52 }, { ms: 900, high: 40 }); d.rot = 0; s.splash(0.38, 0, 2.6); s.shake = 0.7; d.alpha = 0;
     for (let i = 0; i < 4; i++) { s.burst(0.38, -3, { n: 3, colors: ['#eafcff'], size: 1.1, up: 14, out: 3, fall: -6, life: 700 }); if (i % 2) s.play('pond_lip'); await s.wait(230); }
     // Up he comes, with a duck. And the glasses?
-    const duck = s.add({ img: this.img.duck, h: 15, z: 1.95, alpha: 0 }); this.wet = true; d.mirror = false; d.x = 0.38; d.y = -48; d.alpha = 1; this.as('lost'); s.splash(0.38, 0, 1.6, 'pond_dip'); await s.to(d, { y: -13 }, 520, 'back'); s.play('duck_call'); s.play('giggles'); s.stars(0.38, 42, 10); const tick = s.tick; s.tick = dt => { tick(dt); d.rot = Math.sin(s.t / 600) * 0.06; duck.alpha = 1; duck.x = d.x + 1.5 / s.wide; duck.y = d.y + 41 + Math.abs(Math.sin(s.t / 260)) * 1.5; duck.rot = -d.rot; };
+    const duck = s.add({ img: this.img.duck, h: 15, z: 1.95, alpha: 0 }); this.wet = true; d.mirror = false; d.x = 0.38; d.y = -48; d.alpha = 1; this.as('lost'); s.splash(0.38, 0, 1.6, 'pond_dip'); await s.to(d, { y: -13 }, 520, 'back'); s.play('duck_call'); s.play('laugh_daddy'); s.stars(0.38, 42, 10); const tick = s.tick; s.tick = dt => { tick(dt); d.rot = Math.sin(s.t / 600) * 0.06; duck.alpha = 1; duck.x = d.x + 1.5 / s.wide; duck.y = d.y + 41 + Math.abs(Math.sin(s.t / 260)) * 1.5; duck.rot = -d.rot; };
     await s.wait(900); s.play('shop_hmm'); d.mirror = true; await s.wait(500); this.worn = true; await this.popUp(0.67, 15); s.play('giggle'); this.phase = 'after'; await s.wait(300);
   }
 }
@@ -293,7 +293,7 @@ export class ThawAct extends SunAct {
   async play() {
     const s = this.s, me = this.me, wide = s.wide > 110, n = this.many([2, 3, 3, 3, 3]); this.phase = 'play'; this.to = { x: 0.5, y: 74 }; me.from = { x: 50, y: 50 }; void s.to(me, { size: 40 }, 600); const H = wide ? 40 : 30;
     for (const c of this.clouds) s.drop(c); this.clouds = []; this.men.forEach((m, i) => { m.tall = H; void s.to(m, { h: H, x: n === 2 ? [0.27, 0.73][i] : [0.18, 0.82][i] }, 500); }); if (n > 2) { const mid = this.man(0.5, 0.01, 'chick'); mid.tall = H; this.men.push(mid); void s.to(mid, { h: H }, 520, 'back'); }
-    await s.wait(620); const people = [], what = { dada: ['dada', wide ? 47 : 40, 'giggle'], kitty: ['kitty', 25, 'meow'], chick: ['chick', 18, 'tiny_peep'] };
+    await s.wait(620); const people = [], what = { dada: ['dada', wide ? 47 : 40, 'laugh_dada'], kitty: ['kitty', 25, 'meow'], chick: ['chick', 18, 'tiny_peep'] };
     // Any order she likes: whoever is under her sun comes out.
     for (let k = 0; k < n; k++) { const left = () => this.men.filter(m => !m.out), first = left()[0]; await Promise.race([this.thaw(first), s.until(() => left().some(m => m.gone))]); this.room.hint(null); const m = left().find(q => q.gone) || first; m.gone = m.out = true; people.push([m.who, await this.out(m, ...what[m.who])]); this.room.count(k + 1); }
     // One more comes along all by itself. Snowmen do not wear glasses.
@@ -307,7 +307,7 @@ export class ThawAct extends SunAct {
     this.dad = dad; this.phase = 'after'; await s.wait(300); void s.script(async () => { await s.wait(1700); for (;;) { await this.again(); const n = this.taps; await s.wait(1500); await s.until(() => this.taps > n); } });
   }
   async again() {
-    const s = this.s, dad = this.dad; s.play('fall_whistle'); const m = this.last = this.man(dad.x, this.men.at(-1).tall, 'daddy'); m.z = 6; m.safe = m.busy = true; m.y = 130; this.men = [m]; await s.to(m, { y: -1 }, 420, 'in'); dad.alpha = 0; s.snow(m.x, 6, 1.6); s.play('shop_plop'); await s.to(m, { sy: 1 }, 300, 'back', { sy: 0.7 }); m.safe = false; await s.until(() => m.gone); m.alpha = 0; dad.alpha = 1; s.snow(m.x, 5, 1.5); s.play('pop'); s.play('giggle'); await s.to(dad, { sy: 1 }, 380, 'back', { sy: 0.5 });
+    const s = this.s, dad = this.dad; s.play('fall_whistle'); const m = this.last = this.man(dad.x, this.men.at(-1).tall, 'daddy'); m.z = 6; m.safe = m.busy = true; m.y = 130; this.men = [m]; await s.to(m, { y: -1 }, 420, 'in'); dad.alpha = 0; s.snow(m.x, 6, 1.6); s.play('shop_plop'); await s.to(m, { sy: 1 }, 300, 'back', { sy: 0.7 }); m.safe = false; await s.until(() => m.gone); m.alpha = 0; dad.alpha = 1; s.snow(m.x, 5, 1.5); s.play('pop'); s.play('laugh_daddy'); await s.to(dad, { sy: 1 }, 380, 'back', { sy: 0.5 });
   }
 }
 
@@ -343,11 +343,11 @@ export class AirAct extends BalloonAct {
   }
   async play() {
     const s = this.s, me = this.me, d = this.dad, n = this.many([3, 4, 5, 5, 6]); this.phase = 'play'; me.from = { x: 50, y: 50 }; this.look(); const w = this.shape(); void s.to(d, { x: 0.25, ...w.dad }, 480); await s.to(me, { x: 0.71, y: 46, size: w.size, rot: 0 }, 520);
-    for (let i = 0; i < n; i++) { const next = this.b < 0.55 ? 'balloon' : 'dad'; this.chosen = null; this.room.hint(next === 'dad' ? d.x : me.x, next === 'dad' ? 24 : me.y); await this.forTouch(i ? 3000 : 5600); this.room.hint(null); /* a bigger squeeze every time */ await this.press(this.chosen || next, 0.32 + i * 0.11, 0.95); this.room.count(i + 1); s.play(this.b > 0.72 ? 'giggle' : this.b < 0.2 ? 'tiny_peep' : 'pop'); await s.wait(160); }
+    for (let i = 0; i < n; i++) { const next = this.b < 0.55 ? 'balloon' : 'dad'; this.chosen = null; this.room.hint(next === 'dad' ? d.x : me.x, next === 'dad' ? 24 : me.y); await this.forTouch(i ? 3000 : 5600); this.room.hint(null); /* a bigger squeeze every time */ await this.press(this.chosen || next, 0.32 + i * 0.11, 0.95); this.room.count(i + 1); s.play(this.b > 0.72 ? 'laugh_daddy' : this.b < 0.2 ? 'tiny_peep' : 'pop'); await s.wait(160); }
     // All of it into Daddy, and a bit more. He is lighter than he was.
     while (this.b < 1) { this.room.hint(me.x, me.y); await this.forTouch(2600); this.room.hint(null); await this.press('balloon', 0.55); }
     s.play('stretch'); for (let k = 0; k < 6; k++) await s.to(d, { sx: 1.84 + (k % 2 ? 0.1 : -0.04), rot: k % 2 ? 0.04 : -0.04 }, 110); await this.lift(); await this.pfft(true);
-    s.stars(d.x, 52, 12); s.play('giggles'); this.phase = 'after'; await s.wait(400);
+    s.stars(d.x, 52, 12); s.play('laugh_daddy'); this.phase = 'after'; await s.wait(400);
   }
   /** Up he goes, round as a ball, paddling. */
   async lift() { const s = this.s, d = this.dad; d.img = this.img.fly; d.h = 66; d.sx = 1.9; d.sy = 1.05; d.rot = 0; s.play('slide_up'); await s.to(d, { y: 24, x: 0.34 }, 900, 'back'); let t = 0; this.room.hint(d.x, 58); const n = this.taps; await s._hold(dt => { t += dt; d.y = 24 + Math.sin(t / 300) * 2.5; d.rot = Math.sin(t / 420) * 0.12; return this.taps > n || t > 4600; }); this.room.hint(null); }

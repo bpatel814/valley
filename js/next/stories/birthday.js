@@ -1,3 +1,4 @@
+import { laughFor } from '../../audio/room-sounds.js';
 // birthday.js - "Whose birthday?" She picks who, and draws the candles. Every line she draws
 // on the cake is one candle, lit as she lifts, and whoever is having the birthday turns
 // that old on the spot: a baby at one, himself in the middle, a long white beard at eleven.
@@ -72,7 +73,7 @@ export default class Birthday {
     this.wait(); const lit = this.flameAt(p) || this.candleAt(p); if (lit && (this.free || this.marks.length > this.want)) { this.pinch(lit); return; }   // blown out by a tap only when there is one too many
     if (this.free && far(p, this.card) < .15) { this.settle(); return; }
     if (far(p, this.card) < .13) { this.cardJump = s.clock; this.speak(this.want); s.play('tap'); return; }
-    if (far(p, [this.seat[0], this.seat[1] - this.size * .5]) < this.size * .5) { this.hop = s.clock; s.play(WHO[this.who].voice); return; }
+    if (far(p, [this.seat[0], this.seat[1] - this.size * .5]) < this.size * .5) { this.hop = s.clock; s.play(laughFor(this.who, WHO[this.who].voice)); return; }
     const c = this.toCake(p); if (this.marks.length < MOST && Math.abs(c[0]) < CAKE.rx + .04 && p[1] > this.topY - .30) { this.plant(c[0]); return; }
     this.patience.fumble(); this.jolt = s.clock; s.play('shop_wobble');
   }
@@ -101,7 +102,7 @@ export default class Birthday {
   lowest(points) { return points.reduce((a, b) => b[1] > a[1] ? b : a); }
   count(pinched = false) {
     const s = this.s, n = this.marks.length, age = ageOf(this.who, n), was = this.age || 'self'; this.age = age;
-    if (age !== was) s.cue(pinched ? 60 : 320, () => { this.changeAt = s.clock; s.play(age === 'baby' ? 'baby_laugh' : age === 'dino' ? 'cub_roar' : age === 'old' ? 'hoho' : age === 'grown' ? 'shop_hmm' : 'pop'); });
+    if (age !== was) s.cue(pinched ? 60 : 320, () => { this.changeAt = s.clock; s.play(age === 'baby' ? 'baby_laugh' : age === 'dino' ? 'cub_roar' : age === 'old' ? laughFor(this.who, 'hoho') : age === 'grown' ? 'shop_hmm' : 'pop'); });
     s.cue(420, () => { if (this.phase === 'candles' && this.marks.length === n && n) this.speak(n); });
     this.changed(); this.tools(); this.wait();
   }
@@ -139,7 +140,7 @@ export default class Birthday {
     }
     if (this.marks.length && this.phase !== 'blow') return;
     this.phase = 'party'; this.earned(this.told()); this.tools(); s.cue(250, () => { this.breath = s.clock; s.play('mandir_sniff'); }); s.cue(1250, () => { s.play('whoosh'); this.darkTo = 1; }); s.cue(1750, () => s.play('squeak')); s.cue(2300, () => s.play('shop_plop'));
-    s.cue(3000, () => { this.darkTo = 0; this.guestAt = s.clock; this.age = this.stays || 'self'; this.changeAt = s.clock; s.play('market_joke'); if (this.free) this.stunt(); }); s.cue(3700, () => s.play('giggle'));
+    s.cue(3000, () => { this.darkTo = 0; this.guestAt = s.clock; this.age = this.stays || 'self'; this.changeAt = s.clock; s.play('market_joke'); if (this.free) this.stunt(); }); s.cue(3700, () => s.play(laughFor(this.who)));
     s.cue(5600, () => { this.guestAgain = s.clock; s.play('munch'); }); s.cue(this.stays === 'dino' ? 8600 : 6900, () => { this.phase = 'end'; this.done(this.told()); });
   }
 
@@ -149,7 +150,7 @@ export default class Birthday {
     const s = this.s, go = (ms, name, fn) => s.cue(ms, () => { this.act = { name, at: s.clock }; fn(); });
     if (this.stays === 'dino') { s.cue(700, () => s.play('cub_roar')); go(3500, 'chomp', () => { s.play('chomp'); s.cue(260, () => { this.eaten = s.clock; s.play('crunch'); }); }); go(5000, 'burp', () => { s.play('cookie_burp'); s.cue(500, () => s.play('giggle')); }); }
     else if (this.stays === 'baby') { go(700, 'cake', () => { s.play('shop_plop'); s.cue(500, () => s.play('baby_laugh')); }); }
-    else if (this.stays === 'old') { go(1500, 'nap', () => s.play('pillow_snore')); go(3300, 'wake', () => { s.play('boing'); s.cue(200, () => s.play('hoho')); }); }
+    else if (this.stays === 'old') { go(1500, 'nap', () => s.play('pillow_snore')); go(3300, 'wake', () => { s.play('boing'); s.cue(200, () => s.play(laughFor(this.who, 'hoho'))); }); }
     else go(900, 'hop', () => s.play(this.stays === 'self' ? 'cheer' : 'shop_hmm'));
   }
 
