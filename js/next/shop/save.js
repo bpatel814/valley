@@ -4,6 +4,7 @@ import { GUESTS, GUEST_IDS, GOODS, LEVELS } from './plan.js';
 import { SKILLS, cleanJob } from './numbers.js';
 
 export const SHOP_SAVE = 'next:shop';
+let writing = Promise.resolve();
 export const MAX_BAGS = 12;
 // Points kept for a drawing she is still making (or her sign), and for a finished bag that
 // is only ever printed small. Neither is a limit on what she draws: see cleanMarks.
@@ -53,6 +54,7 @@ export function cleanOrder(order) {
     level: Math.max(0, Math.min(LEVELS.length - 1, order.level | 0)), short: order.short === true };
 }
 
+// 'joke' is only read: an older save paid for, and still waiting for the end of the show.
 export const PHASES = ['shop', 'mark', 'pay', 'joke'];
 export function restoredShop(raw) {
   const s = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
@@ -74,13 +76,23 @@ export function restoredShop(raw) {
 }
 
 export async function loadShop() {
-  try { return restoredShop(await db.get('kv', SHOP_SAVE)); } catch { return restoredShop(null); }
+  try {
+    await writing; const s = restoredShop(await db.get('kv', SHOP_SAVE)), owed = s.now?.phase === 'joke' && s.now;
+    if (owed) { closeSale(s, { who: owed.order.who, star: owed.order.star, marks: owed.marks }); void saveShop(s); void import('../asks.js').then(m => m.bring('bag', { who: owed.order.who, good: owed.order.star, marks: owed.marks })).catch(() => {}); }
+    return s;
+  } catch { return restoredShop(null); }
 }
-let writing = Promise.resolve();
 export function saveShop(state) {
   const copy = JSON.parse(JSON.stringify(state));
   writing = writing.then(() => db.put('kv', SHOP_SAVE, copy)).catch(e => console.info('[shop] save skipped', e?.name));
   return writing;
+}
+
+/** The sale is hers the moment it is paid: customer, bag and count together, in one save. What
+ * they do with it afterwards is a show she may miss (a paid sale once waited for the joke). */
+export function closeSale(s, { who, star, marks = [], word = '', at = Date.now() }) {
+  s.served++; s.line = [...s.line, who].slice(-12); s.stars[who] = star; s.clean = s.helped = 0;
+  s.bags = [...s.bags, { who, marks, word, at }].slice(-MAX_BAGS); s.now = null; s.waiting = null; return s;
 }
 
 /** Who is standing at her counter right now, and the thing they are thinking of. */
@@ -89,4 +101,9 @@ export function waitingAt(s) {
   const last = s.line.at(-1), who = s.waiting || (s.served === 0 ? 'ba' : GUEST_IDS.find(id => !s.line.includes(id)) || GUEST_IDS.find(id => id !== last));
   return { who, good: GUESTS[who].stars.find(g => g !== s.stars[who]) || GUESTS[who].stars[0] };
 }
-export const waitingAtShop = async () => waitingAt(await loadShop());
+/** The same, for the picture over their head outside: what they will really ask for. */
+export async function waitingAtShop() {
+  const s = await loadShop(), one = waitingAt(s); if (s.now) return one;
+  const [{ visitFor }, { loadNumbers }] = await Promise.all([import('./next-visit.js'), import('./save-numbers.js')]);
+  return { who: one.who, good: visitFor(s, await loadNumbers(s), one.who).star };
+}

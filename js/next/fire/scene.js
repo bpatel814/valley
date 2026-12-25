@@ -23,8 +23,8 @@ export class Rescue {
    * dashed amber road · hand({from,to}|null) the showing hand · changed() worth saving ·
    * done({hoses, used, tries})
    */
-  constructor({ ctx, images, plan, calm = false, now = null, play = () => {}, say = () => {}, clue = () => {}, hand = () => {}, changed = () => {}, done = () => {} }) {
-    Object.assign(this, { ctx, images, plan, calm, play, say, clue, hand, changed, done });
+  constructor({ ctx, images, plan, calm = false, now = null, play = () => {}, say = () => {}, clue = () => {}, hand = () => {}, changed = () => {}, earned = () => {}, done = () => {} }) {
+    Object.assign(this, { ctx, images, plan, calm, play, say, clue, hand, changed, earned, done });
     this.kit = paintKit(ctx, images);
     this.act = now?.act || 0; this.outCount = now?.out || 0; this.used = [...(now?.used || [])]; this.hoses = [...(now?.hoses || [])]; this.tries = now?.tries || 0; this.sat = !!now?.sat; this.wish = [...(now?.wish || [])]; this.given = [...(now?.given || [])]; this.piles = this.given.map(id => ({ id, at: -9999, hit: -9999 }));
     this.shares = (now?.lines || []).map(line => line.map(([x, y]) => [x / 1000, y / 1000]));
@@ -83,6 +83,13 @@ export class Rescue {
   }
 
   // --------------------------------------------------------------------- her hand
+  /** What to keep. A problem she has beaten is behind her at once: coming back in the middle of
+   *  the laugh, she is at the next one, never asked for the same thing again on an emptier lawn. */
+  progress() {
+    const beaten = this.beaten === this.act, act = this.act + (beaten ? 1 : 0), hoses = this.hoses.map(h => h || []); if (beaten) hoses[this.act] = this.keepLines();
+    return { act, out: act ? 3 : this.outCount, used: this.used, lines: beaten ? [] : this.keepLines(), hoses: Array.from({ length: hoses.length }, (_, i) => hoses[i] || []), tries: this.tries, sat: this.sat, wish: beaten && act === 2 ? this.wishes() : this.wish, given: beaten && act === 2 ? [] : this.given };
+  }
+  wishes() { return this.L.spots.filter(s => !this.used.includes(s.id)).map(s => s.id).slice(0, wishesOn(this.plan.n)); }
   get open() { return this.phase === 'draw' || this.phase === 'flow' || this.phase === 'arrive'; }
   begin(p, id = 0) {
     if (this.act === 3) { this.poke(p); return false; }
@@ -272,8 +279,13 @@ export class Rescue {
     this.play('twinkle'); this.cue(500, () => { this.play('giggle'); for (const s of this.sparks) if (s.alive) s.jump = this.clock; this.wobble.big = this.clock; });
     this.cue(1500, () => { if (this.live || this.wantAt) return; this.stopWater(); this.phase = 'draw'; this.quiet = 0; this.nudge(); });
   }
+  /** Bits of hose that never joined anything are done with once the water has got there without them. */
+  tidy() { const kinds = this.read?.kinds || []; if (!kinds.includes('loose')) return; this.lines = this.lines.filter((_, i) => kinds[i] !== 'loose'); this.look(); this.play('shop_coil'); this.changed(); }
+  /** Her newest piece lies loose: that is the place to mend, before anything else. */
+  get broken() { return this.read?.gap && this.read.kinds.at(-1) === 'loose' ? this.read.gap : null; }
   /** The missing piece: from where the water comes out to the nearest thing that wants it. */
   nudge() {
+    if (this.broken) { this.play('ink_hint'); this.showGap(this.broken); return; }
     const tip = this.read?.path.length ? this.read.tip : this.L.out, list = this.targets(); if (!list.length) return;
     const t = list.reduce((a, b) => far(tip, [b.x, b.y]) < far(tip, [a.x, a.y]) ? b : a);
     if (this.read?.path.length) { this.play('ink_hint'); this.clue({ route: this.routeTo(tip, t), tries: this.tries, level: this.tries > 3 ? 3 : 1 }); }
@@ -291,9 +303,9 @@ export class Rescue {
     if (spark.dodge) { this.dodged(spark); return; }
     this.phase = 'show'; spark.shock = this.clock; this.play('ink_step');
     if (spark.i === 2) { this.girl.wet = this.clock; this.setFace('laugh', 2400); this.wobble[this.L.helmet ? 'girl' : 'engine'] = this.clock; }
-    this.cue(420, () => { spark.alive = false; this.outCount++; this.play('steam'); this.puffs.push({ kind: 'spark-steam', x: spark.x, y: spark.y - .05, at: this.clock, life: 2600, size: .13, rise: .34 }); this.changed(); });
+    this.cue(420, () => { spark.alive = false; this.outCount++; if (!this.sparks.some(q => q.alive)) this.beaten = 0; this.play('steam'); this.puffs.push({ kind: 'spark-steam', x: spark.x, y: spark.y - .05, at: this.clock, life: 2600, size: .13, rise: .34 }); this.changed(); });
     this.cue(1050, () => {
-      this.stopWater(); const left = this.sparks.filter(s => s.alive);
+      this.stopWater(); this.tidy(); const left = this.sparks.filter(s => s.alive);
       if (!left.length) { this.girl.cheer = this.clock; this.cue(900, () => this.slurp(1)); return; }
       this.phase = 'draw'; this.quiet = 0;
       const last = left.find(s => s.hidden);
@@ -316,7 +328,7 @@ export class Rescue {
       this.cue(1500, () => { this.big.pose = 'big-umbrella'; this.stopWater(); this.phase = 'draw'; this.quiet = 0; this.callSpots(); });
       return;
     }
-    this.phase = 'show'; this.used.push(got.id); this.used = [...new Set(this.used)]; this.big.got = got.id; this.big.gotAt = this.clock; this.play('ink_fix'); this.changed();
+    this.phase = 'show'; this.used.push(got.id); this.used = [...new Set(this.used)]; this.big.got = got.id; this.big.gotAt = this.clock; this.beaten = 1; this.play('ink_fix'); this.changed();
     const b = this.big, t = this.clock; b.pose = 'big-wow';
     const end = ms => { this.cue(ms, () => { b.alive = false; this.stopWater(); this.play('steam'); this.puffs.push({ kind: 'spark-steam', x: this.L.big[0], y: this.L.big[1] - .1, at: this.clock, life: 3000, size: .22, rise: .4 }); this.girl.cheer = this.clock; }); this.cue(ms + 1300, () => this.slurp(2)); };
     const leave = (ms, n = 4) => this.cue(ms, () => { const kind = SOURCES[got.id]; for (let i = 0; i < n; i++) if (kind.rests.length) this.leave(kind.rests[i % kind.rests.length], [this.L.big[0] + (i - 1.5) * .07, this.L.big[1] + .02 + (i % 2) * .035], got.id); });
@@ -329,6 +341,7 @@ export class Rescue {
     void t;
   }
   callSpots() {
+    if (this.broken) { this.cue(200, () => { if (this.phase === 'draw' && !this.live) this.nudge(); }); return; }
     let k = 0; for (const s of this.L.spots) if (!this.used.includes(s.id)) { this.cue(200 + k * 420, () => { this.wobble[s.id] = this.clock; this.play(SOURCES[s.id].call); }); k++; }
     this.cue(200 + k * 420, () => { if (this.phase === 'draw' && !this.live && this.tries > 1 && this.thirstyTold) this.nudgeRound(); this.thirstyTold = true; });
   }
@@ -349,7 +362,7 @@ export class Rescue {
       this.cue(1500, () => { this.stopWater(); this.phase = 'draw'; this.quiet = 0; this.callSpots(); });
       return;
     }
-    this.phase = 'show'; right.forEach((id, i) => { this.used.push(id); this.given.push(id); this.piles.push({ id, at: this.clock + i * 260 }); }); this.play('ink_fix'); this.changed();
+    this.phase = 'show'; right.forEach((id, i) => { this.used.push(id); this.given.push(id); this.piles.push({ id, at: this.clock + i * 260 }); }); if (!this.wish.some(id => !this.given.includes(id))) this.beaten = 2; this.play('ink_fix'); this.changed();
     if (this.wish.some(id => !this.given.includes(id))) { // one of the two: he likes it, and points at the other
       this.stuck.askAt = this.clock + 400; this.cue(700, () => { this.play(who.call); this.wobble.wish = this.clock; });
       this.cue(1500, () => { this.stopWater(); this.phase = 'draw'; this.quiet = 0; this.callSpots(); }); return;
@@ -386,7 +399,7 @@ export class Rescue {
       this.lines = []; this.read = null; this.path = null; this.act = next; this.phase = 'draw'; this.quiet = 0; this.got = null; this.thirsty = false; this.thirstyTold = false; 
       this.setFace('laugh', 700); this.play('shop_pop'); this.changed();
       if (next === 1) { this.big.pose = 'big-umbrella'; this.wobble.big = this.clock; this.play('giggle'); }
-      if (next === 2) { this.wish = this.L.spots.filter(s => !this.used.includes(s.id)).map(s => s.id).slice(0, wishesOn(this.plan.n)); this.given = []; this.stuck.askAt = this.clock; this.wobble.wish = this.clock; this.play(STUCK[this.plan.who].call); this.changed(); }
+      if (next === 2) { this.wish = this.wishes(); this.given = []; this.stuck.askAt = this.clock; this.wobble.wish = this.clock; this.play(STUCK[this.plan.who].call); this.changed(); }
       if (next === 3) this.startSneeze();
     });
   }
@@ -403,7 +416,7 @@ export class Rescue {
   }
   achoo() {
     if (this.phase !== 'full') return;
-    this.phase = 'show'; this.hand(null); this.setFace('sneeze'); this.play('elephant_in');
+    this.phase = 'show'; this.earned({ hoses: this.hoses, used: this.used, tries: this.tries }); this.hand(null); this.setFace('sneeze'); this.play('elephant_in');
     this.cue(900, () => {
       this.setFace('laugh'); this.play('elephant_sneeze'); this.wobble.engine = this.clock; this.blast = this.clock;
       const from = this.L.out, ids = this.used.length ? this.used : ['ducks']; let k = 0;
@@ -455,6 +468,7 @@ export class Rescue {
     if (this.phase === 'full') { this.hand({ tap: this.enginePoint(ENGINE_ART.cheek) }); if (++this.fullHints > 4) this.achoo(); return; }
     this.fullHints = 0;
     const tip = this.read?.path.length ? this.read.tip : this.L.out, t = this.targets()[0]; if (!t) return;
+    if (this.broken) { this.hand({ route: this.broken }); return; }
     const near = this.targets().reduce((a, b) => far(tip, [b.x, b.y]) < far(tip, [a.x, a.y]) ? b : a);
     this.hand({ route: this.routeTo(tip, near) });
   }

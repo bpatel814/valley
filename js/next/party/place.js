@@ -89,7 +89,7 @@ export class Place {
   person(id, spots, { pose = 'standing', on = this.floor, size, art, extra = {}, label = id, tap } = {}) {
     const b = press('np-person', label); b.dataset.who = id; this.at(b, spots); const body = make('span', 'np-body'), img = make('img'); img.alt = ''; img.draggable = false; body.append(img); b.append(body); on.append(b);
     const p = { id, b, body, img, base: pose, extra, own: !!art, art: art || (name => personPose(id, name)), size: size || (name => POSE_SIZE[id + '/' + name] || CHILD[id] || 1) }; this.people.set(id, p); this.wear(p, pose);
-    b.addEventListener('click', () => { if (this.phase === 'show') return; if (tap && !this.busy) tap(p); else { this.play(sfx.familyCue?.(id) || 'pop'); this.hop(id); } });
+    b.addEventListener('click', () => { if (this.phase === 'show') return; if (this.busy) { this.hop(id, .6); return; } if (tap) tap(p); else { this.play(sfx.familyCue?.(id) || 'pop'); this.hop(id); } });
     return p;
   }
   wear(p, pose) { const own = p.extra[pose], name = p.own ? pose : poseFor(p.id, pose); p.img.src = own ? own[0] : p.art(name); p.b.style.setProperty('--size', own ? own[1] : p.size(name)); p.b.style.setProperty('--shift', (own?.[2] || 0) + '%'); p.b.style.setProperty('--lift', (own?.[3] || 0) + '%'); p.now = pose; }
@@ -111,7 +111,7 @@ export class Place {
     const need = needsOf(this.now.id).find(n => n.kind === kind), { b, inner } = this.needs.get(kind);
     if (this.script.tap?.[kind]?.(this)) return;
     // An empty place answers at once, whatever joke is still running. What she made can wait its turn.
-    if (this.now.made[kind]) { if (this.busy) return; this.hop(inner, 1.2); await this.once(() => this.script.again?.[kind]?.(this)); return; }
+    if (this.now.made[kind]) { if (this.busy) { if (this.phase !== 'show') this.hop(inner, .5); return; } this.hop(inner, 1.2); await this.once(() => this.script.again?.[kind]?.(this)); return; }
     this.play('wall_toe'); this.hop(inner, 1); this.pose(this.spec.host, 'cheer', 900);
     if (need.pick) { await this.choose(need, b); return; }
     await this.go(need, need.word ? { word: need.word } : need.id ? { id: need.id } : need.act ? { act: need.act } : {});

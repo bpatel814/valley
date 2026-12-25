@@ -55,15 +55,16 @@ export class CarAct extends Act {
     this.driver = s.add({ x: me.x, y: 0, z: 5.5, draw: (g, u) => { if (!img) return; const q = k * u, h = 62 * q, w = h * img.width / img.height; g.beginPath(); g.moveTo(-21 * q, -42 * q); g.lineTo(-14 * q, -62 * q); g.lineTo(14 * q, -62 * q); g.lineTo(23 * q, -42 * q); g.closePath(); g.fillStyle = '#dff3fb'; g.fill(); g.clip(); g.drawImage(img, -w * 0.44, -63 * q + Math.abs(Math.sin(this.turn)) * q, w, h); } });
     s.play('beep');
     const n = this.many([3, 4, 5, 6, 7]), stops = [[0.16, 0.52], [0.86]], places = ['lane', 'snow', 'beach']; let i = 0;
-    await s.to(me, { x: 0.15 }, 500); void Promise.all(places.map(p => PLACES[p] && s.constructor && null));
+    const narrow = s.wide < 110, home = narrow ? 0.22 : 0.13, first = narrow ? 0.52 : 0.42;   // whole enough in the picture while it waits for her
+    await s.to(me, { x: home }, 500); void Promise.all(places.map(p => PLACES[p] && s.constructor && null));
     for (let place = 0; place < 3 && i < n; place++) {
-      const here = Math.ceil((n - i) / (3 - place)), waiting = Array.from({ length: here }, (_, k) => { const [who, h] = RIDERS[i + k]; return s.add({ who, img: this.img[who], x: here === 1 ? 0.62 : 0.42 + k * (0.4 / Math.max(1, here - 1)), h, z: 6, shadow: h * 0.35 }); });
+      const here = Math.ceil((n - i) / (3 - place)), waiting = Array.from({ length: here }, (_, k) => { const [who, h] = RIDERS[i + k]; return s.add({ who, img: this.img[who], x: here === 1 ? 0.62 : first + k * ((0.82 - first) / Math.max(1, here - 1)), h, z: 6, shadow: h * 0.35 }); });
       for (const r of waiting) {
         void s.script(async () => { while (!r.up) { await s.hop(r, {}, { high: 4, ms: 300 }); await s.wait(500); } });
         await this.driveTo(r.x - 0.17); r.up = true; s.play('spring'); const top = me.y + me.size * 0.67 + this.stack.reduce((sum, q) => sum + q.h * 0.62, 0); await s.wait(180);
         await s.hop(r, { x: me.x, y: top }, { ms: 480, high: 14 }); r.z = 5 - this.stack.length * 0.01; r.shadow = 0; this.stack.push(r); i++; this.room.count(this.stack.length); void s.to(me, { sy: 1 }, 260, 'back', { sy: 0.92 });
       }
-      if (i < n) { await this.driveTo(0.96); this.speed = 14; await s.to(me, { x: 1.35 }, 420, 'in'); await s.place(places[place + 1]); me.x = -0.32; await s.to(me, { x: 0.12 }, 620, 'out'); this.speed = 0; }
+      if (i < n) { /* off by itself while it is still whole in the picture, never parked half out of it */ await this.driveTo(Math.max(me.x + 0.05, 0.72)); this.speed = 14; await s.to(me, { x: 1.35 }, 420, 'in'); await s.place(places[place + 1]); me.x = -0.32; await s.to(me, { x: home }, 620, 'out'); this.speed = 0; }
     }
     // Off the last little hill, a stop, and the whole tower keeps going.
     await this.driveTo(0.72); s.play('squeak'); s.shake = 0.6; this.tip = 0; void s.to(this, { tip: 0.16 }, 160); const n2 = this.stack.length;

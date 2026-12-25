@@ -6,10 +6,8 @@
 .sr-wall .is-tall, .sr.is-upright .sr-wall .is-wide { display: none; }
 .sr.is-upright .sr-wall .is-tall { display: block; }
 .sr-scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
-.sr-grid { position: absolute; left: 11%; right: 9%; top: max(11%, 100px); bottom: 7%; display: grid; grid-template: repeat(2, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr)); gap: 34px 28px; }
-.sr.is-upright .sr-grid { left: 6%; right: 6%; top: max(13%, 112px); bottom: 5%; grid-template: repeat(3, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr)); gap: 26px; }
-.sr.has-day .sr-grid { left: 9%; right: 7%; top: max(12%, 100px); grid-template: repeat(2, minmax(0, 1fr)) / 1.35fr repeat(3, minmax(0, 1fr)); }
-.sr.is-upright.has-day .sr-grid { left: 6%; right: 6%; top: max(11%, 112px); bottom: 4%; grid-template: 1.25fr repeat(3, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr)); gap: 24px 26px; }
+.sr-grid { position: absolute; left: 9%; right: 7%; top: max(12%, 100px); bottom: 7%; display: grid; grid-template: repeat(2, minmax(0, 1fr)) / 1.35fr repeat(3, minmax(0, 1fr)); gap: 34px 28px; }
+.sr.is-upright .sr-grid { left: 6%; right: 6%; top: max(11%, 112px); bottom: 4%; grid-template: 1.25fr repeat(3, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr)); gap: 24px 26px; }
 .sr-day-book { position: relative; grid-row: span 2; margin-top: 44px; min-width: 0; min-height: 0; padding: 0; border: 0; background: none; transition: transform .16s ease-out; }
 .sr.is-upright .sr-day-book { grid-row: auto; grid-column: span 2; margin: 0 16%; }
 .sr-day-book:active { transform: translateY(6px) scale(.985); }

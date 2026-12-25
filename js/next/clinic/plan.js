@@ -6,6 +6,8 @@ import { cleanMarks } from '../shop/save.js';
 import { cleanNotes } from '../notes.js';
 
 const ART = 'assets/art/final/', DOC = ART + 'doctor/';
+// Bear, Chellar, the caterpillar and Pip are painted for this room, in the same hand as the room and its doctor. The old doctor's room keeps its own.
+const HERE = ART + 'next/clinic/', painted = (id, signs, more) => who(id, Object.fromEntries(Object.entries(signs).map(([sign, look]) => [sign, HERE + id + '-' + look + '.webp'])), { well: HERE + id + '-well.webp', ...more });
 /** `sign` is what she sees at once. The rest is what the tools find. */
 export const CAUSES = Object.freeze({
   cold: { sign: 'shiver', temp: 'cold', fix: 'blanket', line: 'doctor_rule_blanket' },
@@ -27,16 +29,16 @@ const old = Object.fromEntries(OLD.map(p => [p.id, p]));
 // How each friend looks for each sign. Points are hundredths of their own picture.
 const who = (id, signs, more = {}) => ({ id, signs, well: DOC + id + '-well.webp', chest: old[id].chest, arm: old[id].arm, ear: old[id].ear, sound: old[id].sound, tummy: [50, 74], ...more });
 export const FRIENDS = Object.freeze({
-  bear: who('bear', { shiver: ART + 'next/clinic/bear-chilly.webp', sneeze: DOC + 'bear-sneezy.webp', tummy: DOC + 'bear-poorly.webp', owie: DOC + 'bear-scrape.webp' }, { spot: [76, 73] }),
+  bear: painted('bear', { shiver: 'chilly', sneeze: 'sneezy', tummy: 'poorly', owie: 'scrape' }, { spot: [64, 72] }),
   kitty: who('kitty', { shiver: ART + 'next/clinic/kitty-chilly.webp', sneeze: DOC + 'kitty-sneezy.webp', owie: DOC + 'kitty-poorly.webp' }, { spot: [37, 16] }),
   // Painted with her paw at her mouth. Her own painted claws go on top once she has them.
   kitten: { id: 'kitten', signs: { nibble: ART + 'next/clinic/kitten-nibble.webp' }, well: ART + 'next/clinic/kitten-well.webp', chest: [54, 64], arm: [84, 60], ear: [78, 17], tummy: [50, 78], paw: [27, 60], sound: 'meow' },
-  chellar: who('chellar', { shiver: DOC + 'chellar-chilly.webp', sneeze: DOC + 'chellar-sneezy.webp', owie: DOC + 'chellar-poorly.webp' }, { spot: [70, 51] }),
+  chellar: painted('chellar', { shiver: 'chilly', sneeze: 'sneezy', owie: 'poorly' }, { spot: [70, 51] }),
   daddy: who('daddy', { sneeze: DOC + 'daddy-poorly.webp' }, { tall: true }),
   dada: who('dada', { tummy: ART + 'people/dada/snowman.webp', owie: DOC + 'dada-poorly.webp' }, { tall: true, spot: [43, 12], tummy: [50, 48] }),
   mama: who('mama', { shiver: ART + 'next/clinic/mama-chilly.webp', owie: DOC + 'mama-cut.webp' }, { tall: true, spot: [80, 35] }),
-  caterpillar: who('caterpillar', { sneeze: DOC + 'caterpillar-sneezy.webp' }, { well: ART + 'characters/caterpillar_happy.webp' }),
-  pip: who('pip', { owie: DOC + 'pip-scrape.webp' }, { well: ART + 'characters/pip_happy.webp', spot: [85, 75] }),
+  caterpillar: painted('caterpillar', { sneeze: 'sneezy' }),
+  pip: painted('pip', { owie: 'scrape' }, { spot: [85, 75] }),
 });
 export const cardArt = id => DOC + 'card-' + id + '.webp';
 export const PER_VISIT = 4;

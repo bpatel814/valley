@@ -54,7 +54,7 @@ function loadStyles() {
 }
 
 /** One short line for the one thing to fix, by what kind of line is missing. */
-const LINES = { bar: 'ink_bar', leg: 'ink_leg', curve: 'ink_curve', join: 'ink_join', keep: 'ink_keep', start: 'ink_start', found: 'ink_spot', fits: 'ink_match' };
+const LINES = { bar: 'ink_bar', leg: 'ink_leg', curve: 'ink_curve', join: 'ink_join', keep: 'ink_keep', start: 'ink_start', fits: 'ink_match' };
 function clueLine(d) {
   if (d.why === 'short') return d.name === 'round' ? LINES.join : LINES.keep;
   const name = d.name || '';
@@ -106,17 +106,18 @@ export class WordStrip {
     this._ro?.observe(this.el);
     this._onResize = () => this.relayout();
     addEventListener('resize', this._onResize);
-    this._onVisible = () => { this.coach.quietSince = clock(); this.coach.rung = 0; };
+    this._onVisible = () => { this.coach.quietSince = clock(); this.coach.rung = 0; if (document.hidden) this.finishNow(); };
     document.addEventListener('visibilitychange', this._onVisible);
 
     if (resume) this.coach.restore(resume);
     if (new Set(this.word).size === 0) this.finished = true;
-    this.finished = this.finished || (!!resume && this.coach.done && !this.stay);
-    this._told = this.coach.done;
+    // Whole when she left, and not handed over yet: it is now. `told` says it was counted then.
+    this._told = this.coach.done && this.stay; this._counted = !!resume?.told;
     this.relayout(true);
     this.coach.quietSince = clock();
     this.coach.announce();
     // What she has learned so far may still be on its way from the shelf.
+    if (resume && this.coach.done && !this.stay) this._settle();
     if (!this._stagesGiven && !resume) void memory.ready().then(() => this._useStages(memory.shownFor(this.word), memory.unsureFor(this.word)));
     this._tick = t => this._frame(t);
     this._raf = requestAnimationFrame(this._tick);
@@ -318,8 +319,9 @@ export class WordStrip {
       if (d.type === 'step') play(this.readsWord && (this.coach.done || d.letterDone.length)
         ? SOUND.step : d.fixed ? SOUND.fix : d.letterDone.length ? SOUND.done : SOUND.step);
       for (const index of d.letterDone) this._letterDone(index);
-      // A repair is worth a word, once. When it finished the letter, the letter is what is said.
-      if (d.fixed && !d.letterDone.length && !this._fixes++) this._later(550, () => this._say(LINES.found, 'found'));
+      // The try after a line that missed is worth a word, once, and the word has to be true: a clue may have
+      // shown her the place, and a part left for later was no gap. When it finished the letter, the letter is said.
+      if (d.again && !d.letterDone.length && !this._fixes++) this._later(550, () => this._say(LINES.fits, 'found'));
       // Drawn from the other end it still counts; the usual way runs along it once.
       if (d.turned && !this.coach.done && !d.fixed) this._later(620, () => { if (!this._live) this.look.event('coach:way', { part: this.coach.partId(d.turned.letter, d.turned.parts[0]) }); });
       this._focus();
@@ -401,19 +403,23 @@ export class WordStrip {
   /** The word is whole. Wait for her hand to really leave the page before anything moves. */
   _settle() {
     clearTimeout(this._doneTimer);
-    this._doneTimer = setTimeout(() => {
-      if (!this.el || this.finished) return;
-      if (this._live || !this.coach.done || this._told) return;
-      this._told = true;
-      this.finished = !this.stay;
-      this.el.classList.toggle('is-done', this.finished);
-      const letters = this.coach.letters.map(l => ({ index: l.index, char: l.char, ...this.coach.result(l.index) }));
-      const sheet = this.drawing ? null : this.getSheet(), state = this.state();
-      const result = { word: this.word, purpose: this.purpose, marks: sheet?.strokes || [], sheet, state, letters, independent: letters.every(l => l.independent) };
-      if (this.record) void memory.finish(result).catch(() => {});
-      this._paintTools();
-      this.onDone(result);
-    }, this.settleMs);
+    this._doneTimer = setTimeout(() => this.finishNow(), this.settleMs);
+  }
+  /** Hand it over: her hand has left the page, or she is leaving and the word is already hers. */
+  finishNow() {
+    clearTimeout(this._doneTimer);
+    if (!this.el || this.finished || this._live || !this.coach.done || this._told) return false;
+    this._told = true;
+    this.finished = !this.stay;
+    this.el.classList.toggle('is-done', this.finished);
+    const letters = this.coach.letters.map(l => ({ index: l.index, char: l.char, ...this.coach.result(l.index) }));
+    const sheet = this.drawing ? null : this.getSheet(), state = this.state();
+    const result = { word: this.word, purpose: this.purpose, marks: sheet?.strokes || [], sheet, place: sheet && this.getPlace(), state, letters, independent: letters.every(l => l.independent) };
+    if (this.record && !this._counted) void memory.finish(result).catch(() => {});
+    this._counted = true;
+    this._paintTools();
+    this.onDone(result);
+    return true;
   }
 
   // -------------------------------------------------------------------- tools
@@ -593,7 +599,13 @@ export class WordStrip {
     return { ...marksFrom(this.word, this.coach.printed(), { color: this.ink.color, colors: this.ink.colors, width: this.ink.width }), complete: this.coach.done };
   }
 
-  state() { return this.coach.state(); }
+  /** Where she really wrote it, in px of the host: { w, h, strokes: [{ letter, color, points: [[x, y]] }] }. */
+  getPlace() {
+    const host = this.host.getBoundingClientRect(), page = this.page.getBoundingClientRect(), dx = page.left - host.left, dy = page.top - host.top;
+    return { w: host.width, h: host.height, strokes: this.coach.strokes.map(s => ({ letter: s.letter, color: s.c || this.color(s.letter), points: this._strokePx(s.letter, s.pts).map(p => [p.x + dx, p.y + dy]) })) };
+  }
+
+  state() { const s = this.coach.state(); return this._told && !this.stay && this.coach.done ? { ...s, told: true } : s; }
   /** The same thing by the name the shop uses. */
   snapshot() { return this.state(); }
   get done() { return this.coach.done; }

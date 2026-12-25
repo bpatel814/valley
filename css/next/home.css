@@ -106,7 +106,7 @@ canvas.next-shop-sign { border-radius:50%; }
 .is-night :is(.next-customer, .next-visitor, .valley-family-visitor) { visibility:hidden; }
 /* Nothing on a sleeping valley should be brighter than the lantern: the way on and the grown-up corners dim too. */
 #app .next-home.is-night > .next-more { filter:brightness(.6) saturate(.8) drop-shadow(0 3px 0 #1d163559); animation:none; }
-.next-home.is-night > .next-grown, .next-home.is-night > .mute, #app:has(.next-home.is-night) ~ #parent-entry, :root:has(.next-home.is-night) #parent-entry { filter:brightness(.66) saturate(.8); }
+.next-home.is-night > .mute, #app:has(.next-home.is-night) ~ #parent-entry, :root:has(.next-home.is-night) #parent-entry { filter:brightness(.66) saturate(.8); }
 
 /* What waits under the tree is big enough to see from the path. */
 .next-field .valley-keepsake-tree .keepsake-waiting { width:52%; height:52%; right:-20%; bottom:-6%; }
@@ -128,18 +128,6 @@ canvas.next-shop-sign { border-radius:50%; }
 .next-home > .next-more.is-down { transform:scale(.94); }
 .next-home > .next-back { top:max(var(--gutter,14px), env(safe-area-inset-top)); left:max(var(--gutter,14px), env(safe-area-inset-left)); }
 .next-home > [hidden] { display:none !important; }
-.next-grown {
-  position:absolute; z-index:150; top:max(var(--gutter,14px), env(safe-area-inset-top)); /* past the spot of the way-home door */ left:calc(max(var(--gutter,14px), env(safe-area-inset-left)) + 118px);
-  display:flex; align-items:stretch; gap:8px;
-}
-.next-chip {
-  box-sizing:border-box; display:flex; align-items:center; gap:8px; min-height:56px; margin:0; padding:6px 14px; border:2px solid #8f7a66;
-  border-radius:18px; background:#fffaf0e8; color:#4a3b34; font:700 15px/1.2 system-ui,-apple-system,'Segoe UI',sans-serif; cursor:pointer; touch-action:manipulation; text-align:left;
-}
-.next-chip { flex-direction:column; align-items:flex-start; justify-content:center; gap:1px; font-size:14px; }
-.next-chip span { font-weight:500; font-size:12.5px; }
-.next-chip.is-down { background:#ffeccb; }
-.next-chip--title { position:absolute; left:max(var(--gutter,14px), env(safe-area-inset-left)); bottom:max(var(--gutter,14px), env(safe-area-inset-bottom)); z-index:6; }
 body:has(.next-home) #parent-entry .rv-parent-entry.is-compact, body:has(.next-home) #parent-entry.rv-parent-entry.is-compact { width:64px; min-width:64px; min-height:64px; }
 #parent-entry.is-set-aside { display:none; }
 

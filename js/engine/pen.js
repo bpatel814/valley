@@ -404,6 +404,9 @@ export class PenInput {
   _silence() { return this._now() - (this._heardAt ?? -Infinity); }
 
   _onDown(e) {
+    // Not heard since the page lost the front, and now a new contact of the same kind: that one
+    // has gone. (A second finger may land beside the first; a pen or a mouse is only ever one.)
+    if (this._pause && this.activeId !== null && e.pointerType === this.activeType && e.pointerType !== "touch") this._finish({ pointerId: this.activeId, type: "lost-lift" }, true);
     if (e.pointerType === "pen") {
       this._notePen();
       // Whatever was waiting to prove itself is the hand that holds this pen.
@@ -493,7 +496,8 @@ export class PenInput {
     touch.wide ||= this._memory.wide(e);
     for (const ev of samplesOf(e)) touch.samples.push({ ...sampleOf(ev), pointerId: e.pointerId, pointerType: "touch" });
     if (touch.samples.length > 600) touch.samples.splice(1, touch.samples.length - 600);
-    const travel = Math.hypot(e.clientX - touch.down.clientX, e.clientY - touch.down.clientY);
+    const from = p => Math.hypot(p.clientX - touch.down.clientX, p.clientY - touch.down.clientY), travel = from(e);
+    touch.reach = Math.max(touch.reach || 0, ...samplesOf(e).map(from));
     if (!this.allowFinger || !touchProven({ travel, ms: this._now() - touch.at, wide: touch.wide, soon: touch.soon })) return true;
     if (this.activeId !== null) {
       if (this.activeType !== "pen" || this._silence() <= STUCK_PEN_MS) return true;
@@ -616,7 +620,7 @@ export class PenInput {
       if (this.activeId !== e.pointerId) {
         const now = this._now();
         const tap = !touch.wide && now - touch.at < TAP_MS && (this.taps || now - this._memory.penAt >= TAP_AFTER_PEN_MS) &&
-          Math.hypot(e.clientX - touch.down.clientX, e.clientY - touch.down.clientY) < PROOF_PX;
+          touch.reach < PROOF_PX;              // the farthest it went: a quick circle ends where it began
         if (!tap || this.activeId !== null) { this._unproven.delete(e.pointerId); return; }
         if (!this._ink(e.pointerId)) return;
       }

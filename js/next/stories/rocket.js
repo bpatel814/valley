@@ -16,8 +16,8 @@ const SKY = [[.42, .20], [.66, .34], [.93, .40], [.20, .16], [.60, .11], [.44, .
 export const MOST = 40;
 
 export default class Rocket {
-  constructor({ now = null, visits = 0, done = () => {}, changed = () => {}, tools = () => {} } = {}) {
-    Object.assign(this, { visits, done, changed, tools }); this.files = FILES; this.marks = (now?.marks || []).map(m => ({ c: m.c, p: m.p.map(([x, y]) => [x / 1000, y / 1000]) })); this.count = countFrom(visits); this.phase = 'draw'; this.trails = []; this.smoke = []; this.bits = []; this.got = []; this.patience = new Patience(5600, 9000); this.lean = 0; this.shake = 0; this.blasts = 0;
+  constructor({ now = null, visits = 0, done = () => {}, earned = () => {}, changed = () => {}, tools = () => {} } = {}) {
+    Object.assign(this, { visits, done, earned, changed, tools }); this.files = FILES; this.marks = (now?.marks || []).map(m => ({ c: m.c, p: m.p.map(([x, y]) => [x / 1000, y / 1000]) })); this.count = countFrom(visits); this.phase = 'draw'; this.trails = []; this.smoke = []; this.bits = []; this.got = []; this.patience = new Patience(5600, 9000); this.lean = 0; this.shake = 0; this.blasts = 0;
   }
   layout(s) {
     this.s = s; const { w, h, tall } = s; this.ground = h * (tall ? .855 : .90); this.pad = tall ? [w * .24, h * .80] : [w * .27, h * .86]; this.padTop = [this.pad[0], this.pad[1] - .052]; this.button = tall ? [w * .17, h * .955] : [w * .075, h * .93]; this.bs = tall ? .22 : .2;
@@ -81,7 +81,7 @@ export default class Rocket {
     if (left || right) { s.play('boing'); this.road = Array.from({ length: 14 }, (_, i) => [lerp(ax, left ? .34 : s.w - .28, i / 13), lerp(ay, .30, i / 13)]); this.d = 0; this.measured = null; return; } // never parked under a button
     if (ay < this.ground - .17) return; const all = this.got.length === this.stars.length;
     if (!all) { s.play('boing'); const x = this.at[0]; this.road = Array.from({ length: 20 }, (_, i) => { const k = i / 19; return [x + .05 * k, lerp(this.at[1], this.s.h * .45, k) - .06 * Math.sin(Math.PI * k)]; }); this.d = 0; this.measured = null; return; }
-    const near = this.crowd.find(q => q.who !== 'cat' && Math.abs(q.x - this.at[0]) < .10); this.landed = near && near.who !== 'ba' ? near.who : near ? 'ba' : 'lawn'; this.phase = 'down'; this.tools(); this.downAt = s.clock; this.downFrom = this.at.slice(); this.downTo = near ? [near.x, near.y - .30] : [this.at[0], this.ground + .02]; s.play(near ? 'boing' : 'shop_plop'); this.changed();
+    const near = this.crowd.find(q => q.who !== 'cat' && Math.abs(q.x - this.at[0]) < .10); this.landed = near && near.who !== 'ba' ? near.who : near ? 'ba' : 'lawn'; this.phase = 'down'; this.tools(); this.downAt = s.clock; this.downFrom = this.at.slice(); this.downTo = near ? [near.x, near.y - .30] : [this.at[0], this.ground + .02]; s.play(near ? 'boing' : 'shop_plop'); this.earned({ who: this.landed, marks: this.packed() });
     s.cue(900, () => { this.outAt = s.clock; s.play('giggle'); }); s.cue(2300, () => { this.gift = s.clock; s.play('twinkle'); }); s.cue(3200, () => { this.nod = s.clock; s.play('ding'); }); s.cue(4300, () => { this.wind(); s.play('market_joke'); }); s.cue(6200, () => { this.phase = 'end'; this.done({ who: this.landed, marks: this.packed() }); });
   }
   packed() { return this.marks.map(m => ({ c: m.c, p: m.p.map(([x, y]) => [Math.round(x * 1000), Math.round(y * 1000)]) })); }

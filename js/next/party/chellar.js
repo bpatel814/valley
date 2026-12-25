@@ -31,7 +31,7 @@ function catLooks(p, pose, left = p.catLeft) {
   p.catPose = pose; p.catLeft = left; p.catPic.src = ART + CAT[pose] + '.webp'; p.catBody.style.transform = left ? 'scaleX(-1)' : ''; const [x, y, w] = FACE[pose];
   for (const el of p.catBody.querySelectorAll('.np-worn')) { const [dx, dy, k] = WORN[el.dataset.worn]; Object.assign(el.style, { left: x + dx * w / 100 + '%', top: y + dy * w / 100 + '%', width: w * k + '%' }); }
 }
-const WORN = { glasses: [0, 4, .92], cone: [2, -88, .86], hat: [0, -84, .66], spider: [0, -70, .62] };
+const WORN = { glasses: [0, 4, .92], cone: [6, -48, .86], hat: [0, -84, .66], spider: [0, -70, .62] };
 function wear(p, what, el) { const w = make('span', 'np-worn np-worn--' + what); w.dataset.worn = what; w.append(el); p.catBody.append(w); catLooks(p, p.catPose); return w; }
 const picture = src => Object.assign(new Image(), { src: ART + src + '.webp', alt: '' });
 /** He goes somewhere: `x`, `y` are his feet, in the yard's own pixels. */
@@ -155,7 +155,7 @@ export default {
     // He sits between the back of the box and the front of it, so there are two of them.
     p.boxBack = p.prop('next/party/box.webp', BIG.box, 'np-box'); p.boxBack.style.zIndex = 94; p.box_ = p.need('word', BIG.box, 'np-box'); p.box_.style.zIndex = 98; p.box_.prepend(Object.assign(new Image(), { src: ART + 'next/party/box.webp', alt: '', className: 'np-skin' }));
     p.catEl = p.at(press('np-cat np-cat--box', 'Chellar'), BIG.cat); p.catBody = make('span', 'np-catbody'); p.catPic = Object.assign(new Image(), { alt: '' }); p.catBody.append(p.catPic); p.catEl.append(p.catBody); p.catEl.style.zIndex = 95; p.floor.append(p.catEl); const c = spot(p, 'cat'); p.catHome = { x: c.x, y: c.y }; p.catAt = { ...p.catHome }; catLooks(p, 'sit', false);
-    p.catEl.addEventListener('click', () => { if (p.phase === 'show') return; p.play(p.now.made.cone ? 'kitten_ask' : 'meow'); p.hop(p.catBody, .8); });
+    p.catEl.addEventListener('click', () => { p.hop(p.catPic, .8); if (!p.busy) p.play(p.now.made.cone ? 'kitten_ask' : 'meow'); });
     p.person('veer', BIG.veer, { pose: w[0], label: 'Veer', tap: () => { p.play(p.phase === 'build' ? w[1] : 'giggle'); p.hop('veer', 1.2); } });
     p.resize = new ResizeObserver(() => { const s = spot(p, 'cat'), moved = p.catAt.x === p.catHome.x && p.catAt.y === p.catHome.y; p.catHome = { x: s.x, y: s.y }; if (moved) { p.catAt = { ...p.catHome }; p.catEl.style.transform = ''; } }); p.resize.observe(p.root);
     for (const who of ROW) for (const pose of STATUE[who]) new Image().src = ART + 'people/' + who + '/' + pose + '.webp'; for (const c2 of Object.values(CAT)) new Image().src = ART + c2 + '.webp';

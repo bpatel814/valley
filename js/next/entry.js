@@ -62,7 +62,9 @@ export const openOldValley = () => switchValley(false, 'door');
 /** The big gold sign on the usual map and the title. Returns the element, or null. */
 export function mountNextSign(root, place) {
   if (!nextHomeAvailable()) return null;
-  if (nextHomeOn()) { if (place === 'title') root.append(versionChip(root, 'next-chip--title')); return null; }
+  // Nothing for grown-ups on her pages: What's new and the old Valley are behind the gear. The label
+  // that stood here took a random tap to a page of text, and the next one to the old game (audit, Dec 25).
+  if (nextHomeOn()) return null;
   const wrap = el('div', 'next-sign-wrap next-sign-wrap--' + place);
   const says = newValleyFirst() ? 'Back to the new Valley' : 'Try the new Valley';
   const sign = button('next-sign', says, () => {
@@ -82,15 +84,6 @@ export function mountNextSign(root, place) {
   // Its first tap should not wait for code: fetch the new home while she looks.
   setTimeout(() => { if (wrap.isConnected) void import('./home.js').catch(() => {}); }, 1200);
   return wrap;
-}
-
-/** On the new home, for a grown-up: what's new, and in that sheet the way back to the old Valley.
- * It used to be a button of its own where the way-home door stands in every room, so a child who
- * tapped the door twice landed in the old game, and stayed there (found by a cold play, Dec 24). */
-export function versionChip(root, cls = '') {
-  const b = button('next-chip ' + cls, 'What’s new, for grown-ups', () => openNews(root));
-  b.append(el('strong', '', 'What’s new'), el('span', '', whenText(BUILT_AT)));
-  return b;
 }
 
 // ---- What's new, and which version is really open -------------------------------

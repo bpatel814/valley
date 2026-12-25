@@ -49,10 +49,13 @@ export class SpiderAct extends Act {
       if (Math.abs(q.x - me.x) < 0.085 && !q.air) { if (q.leaps > 0) { q.leaps--; void s.script(() => this.over(q)); } else { q.got = true; this.quarry = null; } }
     }
     // Everybody it has tickled runs along behind it.
-    let lead = me; const gap = Math.min(0.17, 23 / s.wide);
+    // They line up on the side with room for all of them, so nobody is squashed at
+    // the edge, and at the end nobody stands behind the pictures she can pick next.
+    const n = this.team.length, way = this.way || 1, end = this.phase === 'after' ? 0.82 : 0.95, roomOn = w => (w > 0 ? me.x - 0.08 : end - 0.03 - me.x), side = roomOn(way) < n * 0.075 && roomOn(-way) > roomOn(way) ? -way : way;
+    let lead = me; const gap = Math.max(0.05, Math.min(0.17, 23 / s.wide, roomOn(side) / Math.max(1, n)));
     for (const a of this.team) {
       if (a.busy) { lead = a; continue; }
-      const want = Math.max(0.05, Math.min(0.95, lead.x - (this.way || 1) * gap)) - a.x, run = Math.sign(want) * Math.min(Math.abs(want), sec * 0.66); a.x += Math.abs(want) > 0.012 ? run : 0;
+      const want = Math.max(0.05, Math.min(end, lead.x - side * gap)) - a.x, run = Math.sign(want) * Math.min(Math.abs(want), sec * 0.66); a.x += Math.abs(want) > 0.012 ? run : 0;
       if (Math.abs(want) > 0.02) { a.wasRunning = 260; a.mirror = want < 0; } else a.wasRunning = (a.wasRunning || 0) - dt;
       const moving = a.wasRunning > 0; a.y = moving ? Math.abs(Math.sin(s.t / 92 + a.n)) * 4 : 0; a.rot = moving ? Math.sin(s.t / 92 + a.n) * 0.07 : 0; this.put(a, moving ? 'run' : 'laugh'); lead = a;
     }

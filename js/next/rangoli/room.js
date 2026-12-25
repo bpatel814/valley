@@ -4,12 +4,12 @@
 // Nothing is ever right or wrong here. The broom takes a line back, or sweeps the step clean.
 import router, { homeButton, muteButton } from '../../world/router.js';
 import settings from '../../state/settings.js';
+import bus from '../../world/bus.js';
 import session from '../../state/session.js';
 import speech from '../../audio/speech.js';
 import sfx from '../../audio/sfx.js';
 import { beats, renew } from '../../world/canvas-care.js';
 import { PenInput } from '../../engine/pen.js';
-import { quickTaps } from '../quick-tap.js';
 import { pictureOf } from '../entry.js';
 import { personPose } from '../../data/people.js';
 import { poseArt } from '../ba/plan.js';
@@ -57,9 +57,9 @@ class Step {
     this.hand = add(pictureOf(ART + 'ui/hand.webp', 'rg-hand')); this.hand.hidden = true;
     this.home = homeButton(); this.mute = muteButton(); r.append(this.home, this.mute);
     this.cg = this.floor.getContext('2d'); this.g = this.over.getContext('2d'); this.ng = this.wet.getContext('2d'); this.ag = this.air.getContext('2d'); this.sg = this.shade.getContext('2d');
-    this.pen = new PenInput(this.pad, { onStrokeStart: p => this.down(p), onStrokeMove: p => this.move(p), onStrokeEnd: (_, info) => { this.up(info); if (this.due) { this.due = false; this.arrange(); } }, restingTouch: true, whenPaperMoves: 'hold', laidOut: () => [Math.round(this.L.round.d), Math.round(this.L.round.d)] });
-    // A finger's tap straight after a Crayon line pours colour too (quick-tap.js).
-    this.taps = quickTaps(this.pad, this.pen, p => { if (this.alive && !this.live) { this.down(p); this.up({}); } });
+    this.pen = new PenInput(this.pad, { allowFinger: !settings.get().penOnly, taps: true, onStrokeStart: p => this.down(p), onStrokeMove: p => this.move(p), onStrokeEnd: (_, info) => { this.up(info); if (this.due) { this.due = false; this.arrange(); } }, restingTouch: true, whenPaperMoves: 'hold', laidOut: () => [Math.round(this.L.round.d), Math.round(this.L.round.d)] });
+    // A grown-up can switch "Pencil only" on or off while the step is open.
+    this.offPen = bus.on('settings:changed', () => this.pen?.setAllowFinger(!settings.get().penOnly));
     r.addEventListener('pointerdown', () => this.stir(), true); r.addEventListener('pointermove', e => { if (e.buttons) this.stir(); }, true); r.addEventListener('contextmenu', e => e.preventDefault());
     // Turning the iPad with a line half drawn: the line is finished where it began, then the step is laid out again.
     this.observer = new ResizeObserver(() => { if (this.pen?.drawing) this.due = true; else this.arrange(); }); this.arrange(); this.observer.observe(r);
@@ -377,7 +377,7 @@ class Step {
     this.bits = this.bits.filter(b => now - b.born < b.life); for (const b of this.bits) { b.x += b.vx * dt; b.y += b.vy * dt; g.globalAlpha = Math.max(0, 1 - (now - b.born) / b.life); g.fillStyle = POWDERS[b.c][0]; g.fillRect(b.x, b.y, b.s, b.s); } g.globalAlpha = 1; this.wasBusy = this.bits.length || this.dots.length || this.gap;
     if (this.dark > .02 && this.lamps.some(l => l.lit) && now - (this.flick || 0) > 95 && !calm()) { this.flick = now; this.drawShade(now); }
   }
-  stop() { this.alive = false; cancelAnimationFrame(this.frame); clearInterval(this.idle); for (const t of this.timers) clearTimeout(t); this.observer?.disconnect(); this.taps?.(); this.pen?.destroy?.(); this.home?.destroy?.(); this.mute?.destroy?.(); sfx.stopScratch?.(); speech.cancel?.(); if (this.now) this.save(); this.root?.remove(); this.host.classList.remove('rg-host'); }
+  stop() { this.alive = false; cancelAnimationFrame(this.frame); clearInterval(this.idle); for (const t of this.timers) clearTimeout(t); this.observer?.disconnect(); this.offPen?.(); this.pen?.destroy?.(); this.home?.destroy?.(); this.mute?.destroy?.(); sfx.stopScratch?.(); speech.cancel?.(); if (this.now) this.save(); this.root?.remove(); this.host.classList.remove('rg-host'); }
 }
 
 let step = null;

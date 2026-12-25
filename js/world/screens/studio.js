@@ -574,11 +574,14 @@ export const studio = {
     });
     // Local fallback for interrupted capture and older browsers that cannot capture
     // an outside release. Keep accepted ink, then start with a fresh pointer owner.
-    this._captureLost = (event) => {
+    this._outsideRelease = (event) => {
       if (this.pen?.drawing && this.pen.activeId === event.pointerId) this._settleInput();
     };
-    this._outsideRelease = this._captureLost;
-    this._interruptInput = () => this._settleInput();
+    // A line of ink is not over because a notice slid in or the capture went: her finger has not
+    // lifted, and the pen keeps the line open for it (whenPaperMoves "hold", engine/pen.js).
+    const kept = () => !this._drag && !!this.pen?.drawing && this.pen.whenPaperMoves === "hold";
+    this._captureLost = (event) => { if (!kept()) this._outsideRelease(event); };
+    this._interruptInput = (event) => { if (event?.type !== "blur" || document.hidden || !kept()) this._settleInput(); };
     this._visibilityInput = () => { if (document.hidden) { this._settleInput(); void flushStudioWrites(); } };
     this.canvas.addEventListener("lostpointercapture", this._captureLost);
     window.addEventListener("pointerup", this._outsideRelease);

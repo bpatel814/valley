@@ -7,6 +7,8 @@
 .fr-undo img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
 .fr-undo:active { transform: translateY(3px); box-shadow: 0 1px 0 #cfa86a; }
 .fr-undo[hidden], .fr-again[hidden] { display: none; }
+/* A left hand gets it on its free side: under Sound, clear of the way home. */
+.is-left .fr-undo { left: auto; right: 26px; top: 104px; }
 .fr-again { position: absolute; right: 26px; bottom: 26px; width: 156px; height: 156px; padding: 14px; border: 7px solid #e0483e; border-radius: 50%; background: #fff6df; color: #2c8f5d; box-shadow: 0 7px 0 #a02d28, 0 14px 24px rgb(50 30 20 / .32); animation: fr-in .5s cubic-bezier(.3, 1.6, .5, 1), fr-ring 2.4s 1.2s ease-in-out infinite; }
 .fr-again img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
 .fr-again svg { position: absolute; right: -14px; bottom: -8px; width: 60px; height: 60px; padding: 9px; border-radius: 50%; background: #fff6df; box-shadow: 0 0 0 5px #e0483e; }

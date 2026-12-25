@@ -102,6 +102,9 @@ export class WindAct extends WayScene {
     if (u >= 1) { b.fly = false; this.swing = 0; this.off = [far, 0]; b.at = [STAND + far, 0]; this.phase = 'gone'; this.since = this.clock; this.play('ink_done'); this.react('land', 500); }
   }
 
+  /** What she drew without its string: the kite itself, for the sky and for whoever asked for one. */
+  kiteBody() { const body = this.lines.filter((_, i) => this.read.kinds[i] !== 'string'); return body.length ? body : this.lines; }
+
   /** Lovely, thinks Chellar, and has that as well. */
   tickGone(t, dt) {
     const b = this.bear, { cat } = this, far = LAND - STAND; if (t > 120) this.cheer(); t -= 1500;
@@ -110,7 +113,7 @@ export class WindAct extends WayScene {
     else if (t < 1300) cat.pose = 'crouch';
     else if (t < 3000) { if (!this.stolen) { this.stolen = true; this.play('whoosh'); } const u = (t - 1300) / 1700; cat.pose = 'reach'; cat.x = FAR + .95 * u * (.4 + .6 * u); cat.y = -.42 * u; this.off = [far + (cat.x - FAR) + .1, cat.y + .06]; this.react('wow', 80); }
     else { cat.x = 3; this.off = [4, 0]; this.react('laugh', 80); }
-    if (t > (this.calm ? 0 : 3700)) { this.stolen = true; cat.x = 3; this.off = [4, 0]; const body = this.lines.filter((_, i) => this.read.kinds[i] !== 'string'); this.rest({ lines: this.lines, tries: this.tries, helped: this.helped, kite: body.length ? body : this.lines }); }
+    if (t > (this.calm ? 0 : 3700)) { this.stolen = true; cat.x = 3; this.off = [4, 0]; this.rest({ lines: this.lines, tries: this.tries, helped: this.helped, kite: this.kiteBody() }); }
   }
 
   tickHelp(dt) {
@@ -138,8 +141,9 @@ export class WindAct extends WayScene {
     else { const was = cat.blanket; if (this.stolen) cat.blanket = false; this.paintCat(page); cat.blanket = was; }
     const [x, y] = page(b.at), pose = b.act && this.clock >= b.act.from && !b.moving ? b.act.pose : '';
     if (this.with) { const kx = x - L.size * (b.fly || this.phase === 'gone' ? .3 : .62), ky = y - (b.fly ? L.size * .2 : 0), k = L.size * .48; if (!b.fly) this.kit.shadow(kx, ky, k * .5, .26); this.kit.draw('kitty', kx, ky, k, null, b.fly ? .12 + this.swing : 0, .5, .99); }
-    if (b.moving) this.paintFigure(x, y, { walking: true });
-    else this.paintFigure(x, y, { pose: b.fly ? 'reach' : pose || (this.phase === 'cross' ? 'reach' : 'peek'), shadow: b.at[1] > -.02, tilt: b.fly ? this.swing * 1.4 : 0 });
+    const bear = () => b.moving ? this.paintFigure(x, y, { walking: true }) : this.paintFigure(x, y, { pose: b.fly ? 'reach' : pose || (this.phase === 'cross' ? 'reach' : 'peek'), shadow: b.at[1] > -.02, tilt: b.fly ? this.swing * 1.4 : 0 });
+    // Tied to him, her string runs behind his head and never across his face.
+    const holds = shown.tied && !this.stolen && b.at[0] < LAND + .01 && ['cross', 'gone'].includes(this.phase); if (!holds) bear();
 
     // Everything of hers, held up by the wind and going where it goes.
     const hold = shown.grip || this.hand(), [hx, hy] = page([hold[0] + this.off[0], hold[1] + this.off[1]]), [gx, gy] = page(hold);
@@ -150,7 +154,7 @@ export class WindAct extends WayScene {
     }
     this.lines.forEach((line, i) => { const loose = this.read.kinds[i] === 'loose' && flap; this.ink(ctx, line, p => { const [px, py] = page(p); return loose ? [px, py + Math.sin(this.clock / 110 + p[0] * 16) * L.ink * .22] : [px, py]; }, L.ink); this.paintGlint(line, page); });
     ctx.restore();
-    if (shown.tied && !this.stolen && b.at[0] < LAND + .01) { const [px, py] = [x + L.size * .3, y - L.size * .72]; this.kit.stroke([[px, py], [hx, hy]], '#fff3d6', L.ink * .3); }
+    if (holds) bear();
     for (const a of this.away) this.paintAway(a);
     this.paintPeek();
     if (this.live) this.ink(ctx, this.live, page, L.ink);

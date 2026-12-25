@@ -28,8 +28,8 @@ export const CATCHES = 5, RIDES = 3;
 export const hersOn = visits => visits >= 2 && visits % 2 === 0;
 
 export default class Doorway {
-  constructor({ now = null, visits = 0, done = () => {}, changed = () => {} } = {}) {
-    Object.assign(this, { visits, done, changed }); this.files = FILES; this.passes = passesFor(visits); this.pops = popsFor(visits); this.copy = copycat(visits); this.hers = hersOn(visits); if (this.hers) this.passes = this.passes.slice(0, 3);
+  constructor({ now = null, visits = 0, done = () => {}, earned = () => {}, changed = () => {} } = {}) {
+    Object.assign(this, { visits, done, earned, changed }); this.files = FILES; this.passes = passesFor(visits); this.pops = popsFor(visits); this.copy = copycat(visits); this.hers = hersOn(visits); if (this.hers) this.passes = this.passes.slice(0, 3);
     this.rides = this.hers ? (now?.marks || []).slice(0, RIDES - 1).map(m => ({ c: m.c, line: m.p.map(([x, y]) => [x / 1000, y / 1000]) })) : []; this.riders = [];
     this.pass = clamp(now?.pass || 0, 0, 4); this.caught = clamp(now?.caught || 0, 0, CATCHES); this.popped = clamp(now?.popped || 0, 0, 99); this.phase = this.pass >= this.passes.length ? this.hers ? 'hers' : 'pops' : 'passes'; if (this.phase === 'hers') this.homeAt = 0;
     this.open = 0; this.want = 0; this.actors = []; this.stars = []; this.patience = new Patience(3800, 7000);
@@ -95,7 +95,7 @@ export default class Doorway {
   }
   hit(p) {
     const o = this.now, s = this.s; if (!o || o.got || s.clock < o.at - 200) return false; const q = this.spot(o.id); if (far(p, this.headAt(o)) > Math.max(.13, q.size * .62)) return false;
-    o.got = s.clock; this.caught++; this.changed(); s.play('ink_fix'); s.cue(140, () => s.play('giggle')); for (let i = 0; i < 7; i++) this.stars.push({ x: p[0], y: p[1], a: i / 7 * TAU, at: s.clock });
+    o.got = s.clock; this.caught++; if (this.phase === 'pops' && this.caught >= CATCHES) this.earned({ who: this.copy || 'daddy', caught: this.caught }); else this.changed(); s.play('ink_fix'); s.cue(140, () => s.play('giggle')); for (let i = 0; i < 7; i++) this.stars.push({ x: p[0], y: p[1], a: i / 7 * TAU, at: s.clock });
     this.waitAt = s.clock + 1500; if (this.phase === 'pops' && this.caught >= CATCHES) s.cue(1500, () => this.finale()); return true;
   }
 
@@ -103,7 +103,7 @@ export default class Doorway {
   setOff(points) {
     const s = this.s; if (this.phase !== 'hers' || this.ride || this.rides.length >= RIDES) return; const q = { c: INKS[this.rides.length % INKS.length], line: points.map(([x, y]) => [x / s.w, y / s.h]) }; q.walk = this.walk(q.line);
     if (q.walk.total < .14) { this.jumpAt = s.clock; s.play('boing'); return; }              // too short to go anywhere: he hops where he is
-    const from = this.now ? this.headAt(this.now) : this.step(); this.now = null; this.rides.push(q); const at = s.clock + 480, w = q.walk, hole = nearestHole(w.end, this.holes), d = this.holes.door, id = hole !== 'door' ? hole : w.end[1] < d[1] + this.dh * .3 ? 'high' : w.end[1] > d[3] - this.dh * .3 ? 'low' : 'mid';
+    const from = this.now ? this.headAt(this.now) : this.step(); this.now = null; this.rides.push(q); if (this.rides.length >= RIDES) this.earned({ who: 'hers', marks: this.packed() }); const at = s.clock + 480, w = q.walk, hole = nearestHole(w.end, this.holes), d = this.holes.door, id = hole !== 'door' ? hole : w.end[1] < d[1] + this.dh * .3 ? 'high' : w.end[1] > d[3] - this.dh * .3 ? 'low' : 'mid';
     this.ride = { q, walk: w, from, at, end: at + w.ms, id }; s.play('ink_step');
     // The wall takes the weight of his steps. A tumble replaces a footfall.
     const feet = Math.max(3, Math.min(7, Math.round(w.ms / 310)));

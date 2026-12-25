@@ -1,6 +1,7 @@
 // A small piece of paper she really draws on, and the same marks printed anywhere else.
 import { PenInput } from '../../engine/pen.js';
 import sfx from '../../audio/sfx.js';
+import settings from '../../state/settings.js';
 
 /** Paint saved marks (0..1000 across, 0..1000 down) into any canvas. */
 export function printMarks(canvas, marks, { width = canvas.clientWidth, height = canvas.clientHeight } = {}) {
@@ -24,6 +25,7 @@ export class Paper {
     this.canvas = canvas; this.marks = marks.map(m => ({ ...m, p: m.p.map(q => [...q]) })); this.color = color; this.width = width; this.brush = brush; this.onChange = onChange;
     this.live = null; this.last = null;
     this.pen = new PenInput(canvas, {
+      allowFinger: !settings.get()?.penOnly,
       onStrokeStart: pt => this.start(pt), onStrokeMove: pt => this.move(pt), onStrokeEnd: (_p, info) => this.end(info), restingTouch: true, whenPaperMoves: 'hold',
     });
     this.observer = new ResizeObserver(() => { if (!this.live) this.paint(); }); this.observer.observe(canvas);

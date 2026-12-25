@@ -2,6 +2,10 @@
 // joke is another one, and in each of these it is her hand that keeps it going.
 import { Act } from './act.js';
 import { HouseAct } from './house.js';
+import { CarAct } from './car.js';
+import { FishAct } from './fish.js';
+import { SunAct } from './sun.js';
+import { BalloonAct } from './balloon.js';
 export { SpiderAgain } from './spider.js';
 
 /** That one painting of him has a lot of air above his head. */
@@ -166,4 +170,192 @@ export class SneezeAct extends HouseAct {
     s.pose(dada, this.img.dadalaugh); await s.wait(700); s.pose(dada, this.img.puff); s.play('big_inhale'); for (let i = 0; i < 3; i++) { await s.to(me, { sx: 1.03 }, 120); await s.to(me, { sx: 0.99 }, 120); } this.pour = 0.25; s.pose(dada, this.img.dizzy); dada.h = 48; s.play('tiny_peep'); s.stars(dada.x, 50, 8); this.phase = 'after'; await s.wait(600);
   }
   touch(kind, at, px) { if (this.phase === 'after' && kind === 'down') { if (this.busy) return; this.busy = true; void this.s.script(async () => { const s = this.s; s.play('mandir_choo'); s.shake = 0.4; await s.hop(this.me, {}, { high: 14, ms: 520 }); s.play('shop_thunk'); await s.to(this.me, { sy: 1 }, 300, 'back', { sy: 0.86 }); this.busy = false; }); return; } super.touch(kind, at, px); }
+}
+
+// ------------------------------------------------------------------ Wait for me!
+/** Daddy only wants a lift. Every time he has one foot up she beeps, and off it goes under him. */
+export class WaitAct extends CarAct {
+  static who = 'daddy';
+  static art = { mama: 'people/daddy/looking', cheer: 'people/daddy/kite-cheer', climb: 'people/daddy/horn', air: 'people/daddy/tada', floor: 'people/daddy/cow', sneak: 'people/daddy/sneaking-cookie', spin: 'people/daddy/boothands', cry: 'people/daddy/counting', row: 'people/daddy/row', laugh: 'people/daddy/tickle' };
+  /** One of his pictures, at the size that keeps his head the same. */
+  as(key) { const d = this.mama, tall = { climb: 1.06, air: 1.24, floor: 0.7, sneak: 1.02, row: 0.84 }[key] || 1; this.s.pose(d, this.img[key], false); d.h = this.tall * tall; }
+  touch(kind, at) { if (kind === 'up') return; if (kind === 'down') { this.taps++; if (this.phase === 'after') { this.s.play('beep'); void this.s.script(async () => { await this.s.to(this, { jump: 8 }, 130, 'out'); await this.s.to(this, { jump: 0 }, 260, 'bounce'); }); } } if (this.phase === 'after') this.goal = at.x; }
+  /** The car goes from one side to the other, and whoever is in the way goes up. */
+  async scoot(to) {
+    const s = this.s, me = this.me, d = this.mama, was = me.x, right = to > was ? 1 : -1; s.play('beep'); this.as('air'); s.play('spring');
+    const up = s.hop(d, { x: was }, { ms: 760, high: 52 }); await s.to(this, { jump: 5 }, 90, 'out'); void s.to(this, { jump: 0 }, 160, 'in'); this.speed = right * 15; s.burst(was - right * 0.12, 1, { n: 8, colors: ['#e9d3b4', '#fff3df'], size: 1.9, up: 12, out: 14, life: 460 }); await s.to(me, { x: to }, 560, 'both'); this.speed = 0; s.play('squeak'); this.tip = right * 0.07; void s.to(this, { tip: 0 }, 320, 'back'); await up;
+    this.as('floor'); d.mirror = right > 0; s.play('shop_plop'); s.shake = 0.35; await s.to(d, { sy: 1 }, 300, 'back', { sy: 0.7 }); s.play(this.count++ % 2 ? 'giggle' : 'moo'); await s.wait(420);
+  }
+  async play() {
+    const s = this.s, me = this.me, d = this.mama, half = () => me.size * 0.42 / s.wide, end = k => (k ? 0.97 - half() : half() + 0.03), n = this.many([3, 4, 4, 5, 5]); this.phase = 'play'; this.count = 0; this.tall = 47; d.z = 6; if (me.puppet.flip) me.mirror = !me.mirror;
+    d.mirror = false; void s.to(d, { x: 0.12, h: this.tall }, 420); this.speed = 6; await s.to(me, { x: end(1) }, 620); this.speed = 0; let side = 1;
+    for (let i = 0; i < n; i++) {
+      const by = end(side) - (side ? 1 : -1) * (half() + 0.045), go = (ms, bob = 2.4) => s.walk(d, by, { ms, bob }), face = side ? false : true; d.mirror = face; this.as('mama'); await s.to(d, { sy: 1 }, 220, 'back', { sy: 0.9 });
+      // Just walking. On tiptoe. On hands and knees. Backwards. Spinning.
+      if (i === 1) { this.as('sneak'); const x0 = d.x; for (let k = 1; k <= 5; k++) { s.play('wall_toe'); await s.hop(d, { x: x0 + (by - x0) * k / 5 }, { ms: 260, high: 4 }); await s.wait(90); } d.mirror = !face; }
+      else if (i === 2) { this.as('floor'); await go(1300, 1.4); s.play('moo'); }
+      else if (i === 3) { d.turns = false; d.mirror = !face; this.as('climb'); await go(1200, 3); d.turns = true; }
+      else if (i === 4) { this.as('spin'); d.turns = false; let on = true; void s.script(async () => { while (on) { s.play('heel_tap'); await s.to(d, { sx: -d.sx }, 150, 'line'); } d.sx = 1; }); await go(1300, 3); on = false; await s.wait(170); d.turns = true; }
+      else await go(900);
+      this.as('climb'); d.mirror = face; d.rot = 0; void s.to(d, { rot: face ? 0.12 : -0.12 }, 240); s.play('shop_hmm'); this.room.hint(me.x, 20); await this.forTouch(i ? 3200 : 5600); this.room.hint(null); d.rot = 0; side = 1 - side; await this.scoot(end(side)); this.room.count(i + 1);
+    }
+    // He gives up and hides his eyes. The car comes to him, very quietly.
+    const away = side ? 1 : -1; this.as('cry'); d.mirror = side > 0; d.y = 0; await s.to(d, { x: 0.5 + away * -0.14, sy: 1 }, 420); s.play('baby_laugh'); for (let k = 0; k < 4; k++) await s.to(d, { rot: k % 2 ? 0.05 : -0.05 }, 130); void s.to(d, { rot: 0 }, 120); this.room.hint(me.x, 20); await this.forTouch(4600); this.room.hint(null);
+    const x0 = me.x, stop = d.x + away * (half() + 0.03); for (let k = 1; k <= 4; k++) { this.speed = -away * 3; s.play('wall_toe'); await s.to(me, { x: x0 + (stop - x0) * k / 4 }, 300, 'out'); this.speed = 0; await s.wait(170); }
+    s.play('beep'); this.as('air'); s.play('spring'); await s.hop(d, { x: me.x, y: me.size * 0.62 }, { ms: 760, high: 42 }); this.as('row'); d.shadow = 0; d.z = 6; s.play('shop_plop'); void s.to(this, { jump: 0 }, 320, 'back', { jump: -3 });
+    // And he rows it home with two spoons.
+    this.riding = true; const tick = s.tick; let stroke = 0; s.tick = dt => {
+      if (this.goal != null && this.phase === 'after') { const far = Math.max(half(), Math.min(0.98 - half(), this.goal)) - me.x, v = Math.sign(far) * Math.min(0.5, Math.abs(far) * 3); me.x += v * dt / 1000; this.speed = v * s.wide / (11 * me.size / 100); }
+      tick(dt); d.x = me.x - me.rot * 0.1; d.y = me.y + me.size * 0.6; const on = Math.abs(this.speed) > 0.5; d.rot = me.rot + Math.sin(s.t / (on ? 130 : 420)) * (on ? 0.13 : 0.05); d.sx = 1 + Math.sin(s.t / 130) * (on ? 0.05 : 0); if (on && (stroke += dt) > 820) { stroke = 0; s.play('whoosh'); }
+    };
+    await s.wait(500); s.play('jingle'); this.speed = 9; await s.to(me, { x: 1.4 }, 1000, 'in'); await s.place('beach'); me.x = -0.4; await s.to(me, { x: 0.5 }, 1500, 'out'); this.speed = 0; s.play('giggles'); s.stars(0.5, 78, 12); this.phase = 'after'; await s.wait(400);
+  }
+}
+
+// ------------------------------------------------------------------ Where are my glasses?
+/** Her fish has them on. Wherever she touches the water it comes up, and he looks the other way. */
+export class GlassesAct extends FishAct {
+  static who = 'daddy';
+  static art = { ...FishAct.art, peek: 'people/daddy/looking', wow: 'people/daddy/boothands', reach: 'people/daddy/catching', lost: 'people/daddy/missing-glasses', kissed: 'people/daddy/smooch', fall: 'people/daddy/tada', duck: 'next/fire/duck-look', glasses: 'gags/prop-daddy-glasses' };
+  begin() {
+    super.begin(); const s = this.s; this.cat.h = 46; this.cat.x = 0.19; this.dock.h = 19; this.dock.x = 0.15; this.worn = false;
+    this.specs = s.add({ z: 2.1, raw: true, draw: g => this.wear(g) });
+  }
+  /** His glasses on her fish's own eye, whichever way it swims. */
+  wear(g) {
+    const me = this.me, img = this.img.glasses, s = this.s; if (!this.worn || !me?.puppet || !img || !me.alpha) return; const k = me.size * s.u / 100, eye = me.puppet.layer('eye')?.at || { x: 34, y: 42 }, o = me.puppet.spot(me.from), w = 36;
+    g.save(); g.translate(s.X(me.x), s.Y(me.y)); g.rotate(me.rot); g.scale(k * me.sx * (!!me.mirror !== me.puppet.flip ? -1 : 1), k * me.sy); g.translate(eye.x - o.x, eye.y - o.y); g.drawImage(img, -w / 2, -w * 0.2, w, w * 0.4); g.restore();
+  }
+  /** One of his pictures at the size that keeps his head the same. */
+  as(key) { const d = this.cat; this.s.pose(d, this.img[key], false); d.h = 46 * ({ lost: 0.96, fall: 1.26 }[key] || 1); }
+  touch(kind, at) { if (this.phase === 'draw') return; if (kind === 'down') { this.taps++; this.want = Math.max(0.1, Math.min(this.phase === 'after' ? 0.72 : 0.92, at.x)); if (this.phase === 'after' && !this.busy) { this.busy = true; void this.s.script(async () => { await this.popUp(this.want); this.busy = false; }); } } }
+  /** Up it comes, glasses on, very pleased; and he is looking the wrong way. */
+  async popUp(x, high = 17) {
+    const s = this.s, me = this.me, d = this.cat, gap = 38 / s.wide; if (Math.abs(x - d.x) < gap || (!this.wet && x < d.x)) x = this.wet && x < d.x ? Math.max(0.07, d.x - gap) : Math.min(0.92, d.x + gap); this.flying = true; await s.to(me, { y: -34 }, 240, 'in'); me.x = x; me.rot = 0; this.turn(d.x - x || -1); if (d.alpha && !this.wet) d.mirror = x > d.x;
+    s.splash(x, 0, 1, 'pond_dip'); await s.to(me, { y: high }, 380, 'back'); s.play('tiny_peep'); for (let k = 0; k < 4; k++) await s.to(me, { rot: k % 2 ? 0.14 : -0.14 }, 130); await s.to(me, { rot: 0 }, 90);
+  }
+  async dive() { const s = this.s, me = this.me; await s.to(me, { y: -30 }, 260, 'in'); s.splash(me.x, 0, 0.7); }
+  async play() {
+    const s = this.s, me = this.me, d = this.cat, n = this.many([2, 3, 3, 4, 5]); this.phase = 'play'; this.goal = 0.7; void s.to(me, { size: 50 }, 400); this.as('peek'); d.mirror = false;
+    await s.wait(450); this.room.hint(0.66, 6); await this.forTouch(5200); this.room.hint(null);
+    // Over his head, and they are gone.
+    await this.leap(0.03, 50, u => { if (u > 0.62 && !this.worn) { this.worn = true; this.as('lost'); s.play('pop'); s.stars(d.x, 48, 6); } }); s.play('giggle'); await s.wait(500); s.play('shop_hmm'); for (let k = 0; k < 2; k++) { d.mirror = !d.mirror; await s.wait(380); }
+    for (let i = 0; i < n; i++) {
+      this.want = null; const by = [0.62, 0.44, 0.8, 0.5, 0.7][i]; this.room.hint(by, -4); await this.forTouch(i ? 3400 : 5200); this.room.hint(null); await this.popUp(this.want ?? by); this.room.count(i + 1); await s.wait(260); const away = this.dive();
+      // Was that something? He turns round just too late.
+      await s.wait(170); d.mirror = !d.mirror; s.play('shop_hmm'); await s.hop(d, {}, { high: 4, ms: 260 }); await away; await s.wait(420);
+    }
+    // On top of his head it is easiest to miss of all.
+    this.room.hint(d.x, 52); await this.forTouch(3600); this.room.hint(null); this.turn(1); me.x = 0.5; s.splash(0.5, 0, 1, 'pond_dip'); await s.hop(me, { x: d.x, y: 50 }, { ms: 620, high: 18 }); s.play('shop_plop'); for (let k = 0; k < 6; k++) { if (k % 2) s.play('wall_toe'); await Promise.all([s.to(me, { rot: k % 2 ? 0.16 : -0.16 }, 170), s.to(d, { rot: k % 2 ? -0.05 : 0.05 }, 170)]); } d.rot = me.rot = 0; await s.wait(250);
+    // It feels sorry for him: a kiss, and his glasses back. He is so happy that he forgets where he is standing.
+    d.mirror = false; await s.hop(me, { x: d.x + 25 / s.wide, y: 34 }, { ms: 380, high: 6 }); this.turn(-1); s.play('mwah'); s.burst(d.x + 0.06, 40, { n: 6, shape: 'heart', colors: ['#e8476a', '#ff9fb2'], size: 2.6, up: 26, out: 16, fall: 12, life: 900 }); this.worn = false; this.as('kissed'); void s.to(me, { y: -9, x: 0.72 }, 520, 'in').then(() => { this.flying = false; this.goal = 0.76; s.splash(0.72, 0, 1); }, () => {}); await s.wait(520);
+    this.as('fall'); s.play('success'); for (let k = 0; k < 2; k++) await s.hop(d, {}, { high: 6, ms: 300 }); for (let k = 0; k < 5; k++) await s.to(d, { rot: k % 2 ? 0.13 : -0.13 }, 150); s.play('fall_whistle'); d.z = 1.9; await s.hop(d, { x: 0.38, y: -52 }, { ms: 900, high: 40 }); d.rot = 0; s.splash(0.38, 0, 2.6); s.shake = 0.7; d.alpha = 0;
+    for (let i = 0; i < 4; i++) { s.burst(0.38, -3, { n: 3, colors: ['#eafcff'], size: 1.1, up: 14, out: 3, fall: -6, life: 700 }); if (i % 2) s.play('pond_lip'); await s.wait(230); }
+    // Up he comes, with a duck. And the glasses?
+    const duck = s.add({ img: this.img.duck, h: 15, z: 1.95, alpha: 0 }); this.wet = true; d.mirror = false; d.x = 0.38; d.y = -48; d.alpha = 1; this.as('lost'); s.splash(0.38, 0, 1.6, 'pond_dip'); await s.to(d, { y: -13 }, 520, 'back'); s.play('duck_call'); s.play('giggles'); s.stars(0.38, 42, 10); const tick = s.tick; s.tick = dt => { tick(dt); d.rot = Math.sin(s.t / 600) * 0.06; duck.alpha = 1; duck.x = d.x + 1.5 / s.wide; duck.y = d.y + 41 + Math.abs(Math.sin(s.t / 260)) * 1.5; duck.rot = -d.rot; };
+    await s.wait(900); s.play('shop_hmm'); d.mirror = true; await s.wait(500); this.worn = true; await this.popUp(0.67, 15); s.play('giggle'); this.phase = 'after'; await s.wait(300);
+  }
+}
+
+// ------------------------------------------------------------------ Who is in the snowman?
+/** Her sun is warm. Wherever she takes it, somebody comes out of the snow; and one of the snowmen
+ * has Daddy's glasses on, and runs. */
+export class ThawAct extends SunAct {
+  static place = 'snow'; static who = 'daddy';
+  static art = { ...SunAct.art, snow: 'winter/snowfriend', glasses: 'gags/prop-daddy-glasses', dada: 'people/dada/hide', dadalaugh: 'people/dada/laughing', kitty: 'gags/more/winter/snow6', kittylaugh: 'riverlight/cat-laugh', chick: 'gags/plays/nest6', chicklaugh: 'gags/plays/nest6', tada: 'people/daddy/tada' };
+  get hills() { return this.phase === 'draw' ? super.hills : this.s.H; }
+  get night() { return 0; }
+  begin() {
+    super.begin(); const s = this.s; this.bear.alpha = this.cat.alpha = 0; this.men = [0.17, 0.83].map((x, i) => this.man(x, 30, ['dada', 'kitty'][i]));
+    const tick = s.tick; s.tick = dt => { tick(dt); this.melting(dt); }; s.before = g => { this.rain(g); this.glassesOn(g); };
+    void s.script(async () => { while (this.phase === 'draw') { await s.wait(1900); if (this.phase !== 'draw') return; const m = this.men[Math.floor(s.t / 1900) % 2]; for (let k = 0; k < 4; k++) await s.to(m, { rot: k % 2 ? 0.04 : -0.04 }, 80); m.rot = 0; } });
+  }
+  man(x, h, who) { return this.s.add({ snow: true, img: this.img.snow, x, y: -1, h, tall: h, z: 4, shadow: h * 0.5, who, melt: 0 }); }
+  /** Snow, until there is sun. */
+  rain(g) { if (this.wet < 0.04) return; const s = this.s; g.save(); g.globalAlpha = this.wet * 0.9; g.fillStyle = '#ffffff'; for (const [x, y, v] of this.drops) { g.beginPath(); g.arc(s.X(x) + Math.sin(s.t / 700 + v) * s.u * 2, s.Y(y * 1.3), s.u * (0.5 + v / 200), 0, 7); g.fill(); } g.restore(); }
+  glassesOn(g) { const m = this.last, img = this.img.glasses, s = this.s; if (!m || !img || m.gone) return; const h = m.h * m.sy * s.u, w = m.tall * s.u * 0.36; g.save(); g.translate(s.X(m.x), s.Y(m.y)); g.rotate(m.rot); g.drawImage(img, -w / 2 - m.tall * s.u * 0.05, -h * 0.86 - w * 0.05, w, w * 0.4); g.restore(); }
+  /** Under her sun the snow goes down and runs off as water. */
+  melting(dt) {
+    const s = this.s, me = this.me; if (!me || this.phase === 'draw') return; if (this.to) { me.x += (this.to.x - me.x) * Math.min(1, dt / 130); me.y += (this.to.y - me.y) * Math.min(1, dt / 130); }
+    me.pose = { rays: { rot: s.t / 5200, sx: 1 + Math.sin(s.t / 160) * 0.05, sy: 1 + Math.sin(s.t / 160) * 0.05 } };
+    for (const m of this.men) {
+      if (m.gone || m.safe) continue; const near = Math.abs(m.x - me.x) < Math.max(0.09, 11 / s.wide), was = m.melt; if (near) m.melt = Math.min(1, m.melt + dt / (m === this.last ? 2100 : 1500));
+      m.sy = 1 - m.melt * 0.72; m.sx = 1 + m.melt * 0.34; if (near && !m.busy) m.rot = Math.sin(s.t / 60) * 0.02;
+      if (near && Math.random() < dt / 70) s.burst(m.x + (Math.random() - 0.5) * 0.12, m.h * m.sy * Math.random(), { n: 1, colors: ['#bfe9f5', '#ffffff'], size: 1.2, up: 3, out: 5, fall: 60, life: 520 });
+      if (Math.floor(m.melt * 5) > Math.floor(was * 5)) s.play('pond_drop'); if (m.melt >= 1) m.gone = true;
+    }
+  }
+  touch(kind, at) { if (this.phase === 'draw') return; if (kind === 'down') this.taps++; if (kind === 'up') return; this.idle = 0; this.to = { x: Math.max(0.07, Math.min(0.93, at.x)), y: Math.max(56, Math.min(84, at.y)) }; }
+  /** Out of the last of the snow, with some of it still on. */
+  async out(m, key, h, sound) { const s = this.s; m.alpha = 0; s.snow(m.x, 5, 1.6); s.play('pop'); const a = s.add({ img: this.img[key], x: m.x, y: 0, h, z: 4.2, shadow: h * 0.2 }); s.play(sound); await s.to(a, { sy: 1 }, 420, 'back', { sy: 0.4 }); await s.wait(500); return a; }
+  /** Wait for her sun to do it. If nobody moves it, it wanders over by itself. */
+  async thaw(m) { const s = this.s; this.idle = 0; this.room.hint(m.x, m.tall * 0.6); let shown = true; await s.until(() => { this.idle += 16; if (shown && Math.abs(this.me.x - m.x) < 0.12) { shown = false; this.room.hint(null); } if (this.idle > 4200) this.to = { x: m.x, y: 62 }; return m.gone; }, 26000); this.room.hint(null); m.gone = true; }
+  async play() {
+    const s = this.s, me = this.me, wide = s.wide > 110, n = this.many([2, 3, 3, 3, 3]); this.phase = 'play'; this.to = { x: 0.5, y: 74 }; me.from = { x: 50, y: 50 }; void s.to(me, { size: 40 }, 600); const H = wide ? 40 : 30;
+    for (const c of this.clouds) s.drop(c); this.clouds = []; this.men.forEach((m, i) => { m.tall = H; void s.to(m, { h: H, x: n === 2 ? [0.27, 0.73][i] : [0.18, 0.82][i] }, 500); }); if (n > 2) { const mid = this.man(0.5, 0.01, 'chick'); mid.tall = H; this.men.push(mid); void s.to(mid, { h: H }, 520, 'back'); }
+    await s.wait(620); const people = [], what = { dada: ['dada', wide ? 47 : 40, 'giggle'], kitty: ['kitty', 25, 'meow'], chick: ['chick', 18, 'tiny_peep'] };
+    // Any order she likes: whoever is under her sun comes out.
+    for (let k = 0; k < n; k++) { const left = () => this.men.filter(m => !m.out), first = left()[0]; await Promise.race([this.thaw(first), s.until(() => left().some(m => m.gone))]); this.room.hint(null); const m = left().find(q => q.gone) || first; m.gone = m.out = true; people.push([m.who, await this.out(m, ...what[m.who])]); this.room.count(k + 1); }
+    // One more comes along all by itself. Snowmen do not wear glasses.
+    this.to = { x: 0.5, y: 80 }; const last = this.last = this.man(1.2, H * 1.18, 'daddy'); last.z = 6; last.safe = last.busy = true; this.men.push(last); const tip = async x => { const from = last.x, k = 6; for (let i = 1; i <= k; i++) { s.play('wall_toe'); await Promise.all([s.hop(last, { x: from + (x - from) * i / k }, { ms: 210, high: 3 }), s.to(last, { rot: i % 2 ? 0.09 : -0.09 }, 210)]); } last.rot = 0; };
+    await tip(0.66); for (const [, a] of people) void s.hop(a, {}, { high: 4, ms: 300 }); s.play('boo_answer'); await s.wait(500); last.safe = false; let runs = 0, going = false; this.idle = 0; this.room.hint(last.x, last.tall * 0.6);
+    // Run! It gets a little smaller every time her sun is over it.
+    await s.until(() => { this.idle += 16; if (this.idle > 3800) this.to = { x: last.x, y: 66 }; if (!going && !last.gone && runs < 5 && Math.abs(me.x - last.x) < 0.13) { this.room.hint(null); going = true; runs++; const x = last.x > 0.5 ? 0.31 + Math.random() * 0.06 : 0.63 + Math.random() * 0.06; void s.script(async () => { await s.wait(320); s.play(runs % 2 ? 'cat_zip' : 'whoosh'); const from = last.x; let t = 0; await s._hold(dt => { t += dt; const u = Math.min(1, t / 760); last.x = from + (x - from) * u; last.y = -1 + Math.abs(Math.sin(t / 70)) * 5; last.rot = Math.sin(t / 70) * 0.12; return u >= 1; }); last.y = -1; last.rot = 0; await s.wait(260); going = false; }); } return last.gone && !going; }, 40000);
+    this.room.hint(null); last.gone = last.out = true; const dad = await this.out(last, 'tada', 62, 'success'); dad.z = 4.1; void s.hop(dad, { x: 0.5 }, { high: 10, ms: 460 });
+    for (const [who, a] of people) { s.pose(a, this.img[who + 'laugh']); a.z = who === 'chick' ? 7 : 4.3; void s.hop(a, { x: { dada: 0.15, kitty: wide ? 0.78 : 0.85, chick: wide ? 0.62 : 0.68 }[who] }, { high: 8, ms: 460 }); } s.play('giggles'); s.stars(0.5, 60, 10); await s.wait(700);
+    // It was so nice in there. In he goes again.
+    this.dad = dad; this.phase = 'after'; await s.wait(300); void s.script(async () => { await s.wait(1700); for (;;) { await this.again(); const n = this.taps; await s.wait(1500); await s.until(() => this.taps > n); } });
+  }
+  async again() {
+    const s = this.s, dad = this.dad; s.play('fall_whistle'); const m = this.last = this.man(dad.x, this.men.at(-1).tall, 'daddy'); m.z = 6; m.safe = m.busy = true; m.y = 130; this.men = [m]; await s.to(m, { y: -1 }, 420, 'in'); dad.alpha = 0; s.snow(m.x, 6, 1.6); s.play('shop_plop'); await s.to(m, { sy: 1 }, 300, 'back', { sy: 0.7 }); m.safe = false; await s.until(() => m.gone); m.alpha = 0; dad.alpha = 1; s.snow(m.x, 5, 1.5); s.play('pop'); s.play('giggle'); await s.to(dad, { sy: 1 }, 380, 'back', { sy: 0.5 });
+  }
+}
+
+// ------------------------------------------------------------------ Daddy is the balloon
+/** One lot of air for two: she presses her balloon and it goes into Daddy, she presses Daddy and
+ * it goes back. Until there is too much Daddy. */
+export class AirAct extends BalloonAct {
+  static place = 'lane'; static who = 'daddy';
+  static art = { idle: 'people/daddy/looking', wow: 'people/daddy/boothands', thin: 'people/daddy/smooch', big: 'people/daddy/proud', fly: 'people/daddy/wings', laugh: 'people/daddy/tickle' };
+  seat() { return { x: 0.68, y: 34, size: 46, z: 3, from: { x: 50, y: 50 } }; }
+  begin() {
+    const s = this.s; this.b = 0.25; this.lump = null; this.dad = s.add({ img: this.img.idle, x: 0.27, y: 0, h: 46, z: 4, shadow: 11 });
+    s.tick = () => { if (!this.me) return; const sway = Math.sin(s.t / 900); this.me.pose = this.faces(); if (this.phase === 'draw') { this.me.y = 38 + Math.sin(s.t / 520) * 1.6; this.me.rot = sway * 0.05; } }; s.before = g => this.tube(g);
+    void s.script(async () => { while (this.phase === 'draw') { await s.wait(2100); if (this.phase !== 'draw') return; await s.hop(this.dad, {}, { high: 4, ms: 320 }); } });
+  }
+  async part(name) { const s = this.s; if (name === 'balloon') { s.play('hose_swell'); s.pose(this.dad, this.img.wow); } else if (name === 'string') { s.play('spring'); s.pose(this.dad, this.img.thin); await s.wait(500); s.pose(this.dad, this.img.idle); } else if (name === 'smile') { s.play('giggle'); await s.to(this.me, { sx: 1, sy: 1 }, 320, 'back', { sx: 1.12, sy: 0.9 }); } else s.play('pond_lip'); }
+  /** The string is a tube, from the balloon to his mouth, and the air goes along it in a lump. */
+  tube(g) {
+    const s = this.s, me = this.me, d = this.dad; if (this.phase === 'draw' || this.loose || !me?.puppet) return; const line = me.puppet.lines.find(l => l.layer === 'string') || me.puppet.lines[0];
+    const x0 = s.X(me.x), y0 = s.Y(me.y - me.size * 0.46), x1 = s.X(d.x + 0.012), y1 = s.Y(d.y + this.mouth()), mx = (x0 + x1) / 2, my = Math.max(y0, y1) + s.u * 9, at = t => [(1 - t) ** 2 * x0 + 2 * t * (1 - t) * mx + t * t * x1, (1 - t) ** 2 * y0 + 2 * t * (1 - t) * my + t * t * y1];
+    g.save(); g.lineCap = 'round'; const way = () => { g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(mx, my, x1, y1); g.stroke(); }; g.strokeStyle = '#fffdf6'; g.lineWidth = s.u * 2.7; way(); g.strokeStyle = line.c; g.lineWidth = s.u * 1.3; way();
+    if (this.lump != null) { const [x, y] = at(this.lump); g.fillStyle = '#fffdf6'; g.beginPath(); g.arc(x, y, s.u * 3.6, 0, 7); g.fill(); g.fillStyle = line.c; g.beginPath(); g.arc(x, y, s.u * 2.6, 0, 7); g.fill(); } g.restore();
+  }
+  mouth() { const d = this.dad; return d.h * (d.img === this.img.fly ? 0.62 : 0.65) * d.sy; }
+  /** How the two of them look with this much of the air in Daddy: 0 none, 1 all, and then more. */
+  shape(b = this.b) { return { dad: { sx: 0.66 + b * 1.05, sy: 0.97 + b * 0.13 }, size: 66 - b * 40 }; }
+  look() { const d = this.dad, key = this.b < 0.2 ? 'thin' : this.b > 0.72 ? 'big' : 'wow'; if (d.img !== this.img[key]) { d.img = this.img[key]; } d.h = 46 * (key === 'big' ? 1.04 : 1); }
+  touch(kind, at, px) { if (kind !== 'down') return; this.taps++; this.chosen = at.x < (this.dad.x + this.me.x) / 2 || this.s.hit(this.dad, px.x, px.y, 0) ? 'dad' : 'balloon'; if (this.phase === 'after' && !this.busy) { this.busy = true; const who = this.chosen; void this.s.script(async () => { if (who === 'dad') await this.pfft(); else { await this.press('balloon', 0.45); await this.s.wait(200); await this.press('dad', 0.45); } this.busy = false; }); } }
+  /** Press one: it gives, the lump runs along, the other one swells. */
+  async press(who, much = 0.38, most = 1.12) {
+    const s = this.s, d = this.dad, me = this.me, out = who === 'dad', to = Math.max(0.02, Math.min(most, this.b + (out ? -much : much))), a = out ? d : me; s.play('paw_squeeze'); await s.to(a, { sy: a.sy * 0.82 }, 90, 'out'); this.b = to; const w = this.shape(); void s.to(a, out ? w.dad : { size: w.size, sy: 1 }, 380, 'both');
+    this.lump = out ? 1 : 0; await s.to(this, { lump: out ? 0 : 1 }, 360, 'line'); this.lump = null; s.play('hose_swell'); this.look(); await s.to(out ? me : d, out ? { size: w.size } : w.dad, 420, 'back');
+  }
+  async play() {
+    const s = this.s, me = this.me, d = this.dad, n = this.many([3, 4, 5, 5, 6]); this.phase = 'play'; me.from = { x: 50, y: 50 }; this.look(); const w = this.shape(); void s.to(d, { x: 0.25, ...w.dad }, 480); await s.to(me, { x: 0.71, y: 46, size: w.size, rot: 0 }, 520);
+    for (let i = 0; i < n; i++) { const next = this.b < 0.55 ? 'balloon' : 'dad'; this.chosen = null; this.room.hint(next === 'dad' ? d.x : me.x, next === 'dad' ? 24 : me.y); await this.forTouch(i ? 3000 : 5600); this.room.hint(null); /* a bigger squeeze every time */ await this.press(this.chosen || next, 0.32 + i * 0.11, 0.95); this.room.count(i + 1); s.play(this.b > 0.72 ? 'giggle' : this.b < 0.2 ? 'tiny_peep' : 'pop'); await s.wait(160); }
+    // All of it into Daddy, and a bit more. He is lighter than he was.
+    while (this.b < 1) { this.room.hint(me.x, me.y); await this.forTouch(2600); this.room.hint(null); await this.press('balloon', 0.55); }
+    s.play('stretch'); for (let k = 0; k < 6; k++) await s.to(d, { sx: 1.84 + (k % 2 ? 0.1 : -0.04), rot: k % 2 ? 0.04 : -0.04 }, 110); await this.lift(); await this.pfft(true);
+    s.stars(d.x, 52, 12); s.play('giggles'); this.phase = 'after'; await s.wait(400);
+  }
+  /** Up he goes, round as a ball, paddling. */
+  async lift() { const s = this.s, d = this.dad; d.img = this.img.fly; d.h = 66; d.sx = 1.9; d.sy = 1.05; d.rot = 0; s.play('slide_up'); await s.to(d, { y: 24, x: 0.34 }, 900, 'back'); let t = 0; this.room.hint(d.x, 58); const n = this.taps; await s._hold(dt => { t += dt; d.y = 24 + Math.sin(t / 300) * 2.5; d.rot = Math.sin(t / 420) * 0.12; return this.taps > n || t > 4600; }); this.room.hint(null); }
+  /** And out it all comes: twice round the sky, flat on the ground, and her balloon blows him up again. */
+  async pfft(up = false) {
+    const s = this.s, d = this.dad, me = this.me; if (!up) { while (this.b < 1) await this.press('balloon', 0.6); await this.lift(); } this.loose = true; s.play('deflate'); const x = d.x, y = d.y, ms = s.calm ? 700 : 2600; d.z = 8; d.from = 'middle'; d.y = y + 34; const y0 = d.y; let t = 0;
+    await s._hold(dt => { t += dt; const u = Math.min(1, t / ms), a = u * 14; d.x = 0.5 + (x - 0.5) * (1 - u) + Math.sin(a) * 0.36 * Math.min(1, u * 5) * (1 - u * 0.4); d.y = y0 + (Math.cos(a * 1.3) - 1) * 13 * (1 - u) - u * 26; d.rot = a * 1.5; d.sx = 1.9 - u * 1.25; if (Math.random() < 0.5) s.burst(d.x, d.y, { n: 1, colors: ['#ffffff', '#e4f0ff'], size: 2, up: 4, out: 8, fall: 0, life: 420 }); return u >= 1; });
+    s.play('fall_whistle'); await s.to(d, { x: 0.32, y: 24, rot: 18.85 }, 260, 'in'); d.rot = 0; d.from = 'base'; d.y = 0; d.z = 4; d.img = this.img.big; d.h = 48; d.sx = 1.75; d.sy = 0.2; s.play('shop_thunk'); s.shake = 0.9; s.burst(d.x, 1, { n: 12, colors: ['#e9d3b4', '#fff3df'], size: 2, up: 12, out: 26, life: 460 }); await s.to(d, { sx: 1.75 }, 260, 'back', { sx: 2.1 }); await s.wait(500); s.play('tiny_peep'); await s.to(d, { sy: 0.28 }, 180); await s.to(d, { sy: 0.2 }, 180);
+    this.loose = false; this.room.hint(me.x, me.y); this.chosen = null; await this.forTouch(3000); this.room.hint(null); this.b = 0.02; me.size = this.shape().size; s.play('hose_swell'); await s.to(me, { size: 72 }, 300, 'back'); this.b = 0.32; const w = this.shape(); s.play('paw_squeeze'); void s.to(me, { size: w.size }, 380); this.lump = 0; await s.to(this, { lump: 1 }, 340, 'line'); this.lump = null; d.img = this.img.laugh; d.h = 46; s.play('boing'); await s.to(d, w.dad, 620, 'bounce', { sx: 1.4 });
+  }
 }

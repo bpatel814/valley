@@ -3,12 +3,15 @@
 import { picture } from '../along/stage.js';
 import { wash } from '../along/puppet.js';
 
-// Where his face sits in each painting (middle and half-size, as parts of the picture).
+// His head is painted for this garden: head and feelers only, the same size and place in each.
+// Middle and half-size of the round of his head, as parts of the picture.
 const FACES = {
-  idle: ['characters/caterpillar_idle', 0.595, 0.44, 0.385, 0.24], happy: ['characters/caterpillar_happy', 0.6, 0.462, 0.385, 0.237], nibble: ['characters/caterpillar_nibble', 0.56, 0.462, 0.375, 0.23],
-  cheer: ['characters/caterpillar_cheer', 0.49, 0.445, 0.4, 0.232], sleepy: ['characters/caterpillar_sleepy', 0.55, 0.48, 0.375, 0.24],
+  idle: ['next/crawl/head-idle', 0.508, 0.555, 0.46, 0.378], happy: ['next/crawl/head-happy', 0.507, 0.554, 0.461, 0.378], nibble: ['next/crawl/head-nibble', 0.508, 0.554, 0.46, 0.378],
+  cheer: ['next/crawl/head-cheer', 0.506, 0.554, 0.46, 0.377], sleepy: ['next/crawl/head-sleepy', 0.508, 0.554, 0.46, 0.379],
 };
-const LINE = '#4b2e24', BORN = '#b9e19b';
+const LINE = '#6a4230', BORN = '#b9e19b';
+// Painted, not printed: light from the sky on every bit of him, and a thin warm line round it.
+const round = (g, x, y, r) => { const light = g.createRadialGradient(x - r * 0.34, y - r * 0.42, r * 0.05, x - r * 0.1, y - r * 0.1, r * 1.12); light.addColorStop(0, 'rgba(255,253,236,.62)'); light.addColorStop(0.42, 'rgba(255,253,236,0)'); light.addColorStop(0.7, 'rgba(84,52,30,0)'); light.addColorStop(1, 'rgba(84,52,30,.3)'); g.fillStyle = light; g.fill(); };
 
 export class Crawler {
   constructor(land) { this.land = land; this.trail = []; this.h = 0; this.segs = [{ c: BORN, pop: 1 }, { c: BORN, pop: 1 }]; this.face = 'idle'; this.side = 1; this.spin = 0; this.heads = {}; this.held = false; this.alpha = 1; this.quick = 1; }
@@ -53,10 +56,9 @@ export class Crawler {
     for (let i = this.segs.length - 1; i >= 0; i--) {
       const s = this.h - lead - i * this.gap; if (s < 0 || (this.hole != null && s > this.hole)) continue; const p = this.spot(s), wag = Math.sin(t / 95 - i * 0.95) * R * Math.min(0.3, 0.05 + this.pace * 0.4), nx = Math.sin(p.a), ny = -Math.cos(p.a), pop = this.segs[i].pop, r = R * (0.92 + 0.08 * Math.sin(i * 2.1)) * (pop < 1 ? pop * (1 + 0.6 * Math.sin(pop * Math.PI)) : 1) * (i > this.segs.length - 3 ? 0.86 : 1);
       const x = land.X(p.x) + nx * (R * 0.72 + wag), y = land.PY(p.y) + ny * (R * 0.72 + wag);
-      g.fillStyle = '#6d4637'; g.strokeStyle = LINE; g.lineWidth = Math.max(1.6, R * 0.13);
+      g.fillStyle = '#7b5140'; g.strokeStyle = LINE; g.lineWidth = Math.max(1.3, R * 0.09);
       for (const f of [-0.42, 0.42]) { const step = Math.sin(t / 80 - i * 0.95 + f * 4) * 0.16; g.beginPath(); g.ellipse(x - nx * r * 0.92 + Math.cos(p.a) * r * (f + step), y - ny * r * 0.92 + Math.sin(p.a) * r * (f + step), r * 0.27, r * 0.24, p.a, 0, 7); g.fill(); g.stroke(); }
-      g.lineWidth = Math.max(2, R * 0.17); g.fillStyle = this.segs[i].c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.stroke();
-      g.globalAlpha *= 0.45; g.fillStyle = '#fffdf6'; g.beginPath(); g.ellipse(x + nx * r * 0.45 - r * 0.2, y + ny * r * 0.45, r * 0.3, r * 0.17, p.a, 0, 7); g.fill(); g.globalAlpha /= 0.45;
+      g.lineWidth = Math.max(1.5, R * 0.105); g.fillStyle = this.segs[i].c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); round(g, x, y, r); g.stroke();
       if (this.lit === i) { g.lineWidth = R * 0.2; g.strokeStyle = '#ffd45c'; g.beginPath(); g.arc(x, y, r * 1.24, 0, 7); g.stroke(); }
     }
     const art = this.heads[this.face] || this.heads.idle; if (art && !(this.hole != null && this.h > this.hole + 2)) {
@@ -68,9 +70,9 @@ export class Crawler {
     g.restore();
   }
 }
-/** Only the face and the feelers: his body is ours to draw. */
-function head(img, cx, cy, rx, ry) {
-  if (!img) return null; const s = 220 / img.width, w = Math.round(img.width * s), h = Math.round(img.height * s), canvas = Object.assign(document.createElement('canvas'), { width: w, height: h }), g = canvas.getContext('2d');
-  g.beginPath(); g.ellipse(cx * w, cy * h, rx * w * 1.02, ry * h * 1.03, 0, 0, 7); g.rect(0, 0, w, (cy - ry * 0.62) * h); g.clip(); g.drawImage(img, 0, 0, w, h); return { canvas, cx: cx * w, cy: cy * h, rx: rx * w };
+/** His head, kept small enough to draw every frame. The picture is only his head and feelers: his body is ours to draw. */
+function head(img, cx, cy, rx) {
+  if (!img) return null; const s = 360 / img.width, w = Math.round(img.width * s), h = Math.round(img.height * s), canvas = Object.assign(document.createElement('canvas'), { width: w, height: h }), g = canvas.getContext('2d');
+  g.drawImage(img, 0, 0, w, h); return { canvas, cx: cx * w, cy: cy * h, rx: rx * w };
 }
 export default Crawler;

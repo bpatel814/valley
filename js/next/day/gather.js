@@ -95,14 +95,15 @@ export function bookOf(list, most = MOST, told = []) {
 export function byDay(list) { const days = new Map(); for (const t of list) { const d = today(t.at); if (!days.has(d)) days.set(d, []); days.get(d).push(t); } return days; }
 
 /** The same saves with only the days `want(day)` asks for. A month of play is mostly days whose
- * books are already made, and tidying all of her lines again made the shelf slow to open. */
+ * books are already made, and tidying all of her lines again made the shelf slow to open. The newest writing of each word always
+ * stays: a tag she wrote last week can be on somebody at Ba's house today. */
 export function only(raw = {}, want) {
   const kept = list => (Array.isArray(list) ? list : []).filter(x => Number(x?.at) > 0 && want(today(Number(x.at)))), each = (map, fn) => Object.fromEntries(Object.entries(map && typeof map === 'object' ? map : {}).map(([k, v]) => [k, fn(v)])), out = { ...raw };
   const trim = (key, more) => { if (raw[key] && typeof raw[key] === 'object') out[key] = { ...raw[key], ...more(raw[key]) }; };
   trim(STORY_SAVE, s => ({ pages: each(s.pages, kept) })); trim(ALONG_SAVE, s => ({ made: each(s.made, kept) }));
   trim(FIRE_SAVE, s => ({ kept: kept(s.kept) })); trim(DRAW_SAVE, s => ({ kept: kept(s.kept) })); trim(CAT_SAVE, s => ({ caught: kept(s.caught) }));
   trim(SHOP_SAVE, s => ({ bags: kept(s.bags) })); trim(CRAWL_SAVE, s => ({ flock: kept(s.flock) })); if (raw.gallery) out.gallery = kept(raw.gallery);
-  trim(WRITING_KEY, s => ({ words: each(s.words, w => ({ ...w, recent: (Array.isArray(w?.recent) ? w.recent : []).filter(e => want(e?.day)) })) }));
+  trim(WRITING_KEY, s => ({ words: each(s.words, w => ({ ...w, recent: (Array.isArray(w?.recent) ? w.recent : []).filter((e, i, all) => i === all.length - 1 || want(e?.day)) })) }));
   return out;
 }
 

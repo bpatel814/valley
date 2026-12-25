@@ -27,6 +27,14 @@ export function cornerControl(rect, zone = IPAD_CORNER) {
   return rect.width > 1 && rect.width <= 130 && rect.height <= 130 && rect.right > 0 && rect.bottom > 0 &&
     rect.left < zone && rect.top < zone * 2.05;
 }
+// The new Valley's rooms keep the whole top line for the door and the sound button, and put
+// her paper, paints and shutters right under it. There the door steps sideways, past the X,
+// and stays on its own layer: nothing below it moves, and nothing can lie over it.
+export const SIDE_ROOMS = new Set(['next-home', 'corner-shop', 'toy-till', 'cat-mystery', 'fire-rescue', 'story-room', 'day-book',
+  'words-room', 'draw-along', 'caterpillar', 'draw-room', 'next-music', 'rangoli', 'ba-house', 'clinic', 'party']);
+export function topLineControl(rect) {
+  return rect.width > 1 && rect.width <= 130 && rect.height <= 130 && rect.right > 0 && rect.bottom > 0 && rect.left < IPAD_CORNER * 2 && rect.top < 60;
+}
 export function watchIpadCorner({ doc = globalThis.document, win = globalThis.window, nav = globalThis.navigator } = {}) {
   if (!doc || !isIpad(nav)) return () => {};
   const html = doc.documentElement;
@@ -36,6 +44,12 @@ export function watchIpadCorner({ doc = globalThis.document, win = globalThis.wi
     if (html.dataset.ipadChrome !== 'fullscreen') return;
     for (const el of doc.querySelectorAll('button, a[href], [role="button"]')) {
       const rect = el.getBoundingClientRect();
+      if (SIDE_ROOMS.has(el.closest('.screen')?.dataset.screen)) {
+        const by = el.classList.contains('steps-aside') ? IPAD_CORNER_DROP : 0;
+        const own = { left: rect.left - by, right: rect.right - by, width: rect.width, height: rect.height, top: rect.top, bottom: rect.bottom };
+        el.classList.toggle('steps-aside', topLineControl(own) && !el.parentElement?.closest('button, .steps-aside'));
+        continue;
+      }
       if (el.classList.contains('in-ipad-corner')) {
         // Re-check where it would sit without the step (late styles can move it).
         const home = { left: rect.left, right: rect.right, width: rect.width, height: rect.height,
@@ -66,7 +80,7 @@ export function watchIpadCorner({ doc = globalThis.document, win = globalThis.wi
       observer = new win.MutationObserver(schedule);
       observer.observe(doc.body, { childList: true, subtree: true });
     } else if (!on && observer) { observer.disconnect(); observer = null; }
-    if (!on) for (const el of doc.querySelectorAll('.in-ipad-corner, .lifts-ipad-corner')) el.classList.remove('in-ipad-corner', 'lifts-ipad-corner');
+    if (!on) for (const el of doc.querySelectorAll('.in-ipad-corner, .lifts-ipad-corner, .steps-aside')) el.classList.remove('in-ipad-corner', 'lifts-ipad-corner', 'steps-aside');
     schedule();
   };
   doc.addEventListener('fullscreenchange', sync);

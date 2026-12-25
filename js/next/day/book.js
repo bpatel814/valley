@@ -66,7 +66,7 @@ export default class DayBook {
     const s = this.s, to = this.i + way; if (this.phase !== 'read' || this.turning) return; if (to < 0) { s.play('tap'); return; } if (to > this.last) { this.shut(); return; }
     void this.ready(to); this.turning = { from: this.i, to, way, at: s.clock }; this.snap = this.photo(); s.play('sheet_swish'); s.cue(TURN, () => { this.i = to; this.turning = null; this.snap = null; this.arrive(); });
   }
-  shut() { const s = this.s; this.phase = 'closing'; this.closeAt = s.clock; this.done = true; s.play('sheet_swish'); s.cue(560, () => { this.phase = 'shut'; this.shutAt = s.clock; s.play('shop_thunk'); this.read(this.book); this.pages = []; this.tools(); s.cue(500, () => s.play('mwah')); s.cue(1500, () => { this.darkAt = s.clock; s.play('toy_click'); }); s.cue(3000, () => this.goodnight()); }); }
+  shut() { const s = this.s; this.phase = 'closing'; this.closeAt = s.clock; this.done = true; this.read(this.book); s.play('sheet_swish'); s.cue(560, () => { this.phase = 'shut'; this.shutAt = s.clock; s.play('shop_thunk'); this.pages = []; this.tools(); s.cue(500, () => s.play('mwah')); s.cue(1500, () => { this.darkAt = s.clock; s.play('toy_click'); }); s.cue(3000, () => this.goodnight()); }); }
 
   // ------------------------------------------------------------------------- her hand
   begin() { return this.phase === 'read' || this.phase === 'shut'; }

@@ -1132,7 +1132,7 @@ function playSection() {
       h3("What can draw"),
       segmented([{ value: "both", label: "finger, stylus or Pencil" }, { value: "pen", label: "Apple Pencil only" }],
         s.penOnly ? "pen" : "both", (v) => settings.set({ penOnly: v === "pen" })),
-      note("Pencil only ignores every touch, so a resting hand never draws. For a Crayon, run Test a new pen first: it says whether this iPad sees it as a pen. A rubber-tipped stylus counts as a finger and will not draw."),
+      note("With Pencil only, a finger can still press and tap things, but only the pen draws, so a resting hand never does. For a Crayon, run Test a new pen first: it says whether this iPad sees it as a pen. A rubber-tipped stylus counts as a finger and will not draw."),
     ],
     hand: [
       h3("Which hand"),

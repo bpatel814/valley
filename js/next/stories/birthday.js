@@ -28,8 +28,8 @@ export const FILES = { party: F + 'party', 'party-tall': F + 'party-tall', cake:
   ...Object.fromEntries(['bear', 'cat', 'daddy'].flatMap(w => ['self', 'baby', w === 'daddy' ? 'boy' : 'grown', 'old', 'dino', 'chomp'].map(a => [w + '-' + a, F + w + '-' + a]))) };
 
 export default class Birthday {
-  constructor({ now = null, times = {}, visits = 0, done = () => {}, changed = () => {}, tools = () => {} } = {}) {
-    Object.assign(this, { times, visits, done, changed, tools }); this.files = FILES;
+  constructor({ now = null, times = {}, visits = 0, done = () => {}, earned = () => {}, changed = () => {}, tools = () => {} } = {}) {
+    Object.assign(this, { times, visits, done, earned, changed, tools }); this.files = FILES;
     this.who = WHO[now?.who] ? now.who : null; this.free = freeOn(visits); this.want = this.who && !this.free ? now.want : 0; this.marks = (now?.marks || []).slice(0, MOST).map(m => ({ c: m.c, p: m.p.map(([x, y]) => [x / 1000, y / 1000]), at: -9999 }));
     this.phase = this.who ? 'candles' : 'choose'; this.dark = 0; this.fallen = []; this.puffs = []; this.patience = new Patience(5200, 9000);
   }
@@ -132,11 +132,12 @@ export default class Birthday {
       s.cue(900, () => { m.out = 0; m.at = s.clock; m.big = true; this.phase = 'blow'; s.play('giggle'); s.play('sparkle'); }); return;
     }
     if (this.marks.length && this.phase !== 'blow') return;
-    this.phase = 'party'; this.tools(); s.cue(250, () => { this.breath = s.clock; s.play('mandir_sniff'); }); s.cue(1250, () => { s.play('whoosh'); this.darkTo = 1; }); s.cue(1750, () => s.play('squeak')); s.cue(2300, () => s.play('shop_plop'));
+    this.phase = 'party'; this.earned(this.told()); this.tools(); s.cue(250, () => { this.breath = s.clock; s.play('mandir_sniff'); }); s.cue(1250, () => { s.play('whoosh'); this.darkTo = 1; }); s.cue(1750, () => s.play('squeak')); s.cue(2300, () => s.play('shop_plop'));
     s.cue(3000, () => { this.darkTo = 0; this.guestAt = s.clock; this.age = this.stays || 'self'; this.changeAt = s.clock; s.play('market_joke'); if (this.free) this.stunt(); }); s.cue(3700, () => s.play('giggle'));
-    s.cue(5600, () => { this.guestAgain = s.clock; s.play('munch'); }); s.cue(this.stays === 'dino' ? 8600 : 6900, () => { this.phase = 'end'; this.done({ who: this.who, want: this.want, ...(this.stays ? { stays: this.stays } : {}), marks: this.state().marks }); });
+    s.cue(5600, () => { this.guestAgain = s.clock; s.play('munch'); }); s.cue(this.stays === 'dino' ? 8600 : 6900, () => { this.phase = 'end'; this.done(this.told()); });
   }
 
+  told() { return { who: this.who, want: this.want, ...(this.stays ? { stays: this.stays } : {}), marks: this.state().marks }; }
   /** What somebody that old does at a party. */
   stunt() {
     const s = this.s, go = (ms, name, fn) => s.cue(ms, () => { this.act = { name, at: s.clock }; fn(); });
@@ -192,16 +193,20 @@ export default class Birthday {
     const slide = (1 - ease(k)) * (s.w - this.cx + this.cw), j = this.jolt ? clamp((t - this.jolt) / 420) : 1, sq = j < 1 && !s.calm ? Math.sin(j * Math.PI * 2) * .05 * (1 - j) : 0;
     b.put('cake', this.cx + slide, this.foot, { w: this.cw, sy: 1 + sq, sx: 1 - sq * .6 });
     if (k < 1) return; const list = [...this.marks].sort((m, n) => this.lowest(m.p)[1] - this.lowest(n.p)[1]);
-    for (const m of list) this.candle(b, m, t);
+    const spare = this.spares(); for (const m of list) this.candle(b, m, t, spare.includes(m) ? this.lean(t) : 0);
     for (const f of this.fallen) { const q = (t - f.at) / 1000, low = this.lowest(f.p); b.ink(f.p, f.c, .021, { map: p => { const a = q * 3 * f.turn, x = p[0] - low[0], y = p[1] - low[1]; return this.toPage([low[0] + x * Math.cos(a) - y * Math.sin(a) + f.turn * q * .35, low[1] + x * Math.sin(a) + y * Math.cos(a) - (f.up ? 1.1 : .25) * q + 2.2 * q * q]); }, alpha: clamp(2.4 - q * 2) }); }
     const hand = s.hand; if (this.phase === 'candles' && hand?.inking && hand.moved > .012) b.ink(hand.points, INKS[this.marks.length % INKS.length], .021);
   }
-  candle(b, m, t) {
-    const k = m.drop ? clamp((t - m.at) / clamp(Math.abs(m.drop) * 900, 60, 420)) : 1, lift = (m.drop || 0) * (1 - k * k); b.ink(m.p, m.c, .021, { map: p => this.toPage([p[0], p[1] + lift]) });
-    if (!m.out && (m.lit || m.at < 0) && k >= 1) this.flame(b, m, t);
+  /** The ones past the number on the card, the last ones she drew. */
+  spares() { return this.phase === 'candles' && !this.free && this.want ? this.marks.slice(this.want) : []; }
+  lean(t) { const k = (t % 1900) / 1900; return this.s.calm ? .10 : k < .5 ? Math.sin(k * 2 * TAU * 2) * .17 * (1 - k * 2) + .05 : .05; }
+  candle(b, m, t, lean = 0) {
+    const k = m.drop ? clamp((t - m.at) / clamp(Math.abs(m.drop) * 900, 60, 420)) : 1, lift = (m.drop || 0) * (1 - k * k); b.ink(m.p, m.c, .021, { map: p => { const q = this.tip(m, p, lean); return this.toPage([q[0], q[1] + lift]); } });
+    if (!m.out && (m.lit || m.at < 0) && k >= 1) this.flame(b, m, t, lean);
   }
-  flame(b, m, t) {
-    const [x, y] = this.toPage(this.wick(m)), s = this.s, big = m.big ? 1.6 : 1, f = s.calm ? 0 : Math.sin(t / 90 + x * 40) * .1, h = .05 * big * pop((t - m.at - 60) / 260), { ctx } = b, S = s.S, X = x * S, Y = (y - .008) * S; if (h <= 0) return;
+  tip(m, p, a) { if (!a) return p; const o = this.lowest(m.p), x = p[0] - o[0], y = p[1] - o[1]; return [o[0] + x * Math.cos(a) - y * Math.sin(a), o[1] + x * Math.sin(a) + y * Math.cos(a)]; }
+  flame(b, m, t, lean = 0) {
+    const [x, y] = this.toPage(this.tip(m, this.wick(m), lean)), s = this.s, big = m.big ? 1.6 : 1, f = s.calm ? 0 : Math.sin(t / 90 + x * 40) * .1, h = .05 * big * pop((t - m.at - 60) / 260), { ctx } = b, S = s.S, X = x * S, Y = (y - .008) * S; if (h <= 0) return;
     const g = ctx.createRadialGradient(X, Y - h * S * .4, 0, X, Y - h * S * .4, h * S * 1.7); g.addColorStop(0, 'rgba(255,214,110,.55)'); g.addColorStop(1, 'rgba(255,214,110,0)'); ctx.fillStyle = g; ctx.fillRect(X - h * S * 2, Y - h * S * 2.4, h * S * 4, h * S * 4);
     for (const [q, c] of [[1, '#f4792b'], [.7, '#ffc93d'], [.36, '#fff6cf']]) { ctx.beginPath(); ctx.moveTo(X + f * h * S * q, Y - h * S * q); ctx.bezierCurveTo(X + h * S * .5 * q, Y - h * S * .4 * q, X + h * S * .34 * q, Y, X, Y); ctx.bezierCurveTo(X - h * S * .34 * q, Y, X - h * S * .5 * q, Y - h * S * .4 * q, X + f * h * S * q, Y - h * S * q); ctx.fillStyle = c; ctx.fill(); }
   }
@@ -212,6 +217,8 @@ export default class Birthday {
     ctx.fillStyle = good ? '#e8f7d8' : '#fffaf0'; ctx.strokeStyle = '#4b2c25'; ctx.lineWidth = S * .007; card(ctx, -w * S, -w * S, w * 2 * S, w * 2.1 * S, S * .03); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#d8443a'; ctx.font = `800 ${S * (stage > 1 ? .19 : .155)}px ui-rounded, Nunito, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; if (shown) ctx.fillText(String(shown), 0, S * (stage > 1 ? .01 : -.035)); else { ctx.setLineDash([S * .014, S * .014]); ctx.strokeStyle = 'rgba(216,68,58,.55)'; ctx.lineWidth = S * .006; ctx.lineCap = 'round'; ctx.beginPath(); ctx.ellipse(0, S * .01, S * .06, S * .08, 0, 0, TAU); ctx.stroke(); ctx.setLineDash([]); }
     if (stage < 2) { const per = this.want > 10 ? 10 : 5, rows = Math.ceil(this.want / per), gap = per === 10 ? .021 : .036, r = per === 10 ? .0085 : .012; for (let i = 0; i < this.want; i++) { const row = Math.floor(i / per), inRow = Math.min(per, this.want - row * per); ctx.beginPath(); ctx.arc((i % per - (inRow - 1) / 2) * gap * S, (.068 + row * .031 - (rows - 1) * .008) * S, r * S, 0, TAU); ctx.fillStyle = stage === 0 && i < n ? '#f4792b' : '#ead9bd'; ctx.fill(); ctx.lineWidth = S * .003; ctx.stroke(); } }
+    // One too many has no place on the card. It hangs off the edge, swinging, until a candle goes.
+    const spare = this.spares().length; if (spare && this.want) { const show = Math.min(5, spare), swing = this.lean(t) * 2.2; for (let i = 0; i < show; i++) { const X = (i - (show - 1) / 2) * .052, a = swing + (i % 2 ? -.05 : .05); ctx.save(); ctx.translate(X * S, w * 1.08 * S); ctx.rotate(a); ctx.strokeStyle = '#4b2c25'; ctx.lineWidth = S * .004; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, .034 * S); ctx.stroke(); ctx.beginPath(); ctx.arc(0, .060 * S, .027 * S, 0, TAU); ctx.fillStyle = '#e0413a'; ctx.fill(); ctx.lineWidth = S * .005; ctx.stroke(); ctx.restore(); } }
     ctx.restore();
   }
   night(b, t) {

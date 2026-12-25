@@ -73,7 +73,7 @@ export class Stage {
 
   // ------------------------------------------------------------------ time
   /** Everything a script waits for ends quietly when the scene is over. */
-  _hold(step) { const run = this.run; return new Promise((done, fail) => { const m = { step, done, fail, run }; this.moves.add(m); }); }
+  _hold(step) { const run = this.run; const p = new Promise((done, fail) => { const m = { step, done, fail, run }; this.moves.add(m); }); p.catch(() => {}); return p; }   // a move nobody waits for may stop quietly too
   wait(ms) { let left = ms; return this._hold(dt => (left -= dt) <= 0); }
   until(test, ms = Infinity) { let left = ms; return this._hold(dt => test() || (left -= dt) <= 0); }
   to(actor, end, ms = 400, ease = 'both', start = null) {

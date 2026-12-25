@@ -146,7 +146,7 @@ export default {
     p.stand = p.prop('next/party/stand.webp', AT.stand, 'np-stand'); p.stand.style.zIndex = 88; p.need('cone', AT.stand).style.zIndex = 89;
     p.rocket = p.need('picture', AT.rocket, 'np-rocket'); const skin = Object.assign(new Image(), { src: ART + 'next/party/rocket.webp', alt: '', className: 'np-skin' }); p.rocket.prepend(skin, make('span', 'np-flame'));
     p.person('daddy', AT.daddy, { pose: p.now.held ? 'tada' : w[0], label: 'Daddy', tap: () => { p.play(p.phase === 'build' ? w[1] : 'chuckle'); p.hop('daddy', 1.2); } });
-    p.catEl = p.at(press('np-cat', 'Chellar'), AT.cat); p.catEl.append(Object.assign(new Image(), { alt: '' })); p.floor.append(p.catEl); p.cat = pose => { p.catEl.firstChild.src = ART + CAT[pose] + '.webp'; }; p.cat(p.now.made.cone ? 'crouch' : p.now.visits % 2 ? 'sit' : 'asleep'); p.catEl.addEventListener('click', () => { if (p.busy) return; p.play(p.now.made.cone ? 'kitten_ask' : 'meow'); p.hop(p.catEl, 1); });
+    p.catEl = p.at(press('np-cat', 'Chellar'), AT.cat); p.catEl.append(Object.assign(new Image(), { alt: '' })); p.floor.append(p.catEl); p.cat = pose => { p.catEl.firstChild.src = ART + CAT[pose] + '.webp'; }; p.cat(p.now.made.cone ? 'crouch' : p.now.visits % 2 ? 'sit' : 'asleep'); p.catEl.addEventListener('click', () => { p.hop(p.catEl.firstChild, 1); if (!p.busy) p.play(p.now.made.cone ? 'kitten_ask' : 'meow'); });
     p.target = () => p.phase === 'ready' ? p.button : null;
     for (const who of Object.keys(PLAY)) for (const pose of [PLAY[who], HAPPY[who]]) new Image().src = ART + 'people/' + who + '/' + pose + '.webp';
   },

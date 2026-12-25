@@ -148,11 +148,11 @@ export function voiceName() { return null; }
 // A media element can lose its own playback permission independently of
 // Web Audio. Keep iPad narration on its known-working media route and
 // retry the same verified recording on the graph if playback is denied.
-async function playSrc(src, revoke, shortCount = false) {
+async function playSrc(src, revoke, shortCue = false) {
   const my = token, ctx = sfx.context();
-  // Replacing the media element's source for every digit can cost longer
-  // than the digit itself. Keep the iPad route and local recordings intact.
-  const mediaFirst = sfx.default?.preferMedia || (!returned && !shortCount);
+  // On a busy browser a media source swap can outlast the digit or letter.
+  // Keep the iPad route and local recordings intact.
+  const mediaFirst = sfx.default?.preferMedia || (!returned && !shortCue);
   try {
     if (mediaFirst) {
       const result = await playElement(src);
@@ -178,10 +178,15 @@ async function playSrc(src, revoke, shortCount = false) {
               resolve(status);
             };
             player.onended = () => finish("ended");
-            active = { key: "buffer", level, stop() {
-              try { player.stop(); } catch {}
-              finish("cancelled");
-            } };
+            const at = ctx.currentTime;
+            active = {
+              key: "buffer", level, duration: buffer.duration,
+              get currentTime() { return ctx.currentTime - at; },
+              stop() {
+                try { player.stop(); } catch {}
+                finish("cancelled");
+              },
+            };
             player.start();
           });
         }
@@ -302,7 +307,8 @@ async function resolveAndPlay(key, vars, my) {
   if (narrator?.text === spoken) {
     startedSaying(key, "guide", "neural", null, spoken);
     if (my !== token) return;
-    const result = await playSrc(VOICES_ROOT + "neural/" + narrator.file, false, /^(?:gu_count|mkt_count|digit)_\d+$/.test(key));
+    const shortCue = /^(?:(?:gu_count|mkt_count|digit)_\d+$|(?:letter|ink|word|object)_)/.test(key);
+    const result = await playSrc(VOICES_ROOT + "neural/" + narrator.file, false, shortCue);
     if (my !== token || result !== "error") return;
   }
 
@@ -366,11 +372,14 @@ export function say(key, vars, owner) {
   });
 }
 
-/** A returning pen can dismiss a long clue. Let its last syllable land, and
- * leave a newer line (a letter, count or name) alone. */
+/** A returning pen can dismiss a long clue. Finish a short phrase already
+ * underway, and leave a newer line (a letter, count or name) alone. */
 export function hushHint(key) {
   if (active && lastResolutionInfo.key !== key) return;
-  if (active?.key === "clip" && audioEl && audioEl.duration - audioEl.currentTime <= 0.45) return;
+  if (active) {
+    const { currentTime, duration } = active.key === "clip" ? audioEl : active;
+    if (currentTime > 0 && (duration <= 1.65 || duration - currentTime <= 0.45)) return;
+  }
   cancel();
 }
 

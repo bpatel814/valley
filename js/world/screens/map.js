@@ -126,15 +126,26 @@ export function mapIdleTarget(screen) {
   return screen._due || null;
 }
 
-export function openValleyDoor(route, { go = router.go, leave = url => window.location.assign(url), world = savedWorld.id, online = globalThis.navigator?.onLine } = {}) {
+export function openValleyDoor(route, { go = router.go, leave = url => window.location.assign(url), world = savedWorld.id, online = globalThis.navigator?.onLine, answers = siteAnswers } = {}) {
   const href = VALLEY_THINGS[route]?.href;
   if (href) {
     if (online === false) return false;
-    leave(pianoAddress(world));
-    return true;
+    // The iPad can say it is online with the Wi-Fi gone. Knock first: without an answer she
+    // stays where she is, with a door that works, instead of on the browser's error page.
+    return answers(pianoAddress(world)).then(yes => { if (yes) leave(pianoAddress(world)); return yes; });
   }
   const destination = resolvePlayDestination(route);
   return go(destination.route, { ...mapEntryParams(destination.route), ...destination.params }, { dir: 'left' });
+}
+
+export async function siteAnswers(url, { fetcher = globalThis.fetch, wait = 3000 } = {}) {
+  const stop = typeof AbortController === 'function' ? new AbortController() : null;
+  let timer = 0;
+  try {
+    const late = new Promise(done => { timer = setTimeout(() => { stop?.abort(); done(null); }, wait); });
+    const res = await Promise.race([fetcher(new URL(url, globalThis.document?.baseURI || 'https://valley.invalid/').href, { method: 'HEAD', cache: 'no-store', signal: stop?.signal }), late]);
+    return !!res?.ok;
+  } catch (_) { return false; } finally { clearTimeout(timer); }
 }
 
 function cue(kind) {

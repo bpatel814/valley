@@ -74,10 +74,10 @@ async function through(p) {
   void p.glide(p.bear, [{ transform: 'scale(1.1,.8)' }, { transform: `translate(${(word.x - b.x) * .7}px,${word.y - b.y}px) rotate(-20deg)`, offset: .5 }, { transform: `translate(${word.x - b.x}px,${-H * 1.1}px) rotate(30deg)` }], { duration: 760, easing: 'ease-out', fill: 'forwards' }); await p.wait(330);
   p.play('rubber_pull'); const row = [...p.word.querySelectorAll('.pt-letters i')], heads = ['hiralba', 'ba', 'mama', 'daddy']; p.word.classList.add('is-torn'); p.move(p.rope, [{ transform: 'none' }, { transform: 'translateY(-14%)' }, { transform: 'translateY(8%)' }, { transform: 'none' }], { duration: 420 });
   p.loose = row.map((el, i) => { const from = p.box(el), who = heads[i % heads.length], q = p.box(p.people.get(who).b), size = from.w * 1.15, fly = press('np-letter', p.now.made.word.word[i]); fly.innerHTML = letterSVG(p.now.made.word.letters[i], i); el.style.visibility = 'hidden'; void p.throwTo(fly, from, { x: q.x, y: q.top - size * .24 }, { ms: 900 + i * 120, arc: H * .16, spin: 360, size }).then(() => { if (i % 2 === 0) p.play('stamp_press'); p.hop(who, .6); }); return { fly, el, from, size }; });
-  for (const one of p.loose) one.fly.addEventListener('click', () => { if (p.busy) return; void mend(p, one); });
+  for (const one of p.loose) one.fly.addEventListener('click', () => { if (p.busy && p.phase !== 'after') return; void mend(p, one); });
   await p.wait(900);
 }
-async function mend(p, one) { if (one.home) return; one.home = true; p.play('kiss_flight'); const at = p.box(one.el); await p.throwTo(one.fly, p.box(one.fly), at, { ms: 520, arc: 70, spin: 360, size: one.size, scale: at.w / one.size }); one.fly.remove(); one.el.style.visibility = ''; p.play('place'); if (p.loose.every(l => l.home)) { p.word.classList.remove('is-torn'); await letters(p); p.play('cheer'); p.everybody(id => p.hop(id, 1), 70); } }
+async function mend(p, one) { if (one.home) return; one.home = true; p.play('kiss_flight'); const at = p.box(one.el); await p.throwTo(one.fly, p.box(one.fly), at, { ms: 520, arc: 70, spin: 360, size: one.size, scale: at.w / one.size }); one.fly.remove(); one.el.style.visibility = ''; p.play('place'); if (p.loose?.every(l => l.home)) { p.word.classList.remove('is-torn'); await letters(p); p.play('cheer'); p.everybody(id => p.hop(id, 1), 70); } }
 async function splat(p) {
   const H = p.root.clientHeight, cake = p.box(p.needs.get('picture').inner), b = p.box(p.bear); p.play('fall_whistle'); const dark = make('i', 'np-shadow'); Object.assign(dark.style, { left: cake.x + 'px', top: cake.bottom + 'px', width: cake.w * 1.1 + 'px', transform: 'translate(-50%,-50%)' }); p.air.append(dark); p.move(dark, [{ transform: 'translate(-50%,-50%) scale(.2)', opacity: 0 }, { transform: 'translate(-50%,-50%)', opacity: .5 }], { duration: 900 }); await p.wait(820);
   p.bear.getAnimations?.().forEach(a => a.cancel()); const x = cake.x - b.x, y = cake.y - b.y; void p.glide(p.bear, [{ transform: `translate(${x}px,${-H}px) rotate(180deg)` }, { transform: `translate(${x}px,${y}px) rotate(180deg)` }], { duration: 300, easing: 'ease-in', fill: 'forwards' }); await p.wait(290);
@@ -128,13 +128,15 @@ export default {
     p.rope.innerHTML = ROPE; const banner = p.need('word', null, 'np-banner', p.rope); p.word = banner;
     p.table = p.prop('next/party/table.webp', AT.table, 'np-table'); p.need('picture', AT.cake, 'np-cake').style.zIndex = 86; p.need('bag', AT.bag, 'np-present');
     p.person('hiralba', AT.hiralba, { extra: SHH, pose: w[0], label: 'Hiral Ba', tap: () => { p.play(p.phase === 'build' ? w[1] : 'giggle'); p.hop('hiralba', 1); } });
-    p.catEl = p.at(press('np-cat', 'Chellar'), AT.cat); p.catEl.append(Object.assign(new Image(), { alt: '' })); p.floor.append(p.catEl); p.cat = pose => { p.catEl.firstChild.src = ART + CAT[pose] + '.webp'; }; p.cat('sit'); p.catEl.addEventListener('click', () => { if (p.busy) return; p.play('shh'); p.hop(p.catEl, .8); });
+    p.catEl = p.at(press('np-cat', 'Chellar'), AT.cat); p.catEl.append(Object.assign(new Image(), { alt: '' })); p.floor.append(p.catEl); p.cat = pose => { p.catEl.firstChild.src = ART + CAT[pose] + '.webp'; }; p.cat('sit'); p.catEl.addEventListener('click', () => { p.hop(p.catEl.firstChild, .8); if (!p.busy) p.play('shh'); });
     p.bear = p.at(press('np-bear', 'Bear, asleep'), AT.bear); p.bearPic = Object.assign(new Image(), { alt: '' }); p.bear.append(p.bearPic); p.floor.append(p.bear); asleep(p); for (const pose of ['peek', 'fly', 'cake']) new Image().src = BEAR(pose);
     // Somebody has been dressing him while he sleeps: a hat the second time she comes, and then...
     if (p.now.visits > 1) p.bear.append(Object.assign(new Image(), { src: ART + 'next/party/hat.webp', alt: '', className: 'np-hat' })); if (p.now.visits > 2) p.bear.append(Object.assign(new Image(), { src: ART + 'hide/squishy_spider_idle.webp', alt: '', className: 'np-spider' }));
     p.bear.addEventListener('click', () => {
       // While they are still tiptoeing in, the touch is kept and he wakes as soon as they are down.
-      if (p.phase === 'ready' || p.sneaking) { p.begin(() => show(p)); return; } if (p.busy) return;
+      if (p.phase === 'ready' || p.sneaking) { p.begin(() => show(p)); return; }
+      // Even in the hush a touch is answered: a nod, and not a sound.
+      if (p.busy) { if (p.phase !== 'show') p.hop(p.bear, .25); return; }
       // Afterwards, touching him puts everything back and he pretends to be asleep again.
       if (p.phase === 'after') { if (p.runaway) { p.play('baby_laugh'); p.hop(p.bear, 1); } else void p.once(async () => { await reset(p); hide(p); }); return; } void p.once(async () => { p.play('cat_hold'); p.hop(p.bear, .4); await p.wait(500); await nearlyAwake(p); });
     });

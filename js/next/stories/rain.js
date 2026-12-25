@@ -31,8 +31,8 @@ export function dropOf(marks) {
 }
 
 export default class Rain {
-  constructor({ now = null, visits = 0, done = () => {}, changed = () => {}, tools = () => {} } = {}) {
-    Object.assign(this, { visits, done, changed, tools }); this.files = FILES; this.cast = castFor(visits); this.flipped = visits % 2 === 1;
+  constructor({ now = null, visits = 0, done = () => {}, earned = () => {}, changed = () => {}, tools = () => {} } = {}) {
+    Object.assign(this, { visits, done, earned, changed, tools }); this.files = FILES; this.cast = castFor(visits); this.flipped = visits % 2 === 1;
     this.act = clamp(now?.act || 0, 0, 2); this.kept = (now?.marks || []).map(m => ({ c: m.c, p: m.p.map(([x, y]) => [x / 1000, y / 1000]) })); this.roofs = []; this.drops = []; this.bits = []; this.fill = 0; this.sun = 0; this.phase = 'rain'; this.falling = []; if (this.act === 2) this.tubAt = -9999; this.patience = new Patience(5200, 9000); this.fresh = !now;
     // What it rains, when she says: kept round the cloud's middle, as the first `own` marks of the page.
     this.asks = asksOn(visits); const own = this.asks ? clamp(now?.own || 0, 0, this.kept.length) : 0; this.wish = this.kept.splice(0, own); if (this.asks && !now?.told) this.phase = 'ask'; else if (this.asks) this.swallow();
@@ -120,11 +120,12 @@ export default class Rain {
   moveCloud() { this.cloudFrom = this.cloudX; this.cloudAt = this.s.clock; }
   float() {
     this.stop();
-    const s = this.s; this.phase = 'float'; this.tools(); this.floatAt = s.clock; s.play('ink_done'); s.cue(900, () => { this.calmed = true; this.sunAt = s.clock; }); s.cue(1500, () => s.play('twinkle')); s.cue(2600, () => { this.sailAt = s.clock; s.play('splash'); });
+    const s = this.s; this.phase = 'float'; this.earned(this.told()); this.tools(); this.floatAt = s.clock; s.play('ink_done'); s.cue(900, () => { this.calmed = true; this.sunAt = s.clock; }); s.cue(1500, () => s.play('twinkle')); s.cue(2600, () => { this.sailAt = s.clock; s.play('splash'); });
     s.cue(3300, () => { this.playAt = s.clock; s.play('giggle'); }); for (let i = 0; i < 5; i++) s.cue(3600 + i * 420, () => { s.play('splash'); for (const f of this.folk) if (Math.random() < .6) this.splash(f.x, this.ground + .03, .16); });
     s.cue(6000, () => { this.guest = s.clock; s.play('step'); }); s.cue(7400, () => { this.lastCloud = s.clock; s.play('squeak'); }); s.cue(8300, () => { this.guestWet = s.clock; s.play('pour'); }); s.cue(9000, () => s.play('giggle'));
-    s.cue(10200, () => { this.phase = 'end'; this.done({ who: this.cast.one, ...(this.sprite ? { own: this.wish.length } : {}), marks: [...(this.sprite ? this.wish.map(m => ({ c: m.c, p: m.p.map(([x, y]) => [Math.round(x * 1000), Math.round(y * 1000)]) })) : []), ...this.picture()] }); });
+    s.cue(10200, () => { this.phase = 'end'; this.done(this.told()); });
   }
+  told() { return { who: this.cast.one, ...(this.sprite ? { own: this.wish.length } : {}), marks: [...(this.sprite ? this.wish.map(m => ({ c: m.c, p: m.p.map(([x, y]) => [Math.round(x * 1000), Math.round(y * 1000)]) })) : []), ...this.picture()] }; }
   picture() { const all = [...(this.gifts || []), ...this.roofs]; return all.map(r => ({ c: r.c, p: r.p.map(([x, y]) => [Math.round(x / this.w * 1000), Math.round(y / this.h * 1000)]) })); }
   state() {
     if (this.phase === 'end' || this.phase === 'float') return null; const whole = list => list.map(r => ({ c: r.c, p: r.p.map(([x, y]) => [Math.round(x * 1000), Math.round(y * 1000)]) }));

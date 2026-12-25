@@ -278,7 +278,7 @@ export function paint(r) {
   piles(r);
   const items = [...r.litter].sort((a, b) => a.y - b.y);
   for (const o of items) { const duck = o.id === 'ducks', walk = duck && !r.calm ? Math.sin(t / 700 + o.at) : 0; stand(r, o.key, [o.x + walk * .02, o.y - (duck ? Math.abs(Math.sin(t / 150 + o.at)) * .004 : 0)], { w: o.size, angle: o.turn, flip: duck ? walk > 0 : o.flip }); }
-  guest(r); rider(r); person(r); wish(r); sitter(r);
+  joint(r); guest(r); rider(r); person(r); wish(r); sitter(r);
   jet(r);
   for (const f of r.floaters || []) { const k = (t - f.at) / 4200, y = f.y - k * .5, x = f.x + Math.sin(k * 9 + f.k) * .03; r.kit.draw('bubble', x * S, y * S, S * .09, null, 0, .5, .5, false, Math.min(1, (1 - k) * 3)); }
   for (const f of r.flights) { const k = clamp((t - f.at) / f.ms), x = lerp(f.from[0], f.to[0], k), y = lerp(f.from[1], f.to[1], k) - f.arc * 4 * k * (1 - k); r.kit.draw(f.key, x * S, y * S, S * f.size * lerp(.6, 1, Math.min(1, k * 3)), null, f.spin * k + (f.spin ? 0 : lerp(-.5, .3, k)), .5, .5, !f.spin && f.to[0] < f.from[0]); }
@@ -300,6 +300,15 @@ function parade(r) {
     else stand(r, 'duck', [x, up + .02], { w: .062, flip: left });
   }
   for (const p of r.puffs) puff(r, p);
+}
+/** The place to mend. Two open ends that should be one: it drips from the wet one, and the way
+ *  between them is dotted. It is painted over everything, so nobody can stand in front of it. */
+function joint(r) {
+  const gap = r.read?.gap; if (!gap || r.live?.on || !['draw', 'flow'].includes(r.phase)) return; const { ctx } = r, S = r.L.S, t = r.clock, [a, b] = gap, joined = !!r.read.path.length, n = Math.max(2, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / .03));
+  ctx.save(); for (let i = 1; i < n; i++) { const k = i / n, on = r.calm ? 1 : .55 + .45 * Math.sin(t / 170 - i * .9), x = lerp(a[0], b[0], k) * S, y = lerp(a[1], b[1], k) * S; ctx.beginPath(); ctx.arc(x, y, S * .0085, 0, TAU); ctx.globalAlpha = on; ctx.fillStyle = '#ffd24a'; ctx.fill(); ctx.lineWidth = S * .003; ctx.strokeStyle = EDGE; ctx.stroke(); } ctx.globalAlpha = 1;
+  for (const [i, [x, y]] of [a, b].entries()) { if (!i && !joined) continue; const q = r.calm ? 1 : 1 + .10 * Math.sin(t / 170 - i * 2); ctx.beginPath(); ctx.arc(x * S, y * S, S * .026 * q, 0, TAU); ctx.fillStyle = '#e2a93a'; ctx.fill(); ctx.lineWidth = S * .005; ctx.strokeStyle = EDGE; ctx.stroke(); ctx.beginPath(); ctx.arc(x * S, y * S, S * .013 * q, 0, TAU); ctx.fillStyle = '#3a1f1c'; ctx.fill(); }
+  for (let i = 0; i < 2; i++) { const k = r.calm ? .4 : (t / 900 + i * .5) % 1, x = (a[0] + .012 * (i ? 1 : -1)) * S, y = (a[1] + .02 + .10 * k * k) * S, z = S * .011 * (1 - k * .3); ctx.globalAlpha = 1 - k * k; ctx.beginPath(); ctx.moveTo(x, y - z * 1.9); ctx.quadraticCurveTo(x + z * 1.2, y, x, y + z); ctx.quadraticCurveTo(x - z * 1.2, y, x, y - z * 1.9); ctx.fillStyle = '#4fb4ea'; ctx.fill(); ctx.lineWidth = S * .0025; ctx.strokeStyle = '#fff'; ctx.stroke(); }
+  ctx.restore();
 }
 const moving = r => r.engineX < -.005;
 const angleAt = pts => { const b = pts.at(-1); let i = pts.length - 1; while (i > 0 && Math.hypot(pts[i][0] - b[0], pts[i][1] - b[1]) < .05) i--; return Math.atan2(b[1] - pts[i][1], b[0] - pts[i][0]); };

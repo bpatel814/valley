@@ -72,7 +72,7 @@ class FireRoom {
   play(name) { if (this.alive) { try { sfx.play(soundFor(name)); } catch { /* a missing sound never stops play */ } } }
   newAct(plan, now = null) {
     this.act = new Rescue({ ctx: this.ctx, images: this.images, plan, now, calm: calm(), play: name => this.play(name), say: key => { if (this.alive) void speech.say(key); },
-      clue: d => this.clue(d), hand: d => { this.pointer = d ? { ...d, at: performance.now() } : null; }, changed: () => { this.mark(); this.keep(); }, done: r => this.finished(r) });
+      clue: d => this.clue(d), hand: d => { this.pointer = d ? { ...d, at: performance.now() } : null; }, changed: () => { this.mark(); this.keep(); }, earned: r => this.count(r), done: r => this.finished(r) }); this.counted = false;
   }
   async next() {
     if (this.going) return; this.going = true; const plan = nextPlan(this.save);
@@ -103,14 +103,18 @@ class FireRoom {
   mark() { if (this.undo) this.undo.hidden = !this.act?.lines.length || !['draw', 'flow'].includes(this.act.phase); }
 
   keep() {
-    const a = this.act; if (!a?.L || !this.save) return;
-    this.save.now = { plan: a.plan, act: a.act, out: a.outCount, used: a.used, lines: cleanLines(a.keepLines()), hoses: a.hoses.map(h => h || []), tries: a.tries, sat: a.sat, wish: a.wish, given: a.given };
+    const a = this.act; if (!a?.L || !this.save || this.counted) return this.saving;
+    const q = a.progress(); this.save.now = { plan: a.plan, ...q, lines: cleanLines(q.lines) };
     this.saving = saveFire(this.save); return this.saving;
   }
-  finished({ hoses, used }) {
-    if (!this.alive) return; const { plan } = this.act;
+  /** The rescue is hers from the moment she taps the cheeks, not after the sneeze. */
+  count({ hoses, used }) {
+    if (!this.alive || this.counted) return; const { plan } = this.act; this.counted = true;
     this.save.kept = [...this.save.kept, { who: plan.who, guest: plan.guest, lawn: plan.sources, used, hoses, at: Date.now() }]; this.save.done += 1; this.save.now = null;
     this.saving = saveFire(this.save); bus.emit('fire:rescued', { who: plan.who });
+  }
+  finished(r) {
+    if (!this.alive) return; this.count(r);
     // The next one is already calling: the bell shows who.
     const who = nextPlan(this.save).who, face = el('', 'img'); face.alt = ''; face.draggable = false; face.src = A + fileOf(STUCK[who].up[0]) + '.webp';
     this.again.replaceChildren(face); this.again.insertAdjacentHTML('beforeend', iconSVG('next')); this.again.hidden = false; this.root.classList.add('is-over'); this.mark();

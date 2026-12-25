@@ -116,7 +116,7 @@ const twins = (a, b) => TWINS.some(set => set.includes(a) && set.includes(b));
 export function readsAs(strokes, char, { kind = 0 } = {}) {
   const good = HAND.good + kind, margin = HAND.margin + kind * .6;
   // Kinder is for the capital she was asked for. A small letter has to look like one.
-  const fits = r => { const k = r.kind === 'small' ? Math.min(0, kind) : kind; return r.score <= HAND.good + k && r.ink <= HAND.ink + k * .3 && r.had <= HAND.line + k * .6 && r.lack <= HAND.lack + k * .12 && r.stray <= HAND.stray + k * .06; };
+  const fits = r => { const k = r.kind === 'small' ? Math.min(0, kind) : kind; return r.score <= HAND.good + k && r.ink <= HAND.ink + k * .3 && r.had <= HAND.line + k * .6 && r.lack <= HAND.lack + k * .05 && r.stray <= HAND.stray + k * .06; };
   const ready = prepare(strokes); let mine = null; if (!ready) return { ok: false, score: Infinity, best: null };
   for (const model of allModels()) if (model.char === char) { const r = readOn(ready, model, ready.leaned, good); if (r && (!mine || (fits(r) && !fits(mine)) || (fits(r) === fits(mine) && r.score < mine.score))) mine = r; }
   if (!mine || !fits(mine)) return { ok: false, kind: mine?.kind || null, score: mine?.score ?? Infinity, best: null };

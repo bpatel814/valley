@@ -4,9 +4,25 @@
 // BUILT_AT is stamped by `node tools/stamp-build.mjs` just before the release build
 // (then run tools/build_precache.py as always). To add a line, put a new entry on top:
 //   { at: '2026-12-25T09:30:00-05:00', title: 'Short name', play: 'One sentence a parent can act on.' }
-export const BUILT_AT = '2026-12-24T23:08:00-05:00';
+export const BUILT_AT = '2026-12-25T00:32:00-05:00';
 
 export const CHANGES = [
+  { at: '2026-12-25T00:32:00-05:00', title: 'What she finishes counts at once',
+    play: 'A sale, a kite or a crossing is hers the moment she has done her part. She can go home in the middle of the joke and nothing is missing.' },
+  { at: '2026-12-25T00:32:00-05:00', title: 'The customer means it',
+    play: 'What the person outside is thinking of is what they ask for inside. A mistake is spoken of twice at most, then only shown.' },
+  { at: '2026-12-25T00:32:00-05:00', title: 'Books that stand still',
+    play: 'Story covers never move under her finger. The red book of her day has its own place from the start.' },
+  { at: '2026-12-25T00:32:00-05:00', title: 'Nothing for grown-ups on her pages',
+    play: 'What’s new moved behind the gear. In full screen the red door now stands beside the iPad’s own X in every new room, and nothing covers it.' },
+  { at: '2026-12-25T00:32:00-05:00', title: 'Silly Daddy, second time round',
+    play: 'When she draws the fish, the balloon, the sun or the car again, something new happens. Her balloon blows Daddy up, and her fish steals his glasses.' },
+  { at: '2026-12-25T00:32:00-05:00', title: 'A resting hand does nothing',
+    play: 'If her palm lies on a button while she draws, nothing is undone and no colour changes. Undo works again right after the Crayon.' },
+  { at: '2026-12-25T00:32:00-05:00', title: 'Bigger, bumpier writing',
+    play: 'DADDY and VEER count even when the letters lean or bump into each other.' },
+  { at: '2026-12-25T00:32:00-05:00', title: 'Painted friends',
+    play: 'Bear, Chellar, the caterpillar and Pip are freshly painted at Doctor Rayna’s and in the garden. Chellar is properly black in every room.' },
   { at: '2026-12-24T23:08:00-05:00', title: 'Her own handwriting counts',
     play: 'She can write RAYNA her own way, small or big, anywhere on the sheet, and it counts when you could read it. A letter that isn’t right yet stays on the page instead of vanishing.' },
   { at: '2026-12-24T23:08:00-05:00', title: 'Less talking while she writes',
@@ -24,7 +40,7 @@ export const CHANGES = [
   { at: '2026-12-24T22:31:00-05:00', title: 'The shop card tells the truth',
     play: 'When somebody wants one more than Dada, the card now shows exactly what Dada has. She can count it and get it right.' },
   { at: '2026-12-24T22:31:00-05:00', title: 'The red door is safe',
-    play: 'Tapping it twice used to drop her into the old Valley. The way there is now inside What’s new, and in Grown-ups.' },
+    play: 'Tapping it twice used to drop her into the old Valley. The way there is now in Grown-ups.' },
   { at: '2026-12-24T22:31:00-05:00', title: 'Aarti with her own rangoli',
     play: 'Her newest rangoli lies in front of the mandir, the marigolds she picked are offered, and her flame lights whoever it passes.' },
   { at: '2026-12-24T22:31:00-05:00', title: 'Calmer beginnings',
@@ -44,7 +60,7 @@ export const CHANGES = [
   { at: '2026-12-24T21:40:00-05:00', title: 'New Year with Daddy’s rocket',
     play: 'From December 26. Her drawing goes on the rocket, her tune lights the lamps, and the firework is her own picture.' },
   { at: '2026-12-24T21:40:00-05:00', title: 'Draw it again',
-    play: 'The spider, the fish and the others do something new the second time she draws them.' },
+    play: 'The house, the spider, Bear, Mama and the party cake do something new the second time she draws them.' },
   { at: '2026-12-24T21:17:00-05:00', title: 'Daddy walks on her line',
     play: 'In Stories, the doorway one, from her third time. She draws anywhere on the wall and he walks along it, then his head pops out of the nearest hole. In the glasses story she can draw on him while he sleeps.' },
   { at: '2026-12-24T21:17:00-05:00', title: 'She counts him in',

@@ -22,6 +22,7 @@ export const PALM_GUARD_MS = 30000;     // how long after a Crayon touch a hand 
 export const PALM_TAP_MS = 350;         // this soon after a line, a touch is the hand coming off
 const REST_PRESS_MS = 1800;             // and one that lies on a button this long is resting
 const REST_MOVE_PX = 26;                // a touch that has come this far is carrying something
+const LOST_PEN_MS = 2500;                // a pen that is really on the glass keeps reporting
 const REST_LAID_MS = 250;               // laid down this long before the Crayon touched a thing
 
 // How wide is a hand? Safari gives twice the finger's radius (WebKit, PointerEventIOS), so a
@@ -61,7 +62,7 @@ class Memory {
     this.penDown = false;        // the pen is on paper now
     this.papers = typeof WeakSet === 'function' ? new WeakSet() : new Set();
     this.live = new Map();       // everything on the glass now
-    this.last = null;            // the press behind the next click
+    this.ended = [];             // presses just lifted: one of them is behind the next click
     this.tips = []; this.palms = [];
   }
   get handWidth() { return handWidth(this.tips); }
@@ -115,7 +116,7 @@ function watch(doc, memory) {
       memory.penAt = now; memory.penDown = onPaper; if (onPaper) memory.lineAt = now;
       penLands(now, onPaper);
     }
-    const touch = { pointerType: e.pointerType, isPrimary: e.isPrimary, target: e.target, x: e.clientX, y: e.clientY, from: [e.clientX, e.clientY], at: now, penAt: memory.penAt, lineAt: memory.lineAt, penDown: memory.penDown && !pen, w: widthOf(e), wide: memory.wide(e), paper, far: false, gone: false };
+    const touch = { pointerType: e.pointerType, isPrimary: e.isPrimary, target: e.target, x: e.clientX, y: e.clientY, from: [e.clientX, e.clientY], at: now, penAt: memory.penAt, lineAt: memory.lineAt, penDown: memory.penDown && !pen && now - memory.penAt < LOST_PEN_MS, w: widthOf(e), wide: memory.wide(e), paper, far: false, gone: false };
     memory.live.set(e.pointerId, touch);
     if (memory.live.size > 12) memory.live.delete(memory.live.keys().next().value);
     if (paper || !restingPress({ ...touch, upAt: now })) return;
@@ -129,6 +130,7 @@ function watch(doc, memory) {
     const touch = memory.live.get(e.pointerId);
     if (!touch) return;
     touch.x = e.clientX; touch.y = e.clientY;
+    if (touch.pointerType === 'pen') memory.penAt = time();   // its lift may never come: silence is how we know
     touch.far ||= Math.hypot(e.clientX - touch.from[0], e.clientY - touch.from[1]) > REST_MOVE_PX;
     touch.w = Math.max(touch.w, widthOf(e));
     // A hand lands on one edge and then spreads.
@@ -143,7 +145,7 @@ function watch(doc, memory) {
     if (!touch) return;
     memory.live.delete(e.pointerId);
     const now = time();
-    memory.last = { ...touch, upAt: now };
+    memory.ended.push({ ...touch, id: e.pointerId, upAt: now }); if (memory.ended.length > 6) memory.ended.shift();
     if (e.pointerType === 'touch' && e.type === 'pointerup' && !touch.gone && !touch.far && now - touch.at < 400 && !(now - memory.penAt < PALM_GUARD_MS)) memory.sawFinger(touch.w);
     if (touch.gone) { memory.quiet = e.pointerId; hush(e); }
   };
@@ -153,10 +155,14 @@ function watch(doc, memory) {
   const lost = e => { if (memory.live.get(e.pointerId)?.gone || memory.quiet === e.pointerId) hush(e); };
 
   const click = e => {
-    const press = memory.last;
-    memory.last = null;
+    // Whose click is it? Safari sends it a moment after the lift, and another hand may have
+    // lifted since; not every browser says which pointer it was, so then it is the nearest.
+    const fresh = memory.ended.filter(p => time() - p.upAt <= 700);
+    const far = p => Math.hypot(p.x - e.clientX, p.y - e.clientY) || 0;
+    const press = fresh.findLast(p => p.id === e.pointerId && p.pointerType === e.pointerType) || [...fresh].reverse().sort((a, b) => far(a) - far(b))[0];
+    memory.ended = fresh.filter(p => p !== press);
     // No fresh press behind it: a keyboard, a script or assistive tech. Always let it through.
-    if (!press || time() - press.upAt > 700 || e.detail === 0 || !(press.gone || restingPress(press))) return;
+    if (!press || e.detail === 0 || !(press.gone || restingPress(press))) return;
     e.preventDefault();
     e.stopImmediatePropagation();
   };

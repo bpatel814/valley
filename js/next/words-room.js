@@ -163,7 +163,7 @@ class Room {
     this.sheet.replaceChildren(); this.sheet.className = 'wr-sheet';
     this.strip?.destroy();
     const draft = this.shelf.drafts[word];
-    this.strip = new WordStrip(this.sheet, { word, purpose: purposeOf(word), resume: draft && !draft.letters?.every(l => l.done) ? draft : null,
+    this.strip = new WordStrip(this.sheet, { word, purpose: purposeOf(word), resume: draft || null,
       readsWord: true,
       onLetter: () => {
         // The last accepted lift owns the name. Moving the paper can wait.
@@ -254,8 +254,17 @@ class Room {
     const snapshots = letters.map((glyph, i) => ({ version: 1, coordinateSpace: 'glyph', glyph,
       strokes: hers.filter(s => s.letter === i).map(s => s.pts.map(p => ({ x: Math.round(p.x * 100) / 100, y: Math.round(p.y * 100) / 100, p: p.p ?? 0.5 }))) }));
     const inkColors = letters.map((_c, i) => LETTER_INKS[i % LETTER_INKS.length]);
-    const before = this.label(word), times = (progress.get()?.words?.[word]?.plays || 0);
+    const before = this.label(word), plays = JSON.parse(JSON.stringify(progress.get()?.words || {})), times = plays[word]?.plays || 0;
+    const labels = { ...this.oldLabels, ...this.shelf.labels };   // as they were: the endings know her older ones
+    // Hers from this moment, whatever happens next: the door, the home button, an empty battery.
     delete this.shelf.drafts[word];
+    this.shelf.labels[word] = { word, snapshots, inkColors, updatedAt: Date.now(), giftEdition: times, ...(before?.nameAct ? { nameAct: before.nameAct } : {}) };
+    this.shelf.recent = [...this.shelf.recent.filter(w => w !== word), word].slice(-12); this.shelf.word = null; this.wrote = word;
+    void this.keep();
+    void bring('word', { word, letters: snapshots.map(s => s.strokes) }, { after: 3200 });
+    // The old Valley's counters (stripes, today's play) go on counting through their own door.
+    const tiers = result.letters.map(l => (l.how === 'alone' ? 3 : 2));
+    void progress.recordWord(word, tiers).then(() => progress.recordPlay('word', word, 'words-room:' + word + ':' + Date.now().toString(36))).catch(() => {});
     this.printTag(true); this.hop('is-happy');
     this.nameFinishedWord();
     this.sheet.classList.add('is-given');
@@ -263,24 +272,17 @@ class Room {
     if (!this.alive) return;
     // Her tag has reached them. What they do with it is the old Valley's own ending.
     const active = () => this.alive && this.word === word && this.stage !== 'write';
-    const labels = { ...this.oldLabels, ...this.shelf.labels };
     const paint = (key, strokes, cls, colors) => inkLabel(key, strokes, cls, colors ?? (key === word ? inkColors : labels[key]?.inkColors));
     this.root.classList.add('is-finale'); this.finale.hidden = false;
     let ending = null;
     try {
       ending = this.ending = mountArrival({ word, picture: subject(word, ''), ink: paint(word, snapshots, 'meadow-ink-label--result'), active, reduced: calm,
-        winter: christmasActive(settings.get()), edition: times, snapshots, labels, inkLabel: paint, fresh: true, plays: progress.get()?.words || {},
+        winter: christmasActive(settings.get()), edition: times, snapshots, labels, inkLabel: paint, fresh: true, plays,
         speak: key => speech.word(key), claimGag: claimWordGag, sound: (name, scene) => sfx.play(name, scene) });
       this.finale.replaceChildren(ending.element); ending.enter();
     } catch (error) { console.error('[words-room] ending', word, error); }
     this.strip?.destroy(); this.strip = null; this.sheet.replaceChildren();
-    this.shelf.labels[word] = { word, snapshots, inkColors, updatedAt: Date.now(), giftEdition: times, ...(ending?.nameAct ? { nameAct: ending.nameAct } : before?.nameAct ? { nameAct: before.nameAct } : {}) };
-    this.shelf.recent = [...this.shelf.recent.filter(w => w !== word), word].slice(-12); this.shelf.word = null;
-    void this.keep(); this.wrote = word;
-    void bring('word', { word, letters: snapshots.map(s => s.strokes) }, { after: 2600 });
-    // The old Valley's counters (stripes, today's play) go on counting through their own door.
-    const tiers = result.letters.map(l => (l.how === 'alone' ? 3 : 2));
-    void progress.recordWord(word, tiers).then(() => progress.recordPlay('word', word, 'words-room:' + word + ':' + Date.now().toString(36))).catch(() => {});
+    if (ending?.nameAct) { this.shelf.labels[word].nameAct = ending.nameAct; void this.keep(); }
     // Leave the joke alone for a moment; then the next two are standing there.
     await this.wait(calm() ? 900 : 3200);
     if (!active()) return;
@@ -317,7 +319,7 @@ export const wordsRoom = {
   id: 'words-room',
   async mount(host, params) { room = new Room(host, params); await room.start(); },
   unmount() { room?.destroy(); room = null; },
-  async beforeLeave() { if (room?.strip?._live) return false; await room?.keep(); return true; },
+  async beforeLeave() { if (room?.strip?._live) return false; room?.strip?.finishNow?.(); await room?.keep(); await memory.flush(); return true; },
   async beforeBreak() { return this.beforeLeave(); },
   busy() { return !!room?.busy; },
   onBack() { if (!room?.strip?._live) room?.leave(); },

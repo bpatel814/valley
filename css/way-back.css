@@ -86,6 +86,10 @@
    shrink Home to 44 px; there the doorway is the compact one, top 8 px, outside
    the paper. */
 html:not(.hand-left) #app .home.way-back { left: var(--wb-left); }
+/* The stories and the rangoli step are painted with Home on the left and something of theirs top right:
+   the moon, a window heads pop out of, a cover, marigolds. There it stays left for either hand. The hand
+   that holds the Crayon cannot press it (js/engine/hands.js). */
+html.hand-left #app :is(.sr, .rg) > .home.way-back { left: var(--wb-left); right: auto; }
 #app .bridge.is-drawing > .way-back,
 #app .meadow.learning-screen > .way-back { top: 8px; }
 /* Garden keeps Home in its header row; the doorway hangs from the row's top. */

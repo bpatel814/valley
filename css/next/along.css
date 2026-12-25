@@ -1,7 +1,8 @@
 /* along.css - Draw along in the new Valley: her page, and the scene that uses it. */
 .da { position: absolute; inset: 0; overflow: hidden; background: #cfe3f2; -webkit-user-select: none; user-select: none; }
 .da button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
-.da .mute { left: 112px; right: auto; }
+/* On her iPad a gutter between the way out and the sound button, as everywhere else: at 112px they touched. */
+.da .mute { left: 112px; right: auto; } @media (min-width: 600px) { .da .mute { left: 128px; } }
 .da .control-caption { display: none; }
 .da-stage { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
 

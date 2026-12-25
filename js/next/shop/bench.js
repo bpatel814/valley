@@ -288,6 +288,7 @@ export class Bench {
     const r = this.check(), s = this.shop, j = this.job;
     if (!this.hers.length) { for (const n of this.trayEls) s.hop(n, 'nod'); return false; }
     if (r.empty) return null;
+    if (r.ok && j.skill === 'price') s.sell(); // paid is paid, before the coins are even counted out
     this.busy++; try { await this.reckon(); if (j.skill === 'take') await this.lift(); } finally { this.busy--; } if (!this.alive) return false;
     if (r.ok && r.again && !this.askedWay) { this.askedWay = true; this.oldWay = r.split; s.say('mkt_old_way'); s.shakeGuest(); s.showWays?.(r.split); this.count(); return false; }
     if (r.ok) return true;
@@ -322,7 +323,7 @@ export class Bench {
   }
   clear() { for (const n of this.layer.querySelectorAll('.is-odd,.is-gap')) n.classList.remove('is-odd', 'is-gap'); this.chipEls.forEach((n, i) => n && this.mood(i, 'look')); }
   afterFix() {
-    const s = this.shop, r = this.check(); if (r.ok) { this.fixing = null; this.clear(); if (this.cords.length) this.tie(); this.count(); s.play('market_fix'); s.pose('happy'); void s.wait(420).then(ok => ok && this.alive && s.benchRight(true)); return; }
+    const s = this.shop, r = this.check(); if (r.ok) { this.fixing = null; if (this.job.skill === 'price') s.sell(); this.clear(); if (this.cords.length) this.tie(); this.count(); s.play('market_fix'); s.pose('happy'); void s.wait(420).then(ok => ok && this.alive && s.benchRight(true)); return; }
     const was = this.fixing; this.fixing = r; if (this.cords.length) this.tie(); const off = x => (x.over || 0) + (x.under || 0) + Math.max(0, x.pile || 0); if (off(r) < off(was)) { s.pose('ask'); s.play('ink_step'); }
     this.clear(); clearTimeout(this.again); this.again = setTimeout(() => { if (this.alive && this.fixing === r && !this.held) this.show(r); }, off(r) < off(was) ? 1500 : 700);
   }

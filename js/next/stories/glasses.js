@@ -20,8 +20,8 @@ export const lineUp = visits => [['ba', 'bear', 'mama', 'cat'], ['cat', 'daddy',
 export const NOT_GLASSES = [['cookie', 'socks'], ['ladoo', 'kitty'], ['banana', 'duck']];
 
 export default class Glasses {
-  constructor({ now = null, visits = 0, done = () => {}, changed = () => {}, tools = () => {} } = {}) {
-    Object.assign(this, { visits, done, changed, tools }); this.who = whoFor(visits); this.silly = NOT_GLASSES[visits % NOT_GLASSES.length]; this.friends = lineUp(visits);
+  constructor({ now = null, visits = 0, done = () => {}, earned = () => {}, changed = () => {}, tools = () => {} } = {}) {
+    Object.assign(this, { visits, done, earned, changed, tools }); this.who = whoFor(visits); this.silly = NOT_GLASSES[visits % NOT_GLASSES.length]; this.friends = lineUp(visits);
     this.asleep = asleepOn(visits); this.bubble = 0;
     this.files = { ...(this.asleep ? { 'cat-wait': 'riverlight/cat-sit', 'cat-ha': 'riverlight/cat-laugh' } : {}), room: F + 'lookroom', 'room-tall': F + 'lookroom-tall', squint: F + this.who + '-squint', wow: F + this.who + '-wow', laugh: F + this.who + '-laugh', real: 'stories/everyday/glasses', hand: 'ui/hand', cookie: 'christmas/choc-cookie', socks: 'gags/prop-socks', ladoo: 'next/fire/ladoo', banana: 'next/shop/banana', duck: 'next/fire/duck-look', kitty: 'hide/plush_unicorn_kitty_idle', ...Object.fromEntries(this.friends.flatMap(f => [['f-' + f, FRIENDS[f].art], ['w-' + f, FRIENDS[f].wow]])) };
     this.lines = (now?.marks || []).map(m => ({ c: m.c, p: m.p.map(([x, y]) => [x / 1000, y / 1000]) })); this.phase = now?.act === 1 ? 'share' : 'draw'; this.on = null; this.given = []; this.patience = new Patience(5600, 9000); this.eyes = { l: { round: 0 }, r: { round: 0 } }; this.falling = []; this.drags = []; this.fresh = !now;
@@ -44,13 +44,21 @@ export default class Glasses {
   begin(p, hand) {
     const s = this.s; if (this.phase === 'share') { const o = this.loose(p); if (o) { hand.pair = o; o.held = true; s.play('market_pick'); } return true; }
     if (this.phase !== 'draw') return false; const t = this.tray.find(o => !o.gone && far(p, [o.x, o.y]) < .13); if (t && !this.on) { hand.thing = t; s.play('market_pick'); return true; }
-    if (this.asleep && this.onAlarm(p)) return true; if (this.onFace(p)) { hand.inking = true; s.play('ink_touch'); } return true;
+    if (this.asleep && this.onAlarm(p)) return true; if (this.onReal(p)) { hand.real = true; return true; } if (this.onFace(p)) { hand.inking = true; s.play('ink_touch'); } return true;
+  }
+  /** The ones on his head. She can pull them down, and he sees everything, until his hair has them back. */
+  onReal(p) { if (this.slip && !this.slip.home) return false; const h = this.toPage(FACE[this.who].hair); return Math.abs(p[0] - h[0]) < .15 && Math.abs(p[1] - h[1] - .035) < .075; }
+  letGo(p) {
+    const s = this.s, c = this.toPage(this.middle()), on = far(p, c) < .17; this.pull = null; this.slip = { from: on ? c : p, at: s.clock, on }; const back = () => { this.slip.home = s.clock; s.play('spring'); };
+    if (!on) { back(); s.cue(260, () => s.play('giggle')); return; }
+    if (this.asleep) { s.play('squeak'); s.cue(700, () => { back(); this.stir(); }); return; }
+    s.play('sparkle'); s.cue(1300, back); s.cue(1700, () => { this.nod = s.clock; s.play('shop_hmm'); }); s.cue(2300, () => { if (this.phase === 'draw' && !s.hand) this.point = { k: this.eyes.l.clear ? 'r' : 'l', at: s.clock }; });
   }
   onAlarm(p) { const a = this.alarm; return this.asleep && Math.abs(p[0] - a.x) < .14 && p[1] > a.y - a.h - .03 && p[1] < a.y + .03; }
-  extend(p, hand) { if (this.asleep && hand.inking) this.popBubble(p); if (hand.thing) { hand.thing.at = p; } else if (hand.pair) { hand.pair.x = p[0]; hand.pair.y = p[1]; } }
-  cancel(hand) { if (hand.thing) hand.thing.at = null; if (hand.pair) this.dropPair(hand.pair); }
+  extend(p, hand) { if (this.asleep && hand.inking) this.popBubble(p); if (hand.real) { if (!this.pull && hand.moved > .02) this.s.play('market_pick'); if (hand.moved > .02) this.pull = p; } else if (hand.thing) { hand.thing.at = p; } else if (hand.pair) { hand.pair.x = p[0]; hand.pair.y = p[1]; } }
+  cancel(hand) { if (hand.real && this.pull) this.letGo([9, 9]); if (hand.thing) hand.thing.at = null; if (hand.pair) this.dropPair(hand.pair); }
   lift(p, hand) {
-    const s = this.s; if (hand.thing) { const t = hand.thing; t.at = null; if (this.onFace(p)) this.tryOn(t); else s.play('place'); return; }
+    const s = this.s; if (hand.real) { if (this.pull) this.letGo(p); return; } if (hand.thing) { const t = hand.thing; t.at = null; if (this.onFace(p)) this.tryOn(t); else s.play('place'); return; }
     if (hand.pair) { this.dropPair(hand.pair); return; } if (!hand.inking) return;
     const was = { l: this.eyes.l.clear, r: this.eyes.r.clear }; this.lines.push({ c: INKS[(this.lines.length >> 0) % INKS.length], p: hand.points.map(q => this.toFace(q)) }); if (this.lines.length > 24) this.lines.shift(); this.read(); this.changed(); this.tools(); if (this.asleep) { this.stir(); return; }
     const now = this.eyes, better = (now.l.clear && !was.l) || (now.r.clear && !was.r); this.blink = s.clock;
@@ -95,8 +103,9 @@ export default class Glasses {
     const s = this.s; q.held = false; const free = this.spots.filter(o => !this.pairs.some(k => k.on === o.id)), o = free.find(f => Math.abs(q.x - f.x) < .15 && q.y > f.y - FRIENDS[f.id].h * 1.08 && q.y < f.y + .02); if (!o) { q.back = s.clock; q.from = [q.x, q.y]; s.play('place'); return; }
     // Near the eyes is on the eyes; anywhere else is where she put them.
     q.on = o.id; q.dx = q.x - o.x; q.dy = (o.y - q.y) / FRIENDS[o.id].h; q.at = s.clock; o.jump = s.clock; const f = FRIENDS[o.id], face = q.dy > .55 && Math.abs(q.dx) < .11; if (face) { q.dx = f.eye[0] * f.h; q.dy = f.eye[1]; q.a = f.a || 0; } s.play(face ? 'sparkle' : 'boing'); s.cue(300, () => s.play(o.id === 'cat' ? 'meow' : 'giggle'));
-    if (this.pairs.every(k => k.on)) { this.phase = 'all'; this.tools(); s.cue(1500, () => { this.finale = s.clock; s.play('step'); }); s.cue(3300, () => { this.found = s.clock; s.play('market_joke'); }); s.cue(4300, () => s.play('giggle')); s.cue(6000, () => { this.phase = 'end'; this.done({ who: this.who, ...(this.asleep ? { asleep: true } : {}), marks: this.packed() }); }); }
+    if (this.pairs.every(k => k.on)) { this.phase = 'all'; this.earned(this.told()); this.tools(); s.cue(1500, () => { this.finale = s.clock; s.play('step'); }); s.cue(3300, () => { this.found = s.clock; s.play('market_joke'); }); s.cue(4300, () => s.play('giggle')); s.cue(6000, () => { this.phase = 'end'; this.done(this.told()); }); }
   }
+  told() { return { who: this.who, ...(this.asleep ? { asleep: true } : {}), marks: this.packed() }; }
   packed() { return this.lines.map(l => ({ c: l.c, p: l.p.map(([x, y]) => [Math.round(x * 1000), Math.round(y * 1000)]) })); }
   state() { return this.phase === 'end' ? null : { act: ['share', 'all'].includes(this.phase) ? 1 : 0, marks: this.packed() }; }
 
@@ -120,7 +129,7 @@ export default class Glasses {
   middle() { const f = FACE[this.who]; return [(f.l[0] + f.r[0]) / 2, (f.l[1] + f.r[1]) / 2]; }
   span() { let lo = 1, hi = 0; for (const l of this.lines) for (const [x] of l.p) { lo = Math.min(lo, x); hi = Math.max(hi, x); } return Math.max(.3, hi - lo); }
   face(b, t) {
-    const s = this.s, { ctx } = b, S = s.S, zz = this.asleep && !this.up, nod = this.nod ? clamp((t - this.nod) / 600) : 1, dy = (nod < 1 ? Math.sin(nod * Math.PI * 2) * .012 : 0) + (zz && !s.calm ? Math.sin(t / 540) * .008 : 0) - (this.up && t - this.up < 420 ? .09 * Math.sin((t - this.up) / 420 * Math.PI) : 0), sway = s.calm ? 0 : Math.sin(t / 900) * .004, both = this.phase === 'wow' && (!this.asleep || !!this.up), laugh = this.laughAt && both, blink = this.blink && t - this.blink < 130, x0 = this.fx - this.fw / 2, y0 = this.fy - this.fh;
+    const s = this.s, { ctx } = b, S = s.S, zz = this.asleep && !this.up, nod = this.nod ? clamp((t - this.nod) / 600) : 1, dy = (nod < 1 ? Math.sin(nod * Math.PI * 2) * .012 : 0) + (zz && !s.calm ? Math.sin(t / 540) * .008 : 0) - (this.up && t - this.up < 420 ? .09 * Math.sin((t - this.up) / 420 * Math.PI) : 0), sway = s.calm ? 0 : Math.sin(t / 900) * .004, specs = !this.asleep && this.slip?.on && !this.slip.home, both = specs || this.phase === 'wow' && (!this.asleep || !!this.up), laugh = this.laughAt && both && !specs, blink = this.blink && t - this.blink < 130, x0 = this.fx - this.fw / 2, y0 = this.fy - this.fh;
     const half = (key, side) => { ctx.save(); ctx.beginPath(); ctx.rect((side ? this.fx + sway : -9) * S, -S, (side ? 9 : this.fx + 9 + sway) * S, S * 9); ctx.clip(); b.put(key, this.fx + sway, this.fy + dy, { h: this.fh }); ctx.restore(); };
     if (laugh) b.put('laugh', this.fx + sway, this.fy + dy + Math.abs(Math.sin(t / 130)) * .01, { h: this.fh }); else if (both) b.put('wow', this.fx + sway, this.fy + dy, { h: this.fh }); else if (this.asleep) b.put('squint', this.fx + sway, this.fy + dy, { h: this.fh }); else { half(this.eyes.l.clear && !blink ? 'wow' : 'squint', 0); half(this.eyes.r.clear && !blink ? 'wow' : 'squint', 1); if (this.eyes.l.clear || this.eyes.r.clear) { ctx.save(); ctx.beginPath(); ctx.rect(0, (this.fy + dy - this.fh * (1 - FACE[this.who].nose)) * S, s.W, s.H); ctx.clip(); b.put('squint', this.fx + sway, this.fy + dy, { h: this.fh }); ctx.restore(); } }
     // The glass: what she closed off shines a little. Scribbled over, it is just dark.
@@ -128,7 +137,10 @@ export default class Glasses {
     for (const l of this.lines) b.ink(l.p, l.c, .022, { map: p => { const q = this.toPage(p); return [q[0] + sway, q[1] + dy]; } });
     if (this.point && t - this.point.at < 1800 && !s.hand) { const c = this.toPage(FACE[this.who][this.point.k]); ctx.save(); ctx.strokeStyle = 'rgba(255,214,90,.95)'; ctx.lineWidth = S * .009; ctx.setLineDash([S * .022, S * .02]); ctx.beginPath(); const e = this.eyes[this.point.k], gap = e.round > .2 && e.gap ? e.gap : [0, TAU]; ctx.arc(c[0] * S, c[1] * S, .115 * S, gap[0], gap[1]); ctx.stroke(); ctx.restore(); }
     void x0; void y0;
-    const hop = this.hairAt ? clamp((t - this.hairAt) / 460) : 1, hair = this.toPage(FACE[this.who].hair); b.put('real', hair[0] + sway, hair[1] + .035 + dy - (hop < 1 ? .06 * Math.sin(Math.PI * hop) : 0), { w: .27, v: .5, angle: -.06 });
+    const hop = this.hairAt ? clamp((t - this.hairAt) / 460) : 1, hair = this.toPage(FACE[this.who].hair); const rest = [hair[0] + sway, hair[1] + .035 + dy - (hop < 1 ? .06 * Math.sin(Math.PI * hop) : 0)], slip = this.slip, wide = this.fw * .62;
+    if (this.pull) { const k = clamp((this.pull[1] - rest[1]) / .25); b.put('real', this.pull[0], this.pull[1], { w: lerp(.27, wide, k), v: .5, angle: s.calm ? 0 : Math.sin(t / 110) * .05 }); }
+    else if (slip && !slip.home) b.put('real', slip.from[0] + sway, slip.from[1] + .015 + dy, { w: wide, v: .5, angle: -.05 });
+    else { const k = slip ? clamp((t - slip.home) / 420) : 1, e = pop(k), away = slip && far(slip.from, [0, 0]) > 5 ? rest : slip?.from; b.put('real', k < 1 ? lerp(away[0], rest[0], e) : rest[0], k < 1 ? lerp(away[1], rest[1], e) - .05 * Math.sin(Math.PI * k) : rest[1], { w: k < 1 ? lerp(wide, .27, k) : .27, v: .5, angle: k < 1 ? -.06 - (1 - k) * .8 : -.06 }); if (k < 1) this.hairAt = 0; }
   }
   /** The bubble at his nose, the z's, and the kitten waiting to be asked. */
   sleep(b, t) {

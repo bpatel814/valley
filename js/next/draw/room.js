@@ -110,7 +110,7 @@ class DrawRoom {
     // On a later trip the river still has last time's bridge, all but the middle, and the wall
     // her ladder with its middle rungs gone.
     const old = { gap: washedOut, wall: brokenLadder }[id], before = old && !now?.lines?.length && !now?.tries ? old(this.save.kept.filter(k => k.act === id).at(-1)?.lines) : [];
-    this.act?.destroy?.(); this.id = id; this.root.dataset.act = id; this.moon.hidden = true;
+    this.act?.destroy?.(); this.id = id; this.won = false; this.root.dataset.act = id; this.moon.hidden = true;
     this.act = new ACT[id]({
       ctx: this.ctx, images: this.images, calm: calm(), tries: now?.tries || 0, helped: !!now?.helped, old: before.length > 0, level: askOf(this.save, id), known: !!this.save.last?.[id],
       count: n => { const key = countKey(n, this.save.trips % 2 === 1); if (key && this.alive) void say(key).catch(() => {}); },
@@ -119,7 +119,7 @@ class DrawRoom {
       play: name => { if (this.alive) { try { sfx.play(bearSounds[name] || name); } catch { /* a missing sound never stops play */ } } },
       say: key => { if (this.alive && !this.pen?.drawing && !document.hidden && !settings.get().muted && PHRASES[key]) void say(key).catch(() => {}); },
       clue: detail => this.clue(detail), changed: () => { this.mark(); this.keep(); },
-      crossed: () => { this.mark(); this.keep(); }, done: result => this.arrived(result), board: now?.board || null, openBoard: (word, how) => this.openBoard(word, how), sayWord: word => { if (this.alive && !document.hidden && !settings.get().muted) void speech.word(word)?.catch?.(() => {}); },
+      crossed: () => { this.mark(); this.win(this.act); }, done: result => this.arrived(result), board: now?.board || null, openBoard: (word, how) => this.openBoard(word, how), sayWord: word => { if (this.alive && !document.hidden && !settings.get().muted) void speech.word(word)?.catch?.(() => {}); },
       onward: () => { if (this.alive) void this.goOn(this.nextAct); }, wool: this.save.crossed,
     });
   }
@@ -165,16 +165,28 @@ class DrawRoom {
 
   keep() {
     const act = this.act; if (!act || !this.save) return;
-    // Once Bear is through, what she drew is already kept and the next problem is waiting.
+    // Once her line is good, what she drew is already kept and the next problem is waiting.
+    if (this.won) return this.saving;
     if (!act.told && !act.old) this.save.now = { act: this.id, lines: kept(act.lines), ink: this.ink, tries: act.tries, helped: act.helped, board: act.board?.() || null };
     this.saving = saveDraw(this.save); return this.saving;
   }
 
-  /** Bear is through. What she drew goes in the album and along on the trip. */
-  arrived({ lines = [], tries, helped, kite }) {
+  /** The show is over, and Chellar has gone on ahead. */
+  arrived(result) {
     if (!this.alive) return;
     if (this.id === 'den') { this.save.trips += 1; this.save.now = null; this.saving = saveDraw(this.save); this.moon.hidden = false; this.offer(); return; }
-    if (kite) { void saveKite(kite); void bring('kite', { lines: (keepable(kite) || []).map(line => ({ c: line.c, p: line.p.map(([x, y]) => [x / 10, y / 10]) })) }, { after: 1600 }); }
+    this.win(result);
+  }
+
+  /**
+   * Her line is good: her part is done, so it counts now, whatever she does next. It goes in the
+   * album and along on the trip, whoever asked for a kite has one, and the next problem waits.
+   * What follows is only the show. (It used to be kept when the show ended, and a child who
+   * went home while Bear was still flying found her kite had never been made.)
+   */
+  win({ lines = [], tries = 0, helped = false, kite } = {}) {
+    if (this.won || !this.save || this.id === 'den') return; this.won = true; const act = this.act, body = kite || act.kiteBody?.();
+    if (body) { void saveKite(body); void bring('kite', { lines: (keepable(body) || []).map(line => ({ c: line.c, p: line.p.map(([x, y]) => [x / 10, y / 10]) })) }, { after: act.told ? 1600 : 12000, still: () => this.alive && this.act === act }); }
     const mine = kept(lines), next = this.plan[this.plan.indexOf(this.id) + 1] || 'den';
     this.save.kept = [...this.save.kept, { act: this.id, lines: mine, tries, helped, at: Date.now() }];
     this.save.made = { ...(this.id === this.plan[0] ? {} : this.save.made), [this.id]: mine };

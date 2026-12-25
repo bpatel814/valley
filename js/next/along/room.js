@@ -27,7 +27,7 @@ const ACTS = {
   sun: () => import('./sun.js'), eat: () => import('./eat.js'), meet: () => import('./meet.js'), own: () => import('./own.js'),
 };
 /** The second time she draws one of these something else happens, and the third time the first again. */
-const AGAIN = { house: 'SneezeAct', spider: 'SpiderAgain', cookie: 'ShareAct', icecream: 'ShareAct', partycake: 'ShareAct', bearfriend: 'HideAct', chellarfriend: 'WalkAct', mamaportrait: 'KissAct' };
+const AGAIN = { house: 'SneezeAct', spider: 'SpiderAgain', cookie: 'ShareAct', icecream: 'ShareAct', partycake: 'ShareAct', bearfriend: 'HideAct', chellarfriend: 'WalkAct', mamaportrait: 'KissAct', car: 'WaitAct', fish: 'GlassesAct', sun: 'ThawAct', balloon: 'AirAct' };
 /** The friend who asks, as a small face for the button that sends her drawing off. */
 const FACES = { bear: 'riverlight/bear-reach', cat: 'riverlight/cat-reach', dada: 'people/dada/ordering', daddy: 'people/daddy/ordering', mama: 'people/mama/kite-cheer', veer: 'people/veer/kite-cheer' };
 const LOOK_MS = 3600, PEEK_MS = 2000;
@@ -146,7 +146,7 @@ class Along {
   setGo() {
     const on = this.whole && this.phase === 'draw'; if (!this.go.hidden === on) return;
     this.go.hidden = !on; this.root.classList.toggle('is-ready', on); if (!on) return;
-    const img = el('', 'img'); img.src = 'assets/art/final/' + (FACES[this.pic.who] || FACES.bear) + '.webp'; img.alt = ''; img.draggable = false;
+    const img = el('', 'img'); img.src = 'assets/art/final/' + (FACES[this.act?.constructor.who || this.pic.who] || FACES.bear) + '.webp'; img.alt = ''; img.draggable = false;
     this.go.replaceChildren(img, el('da-go-arrow', 'span')); this.go.lastChild.innerHTML = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M12 32H50M35 17L51 32L35 47" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     if (this.pic.id !== 'own') sfx.play('ink_done');
   }

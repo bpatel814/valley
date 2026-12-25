@@ -36,7 +36,7 @@ import { backHome } from './asks.js';
 import { miniParty, labelOf } from './party/mini.js';
 import { needsOf, isReady } from './party/plan.js';
 import { saveParty } from './party/save.js';
-import { shopPicture, pictureOf, versionChip, closeNews } from './entry.js';
+import { shopPicture, pictureOf, closeNews } from './entry.js';
 
 const ART = 'assets/art/final/';
 const STANDS_FOR = { bear: 'visitor', daybook: 'customer' }; // at night, where somebody stood by day
@@ -119,15 +119,14 @@ export const home = {
     const extras = EXTRA_ROUTES.filter(this._open).map(route => ({ id: route, route, label: VALLEY_THINGS[route]?.label || route, sound: 'tap' }));
     for (let i = 0; i < extras.length; i += EXTRAS_PER_PAGE) this.buildScene('more' + (i / EXTRAS_PER_PAGE + 1), extras.slice(i, i + EXTRAS_PER_PAGE));
 
-    // Chrome: sound, the arrow on, the same red door home, and two small grown-up things.
+    // Chrome: sound, the arrow on, the same red door home, and nothing for grown-ups but the gear.
     this._mute = muteButton(); root.append(this._mute);
     this._next = tapify(node('button', 'next-more'), () => this.turnTo(this._page + 1));
     this._next.type = 'button'; paintArrow(this._next, 'next'); this._next.setAttribute('aria-label', 'More of the valley');
     this._back = tapify(node('button', 'next-back'), () => { if (this._page) { sfx.play('door'); noteWayBackTap('valley'); this.turnTo(0); } });
     this._back.type = 'button'; paintWayBack(this._back, 'valley'); this._back.setAttribute('aria-label', 'Back to my shop');
-    this._grown = node('div', 'next-grown'); this._grown.append(versionChip(root));
     this._hand = pictureOf(ART + 'ui/hand.webp', 'next-hand'); this._hand.hidden = true;
-    root.append(this._next, this._back, this._grown, this._hand);
+    root.append(this._next, this._back, this._hand);
     this._offs.push(touchTheScene(root));
 
     this.turnTo(Math.min(this._scenes.length - 1, Math.max(0, Number(params.page) || 0)), { quiet: true });
@@ -459,7 +458,6 @@ export const home = {
     this._scenes.forEach((scene, i) => { scene.el.classList.toggle('is-here', i === index); scene.el.inert = i !== index; });
     this.root.classList.toggle('is-away', index > 0);
     this._back.hidden = index === 0;
-    this._grown.hidden = index > 0;
     this._next.hidden = index >= this._scenes.length - 1;
     const gear = document.getElementById('parent-entry'); if (gear) gear.classList.toggle('is-set-aside', index > 0);
     if (quiet || prefersReducedMotion()) return;

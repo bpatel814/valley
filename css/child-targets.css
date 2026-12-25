@@ -121,6 +121,8 @@
    corner. js/engine/immersive.js marks the controls that sit there; they step
    down below it while fullscreen lasts (the Piano uses the same 112px line). */
 html[data-ipad-chrome="fullscreen"] .in-ipad-corner { translate: 0 94px; z-index: 30; }
+/* The new Valley's rooms: one step to the right along the top line, on its own layer. */
+html[data-ipad-chrome="fullscreen"] .steps-aside { translate: 94px 0; }
 html[data-ipad-chrome="fullscreen"] .lifts-ipad-corner { z-index: 29 !important; }
 
 /* The one full-screen button. It lives outside the screens and is placed beside

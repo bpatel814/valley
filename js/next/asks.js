@@ -27,14 +27,15 @@ export const KINDS = Object.freeze(['word', 'picture', 'tune', 'cone', 'bag', 'k
 let line = Promise.resolve();
 
 /** Her making, offered. Resolves true when somebody was waiting for it. */
-export function bring(kind, made, { after = 700 } = {}) {
+export function bring(kind, made, { after = 700, still = () => true } = {}) {
   // One at a time: two quick makings never overwrite each other's save.
   line = line.then(async () => {
     if (!nextHomeOn()) return false; // the old Valley has no party on its map
     const party = await loadParty(), again = !!party.now?.made[kind]; if (!take(party, kind, made)) return false;
     await saveParty(party);
     // A better one she makes in the same visit takes its place without a second parade.
-    const kept = party.now.made[kind]; if (!again) setTimeout(() => { void flyHome(kind, kept).catch(() => {}); }, after);
+    // It is theirs from now on; the parade is only the telling of it, and waits for a scene that is still playing.
+    const kept = party.now.made[kind]; if (!again) setTimeout(() => { if (still()) void flyHome(kind, kept).catch(() => {}); }, after);
     return true;
   }).catch(error => { console.info('[asks]', kind, error?.name); return false; });
   return line;

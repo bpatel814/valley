@@ -6,7 +6,7 @@ import settings from '../../state/settings.js';
 import speech from '../../audio/speech.js';
 import sfx from '../../audio/sfx.js';
 import { GUESTS, GOOD_COLOR, goodArt, shopArt, checkBag, nextGuests, markFor, wantedTotal, LEVELS } from './plan.js';
-import { planVisit, planPrice, afterJob, nextSkill, GUJARATI } from './numbers.js';
+import { planPrice, afterJob, GUJARATI } from './numbers.js';
 import { loadNumbers, saveNumbers } from './save-numbers.js';
 import { Bench } from './bench.js';
 import { Things, Bank, treatsOffered } from './things.js';
@@ -14,7 +14,8 @@ import { wishPicture, wishFold } from './wish.js';
 import { doorway, doorwayDue, doorDay, dayOf } from './doorway.js';
 import { onPress } from './press.js';
 import { PHRASES } from '../../data/phrases.js';
-import { loadShop, saveShop, waitingAt, MAX_BAGS } from './save.js';
+import { loadShop, saveShop, waitingAt, closeSale } from './save.js';
+import { visitFor } from './next-visit.js';
 import { bring } from '../asks.js';
 import { shopLayout, BAG_FACE, TILL_SCREEN } from './layout.js';
 import { jokeFor, amountJoke } from './jokes.js';
@@ -136,8 +137,8 @@ class Shop {
     if (!who) { await this.choose(); return; }
     this.wordReady = await wordStripReady();
     if (!this.alive) return;
-    const s = this.save, n = this.nums, first = s.served === 0, old = this.oldPicture(who);
-    this.order = planVisit({ who, skill: skill || nextSkill(who, n.skills, { last: n.last }), skills: n.skills, first, lastStar: s.stars[who], mark: markFor(who, s.served, this.wordReady, !!old), ways: n.ways, avoid: n.log.at(-1)?.want });
+    const s = this.save, n = this.nums, old = this.oldPicture(who); this.sold = false; this.said = {};
+    this.order = visitFor(s, n, who, { skill, mark: markFor(who, s.served, this.wordReady, !!old) });
     this.bag = []; this.marks = this.order.mark === 'again' ? old.marks : []; this.word = null; this.sneakDone = !this.order.sneak; this.picked = 0; this.missed = 0; this.shown = 0; this.peeks = 0; this.paid = 0; this.trays = null; this.price = null; this.coinsIn = null; this.scored = false;
     this.keep('shop'); this.dress(); await this.enter(); if (!this.alive) return;
     await this.ask();
@@ -154,9 +155,10 @@ class Shop {
     this.resumed = now.phase; this.guestEl.classList.add('is-here');
     this.dress();
     // The shutter still opens to her hand; behind it everything is as she left it.
-    this.welcome = async () => { delete this.welcome; const p = this.resumed; this.resumed = null; if (p === 'shop') await this.ask(true); else if (p === 'mark') await this.mark(); else if (p === 'pay') await this.pay(); else await this.joke(); };
+    this.welcome = async () => { delete this.welcome; const p = this.resumed; this.resumed = null; if (p === 'shop') await this.ask(true); else if (p === 'mark') await this.mark(); else await this.pay(); };
   }
   keep(phase) {
+    if (this.sold) return Promise.resolve(); // paid: there is nothing left to come back to
     this.phaseSaved = phase;
     this.save.now = phase ? { order: this.order, phase, bag: this.bag.filter(i => i.good).map(i => i.good), marks: this.marks || [], word: this.word || null, sneakDone: this.sneakDone, shown: this.shown, missed: this.missed, peeks: this.peeks, paid: this.paid, trays: this.trays || [], price: this.price || null, coins: this.coinsIn || [] } : null;
     return saveShop(this.save);
@@ -447,9 +449,11 @@ class Shop {
   /** Say exactly one thing: what is too many first, then what is missing. */
   showProblem(r) {
     const bad = r.extra[0], gap = r.missing[0]; this.pose('puzzled'); this.hop(this.guestEl, 'shake'); this.play('market_mixup'); this.tick(true); this.clearCues();
-    if (bad) { const items = this.bag.filter(i => i.good === bad.good).slice(-bad.count); for (const i of items) i.el.classList.add('is-odd'); this.say(bad.wanted ? 'mkt_too_many' : 'mkt_not_that'); for (const c of this.slip.querySelectorAll(`.mk-want[data-good="${bad.good}"]`)) this.hop(c, 'pulse'); }
-    else if (gap) { for (const c of this.slip.querySelectorAll('.mk-want:not(.is-got)')) if (c.dataset.good === gap.good) c.classList.add('is-gap'); this.say('mkt_one_more'); }
+    if (bad) { const items = this.bag.filter(i => i.good === bad.good).slice(-bad.count); for (const i of items) i.el.classList.add('is-odd'); this.correct(bad.wanted ? 'mkt_too_many' : 'mkt_not_that', bad.good); for (const c of this.slip.querySelectorAll(`.mk-want[data-good="${bad.good}"]`)) this.hop(c, 'pulse'); }
+    else if (gap) { for (const c of this.slip.querySelectorAll('.mk-want:not(.is-got)')) if (c.dataset.good === gap.good) c.classList.add('is-gap'); this.correct('mkt_one_more', gap.good); }
   }
+  /** One mistake is spoken of twice at most, however often she rings. After that it is only shown. */
+  correct(key, good) { const k = key + good; this.said ||= {}; if ((this.said[k] || 0) >= 2) return; this.said[k] = (this.said[k] || 0) + 1; this.say(key); }
   clearCues() { for (const n of this.root.querySelectorAll('.is-odd,.is-gap,.is-tip')) if (n !== this.scanner) n.classList.remove('is-odd', 'is-gap', 'is-tip'); }
   afterFix() {
     const r = checkBag(this.order, this.bag.map(i => i.good));
@@ -499,15 +503,23 @@ class Shop {
     this.setPhase('pay'); this.keep('pay'); this.pose('ask'); this.till.classList.add('is-open'); this.play('shop_slot'); this.slip.classList.remove('is-folded'); this.drawSlip(this.price); this.slip.classList.add('is-open');
     const done = new Promise(ok => { const go = () => { this.stops.delete(go); ok(); }; this.stops.add(go); this.benchDone = go; }); this.openBench(this.price, [this.coinsIn || []]); void this.sayJob(this.price); await done; if (!this.alive) return;
     // Paid once and only once, even if she leaves while the coins are still in the air.
-    const want = this.price.want, from = mid(this.bench.G.trays[0]), fixed = this.missed > 0; this.score('price', want); this.save.coins += want; this.nums.bank += want; this.keep('joke'); void saveNumbers(this.nums);
+    const want = this.price.want, from = mid(this.bench.G.trays[0]), fixed = this.missed > 0; this.sell();
     this.pose('happy'); this.hop(this.guestEl); if (fixed) this.play('market_fix'); if (this.lastNumber !== want) void this.number(want); await this.wait(650); if (!this.alive) return;
     this.endBench(); this.root.dataset.bench = 'bank'; this.slip.classList.remove('is-open'); this.bank.draw(this.nums.bank - want); this.root.append(this.bank.el); this.bank.el.className = 'mk-bank is-counter'; await this.wait(260); if (!this.alive) return;
     await this.bank.drop(want, from); if (!this.alive) return; const balance = Math.min(this.nums.bank, this.bank.cost); if (balance !== want) void this.number(balance); this.till.classList.remove('is-open'); this.play('market_pay'); this.hop(this.till, 'pulse'); await this.wait(1000); this.bank.el.remove(); delete this.root.dataset.bench; if (this.alive) await this.joke();
   }
 
+  /** Paid. From here on it counts, whatever she does next: the customer, the bag, the coins,
+   * and the bag somebody at a party is waiting for. Only ever once for one customer. */
+  sell() {
+    if (this.sold || !this.price) return; const s = this.save, want = this.price.want, { who, star } = this.order, marks = this.marks || [];
+    this.score('price', want); this.sold = true; s.coins += want; this.nums.bank += want; s.level = Math.min(3, this.nums.skills.list.at);
+    closeSale(s, { who, star, marks, word: this.wrote || '' }); this.wrote = ''; void saveShop(s); void saveNumbers(this.nums); void bring('bag', { who, good: star, marks }, { after: 1500 });
+  }
+
   // ------------------------------------------------------------------ what they do with it
   async joke() {
-    this.setPhase('joke'); this.keep('joke'); const lane = el('mk-lane'), who = this.order.who, actor = el('mk-actor'), body = pic('', 'mk-actor-pic'), bag = el('mk-actor-bag'), ink = el('mk-bag-ink', 'canvas');
+    this.setPhase('joke'); const lane = el('mk-lane'), who = this.order.who, actor = el('mk-actor'), body = pic('', 'mk-actor-pic'), bag = el('mk-actor-bag'), ink = el('mk-bag-ink', 'canvas');
     lane.append(pic(shopArt(this.L.tall ? 'lane-tall' : 'lane'), 'mk-lane-art'), actor); lane.firstChild.addEventListener('error', () => { lane.firstChild.src = shopArt(this.L.tall ? 'room-tall' : 'room'); lane.classList.add('is-room'); }, { once: true });
     const things = el('mk-actor-things'); this.bag.filter(i => i.good && i.good !== this.order.star).slice(0, 3).forEach((i, k) => { const p = pic(goodArt(i.good)); p.style.left = 26 + k * 20 + '%'; things.append(p); });
     bag.append(pic(shopArt('bag'), 'mk-bag-back'), things, pic(shopArt('bag'), 'mk-bag-front'), ink); actor.append(body, bag); this.root.append(lane); this.lane = lane;
@@ -516,7 +528,7 @@ class Shop {
     let go = null; lane.addEventListener('pointerdown', () => { if (go) { const f = go; go = null; f(); } else if (!lane.dataset.busy) { this.hop(actor); } });
     await this.wait(300);
     // The first time it is their own joke. After that, now and then, her amount is the joke.
-    const been = this.save.bags.filter(b => b.who === who).length, much = this.order.job ? this.order.job.want || this.order.job.n : this.order.lines[0].count, mine = been % 2 === 1 ? amountJoke(who, this.order.star, much) : null;
+    const been = this.save.bags.filter(b => b.who === who).length - 1, much = this.order.job ? this.order.job.want || this.order.job.n : this.order.lines[0].count, mine = been % 2 === 1 ? amountJoke(who, this.order.star, much) : null;
     for (const beat of mine || jokeFor(this.order)) {
       if (!this.alive) return; await this.show(body, beat); if (!this.alive) return; actor.dataset.move = beat.move || ''; actor.classList.toggle('is-wait', !!beat.wait); if (beat.sound) this.play(beat.sound); if (beat.spray) this.spray(lane, actor, beat.spray); if (beat.juggle) this.juggle(actor, beat.juggle, beat.hold || beat.wait, beat.count || 3); if (beat.stack) await this.pileUp(actor, body, bag, beat.stack); if (beat.topple) this.topple(lane);
       if (beat.wait) await Promise.race([new Promise(r => { go = r; }), this.wait(beat.wait)]); else await this.wait(beat.hold); go = null; actor.classList.remove('is-wait');
@@ -536,8 +548,6 @@ class Shop {
   topple(lane) { const stack = lane.querySelector('.mk-pile'); if (!stack) return; const all = [...stack.querySelectorAll('img')]; stack.querySelector('.mk-pile-num')?.remove(); stack.classList.remove('is-wobbly'); all.forEach((p, i) => { const d = (i % 2 ? 1 : -1) * (60 + (i * 53) % 240); if (calm() || !p.animate) { p.remove(); return; } p.animate([{ transform: 'none' }, { transform: `translate(${d * .5}px, ${-70 - (i * 31) % 90}px) rotate(${d}deg)`, offset: .3 }, { transform: `translate(${d}px, ${this.H * .75}px) rotate(${d * 3}deg)` }], { duration: 900, delay: (all.length - i) * 25, easing: 'cubic-bezier(.3,.2,.7,1)', fill: 'forwards' }).finished.catch(() => {}).finally(() => p.remove()); }); }
   juggle(actor, good, ms, count = 3) { if (calm()) return; for (let i = 0; i < count; i++) { const p = pic(goodArt(good), 'mk-juggle'); actor.append(p); const k = Array.from({ length: 13 }, (_, j) => { const t = j / 12 * Math.PI * 2; return { transform: `translate(${Math.cos(t) * (95 + count * 6) - 24}px,${Math.sin(t) * (70 + count * 5) - 60 - count * 6}px) rotate(${j * 40}deg)` }; }); p.animate(k, { duration: 850 + (count - 3) * 90, iterations: Math.ceil(ms / 850), delay: -i * (850 + (count - 3) * 90) / count }).finished.catch(() => {}).finally(() => p.remove()); } }
   async finish() {
-    const s = this.save, who = this.order.who; s.served++; s.line = [...s.line, who].slice(-12); s.stars[who] = this.order.star; s.level = Math.min(3, this.nums.skills.list.at); s.clean = s.helped = 0;
-    s.bags = [...s.bags, { who, marks: this.marks || [], word: this.wrote || '', at: Date.now() }].slice(-MAX_BAGS); this.wrote = ''; s.now = null; s.waiting = null; void bring('bag', { who, good: this.order.star, marks: this.marks || [] }, { after: 500 }); await saveShop(s); if (!this.alive) return;
     this.lane?.remove(); this.lane = null; this.guestEl.classList.remove('is-here'); this.guestEl.classList.add('is-gone'); this.slip.classList.remove('is-open'); this.bag = []; this.marks = []; this.bagIn.replaceChildren(); this.drawEmpty(); await this.choose();
   }
   drawEmpty() { this.paid = 0; this.snatched = false; this.price = this.coinsIn = this.trays = null; this.pending = null; this.lights.replaceChildren(); this.bell.classList.remove('is-ready'); this.arrange(); }
@@ -547,11 +557,12 @@ class Shop {
     this.endBench(); if (this.nums.bank >= this.bank.cost) { await this.treat(); if (!this.alive) return; }
     else if (doorwayDue({ served: this.save.served, last: this.nums.gag, lastGuest: this.save.line.at(-1), today: dayOf(Date.now()), gagDay: dayOf(this.nums.gagAt), doorDay: this.doorDay })) { this.nums.gag = this.save.served; this.nums.gagAt = Date.now(); void saveNumbers(this.nums); this.setPhase('gag'); this.guestEl.classList.remove('is-here'); await doorway(this); if (!this.alive) return; }
     this.setPhase('choose'); this.shelf.replaceChildren(); this.slip.classList.remove('is-open'); this.guestEl.classList.remove('is-here');
-    const two = nextGuests(this.save.line), row = el('mk-choose'), n = this.nums, jobs = [nextSkill(two[0], n.skills, { last: n.last })]; jobs.push(nextSkill(two[1], n.skills, { last: n.last, not: jobs[0] })); this.say('mkt_again_or_close');
+    const two = nextGuests(this.save.line), row = el('mk-choose'), n = this.nums, plans = [visitFor(this.save, n, two[0])]; plans.push(visitFor(this.save, n, two[1], { not: plans[0].skill })); this.say('mkt_again_or_close');
+    this.save.waiting = two[0]; void saveShop(this.save); // whoever is first in the queue is the one outside, if she goes home now
     this.bank.draw(n.bank); this.bank.el.className = 'mk-bank is-low'; row.append(this.bank.el);
-    const picked = await new Promise(done => { this.stops.add(() => done(null)); two.forEach((id, i) => { const b = press('mk-waiting', 'Serve ' + id, () => done(id)); b.dataset.i = i; b.classList.toggle('is-small', !!GUESTS[id].small); const peek = el('mk-peek', 'span'); peek.append(pic(GUESTS[id].art(GUESTS[id].ask))); b.append(peek); const star = el('mk-wish'); star.append(pic(goodArt(GUESTS[id].stars.find(g => g !== this.save.stars[id]) || GUESTS[id].stars[0]))); b.append(star); row.append(b); });
+    const picked = await new Promise(done => { this.stops.add(() => done(null)); two.forEach((id, i) => { const b = press('mk-waiting', 'Serve ' + id, () => done(id)); b.dataset.i = i; b.classList.toggle('is-small', !!GUESTS[id].small); const peek = el('mk-peek', 'span'); peek.append(pic(GUESTS[id].art(GUESTS[id].ask))); b.append(peek); const star = el('mk-wish'); star.append(pic(goodArt(plans[i].star))); b.append(star); row.append(b); });
       const shut = press('mk-close', 'Close the shop', () => done('close')); shut.append(pic('assets/art/final/ice-cream-shop/sign-closed.webp')); row.append(shut); this.root.append(row); });
-    row.remove(); if (!this.alive || !picked) return; if (picked === 'close') { this.save.waiting = two[0]; void saveShop(this.save); await this.shut(); return; } this.play('tap'); await this.welcome(picked, jobs[two.indexOf(picked)]);
+    row.remove(); if (!this.alive || !picked) return; if (picked === 'close') { await this.shut(); return; } this.play('tap'); await this.welcome(picked, plans[two.indexOf(picked)].skill);
   }
   /** A full tray of ten. She picks one of two things and it moves in for good. */
   async treat() {

@@ -6,7 +6,7 @@
 // and this is her family, Daddy goes past it: forwards, then backwards, then spinning, and
 // then his head comes in at all the wrong heights. That joke is hers and his. It is told here
 // and nowhere else.
-import { WayScene, near, clamp, ease, lerp } from './scene.js';
+import { WayScene, near, clamp, ease, lerp, boxOf } from './scene.js';
 import { speck } from '../../world/canvas-care.js';
 
 const ART = { wide: { w: 1536, h: 1024, step: .798, door: [.635, .833, .298], board: [.084, .55, .238, .562] }, tall: { w: 1024, h: 1536, step: .786, door: [.603, .888, .425], board: [.122, .87, .192, .366] } };
@@ -26,6 +26,9 @@ export function doorLayout(W, H) {
     toPage: p => [left + p[0] * width, grass + p[1] * width], toGap: (x, y) => [(x - left) / width, (y - grass) / width] };
 }
 
+/** What she wrote, moved with the board it is on. `from`, `to`: the two boards; `a`, `b`: their layouts. */
+const onBoard = (lines, from, to, a, b) => { const k = Math.min(to.w / from.w, to.h / from.h), ox = to.x + (to.w - from.w * k) / 2, oy = to.y + (to.h - from.h * k) / 2; return lines.map(l => ({ ...l, p: l.p.map(p => { const [x, y] = a.toPage(p); return b.toGap(ox + (x - from.x) * k, oy + (y - from.y) * k); }) })); };
+
 export class DoorAct extends WayScene {
   /** `openBoard(word, { box, resume, onLetter, onDone, onChange })` puts the word strip on the board. */
   constructor(options) {
@@ -33,7 +36,7 @@ export class DoorAct extends WayScene {
     this.drawn = [...this.word].map(() => 0); this.saved = options.board || null; this.swing = 0; this.rattle = 0; this.bear.at = [-3, 0]; this.jokes = 0;
   }
   place(W, H) { return doorLayout(W, H); }
-  layout(W, H) { super.layout(W, H); this.strip?.move?.(this.L.board); }
+  layout(W, H) { const was = this.L; super.layout(W, H); this.strip?.move?.(this.L.board); if (was?.board && this.over) this.lines = onBoard(this.lines, was.board, this.L.board, was, this.L); }
   get over() { return ['open', 'gone', 'peek'].includes(this.phase); }
   get busy() { return !!this.strip?.busy; }
   /** What to keep if she leaves now. */
@@ -58,6 +61,12 @@ export class DoorAct extends WayScene {
   /** The board asks. The name is said once, when she can see whose door it is. */
   hang() {
     if (this.strip || this.over) return; const saved = this.saved?.word === this.word ? this.saved.state : null;
+    // She had written it all and left before the door was open: it opens now.
+    if (saved?.letters?.length && saved.letters.every(l => l?.done)) {
+      const [x0, y0, x1, y1] = this.lines.length ? boxOf(this.lines) : [0, 0, 0, 0], [l, t] = this.L.toPage([x0, y0]), [r, b] = this.L.toPage([x1, y1]), n = this.L.board, inside = l > n.x - 9 && t > n.y - 9 && r < n.x + n.w + 9 && b < n.y + n.h + 9;
+      if (this.lines.length && !inside) this.lines = onBoard(this.lines, { x: l - 20, y: t - 20, w: r - l + 40, h: b - t + 40 }, n, this.L, this.L);
+      this.drawn = this.drawn.map(() => this.clock || 1); this.phase = 'open'; this.since = this.clock; return;
+    }
     this.strip = this.openBoard(this.word, { box: this.L?.board, resume: saved, onLetter: d => this.letter(d), onDone: d => this.opened(d), onChange: () => this.changed() });
     (saved?.letters || []).forEach((l, i) => { if (l?.done) this.drawn[i] = this.clock || 1; }); if (!saved) this.sayAt = this.clock + 500;
   }
@@ -66,8 +75,8 @@ export class DoorAct extends WayScene {
   miss() { if (this.phase !== 'ready') return; this.rattle = this.clock; this.tries++; }
 
   /** Done, and her hand is off the page. What she wrote stays on the board in the scene. */
-  opened({ marks = [], sheet, independent = false } = {}) {
-    if (this.over) return; const { board } = this.L, w = sheet?.w || board.w, h = sheet?.h || board.h, k = Math.min(board.w / w, board.h / h), ox = board.x + (board.w - w * k) / 2, oy = board.y + (board.h - h * k) / 2;
+  opened({ marks = [], sheet, place = null, independent = false } = {}) {
+    if (this.over) return; if (place?.strokes.length) { sheet = place; marks = place.strokes; } const { board } = this.L, w = sheet?.w || board.w, h = sheet?.h || board.h, k = Math.min(board.w / w, board.h / h), ox = board.x + (board.w - w * k) / 2, oy = board.y + (board.h - h * k) / 2;
     this.lines = marks.map((m, i) => ({ c: /^#[0-9a-f]{6}$/i.test(m.color) ? m.color : '#265cc2', id: i, p: m.points.map(p => this.L.toGap(ox + p[0] * k, oy + p[1] * k)) })).filter(l => l.p.length);
     this.helped ||= !independent; this.drawn = this.drawn.map(v => v || this.clock); this.phase = 'open'; this.since = this.clock; this.strip?.leave?.(); this.crossed({ tries: this.tries });
   }
