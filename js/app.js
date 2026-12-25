@@ -54,6 +54,8 @@ const animalFriends = lazyScreen('animal-friends', () => import('./world/screens
 const riverRun = lazyScreen('river-run', () => import('./world/screens/river-run.js'));
 const booHollow = lazyScreen('boo-hollow', () => import('./world/screens/boo-hollow.js'));
 const cornerShop = lazyScreen('corner-shop', () => import('./next/shop/shop.js'));
+const wordsRoom = lazyScreen('words-room', () => import('./next/words-room.js'));
+const drawRoom = lazyScreen('draw-room', () => import('./next/draw/room.js'));
 const doctor = lazyScreen('doctor', () => import('./world/screens/doctor.js'));
 const grandma = lazyScreen('grandma', () => import('./world/screens/grandma.js'));
 // Grown-ups loads on first use too (perf, Dec 9): it pulled 57 of the boot's 128
@@ -61,8 +63,9 @@ const grandma = lazyScreen('grandma', () => import('./world/screens/grandma.js')
 // fetched the moment the Grown-ups button is touched, while the adult check shows.
 const parent = lazyScreen('parent', () => import('./parent/corner.js'));
 const nextHome = lazyScreen('next-home', () => import('./next/home.js'));
+const musicRoom = lazyScreen('next-music', () => import('./next/music-room.js'));
 const LAZY_ACTIVITIES = [doctor, garden, meadow, bridge, studio, stories, discovery, treehouse, playStage, animalFriends, grandma,
-  picnic, shop, buildLab, waterGarden, picturePost, toyWorkshop, rollingRun, townTracks, musicBand, riverRun, booHollow, cornerShop];
+  picnic, shop, buildLab, waterGarden, picturePost, toyWorkshop, rollingRun, townTracks, musicBand, riverRun, booHollow, cornerShop, drawRoom, wordsRoom];
 
 let sessionStarted = false;
 let recapDue = false;
@@ -149,7 +152,7 @@ function updateChrome({ id } = {}) {
     session.startNewSession();
     sessionStarted = true;
   }
-  if (['welcome', 'parent', 'moonpath', 'riverlight', 'doctor', 'grandma', 'treehouse', 'play-stage', 'toy-workshop', 'rolling-run', 'town-tracks', 'music-band', 'animal-friends', 'river-run', 'mama-break', 'corner-shop'].includes(id)) {
+  if (['welcome', 'parent', 'moonpath', 'riverlight', 'doctor', 'grandma', 'treehouse', 'play-stage', 'toy-workshop', 'rolling-run', 'town-tracks', 'music-band', 'animal-friends', 'river-run', 'mama-break', 'corner-shop', 'draw-room', 'words-room'].includes(id)) {
     pip.cancelOnboard();
     pip.hide();
   } else if (!progress.get().firstRunDone) {
@@ -253,7 +256,7 @@ async function boot() {
     window.addEventListener(type, unlockAudio, { capture: true, passive: true });
   }
   router.init(document.getElementById('app'));
-  for (const screen of [welcome, map, nextHome, moonpath, riverlight, doctor, garden, meadow, bridge, studio, stories, discovery, treehouse, playStage, picnic, shop, buildLab, waterGarden, picturePost, toyWorkshop, rollingRun, townTracks, riverRun, musicBand, animalFriends, booHollow, grandma, cornerShop, mamaBreak, parent]) { if (!temporaryDemo || screen !== parent) router.register(screen); }
+  for (const screen of [welcome, map, nextHome, musicRoom, moonpath, riverlight, doctor, garden, meadow, bridge, studio, stories, discovery, treehouse, playStage, picnic, shop, buildLab, waterGarden, picturePost, toyWorkshop, rollingRun, townTracks, riverRun, musicBand, animalFriends, booHollow, grandma, cornerShop, drawRoom, wordsRoom, mamaBreak, parent]) { if (!temporaryDemo || screen !== parent) router.register(screen); }
   if (!temporaryDemo) for (const type of ['pointerdown', 'click']) {
     document.getElementById('parent-entry')?.addEventListener(type, () => void parent.preload(), { passive: true });
   }

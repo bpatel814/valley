@@ -109,8 +109,9 @@ export function finish({ word, letters, sheet: marks }, { day = today() } = {}) 
     if (!id || !Array.isArray(letters) || letters.length !== id.length) return null;
     for (const char of new Set(id)) {
       const row = letterRow(char), here = letters.filter(l => l.char === char);
-      // A stretch (one step past where she is) can lift her but never hold her back.
-      const seen = here.filter(l => !(l.opened > row.stage && l.how !== 'alone')).map(l => ({ start: l.opened, end: Math.max(-1, l.opened - troubleOf(l)) }));
+      // A stretch (one step past where she is) can lift her but never hold her back, and a
+      // letter drawn from its other end counts as written without counting toward the next step.
+      const seen = here.filter(l => l.how === 'alone' ? !l.turned : l.opened <= row.stage).map(l => ({ start: l.opened, end: Math.max(-1, l.opened - troubleOf(l)) }));
       const next = afterWord({ writeStage: row.stage, writeCleans: row.cleans }, seen, day);
       const total = how => row[how] + here.filter(l => l.how === how).length;
       shelf.letters[char] = { stage: next.writeStage, cleans: next.writeCleans, alone: total('alone'), mended: total('mended'), helped: total('helped'), seed: row.seed };

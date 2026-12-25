@@ -1,3 +1,4 @@
+import { NEXT_SAVE_KEYS } from '../next/saves.js';
 import { playStart } from './play-start.js';
 import { recordingHold } from './recording-hold.js';
 import { prepareToyPhoto, addToyPhoto, flushToyPhotos, withPhotoImportsPaused, photoImportTicket } from '../state/toy-photos.js';
@@ -141,6 +142,7 @@ export const BACKUP_KV_KEYS = [
   TOWN_TRACKS_KEY,
   DRAWING_LADDER_KEY,
   DRAWING_GAGS_KEY,
+  ...NEXT_SAVE_KEYS,
 ];
 
 // Town is off by default; a Town that never opened in this page has nothing pending.

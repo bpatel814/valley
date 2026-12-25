@@ -294,6 +294,7 @@ class StrokeLook {
   /** The page changed size or turned: map every part through `toPage` again. */
   resize() {
     if (this._gone || !this.parts.size) return;
+    for (const wash of [...(this.roads.querySelectorAll?.('.sl-stray') || [])]) wash.remove();   // it marked the old place
     for (const part of this.parts.values()) {
       part.g = geometry((part.raw || []).map(p => this.toPage(p)));
       if (part.gapRaw) part.gap = geometry(part.gapRaw.map(p => this.toPage(p)));
@@ -472,6 +473,11 @@ class StrokeLook {
     const mine = this.order.map(id => this.parts.get(id)).filter(p => String(p.letter) === key);
     if (!mine.length) return;
     this._glints(mine);
+    const all = mine.flatMap(p => p.g.pts || []);
+    if (all.length) {
+      const xs = all.map(p => p.x), top = Math.min(...all.map(p => p.y));
+      this._later(() => this._burst({ x: (Math.min(...xs) + Math.max(...xs)) / 2, y: top }, 7, true), this._calm() ? 0 : 200);
+    }
     const group = mine[0].light?.parentNode;
     // On her own it is gold; with help it is just as finished, in mint.
     if (group) group.classList.toggle('is-helped', d.independent === false || d.how === 'helped');
@@ -536,6 +542,7 @@ class StrokeLook {
     el.dataset.part = id;
     // How much of the road is left (0 road, 1 thin line, 2 dots, 3 points, 4 blank paper).
     if (raw.stage) el.dataset.stage = String(raw.stage);
+    if (raw.bend) el.dataset.bend = '1';
     const part = {
       id, raw: raw.pts, g, letter: raw.letter ?? 0, guided, state: 'todo', u: 0, target: 0, on: true, at: null,
       missed: false, mended: false, tries: 0, gap: null, gapRaw: null, mendAt: null, stones: null, el,

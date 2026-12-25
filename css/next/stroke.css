@@ -291,13 +291,14 @@
   --sl-light: clamp(20px, 3.1vmin, 28px);
   position: absolute;
   left: 50%;
-  top: var(--sl-trail-top, 10px);
+  /* Tight to the top edge: on a strip the letters begin about 45 px down (Dec 24). */
+  top: var(--sl-trail-top, 3px);
   z-index: var(--sl-over-z, 6);
   transform: translateX(-50%);
   display: flex;
   align-items: center;
   gap: calc(var(--sl-light) * .95);
-  padding: 7px 16px;
+  padding: 5px 16px;
   pointer-events: none;
   white-space: nowrap;
 }

@@ -6,7 +6,7 @@ import * as db from "./db.js";
 const MAX_AGE_MS = 12 * 60 * 60 * 1000; // yesterday's half-finished letter is not a welcome
 const MAX_STROKES = 512;
 export const RESUMABLE_SCREENS = [
-  "map", "garden", "meadow", "stories", "bridge", "studio", "treehouse", "discovery", "play-stage", "picnic", "build-lab", "water-garden", "picture-post", "toy-workshop", "rolling-run", "music-band", "animal-friends", "river-run",
+  "map", "garden", "meadow", "stories", "bridge", "studio", "treehouse", "discovery", "play-stage", "picnic", "build-lab", "water-garden", "picture-post", "toy-workshop", "rolling-run", "music-band", "animal-friends", "river-run", "words-room",
 ];
 
 function safeParams(params) {

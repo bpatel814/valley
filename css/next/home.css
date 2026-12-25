@@ -29,7 +29,7 @@
 /* Everything stands on the ground: one soft shadow under its feet. */
 .next-place::before, .next-customer::before, .next-field > .valley-keepsake-tree::before {
   content:''; position:absolute; left:4%; right:4%; bottom:-3%; height:13%; border-radius:50%;
-  background:radial-gradient(closest-side, #4a3a6652, #4a3a6626 60%, transparent); pointer-events:none;
+  background:radial-gradient(closest-side, #4a3a6652, #4a3a6626 60%, #4a3a6600); pointer-events:none;
 }
 .next-body img { user-select:none; -webkit-user-drag:none; pointer-events:none; }
 .next-art { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; object-position:50% 100%; }
@@ -39,15 +39,17 @@
 .next-place.is-hinted .next-body, .next-customer.is-hinted .next-body, .next-place.is-waiting .next-body, .next-customer.is-waiting .next-body {
   filter:drop-shadow(0 0 4px #fff6c4) drop-shadow(0 0 14px #ffc83d) drop-shadow(0 0 26px #ffd45aa8);
 }
+.next-field .valley-keepsake-tree.is-hinted { filter:drop-shadow(0 0 4px #fff6c4) drop-shadow(0 0 14px #ffc83d); }
 .next-place:focus-visible, .next-customer:focus-visible { outline:4px solid #7459a2; }
 
 /* Her shop: she is already behind the counter. */
 .next-shop-keeper { position:absolute; left:20.6%; top:43%; width:25%; height:26.6%; overflow:hidden; }
 .next-shop-keeper img { position:absolute; left:-12%; top:4%; width:124%; height:auto; }
+.next-shop-keeper.is-plain img { left:-46%; top:2%; width:200%; }
 .next-shop-sign { position:absolute; left:81.8%; top:33.6%; width:14.6%; height:14.8%; object-fit:contain; }
 .next-place--shop .next-body::after {
   content:''; position:absolute; inset:-14% -10% -4%; z-index:-1; border-radius:50%;
-  background:radial-gradient(closest-side, #fff2b8e6, #ffe48a80 55%, transparent); pointer-events:none;
+  background:radial-gradient(closest-side, #fff2b8e6, #ffe48a80 55%, #ffe48a00); pointer-events:none;
 }
 .next-customer .next-art { height:100%; }
 .next-customer.is-flipped .next-art { transform:scaleX(-1); }
@@ -55,7 +57,7 @@
   position:absolute; left:-22%; top:-20%; width:52%; aspect-ratio:1; display:grid; place-items:center;
   background:#fffaf0; border:4px solid #6a4a3a; border-radius:50% 50% 12% 50%; box-shadow:0 4px 0 #6a4a3a2e;
 }
-.next-customer.is-flipped .next-wish { left:auto; right:-10%; border-radius:50% 50% 50% 12%; }
+.next-customer.is-flipped .next-wish { left:auto; right:-4%; border-radius:50% 50% 50% 12%; }
 .next-wish img { width:72%; height:72%; object-fit:contain; }
 
 .next-basket { height:62%; top:38%; }
@@ -63,9 +65,10 @@
 .next-name-sign {
   position:absolute; left:50%; bottom:-5%; transform:translateX(-50%) rotate(-3deg); display:flex; align-items:center; gap:.18em;
   padding:.1em .5em .1em .35em; border:4px solid #7b5337; border-radius:.34em; background:#fff3cf; color:#5c3450;
-  font:800 clamp(17px,3.4vmin,30px)/1.15 ui-rounded,system-ui; letter-spacing:.07em; box-shadow:0 4px 0 #7b533755; pointer-events:none; white-space:nowrap;
+  font:800 clamp(17px,3.4vmin,30px)/1.15 ui-rounded,system-ui,-apple-system,'Segoe UI',sans-serif; letter-spacing:.07em; box-shadow:0 4px 0 #7b533755; pointer-events:none; white-space:nowrap;
 }
 .next-name-sign svg { width:1.25em; height:1.25em; object-fit:contain; }
+.next-name-sign .next-name-hers { width:auto; height:1.5em; max-width:5.6em; margin:.05em 0; }
 .next-window { position:absolute; left:65%; top:44%; width:19%; height:28%; border-radius:48% 48% 5% 5%; overflow:hidden; pointer-events:none; }
 .next-window img { position:absolute; top:0; left:-20%; width:140%; height:200%; object-fit:contain; object-position:50% 0; transform-origin:50% 85%; }
 .next-doctor { position:absolute; left:-6%; bottom:-2%; width:56%; height:72%; object-fit:contain; object-position:0 100%; }
@@ -75,7 +78,7 @@
 
 /* ---- Hers: a visitor with her bag, her pictures, her sign ------------------------- */
 .next-visitor, .next-moon, .next-bear { position:absolute; margin:0; padding:0; border:0; background:none; cursor:pointer; touch-action:none; -webkit-tap-highlight-color:transparent; }
-.next-visitor::before, .next-bear::before { content:''; position:absolute; left:2%; right:2%; bottom:-3%; height:12%; border-radius:50%; background:radial-gradient(closest-side,#4a3a6652,transparent); }
+.next-visitor::before, .next-bear::before { content:''; position:absolute; left:2%; right:2%; bottom:-3%; height:12%; border-radius:50%; background:radial-gradient(closest-side,#4a3a6652,#4a3a6600); }
 .next-visitor .next-art { bottom:0; }
 .next-bag { position:absolute; right:-24%; bottom:-3%; width:52%; aspect-ratio:326/358; }
 .next-bag > img { width:100%; height:100%; object-fit:contain; }
@@ -107,6 +110,9 @@ canvas.next-shop-sign { border-radius:50%; }
 .is-night .next-moon { filter:drop-shadow(0 0 16px #fff6cf) drop-shadow(0 0 44px #ffe08ccc); }
 .is-night :is(.next-customer, .next-visitor, .valley-family-visitor) { visibility:hidden; }
 
+/* What waits under the tree is big enough to see from the path. */
+.next-field .valley-keepsake-tree .keepsake-waiting { width:52%; height:52%; right:-20%; bottom:-6%; }
+
 /* ---- The hand that shows where ------------------------------------------------- */
 .next-hand { position:absolute; z-index:140; pointer-events:none; opacity:1; filter:drop-shadow(0 4px 6px #4a2f4a66); }
 .next-hand[hidden] { display:none; }
@@ -128,7 +134,7 @@ canvas.next-shop-sign { border-radius:50%; }
 }
 .next-old, .next-chip {
   box-sizing:border-box; display:flex; align-items:center; gap:8px; min-height:56px; margin:0; padding:6px 14px; border:2px solid #8f7a66;
-  border-radius:18px; background:#fffaf0e8; color:#4a3b34; font:700 15px/1.2 system-ui; cursor:pointer; touch-action:manipulation; text-align:left;
+  border-radius:18px; background:#fffaf0e8; color:#4a3b34; font:700 15px/1.2 system-ui,-apple-system,'Segoe UI',sans-serif; cursor:pointer; touch-action:manipulation; text-align:left;
 }
 .next-old-picture { width:42px; height:42px; margin-left:-6px; border-radius:12px; object-fit:cover; object-position:50% 40%; }
 .next-chip { flex-direction:column; align-items:flex-start; justify-content:center; gap:1px; font-size:14px; }
@@ -154,11 +160,11 @@ body:has(.next-home) #parent-entry .rv-parent-entry.is-compact, body:has(.next-h
 .next-sign-shop { position:absolute; left:0; bottom:0; width:82%; height:100%; object-fit:contain; object-position:0 100%; }
 .next-sign-rayna { position:absolute; right:0; bottom:-4%; width:46%; height:76%; object-fit:contain; object-position:50% 100%; }
 .next-sign-words { position:relative; display:flex; flex-direction:column; gap:2px; min-width:0; }
-.next-sign-words strong { font:900 clamp(20px,3.7vmin,33px)/1.04 ui-rounded,system-ui; letter-spacing:-.01em; }
-.next-sign-try { font:700 clamp(14px,2.1vmin,19px)/1.2 system-ui; }
-.next-sign-when { font:500 clamp(12px,1.75vmin,15px)/1.2 system-ui; }
-.next-sign-shine { position:absolute; inset:0; pointer-events:none; background:linear-gradient(105deg,transparent 38%,#ffffffb8 50%,transparent 62%) no-repeat -160% 0 / 60% 100%; }
-.next-sign-news { box-sizing:border-box; margin:8px 14px 0 0; min-height:44px; padding:6px 14px; border:2px solid #8a5a12; border-radius:16px; background:#fffaf0ee; color:#5a3a12; font:700 14px/1.2 system-ui; cursor:pointer; touch-action:manipulation; }
+.next-sign-words strong { font:900 clamp(20px,3.7vmin,33px)/1.04 ui-rounded,system-ui,-apple-system,'Segoe UI',sans-serif; letter-spacing:-.01em; }
+.next-sign-try { font:700 clamp(14px,2.1vmin,19px)/1.2 system-ui,-apple-system,'Segoe UI',sans-serif; }
+.next-sign-when { font:500 clamp(12px,1.75vmin,15px)/1.2 system-ui,-apple-system,'Segoe UI',sans-serif; }
+.next-sign-shine { position:absolute; inset:0; pointer-events:none; background:linear-gradient(105deg,#fff0 38%,#ffffffb8 50%,#fff0 62%) no-repeat -160% 0 / 60% 100%; }
+.next-sign-news { box-sizing:border-box; margin:8px 14px 0 0; min-height:44px; padding:6px 14px; border:2px solid #8a5a12; border-radius:16px; background:#fffaf0ee; color:#5a3a12; font:700 14px/1.2 system-ui,-apple-system,'Segoe UI',sans-serif; cursor:pointer; touch-action:manipulation; }
 @media (orientation:portrait) {
   .next-sign-wrap--map { left:max(12px, env(safe-area-inset-left)); width:min(560px, calc(100vw - 112px)); transform:none; }
   .next-sign-wrap--title { left:50%; right:auto; bottom:max(14px, env(safe-area-inset-bottom)); width:min(560px, calc(100vw - 28px)); transform:translateX(-50%); }
@@ -181,14 +187,14 @@ body:has(.next-home) #parent-entry .rv-parent-entry.is-compact, body:has(.next-h
 /* ---- What's new (a grown-up's sheet) ------------------------------------------------ */
 .next-news { width:min(620px, calc(100vw - 32px)); max-width:none; max-height:min(760px, calc(100dvh - 32px)); margin:auto; padding:0; border:0; background:none; color:#3f322c; overflow:visible; }
 .next-news::backdrop { background:#2d233f8c; }
-.next-news-card { box-sizing:border-box; max-height:min(760px, calc(100dvh - 32px)); overflow:auto; padding:26px 28px 24px; border-radius:26px; background:#fffaf2; box-shadow:0 18px 50px #2d233f66; font:400 16px/1.45 system-ui; user-select:text; -webkit-user-select:text; }
-.next-news h2 { margin:0 60px 4px 0; font:800 28px/1.15 system-ui; }
+.next-news-card { box-sizing:border-box; max-height:min(760px, calc(100dvh - 32px)); overflow:auto; padding:26px 28px 24px; border-radius:26px; background:#fffaf2; box-shadow:0 18px 50px #2d233f66; font:400 16px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif; user-select:text; -webkit-user-select:text; }
+.next-news h2 { margin:0 60px 4px 0; font:800 28px/1.15 system-ui,-apple-system,'Segoe UI',sans-serif; }
 .next-news-built { margin:0; font-weight:600; }
 .next-news-build { margin:6px 0 0; color:#6a574c; }
 .next-news-build[data-state="newest"] { color:#2f6b45; }
 .next-news-build[data-state="older"] { color:#9a4a12; font-weight:600; }
 .next-news-actions { display:flex; flex-wrap:wrap; gap:10px; margin:18px 0 8px; }
-.next-news-button { min-height:48px; padding:10px 18px; border:2px solid #7459a2; border-radius:14px; background:#f3ecff; color:#46306c; font:700 16px/1.2 system-ui; cursor:pointer; }
+.next-news-button { min-height:48px; padding:10px 18px; border:2px solid #7459a2; border-radius:14px; background:#f3ecff; color:#46306c; font:700 16px/1.2 system-ui,-apple-system,'Segoe UI',sans-serif; cursor:pointer; }
 .next-news-button[hidden] { display:none; }
 .next-news-button:disabled { opacity:.55; }
 .next-news-list { margin:14px 0 0; padding:0; list-style:none; }
@@ -218,5 +224,36 @@ body:has(.next-home) #parent-entry .rv-parent-entry.is-compact, body:has(.next-h
 @keyframes next-wave { 0%,62%,100% { rotate:0deg; } 72% { rotate:-8deg; } 84% { rotate:6deg; } }
 @keyframes next-nudge { 0%,82%,100% { translate:0 0; } 88% { translate:9px 0; } 94% { translate:-2px 0; } }
 
-/* The caterpillar brings a progress badge that shrinks to a stray white dot here (Fable, Dec 24). */
-.next-place .char-progress { display: none; }
+/* The music treehouse. A painted room covers the plank walls when it is there. */
+.next-music { position:absolute; inset:0; overflow:hidden; touch-action:none; user-select:none; -webkit-user-select:none;
+  background:
+    radial-gradient(ellipse 70% 60% at 50% 40%, #ffe9b84d, #ffe9b800 70%),
+    repeating-linear-gradient(90deg, #7a4a2622 0 3px, transparent 3px 118px),
+    repeating-linear-gradient(90deg, transparent 0 236px, #8a562c1f 236px 354px),
+    linear-gradient(#c98f56, #b97b45 62%, #a5693a); }
+.next-music-painting { position:absolute; left:50%; bottom:0; width:max(100vw,150vh); aspect-ratio:3/2; transform:translateX(-50%); }
+.next-music-room { position:absolute; inset:0; width:100%; height:100%; }
+.next-music-room.is-tall { display:none; }
+.next-music-piano, .next-music-player { position:absolute; margin:0; padding:0; border:0; background:none; cursor:pointer; touch-action:none; -webkit-tap-highlight-color:transparent; }
+.next-music img { pointer-events:none; -webkit-user-drag:none; }
+.next-music-piano { left:max(8.4%, calc(50% - 50vw + 10px)); bottom:47.4%; width:14.4%; aspect-ratio:1; filter:drop-shadow(0 6px 6px #3b210c66); }
+.next-music-piano img { width:100%; height:100%; object-fit:contain; border-radius:20%; }
+.next-music-piano.is-down { filter:brightness(1.06) drop-shadow(0 0 22px #ffe07a); }
+.next-music-cat { position:absolute; z-index:1; left:50%; bottom:53.4%; transform:translateX(-50%); width:13.5%; height:14%; object-fit:contain; object-position:50% 100%; filter:drop-shadow(0 4px 4px #3b210c55); }
+.next-music-band { position:absolute; inset:0; pointer-events:none; }
+.next-music-player { pointer-events:auto; bottom:4%; width:22%; height:45%; }
+.next-music-player::before { content:''; position:absolute; left:14%; right:14%; bottom:-2%; height:9%; border-radius:50%; background:radial-gradient(closest-side,#3b210c66,#3b210c00); }
+.next-music-player > img:first-child { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; object-position:50% 100%; }
+.next-music-player--ba { left:3%; } .next-music-player--dada { left:27%; } .next-music-player--mama { left:51%; } .next-music-player--veer { left:75%; height:38%; }
+.next-music-prop { position:absolute; left:20%; bottom:-4%; width:60%; height:40%; object-fit:contain; transform-origin:50% 100%; filter:drop-shadow(0 4px 4px #3b210c55); }
+svg.next-music-prop { left:8%; width:84%; height:34%; }
+.next-music-note { position:absolute; left:50%; top:4%; width:42px; height:42px; }
+@media (orientation:portrait) {
+  .next-music-painting { width:max(100vw,66.667vh); aspect-ratio:2/3; }
+  .next-music-room.is-tall { display:block; } .next-music-room.is-wide { display:none; }
+  .next-music-piano { left:max(7.5%, calc(50% - 50vw + 10px)); bottom:53.2%; width:21%; }
+  .next-music-cat { bottom:61.6%; width:24%; height:9%; }
+  .next-music-player { width:44%; height:27%; }
+  .next-music-player--ba { left:4%; bottom:30%; } .next-music-player--dada { left:52%; bottom:30%; }
+  .next-music-player--mama { left:4%; bottom:2%; } .next-music-player--veer { left:52%; bottom:2%; height:23%; }
+}

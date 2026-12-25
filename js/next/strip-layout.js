@@ -29,19 +29,20 @@ export function letterInk(char) {
 const gapFor = n => (n >= 5 ? 21 : n === 4 ? 24 : 28);
 
 /** { k, frames: [{x,y,w,h}], line, tall } in host pixels. `focus`: the letter that has come
- * closer. `left`/`right`: pixels kept clear at the sides for the tools. */
-export function layoutStrip(word, width, height, { focus = null, left = 0, right = 0, max = MAX_SCALE } = {}) {
+ * closer. `left`, `right`, `top`: pixels kept clear at the edges. `clear`: no letter's top
+ * line starts above this, so her road never runs into the string of lights. */
+export function layoutStrip(word, width, height, { focus = null, left = 0, right = 0, top = 0, clear = 0, max = MAX_SCALE } = {}) {
   const chars = [...String(word || '').toUpperCase()], n = chars.length;
-  const w = Math.max(40, width - left - right), h = Math.max(40, height);
+  const w = Math.max(40, width - left - right), h = Math.max(40, height - top);
   if (!n) return { k: 1, frames: [], line: h, tall: 0 };
   const inks = chars.map(letterInk), gap = gapFor(n);
   const units = inks.reduce((sum, ink) => sum + ink.w, 0) + gap * (n - 1) + SIDE * 2;
-  const high = FOOT - TOP + HEAD + UNDER;
-  const k = Math.min(max, w / units, h / high);
+  const tallest = Math.min(h / (FOOT - TOP + HEAD + UNDER), Math.max(40, height - clear) / (FOOT - TOP + UNDER));
+  const k = Math.min(max, w / units, tallest);
   let scales = chars.map(() => k);
   if (Number.isInteger(focus) && focus >= 0 && focus < n && n > 1) {
     const others = units - SIDE * 2 - inks[focus].w - gap;
-    let near = Math.min(k * CLOSER, max * 1.25, h / high);
+    let near = Math.min(k * CLOSER, max * 1.25, tallest);
     const room = scale => (w - SIDE * 2 * Math.min(scale, k) - (inks[focus].w + gap) * scale) / Math.max(1, others);
     while (near > k && room(near) < k * 0.42) near -= k * 0.04;
     if (near >= k * 1.12) { const back = Math.min(k, room(near)); scales = chars.map((_c, i) => (i === focus ? near : back)); }
@@ -56,7 +57,7 @@ export function layoutStrip(word, width, height, { focus = null, left = 0, right
   }
   const start = left + (w - total) / 2;
   const biggest = Math.max(...scales);
-  const line = (h + (FOOT - TOP) * biggest) / 2;     // where the letters stand
+  const line = Math.max(top + (h + (FOOT - TOP) * biggest) / 2, clear + (FOOT - TOP) * biggest);     // where the letters stand
   const frames = chars.map((_c, i) => {
     const size = 100 * scales[i];
     return { x: start + lefts[i] - inks[i].x * scales[i], y: line - FOOT * scales[i], w: size, h: size };

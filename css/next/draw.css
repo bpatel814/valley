@@ -1,0 +1,22 @@
+/* Draw the Way: the scene is the page. Tools keep to the bank she draws away from. */
+.dw { position: absolute; inset: 0; overflow: hidden; background: #8fcbe4; touch-action: none; user-select: none; -webkit-user-select: none; }
+.dw canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.dw-stage { touch-action: none; }
+.dw-look { position: absolute; inset: 0; pointer-events: none; }
+.dw-crayons { position: absolute; left: 22px; bottom: 26px; display: flex; gap: 8px; }
+.dw-crayon { width: 62px; height: 92px; padding: 0; border: 0; background: none; opacity: .92; transform: translateY(10px); transition: transform .18s ease-out; }
+.dw-crayon img { width: 100%; height: 100%; object-fit: contain; transform: rotate(45deg) scale(1.1); filter: drop-shadow(0 3px 2px rgb(40 24 20 / .45)); pointer-events: none; }
+.dw-crayon.is-picked { transform: translateY(-12px) scale(1.16); opacity: 1; }
+.dw-undo { position: absolute; left: 24px; top: 128px; width: 72px; height: 72px; padding: 9px; border: 0; border-radius: 22px; background: #fff6df; box-shadow: 0 4px 0 #cfa86a, 0 7px 12px rgb(50 30 20 / .3); }
+.dw-undo img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.dw-undo:active { transform: translateY(3px); box-shadow: 0 1px 0 #cfa86a; }
+.dw-undo[hidden], .dw-again[hidden] { display: none; }
+.dw-again { position: absolute; left: 50%; top: 30%; width: 132px; height: 132px; margin-left: -66px; padding: 26px; border: 6px solid #e39a37; border-radius: 50%; background: #fff6df; color: #2c8f5d; box-shadow: 0 7px 0 #b87427, 0 14px 24px rgb(50 30 20 / .32); animation: dw-in .45s cubic-bezier(.3, 1.6, .5, 1); }
+.dw-again svg { width: 100%; height: 100%; }
+.dw.is-over .dw-crayons, .dw.is-over .dw-undo { opacity: 0; pointer-events: none; }
+.dw.is-tall .dw-crayons { left: 6px; bottom: 34px; gap: 0; }
+.dw.is-tall .dw-crayon { width: 50px; height: 84px; }
+.dw.is-left .dw-crayons { left: auto; right: 18px; }
+.dw.is-left .dw-undo { left: auto; right: 24px; }
+@keyframes dw-in { from { transform: scale(.2); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .dw-again { animation: none; } }

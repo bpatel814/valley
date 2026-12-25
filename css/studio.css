@@ -642,3 +642,12 @@
   position:absolute; left:24%; top:22%; width:52%; height:52%; object-fit:cover;
   background:#fffdf8; border:2px solid #fff; box-shadow:0 2px 3px rgba(74, 59, 52, .35); rotate:-3deg;
 }
+
+/* The page she just cleared sits on Undo until it is brought back or drawn over. */
+.studio-undo { position: relative; }
+.studio-swept-face { position: absolute; right: -8px; bottom: -8px; width: 58%; aspect-ratio: 1; overflow: hidden; border: 3px solid #fffdf8; border-radius: 12px; box-shadow: 0 2px 6px rgb(60 40 70 / .35); background: #fffdf8; pointer-events: none; }
+.studio-swept-face canvas, .studio-swept-face img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.studio-undo.is-bringing-back { animation: studio-bring-back 1.5s ease-in-out 3; }
+@keyframes studio-bring-back { 50% { transform: scale(1.12); } }
+@media (prefers-reduced-motion: reduce) { .studio-undo.is-bringing-back { animation: none; } }
+.reduced-motion .studio-undo.is-bringing-back { animation: none; }

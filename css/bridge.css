@@ -805,3 +805,27 @@ html.reduced-motion .bridge-preview :is(.bridge-dress,.bridge-dress-over) { anim
   .bridge-reward-actions .bridge-next-ladder { gap:1px; margin-right:calc(4px - var(--next-disc)); }
   .bridge-reward-actions .bridge-next-ladder i { width:16px; height:16px; }
 }
+
+/* Undo, the broom, Show me and Done stay out from under the hand that draws (Dec 24).
+   A right hand covers the right side of the paper and everything below it, so on a wide
+   screen the tools sit under the picture on the left, and on a tall one along the top.
+   Left-handed on a wide screen keeps them on the right. */
+@media (orientation:landscape) and (min-width:765px) and (min-height:620px) {
+  html:not(.hand-left) #app .screen .bridge.is-drawing .bridge-work { grid-template-rows:minmax(0,1fr) auto; }
+  html:not(.hand-left) .bridge.is-drawing .bridge-paper-stage { grid-column:2; grid-row:1 / -1; }
+  html:not(.hand-left) .bridge.is-drawing .bridge-work-context { grid-column:1; grid-row:1; padding-top:112px; align-content:end; }
+  html:not(.hand-left) .bridge.is-drawing .bridge-footer { grid-column:1; grid-row:2; display:grid; grid-template-columns:auto auto; justify-content:center; gap:12px; padding:10px 0 22px; }
+  html:not(.hand-left) .bridge.is-drawing .bridge-tool-host,
+  html:not(.hand-left) .bridge.is-drawing .bridge-tool-host .rv-tracer__tools { display:contents; }
+}
+@media (orientation:portrait) and (min-width:700px) and (min-height:900px) {
+  .bridge.is-drawing .bridge-work { grid-template-columns:minmax(0,1fr) auto; grid-template-rows:92px minmax(0,1fr); }
+  .bridge.is-drawing .bridge-work-context { grid-column:1; grid-row:1; padding-left:118px; }
+  .bridge.is-drawing .bridge-paper-stage { grid-column:1 / -1; grid-row:2; }
+  .bridge.is-drawing .bridge-footer { grid-column:2; grid-row:1; gap:12px; padding-right:78px; }
+}
+/* After the broom, Undo nods: it holds everything that was swept away. */
+.rv-tracer__tools.is-swept .rv-btn--undo { animation:bridge-bring-back 1.5s ease-in-out 3; }
+@keyframes bridge-bring-back { 50% { transform:scale(1.13); } }
+.reduced-motion .rv-tracer__tools.is-swept .rv-btn--undo { animation:none; }
+@media (prefers-reduced-motion:reduce) { .rv-tracer__tools.is-swept .rv-btn--undo { animation:none; } }

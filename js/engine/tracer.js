@@ -736,6 +736,10 @@ export class Tracer {
     // Opt-in: after a lift that leaves the letter unfinished, light the parts still
     // missing and tell the host how many whole tries have not landed.
     this.onMiss = typeof opts.onMiss === 'function' ? opts.onMiss : null;
+    // Opt-in: after the broom, Undo on the empty paper brings every line back. Hosts that
+    // keep their own "bring it back" button leave this off.
+    this.undoClear = !!opts.undoClear;
+    this._swept = null;
     this._missAt = 0;
     this._missFrom = 0;
     this._tries = 0;
@@ -1213,6 +1217,16 @@ export class Tracer {
   // --------------------------------------------------------------- buttons
 
   undo() {
+    if (this._swept && !this.pen?.drawing && !this.ink.strokes().length) {
+      const lines = this._swept;
+      this._swept = null;
+      this.tools.classList.remove("is-swept");
+      this.load(rescale(lines.strokes, lines.box, this.box));
+      this._bufDirty = true;
+      this._touched();
+      this.onStrokeEnd(this.ink.strokes());
+      return;
+    }
     if (!this.ink.undo()) return;
     this._syncProgress(this.ink.strokes(), false, true);
     this.done = false;
@@ -1230,6 +1244,10 @@ export class Tracer {
   }
 
   clear() {
+    if (this.undoClear && this.ink.strokes().length) {
+      this._swept = { strokes: this.ink.strokes(), box: { ...this.box } };
+      this.tools.classList.add("is-swept");
+    }
     this.ink.clear();
     this._revealed = false;
     this._matchedStrokes = new Set();

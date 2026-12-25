@@ -8,7 +8,7 @@
 export const HOME_PLACES = Object.freeze([
   { id: 'shop', route: 'corner-shop', label: 'Rayna’s shop', sound: 'chime' },
   { id: 'draw', route: 'bridge', label: 'Draw a picture', sound: 'pop', line: 'ui_lets_draw' },
-  { id: 'names', route: 'meadow', label: 'Write a name with the unicorn', sound: 'sparkle', line: 'ui_write_your_name' },
+  { id: 'names', route: 'words-room', label: 'Write a name with the unicorn', sound: 'sparkle', line: 'ui_write_your_name' },
   { id: 'ba', route: 'grandma', label: 'Visit Ba', sound: 'door', line: 'halloween_ba_knock' },
   { id: 'cat', route: 'animal-friends', label: 'Chellar', sound: 'meow', line: 'object_cat' },
   { id: 'stories', route: 'stories', label: 'Stories', sound: 'chime', line: 'play_stage_invite' },
@@ -17,7 +17,7 @@ export const HOME_PLACES = Object.freeze([
 
 // Over the bridge: everything else she has played, a few at a time.
 export const LANE_PLACES = Object.freeze([
-  { id: 'music', route: 'piano', label: 'Play the Birthday Piano', sound: 'sparkle' },
+  { id: 'music', route: 'next-music', label: 'Music treehouse', sound: 'sparkle', art: 'assets/art/final/home/music-house.webp' },
   { id: 'doctor', route: 'doctor', label: 'Doctor Rayna', sound: 'chime' },
   { id: 'boat', route: 'riverlight', label: 'The Stowaway Picnic', sound: 'splash' },
   { id: 'garden', route: 'garden', label: 'Caterpillar garden', sound: 'nibble', line: 'ui_lets_feed' },

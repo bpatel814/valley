@@ -1,0 +1,286 @@
+// words-room.js - someone needs their name written (route `words-room`).
+//
+// Ba comes up holding a blank tag. Rayna writes BA on one strip, and each letter she
+// finishes turns up on Ba's tag straight away, in her own ink. When the word is whole the
+// tag is Ba's and Ba does something silly with it: the endings are the old Valley's best
+// (word-alive.js), kept as they are. Then two more friends are waiting with blank tags.
+//
+// Replaces nothing: js/world/screens/meadow.js still runs the old Valley. Everything new
+// is kept under `next:words-room:v1`; old labels are read so an old tag is still hers.
+
+import router, { homeButton, muteButton, iconSVG } from '../world/router.js';
+import { addScenery, picture } from '../world/scene.js';
+import { mountArrival, loadWordAliveStyles } from '../world/word-alive.js';
+import { parcelPerson } from '../world/word-parcels.js';
+import art from '../world/art.js';
+import bus from '../world/bus.js';
+import sfx from '../audio/sfx.js';
+import speech from '../audio/speech.js';
+import db from '../state/db.js';
+import settings from '../state/settings.js';
+import progress from '../state/progress.js';
+import { today } from '../state/session.js';
+import { claimWordGag } from '../state/drawing-gags.js';
+import { loadMeadowLabels } from '../state/meadow-labels.js';
+import { WORDS, displayWord, wordInfo, wordsForLevel, nextWordChoices } from '../data/words.js';
+import { christmasActive, seasonalWordArtKey } from '../data/season.js';
+import { WordStrip } from './word-strip.js';
+import { drawMarks, marksFrom, paintInk, LETTER_INKS, letterColor } from './ink-paint.js';
+import memory from './writing-memory.js';
+
+export const ROOM_KEY = 'next:words-room:v1';
+/** A strip holds a short word at a size she can write. Longer names stay in the old Valley. */
+export const LONGEST = 7;
+const TOYS = new Set(['BEAR', 'CHELLAR', 'UNICORNKITTY']);
+
+const calm = () => document.documentElement.classList.contains('reduced-motion') || !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const make = (tag, cls) => { const el = document.createElement(tag); if (cls) el.className = cls; return el; };
+
+// ------------------------------------------------------------------------ her shelf
+
+const okWord = word => typeof word === 'string' && WORDS.some(w => w.word === word);
+const okSnap = s => s && Array.isArray(s.strokes) && s.strokes.every(p => Array.isArray(p) && p.length && p.every(q => Number.isFinite(q?.x) && Number.isFinite(q?.y)));
+/** Reads what it knows, keeps every stroke, and drops only rows that are not words. */
+export function normaliseRoom(raw) {
+  const out = { v: 1, word: null, drafts: {}, labels: {}, recent: [] };
+  if (!raw || typeof raw !== 'object' || raw.v !== 1) return out;
+  if (okWord(raw.word)) out.word = raw.word;
+  for (const [word, state] of Object.entries(raw.drafts || {})) if (okWord(word) && state?.word === word && Array.isArray(state.strokes) && state.strokes.length) out.drafts[word] = state;
+  for (const [word, l] of Object.entries(raw.labels || {})) if (okWord(word) && Array.isArray(l?.snapshots) && l.snapshots.length === word.length && l.snapshots.every(okSnap)) out.labels[word] = { ...l, word };
+  out.recent = (Array.isArray(raw.recent) ? raw.recent : []).filter(okWord).slice(-12);
+  return out;
+}
+/** Which word to open on: one she left half written, else a short friendly one at first. */
+export function openingWord(shelf, deck, { asked = null, finished = 0 } = {}) {
+  if (asked && deck.some(w => w.word === asked)) return asked;
+  const half = shelf.word && shelf.drafts[shelf.word] ? shelf.word : Object.keys(shelf.drafts)[0];
+  if (half) return half;
+  const fresh = deck.filter(w => !shelf.recent.slice(-4).includes(w.word)), near = (fresh.length ? fresh : deck).slice(0, 8);
+  return (finished < 3 ? near.reduce((a, b) => (b.word.length < a.word.length ? b : a)) : near[0]).word;
+}
+export const purposeOf = word => (parcelPerson(word) ? 'tag' : TOYS.has(word) ? 'label' : 'sign');
+
+function subject(word, cls) {
+  const key = wordInfo(word)?.art, seasonal = key && seasonalWordArtKey(key, settings.get());
+  const painted = key && (picture(seasonal, { className: cls }) || picture(key, { className: cls }));
+  if (painted) return painted;
+  return Object.assign(make('img', cls), { src: './assets/art/final/' + key + '.webp', alt: '', draggable: false });
+}
+
+/** Her letters, one canvas each, the way the endings take them. */
+function inkLabel(word, snapshots, className = '', colors = null) {
+  const label = make('div', 'meadow-ink-label' + (className ? ' ' + className : ''));
+  label.dataset.word = word;
+  label.setAttribute('aria-label', displayWord(word).toLowerCase() + ' written by the child');
+  (snapshots || []).forEach((snap, i) => {
+    const canvas = make('canvas'); canvas.setAttribute('aria-hidden', 'true'); label.append(canvas);
+    requestAnimationFrame(() => {
+      if (!canvas.isConnected) return;
+      const dpr = Math.min(2, devicePixelRatio || 1), w = canvas.clientWidth || 60, h = canvas.clientHeight || 60, k = Math.min(w, h) / 100, g = canvas.getContext('2d');
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+      if (!g) return;
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const ox = (w - 100 * k) / 2, oy = (h - 100 * k) / 2;
+      (snap?.strokes || []).forEach((path, s) => paintInk(g, path.map(p => ({ x: ox + p.x * k, y: oy + p.y * k, p: p.p })), { color: colors?.[i] || letterColor(i), width: Math.max(3, 8 * k), kind: 'marker', seed: s + 1 }));
+    });
+  });
+  return label;
+}
+
+// ------------------------------------------------------------------------- the room
+
+class Room {
+  constructor(host, params) { this.host = host; this.params = params || {}; this.alive = true; this.timers = new Set(); this.shelf = normaliseRoom(null); this.oldLabels = {}; this.seen = new Set(); this.stage = 'open'; }
+
+  wait(ms) { return new Promise(done => { const id = setTimeout(() => { this.timers.delete(id); done(); }, ms); this.timers.add(id); }); }
+
+  async start() {
+    loadWordAliveStyles(); loadStyles();
+    const [raw, old] = await Promise.all([db.get('kv', ROOM_KEY).catch(() => null), loadMeadowLabels().catch(() => null), memory.ready()]);
+    if (!this.alive) return;
+    this.shelf = normaliseRoom(raw); this.oldLabels = old?.labels || {};
+    this.level = ['grow', 'challenge'].includes(settings.get().learningLevel) ? settings.get().learningLevel : 'explore';
+    this.deal();
+    await art.ensure([...new Set(this.deck.slice(0, 10).flatMap(w => [w.art, seasonalWordArtKey(w.art, settings.get())]))]).catch(() => {});
+    if (!this.alive) return;
+    const root = this.root = make('div', 'words-room');
+    addScenery(root, 'meadow', { foreground: false });
+    this.home = homeButton(); this.mute = muteButton();
+    this.friend = make('button', 'wr-friend'); this.friend.type = 'button';
+    this.friend.addEventListener('click', () => this.greet());
+    this.sheet = make('div', 'wr-sheet');
+    this.others = make('div', 'wr-others');
+    this.finale = make('div', 'wr-finale meadow'); this.finale.hidden = true;
+    root.append(this.friend, this.sheet, this.others, this.finale, this.home, this.mute);
+    this.host.append(root);
+    this.observer = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { cancelAnimationFrame(this.fit); this.fit = requestAnimationFrame(() => this.arrange()); }) : null;
+    this.observer?.observe(root);
+    this.arrange();
+    const finished = Object.keys(this.shelf.labels).length;
+    this.open(openingWord(this.shelf, this.deck, { asked: String(this.params.word || '').toUpperCase(), finished }));
+  }
+
+  /** Today's friends: the old Valley's own order, short enough for one strip. */
+  deal() {
+    const plays = (progress.get()?.words?.RAYNA?.plays || 0) + (this.shelf.labels.RAYNA ? 3 : 0);
+    const written = new Set(Object.values(this.shelf.labels).filter(l => today(l.updatedAt) === today()).map(l => l.word));
+    this.deck = wordsForLevel(this.level, Math.random, settings.get().valleyProfile, plays, undefined, undefined, written).filter(w => w.art && w.word.length <= LONGEST);
+  }
+
+  arrange() {
+    if (!this.root) return;
+    const w = this.root.clientWidth, h = this.root.clientHeight;
+    this.root.classList.toggle('is-tall', h > w);
+    this.root.classList.toggle('is-left', settings.get().handedness === 'left');
+    this.printTag();
+  }
+
+  label(word) { return this.shelf.labels[word] || this.oldLabels[word] || null; }
+
+  // ------------------------------------------------------------- someone comes up
+
+  open(word) {
+    this.stage = 'write'; this.word = word; this.seen.add(word); this.shelf.word = word;
+    this.ending?.destroy(); this.ending = null; this.finale.hidden = true; this.finale.replaceChildren();
+    this.root.classList.remove('is-finale', 'is-writing', 'is-choosing');
+    this.friend.replaceChildren(subject(word, 'wr-friend-pic'), this.tag = make('span', 'wr-tag'));
+    this.tag.append(this.tagInk = make('canvas'));
+    this.friend.dataset.word = word; this.friend.setAttribute('aria-label', displayWord(word).toLowerCase());
+    this.friend.classList.remove('is-coming', 'is-happy'); void this.friend.offsetWidth; this.friend.classList.add('is-coming');
+    this.sheet.replaceChildren(); this.sheet.className = 'wr-sheet';
+    this.strip?.destroy();
+    const draft = this.shelf.drafts[word];
+    this.strip = new WordStrip(this.sheet, { word, purpose: purposeOf(word), resume: draft && !draft.letters?.every(l => l.done) ? draft : null,
+      onLetter: () => { this.printTag(true); this.hop(); }, onChange: state => this.changed(state), onDone: result => { void this.finish(result); } });
+    requestAnimationFrame(() => this.sheet.classList.add('is-here'));
+    this.root.classList.toggle('is-writing', this.strip.state().strokes.length > 0);
+    this.printTag(); this.offer();
+    // The word is said once she can see who is asking. It never holds up her first stroke.
+    void this.wait(450).then(() => { if (this.alive && this.word === word && this.stage === 'write') void speech.word(word); });
+    void this.keep();
+  }
+
+  hop(cls = 'is-hopping') { this.friend.classList.remove(cls); void this.friend.offsetWidth; this.friend.classList.add(cls); }
+  greet() { if (this.stage !== 'write') return; sfx.play('pop'); this.hop(); void speech.word(this.word); }
+
+  /** The small tag the friend is holding: whole letters only, in her ink, as she makes them. */
+  printTag(fresh = false) {
+    const c = this.tagInk;
+    if (!c?.isConnected || !this.strip) return;
+    const w = c.clientWidth, h = c.clientHeight, dpr = Math.min(2, devicePixelRatio || 1), g = c.getContext('2d');
+    if (!w || !h || !g) return;
+    c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const coach = this.strip.coach, strokes = coach.strokes.filter(s => coach.letters[s.letter].done);
+    const sheet = strokes.length ? marksFrom(this.word, strokes, {}) : null;
+    if (sheet) drawMarks(g, sheet, { x: w * 0.06, y: h * 0.1, w: w * 0.88, h: h * 0.8 }, { width: 1.35 });
+    if (fresh) { this.tag.classList.remove('is-new'); void this.tag.offsetWidth; this.tag.classList.add('is-new'); }
+  }
+
+  changed(state) {
+    this.root.classList.toggle('is-writing', state.strokes.length > 0);
+    if (state.strokes.length) this.shelf.drafts[this.word] = state; else delete this.shelf.drafts[this.word];
+    this.printTag();
+    void this.keep();
+  }
+
+  /** The two waiting their turn, each with a tag: blank, or the one she wrote before. */
+  offer(big = false) {
+    const word = this.word, picks = nextWordChoices(this.deck, word, this.seen);
+    if (this.seen.size > this.deck.length - 2) this.seen = new Set([word]);
+    this.others.replaceChildren(...picks.map(({ word: next }) => {
+      const b = make('button', 'wr-other'); b.type = 'button'; b.dataset.word = next;
+      b.setAttribute('aria-label', 'write ' + displayWord(next).toLowerCase());
+      const tag = make('span', 'wr-other-tag'), had = this.label(next);
+      if (had) tag.append(inkLabel(next, had.snapshots, 'wr-other-ink', had.inkColors));
+      b.append(subject(next, 'wr-other-pic'), tag);
+      b.addEventListener('pointerdown', () => b.classList.add('is-down'));
+      for (const t of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(t, () => b.classList.remove('is-down'));
+      b.addEventListener('click', () => { if (this.word !== word || !b.isConnected || this.strip?.busy && this.stage === 'write') return; sfx.play('tap'); this.open(next); });
+      return b;
+    }));
+    if (big) {
+      const again = make('button', 'wr-again'); again.type = 'button'; again.setAttribute('aria-label', 'write ' + displayWord(word).toLowerCase() + ' again');
+      again.innerHTML = iconSVG('replay'); again.prepend(subject(word, 'wr-again-pic'));
+      again.addEventListener('click', () => { if (this.word === word) { sfx.play('tap'); this.open(word); } });
+      this.others.append(again);
+    }
+  }
+
+  // ------------------------------------------------------------- the word is whole
+
+  async finish(result) {
+    const word = this.word, letters = [...word];
+    this.stage = 'finale';
+    const coach = this.strip.coach;
+    const snapshots = letters.map((glyph, i) => ({ version: 1, coordinateSpace: 'glyph', glyph,
+      strokes: coach.strokes.filter(s => s.letter === i).map(s => s.pts.map(p => ({ x: Math.round(p.x * 100) / 100, y: Math.round(p.y * 100) / 100, p: p.p ?? 0.5 }))) }));
+    const inkColors = letters.map((_c, i) => LETTER_INKS[i % LETTER_INKS.length]);
+    const before = this.label(word), times = (progress.get()?.words?.[word]?.plays || 0);
+    delete this.shelf.drafts[word];
+    this.printTag(true); this.hop('is-happy');
+    void speech.word(word);
+    this.sheet.classList.add('is-given');
+    await this.wait(calm() ? 200 : 620);
+    if (!this.alive) return;
+    // Her tag has reached them. What they do with it is the old Valley's own ending.
+    const active = () => this.alive && this.word === word && this.stage !== 'write';
+    const labels = { ...this.oldLabels, ...this.shelf.labels };
+    const paint = (key, strokes, cls, colors) => inkLabel(key, strokes, cls, colors ?? (key === word ? inkColors : labels[key]?.inkColors));
+    this.root.classList.add('is-finale'); this.finale.hidden = false;
+    let ending = null;
+    try {
+      ending = this.ending = mountArrival({ word, picture: subject(word, ''), ink: paint(word, snapshots, 'meadow-ink-label--result'), active, reduced: calm,
+        winter: christmasActive(settings.get()), edition: times, snapshots, labels, inkLabel: paint, fresh: true, plays: progress.get()?.words || {},
+        speak: key => speech.word(key), claimGag: claimWordGag, sound: (name, scene) => sfx.play(name, scene) });
+      this.finale.replaceChildren(ending.element); ending.enter();
+    } catch (error) { console.error('[words-room] ending', word, error); }
+    this.strip?.destroy(); this.strip = null; this.sheet.replaceChildren();
+    this.shelf.labels[word] = { word, snapshots, inkColors, updatedAt: Date.now(), giftEdition: times, ...(ending?.nameAct ? { nameAct: ending.nameAct } : before?.nameAct ? { nameAct: before.nameAct } : {}) };
+    this.shelf.recent = [...this.shelf.recent.filter(w => w !== word), word].slice(-12); this.shelf.word = null;
+    void this.keep();
+    // The old Valley's counters (stripes, today's play) go on counting through their own door.
+    const tiers = result.letters.map(l => (l.how === 'alone' ? 3 : 2));
+    void progress.recordWord(word, tiers).then(() => progress.recordPlay('word', word, 'words-room:' + word + ':' + Date.now().toString(36))).catch(() => {});
+    // Leave the joke alone for a moment; then the next two are standing there.
+    await this.wait(calm() ? 900 : 3200);
+    if (!active()) return;
+    this.deal(); this.offer(true); this.stage = 'choose';
+    this.root.classList.add('is-choosing');
+  }
+
+  keep() {
+    const copy = JSON.parse(JSON.stringify(this.shelf));
+    this.saving = (this.saving || Promise.resolve()).then(() => db.put('kv', ROOM_KEY, copy)).catch(error => console.info('[words-room] save', error?.name));
+    return this.saving;
+  }
+
+  get busy() { return !!this.strip?.busy || this.stage === 'finale'; }
+
+  destroy() {
+    this.alive = false;
+    for (const id of this.timers) clearTimeout(id);
+    this.timers.clear(); this.observer?.disconnect(); cancelAnimationFrame(this.fit);
+    this.ending?.destroy(); this.strip?.destroy();
+    this.mute?.destroy?.(); this.home?.destroy?.();
+    this.root?.remove();
+  }
+}
+
+function loadStyles() {
+  if ([...document.querySelectorAll('link[rel="stylesheet"]')].some(l => /css\/next\/words-room\.css/.test(l.href))) return;
+  const link = make('link'); link.rel = 'stylesheet'; link.href = './css/next/words-room.css';
+  document.head.append(link);
+}
+
+let room = null;
+export const wordsRoom = {
+  id: 'words-room',
+  async mount(host, params) { room = new Room(host, params); await room.start(); },
+  unmount() { room?.destroy(); room = null; },
+  async beforeLeave() { if (room?.strip?._live) return false; await room?.keep(); return true; },
+  async beforeBreak() { return this.beforeLeave(); },
+  busy() { return !!room?.busy; },
+  onBack() { if (!room?.strip?._live) void router.go('map', {}, { dir: 'right' }); },
+  get room() { return room; },
+};
+export default wordsRoom;

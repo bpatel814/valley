@@ -1,0 +1,67 @@
+/* words-room.css - a friend with a blank tag, one strip to write on, two more waiting. */
+.words-room { position: absolute; inset: 0; overflow: hidden; -webkit-user-select: none; user-select: none; --wr-edge: max(18px, env(safe-area-inset-left)); }
+.words-room button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.words-room .control-caption { display: none; }
+
+.wr-sheet { position: absolute; left: 50%; top: max(15.5%, 128px); width: min(94%, 1120px); height: 45.5%; transform: translate(-50%, -8%) scale(.9); opacity: 0; transition: transform .42s cubic-bezier(.3, 1.35, .5, 1), opacity .2s; z-index: 3; }
+.wr-sheet.is-here { transform: translate(-50%, 0); opacity: 1; }
+/* The finished tag goes to the friend who asked for it. */
+.wr-sheet.is-given { transform: translate(-50%, 74%) scale(.16); opacity: 0; transition: transform .56s cubic-bezier(.5, -.1, .7, 1), opacity .2s ease-in .42s; }
+
+.wr-friend { position: absolute; left: 40%; bottom: 2.5%; height: 35%; aspect-ratio: 1; padding: 0; border: 0; background: none; transform-origin: 50% 100%; z-index: 2; transform: translateX(-50%); }
+.wr-friend-pic { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; pointer-events: none; }
+.wr-friend::after { content: ''; position: absolute; left: 22%; right: 22%; bottom: -1.5%; height: 7%; border-radius: 50%; background: rgba(90, 70, 110, .18); z-index: -1; }
+.wr-friend.is-coming { animation: wr-come .7s cubic-bezier(.25, .8, .4, 1) both; }
+.wr-friend.is-hopping { animation: wr-hop .5s ease-out; }
+.wr-friend.is-happy { animation: wr-hop .42s ease-out 2; }
+@keyframes wr-come { from { transform: translateX(-190%) rotate(-5deg); } 70% { transform: translateX(-44%) rotate(3deg); } to { transform: translateX(-50%); } }
+@keyframes wr-hop { 40% { transform: translateX(-50%) translateY(-9%) scale(1.03, .99); } 75% { transform: translateX(-50%) scale(1.03, .96); } }
+
+/* The tag they are holding: a real card on a string, blank until she writes it. */
+.wr-tag { position: absolute; left: 74%; bottom: 13%; width: 92%; height: 38%; border: 4px solid #6b4a33; border-radius: 14px 18px 18px 14px; background: linear-gradient(#fffdf4, #fbeccb); box-shadow: 0 5px 0 rgba(91, 70, 57, .18); transform: rotate(3deg); transform-origin: 0 20%; pointer-events: none; }
+.wr-tag::before { content: ''; position: absolute; left: -30%; top: 6%; width: 30%; height: 26%; border: solid #b88444; border-width: 4px 0 0 0; border-radius: 50% 0 0 0; transform: rotate(8deg); }
+.wr-tag::after { content: ''; position: absolute; left: 3.2%; top: 50%; width: 11px; height: 11px; margin-top: -6px; border-radius: 50%; background: #8b5a2b; box-shadow: 0 0 0 3px #d9a75a; }
+.wr-tag canvas { position: absolute; left: 9%; top: 0; width: 89%; height: 100%; }
+.wr-tag.is-new { animation: wr-tag .6s cubic-bezier(.34, 1.5, .5, 1); }
+@keyframes wr-tag { 35% { transform: rotate(-3deg) scale(1.13); } }
+
+/* The two waiting. While she writes they sit well away from her writing hand. */
+.wr-others { position: absolute; left: var(--wr-edge); bottom: 3%; display: flex; gap: 14px; z-index: 2; transition: opacity .3s, transform .3s; }
+.is-writing .wr-others { opacity: 0; transform: translateY(40%); pointer-events: none; }
+.wr-other { position: relative; width: clamp(96px, 11.5vw, 146px); aspect-ratio: .9; padding: 0; border: 0; background: none; transition: transform .18s; }
+.wr-other.is-down { transform: scale(.94); }
+.wr-other-pic { position: absolute; left: 0; top: 0; width: 100%; height: 90%; object-fit: contain; object-position: 50% 100%; pointer-events: none; }
+.wr-other-tag { position: absolute; left: 18%; right: 18%; bottom: 0; height: 28%; border: 3px solid #6b4a33; border-radius: 9px; background: linear-gradient(#fffdf4, #fbeccb); box-shadow: 0 3px 0 rgba(91, 70, 57, .2); overflow: hidden; }
+.wr-other-ink.meadow-ink-label { position: absolute; inset: 3px; width: auto; max-width: none; height: auto; min-height: 0; margin: 0; padding: 0; gap: 0; display: flex; border: 0; background: none; box-shadow: none; }
+.wr-other-ink canvas { flex: 1 1 0; width: 0; min-width: 0; height: 100%; }
+
+/* Left hand: the friend stands to the left, so the tag still opens away from her hand. */
+.is-left .wr-friend { left: 34%; }
+.is-left .wr-others { left: auto; right: var(--wr-edge); }
+
+/* What they do with it: the whole meadow is theirs, then the next two step up. */
+.wr-finale { position: absolute; inset: 0; z-index: 1; padding: 0; }
+.wr-finale[hidden] { display: none; }
+.is-finale :is(.wr-friend, .wr-sheet, .wr-others) { visibility: hidden; }
+.is-finale.is-choosing .wr-others { visibility: visible; opacity: 1; transform: none; pointer-events: auto; left: auto; right: var(--wr-edge); top: 50%; bottom: auto; flex-direction: column; align-items: center; gap: 20px; animation: wr-next .5s cubic-bezier(.3, 1.3, .5, 1) both; translate: 0 -46%; }
+.is-choosing .wr-other { width: clamp(120px, 14.5vw, 178px); }
+@keyframes wr-next { from { opacity: 0; transform: translateX(60%); } }
+.wr-again { position: relative; width: 84px; height: 84px; padding: 0; border: 4px solid #6b4a33; border-radius: 50%; background: #fff4d6; color: #5b4639; box-shadow: 0 5px 0 rgba(91, 70, 57, .2); }
+.wr-again-pic { position: absolute; inset: 9px; width: calc(100% - 18px); height: calc(100% - 18px); object-fit: contain; pointer-events: none; }
+.wr-again svg { position: absolute; right: -10px; bottom: -10px; width: 42px; height: 42px; padding: 6px; box-sizing: border-box; border-radius: 50%; background: #ffd45c; border: 3px solid #6b4a33; }
+
+.is-tall .wr-sheet { top: max(12%, 132px); height: 43%; width: 95%; }
+.is-tall .wr-friend { left: 42%; height: 31%; bottom: 5%; }
+.is-tall .wr-tag { left: 70%; width: 78%; height: 30%; }
+.is-tall .wr-others { flex-direction: column; bottom: 4%; }
+.is-tall .wr-other { width: 118px; }
+.is-tall.is-left .wr-friend { left: 35%; }
+.is-tall.is-finale.is-choosing .wr-others { top: auto; bottom: 3%; left: 0; right: 0; flex-direction: row; justify-content: center; translate: none; gap: 34px; }
+.is-tall.is-choosing .wr-other { width: 168px; }
+
+@media (max-height: 520px) {
+  .wr-sheet { top: 4%; height: 62%; width: 78%; }
+  .wr-friend { height: 32%; } .wr-other { width: 74px; }
+}
+@media (prefers-reduced-motion: reduce) { .words-room *, .words-room { animation: none !important; transition: none !important; } }
+.reduced-motion .words-room, .reduced-motion .words-room * { animation: none !important; transition: none !important; }

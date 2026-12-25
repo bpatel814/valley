@@ -45,15 +45,18 @@ export function paintInk(ctx, pts, { color = LETTER_INKS[0], width = 10, kind = 
     ctx.lineWidth = w;
     ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(c.x, c.y, b.x, b.y); ctx.stroke();
     if (kind === 'crayon' && w > 5) {
-      const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, r = w * 0.42;
-      ctx.globalAlpha *= 0.24;
-      ctx.strokeStyle = '#fff6ea';
-      for (let g = 0; g < 2; g++) {
-        const off = grain(seed * 31 + i, g) * r;
-        ctx.lineWidth = Math.max(0.8, r * 0.22 * (0.6 + Math.abs(grain(i, g + 7))));
-        ctx.beginPath(); ctx.moveTo(a.x + nx * off, a.y + ny * off); ctx.lineTo(b.x + nx * off, b.y + ny * off); ctx.stroke();
+      // Wax grain: a few short pale flecks where the paper shows through. Seeded, so a
+      // repaint (undo, turn, return) lays down exactly the same line.
+      const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
+      ctx.fillStyle = '#fff6ea';
+      const flecks = Math.max(1, Math.round(L / 3.2));
+      for (let g = 0; g < flecks; g++) {
+        const r1 = grain(seed * 31 + i, g), r2 = grain(i * 17 + g, seed + 7), size = w * (0.045 + 0.05 * Math.abs(grain(g + 3, i)));
+        const u = (g + 0.5 + r2 * 0.4) / flecks, off = r1 * w * 0.44;
+        ctx.globalAlpha *= 0.42;
+        ctx.beginPath(); ctx.arc(a.x + dx * u + nx * off, a.y + dy * u + ny * off, size, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha /= 0.42;
       }
-      ctx.globalAlpha /= 0.24;
     }
   }
   if (tail && to === pts.length) {
@@ -62,6 +65,16 @@ export function paintInk(ctx, pts, { color = LETTER_INKS[0], width = 10, kind = 
     ctx.lineWidth = wide(b);
     ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
   }
+}
+
+/** One even line in one go, for ink that is fading or glowing: no overlaps to show through. */
+export function paintPlain(ctx, pts, { color = '#c9c2c6', width = 10 } = {}) {
+  if (!ctx || !pts?.length) return;
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = color; ctx.lineWidth = width;
+  ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y);
+  for (let i = 1; i < pts.length - 1; i++) { const m = half(pts[i], pts[i + 1]); ctx.quadraticCurveTo(pts[i].x, pts[i].y, m.x, m.y); }
+  ctx.lineTo(pts.at(-1).x + (pts.length === 1 ? 0.01 : 0), pts.at(-1).y);
+  ctx.stroke();
 }
 
 /** A word's strokes, each in its own letter's 0..100 space, set side by side as `marks`:
@@ -113,4 +126,4 @@ export function marksSVG(marks, { color = null, width = 1, className = 'her-word
   return `<svg class="${esc(className)}" viewBox="0 0 ${marks.w} ${marks.h}" ${aria} fill="none" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
 }
 
-export default { paintInk, marksFrom, drawMarks, marksSVG, letterColor, LETTER_INKS };
+export default { paintInk, paintPlain, marksFrom, drawMarks, marksSVG, letterColor, LETTER_INKS };

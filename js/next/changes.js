@@ -4,18 +4,26 @@
 // BUILT_AT is stamped by `node tools/stamp-build.mjs` just before the release build
 // (then run tools/build_precache.py as always). To add a line, put a new entry on top:
 //   { at: '2026-12-25T09:30:00-05:00', title: 'Short name', play: 'One sentence a parent can act on.' }
-export const BUILT_AT = '2026-12-24T18:47:00-05:00';
+export const BUILT_AT = '2026-12-24T19:04:00-05:00';
 
 export const CHANGES = [
-  { at: '2026-12-24T18:44:00-05:00', title: 'Rayna’s shop',
+  { at: '2026-12-24T19:04:00-05:00', title: 'Write a whole name, and that person comes alive',
+    play: 'Touch the unicorn. Someone comes up with a blank tag, and every letter she finishes appears on it. Leave a piece out and only that piece lights up. Then the person does something silly.' },
+  { at: '2026-12-24T19:04:00-05:00', title: 'Home remembers her day',
+    play: 'Her last customer is still about with the bag she drew on. Tap them. The sign she draws when she closes the shop hangs outside, and her newest picture is on the clipboard.' },
+  { at: '2026-12-24T19:04:00-05:00', title: 'Music treehouse',
+    play: 'Follow the arrow to the purple house. Touch Ba, Dada, Mama and Veer to make a tune, then stop. They play it back with one more beat. Can she play that one too?' },
+  { at: '2026-12-24T19:04:00-05:00', title: 'Good night, Valley',
+    play: 'In the evening a moon lantern hangs in the sky. Touch it when she is ready to stop and everyone goes to sleep. After her first boat trip, Bear waits there to be walked home.' },
+  { at: '2026-12-24T18:47:00-05:00', title: 'Rayna’s shop',
     play: 'She pulls up the shutter, scans what each person asked for, catches the toy dressed as a mango, puts a wrong bag right and takes the coins. Then watch what they do with it.' },
-  { at: '2026-12-24T18:44:00-05:00', title: 'Her drawing goes home on the bag',
+  { at: '2026-12-24T18:47:00-05:00', title: 'Her drawing goes home on the bag',
     play: 'She draws on each customer’s bag, and they carry it away. Close the shop to see the day’s bags, and draw a sign on the shutter.' },
-  { at: '2026-12-24T18:44:00-05:00', title: 'A whole name on one tag',
+  { at: '2026-12-24T18:47:00-05:00', title: 'A whole name on one tag',
     play: 'Every second customer gets a name tag: BA, DADA, BEAR. Leave a piece out and that piece lights up. The tricky letter comes closer by itself.' },
-  { at: '2026-12-24T18:44:00-05:00', title: 'A new home',
+  { at: '2026-12-24T18:47:00-05:00', title: 'A new home',
     play: 'A few big places instead of a crowded map. The person at the shop is really her next customer. The arrow leads to more places, and the little red door always brings her home.' },
-  { at: '2026-12-24T18:44:00-05:00', title: 'Calmer, real sounds',
+  { at: '2026-12-24T18:47:00-05:00', title: 'Calmer, real sounds',
     play: 'The drawing endings now use recorded sounds with room to laugh. A missed letter no longer sounds like a win.' },
 ];
 

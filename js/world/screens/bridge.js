@@ -668,6 +668,7 @@ export const bridge = {
       handedness: settings.get().handedness,
       allowFinger: !settings.get().penOnly,
       restingTouch: mode !== "watch",
+      undoClear: true,
       style: { kind: "rainbow", width: step === 2 ? 12 : 10 },
       onResult: (result) => this._handleResult(result),
       onStroke: () => {},

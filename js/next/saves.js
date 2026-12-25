@@ -1,0 +1,4 @@
+// Every save the new Valley writes. Grown-ups > backup carries these with the rest, so a
+// new iPad gets her shop, her bags and her drawings too, and Start over clears them.
+// A new `next:` key belongs here (tests/next-home.test.js finds any that is missing).
+export const NEXT_SAVE_KEYS = Object.freeze(['next:home', 'next:shop', 'next:writing:v1', 'next:draw:v1', 'next:words-room:v1', 'next:studio-swept:v1']);

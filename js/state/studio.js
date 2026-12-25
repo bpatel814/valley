@@ -15,19 +15,33 @@ export const MAX_POINTS = 8192;
 const MAX_ACTIONS = MAX_STROKES + MAX_STAMPS;
 let writeTail = Promise.resolve();
 
+// A page she cleared, kept until she clears another, so Undo can bring it back.
+export const STUDIO_SWEPT_KEY = "next:studio-swept:v1";
+// Autosave waits for a pause this long, and never longer than the second number.
+export const SAVE_QUIET_MS = 350;
+export const SAVE_LATEST_MS = 5000;
+let soon = null;
+
 const clamp = (value, min, max) => Math.max(min, Math.min(max, Number(value)));
 const finite = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 const token = (value, fallback = "") => String(value == null ? fallback : value).replace(/[^a-zA-Z0-9:_-]/g, "").slice(0, 96);
 
 function copyPoint(point) {
   if (!point || !Number.isFinite(Number(point.x)) || !Number.isFinite(Number(point.y))) return null;
+  // `s`: how far a real pen leaned here (0 upright .. 1 on its side). Only written when it
+  // did, so finger drawings and older pictures keep exactly the shape they had.
+  const lean = clamp(finite(point.s, 0), 0, 1);
   return {
     x: Number(point.x),
     y: Number(point.y),
     p: clamp(finite(point.p, 0.5), 0, 1),
     t: Math.max(0, finite(point.t, 0)),
+    ...(lean > 0 ? { s: lean } : {}),
   };
 }
+
+/** Marks on the page, without copying the page to find out. */
+export const studioPageMarked = document => !!(document?.strokes?.length || document?.stamps?.length);
 
 function copyStroke(stroke, index) {
   if (!stroke || !Array.isArray(stroke.points)) return null;
@@ -103,7 +117,11 @@ export function normaliseStudioDocument(input) {
   for (const stamp of document.stamps) if (!actionIds.has(stamp.id)) ordered.push({ kind: "stamp", id: stamp.id });
   document.actions = ordered;
   document.updatedAt = finite(source.updatedAt, Date.now());
-  if (new TextEncoder().encode(JSON.stringify(document)).byteLength > MAX_STUDIO_BYTES) throw capacityError();
+  // Writing a big page out just to weigh it froze the paper after every lift. A point is
+  // never more than about 140 bytes, so only a page that could be too big is weighed.
+  let bound = 4096 + document.actions.length * 420;
+  for (const stroke of document.strokes) bound += stroke.points.length * 140;
+  if (bound > MAX_STUDIO_BYTES && new TextEncoder().encode(JSON.stringify(document)).byteLength > MAX_STUDIO_BYTES) throw capacityError();
   return document;
 }
 
@@ -123,6 +141,7 @@ export function undoStudioDocument(input) {
 }
 
 function enqueue(work) {
+  soon?.hurry();
   const next = writeTail.then(work, work);
   writeTail = next.catch(() => undefined);
   return next;
@@ -133,11 +152,56 @@ export function saveStudioDraft(input) {
   return enqueue(() => db.put("kv", STUDIO_DRAFT_KEY, document)).then(() => document);
 }
 
+/**
+ * Save the page once her hand rests, not between two quick lines. Lines drawn while one
+ * is waiting share it, and it keeps its place in the queue: a flush, a load or any other
+ * write makes it happen at once. `busy` says she is still drawing.
+ */
+export function saveStudioDraftSoon(input, { busy = () => false } = {}) {
+  if (soon) { soon.input = input; soon.busy = busy; soon.touchedAt = Date.now(); return soon.promise; }
+  const waiting = soon = { input, busy, touchedAt: Date.now(), firstAt: Date.now(), hurry() {} };
+  const ready = new Promise(resolve => {
+    let timer = 0;
+    waiting.hurry = () => { clearTimeout(timer); if (soon === waiting) soon = null; resolve(); };
+    const look = () => {
+      const now = Date.now();
+      if (now - waiting.firstAt >= SAVE_LATEST_MS || (!waiting.busy() && now - waiting.touchedAt >= SAVE_QUIET_MS)) waiting.hurry();
+      else { timer = setTimeout(look, SAVE_QUIET_MS / 2); timer?.unref?.(); }
+    };
+    timer = setTimeout(look, SAVE_QUIET_MS); timer?.unref?.();
+  });
+  const work = async () => {
+    await ready;
+    const document = normaliseStudioDocument({ ...waiting.input, updatedAt: Date.now() });
+    await db.put("kv", STUDIO_DRAFT_KEY, document);
+    return document;
+  };
+  waiting.promise = writeTail.then(work, work);
+  writeTail = waiting.promise.catch(() => undefined);
+  return waiting.promise;
+}
+
+/** Remember the page she just cleared (null forgets it). */
+export function rememberSweptPage(input) {
+  const document = input && normaliseStudioDocument(input);
+  return enqueue(() => document ? db.put("kv", STUDIO_SWEPT_KEY, { document, at: Date.now(), day: today() }) : db.del("kv", STUDIO_SWEPT_KEY));
+}
+
+export async function loadSweptPage({ io = db } = {}) {
+  soon?.hurry();
+  await writeTail;
+  try {
+    const row = await io.get("kv", STUDIO_SWEPT_KEY);
+    return row?.day === today() && studioPageMarked(row.document) ? normaliseStudioDocument(row.document) : null;
+  } catch { return null; }
+}
+
 export function clearStudioDraft() {
   return enqueue(() => db.del("kv", STUDIO_DRAFT_KEY));
 }
 
 export async function loadStudioDraft({ io = db } = {}) {
+  soon?.hurry();
   await writeTail;
   const saved = await (io.getStrict || io.get)("kv", STUDIO_DRAFT_KEY);
   return saved ? normaliseStudioDocument(saved) : null;
@@ -174,6 +238,7 @@ export function saveStudioPicture(input, png, metadata = {}) {
 }
 
 export async function listStudioPictures({ io = db } = {}) {
+  soon?.hurry();
   await writeTail;
   const rows = await (io.entriesStrict || io.entries)("gallery");
   return rows
@@ -183,13 +248,14 @@ export async function listStudioPictures({ io = db } = {}) {
 }
 
 export async function loadStudioPicture(key, { io = db } = {}) {
+  soon?.hurry();
   await writeTail;
   const row = await (io.getStrict || io.get)("gallery", String(key || ""));
   if (!row || !(row.kind === "studio" || row.id === "studio")) return null;
   return { key: String(key), ...row, document: normaliseStudioDocument(row.document || row) };
 }
 
-export function flushStudioWrites() { return writeTail; }
+export function flushStudioWrites() { soon?.hurry(); return writeTail; }
 
 export default {
   blankStudioDocument,
@@ -197,6 +263,10 @@ export default {
   studioHasContent,
   undoStudioDocument,
   saveStudioDraft,
+  saveStudioDraftSoon,
+  rememberSweptPage,
+  loadSweptPage,
+  studioPageMarked,
   loadStudioDraft,
   clearStudioDraft,
   saveStudioPicture,

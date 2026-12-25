@@ -6,6 +6,7 @@ import session from '../state/session.js';
 import { GUESTS, shopArt } from './shop/plan.js';
 import { JOKES } from './shop/jokes.js';
 import { loadShop } from './shop/save.js';
+import { growth } from './writing-memory.js';
 
 /** Today's last customer is still about, enjoying it, with the bag she made. */
 export function whoWentHome(shop, now = Date.now()) {
@@ -35,9 +36,11 @@ export async function newestPictures(count = 3, io = db) {
   try { return ((await io.entries('gallery')) || []).map(([, row]) => row).filter(isPicture).sort((a, b) => b.at - a.at).slice(0, count); }
   catch (_) { return []; }
 }
-export async function readHome() {
-  const [shop, pictures] = await Promise.all([loadShop(), newestPictures()]);
-  return { shop, pictures, wentHome: whoWentHome(shop) };
+/** Her own name in her own hand: her latest here, or else one kept in the old Valley. */
+async function ownName(name) { try { return (await growth(name))?.latest?.marks || null; } catch (_) { return null; } }
+export async function readHome(name = 'RAYNA') {
+  const [shop, pictures, written] = await Promise.all([loadShop(), newestPictures(), ownName(name)]);
+  return { shop, pictures, written, wentHome: whoWentHome(shop) };
 }
 
 /** The moon lantern comes out when a good stop is near: evening, or after a proper play. */

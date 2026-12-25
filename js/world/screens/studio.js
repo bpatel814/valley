@@ -3,7 +3,7 @@ import session from '../../state/session.js';
 import { installControlCue } from '../control-cue.js';
 import { paintArrow, paintClose } from '../way-back.js';
 // Open Rainbow Studio: blank paper, child-led marks, stamps, undo, save, and remix.
-import { strokeWidthAt } from "../../engine/ink.js";
+import { strokeWidthAt, makeSurface, copyPatch } from "../../engine/ink.js";
 import { rainbowAt } from "../palette.js";
 import { PenInput } from "../../engine/pen.js";
 import { drawingSVG } from "../../data/drawings.js";
@@ -28,6 +28,10 @@ import {
   studioHasContent,
   undoStudioDocument,
   saveStudioDraft,
+  saveStudioDraftSoon,
+  rememberSweptPage,
+  loadSweptPage,
+  studioPageMarked,
   loadStudioDraft,
   saveStudioPicture,
   listStudioPictures,
@@ -148,38 +152,98 @@ function svgImage(markup) {
 const rainbowInk = Array.from({ length: 256 }, (_, i) => rainbowAt(i / 256));
 const reducedPaintMotion = () => settings.get().reducedMotion || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-function drawPaintStroke(ctx, stroke, frame, liveTime) {
+// How far a pen has to lean before the line opens into a soft band. A child's usual grip
+// stands well above this, so ordinary drawing never changes by itself.
+const LEAN_FROM = 40 * Math.PI / 180, LEAN_FULL = 22 * Math.PI / 180;
+export function studioLean(altitudeAngle) {
+  const angle = Number(altitudeAngle);
+  if (!Number.isFinite(angle) || angle >= LEAN_FROM) return 0;
+  const u = Math.min(1, (LEAN_FROM - angle) / (LEAN_FROM - LEAN_FULL));
+  return u * u * (3 - 2 * u);
+}
+
+// Crayon on paper: the leaned band catches only the tooth of the page. The grain belongs
+// to the page, not the line, so lines that cross or overlap never build up into beads.
+const GRAIN = 96, GRAIN_STEPS = 4, grains = new Map();
+function grainInk(ctx, color, lean, scale) {
+  const level = Math.max(1, Math.min(GRAIN_STEPS, Math.ceil(lean * GRAIN_STEPS)));
+  const key = color + level;
+  let tile = grains.get(key);
+  if (tile === undefined) {
+    tile = makeSurface(GRAIN, GRAIN);
+    const g = tile?.getContext?.('2d');
+    if (g?.createImageData) {
+      const image = g.createImageData(GRAIN, GRAIN), rgb = [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16));
+      const cover = 1 - level / GRAIN_STEPS * .5;
+      const noise = (x, y) => {
+        let h = (((x + GRAIN) % GRAIN) * 374761393 + ((y + GRAIN) % GRAIN) * 668265263) >>> 0;
+        h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
+        return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+      };
+      for (let y = 0; y < GRAIN; y++) for (let x = 0; x < GRAIN; x++) {
+        // Neighbours averaged in, so the grain is soft clumps rather than television snow.
+        const v = noise(x, y) * .4 + (noise(x + 1, y) + noise(x - 1, y) + noise(x, y + 1) + noise(x, y - 1)) * .15;
+        const i = (y * GRAIN + x) * 4;
+        image.data[i] = rgb[0]; image.data[i + 1] = rgb[1]; image.data[i + 2] = rgb[2];
+        image.data[i + 3] = Math.round(255 * Math.max(0, Math.min(1, (cover - v) * 7 + .5)));
+      }
+      g.putImageData(image, 0, 0);
+    } else tile = null;
+    if (grains.size > 200) grains.clear();
+    grains.set(key, tile);
+  }
+  const pattern = tile && ctx.createPattern?.(tile, 'repeat');
+  if (!pattern) return null;
+  try { pattern.setTransform?.(new DOMMatrix().scale(scale / 760)); } catch { /* the plain tile is fine */ }
+  return pattern;
+}
+
+/** Where painting a stroke has got to, so the next frame only adds what is new. */
+const newPass = () => ({ at: 0, tip: null, distance: 0, nextStar: 0, stars: [] });
+
+/** Paint the stroke's line from where `pass` stopped. Returns the patch it touched. */
+function paintLine(ctx, stroke, frame, pass) {
   const scale = Math.min(frame.width, frame.height);
   const width = stroke.width * scale;
-  const step = width * 2.7;
-  let distance = 0, nextStar = 0;
-  const stars = [];
-  ctx.save();
+  const starry = stroke.brush === 'sparkle' || stroke.brush === 'snow';
+  const points = stroke.points;
+  let patch = null;
   ctx.lineCap = ctx.lineJoin = 'round';
-  for (let i = 0; i < stroke.points.length; i++) {
-    const a = stroke.points[Math.max(0, i - 1)], b = stroke.points[i];
+  for (let i = pass.tip ? pass.at : 0; i < points.length; i++) {
+    const b = points[i], a = pass.tip || b;
     const ax = frame.x + a.x * frame.width, ay = frame.y + a.y * frame.height;
     const dx = (b.x - a.x) * frame.width, dy = (b.y - a.y) * frame.height;
     const length = Math.hypot(dx, dy);
-    const ink = stroke.brush === 'rainbow'
-      ? rainbowInk[Math.floor(((distance + length / 2) / scale % 1) * 256)] : stroke.color;
-    ctx.lineWidth = strokeWidthAt(width, .25 + .25 * (a.p + b.p), 'solid');
-    ctx.strokeStyle = ctx.fillStyle = ink;
+    if (pass.tip && i === pass.at && !length) continue;    // already painted to here
+    const hue = Math.floor(((pass.distance + length / 2) / scale % 1) * 256);
+    const rainbow = stroke.brush === 'rainbow';
+    const ink = rainbow ? rainbowInk[hue] : stroke.color;
+    const lean = ((a.s || 0) + (b.s || 0)) / 2;
+    ctx.lineWidth = strokeWidthAt(width, .25 + .25 * (a.p + b.p), 'solid') * (1 + 2.6 * lean);
+    ctx.strokeStyle = ctx.fillStyle = (lean > .04 && grainInk(ctx, rainbow ? rainbowInk[hue & ~7] : ink, lean, scale)) || ink;
     ctx.beginPath();
     if (length) { ctx.moveTo(ax, ay); ctx.lineTo(ax + dx, ay + dy); ctx.stroke(); }
     else { ctx.arc(ax, ay, ctx.lineWidth / 2, 0, 2 * Math.PI); ctx.fill(); }
-    if (stroke.brush === 'sparkle' || stroke.brush === 'snow') {
-      while (nextStar <= distance + length) {
-        const t = length ? (nextStar - distance) / length : 0;
-        const age = liveTime - (a.t + (b.t - a.t) * t);
-        const twinkle = age >= 0 && age < 330 ? 1 + .7 * Math.sin(Math.PI * age / 330) : 1;
-        stars.push([ax + dx * t, ay + dy * t, width * .52 * twinkle]);
-        nextStar += step;
+    if (starry) {
+      while (pass.nextStar <= pass.distance + length) {
+        const t = length ? (pass.nextStar - pass.distance) / length : 0;
+        pass.stars.push([ax + dx * t, ay + dy * t, width * .52, a.t + (b.t - a.t) * t]);
+        pass.nextStar += width * 2.7;
       }
     }
-    distance += length;
+    const reach = ctx.lineWidth / 2 + 2;
+    patch = [Math.min(patch?.[0] ?? Infinity, ax - reach, ax + dx - reach), Math.min(patch?.[1] ?? Infinity, ay - reach, ay + dy - reach),
+      Math.max(patch?.[2] ?? -Infinity, ax + reach, ax + dx + reach), Math.max(patch?.[3] ?? -Infinity, ay + reach, ay + dy + reach)];
+    pass.distance += length;
+    pass.tip = b; pass.at = i;
   }
-  for (const [x,y,r] of stars) {
+  return patch;
+}
+
+function paintStars(ctx, stroke, stars, liveTime) {
+  for (const [x, y, size, at] of stars) {
+    const age = liveTime - at;
+    const r = size * (age >= 0 && age < 330 ? 1 + .7 * Math.sin(Math.PI * age / 330) : 1);
     if (stroke.brush === 'snow') {
       ctx.strokeStyle = '#a6daef';
       ctx.lineWidth = Math.max(1, r * .16);
@@ -204,6 +268,13 @@ function drawPaintStroke(ctx, stroke, frame, liveTime) {
     }
     ctx.closePath(); ctx.fill();
   }
+}
+
+function drawPaintStroke(ctx, stroke, frame, liveTime) {
+  const pass = newPass();
+  ctx.save();
+  paintLine(ctx, stroke, frame, pass);
+  paintStars(ctx, stroke, pass.stars, liveTime);
   ctx.restore();
 }
 
@@ -306,6 +377,7 @@ export const studio = {
     this._resizePending = false;
     this._remixOf = "";
     this._document = blankStudioDocument(this._winter ? { paper: 'winter-tree' } : {});
+    this._kept = this._inkLayer = this._pass = this._swept = this._sweptFace = null;
 
     const root = document.createElement("div");
     root.className = "studio is-brush";
@@ -337,7 +409,7 @@ export const studio = {
       choice.innerHTML = '<img alt="" src="assets/art/final/christmas/tree.webp">';
       tapify(choice, () => {
         this._releaseRestingInput();
-        if (this._editingBlocked() || studioHasContent(this._document)) return;
+        if (this._editingBlocked() || studioPageMarked(this._document)) return;
         this._document.paper = this._document.paper === 'winter-tree' ? 'plain' : 'winter-tree';
         sfx.play('tap');
         this._autosave();
@@ -404,6 +476,12 @@ export const studio = {
       }
       this._loading = false;
       this._edits = [];
+      // Closed the game right after clearing? Undo can still bring that page back today.
+      if (!studioPageMarked(this._document)) void loadSweptPage().then(page => {
+        if (!page || !this._alive || visit !== this._visit || this._swept || studioPageMarked(this._document)) return;
+        this._swept = page;
+        this._updateActions();
+      });
       this._updateActions();
       // Coming back to a half-done picture is not a fresh, empty paper.
       if (!this._capacityKind) speech.say(studioHasContent(this._document) ? "studio_remix" : this._document.paper === 'winter-tree' ? "christmas_paint" : "studio_intro");
@@ -497,12 +575,14 @@ export const studio = {
     };
     this._outsideRelease = this._captureLost;
     this._interruptInput = () => this._settleInput();
-    this._visibilityInput = () => { if (document.hidden) this._settleInput(); };
+    this._visibilityInput = () => { if (document.hidden) { this._settleInput(); void flushStudioWrites(); } };
     this.canvas.addEventListener("lostpointercapture", this._captureLost);
     window.addEventListener("pointerup", this._outsideRelease);
     window.addEventListener("pointercancel", this._outsideRelease);
     window.addEventListener("blur", this._interruptInput);
     window.addEventListener("pagehide", this._interruptInput);
+    this._saveNow = () => { void flushStudioWrites(); };
+    window.addEventListener("pagehide", this._saveNow);
     document.addEventListener("visibilitychange", this._visibilityInput);
   },
 
@@ -512,6 +592,7 @@ export const studio = {
     window.removeEventListener("pointercancel", this._outsideRelease);
     window.removeEventListener("blur", this._interruptInput);
     window.removeEventListener("pagehide", this._interruptInput);
+    window.removeEventListener("pagehide", this._saveNow);
     document.removeEventListener("visibilitychange", this._visibilityInput);
     const pointerId = this.pen?.activeId;
     this.pen?.destroy();
@@ -879,13 +960,57 @@ export const studio = {
     };
   },
 
+  /** A later point of the line in hand, on the paper as it lay when the line began. */
+  _linePoint(point) {
+    const frame = this._lineFrame;
+    if (!frame) { const mapped = this._normalPoint(point); delete mapped.inside; return mapped; }
+    const on = (value, start, size) => Math.max(0, Math.min(1, Number.isFinite((value - start) / size) ? (value - start) / size : 0));
+    const mapped = {
+      x: on(point.x, frame.x, frame.width),
+      y: on(point.y, frame.y, frame.height),
+      p: Math.max(0, Math.min(1, Number(point.p) || 0.5)),
+      t: Math.max(0, Number(point.t) || 0),
+    };
+    const lean = this._lineType === 'pen' ? studioLean(point.altitudeAngle) : 0;
+    const before = this._liveStroke?.points.at(-1)?.s || 0;
+    const eased = before + (lean - before) * .3;
+    if (eased > .02) mapped.s = Math.round(eased * 1000) / 1000;
+    return mapped;
+  },
+
+  /**
+   * Add a point only when it says something new. A Crayon can report 240 a second: ones
+   * closer than a pixel are tremor, and one lying on the straight line between its
+   * neighbours can go without the picture changing. Points inside a line only; never a
+   * line itself.
+   */
+  _keepPoint(points, next) {
+    const frame = this._lineFrame, last = points.at(-1);
+    if (!frame || !last) { points.push(next); return true; }
+    const px = (a, b) => [(b.x - a.x) * frame.width, (b.y - a.y) * frame.height];
+    const [dx, dy] = px(last, next);
+    if (Math.hypot(dx, dy) < 1.25) return false;
+    const before = points.length > 2 ? points.at(-2) : null;
+    if (before) {
+      const [lx, ly] = px(before, next), long = Math.hypot(lx, ly);
+      const [mx, my] = px(before, last);
+      const same = Math.abs(last.p - next.p) < .03 && Math.abs((last.s || 0) - (next.s || 0)) < .04;
+      if (same && long > 0 && long <= 14 && mx * dx + my * dy > 0 && Math.abs(mx * ly - my * lx) / long < .3) {
+        points[points.length - 1] = next;
+        return true;
+      }
+    }
+    points.push(next);
+    return true;
+  },
+
   // Extend an existing sheet only when a child actually marks in its margin.
   // Map its marks with one uniform scale, preserving circles and portraits.
   _fitAspect(point) {
     const rect = this.canvas.getBoundingClientRect();
     const page = this._document;
     const aspect = Math.max(.45, Math.min(2.5, rect.width / rect.height));
-    if (!studioHasContent(page)) page.aspect = aspect;
+    if (!studioPageMarked(page)) page.aspect = aspect;
     if (aspect === page.aspect || studioCanvasToPaper(point, page.aspect, rect.width, rect.height).inside) return false;
     const old = studioPaperFrame(page.aspect, rect.width, rect.height);
     const next = studioPaperFrame(aspect, rect.width, rect.height);
@@ -910,6 +1035,11 @@ export const studio = {
     const mapped = this._normalPoint(point);
     if (!mapped.inside) return;
     delete mapped.inside;
+    // One look at where the paper sits per line; nothing moves it while she draws.
+    this._lineFrame = studioPaperFrame(page.aspect, rect.width, rect.height);
+    this._lineType = this.pen?.activeType || '';
+    const lean = this._lineType === 'pen' ? studioLean(point.altitudeAngle) : 0;
+    if (lean > .02) mapped.s = Math.round(lean * 1000) / 1000;
     if (this._mode === "stamp") {
       const frame = studioPaperFrame(page.aspect, rect.width, rect.height);
       const tapped = [...page.stamps].reverse().find(stamp => {
@@ -959,10 +1089,8 @@ export const studio = {
       if (this.pen?.points.length > STUDIO_INPUT_CAPACITY.points) this.pen.points.length = STUDIO_INPUT_CAPACITY.points;
       return;
     }
-    const mapped = this._normalPoint(point);
-    delete mapped.inside;
-    this._liveStroke.points.push(mapped);
     sfx.scratch(point.v);
+    if (!this._keepPoint(this._liveStroke.points, this._linePoint(point))) return;
     if (this._liveStroke.points.length === STUDIO_INPUT_CAPACITY.points) this._updateCapacityCue();
     this._scheduleRender();
   },
@@ -970,7 +1098,9 @@ export const studio = {
   _strokeEnd(_points, detail = {}) {
     if (this._liveStroke) {
       sfx.stopScratch();
-      if (!detail.discarded) {
+      // A touch the system took back before it went anywhere was not a mark she made.
+      const nothing = detail.cancelled && this._lineType === 'touch' && this._liveTravel() < 10;
+      if (!detail.discarded && !nothing) {
         this._document.strokes.push(this._liveStroke);
         this._document.actions.push({ kind: "stroke", id: this._liveStroke.id });
         this._document.updatedAt = Date.now();
@@ -1068,7 +1198,7 @@ export const studio = {
 
   _ghostSize(stamp) {
     const rect = this.canvas.getBoundingClientRect();
-    const aspect = studioHasContent(this._document) ? this._document.aspect : rect.width / rect.height;
+    const aspect = studioPageMarked(this._document) ? this._document.aspect : rect.width / rect.height;
     const frame = studioPaperFrame(aspect, rect.width, rect.height);
     const base = Math.min(frame.width, frame.height) * stamp.size;
     const image = this._resolvedAsset(stamp.stamp);
@@ -1108,7 +1238,7 @@ export const studio = {
 
   _newStamp(definition, point = { x: .5, y: .5 }) {
     const box = this.canvas.getBoundingClientRect();
-    const aspect = studioHasContent(this._document) ? this._document.aspect : box.width / box.height;
+    const aspect = studioPageMarked(this._document) ? this._document.aspect : box.width / box.height;
     const frame = studioPaperFrame(aspect, box.width, box.height);
     return {
       id: makeId("stamp"),
@@ -1153,7 +1283,7 @@ export const studio = {
 
   _autosave() {
     const visit = this._visit;
-    const operation = saveStudioDraft(this._document);
+    const operation = saveStudioDraftSoon(this._document, { busy: () => !!(this._alive && visit === this._visit && this.pen?.drawing) });
     this._pendingDraft = operation;
     void operation.catch(() => {
       if (this._alive && visit === this._visit && this._pendingDraft === operation) this._saveProblem = true;
@@ -1167,6 +1297,7 @@ export const studio = {
     this._remixOf = "";
     this._liveStroke = null;
     this._edits = [];
+    this._swept = null;
     // Persist an empty draft through the same ordered, failure-tracked path as
     // drawing. A failed reset must not become an unhandled rejected deletion.
     this._autosave();
@@ -1189,10 +1320,15 @@ export const studio = {
         page.actions.splice(Math.max(0, Math.min(edit.actionIndex, page.actions.length)), 0, { kind: 'stamp', id: edit.stamp.id });
       }
       page.updatedAt = Date.now();
-    } else {
-      if (!page.actions.length) return;
+    } else if (page.actions.length) {
       this._document = undoStudioDocument(page);
-    }
+    } else if (this._swept) {
+      // Nothing left on the fresh page: one more Undo brings back the one she cleared.
+      this._document = this._swept;
+      this._swept = null;
+      this._loadPictureArt(this._document);
+      void rememberSweptPage(null).catch(() => {});
+    } else return;
     this._autosave();
     this._scheduleRender();
     this._updateActions();
@@ -1201,14 +1337,18 @@ export const studio = {
 
   _askClear() {
     if (this._editingBlocked()) return;
-    if (!studioHasContent(this._document)) return;
+    if (!studioPageMarked(this._document)) return;
     speech.say("studio_clear_ask");
     const overlay = this._makeOverlay("clear the picture?");
     // "Keep" wears her own picture, so it never looks like Undo's arrow.
     const keep = this._button("keep", "keep my picture", "studio-dialog-keep", () => this._closeOverlay());
     keep.replaceChildren(pictureFace(this._paperThumbnail()));
     const clear = this._button("clear", "yes, clear the paper", "studio-dialog-clear", () => {
+      const page = this._document;
+      this._sweptFace = pictureFace(this._paperThumbnail(96), 'studio-swept-face');
       this._resetPaper();
+      this._swept = page;
+      void rememberSweptPage(page).catch(() => {});
       this._closeOverlay();
       this._scheduleRender();
       this._updateActions();
@@ -1284,6 +1424,7 @@ export const studio = {
       this._keptKey = saved.key;
       this._keptPng = png;
       this._saveProblem = false;
+      void rememberSweptPage(null).catch(() => {});
       sfx.play("success");
       await this._flyToLine(saved.key, png);
       if (!this._alive || visit !== this._visit) return saved;
@@ -1606,7 +1747,7 @@ export const studio = {
   _updateStartCue() {
     if (!this.startCue) return;
     const show = !this._loading && !this._saving && !this._overlay && !this._showAndTell &&
-      !this.pen?.drawing && !this._liveStroke && !this._liveStamp && !this._drag && !this._trayDrag?.moved && !studioHasContent(this._document);
+      !this.pen?.drawing && !this._liveStroke && !this._liveStamp && !this._drag && !this._trayDrag?.moved && !studioPageMarked(this._document);
     this.startCue.hidden = !show || this._document.paper === 'winter-tree';
     if (!show) return;
     const stamp = this._mode === 'stamp';
@@ -1621,7 +1762,7 @@ export const studio = {
     // A finger or palm on the paper no longer greys the controls: tapping one
     // settles that contact first (see _button and _releaseRestingInput).
     const blocked = !!(this._loading || this._saving);
-    const hasActions = !!(this._document.actions.length || this._edits?.length);
+    const hasActions = !!(this._document.actions.length || this._edits?.length || this._swept);
     const hasContent = !!(this._document.strokes.length || this._document.stamps.length);
     if (this.paperChoice) {
       const tree = this._document.paper === 'winter-tree';
@@ -1630,7 +1771,15 @@ export const studio = {
       this.paperChoice.dataset.paper = tree ? 'tree' : 'plain';
       this.paperChoice.setAttribute('aria-label', tree ? 'choose plain paper' : 'choose tree paper');
     }
-    if (this.undoButton) { this.undoButton.hidden = !hasActions; this.undoButton.disabled = blocked || !hasActions; }
+    if (this.undoButton) {
+      this.undoButton.hidden = !hasActions; this.undoButton.disabled = blocked || !hasActions;
+      // The page she cleared sits on Undo while that is what Undo would bring back.
+      const bringsBack = !!(this._swept && !this._document.actions.length && !this._edits?.length);
+      this.undoButton.classList?.toggle?.('is-bringing-back', bringsBack);
+      this.undoButton.setAttribute?.('aria-label', bringsBack ? 'bring my picture back' : 'undo last thing');
+      if (bringsBack && this._sweptFace && !this._sweptFace.isConnected) this.undoButton.append?.(this._sweptFace);
+      else if (!bringsBack) this._sweptFace?.remove?.();
+    }
     if (this.clearButton) { this.clearButton.hidden = !hasContent; this.clearButton.disabled = blocked || !hasContent; }
     if (this.picturesButton) this.picturesButton.disabled = blocked;
     if (this.guideButton) this.guideButton.disabled = blocked;
@@ -1716,24 +1865,146 @@ export const studio = {
     const ctx = this.canvas.getContext("2d");
     const dpr = this.canvas.width / rect.width;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    this._drawDocument(ctx, rect.width, rect.height, this._document, this._liveStroke, this._liveStamp);
+    const kept = this._settlePage(rect.width, rect.height, dpr);
+    if (!kept) { this._drawDocument(ctx, rect.width, rect.height, this._document, this._liveStroke, this._liveStamp); return; }
+    this._paintOver(ctx, kept, dpr);
   },
 
-  _drawDocument(ctx, width, height, document, liveStroke = null, liveStamp = null) {
+  /**
+   * Everything finished on the page, painted once and kept. A new line is added on top;
+   * anything else (undo, a moved stamp, a turned iPad, art that has just loaded) paints
+   * it again from the page itself. So the cost of a frame no longer grows with how much
+   * she has drawn. A mark that is still moving, and what lies over it, waits outside.
+   */
+  _settlePage(width, height, dpr) {
+    const page = this._document, w = this.canvas.width, h = this.canvas.height;
+    let kept = this._kept;
+    if (!kept || kept.canvas.width !== w || kept.canvas.height !== h) {
+      const canvas = makeSurface(w, h), ctx = canvas?.getContext?.('2d');
+      if (!ctx) return null;
+      kept = this._kept = { canvas, ctx, sheet: '', marks: [], waiting: [], revision: 0 };
+    }
+    const tree = page.paper !== 'winter-tree' ? 'plain' : this._resolvedAsset('winter-tree') ? 'tree' : 'tree-coming';
+    const sheet = `${page.aspect}|${w}|${h}|${tree}`;
+    const strokes = new Map(page.strokes.map(item => [item.id, item]));
+    const stamps = new Map(page.stamps.map(item => [item.id, item]));
+    const marks = [], waiting = [];
+    for (const action of page.actions) {
+      const stroke = action.kind === 'stroke' ? strokes.get(action.id) : null;
+      const stamp = action.kind === 'stamp' ? stamps.get(action.id) : null;
+      if (!stroke && !stamp) continue;
+      const art = stamp ? this._resolvedAsset(stamp.stamp) : null;
+      const mark = stroke ? { id: stroke.id, stroke, a: stroke.points.length, b: stroke.width, c: 0, d: 0, e: 0 }
+        : { id: stamp.id, stamp, art, a: stamp.x, b: stamp.y, c: stamp.size, d: stamp.rotation, e: stamp.id === this._lifted || !art ? 1 : 0 };
+      if (waiting.length || (stroke ? this._twinkles(stroke) : this._stampMoving(stamp))) waiting.push(mark);
+      else marks.push(mark);
+    }
+    const same = (x, y) => x.id === y.id && x.a === y.a && x.b === y.b && x.c === y.c && x.d === y.d && x.e === y.e;
+    const grown = kept.sheet === sheet && kept.marks.length <= marks.length && kept.marks.every((mark, i) => same(mark, marks[i]));
+    const { ctx } = kept, frame = studioPaperFrame(page.aspect, width, height);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (!grown) this._drawSheet(ctx, width, height, page, frame);
+    const from = grown ? kept.marks.length : 0;
+    if (from < marks.length) {
+      ctx.save();
+      ctx.beginPath(); ctx.rect(frame.x, frame.y, frame.width, frame.height); ctx.clip();
+      for (const mark of marks.slice(from)) this._drawMark(ctx, mark, frame);
+      ctx.restore();
+    }
+    if (!grown || from < marks.length) kept.revision++;
+    Object.assign(kept, { sheet, marks, waiting, frame });
+    return kept;
+  },
+
+  _drawMark(ctx, mark, frame) {
+    if (mark.stroke) drawStroke(ctx, mark.stroke, frame, this._twinkles(mark.stroke) ? performance.now() : Infinity);
+    else if (!mark.e) this._drawStamp(ctx, mark.stamp, mark.art, frame);
+  },
+
+  /** Are this line's sparkles still popping? */
+  _twinkles(stroke) {
+    return stroke.id === this._twinkling && !reducedPaintMotion() && performance.now() - stroke.points.at(-1).t < 330;
+  },
+
+  _stampMoving(stamp) {
+    const motion = this._stampMotion;
+    return !!motion && motion.id === stamp.id && !reducedPaintMotion() && performance.now() - motion.start < 520;
+  },
+
+  /** Put the settled page on the canvas with what is in her hand over it. */
+  _paintOver(ctx, kept, dpr) {
+    const live = this._liveStroke, frame = kept.frame;
+    const modern = live && ['rainbow', 'sparkle', 'plain', 'snow'].includes(live.brush);
+    const starry = modern && (live.brush === 'sparkle' || live.brush === 'snow');
+    const stamp = this._liveStamp && !(this._drag?.moved && this._drag.stamp === this._liveStamp) ? this._liveStamp : null;
+    let pass = this._pass;
+    const going = modern && !kept.waiting.length && !stamp && pass?.stroke === live && pass.revision === kept.revision;
+    const onPaper = paint => { ctx.save(); ctx.beginPath(); ctx.rect(frame.x, frame.y, frame.width, frame.height); ctx.clip(); paint(); ctx.restore(); };
+    if (!going) {
+      copyPatch(ctx, kept.canvas, [0, 0, this.canvas.width / dpr, this.canvas.height / dpr], dpr);
+      onPaper(() => {
+        for (const mark of kept.waiting) this._drawMark(ctx, mark, frame);
+        if (live && !modern) drawStroke(ctx, live, frame);
+        const art = stamp && this._resolvedAsset(stamp.stamp);
+        if (art) this._drawStamp(ctx, stamp, art, frame);
+      });
+      if (kept.waiting.length) this._scheduleRender();
+      if (!modern) { this._pass = null; return; }
+      pass = this._pass = Object.assign(newPass(), { stroke: live, revision: kept.revision, ink: null });
+    }
+    if (!starry) { onPaper(() => paintLine(ctx, live, frame, pass)); return; }
+    // Stars lie over the whole line, so its ink is kept apart and only the patch that
+    // changed is put together again: page, ink, then the stars that reach into it.
+    const now = performance.now(), still = reducedPaintMotion() || live.brush === 'snow';
+    if (!pass.ink) {
+      const old = this._inkLayer;
+      const canvas = old?.width === this.canvas.width && old.height === this.canvas.height ? old : makeSurface(this.canvas.width, this.canvas.height);
+      const ink = canvas?.getContext?.('2d');
+      if (!ink) { onPaper(() => drawPaintStroke(ctx, live, frame, still ? Infinity : now)); this._pass = null; return; }
+      ink.setTransform(1, 0, 0, 1, 0, 0); ink.clearRect(0, 0, canvas.width, canvas.height); ink.setTransform(dpr, 0, 0, dpr, 0, 0);
+      this._inkLayer = canvas; pass.ink = ink;
+    }
+    let patch = paintLine(pass.ink, live, frame, pass);
+    const popping = still ? [] : pass.stars.filter(star => now - star[3] < 420);
+    // Snowflakes reach past the line, so the newest one's whole patch is put together too.
+    for (const [x, y, size] of [...popping, ...pass.stars.slice(-2)]) {
+      const r = size * 2.6 + 2;
+      patch = patch ? [Math.min(patch[0], x - r), Math.min(patch[1], y - r), Math.max(patch[2], x + r), Math.max(patch[3], y + r)] : [x - r, y - r, x + r, y + r];
+    }
+    if (!patch) return;
+    const x = Math.max(0, Math.floor(patch[0] * dpr)), y = Math.max(0, Math.floor(patch[1] * dpr));
+    const w = Math.min(this.canvas.width, Math.ceil(patch[2] * dpr)) - x, h = Math.min(this.canvas.height, Math.ceil(patch[3] * dpr)) - y;
+    if (w <= 0 || h <= 0) return;
+    copyPatch(ctx, kept.canvas, patch, dpr);
+    onPaper(() => {
+      ctx.beginPath(); ctx.rect(x / dpr, y / dpr, w / dpr, h / dpr); ctx.clip();
+      ctx.drawImage(this._inkLayer, x, y, w, h, x / dpr, y / dpr, w / dpr, h / dpr);
+      paintStars(ctx, live, pass.stars.filter(([sx, sy, size]) => sx + size * 2.6 > patch[0] && sx - size * 2.6 < patch[2] && sy + size * 2.6 > patch[1] && sy - size * 2.6 < patch[3]), still ? Infinity : now);
+    });
+    if (popping.length) this._scheduleRender();
+  },
+
+  _drawSheet(ctx, width, height, page, frame) {
     ctx.clearRect(0, 0, width, height);
     ctx.fillStyle = "#fffdf8";
     ctx.fillRect(0, 0, width, height);
+    if (page.paper !== 'winter-tree') return;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(frame.x, frame.y, frame.width, frame.height); ctx.clip();
+    ctx.fillStyle = '#233e65';
+    ctx.fillRect(frame.x, frame.y, frame.width, frame.height);
+    const tree = this._resolvedAsset('winter-tree');
+    if (tree) this._drawStamp(ctx, { x:.5, y:.52, size:.86, rotation:0 }, tree, frame);
+    ctx.restore();
+  },
+
+  _drawDocument(ctx, width, height, document, liveStroke = null, liveStamp = null) {
     const frame = studioPaperFrame(document.aspect, width, height);
+    this._drawSheet(ctx, width, height, document, frame);
     ctx.save();
     ctx.beginPath();
     ctx.rect(frame.x, frame.y, frame.width, frame.height);
     ctx.clip();
-    if (document.paper === 'winter-tree') {
-      ctx.fillStyle = '#233e65';
-      ctx.fillRect(frame.x, frame.y, frame.width, frame.height);
-      const tree = this._resolvedAsset('winter-tree');
-      if (tree) this._drawStamp(ctx, { x:.5, y:.52, size:.86, rotation:0 }, tree, frame);
-    }
     const twinkleTime = stroke => {
       if (!this.canvas || ctx.canvas !== this.canvas || stroke.id !== this._twinkling || reducedPaintMotion()) return Infinity;
       const now = performance.now();
@@ -1875,6 +2146,9 @@ export const studio = {
     window.visualViewport?.removeEventListener("resize", this._viewportResize);
     if (this._renderFrame) cancelAnimationFrame(this._renderFrame);
     this._renderFrame = 0;
+    // Two screens' worth of pixels: hand them back at once.
+    for (const surface of [this._kept?.canvas, this._inkLayer]) if (surface) surface.width = surface.height = 0;
+    this._kept = this._inkLayer = this._pass = this._swept = this._sweptFace = null;
     this._home?.destroy?.();
     this._mute?.destroy?.();
     this._closeOverlay();
