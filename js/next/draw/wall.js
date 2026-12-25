@@ -21,7 +21,7 @@ export function wallLayout(W, H) {
 
 export class WallAct extends WayScene {
   constructor(options) {
-    super(options); this.lands = 'pop'; this.pond = this.hard > 0;
+    super(options); this.lands = 'pop'; this.peekY = -1; this.asks = ['way_high']; this.pond = this.hard > 0;
     this.read = readClimb([]); this.route = []; this.at = 0; this.bear.at = [-1.5, 0];
     // Someone small, from the second time on.
     this.small = this.hard > 0 ? { at: [-.72, 0], route: [], i: 0, up: false, pose: 0 } : null;
@@ -89,12 +89,13 @@ export class WallAct extends WayScene {
     const b = this.bear; this.hop = null;
     // On the grass he starts from where he is, not from the beginning.
     if (b.at[1] > -.03) { let g = 0; while (path[g + 1] && !path[g + 1].hop) g++; this.route = [{ p: [b.at[0], 0], hop: false }, ...path.slice(path[g].p[1] > -.03 ? g : 0)]; this.at = 0; return; }
-    let best = [Infinity, 0];
-    path.forEach((s, i) => { const d = near(s.p, b.at); if (d <= best[0]) best = [d, i]; });
+    let best = [Infinity, 0]; const held = b.cling; b.cling = false;
+    path.forEach((s, i) => { const d = held ? Math.abs(s.p[1] - b.at[1]) * 3 + Math.abs(s.p[0] - b.at[0]) * .2 : near(s.p, b.at); if (d <= best[0]) best = [d, i]; });
     this.route = path; this.at = best[0] < .14 ? best[1] : 0;
+    if (held && this.at) { this.hop = { from: b.at.slice(), to: path[this.at].p, at: this.clock, ms: 260 }; return; }
     if (best[0] >= .14 && near(path[0].p, b.at) > .05) this.hop = { from: b.at.slice(), to: path[0].p, at: this.clock, ms: 380 };
   }
-  home() { const b = this.bear; if (near(b.at, [this.stand, 0]) > .05) { this.route = [{ p: [this.stand, 0], hop: false }]; this.at = 0; this.hop = { from: b.at.slice(), to: [this.stand, 0], at: this.clock, ms: 420 }; this.phase = 'walk'; this.onWay = false; } }
+  home() { const b = this.bear; b.cling = false; if (near(b.at, [this.stand, 0]) > .05) { this.route = [{ p: [this.stand, 0], hop: false }]; this.at = 0; this.hop = { from: b.at.slice(), to: [this.stand, 0], at: this.clock, ms: 420 }; this.phase = 'walk'; this.onWay = false; } }
 
   /** One traveller along a route. True when there is no more of it. */
   along(who, route, dt, pace, onStep) {
@@ -127,7 +128,7 @@ export class WallAct extends WayScene {
       }
     } else if (this.phase === 'pole') this.tickPole();
     // Off the pole and out of the way, so what is missing can be seen.
-    else if (this.phase === 'ready' && this.aside && !this.live && this.clock > this.aside.at) { const a = this.aside, u = clamp((this.clock - a.at) / 520); b.moving = u < 1; b.step = 7 - Math.floor(u * 8) % 8; b.at = [lerp(a.from, a.to, u), 0]; if (u >= 1) this.aside = null; }
+    else if (this.phase === 'ready' && this.aside && !this.live && this.clock > this.aside.at) { const a = this.aside, u = clamp((this.clock - a.at) / 520); b.moving = u < 1 && !a.y; b.step = 7 - Math.floor(u * 8) % 8; b.at = [lerp(a.from, a.to, u), a.y || 0]; b.cling = !!a.y; if (u >= 1) this.aside = null; }
     else if (this.phase === 'small') this.tickSmall(dt);
     else if (this.phase === 'gone') this.tickGone(this.clock - this.since, dt);
     if (this.fled) { const u = (this.clock - this.fled) / 760; cat.act = null; cat.pose = 'leap'; cat.x = .46 + 1.2 * u; cat.y = -1 - .13 * Math.abs(Math.sin(u * Math.PI * 2)); }
@@ -144,9 +145,12 @@ export class WallAct extends WayScene {
     this.onWay = false; this.quiet = 0;
     if (this.read.pole && this.read.why !== 'rung') { const { line, a, b: end } = this.read.pole, pts = this.read.read[line].pts, dir = end >= a ? 1 : -1; this.pole = { from: this.clock, foot: b.at.slice(), pts: Array.from({ length: Math.abs(end - a) + 1 }, (_, i) => pts[a + i * dir]) }; this.phase = 'pole'; return; }
     this.phase = 'ready'; this.since = this.clock; this.pointAt = this.clock + 1500;
+    if (['rung', 'short'].includes(this.read.why) && b.at[1] < -.05) { const g = this.read.gap, left = Math.min(g[0][0], g[1][0]) - this.L.bear * .34; this.aside = { from: b.at[0], to: Math.max(left, -(this.L.left - this.L.size * .5) / this.L.width), at: this.clock + 700, y: b.at[1] }; }
     this.react(this.read.why === 'away' ? 'reach' : 'wow', 1500, 100); this.setCat('laugh', 1500, 800);
   }
 
+  /** Something drawn on nothing: it drops, plop, and he looks round at it. */
+  landed(f) { this.dust = { x: f.mid[0], at: this.clock }; if (['ready', 'walk'].includes(this.phase) && !this.acting()) { this.react('wow', 1100); this.setCat('laugh', 1100, 350); this.play('ink_hint'); } }
   /** Up the pole hand over hand, a look, and all the way down again. */
   tickPole() {
     const p = this.pole, b = this.bear, t = this.clock - p.from, up = 1000, look = 1500, down = 2050, high = p.pts.length - 1;
@@ -172,7 +176,7 @@ export class WallAct extends WayScene {
   }
 
   begin(p, color) { const ok = super.begin(p, color); if (ok) this.pointAt = 0; return ok; }
-  get over() { return this.phase === 'gone' || (this.phase === 'cross' && !this.small); }
+  get over() { return this.phase === 'gone' || this.phase === 'peek' || (this.phase === 'cross' && !this.small); }
   /** While the small one is asking, a new piece is for her. Bear stays up there. */
   settleSmall() {
     const first = this.readFor(CLIMB.reach); this.lines = this.lines.filter((line, i) => { if (first.kinds[i] === 'holds') return true; if (first.kinds[i] !== 'tap') this.fall(line); return false; });
@@ -189,18 +193,23 @@ export class WallAct extends WayScene {
 
   tickGone(t, dt) {
     const b = this.bear, s = this.small;
-    if (t > 520) { this.stride(dt, .62); if (s) { s.at = [s.at[0] + .62 * dt / 1000, -1]; s.walk = true; } } else { b.moving = false; this.react('laugh', 80); }
-    if (t > (this.calm ? 700 : 2300) && !this.told) { this.told = true; this.done({ lines: this.lines, tries: this.tries, helped: this.helped }); }
+    b.moving = false; if (t < 480) this.react('laugh', 80); else if (t < 2300) this.wave();
+    if (t < 700 && b.at[0] < .24) { b.at = [b.at[0] + dt / 1000 * .3, -1]; if (s) s.at = [Math.min(s.at[0], b.at[0] - .13), -1]; }
+    if (t > 260) this.cheer();
+    if (t > (this.calm ? 900 : 2500)) this.rest({ lines: this.lines, tries: this.tries, helped: this.helped });
   }
+  bearOff(dt) { const s = this.small; super.bearOff(dt); if (s) { s.walk = true; s.at = [s.at[0] + 1.05 * dt / 1000, -1]; } }
 
   tickHelp(dt) {
     const small = this.phase === 'small' && this.small.done && !this.small.up;
     if (this.live || this.wantAt || !(this.phase === 'ready' || small)) { this.quiet = 0; return; }
-    this.quiet += dt; const read = small ? this.reading : this.read;
+    this.quiet += dt; const b = this.bear, read = small ? this.reading : this.read;
     if (this.phase === 'ready' && !this.acting() && this.quiet % 4200 < 1300) this.react('reach', 60);
-    const ask = level => this.clue({ gap: read.gap || [[this.stand, 0], [0, -1]], tries: this.tries, level, why: read.why });
-    if (this.pointAt && this.clock >= this.pointAt) { this.pointAt = 0; this.level = 1; if (read.why !== 'blank') ask(this.tries > 2 ? 3 : 1); }
-    if (this.quiet > (this.tries ? 8000 : 6500) && this.level < 2) { this.level = 2; if (this.tries) this.helped = true; if (read.why === 'blank' && this.pond) this.clue({ gap: [[-.42, -.02], [-.36, -1]], tries: this.tries, level: 3, why: 'blank' }); else ask(3); }
+    // From his toes on the wall side, never over his face.
+    const toe = Math.min(-.1, b.at[0] + this.L.bear * .5), idea = this.pond ? [[-.13, -.02], [-.1, -1]] : [[toe, 0], [0, -1]], none = ['blank', 'loose', 'knot'].includes(read.why);
+    const ask = level => this.clue({ gap: none ? idea : read.gap || idea, tries: this.tries, level, why: read.why });
+    if (this.pointAt && this.clock >= this.pointAt) { this.pointAt = 0; this.level = 1; if (['steep', 'rung', 'short'].includes(read.why)) this.tell('way_step'); if (read.why !== 'blank') ask(this.tries > 2 ? 3 : 1); }
+    if (this.quiet > (this.tries ? 8000 : 6500) && this.level < 2) { this.level = 2; if (this.tries) this.helped = true; ask(3); }
     if (this.quiet > 26000) { this.quiet = 0; this.level = 1; }
   }
 
@@ -214,16 +223,18 @@ export class WallAct extends WayScene {
   paint() {
     const { ctx, L, bear: b, small: s } = this, page = p => L.toPage(p);
     this.paintCat(page);
-    for (const line of this.lines) this.ink(ctx, line, page, L.ink);
+    for (const line of this.lines) { this.ink(ctx, line, page, L.ink); this.paintGlint(line, page); }
     if (this.knot && !b.wig) this.paintTangle(this.knot, page);
     for (const f of this.falling) this.paintLoose(f);
+    if (this.dust && this.clock - this.dust.at < 620) { const u = (this.clock - this.dust.at) / 620, [dx, dy] = page([this.dust.x, 0]); ctx.save(); ctx.globalAlpha = .75 * (1 - u); ctx.fillStyle = '#fff6dc'; for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.arc(dx + i * L.size * (.12 + .16 * u), dy - L.size * (.05 + .12 * u * (3 - Math.abs(i))), L.size * (.05 + .07 * u), 0, 7); ctx.fill(); } ctx.restore(); }
     if (s) {
       const [x, y] = page(s.at), wait = !s.route.length || (s.done && !s.up), nod = wait && !this.calm ? Math.abs(Math.sin(this.clock / 260)) * L.size * .03 : 0, k = L.size * .56, step = s.walk && !this.calm ? Math.abs(Math.sin(this.clock / 90)) * L.size * .05 : 0;
       this.kit.shadow(x, y, k * .5, .28); this.kit.draw('kitty', x, y - nod - step, k * .82, null, s.done && !s.up ? Math.sin(this.clock / 130) * .05 : 0, .5, .99, !!s.flip);
     }
     const [x, y] = page(b.at), act = b.act && this.clock >= b.act.from && !b.moving ? b.act.pose : '', shadow = b.at[1] > -.02 || b.at[0] > .06;
     if (b.moving && !b.climbing) this.paintFigure(x, y, { walking: true, shadow });
-    else this.paintFigure(x, y, { pose: b.climbing ? 'reach' : b.hug ? 'hug' : act || (this.phase === 'ready' ? 'peek' : 'sit'), shadow, tilt: b.spin || (b.climbing ? (b.flip ? .1 : -.1) : 0) });
+    else this.paintFigure(x, y, { pose: b.climbing ? 'reach' : b.hug || b.cling ? 'hug' : act || (this.phase === 'ready' ? 'peek' : 'sit'), shadow, tilt: b.spin || (b.climbing ? (b.flip ? .1 : -.1) : 0) });
+    this.paintPeek();
     if (this.live) this.ink(ctx, this.live, page, L.ink);
   }
 }

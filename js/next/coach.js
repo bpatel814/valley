@@ -563,6 +563,8 @@ export class Coach {
     let first = null;
     for (const { i } of order) {
       const view = this._judge(i, toLetter(ptsPx, i));
+      // Colouring in runs over everything inside the shape. It is lovely, and it draws none of it.
+      if (view.ok && view.gained.length && this.drawing && this._justColour(i, toLetter(ptsPx, i), view.gained)) return this._free(i, raw(ptsPx, i));
       if (view.ok) return this._keep([{ letter: i, pts: raw(ptsPx, i), view }], t);
       first ||= { letter: i, view };
     }
@@ -583,11 +585,8 @@ export class Coach {
   /** Colouring in: a line that stays inside something round or closed she has already drawn.
    * A small one right on a part still missing is a try at that part, so it is answered. */
   _coloursIn(letter, stroke) {
-    const l = this.letters[letter], targets = targetStrokes(l.glyph), read = this.fromFrame(letter, stroke);
-    const shapes = [...l.matched].filter(i => isClosed(targets[i]) && pathLength(targets[i]) > 60).map(i => targets[i]);
-    if (!shapes.length || strokeLength(stroke) < this.T.tick) return false;
-    const line = resample(stroke, 3), within = line.filter(p => shapes.some(shape => inside(p, shape) || pointToPolylineDistance(p, shape) < 4)).length / line.length;
-    if (within < 0.86 || !read.length) return false;
+    const l = this.letters[letter], targets = targetStrokes(l.glyph), line = resample(stroke, 3);
+    if (strokeLength(stroke) < this.T.tick || this._within(letter, line) < 0.86) return false;
     // Running along a part still to draw, or a small mark right on one, is a try at it.
     const b = bounds(stroke), c = centre(stroke), length = strokeLength(stroke);
     return this.missing(letter).every(i => {
@@ -595,6 +594,17 @@ export class Coach {
       if (length > pathLength(targets[i]) * 2.6 + 30) return true;
       return on < 0.55 && (Math.max(b.w, b.h) >= 26 || pointToPolylineDistance(c, targets[i]) > 15);
     });
+  }
+
+  /** How much of a line lies inside the round or closed parts she already has. */
+  _within(letter, line) {
+    const l = this.letters[letter], targets = targetStrokes(l.glyph);
+    const shapes = [...l.matched].filter(i => isClosed(targets[i]) && pathLength(targets[i]) > 60).map(i => targets[i]);
+    return shapes.length ? line.filter(p => shapes.some(shape => inside(p, shape) || pointToPolylineDistance(p, shape) < 4)).length / line.length : 0;
+  }
+  _justColour(letter, stroke, gained) {
+    const targets = targetStrokes(this.letters[letter].glyph), asked = gained.reduce((sum, i) => sum + pathLength(targets[i]), 0);
+    return strokeLength(stroke) > asked * 1.9 + 24 && turning(stroke) > gained.reduce((sum, i) => sum + turning(targets[i]), 0) + 6 && this._within(letter, resample(stroke, 3)) > 0.8;
   }
 
   _pieces(pts, at, frames) {
@@ -780,7 +790,7 @@ export class Coach {
     }
     if (!found && view?.busy) found = this._isLoop(letter, stroke, view, twist) || { letter, reason: 'extra', why: 'scribble', part: view.would[0] ?? this._wanted(letter) };
     if (!found && this._isScribble(view, stroke, twist, l)) found = { letter, reason: 'extra', why: 'scribble', part: this._wanted(letter) };
-    if (!found) found = this._isReversed(letter, stroke) || this._isLoop(letter, stroke, view, twist) || this._isFar(letter, stroke)
+    if (!found) found = (!this.drawing && this._isReversed(letter, stroke)) || this._isLoop(letter, stroke, view, twist) || this._isFar(letter, stroke)
       || this._meantForNeighbour(letter, ptsPx, frames, true) || { letter, reason: 'off', why: 'off-the-letter', part: this._closestPart(letter, stroke) };
 
     const target = this.letters[found.letter];

@@ -226,9 +226,9 @@ export class GapAct extends WayScene {
   finish() { this.fled ||= this.clock; }
   tickGone(t) {
     const b = this.bear;
-    if (t < 420) { b.at = [lerp(1, 1.04, t / 420), 0]; this.react('laugh', 100); }
-    else { b.at = [1.04 + (t - 420) / 1000 * .55, 0]; b.moving = true; b.d += .01; const foot = Math.floor((t - 420) / 110); if (foot !== b.step) b.step = foot; }
-    if (t > (this.calm ? 500 : 1700) && !this.told) { this.told = true; this.done({ lines: this.lines, tries: this.tries, helped: this.helped }); }
+    if (t < 420) { b.at = [lerp(1, 1.1, t / 420), 0]; this.react('laugh', 100); } else { b.at = [1.1, 0]; if (t < 2300) this.wave(); }
+    if (t > 260) this.cheer();
+    if (t > (this.calm ? 900 : 2400)) this.rest({ lines: this.lines, tries: this.tries, helped: this.helped });
   }
 
 
@@ -269,7 +269,7 @@ export class GapAct extends WayScene {
     this.paintCat(page);
 
     // Her ink: what is holding, what is in her hand, what is falling.
-    for (const line of this.lines) this.ink(ctx, line, p => page(line.fresh ? p : this.hung(p, line.side)), L.ink);
+    for (const line of this.lines) { const at = p => page(line.fresh ? p : this.hung(p, line.side)); this.ink(ctx, line, at, L.ink); this.paintGlint(line, at); }
     if (this.knot && !b.wig) {
       const t = clamp((this.clock - this.knot.from - 620) / 880), shake = t > 0 ? Math.sin(this.clock / 28) * .012 * (1 + t * 2) : 0;
       const c = this.knot.into; this.ink(ctx, this.knot.line, p => page([lerp(p[0], c[0] + (p[0] - c[0]) * .35, ease(t)) + shake, lerp(p[1], c[1] - .12 + (p[1] - c[1]) * .35, ease(t))]), L.ink * lerp(1, .6, t));
@@ -277,7 +277,7 @@ export class GapAct extends WayScene {
     for (const d of this.drops) if (this.clock >= d.at) { const [x, y] = page([d.x, d.y]); if (!d.wet) { ctx.fillStyle = '#8a6a4c'; ctx.beginPath(); ctx.arc(x, y, L.size * .035, 0, 7); ctx.fill(); } else kit.draw('splash', x, y, L.size * .34 * ease((this.clock - d.wet) / 180), null, 0, .5, .8, false, 1 - (this.clock - d.wet) / 700); }
     for (const f of this.falling) this.paintFall(f, water);
 
-    this.paintBear(page);
+    this.paintBear(page); this.paintPeek();
     // Before any of this it was on his lap.
     if (this.intro && !cat.blanket) { const [bx, by] = page(b.at); this.blanket(bx + L.size * .42, by - L.size * .3, L.size * .8, { turn: -.1 }); }
     if (this.live) this.ink(ctx, this.live, page, L.ink);

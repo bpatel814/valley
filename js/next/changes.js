@@ -4,9 +4,21 @@
 // BUILT_AT is stamped by `node tools/stamp-build.mjs` just before the release build
 // (then run tools/build_precache.py as always). To add a line, put a new entry on top:
 //   { at: '2026-12-25T09:30:00-05:00', title: 'Short name', play: 'One sentence a parent can act on.' }
-export const BUILT_AT = '2026-12-24T20:01:00-05:00';
+export const BUILT_AT = '2026-12-24T20:21:00-05:00';
 
 export const CHANGES = [
+  { at: '2026-12-24T20:21:00-05:00', title: 'Math in the shop, by helping people',
+    play: 'Dada brings two piles to put together. Veer wants one more than Dada. Mama needs fair shares for two boys. Cookies go missing under a cloth. It starts where she is and steps up only when she gets one alone. Ba and Dada ask in Gujarati.' },
+  { at: '2026-12-24T20:21:00-05:00', title: 'A big till for her real toys',
+    play: 'Touch the till on the shop counter, or go round the bend past the bridge. Hold any toy to the glass eye and it beeps. She takes the coins and tears off a receipt.' },
+  { at: '2026-12-24T20:21:00-05:00', title: 'Who took the cookie?',
+    play: 'Chellar’s basket. She paints his paw and somebody’s foot, turns out the light, and her own drawings turn up as footprints. A different thief on another night.' },
+  { at: '2026-12-24T20:21:00-05:00', title: 'The elephant fire engine',
+    play: 'Round the bend past the bridge. She draws the hose. Whatever it runs through comes out at the end: ducks, socks, bubbles.' },
+  { at: '2026-12-24T20:21:00-05:00', title: 'Stories she works herself',
+    play: 'The storybook has four new ones. Look for Daddy at the door, give Daddy his glasses, keep Ba dry, and make Bear’s cake. Her old storybook is in the corner.' },
+  { at: '2026-12-24T20:21:00-05:00', title: 'Chellar really hides',
+    play: 'On the boat trip everybody covers their eyes, and he leaves wet paw prints. Soon Bear’s prints are there too. Whose are whose? A quick rainbow on the sail counts now.' },
   { at: '2026-12-24T20:01:00-05:00', title: 'Doctor Rayna finds out why',
     play: 'Over the bridge. Bear shivers because he is cold. Kitty shivers because of something else, and the blanket does not help. Any tool, any order. Let her work it out.' },
   { at: '2026-12-24T20:01:00-05:00', title: 'Her own kite in January',

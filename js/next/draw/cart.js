@@ -20,12 +20,11 @@ export function cartLayout(W, H) {
 
 export class CartAct extends WayScene {
   constructor(options) {
-    super(options); this.lands = 'pop'; this.need = this.hard > 0 ? [0, 1] : [0]; this.read = readCart([], { need: this.need });
+    super(options); this.lands = 'pop'; this.asks = ['way_wheel']; this.need = this.hard > 0 ? [0, 1] : [0]; this.read = readCart([], { need: this.need });
     this.h = [R, R]; this.x = 0; this.turn = [0, 0]; this.on = [null, null]; this.off = []; this.seat = { y: 0, v: 0, x: 0 }; this.resumed = this.lines.length > 0; this.stolen = 0;
   }
   place(W, H) { return cartLayout(W, H); }
   layout(W, H) { const first = !this.L; super.layout(W, H); if (first && this.resumed) { this.skipIntro(); this.settle({ resumed: true }); } }
-  get over() { return this.phase === 'cross' || this.phase === 'gone'; }
 
   tickIntro() {
     const t = this.clock - this.since, { cat } = this; if (this.calm) { this.skipIntro(); return; }
@@ -76,15 +75,19 @@ export class CartAct extends WayScene {
     if (this.phase === 'spring') this.tickSpring();
     else if (this.phase === 'tip') this.tickTip(t, dt);
     else if (this.phase === 'cross') this.tickRoll(t, dt);
-    else if (this.phase === 'gone') { this.roll(dt, 1.15); this.cat.x += dt / 1000 * 1.9; if (t > (this.calm ? 200 : 900) && !this.told) { this.told = true; this.done({ lines: this.lines, tries: this.tries, helped: this.helped }); } }
+    else if (this.phase === 'gone') { this.pulling = false; if (t > 200) this.cheer(); if (t > 350 && t < 2100) this.wave(); if (t > (this.calm ? 700 : 2300)) this.rest({ lines: this.lines, tries: this.tries, helped: this.helped }); }
+    this.tickSeat(dt);
+  }
+  ambient(dt) { this.tickSeat(dt); }
+  tickSeat(dt) {
     // Bear on the cushions: he leaves them when they drop faster than he does.
-    const s = this.seat, top = -this.lift(); if (this.lastTop == null) this.lastTop = top;
+    const s = this.seat, top = -this.seatUp(); if (this.lastTop == null) this.lastTop = top;
     const push = (top - this.lastTop) / Math.max(dt, 1) * 1000; this.lastTop = top; s.v += 7.5 * dt / 1000; s.y += s.v * dt / 1000;
     if (s.y >= top) { const hit = s.v; s.y = top; s.v = Math.min(push * .9, 0, hit > 1.1 ? -hit * .3 : 0); }
     this.off = this.off.filter(o => this.clock - o.at < 3200);
   }
   /** How high the seat is just now, over where it sits when the cart is level. */
-  lift() { return lerp(this.h[0], this.h[1], SEAT[0]) - R; }
+  seatUp() { return lerp(this.h[0], this.h[1], SEAT[0]) - R; }
   tilt() { return Math.asin(clamp(this.h[0] - this.h[1], -.7, .7)); }
 
   roll(dt, pace) {
@@ -95,10 +98,11 @@ export class CartAct extends WayScene {
   tickRoll(t, dt) {
     if (t < 1250) return;
     if (!this.going) { this.going = true; this.play('whoosh'); this.react('hug', 700); }
-    this.roll(dt, clamp((t - 1250) / 900, .12, 1) * .8);
-    if (this.x > .55 && !this.fled) { this.fled = this.clock; this.cat.act = null; this.setCat('wow', 500); }
-    if (this.fled && this.clock > this.fled + 420) { this.cat.act = null; this.cat.pose = 'leap'; this.cat.x += dt / 1000 * 1.9; this.cat.y = -.09 * Math.abs(Math.sin(this.clock / 150)); }
-    if (this.x > (this.L.W - this.L.left) / this.L.width * .62) { this.phase = 'gone'; this.since = this.clock; this.play('ink_done'); }
+    // A chase: the lane goes by under them, so her wheel stays where she can see it turn.
+    const long = this.calm ? 1200 : 7200, u = (t - 1250) / long, pace = clamp((t - 1250) / 900, .12, 1) * clamp((1 - u) * 5, .1, 1) * 1.35, was = this.x; this.roll(dt, pace); this.x = was;
+    const go = pace * dt / 1000 * (this.calm ? 2.4 : 1); this.road = (this.road || 0) + go; const { cat } = this; cat.act = null; cat.pose = 'leap';
+    if (u < .72) { cat.x = this.catHome() - .12 + .12 * Math.sin(this.clock / 700); cat.y = -.16 * Math.abs(Math.sin(this.clock / 170)); } else { cat.x += dt / 1000 * 1.6; cat.y = -.12 * Math.abs(Math.sin(this.clock / 150)); }
+    if (u >= 1) { this.phase = 'gone'; this.since = this.clock; this.play('ink_done'); }
   }
 
   /** Not level: a try, a lean, and down he slides. Then the wheel goes off on its own. */
@@ -119,6 +123,9 @@ export class CartAct extends WayScene {
     this.off.push({ ...on, axle, at: this.clock, x: axle + this.x, turn: this.turn[axle] }); this.keptGap = this.read.gap; this.keptWhy = this.read.why;
   }
   undo() { if (this.over || ['tip', 'spring'].includes(this.phase)) return false; return super.undo(); }
+  /** They ride, he does not walk. */
+  bearOff(dt) { this.pulling = true; this.roll(dt, 2); }
+  woolAt() { return [HAND + .95, 0]; }
   begin(p, color) { if (['tip', 'spring'].includes(this.phase)) return false; const ok = super.begin(p, color); if (ok) this.pointAt = 0; return ok; }
 
   tickSpring() {
@@ -134,7 +141,7 @@ export class CartAct extends WayScene {
     this.quiet += dt; const now = this.read.why, gone = now !== 'one' && now !== 'open', why = gone && this.keptGap ? this.keptWhy : now;
     const fresh = readCart(this.lines.map(line => line.p), { need: this.need }), gap = fresh.gap || this.keptGap;
     const ask = level => this.clue({ gap, tries: this.tries, level, why });
-    if (this.pointAt && this.clock >= this.pointAt) { this.pointAt = 0; this.level = 1; ask(this.tries > 2 ? 3 : 1); }
+    if (this.pointAt && this.clock >= this.pointAt) { this.pointAt = 0; this.level = 1; if (why === 'open') this.tell('way_open'); ask(this.tries > 2 ? 3 : 1); }
     if (this.quiet > (this.tries ? 8000 : 6500) && this.level < 2) { this.level = 2; if (this.tries) this.helped = true; ask(3); }
     if (this.quiet > 26000) { this.quiet = 0; this.level = 1; }
   }
@@ -149,22 +156,27 @@ export class CartAct extends WayScene {
   hers(on, hub, turn, alpha = 1) {
     const c = Math.cos(turn), s = Math.sin(turn), from = on.wheel.hub;
     for (const line of on.lines) this.ink(this.ctx, line, p => { const x = p[0] - from[0], y = p[1] - from[1]; return this.L.toPage([hub[0] + x * c - y * s, hub[1] + x * s + y * c]); }, this.L.ink, alpha);
+    if (alpha === 1) for (const line of on.lines) this.paintGlint(line, p => { const x = p[0] - from[0], y = p[1] - from[1]; return this.L.toPage([hub[0] + x * c - y * s, hub[1] + x * s + y * c]); });
   }
 
   paint() {
     const { ctx, L, bear: b, seat: s } = this, u = L.width, page = p => L.toPage(p), scale = u / (CART.b - CART.a), bare = this.need.length > 1, tilt = this.tilt();
+    if (this.road) {
+      // The painted lane and its mirror, end to end.
+      const img = this.images[L.tall ? 'road-tall' : 'road'], art = L.tall ? ART.tall : ART.wide, w = art.w * L.k; if (img) { const far = (this.road * u) % (2 * w); for (let i = 0; i < 4; i++) { const x = L.ox + i * w - far; if (x > L.W || x + w < 0) continue; ctx.save(); if (i % 2) { ctx.translate(x + w, L.oy); ctx.scale(-1, 1); ctx.drawImage(img, 0, 0, w, art.h * L.k); } else ctx.drawImage(img, x, L.oy, w, art.h * L.k); ctx.restore(); } }
+    }
     this.paintCat(page);
     // What Chellar rolled away with.
     if (this.stolen && this.clock - this.stolen < 4200 && this.intro) { const x = -.0 + (this.clock - this.stolen) / 1000 * 1.95; for (const d of bare ? [0, .62] : [0]) { const [px, py] = page([x + .5 - d, -R]); this.painted(px, py, x / R); } }
     // Veer, one hand back on the handle.
-    const pullX = this.x + HAND + .3, stepping = this.pulling && (this.phase === 'cross' || this.phase === 'gone' || this.phase === 'tip'), img = this.images[stepping ? 'veer-chasing' : this.phase === 'ready' || this.intro ? 'veer-looking' : 'veer-kite-cheer'] || this.images['veer-looking'];
+    const pullX = this.x + HAND + .3, stepping = this.pulling && (this.phase === 'cross' || this.phase === 'peek' || this.phase === 'tip'), img = this.images[stepping ? 'veer-chasing' : ['cross', 'gone', 'peek'].includes(this.phase) ? 'veer-kite-cheer' : 'veer-looking'] || this.images['veer-looking'];
     if (img) { const [vx, vy] = page([pullX, 0]), tall = u * 1.42, wide = tall * img.width / img.height, hop = stepping && !this.calm ? Math.abs(Math.sin(this.clock / 95)) * u * .05 : 0; this.kit.shadow(vx, vy, tall * .22, .3); ctx.drawImage(img, vx - wide / 2, vy - tall - hop, wide, tall); }
 
     const [hx, hy] = page([1 + this.x, -this.h[1]]), cart = this.images[bare ? 'cart-bare' : 'cart'] || this.images.cart;
     const back = [1 + this.x - Math.cos(tilt), -this.h[1] - Math.sin(tilt)];
     this.kit.shadow(...page([.5 + this.x, .01]), u * 1.2, .26);
     // Bear is in it, behind the front board, and wherever the cushions throw him.
-    const seatAt = () => { const dx = (SEAT[0] - 1), dy = SEAT[1], c = Math.cos(tilt), n = Math.sin(tilt), up = Math.min(0, s.y - -this.lift()); return [1 + this.x + dx * c - dy * n, -this.h[1] + dx * n + dy * c + up]; };
+    const seatAt = () => { const dx = (SEAT[0] - 1), dy = SEAT[1], c = Math.cos(tilt), n = Math.sin(tilt), up = Math.min(0, s.y - -this.seatUp()); return [1 + this.x + dx * c - dy * n, -this.h[1] + dx * n + dy * c + up]; };
     const seat = seatAt(), low = s.x * 1.05, spot = [seat[0] + low, lerp(seat[1], 0, s.down || 0) - (s.hop || 0)], [bx, by] = page(spot), act = b.act && this.clock >= b.act.from ? b.act.pose : '';
     if (cart) { ctx.save(); ctx.translate(hx, hy); ctx.rotate(tilt); ctx.drawImage(cart, -CART.b * scale, -CART.hub * scale, CART.w * scale, CART.h * scale); ctx.restore(); }
     this.paintFigure(bx, by, { pose: act || (this.phase === 'cross' ? 'laugh' : 'sit'), shadow: (s.down || 0) > .9, tilt: (b.spin || 0) + (s.down ? 0 : tilt * .8) });
@@ -178,6 +190,7 @@ export class CartAct extends WayScene {
     for (const o of this.off) { const t = (this.clock - o.at) / 1000, dir = o.axle ? 1 : -1, go = t * .75 * dir, turn = o.turn + go / Math.max(.16, o.wheel.mean); this.hers(o, [o.x + go, -heightAt(o.wheel, turn)], turn, clamp(3 - t)); }
     if (this.knot && !b.wig) { const k = this.knot, box = k.line.p, mx = box.reduce((a, p) => a + p[0], 0) / box.length, my = box.reduce((a, p) => a + p[1], 0) / box.length, e = k.at || 0, sq = 1 - (k.squash || 0) * .35; this.ink(ctx, k.line, p => page([lerp(mx, k.axle + this.x, e) + (p[0] - mx) * lerp(1, .7, e), lerp(my, -.22, e) + (p[1] - my) * lerp(1, .55 * sq, e)]), L.ink * .85); }
     for (const f of this.falling) this.paintLoose(f);
+    this.paintPeek();
     if (this.live) this.ink(ctx, this.live, page, L.ink);
   }
 }

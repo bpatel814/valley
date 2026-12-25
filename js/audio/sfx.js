@@ -1134,6 +1134,7 @@ const cuts = {
   printWet: [8.507,.39], light: [8.977,.53], held: [9.587,.373],
   chuckle: [10.040,2], foot: [12.120,.245], toe: [12.445,.40],
   munch: [12.925,.586], air: [13.591,.45], giggle: [14.121,.45], cloth: [14.651,.493],
+  pulse: [15.224,1.90], jet: [17.204,1.261], vapor: [18.545,.83],
 };
 let hands, fetchingHands, nextAttempt = 0, contactIndex = 0;
 const contacts = ['bead','pit','snap'];
@@ -1154,7 +1155,7 @@ function warmHands() {
     .then(r => { if (!r.ok) throw Error(); return r.arrayBuffer(); })
     .then(bytes => ac.decodeAudioData(bytes))
     .then(buffer => {
-      if (buffer.duration < 15.20 || buffer.duration > 15.31) throw Error();
+      if (buffer.duration < 19.44 || buffer.duration > 19.53) throw Error();
       // Some decoders retain the MP3 priming frames. Locate the first knock.
       const pcm = buffer.getChannelData(0);
       const onset = pcm.findIndex(v => Math.abs(v) > .15) / buffer.sampleRate;
@@ -1176,6 +1177,7 @@ const gestures = {
   market_scan: ['shop_count', 85, ['beep',1], ['wood',1.14,.162,.94]],
   market_five: ['shop_count', 305, ['snap',1.06,0,.87], ['wood',1.08,.074], ['wood',.61,.121,1.12]],
   market_roll: ['shop_coin', 570, ['coins',1.38,0,.91]],
+  market_drawer: ['shop_lever', 440, ['drawer',1.02,0,1.1]],
   cat_print: ['heel_tap', 155, ['printWet',.92]],
   cat_light: ['toy_click', 310, ['light',1.21]],
   cat_crunch: ['crunch', 540, ['munch',.49,0,.92]],
@@ -1186,6 +1188,12 @@ const gestures = {
   cat_back: ['patter', 490, ['toe',.44,0,1.06], ['foot',.7,.175], ['toe',.83,.38,1.06]],
   cat_spin: ['whoosh', 360, ['air',.86,0,1.15]],
   cat_peek: ['spring', 360, ['spring',.71,0,1.34]],
+  clinic_heart: ['doctor_heartbeat', 1280, ['pulse',.89,0,1.46]],
+  clinic_quick: ['doctor_heartbeat', 1050, ['pulse',.81,0,1.78]],
+  clinic_read: ['toy_click', 440, ['beep',.52,0,1.22]],
+  clinic_strip: ['doctor_plaster', 225, ['fold',.75,0,1.11], ['tip',.55,.155]],
+  fire_jet: ['pour', 760, ['jet',.55,0,.92]],
+  steam: ['whoosh', 540, ['vapor',.71]],
   market_mixup: ['squeak', 330, ['spring',.74,0,1.21]],
   market_fix: ['shop_coin', 160, ['beep',1], ['wood',1.1,.16], ['fold',.85,.29,1.2]],
   market_bag: ['unwrap', 300, ['crinkle',1.04,0,1.14]],

@@ -40,7 +40,7 @@ class Mystery {
     this.table = press('cm-table', 'The cookies', () => this.countCookies()); this.plate = el('cm-plate'); this.table.append(pic(catArt('table'), 'cm-table-art'), this.plate);
     this.quilt = press('cm-quilt', 'Somebody under a blanket'); this.quilt.append(pic(catArt('quilt-a'))); this.quilt.hidden = true;
     this.people.append(this.thing, this.table, this.quilt);
-    this.night = el('cm-night'); this.eyes = el('cm-eyes'); this.eyes.append(el('', 'i'), el('', 'i')); this.eyes.hidden = true;
+    this.night = el('cm-night'); this.shade = el('cm-shade'); this.night.append(this.shade); this.eyes = el('cm-eyes'); this.eyes.append(el('', 'i'), el('', 'i')); this.eyes.hidden = true;
     this.lamp = el('cm-lamp'); this.lamp.append(pic(catArt('lamp'))); this.cord = press('cm-cord', 'Pull the lamp cord'); this.cord.append(pic(catArt('cord')));
     this.air = el('cm-air'); this.hand = el('cm-hand'); this.hand.innerHTML = HAND; this.hand.hidden = true;
     root.append(this.room, this.doorway, this.frames, this.floor, this.people, this.night, this.eyes, this.lamp, this.cord, this.air, this.hand);
@@ -99,7 +99,7 @@ class Mystery {
   dress() {
     const c = this.case, t = PLANS[c.plan]; this.thing.firstChild.src = catArt(t.thing); this.thing.classList.remove('is-used'); this.thing.hidden = false; this.clearTrails(); this.quilt.hidden = true; this.setNight(false);
     for (const f of this.figs.values()) f.el.classList.remove('is-clear', 'is-chewing');
-    this.setLine(c.cast); this.setPhase('dress'); this.arrange(); for (const n of ['quilt-a', 'quilt-b', 'quilt-c', ...c.cast.flatMap(id => ['held-' + id, 'joke-' + id, 'face-' + id + '-hold', 'face-' + id + '-laugh', 'mask-' + id]), t.pose, t.after || t.thing, ...(c.trick === 'door' ? ['walk-a', 'walk-b', 'spin', 'peek', 'silly', 'crumbs'].map(n => 'daddy-' + n) : [])]) void picture(catArt(n));
+    this.setLine(c.cast); this.setPhase('dress'); this.arrange(); for (const n of ['quilt-a', 'quilt-b', 'quilt-c', ...c.cast.flatMap(id => ['held-' + id, 'joke-' + id, 'face-' + id + '-hold', 'face-' + id + '-laugh', 'mask-' + id]), t.pose, t.after || t.thing, ...(c.trick === 'door' ? ['walk-a', 'walk-b', 'spin'].map(n => 'daddy-' + n) : [])]) void picture(catArt(n));
     for (const id of c.cast) void picture(catArt('sole-' + id));
   }
   async resume(now) {
@@ -116,14 +116,14 @@ class Mystery {
   footSheet(id, kind) {
     const sheet = el('cm-sheet cm-sheet--' + kind), foot = el('cm-foot'), sole = pic(catArt('sole-' + id), 'cm-sole'), ink = el('cm-ink', 'canvas'), face = el('cm-face'), hold = pic(catArt(`face-${id}-hold`)), laugh = pic(catArt(`face-${id}-laugh`), 'cm-laugh');
     ink.style.webkitMaskImage = ink.style.maskImage = `url("${new URL(catArt('mask-' + id), document.baseURI).href}")`;
-    face.append(hold, laugh); foot.append(sole, ink); const seat = el('cm-seat'); sheet.append(face, seat, foot); this.root.append(sheet); this.sheet = sheet;
+    face.append(hold, laugh); foot.append(sole, ink); const seat = el('cm-seat'); sheet.append(face, seat, foot); this.root.append(sheet); this.sheet = sheet; void this.wait(260).then(() => { if (this.sheet === sheet) this.root.classList.add('has-sheet'); });
     this.placeSheet = () => { const { foot: r, face: q } = this.L.big, w = Math.min(r.w, r.h * .75), h = w / .75; put(foot, { x: r.x + (r.w - w) / 2, y: r.y + (r.h - h) / 2, w, h }); put(face, q); put(seat, this.L.big.seat); };
     this.placeSheet(); return { sheet, foot, ink, face };
   }
-  async closeSheet() { const s = this.sheet; this.placeSheet = null; this.sheet = null; if (!s) return; s.classList.add('is-going'); await this.wait(330); s.remove(); }
+  async closeSheet() { const s = this.sheet; this.placeSheet = null; this.sheet = null; this.root.classList.remove('has-sheet'); if (!s) return; s.classList.add('is-going'); await this.wait(330); s.remove(); }
   async paintFoot(id, next = false) {
     const { sheet, foot, ink, face } = this.footSheet(id, 'paint'), pots = el('cm-pots'), one = this.case.pots === 'one', colors = one ? [CHOCOLATE] : INKS; this.now = id;
-    let paper; const used = this.case.cast.map(x => this.save.feet[x]?.[0]?.c), free = INKS.map((c, i) => i).filter(i => !used.includes(INKS[i])), start = one ? 0 : free[(this.save.solved + 1) % free.length] ?? 0;
+    let paper; const mine = INKS.indexOf(this.save.feet[id]?.at(-1)?.c), used = this.case.cast.map(x => this.save.feet[x]?.[0]?.c), free = INKS.map((c, i) => i).filter(i => !used.includes(INKS[i])), start = one ? 0 : mine >= 0 ? mine : free[(this.save.solved + 1) % free.length] ?? 0;
     const inks = colors.map((c, i) => { const b = press('cm-pot', 'paint', () => { paper.color = c; for (const o of inks) o.classList.toggle('is-on', o === b); this.play('tap'); }); b.style.setProperty('--c', c); b.classList.toggle('is-on', i === start); return b; }); pots.append(...inks);
     const undo = press('cm-undo', 'Undo', () => paper.undo()); undo.innerHTML = iconSVG('undo'); const go = press('cm-next', 'Done with this foot'); go.innerHTML = iconSVG('next'); sheet.append(pots, undo, go);
     const show = m => { go.classList.toggle('is-ready', m.length > 0); go.disabled = !m.length; undo.disabled = !m.length; };
@@ -135,7 +135,7 @@ class Mystery {
     await this.until(done => { for (const t of ['pointerup', 'click']) go.addEventListener(t, () => { if (paper.marks.length && !paper.live) done(true); }); });
     if (!this.alive) return; this.save.feet[id] = paper.marks; paper.destroy(); this.paper = null; clearTimeout(this.giggleOff); this.play('market_stamp'); await this.closeSheet();
   }
-  laughOf(id) { return id === 'chellar' ? 'purr' : id === 'ishan' ? 'baby_laugh' : 'giggle'; }
+  laughOf(id) { return id === 'chellar' ? 'purr' : id === 'ishan' ? 'baby_laugh' : ['daddy', 'dada'].includes(id) ? 'cat_chuckle' : 'cat_laugh'; }
 
   // ------------------------------------------------------------------ one more look, then the lamp
   async ready() {
@@ -152,14 +152,14 @@ class Mystery {
 
   // ------------------------------------------------------------------ lights out
   setNight(on) { this.night.classList.toggle('is-on', on); this.root.classList.toggle('is-dark', on); if (!on) { this.eyes.hidden = true; this.torch(null); } }
-  torch(p) { this.beam = p; if (p) { this.night.style.setProperty('--x', p.x + 'px'); this.night.style.setProperty('--y', p.y + 'px'); } this.night.classList.toggle('is-lit', !!p); }
+  torch(p) { this.beam = p; if (p) this.shade.style.transform = `translate(${p.x}px,${p.y}px) translate(-50%,-50%)`; this.night.classList.toggle('is-lit', !!p); }
   async dark() {
-    const c = this.case; this.cord.classList.remove('is-ready'); this.setPhase('dark'); this.play('toy_click'); this.setNight(true); this.setLine([]); this.clearTrails();
+    const c = this.case; this.cord.classList.remove('is-ready'); this.setPhase('dark'); this.play('cat_light'); this.setNight(true); this.setLine([]); this.clearTrails();
     this.trails = trailsOf(c).map(t => ({ ...t })); await this.makeTrails(false); if (!this.alive) return;
     this.play('snore'); await this.wait(900); if (!this.alive) return; this.say('cat_shine');
     const own = this.trails.find(t => t.to === c.plan); await Promise.all([(async () => { for (const t of this.main()) { await this.sneak(t); if (!this.alive) return; if (c.second && t.who === c.thief) await this.wait(500); } })(), own ? this.prowl(own) : null]); if (!this.alive) return;
     await this.wait(350); this.setPhase('off'); this.cord.classList.add('is-ready'); this.say('cat_lights_on');
-    await this.until(done => { this.pulled = done; }); if (!this.alive) return; this.cord.classList.remove('is-ready'); this.play('toy_click'); this.setNight(false); await this.look();
+    await this.until(done => { this.pulled = done; }); if (!this.alive) return; this.cord.classList.remove('is-ready'); this.play('cat_light'); this.setNight(false); await this.look();
   }
   open() { return this.main().filter(t => !this.found.includes(t.who)); }
   main() { return this.trails.filter(t => t.to === 'cookies' || t.to === 'hide'); }
@@ -183,11 +183,11 @@ class Mystery {
     const c = this.case, q = this.quilt, img = q.firstChild, H = () => this.L.person * (.35 + PEOPLE[trail.who].size * .72); q.hidden = false; q.classList.remove('is-lump'); let foot = 0;
     const put = (p, t, still) => { img.style.height = H() + 'px'; q.style.zIndex = 10 + Math.round(p.y); q.style.transform = `translate(${p.x}px,${p.y + 6}px) rotate(${still ? 0 : Math.sin(t * 60) * 4}deg)`; };
     const show = n => { const s = catArt('quilt-' + n); if (!img.src.endsWith(s)) img.src = s; };
-    const caught = on => { if (on) { show('c'); this.play('squeak'); this.hop(img, 'shake'); } else { show('a'); this.play('giggle'); } };
-    await this.walk({ path: () => this.pathOf(trail), ms: this.pathOf(trail) === this.L.trail ? 5600 : 2900, spots: trail.spots, onPlace: put, caught, onStep: (s, i) => { foot ^= 1; show(foot ? 'b' : 'a'); trail.nodes[i]?.classList.add('is-on'); this.play('heel_tap'); } }); if (!this.alive) return;
-    show('c'); await this.wait(420); if (!this.alive) return; this.play('crunch'); this.setCookies(this.eaten + 1); this.crumbs(this.table); this.hop(img); await this.wait(850); if (!this.alive) return;
+    const caught = on => { if (on) { show('c'); this.play('cat_hold'); this.hop(img, 'shake'); } else { show('a'); this.play(this.laughOf(trail.who)); } };
+    await this.walk({ path: () => this.pathOf(trail), ms: this.pathOf(trail) === this.L.trail ? 5600 : 2900, spots: trail.spots, onPlace: put, caught, onStep: (s, i) => { foot ^= 1; show(foot ? 'b' : 'a'); trail.nodes[i]?.classList.add('is-on'); this.play('cat_print'); } }); if (!this.alive) return;
+    show('c'); await this.wait(420); if (!this.alive) return; this.play('cat_crunch'); this.setCookies(this.eaten + 1); this.crumbs(this.table); this.hop(img); await this.wait(850); if (!this.alive) return;
     if (hides(c)) {
-      q.classList.add('is-back'); await this.walk({ path: () => this.L.hideTrail, ms: 4200, spots: trail.after, onPlace: put, caught, onStep: (s, i) => { foot ^= 1; show(foot ? 'b' : 'a'); trail.afterNodes[i]?.classList.add('is-on'); this.play('heel_tap'); } }); q.classList.remove('is-back'); if (!this.alive) return; if (c.trick === 'hide') this.lump(); else { q.hidden = true; this.play('giggle'); }
+      q.classList.add('is-back'); await this.walk({ path: () => this.L.hideTrail, ms: 4200, spots: trail.after, onPlace: put, caught, onStep: (s, i) => { foot ^= 1; show(foot ? 'b' : 'a'); trail.afterNodes[i]?.classList.add('is-on'); this.play('cat_print'); } }); q.classList.remove('is-back'); if (!this.alive) return; if (c.trick === 'hide') this.lump(); else { q.hidden = true; this.play('giggle'); }
     } else { this.play('patter'); const a = this.pathOf(trail).at(-1), out = [a, { x: this.L.W * 1.25, y: a.y + this.L.H * .08 }]; await this.walk({ path: () => out, ms: 1300, onPlace: put, caught }); if (this.alive) q.hidden = true; }
   }
   lump() { const q = this.quilt, img = q.firstChild, p = this.L.lump; q.hidden = false; q.classList.add('is-lump'); img.src = catArt('quilt-c'); img.style.height = p.h * (.5 + PEOPLE[this.case.thief].size * .5) + 'px'; q.style.zIndex = 10 + p.y; q.style.transform = `translate(${p.x}px,${p.y}px)`; }
@@ -246,11 +246,12 @@ class Mystery {
     if (cancelled) { f.away = false; this.pose(f, 'stand'); if (f.home) this.place(f, f.home); return; }
     if (!h.up) { void this.test(f); return; }   // a tap: they walk over by themselves
     if (h.p.y < this.L.line.y + this.L.H * .03) { this.pose(f, 'stand'); this.play('place'); void this.goHome(f); return; }
+    if (this.case.trick === 'door' && h.p.x < this.L.door.x + this.L.door.w && h.p.y < this.L.line.y) { void this.goHome(f); void this.nab(); return; }
     if (this.case.trick === 'hide' && Math.hypot(h.p.x - this.L.lump.x, h.p.y - this.L.lump.y + this.L.lump.h / 2) < this.L.lump.h * .5) { void this.unwrap(); void this.goHome(f); return; }
     void this.test(f, { x: Math.max(50, Math.min(this.L.W - 50, h.p.x)), y: Math.max(this.L.line.y + this.L.H * .1, Math.min(this.L.H * .91, h.p.y + this.height(f.id) * .45)) });
   }
   async move(f, to, ms = 520) { const a = { x: f.x, y: f.y }; const n = 14, k = Array.from({ length: n + 1 }, (_, i) => { const t = i / n; return { transform: `translate(${a.x + (to.x - a.x) * t}px,${a.y + (to.y - a.y) * t - Math.abs(Math.sin(t * Math.PI * 3)) * 16}px)` }; }); this.place(f, to); if (!calm() && f.el.animate) await f.el.animate(k, { duration: ms }).finished.catch(() => {}); return this.alive; }
-  async goHome(f) { this.pose(f, 'stand'); await this.move(f, f.home); f.away = false; }
+  async goHome(f) { this.pose(f, 'stand'); await this.move(f, f.home); f.away = false; if (this.alive && f.home) this.place(f, f.home); }   // she may have turned the iPad meanwhile
   /** Stand somebody on the floor beside the thief's print and see whether it is the same foot. */
   async test(f, spot = null) {
     if (this.phase !== 'look') return; this.setPhase('test'); f.away = true; if (this.found.includes(f.id)) { f.away = false; this.pose(f, 'stand'); this.hop(f.el.firstChild, 'chew'); this.play('munch'); await this.goHome(f); this.setPhase('look'); return; }
@@ -280,26 +281,23 @@ class Mystery {
     this.setCookies(this.eaten + 1); this.play('crunch'); this.crumbs(this.table, 5); this.keep('look'); await this.wait(500); if (!this.alive) return; this.play('munch'); t.classList.add('is-chewing'); this.crumbs(t.firstChild, 9); this.hop(t.firstChild, 'chew'); await this.wait(1100); t.classList.remove('is-chewing');
   }
   async unwrap() { if (this.phase !== 'look' || this.quilt.hidden) return; this.setPhase('test'); const q = this.quilt, id = this.case.thief, p = this.L.lump; this.play('sheet_swish'); this.setLine([...this.line, id]); const f = this.fig(id); f.away = true; this.place(f, p); q.animate?.([{ opacity: 1 }, { transform: `translate(${p.x + 60}px,${p.y - this.L.H * .5}px) rotate(50deg)`, opacity: 0 }], { duration: 520, easing: 'ease-in' }); await this.wait(480); if (!this.alive) return; q.hidden = true; this.hop(f.el.firstChild, 'shake'); this.play('giggle'); await this.wait(800); if (!this.alive) return; this.setPhase('look'); await this.test(f, { x: p.x + this.L.foot, y: p.y + this.L.H * .04 }); }
-  /** Daddy, in the doorway, being very funny about it. Past, back past in reverse, past
-   *  again spinning, and then his head, never where she last saw it. She has to nab him. */
+  /** Daddy goes by the doorway. Once, and short: forwards, backwards or spinning, a different
+   *  way each time. (His whole doorway routine belongs to Ba's door in Draw the way.) The
+   *  prints lead here, so she only has to look where they go and tap. */
   async prance(short = false) {
-    const turn = this.pranceId = (this.pranceId || 0) + 1, on = () => this.alive && this.pranceId === turn && this.case?.trick === 'door' && ['look', 'test'].includes(this.phase), d = this.dad, W = () => this.L.door.w, H = () => this.L.door.h; this.nabs = 0; this.popped = false;
-    const pass = (from, to, ms, spin) => this.until(done => {
-      const t0 = performance.now(); let step = -1; d.hidden = false; d.className = 'cm-dad'; if (calm()) ms *= .6;
-      const tick = now => { if (!on()) { d.hidden = true; done(false); return; } const t = Math.min(1, (now - t0) / ms), n = Math.floor((now - t0) / 260); if (n !== step) { step = n; this.lastTouch = now; const src = catArt(spin ? 'daddy-spin' : n % 2 ? 'daddy-walk-b' : 'daddy-walk-a'); if (!d.src.endsWith(src)) d.src = src; this.play(spin ? 'whoosh' : 'heel_tap'); }
-        const x = (from + (to - from) * t) * W(), turnX = spin ? Math.cos((now - t0) / 95) : 1; d.style.height = H() * .97 + 'px'; d.style.transform = `translate(${x}px,${H() - Math.abs(Math.sin((now - t0) / 165)) * 9}px) translate(-50%,-100%) scaleX(${turnX})`; if (t >= 1) { d.hidden = true; done(true); return; } requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
+    const turn = this.pranceId = (this.pranceId || 0) + 1, on = () => this.alive && this.pranceId === turn && this.case?.trick === 'door' && ['look', 'test'].includes(this.phase), d = this.dad;
     const gap = async ms => await this.wait(ms) && on();
-    if (!await gap(short ? 600 : 3400)) return;
-    if (!short) { if (!await pass(-.6, 1.6, 2300)) return; if (!await gap(900)) return; if (!await pass(1.6, -.6, 2300)) return; if (!await gap(900)) return; if (!calm()) { if (!await pass(-.6, 1.6, 2100, true)) return; } if (!await gap(1100)) return; }
-    const at = [.70, .28, .95, .48, .16, .80]; let i = 0;
-    while (on()) {
-      const y = at[i % at.length], right = i % 2 === 1, face = ['peek', 'silly', 'crumbs'][i % 3]; i++; if (i < 5) this.lastTouch = performance.now(); d.src = catArt('daddy-' + face); d.hidden = false; d.className = 'cm-dad is-head' + (right ? ' is-right' : ''); d.style.height = Math.min(W() * .86, H() * .62) + 'px'; d.style.transform = ''; d.style.top = y * H() + 'px'; void d.offsetWidth; d.classList.add('is-out'); this.popped = true; this.play(i % 2 ? 'spring' : 'boing');
-      const seen = this.nabs; for (let k = 0; k < 11 && this.nabs === seen; k++) { await this.wait(200); if (!on()) { d.hidden = true; return; } }
-      this.popped = false; d.classList.remove('is-out'); if (this.nabs !== seen) this.play('giggle'); if (this.nabs >= 3) { d.hidden = true; void this.nab(); return; } if (!await gap(this.nabs !== seen ? 480 : 900)) { d.hidden = true; return; }
+    for (let i = this.save.solved, first = true; ; i++, first = false) {
+      if (!await gap(first ? (short ? 1500 : 3800) : 15000)) return; const way = calm() ? 0 : i % 3, from = way === 0 ? 1.6 : -.6, to = 1 - from;   // 0 backwards, 1 spinning, 2 just walking by
+      await this.until(done => {
+        const t0 = performance.now(), ms = 2300; let step = -1; d.hidden = false;
+        const tick = now => { if (!on()) { d.hidden = true; done(); return; } const t = Math.min(1, (now - t0) / ms), n = Math.floor((now - t0) / 260), H = this.L.door.h, W = this.L.door.w;
+          if (n !== step) { step = n; this.lastTouch = now; const src = catArt(way === 1 ? 'daddy-spin' : n % 2 ? 'daddy-walk-b' : 'daddy-walk-a'); if (!d.src.endsWith(src)) d.src = src; this.play(way === 1 ? 'whoosh' : 'heel_tap'); }
+          d.style.height = H * .97 + 'px'; d.style.transform = `translate(${(from + (to - from) * t) * W}px,${H - Math.abs(Math.sin((now - t0) / 165)) * 9}px) translate(-50%,-100%) scaleX(${way === 1 ? Math.cos((now - t0) / 95) : 1})`; if (t >= 1) { d.hidden = true; done(); return; } requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
+      if (!on()) return;
     }
-    d.hidden = true;
   }
-  async nab() { if (this.phase !== 'look') { void this.prance(true); return; } this.setPhase('test'); const id = this.case.thief, p = { x: this.L.door.x + this.L.door.w * .5, y: this.L.line.y }; this.play('cheer'); this.setLine([...this.line, id]); const f = this.fig(id); f.away = true; this.place(f, p); this.hop(f.el.firstChild, 'shake'); await this.wait(800); if (!this.alive) return; this.setPhase('look'); await this.test(f); }
+  async nab() { if (this.phase !== 'look') return; this.pranceId++; this.dad.hidden = true; this.setPhase('test'); const id = this.case.thief, p = { x: this.L.door.x + this.L.door.w * .5, y: this.L.line.y }; this.play('giggle'); this.setLine([...this.line, id]); const f = this.fig(id); f.away = true; this.place(f, p); this.hop(f.el.firstChild, 'shake'); await this.wait(800); if (!this.alive) return; this.setPhase('look'); await this.test(f); }
   /** What Chellar was really doing. His own prints lead to it, and she may look any time. */
   async showPlan(auto = false) {
     if (this.planUp || !this.case || !(auto || ['look', 'ready'].includes(this.phase))) return; const c = this.case, plan = PLANS[c.plan];
@@ -361,7 +359,7 @@ class Mystery {
     this.cord.addEventListener('pointermove', e => { if (cord?.id !== e.pointerId) return; const d = Math.max(0, Math.min(70, e.clientY - cord.y)); this.cord.style.translate = `0 ${d}px`; });
     const pull = () => { if (!cord) return; cord = null; this.cord.style.translate = ''; this.hop(this.cord.firstChild, 'nod'); const go = this.pulled; this.pulled = null; go?.(); };
     this.cord.addEventListener('pointerup', pull); this.cord.addEventListener('pointercancel', () => { cord = null; this.cord.style.translate = ''; }); this.cord.addEventListener('keydown', e => { if (e.key === 'Enter') { cord = {}; pull(); } });
-    this.doorway.addEventListener('pointerdown', () => { if (this.phase !== 'look' || this.case?.trick !== 'door') return; if (this.popped) { this.popped = false; this.nabs++; } else if (!this.dad.hidden) { this.play('giggle'); this.hop(this.doorway, 'pulse'); } });
+    this.doorway.addEventListener('pointerdown', () => { if (this.phase !== 'look' || this.case?.trick !== 'door') return; void this.nab(); });
     this.quilt.addEventListener('click', () => { if (this.phase === 'look' && this.quilt.classList.contains('is-lump')) void this.unwrap(); });
   }
   centre(node) { const r = node.getBoundingClientRect(), o = this.root.getBoundingClientRect(); return { x: r.left - o.left + r.width / 2, y: r.top - o.top + r.height / 2 }; }

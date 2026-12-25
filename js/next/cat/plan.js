@@ -44,8 +44,8 @@ export function nextFaces(state, rnd = Math.random) {
 }
 
 /** One night. The first six are chosen so each one breaks what the last one taught:
- *  Dada did it, not the cat · Daddy is fooling about in the doorway · this time it WAS the cat · the thief
- *  is hiding in the room · it was Rayna, walking in her sleep · two of them. Then they shuffle. */
+ *  Dada did it, not the cat · the prints go out of the door to Daddy · this time it WAS the cat ·
+ *  it was Rayna, walking in her sleep · two of them · the thief is still in the room. Then they shuffle. */
 export function planCase(state, { invited = null, rnd = Math.random } = {}) {
   const n = state.solved, recent = state.caught.slice(-2).map(c => c.who);
   const others = skip => { const last = state.casts.at(-1) || []; return shuffle(GUESTS.filter(id => !skip.includes(id)), rnd).sort((a, b) => last.includes(b) - last.includes(a)); };
@@ -53,7 +53,7 @@ export function planCase(state, { invited = null, rnd = Math.random } = {}) {
   if (n === 0) { cast = ['dada']; thief = 'dada'; plan = 'milk'; }
   else {
     const who = GUESTS.includes(invited) ? invited : nextFaces(state, rnd)[0];
-    let kind = ['', 'door', 'cat', 'hide', 'rayna', 'pair'][n];
+    let kind = ['', 'door', 'cat', 'rayna', 'pair', 'hide'][n];
     if (!kind) { const deck = ['plain', 'plain', 'hide', 'cat', 'rayna', 'door', 'pair', 'pair'].filter(k => !(k === 'door' && recent.includes('daddy')) && k !== state.kinds.at(-1) && !(k === 'cat' && recent.includes('chellar')) && !(k === 'rayna' && recent.includes('rayna'))); kind = pick(deck, rnd); }
     if (n >= 7 && n % 3 === 1) pots = 'one';   // one pot of chocolate: the colour no longer tells, only what she drew
     const crowd = n >= 6 && pots === 'all' && kind !== 'door' ? 3 : 2, alone = { rayna: 'rayna', door: 'daddy' }[kind];

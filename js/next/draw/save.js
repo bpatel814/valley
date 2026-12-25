@@ -39,7 +39,7 @@ export function cleanLines(value, budget = OPEN_POINTS) {
 // A trip is three problems and the den, and each problem gives the den one thing it needs:
 // something to hang the blanket on, a roof, and a light. `gap`, `rain` and `dark` are the
 // first trip; after that the pool takes turns.
-export const POOL = Object.freeze({ way: ['gap', 'wall'], sky: ['rain', 'wind'], end: ['dark'] }); // 'cart' joins when its painting is in
+export const POOL = Object.freeze({ way: ['gap', 'wall'], sky: ['rain', 'wind'], end: ['dark', 'cart', 'door'] });
 export const SLOTS = Object.freeze(Object.keys(POOL));
 export const PROBLEMS = Object.freeze(Object.values(POOL).flat());
 export const ACTS = Object.freeze([...PROBLEMS, 'den']);
@@ -88,9 +88,11 @@ export function washedOut(lines, from = 350, to = 640) {
   }
   return out;
 }
+/** A half-written name on a door, as the word strip gave it. */
+function boardOf(b) { if (!b || typeof b.word !== 'string' || !/^[A-Z]{1,12}$/.test(b.word) || !b.state || typeof b.state !== 'object') return null; try { return JSON.stringify(b.state).length < 400000 ? { word: b.word, state: b.state } : null; } catch { return null; } }
 export function restoredDraw(raw) {
   const s = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
-  const now = s.now && ACTS.includes(s.now.act) ? { act: s.now.act, lines: cleanLines(s.now.lines), ink: whole(s.now.ink) % INKS.length, tries: whole(s.now.tries), helped: s.now.helped === true } : null;
+  const now = s.now && ACTS.includes(s.now.act) ? { act: s.now.act, lines: cleanLines(s.now.lines), ink: whole(s.now.ink) % INKS.length, tries: whole(s.now.tries), helped: s.now.helped === true, ...(boardOf(s.now.board) ? { board: boardOf(s.now.board) } : {}) } : null;
   return { v: 1, trips: whole(s.trips), crossed: whole(s.crossed), made: madeOf(s.made), now,
     skill: numbers(s.skill, PROBLEMS), last: numbers(s.last, PROBLEMS), plan: (Array.isArray(s.plan) ? s.plan : []).filter(act => PROBLEMS.includes(act)).slice(0, 3),
     kept: (Array.isArray(s.kept) ? s.kept : []).filter(k => typeof k?.act === 'string').slice(-MAX_KEPT)

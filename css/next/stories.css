@@ -1,0 +1,25 @@
+/* The story room: four covers she can see herself in, then one story, full screen. */
+.sr { position: absolute; inset: 0; overflow: hidden; background: #f3dcc0; touch-action: none; user-select: none; -webkit-user-select: none; }
+.sr [hidden] { display: none !important; }
+.sr-shelf, .sr-wall, .sr-scene { position: absolute; inset: 0; }
+.sr-wall img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.sr-wall .is-tall, .sr.is-upright .sr-wall .is-wide { display: none; }
+.sr.is-upright .sr-wall .is-tall { display: block; }
+.sr-scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.sr-grid { position: absolute; left: 12%; right: 12%; top: 5%; bottom: 5%; display: grid; grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr)); gap: 26px 34px; }
+.sr.is-upright .sr-grid { left: 9%; right: 9%; top: 13%; bottom: 14%; grid-template: repeat(4, minmax(0, 1fr)) / minmax(0, 1fr); gap: 20px; }
+.sr-cover { position: relative; min-width: 0; min-height: 0; padding: 0; border: 9px solid #fff6df; border-radius: 24px; overflow: visible; background: #fff6df; box-shadow: 0 0 0 4px #5b3a2c, 0 10px 0 1px #c98f52, 0 20px 26px rgb(60 34 20 / .35); transition: transform .16s ease-out; }
+.sr-cover:nth-child(odd) { rotate: -.8deg; } .sr-cover:nth-child(even) { rotate: .8deg; }
+.sr-cover:active { transform: translateY(6px) scale(.985); }
+.sr-cover canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; border-radius: 15px; pointer-events: none; }
+.sr-ribbon { position: absolute; right: 26px; top: -16px; width: 40px; height: 92px; background: #e0483e; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%); }
+.sr-old { position: absolute; right: 12px; bottom: 14px; width: 104px; height: 84px; padding: 0; border: 0; background: none; }
+.sr-old img, .sr-book img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 4px 3px rgb(60 34 20 / .4)); pointer-events: none; }
+.sr-book { position: absolute; left: 22px; top: 136px; width: 84px; height: 72px; padding: 0; border: 0; background: none; }
+.sr-undo { position: absolute; left: 24px; top: 220px; width: 72px; height: 72px; padding: 9px; border: 0; border-radius: 22px; background: #fff6df; box-shadow: 0 4px 0 #cfa86a, 0 7px 12px rgb(50 30 20 / .3); }
+.sr-undo img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.sr-undo:active { transform: translateY(3px); box-shadow: 0 1px 0 #cfa86a; }
+.sr-again { position: absolute; right: 26px; bottom: 26px; width: 132px; height: 132px; padding: 26px; border: 7px solid #e39a37; border-radius: 50%; background: #fff6df; color: #2c8f5d; box-shadow: 0 7px 0 #b87427, 0 14px 24px rgb(50 30 20 / .32); animation: sr-in .5s cubic-bezier(.3, 1.6, .5, 1); }
+.sr-again svg { width: 100%; height: 100%; }
+@keyframes sr-in { from { transform: scale(.2); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .sr-again { animation: none; } }

@@ -26,6 +26,10 @@ import {
 // Her own kite and its paper load when a roof or its sky opens, not when the game starts.
 let mineKit = null;
 const withMine = () => import('../next/my-kite.js').then(kit => (mineKit = kit)).catch(() => null);
+// And the one that carried Bear over the windy valley (js/next/draw), once she has drawn one.
+let windKite = null;
+const withWind = () => import('../next/draw/kite.js').then(async kit => { const kite = await kit.loadKite(); windKite = kite ? kit.kiteCanvas(kite) : null; return windKite; }).catch(() => null);
+function windPaper(cls = '') { const el = node('span', 'kite-paper is-painted is-wind ' + cls), copy = windKite.cloneNode(); copy.getContext('2d').drawImage(windKite, 0, 0); el.append(copy); return el; }
 
 const art = 'assets/art/final/';
 export const patangArt = color => art + 'january/patang-' + color + '.webp';
@@ -129,6 +133,7 @@ export function paintJanuarySky(host, date = seasonNow()) {
     distantKites(sky, Math.min(20, colors.length + festival), colors);
     // The one she drew flies among them, bigger than the rest.
     void withMine().then(kit => kit?.loadKite() || []).then(marks => { if (!sky.isConnected || !marks.length) return; const mine = mineKit.herKite(marks, 'kite-distant is-mine'); place(mine, .3, .2); sky.append(mine); });
+    void withWind().then(kite => { if (!kite || !sky.isConnected) return; const wind = windPaper('kite-distant is-mine'); place(wind, .56, .16); sky.append(wind); });
   });
   return sky;
 }
@@ -440,18 +445,22 @@ export function openKiteRoof(root, { onClose, showAlbum, date = seasonNow() }) {
     mineEl.hidden = true; ring.hidden = true; falling.hidden = true; reel.hidden = true; plate.hidden = true; end.hidden = true;
     rayna.src = raynaRest();
     choices.replaceChildren();
-    const picks = todaysChoices(date);
+    const picks = windKite ? todaysChoices(date).slice(0, 2) : todaysChoices(date);
     picks.forEach((c, i) => {
       const b = button('Fly the ' + c + ' kite', 'kite-choice', () => launch(c, b));
       b.append(patang(c));
       b.style.setProperty('--i', i);
       choices.append(b);
     });
+    if (windKite) {
+      const wind = button('Fly the kite from the windy hill', 'kite-choice kite-choice--wind', () => launch('wind', wind));
+      wind.append(windPaper()); wind.style.setProperty('--i', picks.length); choices.append(wind);
+    }
     // A white one she draws on herself. Once drawn it is hers, and it waits for her here.
     if (mineKit) {
       const own = button(herMarks.length ? 'Fly the kite I drew' : 'Draw my own kite', 'kite-choice kite-choice--hers', () => drawOwn(own));
       own.append(mineKit.herKite(herMarks), node('span', 'kite-pencil'));
-      own.style.setProperty('--i', picks.length);
+      own.style.setProperty('--i', choices.children.length);
       choices.append(own);
     }
     choices.hidden = false;
@@ -494,7 +503,7 @@ export function openKiteRoof(root, { onClose, showAlbum, date = seasonNow() }) {
     mine.x = (fb.left - box.left + fb.width / 2) / W;
     mine.y = (fb.top - box.top + fb.height / 2) / H;
     mine.vx = 0; mine.vy = -300;
-    mineEl.replaceChildren(c === 'mine' ? mineKit.herKite(herMarks) : patang(c));
+    mineEl.replaceChildren(c === 'mine' ? mineKit.herKite(herMarks) : c === 'wind' ? windPaper() : patang(c));
     mineEl.hidden = false;
     choices.hidden = true;
     phase = 'fly';
@@ -978,7 +987,7 @@ export function openKiteRoof(root, { onClose, showAlbum, date = seasonNow() }) {
     if (view.open) repaint(view);
   });
   const wait = ms => new Promise(ok => setTimeout(ok, ms));
-  Promise.all([loadRoof(), Promise.race([hasArt(patangArt('red')), wait(1500)]), withMine().then(kit => kit?.loadKite() || [])]).then(([saved, ok, drawn]) => {
+  Promise.all([loadRoof(), Promise.race([hasArt(patangArt('red')), wait(1500)]), withMine().then(kit => kit?.loadKite() || []), withWind()]).then(([saved, ok, drawn]) => {
     if (!view.open) return;
     herMarks = drawn;
     if (ok === true && !painted) { painted = true; repaint(view); }

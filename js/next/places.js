@@ -10,8 +10,8 @@ export const HOME_PLACES = Object.freeze([
   { id: 'draw', route: 'bridge', label: 'Draw a picture', sound: 'pop', line: 'ui_lets_draw' },
   { id: 'names', route: 'words-room', label: 'Write a name with the unicorn', sound: 'sparkle', line: 'ui_write_your_name' },
   { id: 'ba', route: 'ba-house', looks: 'grandma', label: 'Visit Ba', sound: 'door', line: 'halloween_ba_knock' },
-  { id: 'cat', route: 'animal-friends', label: 'Chellar', sound: 'meow', line: 'object_cat' },
-  { id: 'stories', route: 'stories', label: 'Stories', sound: 'chime', line: 'play_stage_invite' },
+  { id: 'cat', route: 'cat-mystery', was: 'animal-friends', label: 'Chellar', sound: 'meow', line: 'object_cat' },
+  { id: 'stories', route: 'story-room', was: 'stories', looks: 'stories', label: 'Stories', sound: 'chime', line: 'play_stage_invite' },
   { id: 'way', route: 'draw-room', label: 'Draw a way for Bear', sound: 'pop', art: 'assets/art/final/next/way-door.webp' },
 ].map(Object.freeze));
 
@@ -24,6 +24,17 @@ export const LANE_PLACES = Object.freeze([
   { id: 'garden', route: 'garden', label: 'Caterpillar garden', sound: 'nibble', line: 'ui_lets_feed' },
   { id: 'paint', route: 'studio', label: 'Paint and stamp', sound: 'pop', line: 'family_mural_intro' },
 ].map(Object.freeze));
+
+// Past the bridge and round the bend: the big new places. A door stands here as soon as
+// its room is in the game, so nothing has to be moved to make space for it.
+export const BEND_PLACES = Object.freeze([
+  { id: 'fire', route: 'fire-rescue', label: 'The elephant fire engine', sound: 'mandir_trumpet', art: 'assets/art/final/next/fire/engine-calm.webp' },
+  { id: 'till', route: 'toy-till', label: 'The toy till', sound: 'shop_coin', art: 'assets/art/final/next/shop/till.webp' },
+].map(Object.freeze));
+export const ALL_PLACES = Object.freeze([...HOME_PLACES, ...LANE_PLACES, ...BEND_PLACES]);
+
+/** The room behind a door today: the new one once it is in the game, else the one it replaces. */
+export function doorNow(place, open) { return open(place.route) ? place : place.was && open(place.was) ? { ...place, route: place.was } : null; }
 
 // Rooms a grown-up can switch back on. They stand past the lane, six to a page.
 export const EXTRA_ROUTES = Object.freeze(['picnic', 'music-band', 'play-stage', 'treehouse', 'discovery', 'build-lab',
@@ -45,6 +56,7 @@ export const PAGES = Object.freeze({
       boat: { x: 1068, foot: 508, w: 184, h: 180 }, garden: { x: 200, foot: 776, w: 166, h: 224 },
       paint: { x: 560, foot: 786, w: 268, h: 226 }, tree: { x: 372, foot: 560, w: 190, h: 128 }, line: { x: 872, foot: 760, w: 270, h: 118 },
     },
+    bend: { fire: { x: 350, foot: 690, w: 430, h: 380 }, till: { x: 850, foot: 690, w: 300, h: 290 } },
     grid: { columns: 3, top: 360, w: 170, h: 170 } },
   tall: { w: 820, h: 1180,
     home: {
@@ -60,6 +72,7 @@ export const PAGES = Object.freeze({
       boat: { x: 690, foot: 800, w: 206, h: 202 }, garden: { x: 180, foot: 860, w: 180, h: 242 },
       paint: { x: 300, foot: 1130, w: 290, h: 244 }, tree: { x: 640, foot: 1060, w: 210, h: 142 }, line: { x: 590, foot: 960, w: 270, h: 118 },
     },
+    bend: { fire: { x: 400, foot: 640, w: 480, h: 420 }, till: { x: 440, foot: 1070, w: 320, h: 310 } },
     grid: { columns: 2, top: 520, w: 190, h: 190 } },
   phone: { w: 390, h: 844,
     home: {
@@ -75,6 +88,7 @@ export const PAGES = Object.freeze({
       boat: { x: 302, foot: 492, w: 116, h: 114 }, garden: { x: 88, foot: 520, w: 104, h: 140 },
       paint: { x: 122, foot: 712, w: 170, h: 143 }, tree: { x: 300, foot: 640, w: 118, h: 80 }, line: { x: 268, foot: 800, w: 210, h: 92 },
     },
+    bend: { fire: { x: 195, foot: 420, w: 250, h: 220 }, till: { x: 205, foot: 720, w: 180, h: 174 } },
     grid: { columns: 2, top: 260, w: 124, h: 124 } },
   short: { w: 844, h: 390,
     home: {
@@ -90,6 +104,7 @@ export const PAGES = Object.freeze({
       boat: { x: 640, foot: 262, w: 104, h: 102 }, garden: { x: 150, foot: 378, w: 90, h: 122 },
       paint: { x: 360, foot: 380, w: 142, h: 120 }, tree: { x: 520, foot: 370, w: 112, h: 76 }, line: { x: 690, foot: 376, w: 200, h: 88 },
     },
+    bend: { fire: { x: 270, foot: 350, w: 240, h: 212 }, till: { x: 590, foot: 350, w: 170, h: 164 } },
     grid: { columns: 6, top: 200, w: 96, h: 96 } },
 });
 

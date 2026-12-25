@@ -12,8 +12,8 @@
 .dw-undo:active { transform: translateY(3px); box-shadow: 0 1px 0 #cfa86a; }
 .dw-undo[hidden], .dw-moon[hidden] { display: none; }
 .dw.is-over .dw-crayons, .dw.is-over .dw-undo { opacity: 0; pointer-events: none; }
-.dw.is-tall .dw-crayons { left: 6px; bottom: 34px; gap: 0; }
-.dw.is-tall .dw-crayon { width: 50px; height: 84px; }
+.dw.is-tall .dw-crayons { left: 10px; bottom: 30px; gap: 10px; }
+.dw.is-tall .dw-crayon { width: 64px; height: 94px; }
 .dw.is-left .dw-crayons { left: auto; right: 18px; }
 .dw.is-left .dw-undo { left: auto; right: 24px; }
 @keyframes dw-in { from { transform: scale(.2); opacity: 0; } }
@@ -25,3 +25,10 @@
 .dw.is-asleep > :not(.goodnight, .home, .mute) { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .dw-moon { animation: none; } .dw-curtain { transition: none; } }
 .reduced-motion .dw-moon { animation: none; }
+
+/* The name board on somebody's door: the word strip lies on the painted wood. */
+.dw-board { position: absolute; z-index: 2; transition: opacity .3s; animation: dw-board .45s ease-out backwards; --nx-tool: clamp(52px, 8vmin, 68px); }
+.dw-board.is-leaving { opacity: 0; pointer-events: none; }
+@keyframes dw-board { from { opacity: 0; transform: translateY(-8px); } }
+.dw[data-act="door"] .dw-crayons, .dw[data-act="door"] .dw-undo { display: none; }
+@media (prefers-reduced-motion: reduce) { .dw-board { animation: none; transition: none; } }

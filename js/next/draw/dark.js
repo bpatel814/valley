@@ -21,6 +21,8 @@ export function darkLayout(W, H) {
 export class DarkAct extends WayScene {
   constructor(options) {
     super(options);
+    // Later on a line only just glows, and it is the closed shapes that shine.
+    this.asks = ['way_dark']; this.dim = LIGHT.line * (this.hard ? .62 : 1);
     this.read = readLight([]); this.flies = []; this.seen = new Set(); this.night = 0;
     if (this.lines.length) { this.skipIntro(); this.settle({ resumed: true }); }
   }
@@ -46,22 +48,22 @@ export class DarkAct extends WayScene {
   /** Everything that shines now, the line in her hand included. */
   shining() {
     const live = this.live && this.live.p.length > 1 ? this.live : null;
-    if (live && (this.liveAt || 0) + 70 < this.clock) { this.liveAt = this.clock; const l = lamp(live.p); this.liveLamp = { ...l, lamp: false, reach: l.knot && !this.calm ? LIGHT.line * (.5 + .3 * Math.sin(this.clock / 37)) : LIGHT.line }; }
+    if (live && (this.liveAt || 0) + 70 < this.clock) { this.liveAt = this.clock; const l = lamp(live.p, this.dim); this.liveLamp = { ...l, lamp: false, reach: l.knot && !this.calm ? this.dim * (.5 + .3 * Math.sin(this.clock / 37)) : this.dim }; }
     if (!live) this.liveLamp = null;
     return [...this.lamps(), ...(this.liveLamp?.at?.length ? [this.liveLamp] : []), ...this.blooming()];
   }
   /** Just lifted: it stays lit, and a closed shape opens out into the lamp it is. */
   blooming() {
     const fresh = this.lines.filter(line => line.fresh);
-    return fresh.map(line => { line.lamp ||= lamp(line.p); const l = line.lamp; return l.knot ? null : { ...l, reach: l.lamp ? lerp(LIGHT.line, l.reach, ease((this.clock - this.since) / 400)) : l.reach }; }).filter(l => l?.at.length);
+    return fresh.map(line => { line.lamp ||= lamp(line.p, this.dim); const l = line.lamp; return l.knot ? null : { ...l, reach: l.lamp ? lerp(this.dim, l.reach, ease((this.clock - this.since) / 400)) : l.reach }; }).filter(l => l?.at.length);
   }
   lamps() { return this.read.lamps.filter((_, i) => this.read.kinds[i] === 'light'); }
 
   settle({ resumed = false, undone = false } = {}) {
-    const was = this.read, first = readLight(this.lines.map(line => line.p)), keep = []; let knot = null;
+    const was = this.read, first = readLight(this.lines.map(line => line.p), { glow: this.dim }), keep = []; let knot = null;
     this.lines.forEach((line, i) => { if (first.kinds[i] === 'light') keep.push(line); else if (first.kinds[i] === 'knot') knot = line; });
     for (const line of keep) line.fresh = false;
-    this.lines = keep; this.read = readLight(keep.map(line => line.p)); this.since = this.clock; this.onWay = true;
+    this.lines = keep; this.read = readLight(keep.map(line => line.p), { glow: this.dim }); this.since = this.clock; this.onWay = true;
     if (undone && this.bear.at[0] > this.read.far) this.bear.at = [Math.max(STAND, this.read.far - .02), 0];
     if (knot) { this.scatter(knot); this.tries++; this.clue(null); this.phase = 'ready'; if (this.bear.at[0] > this.read.far) this.backTo = { x: Math.max(STAND, this.read.far - .02), at: this.clock + 1500 }; return; }
     if (this.read.kind === 'lit') {
@@ -113,12 +115,13 @@ export class DarkAct extends WayScene {
 
   /** Found him. And off goes the lamp as well, in his teeth. */
   tickGone(t, dt) {
-    const b = this.bear, { cat } = this;
-    if (t < 1000) { cat.pose = 'wow'; this.react('laugh', 80); }
+    const { cat } = this; if (t > 120) this.cheer(); t -= 1100;
+    if (t < 0) { this.wave(); cat.pose = 'wow'; }
+    else if (t < 1000) { cat.pose = 'laugh'; this.react('laugh', 80); }
     else if (t < 1400) cat.pose = 'crouch';
     else if (t < 2300) { if (!this.stolen) { this.stolen = true; this.play('whoosh'); } const u = (t - 1400) / 900; cat.pose = 'leap'; cat.x = PERCH - .04 + 1.1 * u; cat.y = -.2 * Math.abs(Math.sin(u * Math.PI)); this.react('wow', 80); }
-    else { cat.x = 3; this.stride(dt, .6); }
-    if (t > (this.calm ? 900 : 3600) && !this.told) { this.told = true; this.done({ lines: this.lines, tries: this.tries, helped: this.helped }); }
+    else { cat.x = 3; this.react('wow', 80); }
+    if (t > (this.calm ? 0 : 3000)) { cat.x = 3; this.stolen = true; this.rest({ lines: this.lines, tries: this.tries, helped: this.helped }); }
   }
   shift() { return this.stolen ? this.cat.x - (PERCH - .04) : 0; }
 
@@ -127,7 +130,7 @@ export class DarkAct extends WayScene {
     this.quiet += dt;
     if (!this.acting() && this.quiet % 4200 < 1300) this.react('reach', 60);
     const ask = level => { const [a, z] = this.read.gap || [STAND + .1, 1], x0 = Math.max(a, this.bear.at[0] + .08), x1 = Math.min(z, x0 + .62); this.clue({ gap: Array.from({ length: 13 }, (_, i) => [lerp(x0, x1, i / 12), -.17 - .03 * Math.sin(Math.PI * i / 12)]), tries: this.tries, level, why: this.read.kind }); };
-    if (this.pointAt && this.clock >= this.pointAt) { this.pointAt = 0; this.level = 1; ask(this.tries > 2 ? 3 : 1); }
+    if (this.pointAt && this.clock >= this.pointAt) { this.pointAt = 0; this.level = 1; if (this.read.kind === 'dark') this.tell('way_stop'); ask(this.tries > 2 ? 3 : 1); }
     if (this.quiet > (this.tries ? 8000 : 6500) && this.level < 2) { this.level = 2; if (this.tries) this.helped = true; ask(3); }
     if (this.quiet > 26000) { this.quiet = 0; this.level = 1; }
   }
@@ -148,9 +151,10 @@ export class DarkAct extends WayScene {
     this.paintFigure(bx, by, b.moving ? { walking: true } : { pose: act || (this.over ? 'laugh' : 'peek') });
     this.paintNight(page, dx, pulse);
     this.paintEyes(page);
-    for (const line of this.lines) this.glow(ctx, line, p => page([p[0] + dx, p[1]]), 1);
+    for (const line of this.lines) { const at = p => page([p[0] + dx, p[1]]); this.glow(ctx, line, at, 1); this.paintGlint(line, at); }
     if (this.buzz) { const t = (this.clock - this.buzz.from) / 700, k = Math.sin(this.clock / 17) * .01 * (1 + t); this.glow(ctx, this.buzz.line, p => page([p[0] + k, p[1] - k]), .5 + .5 * Math.abs(Math.sin(this.clock / 45))); }
     for (const f of this.flies) if (this.clock >= f.at) { const u = (this.clock - f.at) / 4200, s = (this.clock - f.at) / 1000, [x, y] = page([f.x + Math.sin(f.a + s * 2.1) * f.r * (s + .2), f.y - .1 * s + Math.cos(f.a * 1.7 + s * 2.6) * f.r * .8]); ctx.save(); ctx.globalAlpha = clamp((1 - u) * 2) * (.55 + .45 * Math.sin(this.clock / 90 + f.a)); ctx.fillStyle = f.c; ctx.beginPath(); ctx.arc(x, y, L.ink * .34, 0, 7); ctx.fill(); ctx.globalAlpha *= .3; ctx.beginPath(); ctx.arc(x, y, L.ink, 0, 7); ctx.fill(); ctx.restore(); }
+    this.paintPeek();
     if (this.live) this.glow(ctx, this.live, page, 1);
   }
 
@@ -173,7 +177,7 @@ export class DarkAct extends WayScene {
     const hole = (p, r, strength = 1) => { const [x, y] = page(p), R = r * L.width * q; const shade = g.createRadialGradient(x * q, y * q, 0, x * q, y * q, R); shade.addColorStop(0, `rgba(0,0,0,${strength})`); shade.addColorStop(.62, `rgba(0,0,0,${strength * .86})`); shade.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = shade; g.fillRect(x * q - R, y * q - R, R * 2, R * 2); };
     // The way in is behind him, so there is always a little light where he stands.
     hole([-.42, -.25], .5, .85); hole([this.bear.at[0], -.13], .17, .55);
-    for (const l of this.shining()) l.at.forEach((p, i) => { if (l.lamp && i && i % 2) return; hole([p[0] + dx, p[1]], (l.lamp && i ? Math.min(l.reach, LIGHT.line) : l.reach) * 1.3 * pulse, i && l.lamp ? .5 : l.lamp ? 1 : .62); });
+    for (const l of this.shining()) l.at.forEach((p, i) => { if (l.lamp && i && i % 2) return; hole([p[0] + dx, p[1]], (l.lamp && i ? Math.min(l.reach, this.dim) : l.reach) * 1.3 * pulse, i && l.lamp ? .5 : l.lamp ? 1 : .62); });
     for (const f of this.flies) if (this.clock >= f.at) hole([f.x, f.y], .14, .3 * clamp(1 - (this.clock - f.at) / 3000));
     const { ctx } = this; ctx.save(); ctx.globalAlpha = this.night * (this.phase === 'gone' && this.told ? .8 : 1); ctx.imageSmoothingEnabled = true; ctx.drawImage(cover, 0, 0, L.W, L.H); ctx.restore();
   }

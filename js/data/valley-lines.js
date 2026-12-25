@@ -35,5 +35,7 @@ export const VALLEY_LINES = {
   "cat_more": "Somebody else, too!",
   "cat_tickle": "Tickle, tickle!",
   "cat_again": "Who's next?",
-  "cat_gone": "Where did the cookies go?"
+  "cat_gone": "Where did the cookies go?",
+  "fire_start": "Pull my trunk to the sparks!",
+  "story_party_who": "Whose birthday is it?"
 };

@@ -16,11 +16,11 @@
 .cm-print { position: absolute; left: 0; top: 0; width: auto; opacity: 0; pointer-events: auto; touch-action: none; }
 .cm-print.is-on { opacity: 1; } .cm-print.is-solved { opacity: .35; }
 .cm-print.is-want { animation: cm-want .8s ease-in-out infinite alternate; }
-@keyframes cm-want { to { filter: drop-shadow(0 0 7px #ffb21e) drop-shadow(0 0 3px #ff8a1e); } }
+@keyframes cm-want { to { filter: saturate(2.6) brightness(.9); } }
 
 .cm-people > * { pointer-events: auto; }
 .cm .cm-fig { position: absolute; left: 0; top: 0; width: 0; height: 0; }
-.cm-fig > img { position: absolute; bottom: 0; left: 0; width: auto; transform: translateX(-50%); transform-origin: 50% 100%; pointer-events: auto; touch-action: none; }
+.cm-fig > img { position: absolute; bottom: 0; left: 0; width: auto; transform: translateX(-50%); transform-origin: 0 100%; pointer-events: auto; touch-action: none; }
 .cm-fig::before { content: ''; position: absolute; left: -58px; bottom: -7px; width: 116px; height: 17px; border-radius: 50%; background: rgba(120, 70, 30, .17); }
 .cm-fig.is-held::before { opacity: 0; }
 .cm-fig.is-held > img { filter: drop-shadow(0 26px 12px rgba(80, 40, 10, .28)); }
@@ -34,16 +34,19 @@
 .cm-thing > img { width: 100%; display: block; }
 .cm-thing.is-used { scale: 1.75; transform-origin: 0 0; }
 .cm .cm-quilt { position: absolute; left: 0; top: 0; width: 0; height: 0; }
-.cm-quilt > img { position: absolute; bottom: 0; left: 0; translate: -50% 0; transform-origin: 50% 100%; pointer-events: auto; }
+.cm-quilt > img { position: absolute; bottom: 0; left: 0; translate: -50% 0; transform-origin: 50% 100%; pointer-events: auto; will-change: transform; }
 .cm-quilt.is-back > img { scale: -1 1; }
 .cm-quilt.is-lump > img { animation: cm-tremble 1.9s ease-in-out infinite; }
 @keyframes cm-tremble { 0%, 62%, 100% { rotate: 0deg; } 68%, 80%, 92% { rotate: -1.6deg; } 74%, 86% { rotate: 1.6deg; } }
 .cm-prowl { position: absolute; left: 0; top: 0; width: auto; }
 
 /* the dark, and her own little light */
-.cm-night { --x: 50%; --y: 50%; --r: 170px; position: absolute; inset: 0; z-index: 6000; pointer-events: none; opacity: 0; background: rgba(20, 17, 58, .93); transition: opacity .16s; }
+.cm-night { --r: 170px; overflow: hidden; position: absolute; inset: 0; z-index: 6000; pointer-events: none; opacity: 0; background: rgba(20, 17, 58, .93); transition: opacity .16s; }
 .cm-night.is-on { opacity: 1; }
-.cm-night.is-lit { background: radial-gradient(circle var(--r) at var(--x) var(--y), rgba(255, 214, 110, .10) 0 62%, rgba(20, 17, 58, .93) 100%); }
+/* Her light is one big painted sheet with a hole in it. Moving it costs nothing; repainting the dark did. */
+.cm-night.is-lit { background: none; }
+.cm-shade { position: absolute; left: 0; top: 0; width: 250vmax; height: 250vmax; opacity: 0; will-change: transform; background: radial-gradient(circle var(--r) at 50% 50%, rgba(255, 214, 110, .10) 0 62%, rgba(20, 17, 58, .93) 100%); }
+.cm-night.is-lit .cm-shade { opacity: 1; }
 .cm-eyes { position: absolute; left: 0; top: 0; z-index: 6100; pointer-events: none; }
 .cm-eyes[hidden], .cm-hand[hidden], .cm-quilt[hidden], .cm-print[hidden] { display: none; }
 .cm-eyes i { position: absolute; width: 17px; height: 15px; border-radius: 50%; background: radial-gradient(circle, #2a1d12 0 24%, #ffd23c 28%); box-shadow: 0 0 10px #ffce3a; animation: cm-blink 2.7s infinite; }
@@ -66,19 +69,22 @@
 @keyframes cm-pop { from { transform: scale(0); } }
 
 /* one big foot */
-.cm-sheet { position: absolute; inset: 0; z-index: 7000; background: radial-gradient(circle at 58% 45%, #fff3d4 0 30%, #ffd79a 76%, #f3b366); animation: cm-fade .2s; }
+.cm-sheet { position: absolute; inset: 0; z-index: 7000; background: linear-gradient(#fff0cf, #ffd596); animation: cm-fade .2s; }
 .cm-sheet.is-going { opacity: 0; transition: opacity .32s; }
 @keyframes cm-fade { from { opacity: 0; } }
-.cm-foot { position: absolute; animation: cm-kick .46s cubic-bezier(.25, 1.4, .5, 1) both; transform-origin: 50% 96%; filter: drop-shadow(0 12px 10px rgba(110, 60, 20, .22)); }
+.cm-foot { position: absolute; animation: cm-kick .46s cubic-bezier(.25, 1.4, .5, 1) both; transform-origin: 50% 96%; }
 @keyframes cm-kick { from { transform: translateY(70%) scale(.5); } }
 .cm-sole, .cm-ink { position: absolute; inset: 0; width: 100%; height: 100%; }
 .cm-ink { touch-action: none; cursor: crosshair; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; }
-.cm-seat { position: absolute; border-radius: 46px; background: radial-gradient(circle at 50% 0, rgba(255, 255, 255, .22), transparent 60%), repeating-linear-gradient(90deg, #1d8579 0 74px, #17776d 74px 84px); border: 5px solid #5b4033; box-shadow: inset 0 14px 0 #f0b637, inset 0 19px 0 #5b4033; }
+/* Her line has to land under her finger, so nothing behind the page is painted while she draws. */
+.has-sheet > :is(.cm-room, .cm-doorway, .cm-frames, .cm-floor, .cm-people, .cm-lamp, .cm-cord, .cm-night) { visibility: hidden; }
+.cm-seat { position: absolute; will-change: transform; border-radius: 46px; background: radial-gradient(circle at 50% 0, rgba(255, 255, 255, .22), transparent 60%), repeating-linear-gradient(90deg, #1d8579 0 74px, #17776d 74px 84px); border: 5px solid #5b4033; box-shadow: inset 0 14px 0 #f0b637, inset 0 19px 0 #5b4033; }
 .cm-face { position: absolute; --k: 0; }
 .cm-face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .cm-face .cm-laugh { opacity: 0; } .cm-face.is-laughing .cm-laugh { opacity: 1; } .cm-face.is-laughing img:first-child { opacity: 0; }
 .cm-face.is-laughing { animation: cm-laugh .24s ease-in-out infinite alternate; }
 @keyframes cm-laugh { from { rotate: -3deg; translate: 0 2px; } to { rotate: 3deg; translate: 0 -5px; } }
+.cm-ink, .cm-sole, .cm-face { will-change: transform; }
 .cm-pots { position: absolute; left: max(16px, env(safe-area-inset-left)); top: 54%; transform: translateY(-46%); display: grid; gap: 10px; }
 .cm .cm-pot { width: clamp(58px, 9.6vmin, 84px); height: clamp(58px, 9.6vmin, 84px); border-radius: 50%; border: 4px solid #5b4033; background: radial-gradient(circle at 36% 30%, rgba(255, 255, 255, .75) 0 12%, transparent 26%), var(--c); box-shadow: 0 5px 0 rgba(91, 64, 51, .4); transition: transform .16s; }
 .cm-pot.is-on { transform: translateX(12px) scale(1.12); box-shadow: 0 0 0 6px #fffdf4, 0 5px 0 6px rgba(91, 64, 51, .4); }
@@ -120,6 +126,8 @@
 .cm-hand { position: absolute; left: 0; top: 0; z-index: 9000; width: 92px; height: 92px; margin: -8px 0 0 -34px; pointer-events: none; filter: drop-shadow(0 6px 6px rgba(50, 25, 10, .35)); }
 
 .cm .do-hop { animation: cm-hop .5s ease-out; } .cm .do-shake { animation: cm-shake .55s ease-in-out; } .cm .do-nod { animation: cm-nod .45s ease-in-out; } .cm .do-pulse { animation: cm-pulse .4s ease-out; }
+.cm .cm-print.do-pulse { animation: cm-glint .9s ease-in-out; }
+@keyframes cm-glint { 25%, 75% { filter: saturate(2.6) brightness(.9); } 50% { filter: none; } }
 .cm .do-stomp { animation: cm-stomp .3s ease-in; } .cm .do-chew { animation: cm-chew .22s ease-in-out 5; } .cm .do-wiggle { animation: cm-wiggle .5s ease-in-out; } .cm .do-pop { animation: cm-big .55s cubic-bezier(.3, 1.6, .5, 1); }
 @keyframes cm-hop { 35% { translate: var(--tx, 0) -22px; } }
 @keyframes cm-shake { 20% { rotate: -4deg; } 40% { rotate: 4deg; } 60% { rotate: -3deg; } 80% { rotate: 2deg; } }
@@ -139,6 +147,3 @@
 .cm .cm-doorway { position: absolute; overflow: hidden; border-radius: 50% 50% 0 0 / 14% 14% 0 0; z-index: 1; } .is-tall .cm-doorway { border-radius: 50% 50% 0 0 / 8% 8% 0 0; }
 .cm-dad { position: absolute; left: 0; top: 0; width: auto; }
 .cm-dad[hidden] { display: none; }
-.cm-dad.is-head { left: 0; translate: -104% -50%; transition: translate .2s cubic-bezier(.3, 1.5, .5, 1); }
-.cm-dad.is-head.is-out { translate: -3% -50%; }
-.cm-dad.is-head.is-right { left: auto; right: 0; scale: -1 1; translate: 104% -50%; } .cm-dad.is-head.is-right.is-out { translate: 3% -50%; }

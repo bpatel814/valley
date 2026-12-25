@@ -55,7 +55,11 @@ const riverRun = lazyScreen('river-run', () => import('./world/screens/river-run
 const booHollow = lazyScreen('boo-hollow', () => import('./world/screens/boo-hollow.js'));
 const cornerShop = lazyScreen('corner-shop', () => import('./next/shop/shop.js'));
 const catMystery = lazyScreen('cat-mystery', () => import('./next/cat/cat.js'));
+const toyTill = lazyScreen('toy-till', () => import('./next/till/till.js'));
+const fireRescue = lazyScreen('fire-rescue', () => import('./next/fire/room.js'));
+const storyRoom = lazyScreen('story-room', () => import('./next/stories/room.js'));
 const wordsRoom = lazyScreen('words-room', () => import('./next/words-room.js'));
+const drawAlong = lazyScreen('draw-along', () => import('./next/along/room.js'));
 const drawRoom = lazyScreen('draw-room', () => import('./next/draw/room.js'));
 const doctor = lazyScreen('doctor', () => import('./world/screens/doctor.js'));
 const grandma = lazyScreen('grandma', () => import('./world/screens/grandma.js'));
@@ -68,10 +72,10 @@ const musicRoom = lazyScreen('next-music', () => import('./next/music-room.js'))
 const baHouse = lazyScreen('ba-house', () => import('./next/ba/room.js'));
 const nextClinic = lazyScreen('clinic', () => import('./next/clinic/room.js'));
 const LAZY_ACTIVITIES = [doctor, garden, meadow, bridge, studio, stories, discovery, treehouse, playStage, animalFriends, grandma,
-  picnic, shop, buildLab, waterGarden, picturePost, toyWorkshop, rollingRun, townTracks, musicBand, riverRun, booHollow, cornerShop, drawRoom, wordsRoom, catMystery];
+  picnic, shop, buildLab, waterGarden, picturePost, toyWorkshop, rollingRun, townTracks, musicBand, riverRun, booHollow, cornerShop, toyTill, drawRoom, wordsRoom, drawAlong, fireRescue, storyRoom, catMystery];
 
-// The name room goes with the meadow's switch.
-const openRooms = () => settings.enabledActivities().flatMap(id => id === 'meadow' ? [id, 'words-room'] : [id]);
+// The name room goes with the meadow's switch, the new Draw along with the old one's.
+const openRooms = () => settings.enabledActivities().flatMap(id => id === 'meadow' ? [id, 'words-room'] : id === 'bridge' ? [id, 'draw-along'] : [id]);
 
 let sessionStarted = false;
 let recapDue = false;
@@ -158,7 +162,7 @@ function updateChrome({ id } = {}) {
     session.startNewSession();
     sessionStarted = true;
   }
-  if (['welcome', 'parent', 'moonpath', 'riverlight', 'doctor', 'grandma', 'treehouse', 'play-stage', 'toy-workshop', 'rolling-run', 'town-tracks', 'music-band', 'animal-friends', 'river-run', 'mama-break', 'corner-shop', 'draw-room', 'words-room', 'cat-mystery', 'ba-house', 'clinic'].includes(id)) {
+  if (['welcome', 'parent', 'moonpath', 'riverlight', 'doctor', 'grandma', 'treehouse', 'play-stage', 'toy-workshop', 'rolling-run', 'town-tracks', 'music-band', 'animal-friends', 'river-run', 'mama-break', 'corner-shop', 'toy-till', 'draw-room', 'words-room', 'draw-along', 'fire-rescue', 'story-room', 'cat-mystery', 'ba-house', 'clinic'].includes(id)) {
     pip.cancelOnboard();
     pip.hide();
   } else if (!progress.get().firstRunDone) {
@@ -262,7 +266,7 @@ async function boot() {
     window.addEventListener(type, unlockAudio, { capture: true, passive: true });
   }
   router.init(document.getElementById('app'));
-  for (const screen of [welcome, map, nextHome, musicRoom, baHouse, nextClinic, moonpath, riverlight, doctor, garden, meadow, bridge, studio, stories, discovery, treehouse, playStage, picnic, shop, buildLab, waterGarden, picturePost, toyWorkshop, rollingRun, townTracks, riverRun, musicBand, animalFriends, booHollow, grandma, cornerShop, drawRoom, wordsRoom, catMystery, mamaBreak, parent]) { if (!temporaryDemo || screen !== parent) router.register(screen); }
+  for (const screen of [welcome, map, nextHome, musicRoom, baHouse, nextClinic, moonpath, riverlight, doctor, garden, meadow, bridge, studio, stories, discovery, treehouse, playStage, picnic, shop, buildLab, waterGarden, picturePost, toyWorkshop, rollingRun, townTracks, riverRun, musicBand, animalFriends, booHollow, grandma, cornerShop, toyTill, drawRoom, wordsRoom, drawAlong, fireRescue, storyRoom, catMystery, mamaBreak, parent]) { if (!temporaryDemo || screen !== parent) router.register(screen); }
   if (!temporaryDemo) for (const type of ['pointerdown', 'click']) {
     document.getElementById('parent-entry')?.addEventListener(type, () => void parent.preload(), { passive: true });
   }

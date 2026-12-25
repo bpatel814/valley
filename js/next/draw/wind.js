@@ -6,10 +6,10 @@
 // air here and nothing falls. When the sail is big enough and something of hers reaches Bear,
 // it takes him across, with every face, pattern and tail she put on it.
 import { readSail, inSail } from './sail.js';
+import { clothCanvas } from './kite.js';
 import { WayScene, STAND, clamp, ease, lerp } from './scene.js';
 
 const ART = { wide: { w: 1536, h: 1024, ground: .7207, a: .2598, b: .7949 }, tall: { w: 1024, h: 1536, ground: .7555, a: .2461, b: .7842 } };
-const CLOTH = { '#d7413b': '#ffb9a8', '#265cc2': '#b4d3ff', '#138257': '#b5e6be' };
 const FAR = 1.27, LAND = 1.075;              // Chellar's place on the far hill, and Bear's
 
 
@@ -21,12 +21,13 @@ export function windLayout(W, H) {
 
 export class WindAct extends WayScene {
   constructor(options) {
-    super(options); this.with = this.hard > 0; this.read = readSail([]); this.off = [0, 0]; this.swing = 0; this.full = 0; this.away = [];
+    super(options); this.asks = ['way_far']; this.with = this.hard > 0; this.read = readSail([]); this.off = [0, 0]; this.swing = 0; this.full = 0; this.away = [];
     this.gusts = Array.from({ length: this.calm ? 9 : 24 }, (_, i) => ({ x: ((i * .618) % 1) * 2.6 - .8, y: -.05 - 1.15 * ((i * .7548) % 1), v: .8 + (i % 5) * .13, long: .16 + (i % 4) * .05, w: i * 1.7 }));
     this.puffs = []; this.resumed = this.lines.length > 0;
   }
   place(W, H) { return windLayout(W, H); }
   layout(W, H) { const first = !this.L; super.layout(W, H); if (first && this.resumed) { this.skipIntro(); this.settle({ resumed: true }); } }
+  ambient(dt) { this.tickWind(dt, null); }
   hand() { return [STAND + this.L.bear * .3, -this.L.bear * .74]; }
   least() { return (this.L.bear * .6) ** 2 * (this.with ? 2 : 1); }
   look(lines) { return readSail(lines.map(line => line.p), { hand: this.hand(), least: this.least() }); }
@@ -103,14 +104,14 @@ export class WindAct extends WayScene {
 
   /** Lovely, thinks Chellar, and has that as well. */
   tickGone(t, dt) {
-    const b = this.bear, { cat } = this, far = LAND - STAND;
-    if (t < 1000) { if (t > 500) this.react('laugh', 80); cat.act = null; cat.pose = t < 600 ? 'wow' : 'reach'; }
+    const b = this.bear, { cat } = this, far = LAND - STAND; if (t > 120) this.cheer(); t -= 1500;
+    if (t < 0) { if (t > -1150) this.wave(); cat.act = null; cat.pose = 'wow'; }
+    else if (t < 1000) { this.react('laugh', 80); cat.act = null; cat.pose = t < 600 ? 'wow' : 'reach'; }
     else if (t < 1300) cat.pose = 'crouch';
     else if (t < 3000) { if (!this.stolen) { this.stolen = true; this.play('whoosh'); } const u = (t - 1300) / 1700; cat.pose = 'reach'; cat.x = FAR + .95 * u * (.4 + .6 * u); cat.y = -.42 * u; this.off = [far + (cat.x - FAR) + .1, cat.y + .06]; this.react('wow', 80); }
-    else { cat.x = 3; this.off = [4, 0]; if (t < 3600) this.react('laugh', 80); else this.stride(dt, .55); }
-    if (t > (this.calm ? 900 : 4400) && !this.told) { this.told = true; const body = this.lines.filter((_, i) => this.read.kinds[i] !== 'string'); this.done({ lines: this.lines, tries: this.tries, helped: this.helped, kite: body.length ? body : this.lines }); }
+    else { cat.x = 3; this.off = [4, 0]; this.react('laugh', 80); }
+    if (t > (this.calm ? 0 : 3700)) { this.stolen = true; cat.x = 3; this.off = [4, 0]; const body = this.lines.filter((_, i) => this.read.kinds[i] !== 'string'); this.rest({ lines: this.lines, tries: this.tries, helped: this.helped, kite: body.length ? body : this.lines }); }
   }
-  get over() { return this.phase === 'cross' || this.phase === 'gone'; }
 
   tickHelp(dt) {
     if (this.live || this.wantAt || this.phase !== 'ready') { this.quiet = 0; return; }
@@ -118,7 +119,7 @@ export class WindAct extends WayScene {
     if (!this.acting() && this.quiet % 3800 < 1500) this.react('reach', 60);
     const hand = this.hand(), ring = Array.from({ length: 25 }, (_, i) => { const a = Math.PI / 2 + i / 24 * Math.PI * 2, r = Math.sqrt(this.least()) * .8; return [hand[0] + r * 1.4 + r * Math.cos(a), hand[1] - r * 2 + r * 1.15 * Math.sin(a)]; });
     const ask = level => this.clue({ gap: gap || ring, tries: this.tries, level, why });
-    if (this.pointAt && this.clock >= this.pointAt) { this.pointAt = 0; this.level = 1; ask(this.tries > 2 ? 3 : 1); }
+    if (this.pointAt && this.clock >= this.pointAt) { this.pointAt = 0; this.level = 1; if (why === 'open') this.tell('way_through'); ask(this.tries > 2 ? 3 : 1); }
     if (this.quiet > (this.tries ? 8000 : 6500) && this.level < 2) { this.level = 2; if (this.tries) this.helped = true; ask(3); }
     if (this.quiet > 26000) { this.quiet = 0; this.level = 1; }
   }
@@ -128,18 +129,6 @@ export class WindAct extends WayScene {
   paintBack(ctx) {
     const { L } = this, img = this.images[L.tall ? 'wind-tall' : 'wind'] || this.images[L.tall ? 'wind' : 'wind-tall'], art = L.tall ? ART.tall : ART.wide;
     if (img) ctx.drawImage(img, L.ox, L.oy, art.w * L.k, art.h * L.k);
-  }
-
-  /** The cloth: paper in the colour of her line, with two thin sticks behind it. */
-  makeCloth(mask, color, box) {
-    if (typeof document === 'undefined') return null;
-    const small = document.createElement('canvas'); small.width = mask.w; small.height = mask.h; const g = small.getContext('2d'), data = g.createImageData(mask.w, mask.h);
-    for (let n = 0; n < mask.on.length; n++) if (mask.on[n]) { data.data[n * 4] = data.data[n * 4 + 1] = data.data[n * 4 + 2] = data.data[n * 4 + 3] = 255; } g.putImageData(data, 0, 0);
-    const zoom = 6, big = document.createElement('canvas'); big.width = mask.w * zoom; big.height = mask.h * zoom; const c = big.getContext('2d'); c.imageSmoothingEnabled = true; c.drawImage(small, 0, 0, big.width, big.height);
-    c.globalCompositeOperation = 'source-atop'; const at = p => [(p[0] - mask.x) / mask.cell * zoom, (p[1] - mask.y) / mask.cell * zoom], a = at([box[0], box[1]]), b = at([box[2], box[3]]);
-    const shade = c.createLinearGradient(a[0], a[1], b[0], b[1]); shade.addColorStop(0, '#fffdf4'); shade.addColorStop(1, CLOTH[color] || '#ffe9c4'); c.fillStyle = shade; c.fillRect(0, 0, big.width, big.height);
-    c.strokeStyle = 'rgba(150,104,60,.55)'; c.lineWidth = zoom * .55; c.beginPath(); const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; c.moveTo(m[0], a[1]); c.lineTo(m[0], b[1]); c.moveTo(a[0], m[1]); c.quadraticCurveTo(m[0], m[1] - (b[1] - a[1]) * .22, b[0], m[1]); c.stroke();
-    return big;
   }
 
   paint() {
@@ -156,13 +145,14 @@ export class WindAct extends WayScene {
     const hold = shown.grip || this.hand(), [hx, hy] = page([hold[0] + this.off[0], hold[1] + this.off[1]]), [gx, gy] = page(hold);
     ctx.save(); ctx.translate(hx, hy); ctx.rotate(this.swing * .5 + (shown.mask && flap ? Math.sin(this.clock / 520) * .012 : 0)); ctx.translate(-gx, -gy);
     if (shown.mask && this.full > 0) {
-      const color = this.lines[shown.kinds.indexOf('sail')]?.c || this.live?.c || '#d7413b'; if (this.clothOf !== shown.mask) { this.clothOf = shown.mask; this.cloth = this.makeCloth(shown.mask, color, shown.box); }
+      const color = this.lines[shown.kinds.indexOf('sail')]?.c || this.live?.c || '#d7413b'; if (this.clothOf !== shown.mask) { this.clothOf = shown.mask; this.cloth = clothCanvas(shown.mask, color, shown.box); }
       if (this.cloth) { const [mx, my] = page([shown.mask.x, shown.mask.y]); ctx.globalAlpha = .94 * ease(this.full); ctx.drawImage(this.cloth, mx, my, shown.mask.w * shown.mask.cell * L.width, shown.mask.h * shown.mask.cell * L.width); ctx.globalAlpha = 1; }
     }
-    this.lines.forEach((line, i) => { const loose = this.read.kinds[i] === 'loose' && flap; this.ink(ctx, line, p => { const [px, py] = page(p); return loose ? [px, py + Math.sin(this.clock / 110 + p[0] * 16) * L.ink * .22] : [px, py]; }, L.ink); });
+    this.lines.forEach((line, i) => { const loose = this.read.kinds[i] === 'loose' && flap; this.ink(ctx, line, p => { const [px, py] = page(p); return loose ? [px, py + Math.sin(this.clock / 110 + p[0] * 16) * L.ink * .22] : [px, py]; }, L.ink); this.paintGlint(line, page); });
     ctx.restore();
     if (shown.tied && !this.stolen && b.at[0] < LAND + .01) { const [px, py] = [x + L.size * .3, y - L.size * .72]; this.kit.stroke([[px, py], [hx, hy]], '#fff3d6', L.ink * .3); }
     for (const a of this.away) this.paintAway(a);
+    this.paintPeek();
     if (this.live) this.ink(ctx, this.live, page, L.ink);
   }
   /** A tangle is no use to the wind but it does like rolling it away. */

@@ -1,7 +1,9 @@
 // den.js - why Chellar took it all. He was making the two of them a den, and he needed a
 // ridge to hang the blanket on, a roof, and a lamp. They are hers, exactly as she drew
 // them, in the places they belong. Nothing to solve here, and nothing to judge.
-import { WayScene, boxOf, clamp, ease, lerp } from './scene.js';
+import { readSail } from './sail.js';
+import { clothCanvas } from './kite.js';
+import { WayScene, WOOL, boxOf, clamp, ease, lerp } from './scene.js';
 
 const ART = { wide: { w: 1536, h: 1024, ground: .795, posts: [.267, .734], top: .461 }, tall: { w: 1024, h: 1536, ground: .745, posts: [.148, .852], top: .492 } };
 
@@ -24,6 +26,9 @@ export function denLayout(W, H) {
 export class DenAct extends WayScene {
   constructor(options) {
     super(options); this.made = denParts(options.made); this.beat = -1; this.phase = 'gone'; this.lampAt = 0;
+    // Six threads make a ball and Ba knits it into a cap: Bear's, then Chellar's, then the friends'
+    // who come to live here. She brings it on the evening the ball is finished.
+    this.gift = this.wool > 0 && Math.floor(this.wool / WOOL) > Math.floor((this.wool - 3) / WOOL) && this.caps <= 4 ? this.caps : 0; if (this.gift) this.caps -= 1;
     this.bear.at = [-.5, 0]; Object.assign(this.cat, { x: .74, y: 0, pose: 'sit', blanket: false });
   }
   place(W, H) { return denLayout(W, H); }
@@ -35,12 +40,29 @@ export class DenAct extends WayScene {
   update(dt) {
     this.clock += dt; const t = this.clock, b = this.bear, { cat } = this;
     // One thing at a time, each with room to be recognised.
-    const beats = [[900, 'place'], [2300, 'whoosh'], [3700, 'pop'], [5100, 'ink_done'], [6500, 'giggle'], [8800, '']];
+    const beats = [[900, 'place'], [2300, 'whoosh'], [3700, 'pop'], [5100, 'ink_done'], [6500, 'giggle'], [this.gift ? 11600 : 8800, '']];
     beats.forEach(([at, sound], i) => { if (t >= (this.calm ? at * .5 : at) && this.beat < i) { this.beat = i; this[`at${i}`] = this.clock; if (sound) this.play(sound); if (i < 4) this.setCat('reach', 900); if (i === 5 && !this.told) { this.told = true; this.done({}); } } });
     if (b.at[0] < .3 && this.beat < 4) { if (b.at[0] < .02 || this.beat >= 3) this.stride(dt, .34); else { b.moving = false; if (!this.acting()) this.react('wow', 500); } }
     else b.moving = false;
     if (this.beat >= 4) { cat.x = lerp(cat.x, .62, 1 - Math.exp(-dt / 220)); cat.pose = 'hug'; }
+    if (this.gift && this.beat >= 4) this.tickGift(t - this.at4);
     if (cat.act && t > cat.act.to) cat.act = null; if (b.act && t > b.act.to) b.act = null;
+  }
+  tickGift(t) {
+    const step = (n, ms, sound) => { if (t > ms && (this.gave || 0) < n) { this.gave = n; if (sound) this.play(sound); return true; } return false; };
+    step(1, 900, 'door'); if (step(2, 2500, 'whoosh')) this.capAt = this.clock;
+    if (step(3, 3200, 'ink_done')) { this.caps += 1; this.capAt = 0; this.react('laugh', 1500); this.setCat('laugh', 1500, 250); }
+  }
+  /** Who gets the next one, and where their head is, in units. */
+  headOf(n) { const s = this.L.bear; return [[this.bear.at[0], -s * .86], [this.cat.x, -s * .72], [.13, -s * .5], [.9, -s * .36]][n - 1] || [.5, -s]; }
+  paintGift(page) {
+    const { kit, L } = this, t = this.at4 ? this.clock - this.at4 : 0, s = L.size;
+    if (this.wool) { const n = this.wool % WOOL, r = s * (.2 + .055 * (n || (this.gave >= 2 || !this.gift ? 0 : WOOL))); if (n || (this.gift && !(this.gave >= 2))) { const [x, y] = page([.02, 0]); kit.draw('wool', x, y + s * .06, r * 2.6, null, 0, .36, .95); } }
+    // Friends who have their caps live here now.
+    for (const [n, id, size] of [[3, 'kitty', .5], [4, 'spider', .42]]) if (this.caps >= n || this.gift === n) { const [x, y] = page([n === 3 ? .13 : .9, 0]); kit.shadow(x, y, s * size * .5, .25); kit.draw(id, x, y, s * size, null, 0, .5, .99); if (this.caps >= n) kit.draw('cap', x, y - s * size * (n === 3 ? .82 : .72), s * size * .5, null, 0, .5, .8); }
+    if (!this.gift || t < 900) return; const img = this.images[this.gave >= 3 ? 'ba-clapping' : 'ba-holding-gift'], u = ease(clamp((t - 900) / 1300)), [bx, by] = page([lerp(1.6, 1.04, u), .02]), tall = s * 1.75;
+    if (img) { const w = tall * img.width / img.height, hop = u < 1 && !this.calm ? Math.abs(Math.sin(t / 110)) * s * .05 : 0; kit.shadow(bx, by, w * .35, .3); this.ctx.drawImage(img, bx - w / 2, by - tall - hop, w, tall); }
+    if (this.capAt) { const v = clamp((this.clock - this.capAt) / 700), to = this.headOf(this.gift), a = [1.0, -L.bear * 1.0], [x, y] = page([lerp(a[0], to[0], v), lerp(a[1], to[1], v) - .3 * Math.sin(Math.PI * v)]); kit.draw('cap', x, y, s * .42, null, (1 - v) * 5, .5, .8); }
   }
   since_(i) { return this[`at${i}`] ? clamp((this.clock - this[`at${i}`]) / (this.calm ? 1 : 620)) : 0; }
 
@@ -65,11 +87,11 @@ export class DenAct extends WayScene {
     if (this.beat >= 0) for (const line of bridge) this.ink(ctx, line, over, L.ink);
     // Her cover is the roof.
     const r = ease(this.since_(2));
-    if (this.beat >= 2 && made.roof.length) { const f = this.fit(made.roof, { x: mid, y: lineY(mid) - L.ink * .4, w: wide * .62, h: L.tall ? L.H * .17 : L.H * .2 }); for (const line of made.roof) this.ink(ctx, line, p => { const q = f.map(p); return [q[0], q[1] - (1 - r) * L.H * .5]; }, L.ink * .9); }
+    if (this.beat >= 2 && made.roof.length) { const f = this.fit(made.roof, { x: mid, y: lineY(mid) - L.ink * .4, w: wide * .62, h: L.tall ? L.H * .17 : L.H * .2 }); if (made.kite) this.paintKiteCloth(f, (1 - r) * L.H * .5); for (const line of made.roof) this.ink(ctx, line, p => { const q = f.map(p); return [q[0], q[1] - (1 - r) * L.H * .5]; }, L.ink * .9); }
     // Bear and Chellar underneath, and her light over them.
     const lampOn = ease(this.since_(3)), glow = lampOn * (this.calm ? 1 : 1 + Math.sin(this.clock / 380) * .05), hang = lineY(mid) + L.ink, lampY = hang + (L.grass - hang) * .16;
     if (lampOn > 0) { const g = ctx.createRadialGradient(mid, lampY + L.size * .3, 0, mid, lampY + L.size * .3, wide * .5 * glow); g.addColorStop(0, 'rgba(255,214,120,.62)'); g.addColorStop(.5, 'rgba(255,190,96,.26)'); g.addColorStop(1, 'rgba(255,180,90,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, L.W, L.H); }
-    this.paintCat(page);
+    this.paintCat(page); this.paintGift(page);
     const [bx, by] = page(b.at), act = b.act && this.clock >= b.act.from && !b.moving ? b.act.pose : '';
     this.paintFigure(bx, by, b.moving ? { walking: true } : { pose: act || (this.beat >= 4 ? 'hug' : 'wow') });
     if (lampOn > 0 && made.light.length) {
@@ -81,6 +103,11 @@ export class DenAct extends WayScene {
     }
   }
 
+  /** A kite on the roof keeps its cloth. */
+  paintKiteCloth(f, up) {
+    if (this.kiteCloth === undefined) { const lines = this.made.roof, read = readSail(lines.map(line => line.p), { hand: [99, 99], least: 0 }); this.kiteCloth = read.mask ? { mask: read.mask, img: clothCanvas(read.mask, lines[read.kinds.indexOf('sail')]?.c, read.box) } : null; }
+    const k = this.kiteCloth; if (!k?.img) return; const [x, y] = f.map([k.mask.x, k.mask.y]); this.ctx.drawImage(k.img, x, y - up, k.mask.w * k.mask.cell * f.k, k.mask.h * k.mask.cell * f.k);
+  }
   /** Bear's blanket hung over her line, front open. It is cut into narrow strips and each one
    *  starts at her line, so a wavy ridge makes a wavy den and a steep one a steep den. */
   paintCloth(lineY, x0, x1, k) {

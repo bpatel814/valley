@@ -2,11 +2,13 @@
 const ART = 'assets/art/final/';
 const SHOP = ART + 'next/shop/';
 
-export const GOODS = Object.freeze(['mango', 'banana', 'apple', 'milk', 'honey', 'fish', 'carrot', 'bread', 'ladoo', 'broccoli', 'roti', 'cookie']);
+export const GOODS = Object.freeze(['mango', 'banana', 'apple', 'milk', 'honey', 'fish', 'carrot', 'bread', 'ladoo', 'broccoli', 'roti', 'cookie',
+  'slime', 'creme', 'orange', 'grapes', 'strawberry', 'melon']);
 export const goodArt = id => SHOP + id + '.webp';
 export const shopArt = id => SHOP + id + '.webp';
 export const GOOD_COLOR = Object.freeze({ mango: '#f4a62a', banana: '#f6d04a', apple: '#e2453c', milk: '#dbe9f7', honey: '#e79a1f', fish: '#8fb3cf',
-  carrot: '#f07d2b', bread: '#d99a52', ladoo: '#eaa92f', broccoli: '#5fa552', roti: '#e4c188', cookie: '#b9783f' });
+  carrot: '#f07d2b', bread: '#d99a52', ladoo: '#eaa92f', broccoli: '#5fa552', roti: '#e4c188', cookie: '#b9783f',
+  slime: '#6fd04a', creme: '#6b4632', orange: '#f28c28', grapes: '#8a4fa8', strawberry: '#e23b4a', melon: '#ef5a63' });
 
 // A toy that sneaks through dressed as one of the goods.
 export const SNEAKS = Object.freeze({
@@ -19,24 +21,26 @@ export const SNEAKS = Object.freeze({
 const person = id => pose => ART + 'people/' + id + '/' + pose + '.webp';
 // `stars`: the good each visit is about. It must be in the order, and it drives the ending.
 export const GUESTS = Object.freeze({
-  ba: { word: 'BA', art: person('ba'), stars: ['mango'], also: ['ladoo', 'roti', 'milk', 'apple'], ask: 'ordering', look: 'looking', happy: 'clapping', puzzled: 'looking' },
-  dada: { word: 'DADA', art: person('dada'), stars: ['banana', 'ladoo'], also: ['milk', 'roti', 'mango', 'apple'], ask: 'ordering', look: 'looking', happy: 'laughing', puzzled: 'looking' },
-  daddy: { word: 'DADDY', art: person('daddy'), stars: ['cookie'], also: ['milk', 'bread', 'broccoli', 'apple'], ask: 'ordering', look: 'looking', happy: 'proud', puzzled: 'looking' },
-  mama: { word: 'MAMA', art: person('mama'), stars: ['broccoli', 'carrot'], also: ['milk', 'bread', 'apple', 'fish'], ask: 'ordering', look: 'looking', happy: 'clapping', puzzled: 'crosseyed' },
-  veer: { word: 'VEER', art: person('veer'), stars: ['apple', 'bread'], also: ['banana', 'cookie', 'milk'], ask: 'ordering', look: 'looking', happy: 'kite-cheer', puzzled: 'looking' },
-  hiralba: { word: 'BA', art: person('hiralba'), stars: ['roti'], also: ['mango', 'milk', 'carrot'], ask: 'ordering', look: 'looking', happy: 'cheer', puzzled: 'looking' },
-  ishan: { word: 'ISHAN', art: person('ishan'), stars: ['cookie'], also: ['banana', 'milk'], ask: 'ordering', look: 'looking', happy: 'kite-cheer', puzzled: 'looking', small: true },
+  ba: { word: 'BA', art: person('ba'), stars: ['mango', 'slime'], also: ['ladoo', 'roti', 'milk', 'apple', 'orange'], ask: 'ordering', look: 'looking', happy: 'clapping', puzzled: 'looking' },
+  dada: { word: 'DADA', art: person('dada'), stars: ['banana', 'ladoo', 'slime'], also: ['milk', 'roti', 'mango', 'apple'], ask: 'ordering', look: 'looking', happy: 'laughing', puzzled: 'looking' },
+  daddy: { word: 'DADDY', art: person('daddy'), stars: ['cookie'], also: ['milk', 'bread', 'broccoli', 'apple', 'creme', 'melon'], ask: 'ordering', look: 'looking', happy: 'proud', puzzled: 'looking' },
+  mama: { word: 'MAMA', art: person('mama'), stars: ['broccoli', 'carrot'], also: ['milk', 'bread', 'apple', 'fish', 'grapes', 'strawberry'], ask: 'ordering', look: 'looking', happy: 'clapping', puzzled: 'crosseyed' },
+  veer: { word: 'VEER', art: person('veer'), stars: ['slime', 'apple', 'bread'], also: ['banana', 'cookie', 'milk', 'creme'], ask: 'ordering', look: 'looking', happy: 'kite-cheer', puzzled: 'looking' },
+  hiralba: { word: 'BA', art: person('hiralba'), stars: ['roti'], also: ['mango', 'milk', 'carrot', 'orange'], ask: 'ordering', look: 'looking', happy: 'cheer', puzzled: 'looking' },
+  ishan: { word: 'ISHAN', art: person('ishan'), stars: ['cookie', 'slime'], also: ['banana', 'milk', 'creme', 'strawberry'], ask: 'ordering', look: 'looking', happy: 'kite-cheer', puzzled: 'looking', small: true },
   bear: { word: 'BEAR', art: pose => ART + 'ice-cream-shop/bear-' + pose + '.webp', stars: ['honey'], also: ['apple', 'fish', 'bread'], ask: 'ordering', look: 'ordering', happy: 'tasting', puzzled: 'ordering', small: true },
   chellar: { word: 'CAT', art: pose => ART + 'ice-cream-shop/chellar-' + pose + '.webp', stars: ['fish'], also: ['milk'], ask: 'ordering', look: 'ordering', happy: 'tasting', puzzled: 'ordering', small: true },
 });
 export const GUEST_IDS = Object.freeze(Object.keys(GUESTS));
 
-/** How hard an order is. Rises only on her own clean orders; see `afterOrder`. */
+/** How hard an order to remember is (the `list` skill in numbers.js moves her along it).
+ * `ticks`: the slip fills in as she bags. `folds`: it folds away and she remembers. */
 export const LEVELS = Object.freeze([
-  { kinds: [1], total: [2, 2], shelf: 3, sneak: .0, ticks: true, folds: false, short: false },
-  { kinds: [1, 2], total: [2, 3], shelf: 4, sneak: .7, ticks: true, folds: false, short: false },
-  { kinds: [2], total: [3, 4], shelf: 5, sneak: .6, ticks: false, folds: false, short: false },
-  { kinds: [2, 3], total: [4, 5], shelf: 6, sneak: .6, ticks: false, folds: true, short: true },
+  { kinds: [2], total: [3, 4], shelf: 4, sneak: .8, ticks: true, folds: false },
+  { kinds: [2], total: [4, 5], shelf: 5, sneak: .6, ticks: false, folds: false },
+  { kinds: [2, 3], total: [5, 6], shelf: 6, sneak: .6, ticks: false, folds: false },
+  { kinds: [3], total: [5, 7], shelf: 6, sneak: .6, ticks: false, folds: true },
+  { kinds: [3], total: [6, 8], shelf: 6, sneak: .6, ticks: false, folds: true },
 ]);
 
 const pick = (list, rnd) => list[Math.floor(rnd() * list.length) % list.length];
@@ -63,7 +67,7 @@ export function planOrder({ who, level = 0, first = false, rnd = Math.random, la
   const disguises = names.filter(g => SNEAKS[g] && SNEAKS[g].toy !== who);
   const sneakGood = disguises.length && rnd() < L.sneak ? pick(disguises, rnd) : null;
   const sneak = sneakGood ? { good: sneakGood, at: Math.floor(rnd() * lines.find(l => l.good === sneakGood).count), ...SNEAKS[sneakGood] } : null;
-  return { who, star, lines, shelf, sneak, mark, level: Math.max(0, Math.min(LEVELS.length - 1, level | 0)), short: L.short && rnd() < .5 };
+  return { who, star, lines, shelf, sneak, mark, level: Math.max(0, Math.min(LEVELS.length - 1, level | 0)), short: false };
 }
 
 export const wantedTotal = order => order.lines.reduce((n, line) => n + line.count, 0);
@@ -81,17 +85,6 @@ export function checkBag(order, bag) {
   return { ok: !extra.length && !missing.length, extra, missing };
 }
 
-/** Two orders in a row done by herself move her up; two in a row that needed the helper's
- * hand move her down. One mistake she fixes herself is her own work and never counts against her. */
-export function afterOrder({ level = 0, clean = 0, helped = 0 } = {}, { shown = 0 } = {}) {
-  if (shown > 0) {
-    const h = helped + 1;
-    return h >= 2 ? { level: Math.max(0, level - 1), clean: 0, helped: 0 } : { level, clean: 0, helped: h };
-  }
-  const c = clean + 1;
-  return c >= 2 && level < LEVELS.length - 1 ? { level: level + 1, clean: 0, helped: 0 } : { level, clean: Math.min(c, 2), helped: 0 };
-}
-
 /** Two people to choose between: not the one just served, and someone new when possible. */
 export function nextGuests(served = [], rnd = Math.random) {
   const last = served.at(-1), recent = new Set(served.slice(-4));
@@ -99,8 +92,10 @@ export function nextGuests(served = [], rnd = Math.random) {
   return [...fresh, ...rest].slice(0, 2);
 }
 
-/** Draw, then a name tag, then draw: both hands get work. Short names first. */
-export function markFor(who, servedCount, wordReady) {
-  const word = GUESTS[who]?.word || '';
-  return wordReady && word && servedCount % 2 === 1 ? 'word' : 'draw';
+/** Draw on it, write their name, or hand over a bag she made before: her pictures come
+ * back into use, and not every customer needs the same last step. */
+export function markFor(who, servedCount, wordReady, hasOld = false) {
+  const word = GUESTS[who]?.word || '', turn = servedCount % 4;
+  if (turn === 1 && wordReady && word) return 'word';
+  return turn === 3 && hasOld ? 'again' : 'draw';
 }

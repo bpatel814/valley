@@ -163,6 +163,7 @@ export const paintedPoses = {
     "sneeze",
     "tasting",
     "tree",
+    "trumpet-rest",
     "trumpet",
     "unicorn"
   ],

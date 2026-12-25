@@ -179,8 +179,10 @@ export function activityRegion(route) {
   if (route === "riverlight" || route === "moonpath") return "stories";
   if (route === "doctor") return "grandma";
   if (route === "words-room") return "meadow";
-  if (route === "draw-room") return "bridge";
+  if (route === "draw-room" || route === "draw-along") return "bridge";
   if (route === "ba-house" || route === "clinic") return "grandma";
+  if (route === "cat-mystery") return "discovery";
+  if (route === "story-room") return "stories";
   if (route === "boo-hollow") return "discovery";
   if (route === "toy-workshop") return "studio";
   if (["play-stage", "picnic", "picture-post", "music-band", "ice-cream-shop"].includes(route)) return "treehouse";
@@ -193,7 +195,7 @@ export function activityChoices() {
   return state.activities ? { ...state.activities } : defaultActivities();
 }
 
-const REBUILT_AS = { clinic: "doctor" };
+const REBUILT_AS = { clinic: "doctor", "cat-mystery": "animal-friends" };
 /** A route is open when its place is on and, for switchable activities, its own switch is on. */
 export function isActivityEnabled(route) {
   const region = activityRegion(route);

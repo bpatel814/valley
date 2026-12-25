@@ -23,7 +23,7 @@ import sfx from '../audio/sfx.js';
 import speech from '../audio/speech.js';
 import music from '../audio/music.js';
 import { lantern } from '../audio/night.js';
-import { HOME_PLACES, LANE_PLACES, EXTRA_ROUTES, EXTRAS_PER_PAGE, pageFor, placeOn, gridSpot } from './places.js';
+import { HOME_PLACES, LANE_PLACES, BEND_PLACES, ALL_PLACES, doorNow, EXTRA_ROUTES, EXTRAS_PER_PAGE, pageFor, placeOn, gridSpot } from './places.js';
 import { waitingAtShop } from './shop/save.js';
 import { GUESTS, goodArt } from './shop/plan.js';
 import { BAG_FACE } from './shop/layout.js';
@@ -98,6 +98,7 @@ export const home = {
     this.addMoon();
     this.buildScene('lane', LANE_PLACES);
     this.hangPictures();
+    if (BEND_PLACES.some(place => doorNow(place, this._open))) this.buildScene('bend', BEND_PLACES);
     const extras = EXTRA_ROUTES.filter(this._open).map(route => ({ id: route, route, label: VALLEY_THINGS[route]?.label || route, sound: 'tap' }));
     for (let i = 0; i < extras.length; i += EXTRAS_PER_PAGE) this.buildScene('more' + (i / EXTRAS_PER_PAGE + 1), extras.slice(i, i + EXTRAS_PER_PAGE));
 
@@ -138,9 +139,9 @@ export const home = {
     this._scenes.push(scene);
     this.root.append(el);
     let index = 0;
-    for (const place of places) {
+    for (const spot of places) {
       // The shop stands on its own ground: it is new and no old switch hides it.
-      if (place.id !== 'shop' && !this._open(place.route)) continue;
+      const place = spot.id === 'shop' ? spot : doorNow(spot, this._open); if (!place) continue;
       const door = this.door(place);
       field.append(door); scene.doors.push(door);
       this._spots.push({ scene: name, id: place.id, el: door, index: index++ });
@@ -377,7 +378,7 @@ export const home = {
     const pageName = ['wide', 'tall', 'phone', 'short'].find(name => page === pageFor(...{ wide: [1180, 820], tall: [820, 1180], phone: [390, 844], short: [844, 390] }[name]));
     root.dataset.page = pageName;
     for (const spot of this._spots) {
-      const sheet = spot.scene === 'home' ? page.home : spot.scene === 'lane' ? page.lane : null;
+      const sheet = page[spot.scene] || null;
       const wanted = sheet ? sheet[spot.id === 'bear' ? 'visitor' : spot.id] : gridSpot(page, spot.index);
       if (!wanted) { spot.el.hidden = true; continue; }
       const { x, y, w, h } = placeOn(page, wanted, width, height);
@@ -445,7 +446,7 @@ export const home = {
         // Two turns out of three it is still the shop on the home page.
         const shop = this._page === 0 && turn % 3 !== 2 ? doors[0] : door;
         this.hint(shop);
-        const place = [...HOME_PLACES, ...LANE_PLACES].find(p => p.route === shop.dataset.destination);
+        const place = ALL_PLACES.find(p => p.route === shop.dataset.destination || p.was === shop.dataset.destination);
         // At the shop the voice greets whoever is standing there: "Kem cho, Ba?"
         const line = (place?.id === 'shop' ? [spoken ? '' : 'ui_map_invite', `mkt_${this._guest}_hello`, 'ui_map_invite'] : [place?.line]).find(key => PHRASES[key]);
         if (line && spoken < most && !settings.get().muted && speech.isUnlocked?.() && !speech.isSpeaking()) { spoken++; void speech.say(line); }

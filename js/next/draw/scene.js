@@ -8,8 +8,13 @@ import { feet } from '../../world/river-anchors.js';
 export { clamp, ease, lerp };
 export const STAND = -.15;                 // where Bear waits, left of the problem
 export const PERCH = 1.17;                 // where Chellar waits, past it
+export const WOOL = 6;                     // threads to a ball, and a ball to a cap
 export const near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 export const soles = [[.419, .992], [.351, .992], [.343, .992], [.364, .992], [.425, .992], [.343, .992], [.343, .992], [.367, .992]];
+/** The top of each head between the ears, as a share of its picture, and how it is held. */
+const HEADS = { walk: [.54, .06, 0],
+  'bear-sit': [.46, .1, -.2], 'bear-crouch': [.58, .09, 0], 'bear-leap': [.46, .1, -.24], 'bear-land': [.43, .12, -.15], 'bear-wow': [.45, .09, -.2], 'bear-laugh': [.37, .09, -.2], 'bear-reach': [.41, .09, -.2], 'bear-peek': [.44, .1, -.2], 'bear-hug': [.41, .11, -.18],
+  'cat-sit': [.4, .21, -.28], 'cat-crouch': [.58, .37, -.1], 'cat-leap': [.58, .23, -.24], 'cat-land': [.58, .42, -.15], 'cat-wow': [.42, .17, -.24], 'cat-laugh': [.3, .19, -.28], 'cat-reach': [.37, .18, -.28], 'cat-peek': [.39, .18, -.28], 'cat-hug': [.33, .21, -.3] };
 export const boxOf = lines => { const all = lines.flatMap(line => line.p), xs = all.map(p => p[0]), ys = all.map(p => p[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; };
 
 export class WayScene {
@@ -18,9 +23,11 @@ export class WayScene {
    * still to draw ({ gap, tries, level } or null) · changed(): worth saving · done(result):
    * Bear is through and has gone on after Chellar.
    */
-  constructor({ ctx, images, calm = false, lines = [], tries = 0, helped = false, play = () => {}, clue = () => {}, changed = () => {}, crossed = () => {}, done = () => {}, count = () => {}, say = () => {}, level = 0, known = false }) {
+  constructor({ ctx, images, calm = false, lines = [], tries = 0, helped = false, play = () => {}, clue = () => {}, changed = () => {}, crossed = () => {}, done = () => {}, count = () => {}, say = () => {}, onward = () => {}, level = 0, known = false, wool = 0 }) {
     // `hard`: how much more than the first time she is asked for here, 0 to 2. She earns it.
-    Object.assign(this, { ctx, images, calm, play, clue, changed, crossed, done, count, say, tries, helped, hard: level, known });
+    Object.assign(this, { ctx, images, calm, play, clue, changed, crossed, done, count, say, onward, tries, helped, hard: level, known, wool });
+    // Every ball of wool Bear winds becomes a cap: his first, then Chellar's, then their friends'.
+    this.caps = Math.floor(wool / WOOL);
     this.asks = []; this.spoken = []; this.hush = 0;
     this.kit = paintKit(ctx, images);
     this.lines = lines.map((line, i) => ({ ...line, id: i + 1, side: 0 }));   // {c, p: [[x, y]] in the act's own units}
@@ -34,7 +41,7 @@ export class WayScene {
 
   layout(W, H) { this.L = this.place(W, H); }
   get intro() { return this.phase === 'intro'; }
-  get over() { return this.phase === 'cross' || this.phase === 'gone'; }
+  get over() { return ['cross', 'gone', 'peek'].includes(this.phase); }
   get busy() { return !!this.live || this.phase === 'gone'; }
 
   /**
@@ -51,6 +58,7 @@ export class WayScene {
   // ---------------------------------------------------------------- her hand
 
   begin(p, color) {
+    if (this.phase === 'peek') { this.tapPeek(p); return false; }
     if (this.over) return false;
     if (this.intro) this.skipIntro();
     this.wantAt = 0; this.quiet = 0; this.level = 0; this.clue(null);
@@ -83,6 +91,65 @@ export class WayScene {
   poke(p) {
     if (near(p, [this.bear.at[0], this.bear.at[1] - this.L.bear / 2]) < this.L.bear * .7) { this.react('laugh', 900); this.play('giggle'); }
     else if (near(p, [this.cat.x, this.cat.y - this.L.bear / 2]) < this.L.bear * .7) { this.setCat('laugh', 900); this.play('meow'); }
+  }
+
+  /** She knows this place: no theft again, he is over there already, laughing about it. */
+  greet() { if (!this.known || !this.intro) return; this.skipIntro(); this.setCat('laugh', 1300, 250); this.play('meow'); }
+
+  // ------------------------------------------------------------- it worked, and what then
+
+  /** Light runs along everything she drew, and Bear turns round to her: she did that. */
+  cheer() { if (this.glint) return; this.glint = this.clock; this.play('twinkle'); }
+  /** Bear waving at her, for as long as this is called. */
+  wave() { const b = this.bear; b.moving = false; b.back = true; b.act = { pose: 'reach', from: this.clock, to: this.clock + 60 }; b.waving = true; }
+  paintGlint(line, map) {
+    if (!this.glint || this.calm) return; const u = (this.clock - this.glint) / 1250; if (u > 1.3 || line.p.length < 2) return;
+    const pts = line.p.map(map), at = [0]; for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + near(pts[i], pts[i - 1])); const total = at.at(-1) || 1, { ctx, L } = this;
+    ctx.save(); ctx.fillStyle = '#fffbe2'; ctx.shadowColor = 'rgba(255,214,110,.95)'; ctx.shadowBlur = L.ink * .8;
+    for (let k = 0; k < 6; k++) {
+      const v = u - k * .055; if (v < 0 || v > 1) continue; let i = 1; while (i < at.length - 1 && at[i] < v * total) i++;
+      const t = (v * total - at[i - 1]) / ((at[i] - at[i - 1]) || 1), x = lerp(pts[i - 1][0], pts[i][0], t), y = lerp(pts[i - 1][1], pts[i][1], t), r = L.ink * (1.25 - k * .17) * (.8 + .2 * Math.sin(this.clock / 45 + k));
+      ctx.beginPath(); for (let n = 0; n < 8; n++) { const a = n * Math.PI / 4 + this.clock / 600, q = n % 2 ? r * .34 : r; ctx.lineTo(x + q * Math.cos(a), y + q * Math.sin(a)); } ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  /**
+   * The problem is behind them. What she drew is safe now; Bear winds the thread Chellar left,
+   * and Chellar puts his head back in with the blanket. Tapping him is the way on. Nobody
+   * hurries her: he waits a good while, and then Bear goes after him by himself.
+   */
+  rest(result) {
+    if (this.told) return; this.told = true; this.phase = 'peek'; this.since = this.clock; this.off_ = 0; this.bear.moving = false; this.bear.back = false; this.bear.waving = false; this.bear.act = null; this.clue(null); this.done(result);
+  }
+  tickPeek(dt) {
+    const t = this.clock - this.since, b = this.bear, quick = this.calm ? .35 : 1;
+    if (t > 350 * quick && !this.wound) { this.wound = this.clock; this.play('place'); }
+    if (t > 900 * quick && !this.peeked) { this.peeked = this.clock; this.play('meow'); this.react('wow', 900, 150); }
+    if (this.peeked && !this.leaving && !this.acting() && (t % 5200) > 3000 && (t % 5200) < 4100) this.react('reach', 60);
+    if (this.peeked && !this.leaving && t > 14000) this.goAfter();
+    if (this.leaving) { const u = this.clock - this.leaving; if (u > 200) this.bearOff(dt); if (u > (this.calm ? 250 : 950) && !this.went) { this.went = true; this.onward(); } }
+  }
+  /** What goes on by itself while they wait: rain, wind. */
+  ambient() {}
+  /** Off to the right after him. An act where he is not on his feet says how he goes. */
+  bearOff(dt) { this.stride(dt, 1.05); }
+  goAfter() { if (this.leaving || !this.peeked) return; this.leaving = this.clock; this.bear.act = null; this.play('whoosh'); this.setCat('leap', 900); }
+  peekAt() { const { L } = this, high = this.peekY || 0; return [L.W - L.size * .1, L.toPage([0, high])[1]]; }
+  tapPeek(p) {
+    if (!this.peeked) return; const [x, y] = this.L.toPage(p), [cx, cy] = this.peekAt(), s = this.L.size;
+    if (x > cx - s * 1.5 && Math.abs(y - (cy - s * .45)) < s * 1.5) this.goAfter(); else { this.nod = this.clock; this.play('meow'); }
+  }
+  paintPeek() {
+    if (this.phase !== 'peek') return; const { L, kit } = this, [x, y] = this.peekAt(), s = L.size;
+    // The ball he winds: one thread bigger every time.
+    const n = this.wool % WOOL, in_ = this.wound ? ease(clamp((this.clock - this.wound) / 420)) : 0, [bx, by] = L.toPage(this.woolAt?.() || [this.bear.at[0], this.bear.at[1]]), r = s * (.2 + .055 * lerp(n, n + 1, in_)) * (1 + .22 * Math.sin(Math.PI * in_));
+    if (this.wound && !this.leaving) { kit.draw('wool', bx - s * .62, by, r * 2.6, null, 0, .36, .95); }
+    else if (!this.leaving) { const u = clamp((this.clock - this.since) / 350); kit.draw('tuft', lerp(bx + s * .7, bx - s * .62, u), by - s * .3 * Math.sin(Math.PI * u), s * .3, null, u * 4, .5, .9); }
+    if (!this.peeked) return;
+    const inn = this.leaving ? 1 - ease(clamp((this.clock - this.leaving) / 260)) : ease(clamp((this.clock - this.peeked) / 380)), hop = this.nod && this.clock - this.nod < 420 ? Math.sin(Math.PI * (this.clock - this.nod) / 420) * s * .2 : 0, sway = this.calm ? 0 : Math.sin(this.clock / 300) * .035, cx = x + (1 - inn) * s * 1.3;
+    const pose = this.calm || ((this.clock - this.peeked) % 2600) < 1700 ? 'peek' : 'laugh';
+    this.figure('cat', pose, cx, y - hop, s * .9, { flip: true, angle: sway }); this.blanket(cx - s * .12, y - s * .4 - hop, s * .56, { turn: -.75 + sway * 2 });
   }
 
   // ------------------------------------------------------------------ the actors
@@ -143,7 +210,7 @@ export class WayScene {
       if (this.clock < f.at) continue;
       if (!f.wet) {
         f.v += 3.1 * dt / 1000; f.y += f.v * dt / 1000; f.spin = (f.spin || 0) + f.turn * dt / 1000;
-        if (f.mid[1] + f.y >= water || this.calm) { f.y = water - f.mid[1]; f.wet = this.clock; this.play(this.lands || 'splash'); }
+        if (f.mid[1] + f.y >= water || this.calm) { f.y = water - f.mid[1]; f.wet = this.clock; this.play(this.lands || 'splash'); this.landed?.(f); }
       }
     }
     this.falling = this.falling.filter(f => !f.wet || this.clock - f.wet < 3600);
@@ -155,6 +222,8 @@ export class WayScene {
 
   update(dt) {
     this.clock += dt;
+    this.bear.back = this.bear.waving = false;
+    if (this.phase === 'peek') { this.tickPeek(dt); this.ambient(dt); this.tickFalling(dt); return; }
     if (this.intro) this.tickIntro();
     if (this.wantAt && this.clock >= this.wantAt && !this.live) { this.wantAt = 0; this.settle(); this.changed(); }
     this.step(dt);
@@ -190,7 +259,14 @@ export class WayScene {
     const id = name + '-' + pose, img = this.images[id]; if (!img) return;
     const [u, v] = feet[id] || [.5, .995];
     const ctx = this.ctx; ctx.save(); ctx.translate(x, y); ctx.scale(1 + squash * .5, 1 - squash);
-    this.kit.draw(id, 0, 0, img.width * size / 390, img.height * size / 390, angle, u, v, flip); ctx.restore();
+    this.kit.draw(id, 0, 0, img.width * size / 390, img.height * size / 390, angle, u, v, flip);
+    if (HEADS[id] && (name === 'bear' ? this.caps > 0 && !this.bear.wig : this.caps > 1)) this.cap(img, HEADS[id], [u, v], 0, 0, size / 390, angle, flip);
+    ctx.restore();
+  }
+  /** The cap Ba knitted, on whichever head, however it is held. */
+  cap(img, [u, v, lean], foot, x, y, k, angle, flip) {
+    const way = flip ? -1 : 1, dx = (u - foot[0]) * img.width * k * way, dy = (v - foot[1]) * img.height * k, c = Math.cos(angle), s = Math.sin(angle);
+    this.kit.draw('cap', x + dx * c - dy * s, y + dx * s + dy * c, 390 * k * (img.width < 200 ? .28 : .4), null, angle + lean * way, .5, .84, flip);
   }
   /** Held in his teeth at x, y: it streams behind him in the air and hangs when he sits. */
   blanket(x, y, size, { flip = false, turn = 0 } = {}) {
@@ -208,8 +284,8 @@ export class WayScene {
   /** Is he in his picture, sitting, or on his way? `x, y` is where his feet are on the page. */
   paintCat(page) {
     const { L, kit, cat } = this;
-    if (cat.x < -.7 || cat.x > 1.95) return;
-    const [cx, cy] = page([cat.x, cat.y]), pose = cat.act && this.clock >= cat.act.from ? cat.act.pose : cat.pose, leaping = pose === 'leap';
+    if (cat.x < -1.6) return;
+    const [cx, cy] = page([cat.x, cat.y]), pose = cat.act && this.clock >= cat.act.from ? cat.act.pose : cat.pose, leaping = pose === 'leap'; if (cx < -L.size || cx > L.W + L.size) return;
     if (cat.y > -.02) kit.shadow(cx, cy, L.size * .4, .3);
     const breathe = this.calm ? 0 : Math.sin(this.clock / 420) * .012, shake = pose === 'laugh' && !this.calm ? Math.sin(this.clock / 55) * .03 : 0;
     this.figure('cat', pose, cx, cy, L.size * .86, { squash: breathe, angle: shake, flip: !leaping && cat.x > .5 });
@@ -220,16 +296,17 @@ export class WayScene {
   }
 
   /** Bear with his feet at x, y. Returns where the top of his head is. */
-  paintFigure(x, y, { walking = false, pose = 'sit', tilt = 0, shadow = true } = {}) {
+  paintFigure(x, y, { walking = false, pose = 'sit', tilt = 0, shadow = true, flip = !!this.bear.back } = {}) {
     const { L, kit, bear: b } = this, wiggle = this.calm ? 0 : Math.sin(this.clock / 380);
     if (shadow) kit.shadow(x, y, L.size * .42, .34);
     let head;
     if (walking) {
       const frame = ((b.step % 8) + 8) % 8, img = this.images['walk' + frame] || this.images.walk0;
-      if (img) kit.draw('walk' + frame, x, y, img.width * L.size / 240, img.height * L.size / 240, tilt, ...soles[frame]);
+      if (img) { kit.draw('walk' + frame, x, y, img.width * L.size / 240, img.height * L.size / 240, tilt, ...soles[frame]); if (this.caps > 0 && !b.wig) this.cap(img, HEADS.walk, soles[frame], x, y, L.size / 240, tilt, false); }
       head = [x + Math.sin(tilt) * L.size * .86 + L.size * .05, y - Math.cos(tilt) * L.size * .95];
     } else {
-      this.figure('bear', pose, x, y, L.size * .98, { angle: tilt, squash: pose === 'land' ? .08 : wiggle * .008 });
+      if (b.waving && !this.calm) tilt += Math.sin(this.clock / 105) * .11;
+      this.figure('bear', pose, x, y, L.size * .98, { angle: tilt, squash: pose === 'land' ? .08 : wiggle * .008, flip });
       const img = this.images['bear-' + pose];
       head = Math.abs(tilt) > .5 ? [x + Math.sin(tilt) * L.size * .8, y - Math.cos(tilt) * L.size * .8] : [x + L.size * (pose === 'land' ? 0 : .04), y - (img ? img.height / 390 : 1) * L.size * .9];
     }

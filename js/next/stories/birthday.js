@@ -1,0 +1,214 @@
+// birthday.js - "Whose birthday?" She picks who, and draws the candles. Every line she draws
+// on the cake is one candle, lit as she lifts, and whoever is having the birthday turns
+// that old on the spot: a baby at one, himself in the middle, a long white beard at eleven.
+// The card says how old they really are. Too few, too many: she can see it on his face,
+// draw one more, or pinch one out. Then she blows, and he gets younger candle by candle.
+import { clamp, ease, lerp, far, pop, INKS, Patience, TAU } from './stage.js';
+
+export const WHO = Object.freeze({
+  bear: { ages: [[2, 'baby'], [6, 'self'], [10, 'grown'], [99, 'old']], wants: [4, 8, 3, 12], voice: 'giggle' },
+  cat: { ages: [[2, 'baby'], [6, 'self'], [10, 'grown'], [99, 'old']], wants: [5, 7, 2, 11], voice: 'meow' },
+  daddy: { ages: [[2, 'baby'], [6, 'boy'], [10, 'self'], [99, 'old']], wants: [6, 10, 1, 13], voice: 'hoho' },
+});
+export const MOST = 20;
+/** How old that many candles makes them look. */
+export const ageOf = (who, n) => n < 1 ? 'self' : WHO[who].ages.find(([top]) => n <= top)[1];
+/** How old they are today: a different number each time this one has a birthday. */
+export const wanted = (who, before = 0) => WHO[who].wants[before % WHO[who].wants.length];
+/** Pips fill in at first, then only stand there, then the number is on its own. */
+export const cardStage = visits => visits < 2 ? 0 : visits < 4 ? 1 : 2;
+
+const F = 'next/stories/', CAKE = { cy: .25, rx: .41, ry: .215 };   // the cake's flat top, in shares of its painting
+export const FILES = { party: F + 'party', 'party-tall': F + 'party-tall', cake: F + 'cake', splat: F + 'cake-splat', hand: 'ui/hand', 'g-daddy': 'people/daddy/tickle', 'g-dada': 'people/dada/laughing', 'g-daddy2': 'people/daddy/lick', 'g-dada2': 'people/dada/tasting',
+  ...Object.fromEntries(['bear', 'cat', 'daddy'].flatMap(w => ['self', 'baby', w === 'daddy' ? 'boy' : 'grown', 'old'].map(a => [w + '-' + a, F + w + '-' + a]))) };
+
+export default class Birthday {
+  constructor({ now = null, times = {}, visits = 0, done = () => {}, changed = () => {}, tools = () => {} } = {}) {
+    Object.assign(this, { times, visits, done, changed, tools }); this.files = FILES;
+    this.who = WHO[now?.who] ? now.who : null; this.want = this.who ? now.want : 0; this.marks = (now?.marks || []).slice(0, MOST).map(m => ({ c: m.c, p: m.p.map(([x, y]) => [x / 1000, y / 1000]), at: -9999 }));
+    this.phase = this.who ? 'candles' : 'choose'; this.dark = 0; this.fallen = []; this.puffs = []; this.patience = new Patience(5200, 9000);
+  }
+  // ------------------------------------------------------------------ the table
+  layout(s) {
+    this.s = s; const { w, h, tall } = s; this.table = h * (tall ? .62 : .64);
+    this.seat = tall ? [w * .5, this.table + .01] : [w * .27, this.table + .01]; this.size = tall ? .56 : .5;
+    this.cw = tall ? .74 : .70; const img = s.images.cake; this.ch = this.cw * (img ? img.height / img.width : .5);
+    this.cx = tall ? w * .5 : w * .69; this.foot = h * (tall ? .965 : .975); this.topY = this.foot - this.ch * (1 - CAKE.cy); this.card = tall ? [w * .845, this.table - .14] : [w * .475, .24];
+  }
+  paintBack(b, s) { b.cover(s.tall ? 'party-tall' : 'party', s.W, s.H, 1); }
+  toCake(p) { return [(p[0] - this.cx) / this.cw, (p[1] - this.topY) / this.cw]; }
+  toPage(p) { return [this.cx + p[0] * this.cw, this.topY + p[1] * this.cw]; }
+  start() { this.from = this.s.clock; if (this.phase === 'choose') { this.s.play('chime'); this.s.cue(500, () => this.s.say('story_party_who')); } else { this.wait(); this.arriveCake(0); } this.tools(); }
+  arriveCake(ms = 420) { this.cakeAt = this.s.clock + ms; this.s.cue(ms + 380, () => { this.s.play('shop_thunk'); this.jolt = this.s.clock; }); }
+  friends() { const { w, tall } = this.s; return ['bear', 'cat', 'daddy'].map((who, i) => ({ who, x: w * (tall ? [.2, .5, .8][i] : [.22, .5, .78][i]), y: this.table + .01 })); }
+
+  // ------------------------------------------------------------------- her hand
+  begin(p, hand) {
+    if (this.phase === 'choose') return true;
+    if (this.phase === 'blow') { this.blowAt(p); return true; }
+    if (this.phase !== 'candles' || this.marks.length >= MOST) return false;
+    hand.inking = true; return true;      // a tap pinches a flame; a line is always a candle
+  }
+  extend(p, hand) {
+    if (this.phase === 'blow') { this.blowAt(p, hand.last); return; }
+    if (this.phase === 'candles' && hand.inking && !hand.touched) { hand.touched = true; this.s.play('ink_touch'); }
+  }
+  cancel() { if (this.phase === 'candles') this.wait(); }
+  lift(p, hand) {
+    if (this.phase === 'choose') { this.choose(this.nearest(p)); return; }
+    if (this.phase !== 'candles') return;
+    this.stand(hand.points, INKS[this.marks.length % INKS.length]);
+  }
+  tap(p) {
+    const s = this.s;
+    if (this.phase === 'choose') { this.choose(this.nearest(p)); return; }
+    if (this.phase === 'blow') { this.blowAt(p); return; }
+    if (this.phase !== 'candles') { this.jolt = s.clock; return; }
+    this.wait(); const lit = this.flameAt(p) || this.candleAt(p); if (lit) { this.pinch(lit); return; }
+    if (far(p, this.card) < .13) { this.cardJump = s.clock; s.say('digit_' + this.want); s.play('tap'); return; }
+    if (far(p, [this.seat[0], this.seat[1] - this.size * .5]) < this.size * .5) { this.hop = s.clock; s.play(WHO[this.who].voice); return; }
+    this.jolt = s.clock; s.play('shop_wobble');
+  }
+  nearest(p) { return this.friends().reduce((a, b) => Math.abs(b.x - p[0]) < Math.abs(a.x - p[0]) ? b : a).who; }
+  choose(who) {
+    if (this.phase !== 'choose') return; const s = this.s;
+    this.who = who; this.want = wanted(who, this.times[who] || 0); this.phase = 'candles'; this.chosenAt = s.clock; this.fromX = this.friends().find(f => f.who === who).x;
+    s.play('cheer'); this.arriveCake(700); s.cue(1500, () => { this.cardJump = s.clock; s.play('unwrap'); }); s.cue(1900, () => { s.say('digit_' + this.want); }); this.changed(); this.tools();
+  }
+
+  // -------------------------------------------------------------------- candles
+  wick(m) { return m.p.reduce((a, b) => b[1] < a[1] ? b : a); }
+  /** One line, one candle. It drops until it stands on the cake; beside the cake it falls off the table. */
+  stand(points, c) {
+    const s = this.s, p = points.map(q => this.toCake(q)), low = this.lowest(p), { rx, ry } = CAKE, ratio = this.ch / this.cw, deep = ry * ratio;
+    if (Math.abs(low[0]) > rx + .05 || low[1] > (1 - CAKE.cy) * ratio + .06) { this.fallen.push({ c, p, at: s.clock, turn: low[0] < 0 ? -1 : 1 }); s.play('ink_hint'); s.cue(420, () => { s.play('boing'); this.hop = s.clock; }); this.wait(); return; }
+    const x = clamp(low[0], -rx, rx), room = deep * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2)), want = clamp(low[1], -room, room), shift = want - low[1];
+    const m = { c, p: p.map(([a, b]) => [a, b + shift]), at: s.clock, drop: -shift }; this.marks.push(m); this.count();
+    s.play('shop_pick'); s.cue(clamp(Math.abs(shift) * 900, 60, 420), () => { m.lit = true; s.play('sparkle'); this.jolt = s.clock; });
+  }
+  lowest(points) { return points.reduce((a, b) => b[1] > a[1] ? b : a); }
+  count(pinched = false) {
+    const s = this.s, n = this.marks.length, age = ageOf(this.who, n), was = this.age || 'self'; this.age = age;
+    if (age !== was) s.cue(pinched ? 60 : 320, () => { this.changeAt = s.clock; s.play(age === 'baby' ? 'baby_laugh' : age === 'old' ? 'hoho' : age === 'grown' ? 'shop_hmm' : 'pop'); });
+    s.cue(420, () => { if (this.phase === 'candles' && this.marks.length === n && n) s.say(n <= 5 ? 'mkt_count_' + n : 'digit_' + n); });
+    this.changed(); this.tools(); this.wait();
+  }
+  wait() { this.quietAt = this.s.clock; }
+  flameAt(p) { return this.marks.find(m => { const q = this.toPage(this.wick(m)); return far(p, [q[0], q[1] - .02]) < .045; }) || null; }
+  candleAt(p) { return this.marks.find(m => m.p.some(q => far(this.toPage(q), p) < .03)) || null; }
+  pinch(m) { if (!m) return; const s = this.s, [x, y] = this.toPage(this.wick(m)); this.marks = this.marks.filter(q => q !== m); this.puffs.push({ x, y, at: s.clock }); this.fallen.push({ c: m.c, p: m.p, at: s.clock, turn: 1, up: true }); s.play('ink_undo'); this.count(true); }
+  undo() { if (this.phase !== 'candles' || !this.marks.length) return false; this.pinch(this.marks.at(-1)); return true; }
+  canUndo() { return this.phase === 'candles' && !!this.marks.length; }
+
+  /** The right number, and she has stopped: that is who he is. */
+  right() {
+    const s = this.s; this.phase = 'yes'; this.tools(); this.hop = s.clock; this.cheerAt = s.clock; s.play('ink_done'); s.play('cheer');
+    s.cue(1500, () => { this.darkTo = .62; s.play('chime'); }); s.cue(2200, () => { this.phase = 'blow'; this.tools(); });
+  }
+  blowAt(p, from = null) {
+    if (this.phase !== 'blow') return; const s = this.s;
+    for (const m of this.marks) {
+      if (m.out) continue; const q = this.toPage(this.wick(m)), at = [q[0], q[1] - .02];
+      if (Math.min(far(p, at), from ? segment(at, from, p) : 9) >= .06) continue;
+      m.out = s.clock; this.puffs.push({ x: at[0], y: at[1], at: s.clock }); s.play('steam');
+      const left = this.marks.filter(k => !k.out).length, age = left ? ageOf(this.who, left) : 'baby'; if (age !== this.age) { this.age = age; this.changeAt = s.clock; s.play('pop'); }
+    }
+    if (this.marks.every(m => m.out)) this.lastOne();
+  }
+  lastOne() {
+    const s = this.s;
+    if (!this.tricked) { // one of them was only pretending
+      this.tricked = true; this.phase = 'trick'; const m = this.marks[Math.floor(this.marks.length / 2)];
+      s.cue(900, () => { m.out = 0; m.at = s.clock; m.big = true; this.phase = 'blow'; s.play('giggle'); s.play('sparkle'); }); return;
+    }
+    if (this.marks.length && this.phase !== 'blow') return;
+    this.phase = 'party'; this.tools(); s.cue(250, () => { this.breath = s.clock; s.play('mandir_sniff'); }); s.cue(1250, () => { s.play('whoosh'); this.darkTo = 1; }); s.cue(1750, () => s.play('squeak')); s.cue(2300, () => s.play('shop_plop'));
+    s.cue(3000, () => { this.darkTo = 0; this.guestAt = s.clock; this.age = 'self'; this.changeAt = s.clock; s.play('market_joke'); }); s.cue(3700, () => s.play('giggle'));
+    s.cue(5600, () => { this.guestAgain = s.clock; s.play('munch'); }); s.cue(6900, () => { this.phase = 'end'; this.done({ who: this.who, want: this.want, marks: this.state().marks }); });
+  }
+
+  update(dt) {
+    const s = this.s; if (this.darkTo !== undefined) this.dark += (this.darkTo - this.dark) * (1 - Math.exp(-dt / 170));
+    this.fallen = this.fallen.filter(f => s.clock - f.at < 1300); this.puffs = this.puffs.filter(f => s.clock - f.at < 900);
+    if (this.phase === 'candles' && this.marks.length === this.want && !s.hand && this.quietAt && s.clock - this.quietAt > (s.calm ? 900 : 1500)) { this.right(); return; }
+    if (this.patience.tick(dt, this.phase + ':' + this.marks.length, !!s.hand || !['candles', 'blow', 'choose'].includes(this.phase))) this.help();
+  }
+  help() {
+    const s = this.s, second = this.patience.shown > 1;
+    if (this.phase === 'choose') { const f = this.friends()[1]; s.point({ tap: [f.x, f.y - .2] }); return; }
+    if (this.phase === 'blow') { const y = this.topY - .2; s.point({ road: [[this.cx - .28, y], [this.cx, y - .02], [this.cx + .28, y]] }); return; }
+    this.cardJump = s.clock; if (!second) { s.say('digit_' + this.want); return; }
+    if (this.marks.length > this.want) { const q = this.toPage(this.wick(this.marks.at(-1))); s.point({ tap: [q[0], q[1] - .02] }); } else { const x = this.cx + ((this.marks.length * .37) % .5 - .25) * this.cw; s.point({ road: [[x, this.topY - .2], [x, this.topY - .1], [x, this.topY]] }); }
+  }
+  state() { return this.who ? { who: this.who, want: this.want, marks: this.marks.map(m => ({ c: m.c, p: m.p.map(([x, y]) => [Math.round(x * 1000), Math.round(y * 1000)]) })) } : null; }
+
+  // -------------------------------------------------------------------- painting
+  // Same width in every painting, so a crown or a bonnet never makes the head jump in size.
+  bust(b, who, age, x, y, h, o = {}) {
+    const w = h * .72 * (age === 'self' ? 1.02 : 1), put = b.put(who + '-' + age, x, y, { w, ...o }); if (age !== 'self' || !put || who !== this.who || !this.want) return;
+    const { ctx } = b, S = this.s.S, [u, v] = { bear: [-.018, .858], cat: [-.022, .86], daddy: [-.03, .865] }[who]; ctx.save(); ctx.fillStyle = '#d8443a'; ctx.font = `800 ${S * w * (this.want > 9 ? .115 : .15)}px ui-rounded, Nunito, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(this.want), (x + u * put.w) * S, (y - v * put.h * (o.sy || 1)) * S); ctx.restore();
+  }
+  paint(b, t) {
+    const s = this.s, { ctx } = b, S = s.S, wob = s.calm ? 0 : Math.sin(t / 430) * .008;
+    // Behind the table: whoever is there is cut off where it starts.
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, s.W, (this.table + .012) * S); ctx.clip();
+    const gone = this.chosenAt ? clamp((t - this.chosenAt) / 600) : 0;
+    if (this.phase === 'choose' || (this.chosenAt && gone < 1)) for (const [i, f] of this.friends().entries()) { if (this.phase !== 'choose' && f.who === this.who) continue; const up = s.calm ? 0 : Math.max(0, Math.sin(t / 520 + i * 2)) * .03, rise = pop((t - this.from - i * 160) / 480); this.bust(b, f.who, 'self', f.x, f.y + .5 * (1 - rise) + .6 * ease(gone) - up, s.tall ? .44 : .42); }
+    if (this.who) {
+      const move = this.chosenAt ? ease((t - this.chosenAt) / 700) : 1, x = lerp(this.fromX ?? this.seat[0], this.seat[0], move), age = this.age || ageOf(this.who, this.phase === 'candles' ? this.marks.length : 0);
+      const c = this.changeAt ? clamp((t - this.changeAt) / 420) : 1, hop = this.hop ? clamp((t - this.hop) / 460) : 1, happy = this.cheerAt && !['party', 'end'].includes(this.phase) ? Math.abs(Math.sin((t - this.cheerAt) / 190)) * .035 : 0, breath = this.breath && t - this.breath < 1100 ? Math.sin(clamp((t - this.breath) / 1100) * Math.PI) * .16 : 0, sq = c < 1 ? Math.sin(Math.PI * c) : 0;
+      this.bust(b, this.who, age, x, this.seat[1] - (hop < 1 ? .06 * Math.sin(Math.PI * hop) : 0) - (s.calm ? 0 : happy), lerp(s.tall ? .44 : .42, this.size, move) * (1 + breath), { sy: 1 + wob - .22 * sq, sx: 1 + .16 * sq + breath * .6 });
+      if (c < 1) b.puff(x, this.seat[1] - this.size * .62, .2, c, '255,244,214');
+    }
+    if (this.guestAt) this.guest(b, t);
+    ctx.restore();
+    if (this.who && !this.guestAt) this.cake(b, t); if (this.who && this.phase !== 'choose') this.paintCard(b, t);
+    if (this.dark > .01) this.night(b, t);
+    for (const f of this.puffs) { const k = (t - f.at) / 900; for (let i = 0; i < 3; i++) b.dot(f.x + Math.sin(k * 7 + i * 2) * .014, f.y - k * .12 - i * .014, .012 * (1 - k) + .003, `rgba(236,232,240,${.7 * (1 - k)})`); }
+  }
+  cake(b, t) {
+    const s = this.s, k = this.cakeAt === undefined ? 1 : clamp((t - this.cakeAt) / 420); if (k <= 0) return;
+    const slide = (1 - ease(k)) * (s.w - this.cx + this.cw), j = this.jolt ? clamp((t - this.jolt) / 420) : 1, sq = j < 1 && !s.calm ? Math.sin(j * Math.PI * 2) * .05 * (1 - j) : 0;
+    b.put('cake', this.cx + slide, this.foot, { w: this.cw, sy: 1 + sq, sx: 1 - sq * .6 });
+    if (k < 1) return; const list = [...this.marks].sort((m, n) => this.lowest(m.p)[1] - this.lowest(n.p)[1]);
+    for (const m of list) this.candle(b, m, t);
+    for (const f of this.fallen) { const q = (t - f.at) / 1000, low = this.lowest(f.p); b.ink(f.p, f.c, .021, { map: p => { const a = q * 3 * f.turn, x = p[0] - low[0], y = p[1] - low[1]; return this.toPage([low[0] + x * Math.cos(a) - y * Math.sin(a) + f.turn * q * .35, low[1] + x * Math.sin(a) + y * Math.cos(a) - (f.up ? 1.1 : .25) * q + 2.2 * q * q]); }, alpha: clamp(2.4 - q * 2) }); }
+    const hand = s.hand; if (this.phase === 'candles' && hand?.inking && hand.moved > .012) b.ink(hand.points, INKS[this.marks.length % INKS.length], .021);
+  }
+  candle(b, m, t) {
+    const k = m.drop ? clamp((t - m.at) / clamp(Math.abs(m.drop) * 900, 60, 420)) : 1, lift = (m.drop || 0) * (1 - k * k); b.ink(m.p, m.c, .021, { map: p => this.toPage([p[0], p[1] + lift]) });
+    if (!m.out && (m.lit || m.at < 0) && k >= 1) this.flame(b, m, t);
+  }
+  flame(b, m, t) {
+    const [x, y] = this.toPage(this.wick(m)), s = this.s, big = m.big ? 1.6 : 1, f = s.calm ? 0 : Math.sin(t / 90 + x * 40) * .1, h = .05 * big * pop((t - m.at - 60) / 260), { ctx } = b, S = s.S, X = x * S, Y = (y - .008) * S; if (h <= 0) return;
+    const g = ctx.createRadialGradient(X, Y - h * S * .4, 0, X, Y - h * S * .4, h * S * 1.7); g.addColorStop(0, 'rgba(255,214,110,.55)'); g.addColorStop(1, 'rgba(255,214,110,0)'); ctx.fillStyle = g; ctx.fillRect(X - h * S * 2, Y - h * S * 2.4, h * S * 4, h * S * 4);
+    for (const [q, c] of [[1, '#f4792b'], [.7, '#ffc93d'], [.36, '#fff6cf']]) { ctx.beginPath(); ctx.moveTo(X + f * h * S * q, Y - h * S * q); ctx.bezierCurveTo(X + h * S * .5 * q, Y - h * S * .4 * q, X + h * S * .34 * q, Y, X, Y); ctx.bezierCurveTo(X - h * S * .34 * q, Y, X - h * S * .5 * q, Y - h * S * .4 * q, X + f * h * S * q, Y - h * S * q); ctx.fillStyle = c; ctx.fill(); }
+  }
+  paintCard(b, t) {
+    const s = this.s, at = this.chosenAt ? clamp((t - this.chosenAt - 1400) / 400) : 1; if (at <= 0 || this.phase === 'party' || this.phase === 'end') return;
+    const j = this.cardJump ? clamp((t - this.cardJump) / 520) : 1, { ctx } = b, S = s.S, [x, y] = this.card, n = this.marks.filter(m => !m.out).length, stage = cardStage(this.visits), good = n === this.want, w = .125, k = pop(at);
+    ctx.save(); ctx.translate(x * S, y * S); ctx.rotate((j < 1 && !s.calm ? Math.sin(j * TAU * 2) * .12 * (1 - j) : 0) - .04); ctx.scale(k, k);
+    ctx.fillStyle = good ? '#e8f7d8' : '#fffaf0'; ctx.strokeStyle = '#4b2c25'; ctx.lineWidth = S * .007; card(ctx, -w * S, -w * S, w * 2 * S, w * 2.1 * S, S * .03); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#d8443a'; ctx.font = `800 ${S * (stage > 1 ? .19 : .155)}px ui-rounded, Nunito, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(this.want), 0, S * (stage > 1 ? .01 : -.035));
+    if (stage < 2) { const per = this.want > 10 ? 10 : 5, rows = Math.ceil(this.want / per), gap = per === 10 ? .021 : .036, r = per === 10 ? .0085 : .012; for (let i = 0; i < this.want; i++) { const row = Math.floor(i / per), inRow = Math.min(per, this.want - row * per); ctx.beginPath(); ctx.arc((i % per - (inRow - 1) / 2) * gap * S, (.068 + row * .031 - (rows - 1) * .008) * S, r * S, 0, TAU); ctx.fillStyle = stage === 0 && i < n ? '#f4792b' : '#ead9bd'; ctx.fill(); ctx.lineWidth = S * .003; ctx.stroke(); } }
+    ctx.restore();
+  }
+  night(b, t) {
+    const { ctx } = b, s = this.s; ctx.save(); ctx.fillStyle = `rgba(28,16,58,${Math.min(1, this.dark)})`; ctx.fillRect(0, 0, s.W, s.H); ctx.restore();
+    if (this.dark > .85 || this.guestAt) return; const lit = this.marks.filter(m => !m.out);
+    if (lit.length) { const S = s.S, x = this.cx * S, y = (this.topY - .12) * S, r = (.3 + .05 * Math.min(8, lit.length)) * S * (s.calm ? 1 : 1 + Math.sin(t / 140) * .02), q = ctx.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, 'rgba(255,190,90,.36)'); q.addColorStop(1, 'rgba(255,190,90,0)'); ctx.fillStyle = q; ctx.fillRect(x - r, y - r, r * 2, r * 2); }
+    for (const m of this.marks) this.candle(b, m, t);
+  }
+  /** Somebody was under the table. He is wearing the cake, with every one of her candles. */
+  guest(b, t) {
+    const s = this.s, who = this.who === 'daddy' ? 'dada' : 'daddy', k = pop((t - this.guestAt) / 520), again = this.guestAgain ? clamp((t - this.guestAgain) / 400) : 1, x = this.cx + (s.tall ? .22 : 0), h = .72, y = this.table + .30 + .5 * (1 - k), top = y - h * .955, shake = s.calm ? 0 : Math.sin(t / 60) * .012 * Math.max(0, 1 - (t - this.guestAt) / 1200);
+    b.put('g-' + who + (this.guestAgain ? '2' : ''), x, y, { h, angle: shake });
+    this.hat(b, x, top + (this.guestAgain ? .055 : .03) - (again < 1 ? .05 * Math.sin(Math.PI * again) : 0), .3, shake);
+  }
+  hat(b, x, y, w, angle) {
+    const map = p => { const q = [p[0] * w * 1.15, p[1] * w * 1.15 - w * .3]; return [x + q[0] * Math.cos(angle) - q[1] * Math.sin(angle), y + q[0] * Math.sin(angle) + q[1] * Math.cos(angle)]; };
+    b.put('splat', x, y, { w, v: .72, angle }); for (const m of this.marks) b.ink(m.p, m.c, .011, { map });
+  }
+}
+export function card(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function segment(p, a, b) { const d = [b[0] - a[0], b[1] - a[1]], n = d[0] ** 2 + d[1] ** 2, k = n ? clamp(((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1]) / n) : 0; return far(p, [a[0] + d[0] * k, a[1] + d[1] * k]); }

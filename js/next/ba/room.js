@@ -17,9 +17,8 @@ import { BA_LINES, BA_SAY } from '../../data/ba-phrases.js';
 import * as gallery from '../../parent/gallery.js';
 import settings from '../../state/settings.js';
 import session from '../../state/session.js';
-import db from '../../state/db.js';
 import sfx from '../../audio/sfx.js';
-import speech from '../../audio/speech.js';
+import speech, { hasLocalLine } from '../../audio/speech.js';
 import { marksSVG } from '../ink-paint.js';
 import { loadShop } from '../shop/save.js';
 import { goodArt, shopArt } from '../shop/plan.js';
@@ -57,7 +56,9 @@ class BaRoom {
   async start() {
     loadStyles();
     const [state, words, shop, pictures] = await Promise.all([loadBa(), herWords(), loadShop(), gallery.list().catch(() => []),
-      ...Object.entries(BA_LINES).filter(([, l]) => l.speaker !== 'guide').map(([key, l]) => db.get('voices', l.speaker + '/' + key).then(rec => { if (rec) this.recorded.add(key); }).catch(() => {}))]);
+      ...Object.keys(BA_LINES).filter(key => BA_LINES[key].speaker !== 'guide').map(async key => {
+        if (await hasLocalLine(key)) this.recorded.add(key);
+      })]);
     if (!this.alive) return;
     this.state = freshToran(state); this.words = words; this.shop = shop;
     this.pictures = pictures.filter(row => row?.png).map(row => ({ id: String(row.key), src: this.sourceOf(row.png) })); // newest first
@@ -373,12 +374,20 @@ class BaRoom {
     // Ba counts. The number stands up where the flower landed; her own voice when it is recorded.
     const num = Object.assign(make('b', 'nb-count'), { textContent: String(n) }); const at = this.box(slot); Object.assign(num.style, { left: at.x + at.w / 2 + 'px', top: at.y + at.h + 'px' }); this.root.append(num);
     this.root.querySelectorAll('.nb-count').forEach(old => { if (old !== num) old.remove(); }); this.later(() => num.remove(), 1100);
-    if (this.recorded.has('ba_ginti_' + n)) void speech.say('ba_ginti_' + n); else if (n < 10) void speech.say('digit_' + n); else sfx.play('ding');
+    void speech.say(this.recorded.has('ba_ginti_' + n) ? 'ba_ginti_' + n : 'gu_count_' + n);
     this.setCount('ba');
     this.toran.setAttribute('aria-label', n + ' of 20 marigolds');
     if (n < TORAN) return;
     this.state.torans++; void saveBa(this.state);
-    this.later(() => { sfx.play('mandir_bell'); void this.say('toran'); this.toran.classList.add('is-done'); this.petals(); for (const h of HOSTS) if (!this.state.worn[h]) this.pose(h, h === 'ba' ? 'garba' : 'laughing', 2600); this.lay(); }, 800);
+    this.later(() => {
+      if (!speech.isSpeaking()) {
+        if (this.recorded.has('ba_toran')) void this.say('toran');
+        else sfx.play('mandir_bell');
+      }
+      this.toran.classList.add('is-done'); this.petals();
+      for (const h of HOSTS) if (!this.state.worn[h]) this.pose(h, h === 'ba' ? 'garba' : 'laughing', 2600);
+      this.lay();
+    }, 1150);
     this.later(() => this.toran.classList.remove('is-done'), 4200);
   }
   setCount(who) { if (this.state.worn[who]) { this.hop(who, .7); return; } this.pose(who, 'clapping', 700); this.hop(who, .7); }

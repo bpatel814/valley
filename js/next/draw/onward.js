@@ -22,7 +22,7 @@ import db from '../../state/db.js';
 
 export const ONWARD_SAVE = 'next:onward:v1';
 const A = 'assets/art/final/';
-export const ROOMS = Object.freeze({ way: 'draw-room', along: 'bridge', free: 'studio' });
+export const ROOMS = Object.freeze({ way: 'draw-room', along: 'draw-along', free: 'studio' });
 /** Friends she can meet who also have a picture to draw. */
 export const FRIENDS = Object.freeze({
   fish: { id: 'fish', art: 'riverlight/fish' }, spider: { id: 'spider', art: 'hide/squishy_spider_idle' },
@@ -76,7 +76,7 @@ export function offerOnward(host, { from, subject = '', met = [], after = 1800, 
       button.addEventListener('click', async () => {
         if (leaving) return; leaving = true;
         if (await onGo?.(next) === false) { leaving = false; return; }
-        sfx.play(next.picture === 'chellar' ? 'meow' : 'pop'); void router.go(next.route, next.params);
+        sfx.play(next.picture === 'chellar' ? 'meow' : 'pop'); if (await router.go(next.route, next.params) === false && next.to === 'along') void router.go('bridge', next.params);   // until the new room is in
       });
       host.append(button); sfx.play(next.picture === 'chellar' ? 'meow' : 'place');
       timers.push(setTimeout(() => { button.classList.add('is-going'); timers.push(setTimeout(destroy, 700)); }, stay));

@@ -15,6 +15,8 @@
 // letters through zoom, rotation and return, and plays the one sound each decision earns.
 
 import { PenInput } from '../engine/pen.js';
+import { targetStrokes } from '../engine/scorer.js';
+import { bounds } from '../engine/geom.js';
 import { STAGE_PAPER } from '../state/writing-stages.js';
 import settings from '../state/settings.js';
 import session from '../state/session.js';
@@ -191,7 +193,8 @@ export class WordStrip {
     if (this.drawing) {
       const clue = focus != null && this.coach._clue, gap = clue && this.coach.gapOf(0, clue.part);
       const near = gap?.length ? gap.reduce((m, p) => ({ x: m.x + p.x / gap.length, y: m.y + p.y / gap.length }), { x: 0, y: 0 }) : null;
-      return layoutSheet(this.W, this.H, { clear: this.lights ? 50 : 6, near });
+      const g = this.coach.letters[0].glyph, ink = g.strokes.length ? bounds(targetStrokes(g).flat()) : undefined;
+      return layoutSheet(this.W, this.H, { clear: this.lights ? 50 : 6, near, ink });
     }
     return layoutStrip(this.word, this.W, this.H, { focus, top: this.lights ? (this.H < 300 ? 22 : 38) : 0, clear: this.lights ? 62 : 0 });
   }

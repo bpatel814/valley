@@ -18,12 +18,15 @@ export function rainLayout(W, H) {
 
 export class RainAct extends WayScene {
   constructor(options) {
-    super(options);
+    super(options); this.asks = ['way_rain'];
     this.drop = Array.from({ length: this.calm ? 60 : 210 }, (_, i) => ({ x: lerp(WET.x0, WET.x1, (i * .618034) % 1), y: -1.6 * ((i * .7548) % 1), v: 1.5 + (i % 7) * .09 }));
     this.splash = []; this.read = readCover([]); this.drip = 0; this.fill = 0; this.soak = 0; this.hold = 0; this.gone = 0;
     if (this.lines.length) { this.skipIntro(); this.settle({ resumed: true }); }
   }
   place(W, H) { return rainLayout(W, H); }
+  ambient(dt) { this.sky = new Array(WET.n).fill(null); this.tickRain(dt); }
+  /** Who has to be dry: Bear, and later a small friend beside him, under the same cover. */
+  who() { return this.hard ? { x: STAND + .13, half: .3, head: this.headAt() } : { x: STAND, half: .155, head: this.headAt() }; }
   headAt() { return -(this.L?.bear || .4) * .92; }
 
   tickIntro() {
@@ -45,7 +48,7 @@ export class RainAct extends WayScene {
 
   /** Lifted: is he dry now? What is hers and over him stays; what is not lets go. */
   settle({ resumed = false, undone = false } = {}) {
-    const was = this.read; let read = readCover(this.lines.map(line => line.p), { x: STAND, head: this.headAt() });
+    const was = this.read; let read = readCover(this.lines.map(line => line.p), this.who());
     const keep = []; let knot = null;
     this.lines.forEach((line, i) => {
       const kind = read.kinds[i];
@@ -54,7 +57,7 @@ export class RainAct extends WayScene {
       else if (kind !== 'tap') this.fall(line);
     });
     this.lines = keep;
-    this.read = read = readCover(keep.map(line => line.p), { x: STAND, head: this.headAt() });
+    this.read = read = readCover(keep.map(line => line.p), this.who());
     this.fill = 0; this.since = this.clock;
     if (knot) { this.sponge = { line: knot, from: this.clock }; this.phase = 'sponge'; this.tries++; this.clue(null); return; }
     if (read.kind === 'dry') {
@@ -127,13 +130,14 @@ export class RainAct extends WayScene {
   /** He gets there, holds it over the pair of them, and that is stolen too. */
   tickGone(t, dt) {
     const b = this.bear, { cat } = this;
-    if (t < 900) { this.react('hug', 80); cat.act = null; cat.pose = 'reach'; }
+    if (t > 120) this.cheer(); t -= 1100;
+    if (t < 0) { this.wave(); cat.act = null; cat.pose = 'wow'; }
+    else if (t < 900) { this.react('hug', 80); cat.act = null; cat.pose = 'reach'; }
     else if (t < 1250) { cat.pose = 'crouch'; if (!this.took) { this.took = true; this.play('pop'); } }
     else if (t < 2750) { if (!this.stolen) { this.stolen = true; this.from = b.at[0]; this.play('whoosh'); } // Two bounces, slowly enough to see that it is hers he is carrying.
       const u = (t - 1250) / 1500; cat.pose = 'leap'; cat.x = PERCH + 1.15 * u * (.55 + .45 * u); cat.y = -.13 * Math.abs(Math.sin(u * Math.PI * 2)); this.react('wow', 80); }
     else if (t < 3500) { this.react('laugh', 80); cat.x = 3; }
-    else { this.stride(dt, .62); }
-    if (t > (this.calm ? 900 : 4300) && !this.told) { this.told = true; this.done({ lines: this.lines, tries: this.tries, helped: this.helped }); }
+    if (t > (this.calm ? 0 : 3700)) { cat.x = 3; this.stolen = true; this.rest({ lines: this.lines, tries: this.tries, helped: this.helped }); }
   }
 
   tickHelp(dt) {
@@ -141,10 +145,10 @@ export class RainAct extends WayScene {
     this.quiet += dt;
     if (!this.acting() && this.quiet % 4200 < 1300) this.react('reach', 60);
     const ask = level => {
-      const h = this.headAt(), g = this.read.kind === 'open' ? this.read.gaps[0] : [STAND - .24, STAND + .24], y = this.read.kind === 'open' ? h - .1 : h - .08, up = (g[1] - g[0]) * (this.read.kind === 'open' ? .12 : .34);
+      const h = this.headAt(), g = this.read.kind === 'open' ? this.read.gaps[0] : [this.who().x - this.who().half - .08, this.who().x + this.who().half + .08], y = this.read.kind === 'open' ? h - .1 : h - .08, up = (g[1] - g[0]) * (this.read.kind === 'open' ? .12 : .34);
       this.clue({ gap: Array.from({ length: 13 }, (_, i) => [lerp(g[0] - .02, g[1] + .02, i / 12), y - up * Math.sin(Math.PI * i / 12)]), tries: this.tries, level, why: this.read.kind });
     };
-    if (this.pointAt && this.clock >= this.pointAt) { this.pointAt = 0; this.level = 1; ask(this.tries > 2 ? 3 : 1); }
+    if (this.pointAt && this.clock >= this.pointAt) { this.pointAt = 0; this.level = 1; if (this.read.kind === 'open') this.tell('way_drip'); ask(this.tries > 2 ? 3 : 1); }
     if (this.quiet > (this.tries ? 8000 : 6500) && this.level < 2) { this.level = 2; if (this.tries) this.helped = true; ask(3); }
     if (this.quiet > 26000) { this.quiet = 0; this.level = 1; }
   }
@@ -166,8 +170,9 @@ export class RainAct extends WayScene {
       const top = page([at, near.length ? Math.max(...near) : box[3] + dy]), paw = his ? page([this.cat.x + .04, this.cat.y - L.bear * .34]) : page([b.at[0] + L.bear * .2, -L.bear * .3]);
       if (top[1] < paw[1] - L.size * .2) kit.stroke([paw, [lerp(paw[0], top[0], .5) + 2, lerp(paw[1], top[1], .5)], top], '#7b4a2d', L.ink * .42);
     }
+    if (this.hard) { const out = this.phase === 'peek' && this.leaving ? .3 : .34, [kx, ky] = page([b.at[0] + out, 0]), k = L.size * .5, wet = (this.phase === 'ready' || this.intro) && !this.calm ? Math.sin(this.clock / 45) * .03 : 0, hop = b.moving && !this.calm ? Math.abs(Math.sin(this.clock / 95)) * L.size * .05 : 0; if (!this.intro || b.at[0] >= STAND) { kit.shadow(kx, ky, k * .5, .25); kit.draw('kitty', kx, ky - hop, k, null, wet, .5, .99); } }
     this.paintBear(page);
-    for (const line of this.lines) this.ink(ctx, line, held(line), L.ink);
+    for (const line of this.lines) { this.ink(ctx, line, held(line), L.ink); this.paintGlint(line, held(line)); }
     if (this.read.kind === 'bowl' && this.phase === 'ready' && !this.live) this.paintPool(page, wring);
     if (this.sponge) {
       const k = 1 + this.soak * .5, box = boxOf([this.sponge.line]), mid = [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2], out = this.sponge.wrung ? clamp((this.clock - this.sponge.wrung) / 700) : 0;
@@ -177,7 +182,7 @@ export class RainAct extends WayScene {
     }
     for (const f of this.falling) this.paintLoose(f);
     if (this.poured) { const box = boxOf(this.lines); this.paintPour(page, (box[0] + box[2]) / 2, box[3], (box[2] - box[0]) * .5, this.poured); }
-    this.paintDrops(page, 1);
+    this.paintPeek(); this.paintDrops(page, 1);
     if (this.live) this.ink(ctx, this.live, page, L.ink);
   }
 

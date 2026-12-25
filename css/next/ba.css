@@ -40,7 +40,7 @@
 .nb-floor { position:absolute; inset:0; z-index:4; pointer-events:none; }
 .nb-floor > * { pointer-events:auto; }
 .nb-person { position:absolute; bottom:21%; height:var(--ph); width:16%; margin-left:-8%; }
-.nb-person--ba { left:17.5%; } .nb-person--dada { left:73%; } .nb-person--guest { left:46%; bottom:20%; }
+.nb-person--ba { left:17.5%; bottom:15.5%; } .nb-person--dada { left:73%; bottom:17.5%; } .nb-person--guest { left:46%; bottom:20%; }
 .nb-person.is-hot .nb-body > img:first-child { filter:drop-shadow(0 0 2px #fff) drop-shadow(0 0 16px #ffe07a); }
 .nb-body { position:absolute; inset:0; display:block; transform-origin:50% 100%; }
 .nb-body > img:first-child { position:absolute; left:50%; bottom:0; height:calc(100% * var(--size, 1)); width:auto; max-width:none; transform:translateX(-50%); filter:drop-shadow(0 5px 3px #6b3d1438); }
@@ -53,7 +53,7 @@
 .next-ba .nb-heart { position:absolute; width:42px; right:0; top:4%; }
 
 .nb-worn { position:absolute; z-index:6; bottom:calc(21% + var(--ph) * .27); width:128px; height:66px; margin-left:-64px; rotate:-4deg; }
-.nb-worn--ba { left:17.5%; } .nb-worn--dada { left:73%; } .nb-worn--guest { left:46%; }
+.nb-worn--ba { left:17.5%; bottom:calc(15.5% + var(--ph) * .27); } .nb-worn--dada { left:73%; bottom:calc(17.5% + var(--ph) * .27); } .nb-worn--guest { left:46%; }
 .nb-tagface { position:absolute; inset:0; display:grid; place-items:center; padding:8px 10px 8px 24px; box-sizing:border-box; background:linear-gradient(#fffaea,#fbe9c2); border:3px solid #6b4326; border-radius:12px; box-shadow:0 3px 6px #4a2e1840; }
 .nb-tagface::before { content:""; position:absolute; left:8px; top:50%; width:8px; height:8px; margin-top:-5px; border-radius:50%; background:#a5682f; box-shadow:0 0 0 2px #6b4326; }
 .nb-tagface svg { width:100%; height:100%; overflow:visible; pointer-events:none; }
@@ -102,7 +102,7 @@
   .nb-shrine { left:6%; top:16%; width:48%; height:27%; } .nb-wall { left:57%; top:19%; width:38%; height:25%; }
   .nb-person { width:26%; margin-left:-13%; bottom:27%; } .nb-person--guest { bottom:25%; }
   .nb-person--ba, .nb-worn--ba { left:21%; } .nb-person--dada, .nb-worn--dada { left:79%; } .nb-person--guest, .nb-worn--guest { left:50%; }
-  .nb-worn { bottom:calc(27% + var(--ph) * .27); }
+  .nb-person--ba, .nb-person--dada { bottom:26%; } .nb-worn, .nb-worn--ba, .nb-worn--dada { bottom:calc(26% + var(--ph) * .27); }
   .nb-rug { left:6%; right:6%; bottom:3%; height:22%; flex-wrap:wrap; align-content:center; gap:10px 14px; }
   .nb-tag { width:clamp(92px,19vw,168px); height:clamp(54px,11vw,94px); } .nb-picture { width:clamp(74px,14vw,120px); } .nb-food { width:clamp(70px,14vw,116px); height:clamp(78px,15.6vw,130px); } .nb-flowers { width:clamp(72px,14vw,116px); }
   .next-ba .fh-xmas-stocking, .next-ba.fh-room .fh-xmas-stocking-button { left:53%; top:42%; width:8%; height:9%; }

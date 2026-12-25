@@ -23,8 +23,8 @@ const old = Object.fromEntries(OLD.map(p => [p.id, p]));
 // How each friend looks for each sign. Points are hundredths of their own picture.
 const who = (id, signs, more = {}) => ({ id, signs, well: DOC + id + '-well.webp', chest: old[id].chest, arm: old[id].arm, ear: old[id].ear, sound: old[id].sound, tummy: [50, 74], ...more });
 export const FRIENDS = Object.freeze({
-  bear: who('bear', { shiver: DOC + 'bear-chilly.webp', sneeze: DOC + 'bear-sneezy.webp', tummy: DOC + 'bear-poorly.webp', owie: DOC + 'bear-scrape.webp' }, { spot: [76, 73] }),
-  kitty: who('kitty', { shiver: DOC + 'kitty-chilly.webp', sneeze: DOC + 'kitty-sneezy.webp', owie: DOC + 'kitty-poorly.webp' }, { spot: [37, 16] }),
+  bear: who('bear', { shiver: ART + 'next/clinic/bear-chilly.webp', sneeze: DOC + 'bear-sneezy.webp', tummy: DOC + 'bear-poorly.webp', owie: DOC + 'bear-scrape.webp' }, { spot: [76, 73] }),
+  kitty: who('kitty', { shiver: ART + 'next/clinic/kitty-chilly.webp', sneeze: DOC + 'kitty-sneezy.webp', owie: DOC + 'kitty-poorly.webp' }, { spot: [37, 16] }),
   chellar: who('chellar', { shiver: DOC + 'chellar-chilly.webp', sneeze: DOC + 'chellar-sneezy.webp', owie: DOC + 'chellar-poorly.webp' }, { spot: [70, 51] }),
   daddy: who('daddy', { sneeze: DOC + 'daddy-poorly.webp' }, { tall: true }),
   dada: who('dada', { tummy: ART + 'people/dada/snowman.webp', owie: DOC + 'dada-poorly.webp' }, { tall: true, spot: [43, 12], tummy: [50, 48] }),

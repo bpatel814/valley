@@ -105,7 +105,7 @@ class Clinic {
   /** She hears it and sees it: a round window over the heart, or over a noisy tummy. */
   stethoscope() {
     this.body.querySelector('.cl-lens')?.remove(); const belly = this.why.sign === 'tummy', lens = make('span', 'cl-lens' + (belly ? ' is-tummy' : '')); lens.dataset.shows = belly ? this.why.tummy : 'heart'; this.at(lens, belly ? this.friend.tummy : this.friend.chest);
-    if (!belly) { lens.append(pictureOf(ART + 'ui/heart.webp')); if (this.cause === 'spider') lens.classList.add('is-quick'); sfx.play('doctor_heartbeat'); }
+    if (!belly) { lens.append(pictureOf(ART + 'ui/heart.webp')); if (this.cause === 'spider') lens.classList.add('is-quick'); sfx.play(this.cause === 'spider' ? 'clinic_quick' : 'clinic_heart'); }
     else if (this.why.tummy === 'bell') { lens.append(pictureOf(ART + 'music-band/bell-v1.webp')); sfx.play('jingle'); this.found = true; }
     else { lens.append(pictureOf(toolArt('snack'))); sfx.play('bubble'); this.found = true; }
     this.body.append(lens); this.move(lens, [{ scale: '.2' }, { scale: '1.12', offset: .7 }, { scale: '1' }], { duration: 320 }); if (!belly) this.later(() => lens.remove(), 4200);
@@ -113,7 +113,7 @@ class Clinic {
   thermometer() {
     this.body.querySelector('.cl-therm')?.remove(); const t = make('span', 'cl-therm'); t.dataset.temp = this.why.temp; t.innerHTML = '<svg viewBox="0 0 60 190" aria-hidden="true"><path d="M18 20a12 12 0 0 1 24 0v106a27 27 0 1 1-24 0Z" fill="#fffaf0" stroke="#5a3a2c" stroke-width="5"/><g class="cl-therm-fill"><rect x="24" y="30" width="12" height="110" rx="6"/></g><circle cx="30" cy="150" r="18" class="cl-therm-bulb"/></svg>';
     this.at(t, this.friend.arm); this.body.append(t); sfx.play('slide_up');
-    this.later(() => { if (!t.isConnected || this.solved) return; t.classList.add('is-read'); sfx.play('ding'); if (this.why.temp !== 'warm') void speech.say(this.why.temp === 'cold' ? 'doctor_temp_cold' : 'doctor_temp_ok'); }, 900);
+    this.later(() => { if (!t.isConnected || this.solved) return; t.classList.add('is-read'); sfx.play('clinic_read'); if (this.why.temp !== 'warm') void speech.say(this.why.temp === 'cold' ? 'doctor_temp_cold' : 'doctor_temp_ok'); }, 900);
   }
   /** Tapped, the light goes to the ear by itself. Carried, it shines where she holds it. */
   earlight() {
@@ -141,7 +141,7 @@ class Clinic {
     if (result.better) { this.later(() => this.better(), id === 'blanket' ? 900 : 700); return; }
     this.wrong++; this.later(() => this.giveAway(result.clue), 950);
   }
-  stick(spot) { const b = pictureOf(DOC + 'bandage.webp', 'cl-stuck'); this.at(b, spot); b.style.rotate = (this.wrong * 37 % 50) - 25 + 'deg'; this.body.append(b); sfx.play('doctor_plaster'); this.move(b, [{ scale: '1.7' }, { scale: '.9' }, { scale: '1' }], { duration: 240 }); const all = this.body.querySelectorAll('.cl-stuck'); if (all.length > 6) all[0].remove(); }
+  stick(spot) { const b = pictureOf(DOC + 'bandage.webp', 'cl-stuck'); this.at(b, spot); b.style.rotate = (this.wrong * 37 % 50) - 25 + 'deg'; this.body.append(b); sfx.play('clinic_strip'); this.move(b, [{ scale: '1.7' }, { scale: '.9' }, { scale: '1' }], { duration: 240 }); const all = this.body.querySelectorAll('.cl-stuck'); if (all.length > 6) all[0].remove(); }
   cover() { this.body.querySelector('.cl-cover')?.remove(); const c = this.blanket = make('span', 'cl-cover'); c.innerHTML = '<svg viewBox="0 0 200 130" preserveAspectRatio="none" aria-hidden="true"><path d="M22 20Q100-8 178 20q18 50 14 92-24 16-46 4-22 14-46 2-24 12-46-2-22 12-46-4Q4 70 22 20Z" fill="#6fb7d6" stroke="#234f68" stroke-width="5" stroke-linejoin="round"/><path d="M60 8v108M104 6v112M146 9v108M12 50h176M10 86h182" stroke="#8fd3c4" stroke-width="9" opacity=".75"/><path d="m100 38 7 15 16 2-12 11 3 16-14-8-14 8 3-16-12-11 16-2Z" fill="#ffd95e" stroke="#234f68" stroke-width="3"/></svg>'; this.body.append(c); sfx.play('patter'); this.move(c, [{ translate: '0 -60%', opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 320, easing: 'ease-out' }); }
   eat() { const m = pictureOf(toolArt('snack'), 'cl-bite'); this.at(m, [50, 40]); this.body.append(m); this.move(m, [{ scale: '1.2' }, { scale: '.1', opacity: .6 }], { duration: 620, easing: 'ease-in' }); this.later(() => m.remove(), 600); this.hop(this.body, .4); }
   /** The wrong help shows her something about the real reason. */

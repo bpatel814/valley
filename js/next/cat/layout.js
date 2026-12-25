@@ -51,8 +51,8 @@ export function along(points, t) {
   const a = points[i], b = points[i + 1], k = len[i] ? d / len[i] : 0;
   return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, a: Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI, length: sum };
 }
-// Prints lean the way they are going but never lie right over: her picture has to be readable.
-const lean = a => { let d = a + 90; while (d > 180) d -= 360; return Math.max(-50, Math.min(50, d * .5)); };
+// Prints lean a little the way they are going, never far: an X leaned halfway over reads as a plus.
+const lean = a => { let d = a + 90; while (d > 180) d -= 360; return Math.max(-22, Math.min(22, d * .25)); };
 /** The footprints of one walk: one painted foot, so evenly spaced, with a small natural sway. */
 export function printSpots(points, foot, gap = 1.3) {
   const n = Math.max(2, Math.round(along(points, 0).length / (foot * gap)));

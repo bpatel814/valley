@@ -123,3 +123,22 @@ export function tryLine(key,strokes,points,color) {
   return single(key,strokes,points,color);
 }
 
+
+/**
+ * She drew a quick rainbow, but not on the one the sail shows. If it really is an arch
+ * the wind pulls it over: the same line, wobbles and all, moved and stretched to sit
+ * there. Null for anything that is not an arch, which is then simply a miss.
+ */
+export function settleArch(points,line) {
+  if(!points||points.length<5)return null;
+  const [a,b]=[points[0],points.at(-1)], net=b[0]-a[0];
+  let sideways=0, top=points[0];
+  for(let i=1;i<points.length;i++){sideways+=Math.abs(points[i][0]-points[i-1][0]);if(points[i][1]<top[1])top=points[i];}
+  const foot=(a[1]+b[1])/2, high=foot-top[1], where=(top[0]-a[0])/net;
+  if(Math.abs(net)<.14||high<.08||sideways>Math.abs(net)*1.5||where<.2||where>.8||Math.abs(a[1]-b[1])>high*1.1)return null;
+  const ends=net>0?[line[0],line.at(-1)]:[line.at(-1),line[0]], crown=Math.min(...line.map(p=>p[1])), base=line[0][1];
+  return points.map(([x,y])=>{
+    const t=(x-a[0])/net, lean=a[1]+(b[1]-a[1])*t; // level the two feet first
+    return [ends[0][0]+(ends[1][0]-ends[0][0])*t, base-(lean-y)/high*(base-crown)].map(v=>Math.round(Math.max(.105,Math.min(.895,v))*1000)/1000);
+  });
+}

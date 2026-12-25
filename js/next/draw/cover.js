@@ -48,9 +48,9 @@ export function pools(top) {
  *   gaps     the uncovered stretches over him, [x0, x1], widest first
  *   kinds    per line: 'cover' | 'loose' (nothing to do with him) | 'knot' | 'tap'
  */
-export function readCover(lines, { x = 0, head = -.26 } = {}) {
+export function readCover(lines, { x = 0, head = -.26, half = COVER.half } = {}) {
   const read = (lines || []).map(readLine);
-  const { half, cols } = COVER;
+  const { cols } = COVER;
   const over = read.map(r => r.pts.some(p => Math.abs(p[0] - x) <= half + .03 && p[1] < head + .05 && p[1] > head - COVER.high));
   const kinds = read.map((r, i) => r.tap ? 'tap' : r.knot ? 'knot' : over[i] ? 'cover' : 'loose');
   // A handle, a side, a second rib: anything touching the cover belongs to it.

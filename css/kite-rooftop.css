@@ -113,3 +113,7 @@ html.reduced-motion .kite-reel-guide,html.reduced-motion .kite-again,html.reduce
 @keyframes kite-ready {50% {transform:scale(1.07) rotate(-4deg);filter:drop-shadow(0 0 14px #fff3a8)}}
 @media (orientation:portrait) {.kite-studio-kite {top:33%;height:min(54vh,98vw)} .kite-studio-tools {left:50%;top:auto;bottom:32%;transform:translateX(-68%);flex-direction:row} .kite-studio-crayon.is-on {translate:0 -14px} .kite-studio-fly {bottom:30%;right:3%} .kite-pick {gap:clamp(8px,3vw,28px)}}
 html.reduced-motion .kite-studio-fly.is-ready {animation:none}
+/* The kite from the windy valley (js/next/draw/kite.js): its own shape, tail and all. */
+.kite-paper.is-wind>canvas {display:block;width:100%;height:100%;object-fit:contain}
+.kite-choice--wind {width:clamp(104px,14vw,176px)}
+.kite-mine:has(.is-wind) {width:16%;height:20%}

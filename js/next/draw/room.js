@@ -16,23 +16,25 @@ import { GapAct } from './gap.js';
 import { WallAct } from './wall.js';
 import { RainAct } from './rain.js';
 import { WindAct } from './wind.js';
+import { saveKite } from './kite.js';
 import { DarkAct } from './dark.js';
 import { CartAct } from './cart.js';
+import { DoorAct, DOOR_PICTURES } from './door.js';
 import { DenAct, quiltMarks } from './den.js';
 import { INKS, askOf, brokenLadder, cleanLines, comeIn, learned, loadDraw, planTrip, saveDraw, washedOut } from './save.js';
 
 const A = 'assets/art/final/', el = (cls, tag = 'div') => Object.assign(document.createElement(tag), { className: cls });
 const POSES = ['sit', 'crouch', 'leap', 'land', 'wow', 'laugh', 'reach', 'peek', 'hug'];
-const ACT = { gap: GapAct, wall: WallAct, rain: RainAct, wind: WindAct, dark: DarkAct, cart: CartAct, den: DenAct };
-const BACKDROP = { gap: 'gorge', wall: 'wall', rain: 'rain', wind: 'wind', dark: 'cave', cart: 'road', den: 'den' };
+const ACT = { gap: GapAct, wall: WallAct, rain: RainAct, wind: WindAct, dark: DarkAct, cart: CartAct, door: DoorAct, den: DenAct };
+const BACKDROP = { gap: 'gorge', wall: 'wall', rain: 'rain', wind: 'wind', dark: 'cave', cart: 'road', door: 'porch', den: 'den' };
 /** Counted out loud as Bear climbs what she made: Gujarati on every other trip once it is recorded. */
 const countKey = (n, gujarati) => [...(gujarati ? ['gu_count_'] : []), 'mkt_count_', 'digit_'].map(k => k + n).find(key => PHRASES[key]);
 const page = lines => (lines || []).map(line => ({ c: line.c, p: line.p.map(([x, y]) => [x / 1000, y / 1000]) }));
 const kept = lines => cleanLines((lines || []).map(line => ({ c: line.c, p: line.p.map(([x, y]) => [x * 1000, y * 1000]) })));
 const PICTURES = { ...Object.fromEntries(['bear', 'cat'].flatMap(who => POSES.map(pose => [`${who}-${pose}`, `riverlight/${who}-${pose}`]))),
   ...Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`walk${i}`, `riverlight/walk${i}`])),
-  spider: 'hide/squishy_spider_idle', kitty: 'hide/plush_unicorn_kitty_idle', fish: 'riverlight/fish', splash: 'riverlight/splash', bank: 'next/draw/bank', pond: 'next/draw/pond', cart: 'next/draw/cart', wheel: 'next/draw/wheel',
-  ...Object.fromEntries(['chasing', 'looking', 'kite-cheer'].map(pose => ['veer-' + pose, 'people/veer/' + pose])), blanket: 'next/draw/blanket', 'den-cloth': 'next/draw/den-cloth' };
+  spider: 'hide/squishy_spider_idle', kitty: 'hide/plush_unicorn_kitty_idle', fish: 'riverlight/fish', splash: 'riverlight/splash', bank: 'next/draw/bank', wool: 'next/draw/wool', tuft: 'next/draw/tuft', cap: 'next/draw/cap', pond: 'next/draw/pond', cart: 'next/draw/cart', 'cart-bare': 'next/draw/cart-bare', wheel: 'next/draw/wheel',
+  'ba-holding-gift': 'people/ba/holding-gift', ...DOOR_PICTURES, ...Object.fromEntries(['chasing', 'looking', 'kite-cheer'].map(pose => ['veer-' + pose, 'people/veer/' + pose])), blanket: 'next/draw/blanket', 'den-cloth': 'next/draw/den-cloth' };
 const CRAYONS = ['red', 'blue', 'green'];
 const calm = () => settings.get().reducedMotion || document.documentElement.classList.contains('reduced-motion') || !!matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
@@ -53,6 +55,8 @@ class DrawRoom {
 
   /** `act`: the problem to go to first, when something she just drew asks for it. */
   async start({ act: want = '' } = {}) {
+    // Sky at once, so the room she left never shows through while the paintings arrive.
+    this.cover = el('dw-cover'); this.cover.style.cssText = 'position:absolute;inset:0;z-index:5;background:#a9d3ec'; this.host.append(this.cover);
     const save = await loadDraw(), here = comeIn(save, want), first = here.act;
     this.plan = save.plan = here.plan; if (here.fresh) save.now = null;
     await Promise.all([dress(), this.backdrop(first),
@@ -84,10 +88,10 @@ class DrawRoom {
       allowFinger: !settings.get().penOnly, restingTouch: true,
       onStrokeStart: pt => this.down(pt), onStrokeMove: pt => this.move(pt), onStrokeEnd: (_pts, info) => this.up(info),
     });
-    this.offs = [bus.on('settings:changed', () => this.pen?.setAllowFinger(!settings.get().penOnly))];
+    this.offs = [bus.on('coach:miss', () => this.act?.miss?.()), bus.on('settings:changed', () => this.pen?.setAllowFinger(!settings.get().penOnly))];
     this.newAct(first, save.now);
     this.resize = new ResizeObserver(() => { if (!this.pen?.drawing) this.arrange(); }); this.resize.observe(root);
-    this.arrange(); this.mark(); root.dataset.ready = 'true';
+    this.arrange(); this.act.greet(); this.mark(); root.dataset.ready = 'true'; this.cover?.remove(); this.cover = null;
     this.prior = performance.now(); this.tick = this.tick.bind(this); this.raf = requestAnimationFrame(this.tick);
   }
 
@@ -102,7 +106,7 @@ class DrawRoom {
     // On a later trip the river still has last time's bridge, all but the middle, and the wall
     // her ladder with its middle rungs gone.
     const old = { gap: washedOut, wall: brokenLadder }[id], before = old && !now?.lines?.length && !now?.tries ? old(this.save.kept.filter(k => k.act === id).at(-1)?.lines) : [];
-    this.id = id; this.root.dataset.act = id; this.moon.hidden = true;
+    this.act?.destroy?.(); this.id = id; this.root.dataset.act = id; this.moon.hidden = true;
     this.act = new ACT[id]({
       ctx: this.ctx, images: this.images, calm: calm(), tries: now?.tries || 0, helped: !!now?.helped, old: before.length > 0, level: askOf(this.save, id), known: !!this.save.last?.[id],
       count: n => { const key = countKey(n, this.save.trips % 2 === 1); if (key && this.alive) void say(key).catch(() => {}); },
@@ -111,8 +115,17 @@ class DrawRoom {
       play: name => { if (this.alive) { try { sfx.play(name); } catch { /* a missing sound never stops play */ } } },
       say: key => { if (this.alive && !this.pen?.drawing && !document.hidden && !settings.get().muted && PHRASES[key]) void say(key).catch(() => {}); },
       clue: detail => this.clue(detail), changed: () => { this.mark(); this.keep(); },
-      crossed: () => { this.mark(); this.keep(); }, done: result => this.arrived(result),
+      crossed: () => { this.mark(); this.keep(); }, done: result => this.arrived(result), board: now?.board || null, openBoard: (word, how) => this.openBoard(word, how), sayWord: word => { if (this.alive && !document.hidden && !settings.get().muted) void speech.word(word)?.catch?.(() => {}); },
+      onward: () => { if (this.alive) void this.goOn(this.nextAct); }, wool: this.save.crossed,
     });
+  }
+
+  /** The real word strip on the painted board. It has its own paper, pen, coach and tools. */
+  openBoard(word, { box, resume, onLetter, onDone, onChange }) {
+    const host = el('dw-board'), put = b => { if (b) Object.assign(host.style, { left: b.x + 'px', top: b.y + 'px', width: b.w + 'px', height: b.h + 'px' }); }; put(box); this.root.insertBefore(host, this.curtain);
+    let strip = null, gone = false;
+    void import('../word-strip.js').then(({ WordStrip }) => { if (gone || !this.alive) return; strip = new WordStrip(host, { word, purpose: 'sign', paper: false, resume, onLetter, onDone, onChange }); }).catch(error => { console.error('[draw-room]', error); if (!gone) onDone({ marks: [] }); });
+    return { move: put, state: () => strip?.state() ?? resume ?? null, get busy() { return !!strip?.busy; }, leave: () => host.classList.add('is-leaving'), destroy: () => { gone = true; strip?.destroy(); strip = null; host.remove(); } };
   }
 
   // ------------------------------------------------------------------ her hand
@@ -150,14 +163,15 @@ class DrawRoom {
   keep() {
     const act = this.act; if (!act || !this.save) return;
     // Once Bear is through, what she drew is already kept and the next problem is waiting.
-    if (!act.told && !act.old) this.save.now = { act: this.id, lines: kept(act.lines), ink: this.ink, tries: act.tries, helped: act.helped };
+    if (!act.told && !act.old) this.save.now = { act: this.id, lines: kept(act.lines), ink: this.ink, tries: act.tries, helped: act.helped, board: act.board?.() || null };
     this.saving = saveDraw(this.save); return this.saving;
   }
 
   /** Bear is through. What she drew goes in the album and along on the trip. */
-  arrived({ lines = [], tries, helped }) {
+  arrived({ lines = [], tries, helped, kite }) {
     if (!this.alive) return;
     if (this.id === 'den') { this.save.trips += 1; this.save.now = null; this.saving = saveDraw(this.save); this.moon.hidden = false; return; }
+    if (kite) void saveKite(kite);
     const mine = kept(lines), next = this.plan[this.plan.indexOf(this.id) + 1] || 'den';
     this.save.kept = [...this.save.kept, { act: this.id, lines: mine, tries, helped, at: Date.now() }];
     this.save.made = { ...(this.id === this.plan[0] ? {} : this.save.made), [this.id]: mine };
@@ -165,7 +179,7 @@ class DrawRoom {
     this.save.crossed += 1; this.save.now = { act: next, lines: [], ink: this.ink, tries: 0, helped: false };
     this.saving = saveDraw(this.save);
     bus.emit('draw:crossed', { act: this.id, tries, helped });
-    void this.goOn(next);
+    this.nextAct = next;
   }
 
   /** A new trip: which problems, in which order. */
@@ -176,7 +190,7 @@ class DrawRoom {
     this.root.classList.add('is-turning'); this.clue(null);
     await Promise.all([this.backdrop(id), new Promise(done => setTimeout(done, calm() ? 60 : 420))]);
     if (!this.alive) return;
-    this.newAct(id, now); this.arrange(); this.mark(); this.root.classList.remove('is-turning');
+    this.newAct(id, now); this.arrange(); this.act.greet(); this.mark(); this.root.classList.remove('is-turning');
   }
 
   /** The bedtime from the boat trip, with this trip's drawings on the quilt. */
@@ -221,12 +235,12 @@ class DrawRoom {
     this.act.paint();
   }
 
-  busy() { return !!this.pen?.drawing; }
+  busy() { return !!this.pen?.drawing || (this.id === 'door' && !!this.act?.busy); }
   async leave() { if (this.id !== 'den') this.keep(); await this.saving; return true; }
   destroy() {
     this.alive = false; cancelAnimationFrame(this.raf); this.resize?.disconnect(); this.pen?.destroy(); sfx.stopScratch?.();
-    for (const off of this.offs || []) off();
-    this.sleep?.(); this.night?.dispose?.();
+    this.act?.destroy?.(); for (const off of this.offs || []) off();
+    this.sleep?.(); this.night?.dispose?.(); this.cover?.remove();
     this.look?.destroy(); this.home?.destroy?.(); this.mute?.destroy?.(); this.root?.remove();
   }
 }

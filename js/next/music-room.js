@@ -19,7 +19,7 @@ const ART = 'assets/art/final/';
 export const PLAYERS = Object.freeze([
   { id: 'ba', name: 'Ba and her dhol', colour: '#f2645a', sound: 'mandir_dhol', rest: 'people/ba/clapping.webp', play: 'people/ba/dhol.webp', happy: 'people/ba/garba.webp' },
   { id: 'dada', name: 'Dada and his dandiya', colour: '#9a7fe0', sound: 'mandir_dandiya', rest: 'people/dada/dandiya.webp', play: 'people/dada/dandiya-clack.webp', happy: 'people/dada/laughing.webp' },
-  { id: 'mama', name: 'Mama and her trumpet', colour: '#f5b21f', toot: [.9, .36], sound: 'mandir_trumpet', rest: 'people/mama/trumpet.webp', play: 'people/mama/trumpet.webp', happy: 'people/mama/sing.webp' },
+  { id: 'mama', name: 'Mama and her trumpet', colour: '#f5b21f', toot: [.9, .36], sound: 'mandir_trumpet', rest: 'people/mama/trumpet-rest.webp', play: 'people/mama/trumpet.webp', happy: 'people/mama/sing.webp' },
   { id: 'veer', name: 'Veer and his xylophone', colour: '#22b89a', sound: 'ding', rest: 'people/veer/looking.webp', play: 'people/veer/xylo.webp', happy: 'people/veer/jumprope.webp' },
 ].map(Object.freeze));
 export const PAUSE_MS = 1400, MAX_BEATS = 10;

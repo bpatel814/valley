@@ -65,11 +65,13 @@ export function layoutStrip(word, width, height, { focus = null, left = 0, right
   return { k, frames, line, tall: (FOOT - TOP) * k, zoomed: scales.some(s => s !== k) };
 }
 
-/** One big picture on its page: a square of 0..100 fitted under the lights. `near` is a
+/** One big picture on its page: its own ink (`ink`, a box on a 0..100 square) fitted under
+ * the lights, as large as the page allows. `near` is a
  * place on it ({ x, y }) to bring closer; the page follows as far as its own edges. */
-export function layoutSheet(width, height, { clear = 0, near = null, closer = 1.55, pad = 3, foot = 0 } = {}) {
-  const room = Math.max(60, Math.min(width - 12, height - clear - foot - 12)), k = room / (100 + pad * 2), size = 100 * k;
-  const home = { x: (width - size) / 2, y: clear + (height - clear - foot - size) / 2, w: size, h: size };
+export function layoutSheet(width, height, { clear = 0, near = null, closer = 1.55, ink = { x: 0, y: 0, w: 100, h: 100 }, pad = 7, foot = 0 } = {}) {
+  const roomW = Math.max(60, width - 12), roomH = Math.max(60, height - clear - foot - 12);
+  const k = Math.min(roomW / (ink.w + pad * 2), roomH / (ink.h + pad * 2), Math.min(roomW, roomH) / 100 * 1.4), size = 100 * k;
+  const home = { x: width / 2 - (ink.x + ink.w / 2) * k, y: clear + (height - clear - foot) / 2 - (ink.y + ink.h / 2) * k, w: size, h: size };
   if (!near) return { k, frames: [home], line: home.y + size, tall: size, zoomed: false };
   const big = size * closer, keep = (low, high, v) => Math.min(Math.max(low, high), Math.max(Math.min(low, high), v));
   const x = keep(8, width - 8 - big, width / 2 - near.x * big / 100), y = keep(clear + 4, height - foot - 8 - big, clear + (height - clear - foot) / 2 - near.y * big / 100);

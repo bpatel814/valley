@@ -688,6 +688,12 @@ class StrokeLook {
     this.gate.el.hidden = this.beacon.el.hidden = !from;
     if (!from) return;
     const w = this.w;
+    // In a scene a gate bigger than the piece it starts would hide the piece, and whoever is
+    // standing there waiting for it. A short piece is shown by its dashes alone.
+    if (this.scene) {
+      const piece = part.missed && part.gap ? part.gap : part.g;
+      if (piece.len < (w * 1.7 + 10) * 2.2) { this.gate.el.hidden = this.beacon.el.hidden = true; return; }
+    }
     for (const el of [this.gate.el, this.beacon.el]) el.classList.toggle('is-instant', !!instant);
     this.gate.el.classList.toggle('is-resume', !!from.resume);
     this.gate.el.style.transform = `translate(${r1(from.x)}px,${r1(from.y)}px)`;

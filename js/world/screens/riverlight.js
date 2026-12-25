@@ -2,9 +2,12 @@ import router,{homeButton,muteButton} from '../router.js';
 import {paintArrow} from '../way-back.js';
 import bus from '../bus.js';
 import {readVoyage,patchVoyage,cleanTrip,completeTrip} from '../../state/voyage.js';
-import {progressFor,tryLine} from '../sail-lines.js';
+import {progressFor,tryLine,settleArch} from '../sail-lines.js';
+import {nextHomeOn} from '../../next/pref.js';
+import {loadBoat,saveBoat,planHide,afterFind,steps,trails,paintPrint,ROUTES,REEDS} from '../../next/boat-tracks.js';
 import {loadArt,paintKit,palette,clamp,lerp,ease} from '../river-paint.js';
 import {createRiverSound} from '../river-sound.js';
+import sfx from '../../audio/sfx.js';
 import {voyageVoice} from '../voyage-voice.js';
 
 const sin=Math.sin, pi=Math.PI;
@@ -17,7 +20,7 @@ const nameOf=d=>d.stage==='invite'?'invite':'strokes';
 const nextColor=part=>[0,1,2,0][part%4];
 const reduced=()=>document.documentElement.classList.contains('reduced-motion')||matchMedia('(prefers-reduced-motion:reduce)').matches;
 
-function makeVisit(host,state,images,d,sideTrip){
+function makeVisit(host,state,images,d,sideTrip,seek=null){
   const root=document.createElement('div'),canvas=document.createElement('canvas');
   root.className='riverlight';
   canvas.className='river-stage';canvas.role='img';
@@ -34,6 +37,10 @@ function makeVisit(host,state,images,d,sideTrip){
   let time=0,entered=0,lastAction=0,prior=0,calm=reduced(),penDown=false;
   let guide,swatch=0,miss,errors=0,active,drift=null,boatSpeed=0,boarding=-5000,launch=-5000;
   let toss,guess,leap,wiggle=0,fish=null,finish=0;
+  // The new Valley's hide and seek (js/next/boat-tracks.js). `seek` is null in the old one,
+  // where she still chooses the place herself.
+  let hunt=null,eyes=0,eyesAt=0,misses=0,settling=null;
+  const COVER=2900;
   let rowing=0,targets={},save=Promise.resolve(),pointers=new Map();
   const waitSounds=[];
   const later=(delay,fn)=>waitSounds.push([time+delay,fn]);
@@ -46,7 +53,7 @@ function makeVisit(host,state,images,d,sideTrip){
     root.dataset.phase=d.stage;
     canvas.setAttribute('aria-label',({
       draw:'Draw on the sail with Chellar',lake:'Steer to Bear, then choose a shore',
-      invite:'Sign the invitation for '+d.parent,hide:'Hide Chellar under the sail or in the basket',
+      invite:'Sign the invitation for '+d.parent,hide:seek?'Everybody covers their eyes':'Hide Chellar under the sail or in the basket',
       guess:'Find Chellar',serve:'Share the ice cream',end:'Our picnic story'
     })[d.stage]);
     if(drawing(d)){
@@ -75,7 +82,7 @@ function makeVisit(host,state,images,d,sideTrip){
       voice.say(({arc:'voyage_sail_arc',R:'voyage_sail_r',D:'voyage_daddy',M:'voyage_mama'})[key]);
     }else if(inScene('lake')){
       voice.say(d.bear?'living_message_invitation':'voyage_bear');
-    }else if(inScene('hide'))voice.say('voyage_hide');
+    }else if(inScene('hide')){if(!seek)voice.say('voyage_hide');}
     else if(inScene('guess'))voice.say('hide_chellar');
     else if(inScene('serve')&&!toss)voice.say('beach_picnic_choose');
   }
@@ -83,9 +90,35 @@ function makeVisit(host,state,images,d,sideTrip){
     active=null;pointers.clear();miss=guess=leap=toss=drift=null;errors=0;
     entered=lastAction=time;waitSounds.length=0;
     d.stage=stage;targets={};
+    if(seek&&stage==='hide')coverEyes();
+    if(seek&&stage==='guess'&&!hunt)startHunt();
     a11y();remember();paint();
     opening=false;
     if(stage!=='serve')later(stage==='guess'?810:stage==='lake'?740:245,welcome);
+  }
+  /** Everybody covers their eyes, and so does the picture: one, two, three. */
+  /** The hiding she was in the middle of, or a new one. */
+  function startHunt(){
+    hunt=seek.now||planHide(seek);misses=0;d.spot=hunt.place==='sail'?'sail':'basket';
+    if(!seek.now){seek={...seek,now:hunt};void saveBoat(seek);}
+  }
+  function coverEyes(){
+    eyesAt=time;startHunt();
+    for(const i of [0,1,2])later(760+i*560,()=>sfx.play('knock'));
+    later(2210,()=>sfx.play('sheet_swish'));
+    later(COVER-420,()=>{scene('guess');eyesAt=time-(COVER-420);});
+  }
+  function drawEyes(){
+    const t=time-eyesAt;if(!eyesAt||t>COVER+260)return;
+    const shut=calm?(t>420&&t<COVER?1:0):t<420?0:t<COVER-300?ease(clamp((t-420)/300)):1-ease(clamp((t-(COVER-300))/520));
+    if(shut<=0)return;
+    // Two soft lids, dark enough that nobody can see where he goes.
+    ctx.save();ctx.fillStyle='#2f2348';
+    ctx.beginPath();ctx.rect(0,0,W,H*.5*shut);ctx.ellipse(W/2,H*.5*shut,W*.62,H*.09*shut,0,0,pi*2);ctx.fill();
+    ctx.beginPath();ctx.rect(0,H-H*.5*shut,W,H*.5*shut+2);ctx.ellipse(W/2,H-H*.5*shut,W*.62,H*.06*shut,0,0,pi*2);ctx.fill();
+    const n=Math.floor((t-760)/560);
+    if(shut>.9&&n>=0&&n<3){const k=clamp((t-760-n*560)/180);ctx.fillStyle='#ffe9a8';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='900 '+Math.round(U*.3*(.7+.3*k))+'px ui-rounded, system-ui, sans-serif';ctx.fillText(String(n+1),W/2,H/2);}
+    ctx.restore();
   }
   function measure(){
     W=root.clientWidth;H=root.clientHeight;if(!W||!H)return;
@@ -129,6 +162,16 @@ function makeVisit(host,state,images,d,sideTrip){
       shadow(x,y+S*.51,S*.56);
     }
     cloth(x,y,S,d[n],!isInvite&&d.ink,0,{prog:guide,key,level:helper,trace,miss,now:time,time:calm?0:time-lastAction,hint,swatch});
+    if(!calm&&(settling||miss)&&!trace){
+      // Where her line went, and where it belongs. A miss slides over to the shining road
+      // and fades there, so she sees which part is still waiting.
+      const s=settling,age=time-(s?s.at:miss.at),long=s?620:1250;
+      if(age>=long){if(s)settling=null;}
+      else{
+        const goal=s?s.to:guide?.line,f=ease(clamp((age-(s?0:260))/(s?560:760))),pts=(s?s.from:miss.points);
+        if(goal)stroke(pts.map((p,i)=>{const g=goal[Math.round(i/(pts.length-1||1)*(goal.length-1))];return [x+(lerp(p[0],g[0],f)-.5)*S,y+(lerp(p[1],g[1],f)-.5)*S];}),s?s.color:'#8d93b8',S*.034,s?1:.85*(1-f*.8));
+      }
+    }
     // Actual crayons invite free drawing once the design is sewn.
     const cw=portrait?Math.min(W*.132,H*.1):Math.min((W-S)*.22,H*.117);
     for(let i=0;i<3;i++){
@@ -191,6 +234,12 @@ function makeVisit(host,state,images,d,sideTrip){
       const begin=before.line[before.a];
       const i=a.points.findIndex(p=>Math.hypot(p[0]-begin[0],p[1]-begin[1])<.066);
       if(i>0)next=tryLine(keyOf(d),d[n],a.points.slice(i),a.color);
+    }
+    // A quick rainbow that is not quite where the sail shows one, or only brushes it: the
+    // wind carries her line over, wobbles and all, and it counts as the whole rainbow it is.
+    if(keyOf(d)==='arc'&&!before.done&&(next===d[n]||progressFor('arc',next).part===before.part)){
+      const moved=settleArch(a.points,before.line),whole=moved&&tryLine('arc',d[n],moved,a.color);
+      if(whole&&progressFor('arc',whole).part>before.part){next=whole;settling={from:a.points,to:moved,color:a.color,at:time};play('flutter',.7);}
     }
     if(next===d[n]){
       if(a.points.length>1){
@@ -332,25 +381,32 @@ function makeVisit(host,state,images,d,sideTrip){
     const sx=W*(portrait?.228:.203), bx=W*(portrait?.79:.836),y=H*(portrait?.849:.88);
     const cx=W*(portrait?.492:.447),cy=H*(portrait?.84:.884);
     const bearX=W*(portrait?.191:.25),bearY=H*(portrait?.589:.627);
-    const free=inScene('hide'),seeking=inScene('guess'),end=inScene('end');
+    const covering=!!seek&&inScene('hide'),free=inScene('hide')&&!seek,seeking=inScene('guess'),end=inScene('end');
+    const [reedX,reedY]=REEDS[portrait?'tall':'wide'],rx=W*reedX,ry=H*reedY;
     const t=calm?0:time, pulse=sin(t/470);
     const dt=toss?time-toss.at:0;
     const reveal=leap?clamp((time-leap.at-160)/510):1;
     const wrong=guess?clamp((time-guess.at)/610):1;
     const jump=leap&&reveal<1, head=toss?.hat;
     const close=end&&time-finish>230;
-    const hush=free||jump&&leap.into;
+    const hush=free||covering||jump&&leap.into;
     const p=d.parent;
+    // The reeds and the prints lie on the ground, so everybody stands in front of them.
+    if(seek&&(covering||seeking||jump)){
+      target('reeds',rx,ry-c*.4,c*.6);
+      draw('isle',rx,ry,c*1.05,null,calm||guess?.id!=='reeds'?0:sin(pi*wrong*4)*.07,.5,.86);
+      if(hunt&&seeking)tracks(c);
+    }
     const hatY=adultY-adultH*.946;
     const hang=head?880:570;
     const recoil=calm?0:sin(pi*clamp((dt-hang)/270));
     const actorY=adultY+recoil*adultH*.036;
     const laughing=toss&&dt>hang+95;
-    const pose=hush?'counting':seeking?wrong<1?'looking':'ordering':jump?'catching':
+    const pose=hush?'counting':seeking?wrong<1||seek?'looking':'ordering':jump?'catching':
        active?.kind==='food'?'catching':!toss?'looking':dt<hang?'catching':
        dt<hang+470?(head?(p==='mama'?'crosseyed':'tada'):'tasting'):(p==='mama'?'clapping':'proud');
     shadow(adultX,adultY,adultH*.36);
-    draw(p+'-'+pose,adultX,actorY,null,adultH,calm?0:(seeking?pulse*.032:recoil*.084),.5,1,seeking?d.spot==='sail':p==='mama'&&!free);
+    draw(p+'-'+pose,adultX,actorY,null,adultH,calm?0:(seeking?pulse*.032:recoil*.084),.5,1,seeking?(seek?sin(time/1900)>0:d.spot==='sail'):p==='mama'&&!free);
     const mouth=point(adultX+(p==='mama'?-.037:.008)*adultH,actorY-adultH*.717);
     target('face',mouth.x,mouth.y,adultH*.305);
     target('head',adultX,hatY,adultH*.21);
@@ -364,7 +420,8 @@ function makeVisit(host,state,images,d,sideTrip){
       toy('bear',wrong<1?'wow':hush?'peek':jump?'reach':laughing?'laugh':toss?'wow':'sit',bearX,bearY,c*.93,false,wrong<1?-.23*sin(pi*wrong):pulse*.025);
     }
     target('sail',sx,y-c*.45,c*.629);target('basket',bx,y-c*.435,c*.61);
-    const hiddenX=d.spot==='basket'?bx:sx;
+    const far=seek&&hunt?.place==='reeds'&&(seeking||jump);
+    const hiddenX=far?rx:d.spot==='basket'?bx:sx,hiddenY=far?ry:y;
     const tracing=active?.kind==='cat';
     const f=clamp((time-finish-230)/760);
     if(free||jump||(!seeking&&!close)){
@@ -372,7 +429,7 @@ function makeVisit(host,state,images,d,sideTrip){
       if(jump){
         const k=leap.into?reveal:1-reveal;
         x=lerp(leap.into?leap.from.x:cx,hiddenX,k);
-        z=lerp(leap.into?leap.from.y:cy,y-c*.04,k)-(calm?0:sin(pi*k)*c*1.17);
+        z=lerp(leap.into?leap.from.y:cy,hiddenY-c*.04,k)-(calm?0:sin(pi*k)*c*1.17);
       }
       target('cat',x,z-c*.39,c*.5);shadow(x,cy,c*.48);
       toy('cat',jump?reveal<.03?'crouch':'leap':tracing?'reach':free?'sit':laughing?'laugh':toss?'wow':time-wiggle<340?'land':'reach',
@@ -386,10 +443,11 @@ function makeVisit(host,state,images,d,sideTrip){
       if(id==='sail') cloth(x,y-.48*c,1.04*c,d.strokes,d.ink,-.075+tilt);
       else draw('basket',x,y,c*1.02,null,tilt,.5,1);
     }
-    if(seeking&&!jump&&(time-lastAction>3200||guess)){
+    // In the new game the paw only waves once she has looked in two wrong places.
+    if(seeking&&!jump&&(seek?misses>1:time-lastAction>3200||guess)){
       const f=calm?.82:.5+.5*sin((time-lastAction-3200)/480);
-      target('paw',hiddenX,y-c, c*.35);
-      draw('paw',hiddenX,y-c*.85-.19*c*f,c*.196,null,.3,.5,.5,false,f);
+      target('paw',hiddenX,hiddenY-c, c*.35);
+      draw('paw',hiddenX,hiddenY-c*.85-.19*c*f,c*.196,null,.3,.5,.5,false,f);
     }
     if(free&&!active&&time-lastAction>1650){
       const k=calm?.45:((time-lastAction-1650)%2400)/2400;
@@ -407,13 +465,14 @@ function makeVisit(host,state,images,d,sideTrip){
     }
     if(inScene('serve')||end){
       const size=Math.min(c*.548,adultH*.243);
-      const start=point(hiddenX,y-c*1.102);
+      const cupX=d.spot==='basket'?bx:sx;
+      const start=point(cupX,y-c*1.102);
       const holding=active?.kind==='food';
       if(!toss){
         const pos=holding?active.pos:start;
         const float=calm||holding?0:Math.max(0,pulse)*size*.11;
         target('scoop',pos.x,pos.y,size*.94);
-        draw('cup',hiddenX,start.y+.36*size,size*.94);
+        draw('cup',cupX,start.y+.36*size,size*.94);
         draw(d.flavor,pos.x,pos.y-float,size);
         if(!holding&&time-lastAction>1550){
           const k=calm?.52:((time-lastAction-1550)%2850)/2850;
@@ -436,6 +495,7 @@ function makeVisit(host,state,images,d,sideTrip){
         }
       }
     }
+    if(seeking)surprise({sail:point(sx,y),basket:point(bx,y),reeds:point(rx,ry)},c);
     if(end){
       const mx=W*(portrait?.493:.395),my=H*(portrait?.169:.157);
       target('moon',mx,my,c*.444);
@@ -447,6 +507,21 @@ function makeVisit(host,state,images,d,sideTrip){
       }
     }
   }
+  /** Wet prints on the sand: his, and later on Bear's too. */
+  function tracks(c){
+    const age=time-entered,lanes=ROUTES[portrait?'tall':'wide'];let delay=250;
+    for(const [who,name] of trails(hunt)){
+      const walk=steps(lanes[name].map(([x,y])=>[x*W,y*H]),c*(who==='bear'?.27:.2));
+      walk.forEach((s,i)=>{const born=calm?1:clamp((age-delay-i*80)/160);if(born>0)paintPrint(ctx,s,who,c*(who==='bear'?.2:.21),born);});
+      delay+=walk.length*80+(name.endsWith('>')?700:0);
+    }
+  }
+  /** What was in the wrong place: a fish out of the reeds, a splash off the wet sail. */
+  function surprise(at,c){
+    if(!seek||!guess)return;
+    const k=clamp((time-guess.at)/900),p=at[guess.id];
+    if(k<1&&p)draw({reeds:'fish',basket:'cherry',sail:'drops'}[guess.id],p.x+c*.3*k,p.y-c*.5-sin(pi*k)*c*.95,c*(guess.id==='sail'?.8:.42),null,k*4);
+  }
   function hide(spot,from){
     d.spot=spot;scene('guess');
     leap={at:time,into:true,from};play('leap');later(675,()=>{
@@ -455,9 +530,16 @@ function makeVisit(host,state,images,d,sideTrip){
   }
   function find(spot){
     if(leap||time-entered<580)return;
-    if(spot!==d.spot){guess={at:time,id:spot};play(spot==='basket'?'wicker':'flutter',.7,-5);return;}
-    scene('serve');leap={at:time,into:false};play('mew');
-    later(180,()=>play('pop',.55));later(670,()=>{play('paws');wiggle=time;leap=null;});
+    if(spot!==(seek?hunt.place:d.spot)){
+      guess={at:time,id:spot};
+      if(seek){misses++;sfx.play(spot==='reeds'?'pine_rustle':spot==='basket'?'knock':'sheet_swish');}
+      else play(spot==='basket'?'wicker':'flutter',.7,-5);
+      return;
+    }
+    if(seek){seek=afterFind({...seek,last:hunt.place},misses);void saveBoat(seek);}
+    scene('serve');leap={at:time,into:false};
+    if(seek)sfx.play('meow');else{play('mew');later(180,()=>play('pop',.55));}
+    later(670,()=>{if(seek)sfx.play('cat_print');else play('paws');wiggle=time;leap=null;});
     // A quick hand can already be flinging the scoop. Leave room for the
     // comic pause and the sound of her chosen landing in that case.
     later(1250,()=>{if(!active&&!toss)voice.say('hide_found_chellar');});
@@ -491,6 +573,10 @@ function makeVisit(host,state,images,d,sideTrip){
   function paint(dt=0){
     if(!W||!H||!alive)return;
     targets={};
+    paintScene(dt);
+    if(seek)drawEyes();
+  }
+  function paintScene(dt){
     background(drawing(d)||inScene('lake')?'lake':'bay');
     if(drawing(d))page();else if(inScene('lake'))crossing(dt);else shore();
 
@@ -602,11 +688,13 @@ function makeVisit(host,state,images,d,sideTrip){
       }
       remember();
     }else if(inScene('hide')){
+      if(seek)return; // everybody has their eyes covered
       const id=hit(p,'basket')?'basket':hit(p,'sail')?'sail':null;
       if(id)hide(id,a.kind==='cat'&&a.moved?point(p.x,p.y+U*.12):point(targets.cat.x,targets.cat.y+U*.11));
       else if(a.kind==='cat')play('purr',.62);
     }else if(inScene('guess')){
-      if(hit(p,'paw')||a.onPaw)find(d.spot);
+      if(hit(p,'paw')||a.onPaw)find(seek?hunt.place:d.spot);
+      else if(seek&&hit(p,'reeds'))find('reeds');
       else if(hit(p,'basket')||hit(p,'sail'))find(hit(p,'basket')?'basket':'sail');
     }else if(inScene('serve'))serve(a,p);
     else if(inScene('end')){
@@ -637,6 +725,9 @@ function makeVisit(host,state,images,d,sideTrip){
     else void router.go('map');
   }
   function pause(){keepPartial();drift=null;if(!toss)remember();return save;}
+  // She may come back in the middle of the game: count again, or put fresh prints down.
+  if(seek&&inScene('hide'))coverEyes();
+  if(seek&&inScene('guess'))startHunt();
   a11y();measure();
   canvas.addEventListener('pointerdown',down);
   canvas.addEventListener('pointermove',move);
@@ -667,7 +758,7 @@ export default {
     if(!d.invite.length&&['hide','guess','serve'].includes(d.stage))d.stage='invite';
     const images=await loadArt(d.ink);
     if(!images.lake||!images.bay||!images.sail||!images.door)throw Error('The picnic paintings could not open');
-    this.visit=makeVisit(host,state,images,d,!!trip&&!!state.draft);
+    this.visit=makeVisit(host,state,images,d,!!trip&&!!state.draft,nextHomeOn()?await loadBoat():null);
   },
   busy(){return this.visit?.busy();},
   async beforeLeave(){await this.visit?.pause();},
