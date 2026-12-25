@@ -22,7 +22,10 @@ export default class Rocket {
   layout(s) {
     this.s = s; const { w, h, tall } = s; this.ground = h * (tall ? .855 : .90); this.pad = tall ? [w * .24, h * .80] : [w * .27, h * .86]; this.padTop = [this.pad[0], this.pad[1] - .052]; this.button = tall ? [w * .17, h * .955] : [w * .075, h * .93]; this.bs = tall ? .22 : .2;
     this.crowd = (tall ? [['ba', .45, .915], ['daddy', .60, .875], ['mama', .75, .885], ['dada', .90, .875], ['cat', .68, .965]] : [['ba', .465, .955], ['daddy', .585, .92], ['mama', .735, .935], ['dada', .87, .92], ['cat', .80, .985]]).map(([who, x, y]) => ({ who, x: x * w, y: y * h }));
-    this.stars = SKY.slice(0, starsFor(this.visits)).map(([x, y], i) => ({ i, x: x * w, y: (y + (tall ? .10 : .06)) * h * (tall ? .92 : 1) })); this.moon = tall ? [w * .76, h * .10] : [w * .82, h * .14]; if (this.at && this.was) this.at = [this.at[0] / this.was[0] * w, this.at[1] / this.was[1] * h]; this.was = [w, h]; if (this.phase === 'fly') { this.road = [this.at.slice()]; this.d = 0; }
+    const had = this.stars || []; // turned over in the middle: what she has fetched stays fetched
+    this.stars = SKY.slice(0, starsFor(this.visits)).map(([x, y], i) => ({ i, x: x * w, y: (y + (tall ? .10 : .06)) * h * (tall ? .92 : 1), got: had[i]?.got })); this.got = this.got.map(q => this.stars[q.i]);
+    if (this.downTo) { const o = this.crowd.find(q => q.who === this.landed); this.downTo = o ? [o.x, o.y - .30] : [this.downTo[0] / this.was[0] * w, this.ground + .02]; this.downFrom = this.downTo.slice(); }
+    this.moon = tall ? [w * .76, h * .10] : [w * .82, h * .14]; if (this.at && this.was) this.at = [this.at[0] / this.was[0] * w, this.at[1] / this.was[1] * h]; this.was = [w, h]; if (this.phase === 'fly') { this.road = [this.at.slice()]; this.d = 0; }
   }
   paintBack(b, s) { b.cover(s.tall ? 'launch-tall' : 'launch', s.W, s.H, 1); }
   start() { const s = this.s; s.play('chime'); s.cue(700, () => { if (!this.marks.length) s.say('story_rocket_draw'); }); this.tools(); }
@@ -84,6 +87,8 @@ export default class Rocket {
   packed() { return this.marks.map(m => ({ c: m.c, p: m.p.map(([x, y]) => [Math.round(x * 1000), Math.round(y * 1000)]) })); }
   state() { return this.phase === 'end' || !this.marks.length ? null : { marks: this.packed() }; }
 
+  /** The arrow for another flight stands where the red button was, clear of everybody. */
+  nextAt() { return [.11, this.s.h - .11, .16]; }
   update(dt) {
     const s = this.s; this.shake = Math.max(this.phase === 'count' || this.phase === 'go' ? 1 - this.count / countFrom(this.visits) : 0, this.shake - dt / 1300); if (this.phase === 'fly') this.fly(dt); this.smoke = this.smoke.filter(q => s.clock - q.at < 1500); this.bits = this.bits.filter(q => s.clock - q.at < 700);
     if (this.phase === 'count' && this.pressAt && s.clock - this.pressAt < 200) this.patience.quiet = 0;
@@ -136,6 +141,7 @@ export default class Rocket {
   trail(b, pts, alpha) { if (pts.length < 2) return; const { ctx } = b, S = this.s.S; ctx.save(); ctx.lineCap = ctx.lineJoin = 'round'; for (const [off, c] of [[-.013, '#ff8fc0'], [0, '#ffd45e'], [.013, '#6fdccb']]) { b.trace(pts, p => [p[0], p[1] + off]); ctx.globalAlpha = .82 * alpha; ctx.strokeStyle = c; ctx.lineWidth = S * .012; ctx.stroke(); } ctx.restore(); }
   pushButton(b, t) {
     const s = this.s, [x, y] = this.button, down = this.pressAt ? 1 - clamp((t - this.pressAt) / 220) : 0, call = this.nudge && t - this.nudge < 900 && !s.calm ? Math.abs(Math.sin((t - this.nudge) / 120)) * .06 : s.calm ? 0 : Math.max(0, Math.sin(t / 420)) * .02; b.put('button', x, y, { w: this.bs * (1 + call), sy: 1 - .14 * down, shade: .35 });
-    const n = this.showing && t - this.showing.at < 900 ? this.showing : null; if (!n) return; const k = (t - n.at) / 900, { ctx } = b, S = s.S; ctx.save(); ctx.translate(s.w * .5 * S, s.h * .34 * S); ctx.scale(pop(k * 4), pop(k * 4)); ctx.globalAlpha = 1 - ease((k - .7) * 3.3); ctx.font = `800 ${S * .34}px ui-rounded, Nunito, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = S * .03; ctx.strokeStyle = '#4b2c25'; ctx.lineJoin = 'round'; ctx.strokeText(String(n.n), 0, 0); ctx.fillStyle = '#ffd45e'; ctx.fillText(String(n.n), 0, 0); ctx.restore();
+    // The number jumps in, then waits, a little smaller, until she presses again: that is where she is.
+    const n = this.showing; if (!n) return; const k = (t - n.at) / 900, gone = this.goAt ? clamp((t - this.goAt) / 500) : 0; if (gone >= 1) return; const big = Math.max(.05, pop(k * 4)) * (1 - .24 * ease((k - .6) * 3)), { ctx } = b, S = s.S; ctx.save(); ctx.translate(s.w * .5 * S, s.h * .34 * S); ctx.scale(big, big); ctx.globalAlpha = 1 - gone; ctx.font = `800 ${S * .34}px ui-rounded, Nunito, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = S * .03; ctx.strokeStyle = '#4b2c25'; ctx.lineJoin = 'round'; ctx.strokeText(String(n.n), 0, 0); ctx.fillStyle = '#ffd45e'; ctx.fillText(String(n.n), 0, 0); ctx.restore();
   }
 }

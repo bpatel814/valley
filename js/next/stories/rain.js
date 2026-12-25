@@ -147,6 +147,8 @@ export default class Rain {
   }
 
   // -------------------------------------------------------------------- painting
+  /** The arrow for another telling stands under the rainbow: Daddy in his tub is in the corner. */
+  nextAt() { return [this.w / 2, this.h * (this.s.tall ? .31 : .40) - (this.s.tall ? .05 : .06), this.s.tall ? .16 : .13]; }
   /** Every line she drew today goes up into the sky, wobble and all, and there is her rainbow. */
   rainbow(b, t) {
     const all = [...(this.gifts || []).map(g => ({ ...g, high: true })), ...this.roofs].slice(-8), tall = this.s.tall, cx = this.w / 2, cy = this.h * (tall ? .31 : .40), R = tall ? .40 : .37;

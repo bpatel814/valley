@@ -40,3 +40,45 @@ export const VALLEY_LINES = {
   "story_rocket_draw": "Draw a rocket!",
   "story_party_who": "Whose birthday is it?"
 };
+
+// A complete guide take that is also true at this point in another room.
+// Never redirect local recording IDs. Each room can still acquire its own line.
+export const GUIDE_REUSE = Object.freeze({
+  mkt_count_6: 'digit_6',
+  mkt_count_7: 'digit_7',
+  mkt_count_8: 'digit_8',
+  mkt_count_9: 'digit_9',
+  mkt_want_strawberry: 'shop_name_strawberry',
+  mkt_job_push: 'shop_slide',
+  mkt_job_same_dada: 'mandir_say_bell_same',
+  mkt_fits: 'ink_match',
+  mkt_too_long: 'doctor_not_that',
+  mkt_fair: 'discovery_share_success',
+  mkt_not_fair: 'shop_again',
+  mkt_old_way: 'discovery_replay',
+  mkt_too_much: 'play_stage_capacity_swap',
+  mkt_not_enough: 'retry_1',
+  mkt_chellar_took: 'mandir_say_chellar_got',
+  cat_lights_out: 'kite_pull',
+  cat_shine: 'hide_family',
+  cat_lights_on: 'kite_pull',
+  cat_try: 'story_winter_santas_cookies_prompt_1',
+  cat_nope: 'doctor_not_that',
+  cat_you: 'word_RAYNA',
+  cat_again: 'shop_next',
+  fire_start: 'kite_pull',
+  story_party_who: 'christmas_give',
+  rg_dots: 'ui_dot_to_dot',
+  rg_own: 'ui_now_you_draw',
+  rg_light: 'mandir_say_diya',
+  rg_cat: 'word_CHELLAR',
+});
+
+export function guideInstead(key, scene) {
+  if (key === 'mkt_job_share') return scene?.plates === 2 ? 'discovery_share_intro' : null;
+  if (key === 'mkt_job_more_dada' || key === 'mkt_job_more_veer') {
+    // "One more" is relative to the other person's row, not her unfinished pile.
+    return scene?.besideEmpty === true ? 'mkt_one_more' : null;
+  }
+  return Object.hasOwn(GUIDE_REUSE, key) ? GUIDE_REUSE[key] : null;
+}

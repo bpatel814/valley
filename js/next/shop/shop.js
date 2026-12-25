@@ -35,9 +35,9 @@ const HAND = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M24 58c-7-8-1
 class Shop {
   constructor(host, params) { this.host = host; this.params = params || {}; this.alive = true; this.timers = new Set(); this.offs = []; this.phase = 'shut'; this.bag = []; this.held = null; this.stops = new Set(); }
   wait(ms, voice = false) { return new Promise(resolve => { const t = setTimeout(() => { this.timers.delete(t); resolve(this.alive); }, !voice && calm() ? Math.min(ms, 500) : ms); this.timers.add(t); }); }
-  say(key) {
+  say(key, context) {
     if (!this.alive) return Promise.resolve();
-    const line = this.latestLine = speech.say(key);
+    const line = this.latestLine = speech.say(key, context);
     this.naming = key.startsWith('mkt_want_');
     return line;
   }
@@ -55,7 +55,7 @@ class Shop {
   async number(n, asking = false) {
     if (!this.alive || !(n > 0)) return false; this.lastNumber = n;
     // She knows ek to das. Eleven to twenty she only hears while things are counted: never asked that way.
-    const keys = [...(GUJARATI.has(this.order?.who) && (n <= 10 || !asking) ? ['gu_count_' + n] : []), 'mkt_count_' + n, ...(n < 10 ? ['digit_' + n] : [])].filter(k => PHRASES[k] && !silent.has(k)), run = this.numberRun = (this.numberRun || 0) + 1;
+    const keys = [...(GUJARATI.has(this.order?.who) && (n <= 10 || !asking) ? ['gu_count_' + n] : []), 'mkt_count_' + n, ...(n < 10 ? ['digit_' + n] : (!GUJARATI.has(this.order?.who) && (n === 10 || !asking)) ? ['gu_count_' + n] : [])].filter(k => PHRASES[k] && !silent.has(k)), run = this.numberRun = (this.numberRun || 0) + 1;
     for (const key of keys) { if (!this.alive || run !== this.numberRun) return false; const line = this.say(key); await line; if (this.latestLine !== line) return false; const got = speech.lastResolution?.(); if (got?.key !== key) return false; if (got.path !== 'silent') return key; silent.add(key); }
     return false;
   }
@@ -369,12 +369,15 @@ class Shop {
     const beside = { 2: 'two_more', 1: 'more', 0: 'same', '-1': 'less' };
     // Once she has really heard "saat", the folded order can be just Ba's face and an ear.
     if (job.skill === 'count' || job.skill === 'price') return this.number(job.want, true).then(key => { if (this.alive && String(key).startsWith('gu_')) this.slip.classList.add('is-heard'); });
-    if (job.skill === 'more') return this.say('mkt_job_' + beside[job.d] + '_' + job.other);
+    if (job.skill === 'share') return this.say('mkt_job_share', { plates: job.plates.length });
+    if (job.skill === 'more') return this.say('mkt_job_' + beside[job.d] + '_' + job.other, {
+      besideEmpty: !asked && this.told.job === 1 && this.bench?.hers?.[0]?.items.length === 0,
+    });
     return this.say('mkt_job_' + ({ compare: job.fewest ? 'fewest' : 'most', take: 'hidden', join: this.bench?.lined ? 'join' : 'push', ten: job.cells === 10 ? 'ten' : 'fill' }[job.skill] || job.skill));
   }
   async askBench(short = false) {
     const b = this.bench, job = this.order.job; if (!b) return;
-    this.setPhase('shop'); this.slip.classList.remove('is-folded'); if (job.skill === 'take') { this.slip.classList.remove('is-open'); this.say('mkt_job_look'); await b.intro(); if (!this.alive || this.bench !== b) return; this.slip.classList.add('is-open'); this.pose('ask'); await this.wait(500); if (this.alive && this.bench === b && this.phase === 'shop') this.sayJob(); }
+    this.setPhase('shop'); this.slip.classList.remove('is-folded'); if (job.skill === 'take') { this.slip.classList.remove('is-open'); await Promise.race([this.say('mkt_job_look'), this.wait(2700, true)]); if (!this.alive || this.bench !== b) return; await b.intro(); if (!this.alive || this.bench !== b) return; this.slip.classList.add('is-open'); this.pose('ask'); await this.wait(500); if (this.alive && this.bench === b && this.phase === 'shop') this.sayJob(); }
     else { this.slip.classList.add('is-open'); this.sayJob(); void b.intro(); }
     if (job.hide && !short) { await this.wait(4200); if (this.alive && this.phase === 'shop' && this.bench === b && !b.fixing) this.slip.classList.add('is-folded'); }
   }
@@ -392,7 +395,7 @@ class Shop {
     try {
       this.setPhase(this.phase === 'pay' ? 'paid' : 'packing'); if (b.job.skill === 'price') { this.benchDone?.(); return; }
       this.pose('happy'); this.hop(this.guestEl);
-      if (b.job.skill === 'share') { b.chipEls.forEach((n, i) => { if (n) { b.mood(i, 'happy'); this.hop(n); } }); this.say('mkt_fair'); this.play('giggle'); await this.wait(1000); if (this.alive && b.pile.length) await this.leftover(b); }
+      if (b.job.skill === 'share') { b.chipEls.forEach((n, i) => { if (n) { b.mood(i, 'happy'); this.hop(n); } }); await Promise.all([this.wait(1000), Promise.race([this.say('mkt_fair'), this.wait(3200, true)])]); if (this.alive && b.pile.length) await this.leftover(b); }
       if (b.job.skill === 'ways') { const c = b.check(); this.split = c.split; if (!c.again) this.say('mkt_new_way'); await this.waysCard(b.job, c.split); }
       if (!this.alive) return; await this.pack(b); if (!this.alive) return; this.settling = false; await this.right(fixed);
     } finally { this.settling = false; }

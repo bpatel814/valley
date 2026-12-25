@@ -23,6 +23,7 @@ import bus from "../world/bus.js";
 import * as dbMod from "../state/db.js";
 import * as settingsMod from "../state/settings.js";
 import * as sfx from "./sfx.js";
+import { guideInstead } from "../data/valley-lines.js";
 import { PHRASES, fill, pickPraise, pickRetry } from "../data/phrases.js";
 
 // ------------------------------------------------------------------ module plumbing
@@ -290,9 +291,16 @@ async function resolveAndPlay(key, vars, my) {
   // Synthetic guides read authored lines. They never clone a relative.
   const narrated = await narratorIndexOnce();
   if (my !== token) return;
-  const narrator = narrated.get(key);
-  if (narrator?.text === text) {
-    startedSaying(key, "guide", "neural", null, text);
+  let narrator = narrated.get(key), spoken = text;
+  if (narrator?.text !== text) {
+    const other = guideInstead(key, vars);
+    if (other && PHRASES[other]) {
+      narrator = narrated.get(other);
+      spoken = fill(PHRASES[other].text, vars);
+    }
+  }
+  if (narrator?.text === spoken) {
+    startedSaying(key, "guide", "neural", null, spoken);
     if (my !== token) return;
     const result = await playSrc(VOICES_ROOT + "neural/" + narrator.file, false, /^(?:gu_count|mkt_count|digit)_\d+$/.test(key));
     if (my !== token || result !== "error") return;

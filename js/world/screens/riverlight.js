@@ -42,7 +42,7 @@ function makeVisit(host,state,images,d,sideTrip,seek=null){
   let hunt=null,eyes=0,eyesAt=0,misses=0,settling=null;
   const COVER=2900;
   let rowing=0,targets={},save=Promise.resolve(),pointers=new Map();
-  const waitSounds=[];
+  const waitSounds=[],COME=1500; // how soon a finished page sends somebody to fetch her
   const later=(delay,fn)=>waitSounds.push([time+delay,fn]);
   const inScene=(stage)=>d.stage===stage;
   const hit=(p,n)=>targets[n]&&distance(p,targets[n])<=targets[n].r;
@@ -140,6 +140,8 @@ function makeVisit(host,state,images,d,sideTrip,seek=null){
     target('paper',x,y,S*.5); const t=time-entered;
     const glow=calm?0:sin(time/530);
     const trace=active?.kind==='ink'?active:null;
+    // How long her finished page has been waiting for her: from 0 to 1 as they set off.
+    const come=guide.done&&!trace?clamp((time-lastAction-COME)/(calm?1:680)):0;
     const helper=state.counts[key]||0;
     const hint=time-lastAction>1800||errors>0;
     const scale=portrait?Math.min(W*.22,(H*.46-S*.5)/(isInvite?1.35:1)):Math.min(.23*W,H*.36);
@@ -151,11 +153,12 @@ function makeVisit(host,state,images,d,sideTrip,seek=null){
     if(isInvite){
       const h=scale*1.35;
       shadow(ax,ay,h*.4);
-      draw(d.parent+'-'+(guide.done?(d.parent==='mama'?'clapping':'tada'):trace?'catching':'looking'),ax,ay,null,h,0,.5,1,d.parent==='daddy');
+      const pointing=come>0&&(calm||sin(time/900)>-.35);
+      draw(d.parent+'-'+(pointing?'ordering':guide.done?(d.parent==='mama'?'clapping':'tada'):trace?'catching':'looking'),ax,ay,null,h,0,.5,1,d.parent==='daddy'&&!pointing);
     } else {
       shadow(ax,ay,scale*.5);
       const pose=guide.done?'laugh':trace?'reach':t<1100?'peek':miss&&time-miss.at<900?'wow':'sit';
-      toy('cat',pose,ax,ay,scale,false,trace?clamp((trace.points.at(-1)[1]-.5)*.24,-.15,.12):.02*glow);
+      if(!come)toy('cat',pose,ax,ay,scale,false,trace?clamp((trace.points.at(-1)[1]-.5)*.24,-.15,.12):.02*glow);
     }
     if(!portrait){
       if(!isInvite)draw('mast',x-.207*S,H*.916,null,.916*H,0,.06,1);
@@ -186,11 +189,25 @@ function makeVisit(host,state,images,d,sideTrip,seek=null){
     const bx=portrait?W*.846:W-left*.51, by=portrait?H*.862:H*.838;
     if(guide.done){
       const f=calm?0:Math.max(0,sin((time-lastAction)/400));
-      target('go',bx,by,r*.69);
+      const grow=1+(isInvite?.3:.55)*ease(come);
+      target('go',bx,by,r*.69*(come?1.5:1));
+      if(come){
+        const halo=ctx.createRadialGradient(bx,by,r*.2,bx,by,r*(1.25+.12*glow));halo.addColorStop(0,'rgba(255,236,150,.95)');halo.addColorStop(1,'rgba(255,236,150,0)');
+        ctx.save();ctx.globalAlpha=come;ctx.fillStyle=halo;ctx.beginPath();ctx.arc(bx,by,r*1.4,0,pi*2);ctx.fill();ctx.restore();
+      }
       shadow(bx,by+r*.46,r*.72);
       if(isInvite)toy('cat','peek',bx,by-r*(.23+f*.15),r*.84,true);
-      draw(isInvite?'basket':'door',bx,by-f*r*.076,r*1.16,null,.072*glow);
-      water(bx,by+r*.44,r*1.16,time);
+      draw(isInvite?'basket':'door',bx,by-f*r*.076,r*1.16*grow,null,.072*glow);
+      water(bx,by+r*.44,r*1.16*grow,time);
+      if(come&&!isInvite){
+        // Chellar jumps over into the little boat, and it comes nearer with him.
+        const q=ease(come);
+        if(come<1)toy('cat','leap',lerp(ax,bx,q),lerp(ay,by+r*.3,q)-sin(pi*q)*scale*1.1,lerp(scale*.92,r*.8,q),false,0);
+      }
+      if(come===1&&time-lastAction>COME+1500){
+        const k=calm?.7:.5+.5*sin((time-lastAction)/330);
+        draw('paw',bx-r*(isInvite?.62:.58),by+r*(.62-.2*k),r*.62,null,.3,.5,.5,false,1);
+      }
     }
     if(!portrait&&!isInvite){
       const boatW=Math.min(S*.97,H*.68);
@@ -261,6 +278,8 @@ function makeVisit(host,state,images,d,sideTrip,seek=null){
         if(errors>=2)voice.say('praise_1_6');
         else if(inScene('draw'))voice.say('praise_1_2');
       });
+      // Finished, and somebody is already there: come on! Twice out loud, then only to look at.
+      for(const at of [COME,COME+5200])later(at,()=>{if(guide?.done&&!active&&time-lastAction>=COME-60)play(inScene('draw')?'mew':'purr',.8);});
     }
     remember();
   }

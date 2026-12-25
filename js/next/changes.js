@@ -4,9 +4,17 @@
 // BUILT_AT is stamped by `node tools/stamp-build.mjs` just before the release build
 // (then run tools/build_precache.py as always). To add a line, put a new entry on top:
 //   { at: '2026-12-25T09:30:00-05:00', title: 'Short name', play: 'One sentence a parent can act on.' }
-export const BUILT_AT = '2026-12-24T22:31:00-05:00';
+export const BUILT_AT = '2026-12-24T22:51:00-05:00';
 
 export const CHANGES = [
+  { at: '2026-12-24T22:51:00-05:00', title: 'The voices still missing',
+    play: 'In Grown-ups, Record a voice starts with a short list of lines nobody says yet. Record one and she hears you in that room.' },
+  { at: '2026-12-24T22:51:00-05:00', title: 'Chellar’s birthday',
+    play: 'The party after Bear’s. She makes the tune, writes CAT on his box and makes his ice cream. Then one touch on the drum stops the music and everybody is a statue, except Chellar.' },
+  { at: '2026-12-24T22:51:00-05:00', title: 'The kite party on the roof',
+    play: 'January 8 to 18. She draws Dada’s kite in the wind, writes DADA on its tail and gets chikki from her shop. Then her finger flies the whole family, and ten turns of the firki bring them down.' },
+  { at: '2026-12-24T22:51:00-05:00', title: 'After the sail, come on!',
+    play: 'When she finishes a page in the boat, Chellar, Mama or Daddy shows her where to go next. At Ba’s, one tap now takes the food to the mandir.' },
   { at: '2026-12-24T22:31:00-05:00', title: 'The shop card tells the truth',
     play: 'When somebody wants one more than Dada, the card now shows exactly what Dada has. She can count it and get it right.' },
   { at: '2026-12-24T22:31:00-05:00', title: 'The red door is safe',

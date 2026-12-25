@@ -21,6 +21,11 @@ export const PARTIES = Object.freeze({
     { kind: 'word', route: 'words-room', word: 'BEAR', label: 'Write BEAR on the banner' },
     { kind: 'picture', route: 'draw-along', id: 'partycake', label: 'Draw Bear’s cake' },
     { kind: 'bag', route: 'corner-shop', label: 'Get a present from the shop' }] },
+  // Chellar has a box. Everybody else thinks it is a party.
+  chellar: { id: 'chellar', label: 'Chellar’s birthday', host: 'veer', needs: [
+    { kind: 'tune', route: 'next-music', label: 'Make a tune to dance to' },
+    { kind: 'word', route: 'words-room', word: 'CAT', label: 'Write CAT on his box' },
+    { kind: 'cone', route: 'ice-cream-shop', label: 'Make an ice cream for Chellar' }] },
 });
 export const ANY_DAY = Object.freeze(Object.values(PARTIES).filter(p => !p.from).map(p => p.id));
 export const SEASONAL = Object.freeze(Object.values(PARTIES).filter(p => p.from).map(p => p.id));

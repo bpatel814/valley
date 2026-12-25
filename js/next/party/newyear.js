@@ -101,6 +101,8 @@ async function fizzle(p) {
   p.play('boing'); p.cone.style.visibility = 'hidden'; p.pose('daddy', 'missing-glasses', 1600);
   // The cone lands upside down on Dada. One scoop goes on by itself, and lands on the button.
   const dada = p.box(p.people.get('dada').b), size = held.w * 1.05, cone = make('span', 'np-flung'); cone.append(thing('cone', p.now.made.cone)); await p.throwTo(cone, held, { x: dada.x, y: dada.top + size * .12 }, { ms: 760, arc: H * .3, spin: 540, size });
+  // From here on it is his hat: it hops when he hops, and it is still his when the iPad turns.
+  cone.getAnimations?.().forEach(a => a.cancel()); cone.style.cssText = 'position:absolute;left:50%;top:4%;width:82%;aspect-ratio:1;transform:translate(-50%,-50%) rotate(180deg)'; p.people.get('dada').body.append(cone);
   p.play('shop_plop'); p.onHead = cone; p.pose('dada', 'puff', 900); await p.wait(420);
   const scoops = p.now.made.cone.scoops, scoop = make('span', 'np-flung'), but = p.box(p.button); scoop.append(thing('cone', { base: 'cup', scoops: [], topping: '' })); scoop.replaceChildren(Object.assign(new Image(), { src: 'assets/art/final/ice-cream-shop/' + (scoops.at(-1) || 'vanilla') + '.webp', alt: '' }));
   await p.throwTo(scoop, { x: dada.x, y: dada.top }, { x: but.x, y: but.top + but.h * .2 }, { ms: 820, arc: H * .26, spin: 300, size: size * .5 });

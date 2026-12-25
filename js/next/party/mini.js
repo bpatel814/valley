@@ -22,10 +22,11 @@ function fill(id, kind, made) {
   if (kind === 'tune') { const row = span('npm-row'); for (const who of made ? made.beats.map(b => b.who) : ['', '', '', '', '']) { const l = span('npm-lantern' + (who ? ' is-lit' : '')); if (who) l.style.setProperty('--who', BAND[who]); l.append(pictureOf(P + 'lantern.webp'), document.createElement('b')); row.append(l); } return row; }
   if (kind === 'picture' && id === 'newyear') { const r = span('npm-rocket'), in_ = span('npm-panel'); in_.append(made ? thing('picture', made) : drawing(PENCIL)); r.append(pictureOf(P + 'rocket.webp'), in_); return r; }
   if (kind === 'word' && id === 'uttarayan') { const row = span('npm-flags'); CLOTH.forEach((c, i) => { const f = span('npm-flag' + (made ? '' : ' is-blank')); f.style.setProperty('--cloth', c); if (made) f.innerHTML = letterSVG(made.letters[i], i, '#5a2f22'); else if (!i) f.innerHTML = PENCIL; row.append(f); }); return row; }
+  if (kind === 'word' && id === 'chellar') { const el = span('npm-box'), row = span('npm-letters'); if (made) row.innerHTML = made.letters.map((l, i) => `<i>${letterSVG(l, i)}</i>`).join(''); else row.innerHTML = PENCIL; el.append(pictureOf(P + 'box.webp'), row); return el; }
   if (kind === 'word' && !made) { const el = span('npm-banner'); el.append(pictureOf(P + 'banner.webp'), drawing(PENCIL)); return el; }
   return made ? thing(kind, made) : drawing(EMPTY[kind === 'picture' ? 'cake' : kind]);
 }
-const HOST = { uttarayan: () => pictureOf(personPose('dada', 'kite-spool'), 'npm-host'), newyear: () => pictureOf(personPose('daddy', 'looking'), 'npm-host'), bear: () => pictureOf(P + 'bear-asleep.webp', 'npm-host') };
+const HOST = { chellar: () => pictureOf(ART + 'stories/black-cat.webp', 'npm-host'), uttarayan: () => pictureOf(personPose('dada', 'kite-spool'), 'npm-host'), newyear: () => pictureOf(personPose('daddy', 'looking'), 'npm-host'), bear: () => pictureOf(P + 'bear-asleep.webp', 'npm-host') };
 
 export function miniParty(now) {
   const el = span('npm'); el.dataset.party = now.id; el.classList.toggle('is-ready', isReady(now) && !now.held); el.classList.toggle('is-held', !!now.held);

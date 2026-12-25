@@ -21,7 +21,7 @@ import { thing } from './things.js';
 import { Sparks } from './sparks.js';
 
 export const ART = 'assets/art/final/';
-const SCRIPT = { newyear: () => import('./newyear.js'), bear: () => import('./bear.js'), uttarayan: () => import('./uttarayan.js') };
+const SCRIPT = { newyear: () => import('./newyear.js'), bear: () => import('./bear.js'), uttarayan: () => import('./uttarayan.js'), chellar: () => import('./chellar.js') };
 const YARD = ['next/party/yard', 'next/party/yard-near', 'next/party/yard-tall'];
 const CHILD = { veer: .75, ishan: .57 }; // the children are painted as tall as the grown-ups
 const HINT_FIRST = 6500, HINT_AGAIN = 13000;

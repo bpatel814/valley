@@ -13,6 +13,7 @@ import { quickTaps } from '../quick-tap.js';
 import { pictureOf } from '../entry.js';
 import { personPose } from '../../data/people.js';
 import { poseArt } from '../ba/plan.js';
+import { paintedPoses } from '../../data/people-poses.js';
 import { MID, RIM, TAU, ringDots, dotsShown, ringRuns, turn, pathThrough, nextPattern, PATTERNS, ringOnAsk, catPlan } from './plan.js';
 import { POWDERS, MAX_MARKS, MOST_FLOWERS, KEPT, paintFlower, paintWalls, areaOf, loadRangoli, saveRangoli, thin, lengthOf, holds, reachOf, linesIn, paintColour, paintLines, paintPatch, paintLine, paintPaw, tread, wipe, slice } from './keep.js';
 import { N, pourAt, inCells } from './pour.js';
@@ -27,6 +28,9 @@ const put = (n, r) => Object.assign(n.style, { left: r.x + 'px', top: r.y + 'px'
 let sheet;
 function styles() { return sheet ||= new Promise(done => { const l = el('', 'link'); l.rel = 'stylesheet'; l.href = 'css/next/rangoli.css'; l.onload = l.onerror = () => done(); document.head.append(l); }); }
 
+/** Nobody wears shoes beside a rangoli: the same pose with bare feet, where it is painted. */
+const bareArt = (who, pose) => poseArt(who, paintedPoses[who]?.includes(pose + '-barefoot') ? pose + '-barefoot' : pose);
+
 class Step {
   constructor(host) { this.host = host; this.alive = true; this.timers = new Set(); this.said = new Map(); this.bits = []; this.dots = []; this.night = 0; this.dark = 0; this.hints = 0; this.asked = 0; this.lamps = []; this.people = []; this.sold = 0; }
   later(fn, ms) { const t = setTimeout(() => { this.timers.delete(t); if (this.alive) fn(); }, ms); this.timers.add(t); return t; }
@@ -35,15 +39,7 @@ class Step {
   /** One calm voice, at most once for any one thing, never while her hand is moving. */
   async say(key) {
     if (this.said.has(key) || this.live || performance.now() < this.busyUntil || speech.isSpeaking?.()) return;
-    this.said.set(key, 1);
-    const turn = this.handTurn;
     await speech.say(key);
-    // Keep a recorded room line first. Use a whole existing sentence for
-    // the most important directions while the other slots are unvoiced.
-    const fallback = { rg_dots: 'ui_dot_to_dot', rg_own: 'ui_now_you_draw', rg_light: 'mandir_say_diya', rg_cat: 'word_CHELLAR' }[key];
-    const heard = speech.lastResolution?.();
-    if (fallback && this.alive && !this.live && this.handTurn === turn && !speech.isSpeaking?.() &&
-        heard?.key === key && heard.path === 'silent') void speech.say(fallback);
   }
 
   async start() {
@@ -323,8 +319,8 @@ class Step {
 
   // ------------------------------------------------------------------ people go round it
   bring(who, i, pose = 'looking') {
-    const n = el('rg-person'), img = pictureOf(poseArt(who, pose)); n.append(img); this.crowd.append(n); const size = who === 'veer' ? .76 : who === 'ishan' ? .58 : 1;
-    const p = { who, n, img, i, stand: () => { const s = this.L.spots[i % 5]; n.style.left = s.x + 'px'; n.style.top = s.y + 'px'; n.style.setProperty('--size', size * (s.s || 1)); }, cheer: () => { img.src = who === 'mama' ? poseArt(who, 'clapping') : who === 'hiralba' ? poseArt(who, 'cheer') : who === 'dada' ? poseArt(who, 'laughing') : poseArt(who, 'kite-cheer'); n.animate?.([{ translate: '0 0' }, { translate: '0 -18px' }, { translate: '0 0' }], { duration: 380, iterations: 2 }); } };
+    const n = el('rg-person'), img = pictureOf(bareArt(who, pose)); n.append(img); this.crowd.append(n); const size = who === 'veer' ? .76 : who === 'ishan' ? .58 : 1;
+    const p = { who, n, img, i, stand: () => { const s = this.L.spots[i % 5]; n.style.left = s.x + 'px'; n.style.top = s.y + 'px'; n.style.setProperty('--size', size * (s.s || 1)); }, cheer: () => { img.src = who === 'mama' ? bareArt(who, 'clapping') : who === 'hiralba' ? bareArt(who, 'cheer') : who === 'dada' ? bareArt(who, 'laughing') : bareArt(who, 'kite-cheer'); n.animate?.([{ translate: '0 0' }, { translate: '0 -18px' }, { translate: '0 0' }], { duration: 380, iterations: 2 }); } };
     p.stand(); this.people.push(p); const d = this.L.door, s = this.L.spots[i % 5]; if (!calm()) n.animate?.([{ translate: `${d.x - s.x}px ${d.y - s.y}px`, scale: '.6', opacity: 0 }, { translate: `${(d.x - s.x) * .7}px ${(d.y - s.y) * .8}px`, scale: '.75', opacity: 1, offset: .25 }, { translate: '0 0', scale: '1' }], { duration: 900, easing: 'ease-out' }); this.play('patter'); return p;
   }
   sendAll() { for (const p of this.people.splice(0)) { const a = calm() ? null : p.n.animate?.([{ opacity: 1 }, { opacity: 0, translate: '0 -20px' }], { duration: 420 }); if (a) a.finished.finally(() => p.n.remove()); else p.n.remove(); } }
@@ -341,7 +337,7 @@ class Step {
   async chellar(way) {
     if (this.cat || !this.alive) return; this.s.cat = way; this.save(); const c = this.cat = { n: el('rg-cat', 'button'), way, shooed: false }; c.n.type = 'button'; c.n.setAttribute('aria-label', 'Chellar'); c.img = pictureOf(ART + 'gags/chellar-trot.webp'); c.n.append(c.img); this.crowd.append(c.n);
     c.n.addEventListener('pointerdown', e => { e.preventDefault(); this.shoo(c); }); const mood = f => { c.img.src = f; }, y = 700; c.x = 1330; c.y = y; this.placeCat(c, true); this.play('meow');
-    await this.walkCat(c, this.L.tall ? 890 : 1010, y, 1100); if (!this.alive) return; mood(HERE + 'chellar-reach.webp'); for (const p of this.people) p.img.src = poseArt(p.who, 'looking'); this.play('mandir_wick'); c.waiting = true; await this.wait(2600); c.waiting = false; if (!this.alive) return;
+    await this.walkCat(c, this.L.tall ? 890 : 1010, y, 1100); if (!this.alive) return; mood(HERE + 'chellar-reach.webp'); for (const p of this.people) p.img.src = bareArt(p.who, 'looking'); this.play('mandir_wick'); c.waiting = true; await this.wait(2600); c.waiting = false; if (!this.alive) return;
     if (c.shooed) { // She saw him. He goes round the other way, thinks about it, and flies.
       mood(HERE.replace('rangoli/', 'shop/') + 'chellar-guilty.webp'); await this.wait(700); mood(ART + 'gags/chellar-trot.webp'); await this.walkCat(c, 1330, y - 60, 700); await this.leap(c);
     } else if (way === 'leap') await this.leap(c);
@@ -359,7 +355,7 @@ class Step {
   async through(c, y) {
     const cs = [...new Set(this.now.marks.filter(m => m.c).map(m => m.c))], paint = cs.length ? cs : ['pink']; c.img.src = HERE + 'chellar-paws.webp'; let swish = 0;
     const step = (x, py, i) => { const m = { k: 'paw', c: paint[i % paint.length], x: Math.round(x), y: Math.round(py + (i % 2 ? 24 : -20)), a: 3.14 }; this.now.marks.push(m); this.walls = null; tread(this.units(this.cg), m); tread(this.units(this.g), m); paintPaw(this.g, m); this.play('patter'); this.burst(m, m.c, 5); if ((i === 4 || i === 8) && swish < 2) { swish++; const w = { k: 'wipe', w: 84, p: [[Math.round(x + 40), Math.round(py - 40)], [Math.round(x + 10), Math.round(py - 96)], [Math.round(x + 52), Math.round(py - 140)]] }; this.now.marks.push(w); wipe(this.units(this.cg), w); wipe(this.units(this.g), w); this.play('broom'); } };
-    for (const p of this.people) { p.img.src = poseArt(p.who, p.who === 'dada' ? 'ears' : 'looking'); p.n.animate?.([{ translate: '0 0' }, { translate: '0 -26px' }, { translate: '0 0' }], { duration: 300 }); } this.say('rg_cat'); await this.walkCat(c, 260, y + 30, 3000, step); if (!this.alive) return; c.img.src = HERE + 'chellar-sit.webp'; this.play('purr'); await this.wait(1900); if (!this.alive) return; for (const p of this.people) p.cheer(); this.play('giggle'); c.img.src = HERE + 'chellar-paws.webp'; await this.walkCat(c, -330, y + 60, 1500, (x, py, i) => step(x, py, i + 9)); this.repaint(); this.save();
+    for (const p of this.people) { p.img.src = bareArt(p.who, p.who === 'dada' ? 'ears' : 'looking'); p.n.animate?.([{ translate: '0 0' }, { translate: '0 -26px' }, { translate: '0 0' }], { duration: 300 }); } this.say('rg_cat'); await this.walkCat(c, 260, y + 30, 3000, step); if (!this.alive) return; c.img.src = HERE + 'chellar-sit.webp'; this.play('purr'); await this.wait(1900); if (!this.alive) return; for (const p of this.people) p.cheer(); this.play('giggle'); c.img.src = HERE + 'chellar-paws.webp'; await this.walkCat(c, -330, y + 60, 1500, (x, py, i) => step(x, py, i + 9)); this.repaint(); this.save();
   }
   /** Right over the top, clean as anything, and into the powder. */
   async leap(c) {

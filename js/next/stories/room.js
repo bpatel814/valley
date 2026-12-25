@@ -31,7 +31,7 @@ class StoryRoom {
     this.again = press('sr-again', 'Tell it another way', () => { sfx.play('pop'); void this.open(this.id, true); }); this.again.innerHTML = iconSVG('next'); this.again.hidden = this.undo.hidden = true; this.book.hidden = true;
     this.home = homeButton(); this.mute = muteButton(); root.append(this.shelf, this.scene, this.undo, this.book, this.again, this.home, this.mute); this.host.append(root);
     root.classList.toggle('is-left', settings.get().handedness === 'left');
-    this.fill(); this.watch = new ResizeObserver(() => { root.classList.toggle('is-upright', root.clientWidth / Math.max(1, root.clientHeight) < .92); if (!this.shelf.hidden) this.paintCovers(); }); this.watch.observe(root);
+    this.fill(); this.watch = new ResizeObserver(() => { root.classList.toggle('is-upright', root.clientWidth / Math.max(1, root.clientHeight) < .92); if (!this.shelf.hidden) this.paintCovers(); requestAnimationFrame(() => this.placeAgain()); }); this.watch.observe(root);
     void this.standDay();
     if (TALES.includes(params?.story)) await this.open(params.story); root.dataset.ready = 'true';
   }
@@ -61,7 +61,7 @@ class StoryRoom {
     if (this.busyNow) return; this.busyNow = true;
     try {
       const [{ default: Tale }] = await Promise.all([LOAD[id](), new Promise(r => setTimeout(r, 60))]); if (!this.alive) return;
-      this.stage?.destroy(); if (this.id && this.id !== id) forget(); this.scene.replaceChildren(); this.scene.hidden = false; this.id = id; this.over = false; this.root.classList.remove('is-over'); this.again.hidden = true;
+      this.stage?.destroy(); if (this.id && this.id !== id) forget(); this.scene.replaceChildren(); this.scene.hidden = false; this.id = id; this.over = false; this.root.classList.remove('is-over'); this.again.hidden = true; this.again.style.cssText = '';
       const { save } = this, pages = save.pages[id], times = {}; for (const p of pages) if (p.who) times[p.who] = (times[p.who] || 0) + 1;
       this.stage = new Stage(this.scene); this.tale = new Tale({ now: fresh ? null : save.now[id] || null, times, visits: save.visits[id], last: pages.at(-1) || null, changed: () => { this.keep(); this.tools(); }, tools: () => this.tools(), done: page => this.finished(page) });
       if (await this.stage.open(this.tale) && this.alive) { this.shelf.hidden = true; this.book.hidden = false; this.tools(); }
@@ -71,8 +71,10 @@ class StoryRoom {
   keep() { if (!this.tale || this.over || !this.save) return this.saving; const s = this.tale.state?.(); if (s) this.save.now[this.id] = s; else delete this.save.now[this.id]; this.save.last = this.id; return this.saving = saveStories(this.save); }
   finished(page) {
     if (!this.alive || !this.id) return; const { save, id } = this; this.over = true; delete save.now[id]; save.pages[id] = [...save.pages[id], { ...page, at: Date.now() }]; save.visits[id] += 1; save.last = id; this.saving = saveStories(save); bus.emit('story:told', { id });
-    this.again.hidden = false; this.undo.hidden = true; this.root.classList.add('is-over');
+    this.placeAgain(); this.again.hidden = false; this.undo.hidden = true; this.root.classList.add('is-over');
   }
+  /** A story whose last joke stands in the corner says where the arrow goes instead. */
+  placeAgain() { if (!this.alive || !this.over || !this.stage) return; const at = this.tale?.nextAt?.(), st = this.again.style; if (!at) { st.cssText = ''; return; } const S = this.stage.S, d = Math.max(92, Math.min(132, at[2] * S)); Object.assign(st, { left: at[0] * S - d / 2 + 'px', top: at[1] * S - d / 2 + 'px', right: 'auto', bottom: 'auto', width: d + 'px', height: d + 'px', padding: d * .19 + 'px' }); }
   busy() { return !!this.stage?.busy(); }
   async leave() { this.keep(); await this.saving; return true; }
   destroy() { this.alive = false; forget(); this.stage?.destroy(); this.watch?.disconnect(); this.home?.destroy?.(); this.mute?.destroy?.(); this.root?.remove(); }

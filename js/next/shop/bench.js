@@ -133,20 +133,26 @@ export class Bench {
     if (j.cover && !this.lined) { this.cover(false); await s.wait(2600); if (this.alive && !this.lined && this.chosen < 0) { this.cover(true); s.play('unwrap'); } }
   }
   cover(on) { if (!this.cloths) { this.cloths = this.trayEls.map(() => { const n = pic(shopArt('cloth'), 'bn-cloth'); this.layer.append(n); return n; }); this.place(); } this.covered = on; for (const n of this.cloths) n.classList.toggle('is-down', on); }
+  // Automatic demonstrations leave room for the whole number. Her own taps
+  // still interrupt immediately. A stalled recording never stalls the game.
+  countBeat(n) {
+    const s = this.shop;
+    return Promise.all([s.wait(380), Promise.race([s.number(n), s.wait(1500, true)])]);
+  }
   /** She sees how many there are, the cloth comes down, and somebody helps himself. */
   async takeStory(again = false) {
     const s = this.shop, j = this.job, run = this.storyRun = (this.storyRun || 0) + 1, ok = () => this.alive && this.storyRun === run; this.busy++;
     if (!this.cloths) this.cloths = [pic(shopArt('cloth'), 'bn-cloth')], this.layer.append(this.cloths[0]);
     try {
       const cloth = this.cloths[0]; this.lifted = false; cloth.classList.remove('is-down'); for (const p of this.fixed) { p.el.classList.remove('is-gone'); p.el.style.opacity = ''; p.el.style.scale = ''; } this.place();
-      for (const [k, p] of this.fixed.entries()) { if (!ok()) return; s.hop(p.el.firstChild, 'pulse'); s.play('tap'); if (j.step < 2 && !again) void s.number(k + 1); await s.wait(j.step < 2 && !again ? 420 : 90); }
+      for (const [k, p] of this.fixed.entries()) { if (!ok()) return; s.hop(p.el.firstChild, 'pulse'); s.play('tap'); if (j.step < 2 && !again) await this.countBeat(k + 1); else await s.wait(90); }
       await s.wait(j.step < 2 ? 500 : 1300); if (!ok()) return;
       cloth.classList.add('is-down'); s.play('unwrap'); await s.wait(620); if (!ok()) return;
       for (const p of this.fixed.filter(p => p.gone)) {
         if (!ok()) return; const mouth = s.mouth(); p.el.style.zIndex = 9; s.hop(cloth, 'shake'); s.play('market_pick');
         await s.fly(p.el, p.at, mouth, { ms: 560, arc: 90, spin: 180, scale: .8 }); if (!ok()) return; p.el.classList.add('is-gone'); p.el.style.zIndex = ''; s.munch(j.thief); await s.wait(430);
       }
-      if (ok() && !again) s.say('mkt_job_took');
+      if (ok() && !again) await Promise.race([s.say('mkt_job_took'), s.wait(2600, true)]);
     } finally { this.busy--; if (this.alive) this.count(); }
   }
 
@@ -264,7 +270,7 @@ export class Bench {
     try {
       if (this.covered) { this.covered = false; this.cloths[0].classList.remove('is-down'); await s.wait(300); }
       const n = this.stockEls[i], box = n.stock, c = this.G.cell, was = this.heap.map(p => ({ ...p.at, turn: p.turn })), size = box.n, spot = k => ({ x: box.x + (.12 + k % 5 + .5) * c, y: box.y + (.12 + Math.floor(k / 5) + .5) * c }); s.hop(n, 'pulse'); s.play('market_pick');
-      for (const [k, p] of this.heap.entries()) { if (!this.alive) return; if (k >= size) break; void s.fly(p.el, p.at, spot(k), { ms: 260, arc: 60 }).then(() => { if (!this.alive) return; this.stand(p, spot(k)); this.land(p); }); if (j.step < 2 || k === Math.min(size, j.want) - 1) void s.number(k + 1); await s.wait(j.step < 2 ? 330 : 150); }
+      for (const [k, p] of this.heap.entries()) { if (!this.alive) return; if (k >= size) break; void s.fly(p.el, p.at, spot(k), { ms: 260, arc: 60 }).then(() => { if (!this.alive) return; this.stand(p, spot(k)); this.land(p); }); if (j.step < 2 || k === Math.min(size, j.want) - 1) await this.countBeat(k + 1); else await s.wait(150); }
       await s.wait(320); if (!this.alive) return; const r = this.check();
       if (r.ok) { n.classList.add('is-full'); this.heap.forEach((p, k) => setTimeout(() => this.alive && s.hop(p.el.firstChild, 'pulse'), k * 40)); s.steer('mkt_fits'); s.play('market_fix'); await s.wait(700); won = this.alive; }
       else {

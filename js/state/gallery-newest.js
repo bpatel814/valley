@@ -14,15 +14,22 @@ export function keyTime(key) {
 }
 const isPicture = row => Number.isFinite(row?.at) && ((typeof row.png === 'string' && row.png.startsWith('data:image/')) || (typeof Blob !== 'undefined' && row.png instanceof Blob));
 
-/** The rows of her `count` newest pictures, newest first. Throws only if the store does. */
+/** Her `count` newest pictures, newest first, each with its key. Throws only if the store does. */
 export async function newestPictures(count = 3, io = db) {
   const keys = (await io.keys('gallery') || []).map(key => ({ key, by: keyTime(key).by })).sort((a, b) => b.by - a.by), found = [];
   for (const { key, by } of keys) {
     if (found.length >= count && found[count - 1].at >= by) break;
     const row = await io.get('gallery', key); if (!isPicture(row)) continue;
-    found.push(row); found.sort((a, b) => b.at - a.at); found.length = Math.min(found.length, count);
+    found.push({ ...row, key }); found.sort((a, b) => b.at - a.at); found.length = Math.min(found.length, count);
   }
   return found;
+}
+
+/** Her newest, and any of these older ones she has chosen (what already hangs on a wall). Newest first. */
+export async function newestWith(keys = [], count = 12, io = db) {
+  const rows = await newestPictures(count, io), had = new Set(rows.map(r => String(r.key)));
+  for (const key of keys) if (!had.has(String(key))) { const row = await io.get('gallery', key); if (isPicture(row)) rows.push({ ...row, key }); }
+  return rows.sort((a, b) => b.at - a.at);
 }
 /** { key, at } of her `count` newest pictures, oldest first. Opens only those whose key does not say. */
 export async function newestTimes(count = 40, io = db) {

@@ -375,6 +375,11 @@
 .rv-voice-title { font-size: 18px; font-weight: 600; }
 .rv-voice-state { font-size: 15px; opacity: .7; }
 .rv-voice-state.is-saved { color: #2f8f66; opacity: 1; font-weight: 600; }
+.rv-first-voices .rv-btn-row { flex-wrap: wrap; align-items: center; gap: 8px; }
+.rv-first-voices .rv-btn { padding-inline: 12px; font-size: 16px; }
+.rv-first-voices .rv-note:empty, .rv-first-rows [hidden] { display: none; }
+.rv-first-rows.rv-voice-rows { grid-template-columns: minmax(0, 1fr); margin-top: 10px; }
+.rv-first-hint { flex-basis: 100%; font-size: 16px; line-height: 1.35; }
 
 .rv-rec-dot {
   width: 16px;

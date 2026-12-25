@@ -1,11 +1,16 @@
 import { BREAK_REMINDERS } from '../data/break-reminders.js';
 import { PHRASES, textFor } from '../data/phrases.js';
+import { guideInstead } from '../data/voice-reuse.js';
 import { NAMES } from '../audio/sfx.js';
 import { MANDIR_LINES } from '../data/mandir-phrases.js';
 import { BA_LINES } from '../data/ba-phrases.js';
 
 // The groups cover both the current Valley and places a parent can restore.
 const groups = [
+  ['Cookie mystery', /^cat_/],
+  ['Fire rescue', /^fire_/],
+  ['Shop', /^mkt_/],
+  ['Rangoli', /^rg_/],
   ['Mandir', /^(mandir_)/],
   ['Ba’s house', /^ba_/],
   ['Ice cream shop', /^shop_/],
@@ -108,18 +113,21 @@ export function listeningCatalog(manifest, previews) {
       gain: 0.8,
     })),
     ...Object.keys(PHRASES).map((key) => {
-      const label = textFor(key),
-        entry = manifest.entries?.[key];
-      const verified = entry?.text === label && /^pack\/[\w-]+\.mp3$/.test(entry.file);
+      const label = textFor(key);
+      const take = id => {
+        const row = id && manifest.entries?.[id];
+        return row && row.text === textFor(id) && /^pack\/[\w-]+\.mp3$/.test(row.file) ? row : null;
+      };
+      const entry = take(key) || take(guideInstead(key));
       return {
         id: 'line/' + key,
         key,
         label,
         kind: 'Line',
         place: key.startsWith('garden_cafe_') ? 'Garden Café' : group(key),
-        detail: (MANDIR_LINES[key] || BA_LINES[key])?.meaning || '',
-        file: verified ? 'assets/voices/neural/' + entry.file + '?v=' + entry.audioHash : '',
-        ms: verified ? entry.durationMs : 0,
+        detail: entry && entry.text !== label ? 'Guide says “' + entry.text + '”' : (MANDIR_LINES[key] || BA_LINES[key])?.meaning || '',
+        file: entry ? 'assets/voices/neural/' + entry.file + '?v=' + entry.audioHash : '',
+        ms: entry ? entry.durationMs : 0,
         gain: 0.8,
       };
     }),

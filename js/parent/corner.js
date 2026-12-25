@@ -32,6 +32,8 @@ import { displayWord } from "../data/words.js";
 import { UPPER, LOWER, DIGITS } from "../data/letters.js";
 import { speakerFor } from "../data/phrases.js";
 import { COUNTER_LINES } from "../data/counter-lines.js";
+import { VALLEY_LINES } from "../data/valley-lines.js";
+import { FIRST_VOICES, firstUnrecorded } from "./first-voices.js";
 import { createParentListeningPlayer, loadNarrationReview } from "./narration-review.js";
 import { valleyProfile } from "../data/valley-profiles.js";
 import { on as busOn, emit as busEmit } from "../world/bus.js";
@@ -1301,6 +1303,40 @@ function voicesSection(refreshers) {
   // Sixty lines in a row are not a list anyone reads: one row per place they are heard.
   const HELLO = "Hello, praise and her name";
   const openGroups = new Set([HELLO]);
+  const firstKeys = new Set(FIRST_VOICES.map(line => line.key()));
+  const firstRows = h("div", { class: "rv-voice-rows rv-first-rows" });
+  const firstCount = h("span", { class: "rv-fold-hint" });
+  const firstStatus = h("p", { class: "rv-note", attrs: { role: "status" } });
+  const position = h("span", { attrs: { "aria-live": "polite" } });
+  let current = 0, all = false;
+  const show = (index) => {
+    const lines = Array.from(firstRows.children);
+    current = Math.max(0, Math.min(index, lines.length - 1));
+    lines.forEach((row, n) => { row.hidden = !all && n !== current; });
+    previous.disabled = all || !current;
+    next.disabled = all || current >= lines.length - 1;
+    position.textContent = all ? "All lines" : (current + 1) + " of " + lines.length;
+    expand.textContent = all ? "One at a time" : "Show all";
+    firstStatus.textContent = "";
+  };
+  const previous = btn("Back", () => show(current - 1), "rv-btn-soft");
+  const next = btn("Next", () => show(current + 1));
+  const expand = btn("Show all", () => { all = !all; show(current); }, "rv-btn-soft");
+  const first = h("details", { class: "rv-fold rv-voice-group rv-first-voices" }, [
+    h("summary", {}, [h("span", { class: "rv-fold-title", text: "Nobody says these yet" }), firstCount]),
+    h("div", { class: "rv-fold-body" }, [
+      note("About five minutes. Anyone can read these. Ba can use Gujarati if she likes. Hold to record, release to save here on this device, then tap Next."),
+      h("div", { class: "rv-btn-row" }, [previous, position, next, expand]),
+      firstStatus, firstRows,
+    ]),
+  ]);
+  first.open = true;
+  const firstGroup = {
+    list: firstRows,
+    count: () => {
+      firstCount.textContent = firstRows.querySelectorAll(".is-saved").length + " of " + FIRST_VOICES.length + " recorded";
+    },
+  };
   const status = h("p", { class: "rv-note" });
 
   const paintRows = async () => {
@@ -1315,8 +1351,12 @@ function voicesSection(refreshers) {
     // Keep the shared prompts in one place. A new take uses the same
     // local preview, replace and delete controls as every family line.
     if (speaker === 'guide') {
-      for (const [key, text] of Object.entries(COUNTER_LINES)) {
-        records.push({ key: () => key, label: (key.startsWith('mkt_') ? 'Shop · ' : 'Writing · ') + text });
+      for (const [key, text] of Object.entries({ ...COUNTER_LINES, ...VALLEY_LINES })) {
+        if (firstKeys.has(key) || /^(mkt_price$|mkt_cart_|cat_gone$)/.test(key)) continue;
+        const place = key.startsWith("cat_") ? "Cookie mystery" : key === "fire_start" ? "Fire rescue"
+          : key === "story_party_who" ? "Birthday" : key.startsWith("rg_") ? "Rangoli" : "";
+        if (!place && !(key in COUNTER_LINES)) continue;
+        records.push({ key: () => key, place, label: place ? text : (key.startsWith('mkt_') ? 'Shop · ' : 'Writing · ') + text });
       }
     }
     const groups = new Map();
@@ -1331,13 +1371,16 @@ function voicesSection(refreshers) {
       if (name === HELLO) rows.prepend(box); else rows.append(box);
       return group;
     };
-    for (const spec of records) {
+    const ready = [], mainStatus = status;
+    firstRows.textContent = "";
+    for (const spec of [...FIRST_VOICES, ...records]) {
+      const status = spec.first ? firstStatus : mainStatus;
       const key = spec.key(speaker);
       const who = storeSpeaker(key, speaker);
       const full = typeof spec.label === "function" ? spec.label(speaker) : spec.label;
       const placed = /^(Ba’s house|Mandir|Halloween|Shop|Writing)(?: ·|:) (.+)$/.exec(full);
       const label = placed ? placed[2] : full;
-      const group = groupOf(placed ? placed[1] : HELLO);
+      const group = spec.first ? firstGroup : groupOf(spec.place || (placed ? placed[1] : HELLO));
       const dot = h("span", { class: "rv-rec-dot" });
       const state = h("span", { class: "rv-voice-state", text: "" });
       const recBtn = h("button", {
@@ -1424,19 +1467,23 @@ function voicesSection(refreshers) {
         delBtn.disabled = !has;
         group.count();
       };
-      refreshRow();
+      if (spec.first) ready.push(refreshRow()); else refreshRow();
 
-      group.list.appendChild(h("div", { class: "rv-voice-row" }, [
+      group.list.appendChild(h("div", { class: "rv-voice-row", attrs: { "data-voice-key": key } }, [
         h("div", { class: "rv-voice-label" }, [
           h("span", { class: "rv-voice-title", text: label }),
           state,
-          isShared(key) ? h("span", { class: "rv-voice-state", text: "shared line" }) : null,
+          spec.first ? h("span", { class: "rv-first-hint", text: spec.first.who + " · " + spec.first.hint })
+            : isShared(key) ? h("span", { class: "rv-voice-state", text: "shared line" }) : null,
         ]),
         h("div", { class: "rv-btn-row" }, [recBtn, playBtn, importBtn, delBtn]),
         importInput,
       ]));
       group.count();
     }
+    await Promise.all(ready);
+    if (disposed || visit !== paintSerial) return;
+    show(firstUnrecorded(Array.from(firstRows.children)));
     if (!mod) status.textContent = "Recording is not available on this device.";
     else if (micMessage) status.textContent = micMessage;
   };
@@ -1453,7 +1500,7 @@ function voicesSection(refreshers) {
     b.dataset.value = s;
     tabs.appendChild(b);
   }
-  const shared = btn('Shop and writing prompts', () => {
+  const shared = btn('Shop, writing and other prompts', () => {
     speaker = 'guide';
     paintTabs();
     paintRows();
@@ -1473,6 +1520,7 @@ function voicesSection(refreshers) {
   );
 
   return card("Voices", [
+    first,
     note("Pick who is speaking, then hold to record or import a family-made audio file. Ten seconds each for recordings. Files must be WebM, MP3, M4A, OGG, or WAV and under 5 MB."),
     tabs, shared, rows, status,
     h("h3", { class: "rv-h3", text: "Whose voice does Rayna hear first" }),

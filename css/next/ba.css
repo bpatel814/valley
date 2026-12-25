@@ -117,7 +117,7 @@ html.reduced-motion .nb-body, html.reduced-motion .nb-toran { animation:none !im
 
 /* The door to the step: her own rangoli lying at its foot, and the bowls of powder. */
 .nb-step { position:absolute; z-index:5; left:80.5%; width:18.5%; top:24%; height:62%; padding:0; border:0; background:none; cursor:pointer; }
-.next-ba .nb-step-mat { position:absolute; left:-2%; bottom:0; width:104%; aspect-ratio:1; transform:perspective(420px) rotateX(58deg); transform-origin:50% 100%; display:none; } .nb-step.has-mat .nb-step-mat { display:block; }
+.next-ba .nb-step-mat { position:absolute; left:-2%; bottom:0; width:104%; aspect-ratio:1; transform:scaleY(.42); transform-origin:50% 100%; display:none; } .nb-step.has-mat .nb-step-mat { display:block; }
 .nb-step-bowls { position:absolute; left:0; right:0; bottom:3%; display:flex; justify-content:center; } .next-ba .nb-step-bowls img { width:36%; margin:0 -2%; filter:drop-shadow(0 4px 3px #4a2e1866); } .nb-step.has-mat .nb-step-bowls { bottom:-5%; scale:.72; }
 .nb-step:active { scale:.97; }
 @media (orientation:portrait) { .nb-step { left:67%; width:31%; top:auto; bottom:18.5%; height:17%; } .nb-step-bowls { bottom:0; } }

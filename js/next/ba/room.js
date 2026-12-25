@@ -14,7 +14,7 @@ import { prefersReducedMotion } from '../../world/scene.js';
 import { personPose, PEOPLE } from '../../data/people.js';
 import { christmasActive } from '../../data/season.js';
 import { BA_LINES, BA_SAY } from '../../data/ba-phrases.js';
-import * as gallery from '../../parent/gallery.js';
+import { newestWith } from '../../state/gallery-newest.js';
 import settings from '../../state/settings.js';
 import session from '../../state/session.js';
 import sfx from '../../audio/sfx.js';
@@ -59,14 +59,15 @@ class BaRoom {
 
   async start() {
     loadStyles();
-    const [state, words, shop, pictures] = await Promise.all([loadBa(), herWords(), loadShop(), gallery.list().catch(() => []),
+    const ba = loadBa();
+    const [state, words, shop, pictures] = await Promise.all([ba, herWords(), loadShop(), ba.then(s => newestWith(s.wall.map(p => p.id), 10)).catch(() => null),
       ...Object.keys(BA_LINES).filter(key => BA_LINES[key].speaker !== 'guide').map(async key => {
         if (await hasLocalLine(key)) this.recorded.add(key);
       })]);
     if (!this.alive) return;
     this.state = freshToran(state); this.words = words; this.shop = shop;
-    this.pictures = pictures.filter(row => row?.png).map(row => ({ id: String(row.key), src: this.sourceOf(row.png) })); // newest first
-    this.state.wall = this.state.wall.filter(p => this.pictures.some(q => q.id === p.id));
+    this.pictures = (pictures || []).map(row => ({ id: String(row.key), src: this.sourceOf(row.png) })); // newest first
+    if (pictures) this.state.wall = this.state.wall.filter(p => this.pictures.some(q => q.id === p.id));
     this.state.visits++;
     const root = this.root = make('main', 'fh-room next-ba');
     root.append(pictureOf(ART + 'family-home/room.webp', 'nb-paint is-wide'), pictureOf(ART + 'next/ba-room-tall.webp', 'nb-paint is-tall'));
@@ -307,7 +308,9 @@ class BaRoom {
       if (!far) this.fly(el, this.people.get(who).b); this.give(thing.word, who); return;
     }
     if (thing.kind === 'picture') { if (!far || at?.wall) this.hang(thing.id, far ? point : null); else if (at?.who) { this.pose(at.who, 'looking', 1300); this.hop(at.who); void this.say('hang'); } return; }
-    if (thing.kind === 'food') { if (this.blessed) { if (at?.who || !far) this.bite(at?.who || (this.lastBite === 'dada' ? 'ba' : 'dada')); } else if (at?.shrine) void this.offer(thing); else if (at?.who || !far) this.firstBhagwan(at?.who || 'ba', el); }
+    if (thing.kind === 'food') { if (this.blessed) { if (at?.who || !far) this.bite(at?.who || (this.lastBite === 'dada' ? 'ba' : 'dada')); } else if (at?.shrine) void this.offer(thing);
+      // A tap carries it where it goes first, and Ba says why. Only a plate held out to somebody has to be shown.
+      else if (!far) { void this.say('offer'); this.fly(el, this.shrine); void this.offer(thing); } else if (at?.who) this.firstBhagwan(at.who, el); }
   }
   /** A copy flies there, so a tap can be followed with the eye. */
   fly(el, to) {
