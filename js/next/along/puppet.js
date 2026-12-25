@@ -85,6 +85,20 @@ export function insideOf(lines, gap = 7, n = SIDE * GRID) {
   return { mask, n, area: area / GRID / GRID, solid: open / GRID / GRID > 6 };
 }
 
+/** The separate pieces in a small see-through picture, biggest first. `solid` is one byte a cell. */
+export function piecesOf(solid, n) {
+  const seen = new Uint8Array(solid.length), out = [];
+  for (let start = 0; start < solid.length; start++) {
+    if (!solid[start] || seen[start]) continue; const cells = [start]; seen[start] = 1; let x0 = n, x1 = 0, y0 = n, y1 = 0;
+    for (let k = 0; k < cells.length; k++) {
+      const i = cells[k], x = i % n, y = (i - x) / n; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const j = i + dy * n + dx; if (x + dx < 0 || x + dx >= n || j < 0 || j >= solid.length || seen[j] || !solid[j]) continue; seen[j] = 1; cells.push(j); }
+    }
+    out.push({ cells, area: cells.length, x0, x1: x1 + 1, y0, y1: y1 + 1 });
+  }
+  return out.sort((a, b) => b.area - a.area);
+}
+
 const canvasOf = size => Object.assign(document.createElement('canvas'), { width: size, height: size });
 
 export class Puppet {
@@ -168,6 +182,28 @@ export class Puppet {
       g.restore();
     }
   }
+
+  /** What is left of it, in pieces, biggest first. Page units, one cell to a unit. */
+  pieces() {
+    const c = canvasOf(SIDE), g = c.getContext('2d', { willReadFrequently: true }); if (!g) return []; for (const layer of this.layers) g.drawImage(layer.canvas, 0, 0, SIDE, SIDE);
+    const { data } = g.getImageData(0, 0, SIDE, SIDE), solid = new Uint8Array(SIDE * SIDE); for (let i = 0; i < solid.length; i++) solid[i] = data[i * 4 + 3] > 40 ? 1 : 0; return piecesOf(solid, SIDE);
+  }
+  /** How much of it is still there round one spot. */
+  leftAt(x, y, r) { const c = canvasOf(SIDE), g = c.getContext('2d', { willReadFrequently: true }); if (!g) return 0; for (const layer of this.layers) g.drawImage(layer.canvas, 0, 0, SIDE, SIDE); const a = Math.max(0, Math.round(x + PAD - r)), b = Math.max(0, Math.round(y + PAD - r)), w = Math.max(1, Math.round(r * 2)), { data } = g.getImageData(a, b, w, w); let n = 0; for (let i = 3; i < data.length; i += 4) if (data[i] > 40) n++; return n; }
+  /** Between two bites a bit can be left hanging on nothing. Everything smaller than `limit` that
+   * is no longer part of the biggest piece comes off. Returns where they were. */
+  loose(limit = Infinity) {
+    const [, ...rest] = this.pieces(), gone = rest.filter(p => p.area < limit); if (!gone.length) return [];
+    const c = canvasOf(SIDE), g = c.getContext('2d'), img = g.createImageData(SIDE, SIDE), stay = new Uint8Array(SIDE * SIDE); for (const p of this.pieces()) if (!gone.some(q => q.cells[0] === p.cells[0])) for (const i of p.cells) stay[i] = 1;
+    // A little past its edge, so no pale rim of it stays behind.
+    for (const p of gone) for (const i of p.cells) for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const x = i % SIDE + dx, j = i + dy * SIDE + dx; if (x >= 0 && x < SIDE && j >= 0 && j < stay.length && !stay[j]) img.data[j * 4 + 3] = 255; }
+    g.putImageData(img, 0, 0); for (const layer of this.layers) { const q = layer.canvas.getContext('2d'); if (!q) continue; layer.bitten = true; q.save(); q.globalCompositeOperation = 'destination-out'; q.drawImage(c, 0, 0, layer.canvas.width, layer.canvas.height); q.restore(); }
+    return gone.map(p => ({ x: (p.x0 + p.x1) / 2 - PAD, y: (p.y0 + p.y1) / 2 - PAD, area: p.area }));
+  }
+  /** Where what is left of it stands: its middle, and its lowest edge. */
+  foot() { const [p] = this.pieces(); return p ? { x: (p.x0 + p.x1) / 2 - PAD, y: p.y1 - PAD } : null; }
+  /** How far it reaches from one of its spots, whichever way its parts are turned. */
+  round(from) { const o = this.spot(from); let far = 0; for (const l of this.lines) for (const p of l.pts) far = Math.max(far, Math.hypot(p.x - o.x, p.y - o.y)); return far + (INK + 5.5) / 2; }
 
   /** The whole cut-out as a picture for the album, see-through round the edge. */
   png(size = 640) {

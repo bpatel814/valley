@@ -3,7 +3,7 @@
 // bag theirs, take the coins, and see what they do with what she sold them.
 import router, { homeButton, muteButton, iconSVG } from '../../world/router.js';
 import settings from '../../state/settings.js';
-import speech from '../../audio/speech.js';
+import speech, { hasOwnLine } from '../../audio/speech.js';
 import sfx from '../../audio/sfx.js';
 import { GUESTS, GOOD_COLOR, goodArt, shopArt, checkBag, nextGuests, markFor, wantedTotal, LEVELS } from './plan.js';
 import { planPrice, afterJob, GUJARATI } from './numbers.js';
@@ -16,6 +16,8 @@ import { onPress } from './press.js';
 import { PHRASES } from '../../data/phrases.js';
 import { loadShop, saveShop, waitingAt, closeSale } from './save.js';
 import { visitFor } from './next-visit.js';
+import { Patience } from '../patience.js';
+import { askWords, treatWords, countsTo, tongueFor, numberKeys } from './ask.js';
 import { bring } from '../asks.js';
 import { shopLayout, BAG_FACE, TILL_SCREEN } from './layout.js';
 import { jokeFor, amountJoke } from './jokes.js';
@@ -29,7 +31,6 @@ const put = (node, r) => Object.assign(node.style, { left: r.x + 'px', top: r.y 
 const calm = () => settings.get().reducedMotion || document.documentElement.classList.contains('reduced-motion') || !!matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const mid = r => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
 const INKS = ['#e2463f', '#fffaf0', '#2f9e62', '#2f7fd0', '#8a4fd0', '#3a2b28'];   // each shows on brown paper
-const IDLE_MS = 6500;
 
 const HAND = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M24 58c-7-8-13-16-14-21-1-4 4-6 7-2l5 6V11c0-6 9-6 9 0v17c1-5 9-5 9 1 1-5 9-4 9 2 1-4 8-3 8 3 0 12-3 18-6 24Z" fill="#fffaf0" stroke="#4b3730" stroke-width="4" stroke-linejoin="round"/></svg>';
 
@@ -44,7 +45,7 @@ class Shop {
   }
   /** One calm voice: a hint is one short line, at most twice for any one task, and never
    * while her hand is moving. After that the picture does the talking (Balk, Dec 24). */
-  steer(key, job = false) { const k = job ? 'job' : 'fix'; this.told ||= {}; if (this.held || this.bench?.held || (this.told[k] || 0) >= 2) return; this.told[k] = (this.told[k] || 0) + 1; return this.say(key); }
+  steer(key, job = false, context) { const k = job ? 'job' : 'fix'; this.told ||= {}; if (this.held || this.bench?.held || (this.told[k] || 0) >= 2) return; this.told[k] = (this.told[k] || 0) + 1; return this.say(key, context); }
   /** Until a line is over. One that never comes is not waited for; one that came late, on a slow
    * first visit, still gets to finish instead of being cut by the next. */
   heard(line) { return Promise.race([line, this.wait(3200, true).then(async () => { for (let i = 0; i < 16 && this.alive && speech.isSpeaking(); i++) await this.wait(150, true); })]); }
@@ -55,13 +56,20 @@ class Shop {
     if (this.naming) await Promise.race([line, this.wait(1500, true)]);
     if (this.alive && run === this.countRun && this.latestLine === line) this.say(n <= 5 ? 'mkt_count_' + n : 'digit_' + n);
   }
+  /** One count, one language: settled when somebody asks, by who they are and how far it can go. */
+  async speaks(job) {
+    const who = this.order.who, top = countsTo(job); let english = 9;
+    if (tongueFor(who, top) === 'gu' && !GUJARATI.has(who)) while (english < top && await hasOwnLine('mkt_count_' + (english + 1))) english++;
+    return tongueFor(who, top, english);
+  }
   /** A number out loud: Ba and Dada count in Gujarati. A line nobody has recorded yet is passed over. */
   async number(n, asking = false) {
     if (!this.alive || !(n > 0)) return false; this.lastNumber = n;
     // A parent can record a missing request between two visits in the same tab.
     const silent = this.silentNumbers ||= new Set();
     // She knows ek to das. Eleven to twenty she only hears while things are counted: never asked that way.
-    const keys = [...(GUJARATI.has(this.order?.who) && (n <= 10 || !asking) ? ['gu_count_' + n] : []), 'mkt_count_' + n, ...(n < 10 ? ['digit_' + n] : (!GUJARATI.has(this.order?.who) && (n === 10 || !asking)) ? ['gu_count_' + n] : [])].filter(k => PHRASES[k] && !silent.has(k)), run = this.numberRun = (this.numberRun || 0) + 1;
+    const run = this.numberRun = (this.numberRun || 0) + 1, tongue = await this.tongue || (GUJARATI.has(this.order?.who) ? 'gu' : 'en'); if (run !== this.numberRun) return false;
+    const keys = numberKeys(n, tongue, asking).filter(k => PHRASES[k] && !silent.has(k));
     for (const key of keys) { if (!this.alive || run !== this.numberRun) return false; const line = this.say(key); await line; if (this.latestLine !== line) return false; const got = speech.lastResolution?.(); if (got?.key !== key) return false; if (got.path !== 'silent') return key; silent.add(key); }
     return false;
   }
@@ -171,7 +179,7 @@ class Shop {
   pose(kind) { const g = GUESTS[this.order.who]; const src = g.art(g[kind] || g.ask); if (!this.guestPic.src.endsWith(src)) this.guestPic.src = src; this.size(this.guestPic, src); this.guestEl.classList.toggle('is-small', !!g.small); }
   // Every pose of one person stands equally tall, whatever empty edge its painting has.
   size(img, src) { const [tall, under] = figure(src); img.style.height = 100 / tall + '%'; if (img.classList.contains('mk-guest-pic')) img.style.marginTop = ''; img.style.setProperty('--under', under / tall * 100 + '%'); }
-  hop(node, name = 'hop') { node.classList.remove('do-hop', 'do-shake', 'do-nod', 'do-pulse'); void node.offsetWidth; node.classList.add('do-' + name); }
+  hop(node, name = 'hop') { if (!node) return; node.classList.remove('do-hop', 'do-shake', 'do-nod', 'do-pulse', 'do-big', 'do-small'); void node.offsetWidth; node.classList.add('do-' + name); }
   async enter() {
     this.guestEl.classList.remove('is-here', 'is-gone'); void this.guestEl.offsetWidth; this.guestEl.classList.add('is-here');
     const hello = this.shutterAsked ? Promise.resolve() : this.say('mkt_' + this.order.who + '_hello');
@@ -207,7 +215,7 @@ class Shop {
   peek() {
     if (!this.order) return;
     if (this.slip.classList.contains('is-folded')) { this.slip.classList.remove('is-folded'); this.peeks++; this.play('unwrap'); if (this.order.job) this.sayJob(undefined, true); clearTimeout(this.foldTimer); this.foldTimer = setTimeout(() => { if (this.alive && this.level.folds) this.slip.classList.add('is-folded'); }, 3200); return; }
-    this.hop(this.slip, 'nod'); this.hop(this.guestEl, 'nod'); this.play('tap'); if (this.bench) { this.sayJob(this.bench.job, true); if (this.phase === 'shop' && ['take', 'compare'].includes(this.bench.job.skill) && !this.bench.busy && !this.bench.lifted) { this.peeks++; void this.bench.intro(true); } return; } const l = this.order.lines[0]; this.say('mkt_want_' + l.good);
+    this.hop(this.slip, 'nod'); this.hop(this.guestEl, 'nod'); this.play('tap'); if (this.bench) { const b = this.bench, again = this.phase === 'shop' && ['take', 'compare'].includes(b.job.skill) && !b.busy && !b.lifted; if (again) this.peeks++; const story = again ? b.intro(true) : null; void Promise.resolve(b.job.skill === 'take' ? story : null).then(() => { if (this.alive && this.bench === b) this.sayJob(b.job, true); }); return; } const l = this.order.lines[0]; this.say('mkt_want_' + l.good);
   }
   drawSlip(job = this.order.job) {
     this.slip.classList.remove('is-heard'); this.root.classList.toggle('has-job', !!this.order.job); this.slip.dataset.job = job?.skill || ''; if (job) { this.slip.replaceChildren(wishPicture(job, this.order.who), wishFold(job, this.order.who)); return; }
@@ -360,7 +368,7 @@ class Shop {
   calm() { return calm(); }
   benchOpen() { return this.phase === 'shop' || this.phase === 'pay'; }
   openBench(job, saved = null) {
-    this.bench?.destroy(); this.told = {}; this.root.dataset.bench = job.skill; this.arrange();
+    this.bench?.destroy(); this.told = {}; this.tongue = this.speaks(job); this.root.dataset.bench = job.skill; this.arrange();
     this.bench = new Bench(this, job, { saved, onChange: trays => { if (job.skill === 'price') { this.coinsIn = trays[0]; this.keep('pay'); } else { this.trays = trays; this.keep('shop'); } } });
   }
   endBench() { this.bench?.destroy(); this.bench = null; if (this.root) delete this.root.dataset.bench; }
@@ -371,21 +379,18 @@ class Shop {
   /** The till says how much there is: the numeral, always beside the things themselves. */
   showNumber(n) { const f = el('mk-figure'); f.textContent = n === null ? '' : String(n); this.lights.replaceChildren(f); if (n) this.hop(f, 'pulse'); }
   sayJob(job = this.bench?.job || this.order.job, asked = false) {
-    // She may ask as often as she likes by touching the order. Nobody repeats it at her.
-    if (!asked) { this.told ||= {}; if ((this.told.job || 0) >= 2 || this.bench?.held) return Promise.resolve(); this.told.job = (this.told.job || 0) + 1; }
-    const beside = { 2: 'two_more', 1: 'more', 0: 'same', '-1': 'less' };
+    // She may ask as often as she likes by touching the order. Nobody repeats it at her: twice
+    // aloud at most, and after that it is only acted out.
+    this.told ||= {}; const quiet = !asked && ((this.told.job || 0) >= 2 || !!this.bench?.held); if (!asked && !quiet) this.told.job = (this.told.job || 0) + 1;
+    if (job.skill !== 'count' && job.skill !== 'price') return this.bench?.ask({ quiet }) || Promise.resolve();
+    void this.bench?.ask({ quiet: true });
     // Once she has really heard "saat", the folded order can be just Ba's face and an ear.
-    if (job.skill === 'count' || job.skill === 'price') return this.number(job.want, true).then(key => { if (this.alive && String(key).startsWith('gu_')) this.slip.classList.add('is-heard'); });
-    if (job.skill === 'share') return this.say('mkt_job_share', { plates: job.plates.length });
-    if (job.skill === 'more') return this.say('mkt_job_' + beside[job.d] + '_' + job.other, {
-      besideEmpty: !asked && this.told.job === 1 && this.bench?.hers?.[0]?.items.length === 0,
-    });
-    return this.say('mkt_job_' + ({ compare: job.fewest ? 'fewest' : 'most', take: 'hidden', join: this.bench?.lined ? 'join' : 'push', ten: job.cells === 10 ? 'ten' : 'fill' }[job.skill] || job.skill));
+    return quiet ? Promise.resolve() : this.number(job.want, true).then(key => { if (!this.alive) return; if (String(key).startsWith('gu_')) this.slip.classList.add('is-heard'); if (!key) this.hop(this.slip.querySelector('.wk-num') || this.slip, 'pulse'); });
   }
   async askBench(short = false) {
     const b = this.bench, job = this.order.job; if (!b) return;
     this.setPhase('shop'); this.slip.classList.remove('is-folded'); if (job.skill === 'take') { this.slip.classList.remove('is-open'); await Promise.race([this.say('mkt_job_look'), this.wait(2700, true)]); if (!this.alive || this.bench !== b) return; await b.intro(); if (!this.alive || this.bench !== b) return; this.slip.classList.add('is-open'); this.pose('ask'); await this.wait(500); if (this.alive && this.bench === b && this.phase === 'shop') this.sayJob(); }
-    else { this.slip.classList.add('is-open'); this.sayJob(); void b.intro(); }
+    else { this.slip.classList.add('is-open'); if (['join', 'compare'].includes(job.skill)) void b.intro(); this.sayJob(); }
     if (job.hide && !short) { await this.wait(4200); if (this.alive && this.phase === 'shop' && this.bench === b && !b.fixing) this.slip.classList.add('is-folded'); }
   }
   async ringBench() {
@@ -402,7 +407,7 @@ class Shop {
     try {
       this.setPhase(this.phase === 'pay' ? 'paid' : 'packing'); if (b.job.skill === 'price') { this.benchDone?.(); return; }
       this.pose('happy'); this.hop(this.guestEl);
-      if (b.job.skill === 'share') { b.chipEls.forEach((n, i) => { if (n) { b.mood(i, 'happy'); this.hop(n); } }); await Promise.all([this.wait(1000), Promise.race([this.say('mkt_fair'), this.wait(3200, true)])]); if (this.alive && b.pile.length) await this.leftover(b); }
+      if (b.job.skill === 'share') { b.chipEls.forEach((n, i) => { if (n) { b.mood(i, 'happy'); this.hop(n.firstChild); } }); await Promise.all([this.wait(1000), Promise.race([this.say('mkt_fair'), this.wait(3200, true)])]); if (this.alive && b.pile.length) await this.leftover(b); }
       if (b.job.skill === 'ways') { const c = b.check(); this.split = c.split; if (!c.again) this.say('mkt_new_way'); await this.waysCard(b.job, c.split); }
       if (!this.alive) return; await this.pack(b); if (!this.alive) return; this.settling = false; await this.right(fixed);
     } finally { this.settling = false; }
@@ -568,12 +573,22 @@ class Shop {
       const shut = press('mk-close', 'Close the shop', () => done('close')); shut.append(pic('assets/art/final/ice-cream-shop/sign-closed.webp')); row.append(shut); this.root.append(row); });
     row.remove(); if (!this.alive || !picked) return; if (picked === 'close') { await this.shut(); return; } this.play('tap'); await this.welcome(picked, plans[two.indexOf(picked)].skill);
   }
+  /** These coins, for this one or for that one: a coin goes over to each of the two and comes back. */
+  async askTreat(row, cost) {
+    const run = this.treatRun = (this.treatRun || 0) + 1, ok = () => this.alive && this.treatRun === run && row.isConnected, words = treatWords(cost); this.askingTreat = () => this.askTreat(row, cost);
+    if ((this.told.job || 0) < 2) { this.told.job = (this.told.job || 0) + 1; const own = words.own && await hasOwnLine(words.own); if (!ok()) return; void this.say(own ? words.own : words.spare[0]); }
+    const from = this.centre(this.bank.el);
+    for (const b of row.querySelectorAll('.mk-treat')) {
+      const coin = pic(shopArt('coin1'), 'mk-bank-fly'), to = this.centre(b); this.air.append(coin); this.play('market_pick'); await this.fly(coin, from, to, { ms: 460, arc: 70, spin: 200 });
+      if (ok()) { this.hop(b.firstChild, 'pulse'); this.play('tap'); await this.wait(420); } if (ok()) await this.fly(coin, to, from, { ms: 360, arc: 50, spin: -200 }); coin.remove(); if (!ok()) return;
+    }
+  }
   /** A full tray of ten. She picks one of two things and it moves in for good. */
   async treat() {
     const n = this.nums, cost = this.bank.cost, two = treatsOffered(n.things); this.setPhase('treat'); this.shelf.replaceChildren(); this.slip.classList.remove('is-open'); this.guestEl.classList.remove('is-here');
     if (!two.length) { n.bank -= cost; void saveNumbers(n); for (const [i, id] of n.things.entries()) setTimeout(() => this.alive && this.things.act(id), i * 260); await this.wait(4200); return; }
-    const row = el('mk-treats'); this.bank.draw(n.bank); this.bank.el.className = 'mk-bank is-counter'; row.append(this.bank.el); this.root.append(row); this.play('shop_jar'); this.say('mkt_ten_coins'); this.bank.wells().forEach((w, i) => setTimeout(() => this.alive && this.hop(w, 'pulse'), i * 60)); await this.wait(900); if (!this.alive) return;
-    const id = await new Promise(done => { this.stops.add(() => done(null)); two.forEach((t, i) => { const b = press('mk-treat', t, () => done(t)); b.dataset.i = i; b.append(pic(shopArt('thing-' + t))); row.append(b); }); }); if (!this.alive || !id) return;
+    const row = el('mk-treats'); this.bank.draw(n.bank); this.bank.el.className = 'mk-bank is-counter'; row.append(this.bank.el); this.root.append(row); this.play('shop_jar'); this.bank.wells().forEach((w, i) => setTimeout(() => this.alive && this.hop(w, 'pulse'), i * 60)); await this.wait(900); if (!this.alive) return; this.told = {};
+    const id = await new Promise(done => { this.stops.add(() => done(null)); two.forEach((t, i) => { const b = press('mk-treat', t, () => done(t)); b.dataset.i = i; b.append(pic(shopArt('thing-' + t))); row.append(b); }); void this.askTreat(row, cost); }); this.treatRun = (this.treatRun || 0) + 1; if (!this.alive || !id) return;
     const b = row.querySelector(`.mk-treat[data-i="${two.indexOf(id)}"]`), from = this.centre(b), img = b.firstChild.cloneNode(); img.className = 'mk-treat-fly'; row.querySelectorAll('.mk-treat').forEach(x => { x.style.visibility = 'hidden'; });
     n.things.push(id); n.bank -= cost; void saveNumbers(n); this.play('market_pay'); this.bank.wells().forEach((w, i) => { const c = w.firstChild; if (c) c.animate?.([{ transform: 'none', opacity: 1 }, { transform: `translate(${-this.W * .3}px, -60px) rotate(-300deg)`, opacity: 0 }], { duration: 420, delay: i * 35, fill: 'forwards' }); });
     this.things.place(this.L.room, this.L.tall); const home = this.things.items.get(id); home.style.opacity = '0'; this.air.append(img); const to = this.centre(home); await this.fly(img, from, to, { ms: 900, arc: 160, spin: 360, scale: Math.max(.4, home.clientWidth / Math.max(1, img.clientWidth)) }); img.remove(); home.style.opacity = ''; if (!this.alive) return;
@@ -591,8 +606,16 @@ class Shop {
   closeSign() { this.signPaper?.destroy(); this.signPaper = null; this.shutterSign.classList.remove('is-open'); this.paintSign(); this.phase = 'opening'; this.liftShutter(); this.shutter.classList.add('is-up'); this.play('market_open'); void this.choose(); }
 
   // ------------------------------------------------------------------ help when she stops
-  touched(byHand = false) { if (byHand) this.nudged = false; this.lastTouch = performance.now(); if (!this.hand.hidden) this.stopHand(); }
-  idle() { this.idleTimer = setInterval(() => { if (!this.alive || document.hidden || this.held || this.bench?.held) return; const quiet = performance.now() - this.lastTouch; if (quiet < IDLE_MS || !this.hand.hidden) return; this.help(); }, 500); this.touched(); }
+  touched(byHand = false) { if (byHand) this.patience?.touch(); this.lastTouch = performance.now(); if (!this.hand.hidden) this.stopHand(); }
+  /** Where she has got to: when it changes, help starts again from its first small sign. */
+  progress() { const b = this.bench; return [this.phase, this.save.served, this.bag.filter(i => i.good).map(i => i.good), !!this.fixing, b && [b.state(), b.pile.length, !!b.lined, !!b.fixing], this.marks?.length || 0].map(v => JSON.stringify(v)).join('|'); }
+  idle() {
+    this.patience = new Patience(6500, 8000); let was = performance.now();
+    this.idleTimer = setInterval(() => {
+      const now = performance.now(), dt = Math.min(1500, now - was); was = now; if (!this.alive) return;
+      const b = this.bench, busy = document.hidden || !!this.held || !!b?.held || !!b?.busy || !!b?.asking || !!this.landing || !this.hand.hidden || speech.isSpeaking();
+      if (this.patience.tick(dt, this.progress(), busy)) this.help();
+    }, 500); this.touched(); }
   help() {
     const at = n => this.centre(n);
     if (this.phase === 'shut' && !this.signPaper) { const p = at(this.pull); if (!this.shutterAsked) { this.shutterAsked = true; this.say('mkt_open'); } this.showHand(p, { x: p.x, y: p.y - this.H * .4 }); return; }
@@ -602,10 +625,10 @@ class Shop {
       // Sliding the two trays together is how a join is asked, not its answer: the hand shows it at once, and it is not counted as help.
       if (this.bench.baskets && this.bench.job?.skill === 'join') { this.showHand(...path); return; }
       // First they only ask again. The hand is help, and help is remembered.
-      if (!this.nudged) { this.nudged = true; this.hop(this.guestEl, 'nod'); this.hop(this.slip, 'nod'); if (!this.told?.job) this.sayJob(); this.lastTouch = performance.now(); return; }
+      if (this.patience.shown < 2) { this.hop(this.guestEl, 'nod'); this.hop(this.slip, 'nod'); void this.sayJob(); this.lastTouch = performance.now(); return; }
       this.shown++; this.slip.classList.remove('is-folded'); this.showHand(...path); return;
     }
-    if (this.phase === 'treat') { const w = this.root.querySelector('.mk-treat'); if (w) this.showHand(at(w), at(w)); return; }
+    if (this.phase === 'treat') { if (this.patience.shown < 2) { void this.askingTreat?.(); this.lastTouch = performance.now(); return; } const two = [...this.root.querySelectorAll('.mk-treat')]; if (two.length) this.showHand(...two.map(at)); return; }
     if (this.phase === 'shop') {
       const r = checkBag(this.order, this.bag.map(i => i.good)), again = this.fixing || !this.level.ticks || this.save.served > 0;
       if (r.ok) { const p = at(this.bell); this.bell.classList.add('is-ready'); this.showHand(p, p); return; }

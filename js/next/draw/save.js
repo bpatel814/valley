@@ -53,6 +53,25 @@ export function planTrip({ last = {} } = {}, want = '') {
   const plan = SLOTS.map(slot => slotOf(want) === slot ? want : POOL[slot].reduce((a, b) => (last[b] || 0) < (last[a] || 0) ? b : a));
   return slotOf(want) ? [want, ...plan.filter(act => act !== want)] : plan;
 }
+/**
+ * Pure. Somebody asked her for this very thing (Dada wants a kite), so this is what opens,
+ * whatever she was in the middle of. The trip she was on is set aside whole, with every line
+ * she had drawn, and `goBack` gives it to her again.
+ */
+export function comeFor(state, want) {
+  const now = state.now, aside = state.aside || [];
+  if (now?.act === want) return { plan: state.plan?.length ? state.plan : [want], act: want, fresh: false, aside };
+  return { plan: [want], act: want, fresh: true, made: {}, aside: [...aside, { plan: state.plan || [], made: state.made || {}, now: now || null }].slice(-3) };
+}
+/** Pure. The door of this room. `from`: somebody sent her for `act`. Without it, `act` is only
+ * something she just drew that would like to be next, and what she had begun comes first. */
+export const comeInto = (state, { act = '', from = '' } = {}) => (from && slotOf(act) ? comeFor(state, act) : comeIn(state, act));
+/** Pure. That thing is made. The trip that was set aside last is on again, just as it was. */
+export function goBack(state) {
+  const aside = [...(state.aside || [])], was = aside.pop(); if (!was) return null;
+  const trip = { ...state, aside, plan: was.plan, made: was.made, now: was.now }, here = comeIn(trip);
+  return { aside, plan: here.plan, made: was.made, now: was.now || { act: here.act, lines: [], ink: 0, tries: 0, helped: false }, act: here.act };
+}
 /** Pure. Where she is when she comes in, given what she may have just drawn somewhere else. */
 export function comeIn(state, want = '') {
   const now = state.now, done = Object.keys(state.made || {}), first = ['gap', 'rain', 'dark'];
@@ -90,11 +109,14 @@ export function washedOut(lines, from = 350, to = 640) {
 }
 /** A half-written name on a door, as the word strip gave it. */
 function boardOf(b) { if (!b || typeof b.word !== 'string' || !/^[A-Z]{1,12}$/.test(b.word) || !b.state || typeof b.state !== 'object') return null; try { return JSON.stringify(b.state).length < 400000 ? { word: b.word, state: b.state } : null; } catch { return null; } }
+const planOf = plan => (Array.isArray(plan) ? plan : []).filter(act => PROBLEMS.includes(act)).slice(0, 3);
+/** The problem she is at, and everything she has drawn on it so far. */
+const nowOf = n => n && ACTS.includes(n.act) ? { act: n.act, lines: cleanLines(n.lines), ink: whole(n.ink) % INKS.length, tries: whole(n.tries), helped: n.helped === true, ...(boardOf(n.board) ? { board: boardOf(n.board) } : {}) } : null;
 export function restoredDraw(raw) {
   const s = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
-  const now = s.now && ACTS.includes(s.now.act) ? { act: s.now.act, lines: cleanLines(s.now.lines), ink: whole(s.now.ink) % INKS.length, tries: whole(s.now.tries), helped: s.now.helped === true, ...(boardOf(s.now.board) ? { board: boardOf(s.now.board) } : {}) } : null;
-  return { v: 1, trips: whole(s.trips), crossed: whole(s.crossed), made: madeOf(s.made), now,
-    skill: numbers(s.skill, PROBLEMS), last: numbers(s.last, PROBLEMS), plan: (Array.isArray(s.plan) ? s.plan : []).filter(act => PROBLEMS.includes(act)).slice(0, 3),
+  const aside = (Array.isArray(s.aside) ? s.aside : []).filter(t => t && typeof t === 'object').slice(-3).map(t => ({ plan: planOf(t.plan), made: madeOf(t.made), now: nowOf(t.now) }));
+  return { v: 1, trips: whole(s.trips), crossed: whole(s.crossed), made: madeOf(s.made), now: nowOf(s.now), ...(aside.length ? { aside } : {}),
+    skill: numbers(s.skill, PROBLEMS), last: numbers(s.last, PROBLEMS), plan: planOf(s.plan),
     kept: (Array.isArray(s.kept) ? s.kept : []).filter(k => typeof k?.act === 'string').slice(-MAX_KEPT)
       .map(k => ({ act: k.act.slice(0, 16), lines: cleanLines(k.lines, KEPT_POINTS), tries: whole(k.tries), at: Number(k.at) || 0 })).filter(k => k.lines.length) };
 }

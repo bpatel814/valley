@@ -41,6 +41,9 @@ export function extraOrder(served, guest, extra, { level = 1 } = {}) {
   if (served % 7 === 2 || served % 7 === 0) { const { row, answer } = planRow(extra.step, extra.rows + served); return { ...plain, base: answer.base, scoops: [...answer.scoops], limit: answer.scoops.length, memory: false, kind: 'row', row }; }
   return null;
 }
+/** The row to show once she has served: whole only if she made what belonged in it, and never
+ * under the next customer's ice cream. */
+export const finishedRow = (order, matched) => (order?.kind === 'row' && matched ? order : null);
 /** After one of them: two rows in a row on her own make the next kind of row. */
 export function afterExtra(extra, order, dish, { clean = true, served = 0 } = {}) {
   const e = cleanExtra(extra);

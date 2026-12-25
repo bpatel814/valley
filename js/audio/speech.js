@@ -270,6 +270,15 @@ export async function hasLocalLine(key) {
   return false;
 }
 
+/** Is there a recording of these very words, the family's or the guide's? A line that would only
+ * borrow another one does not count. Rooms use it to act a question out instead. */
+export async function hasOwnLine(key, vars) {
+  const phrase = PHRASES[key];
+  if (!phrase) return false;
+  if (await hasLocalLine(key)) return true;
+  return (await narratorIndexOnce()).get(key)?.text === fill(phrase.text, vars);
+}
+
 async function resolveAndPlay(key, vars, my) {
   const phrase = PHRASES[key];
   if (!phrase) return;

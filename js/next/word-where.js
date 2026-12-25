@@ -8,6 +8,7 @@
 // word that is there now. The word itself was counted and kept before any of this began.
 import { Stage, picture } from './along/stage.js';
 import { signOf, icingOf } from './word-places.js';
+import { Patience } from './patience.js';
 import { whatHappens, HERE, poseFor, poseArt, POSE_SIZE } from './ba/plan.js';
 import { housePicture, HOUSE, CAKE, door, cake } from './word-where-more.js';
 
@@ -42,7 +43,7 @@ export class WhereTo {
   /** o: { word, marks, picture: Image of the thing itself, person, there: { [place]: { word, marks } },
    *  calm, play(name), sayWord(), chosen(spot), show(), done(spot) } */
   constructor(host, o) {
-    this.o = o; this.voice = voiceOf(o.word); this.phase = 'load'; this.img = {}; this.taps = 0; this.idle = 0; this.shown = 0; this.ring = null;
+    this.o = o; this.voice = voiceOf(o.word); this.phase = 'load'; this.img = {}; this.taps = 0; this.patience = new Patience(7000, 9000); this.shown = 0; this.ring = null;
     this.canvas = document.createElement('canvas'); this.canvas.className = 'wr-where'; this.canvas.setAttribute('aria-label', 'Choose where your word goes'); host.append(this.canvas); this.host = host;
     this.s = new Field(this.canvas, { calm: o.calm, play: name => o.play(name) }); this.places = PLACES.filter(p => p !== 'dada' || whatHappens(o.word, 'dada'));
     for (const [type, kind] of [['pointerdown', 'down'], ['pointermove', 'move'], ['pointerup', 'up'], ['pointercancel', 'cancel']]) this.canvas.addEventListener(type, e => this.pointer(kind, e));
@@ -90,10 +91,10 @@ export class WhereTo {
     }
     this.front?.(g); const r = this.ring?.(); if (r) { const t = s.t % 1500 / 1500; g.save(); g.globalAlpha = .9 * (1 - t); g.lineWidth = 8; g.strokeStyle = '#fff'; g.beginPath(); g.arc(s.X(r.x), s.Y(r.y), s.u * (r.r || 9) * (.8 + .5 * t), 0, 7); g.stroke(); g.strokeStyle = '#f0a21c'; g.lineWidth = 3; g.stroke(); g.restore(); }
   }
-  /** They would each like it. One at a time, and quietly; and twice the sign shows the way itself. */
+  /** They would each like it. One at a time, and quietly; and now and then the sign shows the way itself. */
   waiting(dt) {
-    this.idle += dt; const s = this.s; this.next = (this.next ?? 1500) - dt; if (this.next < 0) { this.next = 1900; const a = this.at[this.places[(this.turn = (this.turn ?? -1) + 1) % this.places.length]]; if (a && !a.busy) { a.busy = true; void s.script(async () => { await s.hop(a, {}, { high: 4, ms: 340 }); a.busy = false; }); } }
-    if (this.idle > 7000 && this.shown < 2 && !this.showing) { this.shown++; this.showing = true; this.idle = 0; const p = this.places[this.shown % this.places.length], g = this.sign; void s.script(async () => { const q = this.spotOn(p); this.over = p; await s.to(g, { x: q.x, y: q.y + 6, h: g.full * .7 }, 900); await s.wait(350); this.over = null; await s.to(g, { x: g.hx, y: g.hy, h: g.full }, 700); this.showing = false; }); }
+    const s = this.s; this.next = (this.next ?? 1500) - dt; if (this.next < 0) { this.next = 1900; const a = this.at[this.places[(this.turn = (this.turn ?? -1) + 1) % this.places.length]]; if (a && !a.busy) { a.busy = true; void s.script(async () => { await s.hop(a, {}, { high: 4, ms: 340 }); a.busy = false; }); } }
+    if (this.patience.tick(dt, 'choose', !!this.held || !!this.showing)) { this.shown++; this.showing = true; const p = this.places[this.shown % this.places.length], g = this.sign; void s.script(async () => { const q = this.spotOn(p); this.over = p; await s.to(g, { x: q.x, y: q.y + 6, h: g.full * .7 }, 900); await s.wait(350); this.over = null; await s.to(g, { x: g.hx, y: g.hy, h: g.full }, 700); this.showing = false; }); }
   }
 
   // ------------------------------------------------------------------ her hand
@@ -107,7 +108,7 @@ export class WhereTo {
   under(px, py) { let best = null, d = Infinity; for (const p of this.places) { const q = this.boxAt(p), dx = Math.max(q.x - px, 0, px - q.x - q.w), dy = Math.max(q.y - py, 0, py - q.y - q.h), e = Math.hypot(dx, dy) + Math.hypot(px - q.x - q.w / 2, py - q.y - q.h / 2) * .01; if (Math.hypot(dx, dy) < 26 && e < d) { d = e; best = p; } } return best; }
   boxAt(p) { const a = this.at[p]; if (!a.w) return this.s.boxOf(a); const u = this.s.u, w = a.w * a.k * u, h = a.tall * a.k; return { x: this.s.X(a.x) - w / 2, y: this.s.Y(a.y + h), w, h: h * u }; }
   carry(kind, px, py, at) {
-    const s = this.s, g = this.sign; this.idle = 0;
+    const s = this.s, g = this.sign; this.patience.touch();
     if (kind === 'down') { if (this.showing) { this.showing = false; } const on = s.hit(g, px, py, 10); this.held = { x: px, y: py, on, far: false, dx: at.x - g.x, dy: at.y - g.y }; if (on) { g.z = 12; s.play('tap'); } else this.over = this.under(px, py); return; }
     const h = this.held; if (!h) return; if (Math.hypot(px - h.x, py - h.y) > 10) h.far = true;
     if (kind === 'move') { if (h.on && h.far) { g.x = at.x - h.dx; g.y = at.y - h.dy; g.rot = clamp((px - (h.last ?? px)) / 60, -.2, .2); h.last = px; this.over = this.under(px, py) || this.under(s.X(g.x), s.Y(g.y)); } else if (!h.on) this.over = this.under(px, py); return; }

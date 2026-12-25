@@ -1531,6 +1531,7 @@ export const studio = {
   _showSaved(saved, png) {
     const overlay = this._makeOverlay("saved picture");
     overlay.classList.add("studio-saved-dialog");
+    this._overlay?.classList?.add("is-kept");
     const preview = new Image();
     preview.className = "studio-saved-preview";
     preview.src = png;
@@ -1550,6 +1551,11 @@ export const studio = {
       this._updateActions();
       this._offerOnward();
     });
+    // Two pictures, side by side and as big as each other: hers, to go on with, and the clean
+    // sheet she would get. The card stays until she touches one of them.
+    keep.classList.add("studio-after-choice"); keep.replaceChildren(preview);
+    fresh.classList.add("studio-after-choice"); fresh.replaceChildren(this._cleanSheetFace());
+    const choice = document.createElement("div"); choice.className = "studio-after"; choice.append(keep, fresh);
     const pictures = this._button("pictures", "my pictures", "studio-dialog-pictures", () => {
       this._closeOverlay();
       void this._showPictures();
@@ -1570,7 +1576,7 @@ export const studio = {
     hang.append(line, mine);
     map.replaceChildren(hang);
     map.setAttribute("aria-pressed", "false");
-    overlay.insertBefore(preview, actions);
+    overlay.insertBefore(choice, actions);
     if (!db.status().persistent) {
       overlay.classList.add("has-temporary-note");
       const notice = document.createElement("p"); notice.className = "studio-temporary-notice";
@@ -1585,15 +1591,15 @@ export const studio = {
       more.setAttribute('aria-expanded', String(!extras.hidden));
     });
     more.setAttribute('aria-expanded', 'false');
-    actions.append(...[keep, this._workshopButton(png, saved.key), fresh, more].filter(Boolean));
+    actions.append(...[this._workshopButton(png, saved.key), more].filter(Boolean));
     overlay.append(extras);
-    // Give a child exploring these choices as long as they need.
-    if (db.status().persistent) {
-      this._savedTimer = setTimeout(keepDrawing, 3000);
-      const pause = () => clearTimeout(this._savedTimer);
-      overlay.addEventListener('pointerdown', pause, { once: true });
-      overlay.addEventListener('focusin', pause, { once: true });
-    }
+  },
+
+  /** What a new page will look like: the paper she is using, with nothing on it and a crayon ready. */
+  _cleanSheetFace() {
+    const face = document.createElement("span"); face.className = "studio-clean-sheet"; const add = (src, name) => { const image = new Image(); image.src = src; image.alt = ""; image.draggable = false; image.className = name; face.append(image); };
+    if (this._document?.paper === "winter-tree") { face.classList.add("is-tree"); add("assets/art/final/christmas/tree.webp", "studio-clean-tree"); }
+    add("assets/art/final/riverlight/red.webp", "studio-clean-crayon"); return face;
   },
 
   _workshopButton(png = "", sourceKey = "") {
@@ -1790,7 +1796,6 @@ export const studio = {
   },
 
   _closeOverlay() {
-    clearTimeout(this._savedTimer);
     this._showAndTell?.destroy?.();
     this._showAndTell = null;
     this._overlay?.remove();
@@ -2175,7 +2180,10 @@ export const studio = {
     if (this._keeping) { try { await this._pendingSave; } catch { return false; } if (!this._alive || visit !== this._visit) return false; this._keeping = false; }
     this._saving = true; this._updateActions();
     try {
-      await saveStudioDraft(this._document);
+      // Gone home with the card still up: she had finished. It is in her pictures, exactly as it is,
+      // and next time there is a clean sheet of the same paper.
+      const finished = this._overlay?.classList?.contains("is-kept") && !!this._alreadyKept();
+      await saveStudioDraft(finished ? blankStudioDocument({ paper: this._document.paper }) : this._document);
       await flushStudioWrites();
       if (!this._alive || visit !== this._visit) return false;
       this._saveProblem = false;

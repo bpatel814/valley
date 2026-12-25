@@ -20,8 +20,9 @@ import { Act } from './act.js';
 import { Puppet, linesFrom, toKept } from './puppet.js';
 import { CRAYONS, DRAWING_TUNING, OWN, pictureById } from './pictures.js';
 import { bring, delivered } from '../asks.js';
+import { beckon } from '../beckon.js';
 import db from '../../state/db.js';
-import { BESIDE, MEMORY, climb, loadAlong, saveAlong, cleanInk, nextPictures, stageOf } from './save.js';
+import { BESIDE, MEMORY, climb, loadAlong, saveAlong, cleanInk, comeTo, nextPictures, stageOf, wishesAfter } from './save.js';
 
 const ACTS = {
   house: () => import('./house.js'), fish: () => import('./fish.js'), spider: () => import('./spider.js'), balloon: () => import('./balloon.js'), car: () => import('./car.js'),
@@ -62,15 +63,17 @@ class Along {
     this.next = el('da-next'); this.next.hidden = true; this.ring = el('da-ring'); this.ring.hidden = true; this.tally = el('da-tally'); this.tally.setAttribute('aria-hidden', 'true');
     this.home = homeButton(); this.mute = muteButton();
     root.append(this.canvas, this.wish, this.sheet, this.go, this.next, this.ring, this.tally, this.home, this.mute); this.host.append(root);
+    this.beckoning = beckon(root, { next: turn => this.waiting(turn), key: () => [this.turn, this.phase, this.next.hidden, this.go.hidden].join(':') });
     this.stage = new Stage(this.canvas, { calm: calm(), play: name => { if (this.alive) { try { sfx.play(name, this.phase === 'play' ? 'ending' : undefined); } catch { /* quiet is fine */ } } } });
     tapify(this.go, () => void this.send()); tapify(this.wish, () => this.peek());
     for (const [type, kind] of [['pointerdown', 'down'], ['pointermove', 'move'], ['pointerup', 'up'], ['pointercancel', 'up']]) this.canvas.addEventListener(type, e => this.touch(kind, e));
     this.watch = new ResizeObserver(() => { cancelAnimationFrame(this.fit); this.fit = requestAnimationFrame(() => this.arrange()); }); this.watch.observe(root);
     this.off = bus.on('stroke:end', () => { if (this.turned) this.arrange(); });
     this.prior = performance.now(); this.tick = t => { if (!this.alive) return; this.stage.frame(t - this.prior); this.prior = t; this.raf = requestAnimationFrame(this.tick); };
-    const now = this.save.now, asked = pictureById(this.params.id), back = Array.isArray(this.params.strokes);
-    const resume = now && (!asked || back || asked.id === now.id) ? now : null;
-    await this.open(resume ? pictureById(resume.id) : asked || nextPictures(this.save, { count: 1 })[0], resume);
+    // What somebody asked for is what opens. A page she had half done waits in `aside`, untouched.
+    const here = comeTo(this.save, { id: this.params.id, from: this.params.from, back: Array.isArray(this.params.strokes) });
+    this.save.now = here.resume; this.save.aside = here.aside; this.for = here.resume ? here.resume.for : this.params.from;
+    await this.open(pictureById(here.id) || nextPictures(this.save, { count: 1 })[0], here.resume);
     if (this.alive) { root.dataset.ready = 'true'; this.raf = requestAnimationFrame(this.tick); }
   }
 
@@ -154,7 +157,7 @@ class Along {
   }
   keep() {
     if (!this.strip || this.phase !== 'draw') return this.saving;
-    const sheet = this.strip.state(); this.save.now = sheet.strokes.length ? { id: this.pic.id, level: this.level, pen: this.pen, sheet, drawn: this.whole, ...(this.counted ? { counted: this.counted, ...(this.hung ? { hung: this.hung } : {}) } : {}) } : null;
+    const sheet = this.strip.state(); this.save.now = sheet.strokes.length ? { id: this.pic.id, level: this.level, pen: this.pen, sheet, drawn: this.whole, ...(this.counted ? { counted: this.counted, ...(this.hung ? { hung: this.hung } : {}) } : {}), ...(this.for ? { for: this.for } : {}) } : null;
     return (this.saving = saveAlong(this.save));
   }
 
@@ -188,7 +191,7 @@ class Along {
     const s = this.save, had = this.counted, at = had || Date.now(), id = this.pic.id; this.counted = at;
     if (!own && !had) { const step = climb(s, { level: this.level, helped, at }); Object.assign(s, step.hand); this.climbed = step.climbed; }
     s.made[id] = [...(s.made[id] || []).filter(m => m.at !== at), { at, level: this.level, how, ...(flip ? { flip: 1 } : {}), ...(this.second ? { e: 1 } : {}), ink: cleanInk(toKept(lines)) }]; if (s.made[id].length > 4) s.made[id].splice(1, s.made[id].length - 4);
-    s.recent = [...s.recent.filter(r => r !== id), id].slice(-8); if (!had) s.count++; if (quiet) this.keep(); else { s.now = null; this.saving = saveAlong(s); }
+    s.recent = [...s.recent.filter(r => r !== id), id].slice(-8); if (!had) s.count++; if (quiet) this.keep(); else { s.now = null; this.for = ''; this.saving = saveAlong(s); }
     const png = puppet?.png(560);
     // One drawing, one picture on the wall: a finished one takes the place of the one kept as she left.
     if (png) { const old = this.hung, turn = this.turn; this.hanging = saveBridgePicture({ id: drawingById(id) ? id : 'along-' + id, step: Math.min(2, this.level), png, strokes: lines.map(l => l.pts.map(p => ({ x: p.x, y: p.y }))), attemptId: 'along:' + id + ':' + at.toString(36), coordinateSpace: 'glyph', at }).then(async kept => { if (!kept?.key) return; if (old && old !== kept.key) await db.del('gallery', old); if (quiet && turn === this.turn) this.hung = kept.key; }).catch(() => {}); }
@@ -199,14 +202,19 @@ class Along {
   // --------------------------------------------------------------- and then
   /** Two people with a wish, and a clean sheet. Whatever is on the stage can still be played with. */
   offer() {
-    const picks = [...nextPictures(this.save, { not: this.pic.id, count: 2 }), OWN];
+    const picks = [...wishesAfter(this.save, this.pic.id), OWN];
     this.next.replaceChildren(...picks.map(pic => {
       const b = button('da-card', pic.id === 'own' ? 'A clean sheet of my own' : 'Draw a ' + pic.label); b.dataset.picture = pic.id;
       const img = pic.id === 'own' ? el('da-card-blank', 'span') : wishOf(pic, CRAYONS[pic.pen || 0]); b.append(img);
-      tapify(b, () => { sfx.play('tap'); void this.open(pic); }); return b;
+      tapify(b, () => { sfx.play('tap'); void this.open(pic, this.begun(pic)); }); return b;
     }));
     this.next.hidden = false;
     void import('../draw/onward.js').then(({ offerOnward }) => { if (this.alive && this.phase === 'after') this.onward = offerOnward(this.root, { from: 'along', subject: this.pic.id, after: 9000, onGo: async () => { await this.saving; } }); }).catch(() => {});
+  }
+  /** The half of it she drew before somebody asked for something else, if there is one. */
+  begun(pic) {
+    if (pic.id === 'own') return null; const here = comeTo({ aside: this.save.aside }, { id: pic.id }); this.save.aside = here.aside; this.for = here.resume?.for || '';
+    if (here.resume) this.save.now = here.resume; return here.resume;
   }
   /** One of a few things to tap, shown on the stage. Resolves with the one she picked. */
   choose(list) {
@@ -214,6 +222,12 @@ class Along {
       this.next.replaceChildren(...list.map(({ id, art, label }) => { const b = button('da-card da-card--thing', label), img = el('', 'img'); img.src = 'assets/art/final/' + art + '.webp'; img.alt = ''; b.append(img); tapify(b, () => { sfx.play('pop'); this.next.hidden = true; done(id); }); return b; }));
       this.next.hidden = false;
     });
+  }
+  /** While a part is missing her page helps by itself (coach.js). This is for everything else that waits
+   *  for her: a clean sheet, the button that sends a finished picture off, and the cards. */
+  waiting(turn) {
+    if (!this.next.hidden) return this.next.children[turn % Math.max(1, this.next.children.length)]; if (this.phase !== 'draw' || !this.strip || this.strip._live) return null;
+    return !this.go.hidden ? this.go : this.pic?.id === 'own' && !this.strip.coach.strokes.length ? { el: this.sheet, draw: true } : null;
   }
   hint(x, y) { if (x == null) { this.ring.hidden = true; return; } this.ringAt = { x, y }; this.ring.hidden = false; this.placeRing(); }
   placeRing() { if (this.ring.hidden || !this.ringAt) return; this.ring.style.transform = `translate(${this.stage.X(this.ringAt.x)}px, ${this.stage.Y(this.ringAt.y)}px)`; }
@@ -265,7 +279,7 @@ class Along {
 
   async leave() { if (this.strip?._live) return false; if (this.strip) { this.counts(true); await this.hanging; } await this.keep(); await this.saving; await delivered(); return true; }
   destroy() {
-    this.alive = false; this.off?.(); for (const id of this.timers) clearTimeout(id); cancelAnimationFrame(this.raf); cancelAnimationFrame(this.fit); cancelAnimationFrame(this.cutting);
+    this.alive = false; this.beckoning?.stop(); this.off?.(); for (const id of this.timers) clearTimeout(id); cancelAnimationFrame(this.raf); cancelAnimationFrame(this.fit); cancelAnimationFrame(this.cutting);
     this.onward?.destroy(); this.watch?.disconnect(); this.act?.hushRain?.(); this.stage?.clear(); this.strip?.destroy(); this.home?.destroy?.(); this.mute?.destroy?.(); this.root?.remove();
   }
 }

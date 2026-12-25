@@ -55,7 +55,7 @@ export default class Doorway {
   lift(_p, hand) { if (hand.inking) { this.setOff(hand.points); return; } if (hand.door && !hand.used) this.swing(Math.abs(this.pull - hand.was) > .2 ? hand.was < .5 : hand.was >= .5); this.pull = undefined; }
   cancel() { this.pull = undefined; this.want = Math.round(this.want); }
   tap(p, hand) {
-    const s = this.s; if (this.phase === 'hers') { if (!this.hit(p)) { this.jumpAt = s.clock; s.play('giggle'); } return; } if (hand.used || this.phase === 'end' || this.phase === 'finale') return;
+    const s = this.s; if (this.phase === 'hers') { if (!this.hit(p)) { this.jumpAt = s.clock; s.play('giggle'); this.patience.fumble(); } return; } if (hand.used || this.phase === 'end' || this.phase === 'finale') return;
     if (this.onDoor(p) && (this.phase === 'passes' || this.onLeaf(p))) { this.swing(this.want < .5); return; }
     for (const id of ['port', 'window', 'flap']) { const r = this.holes[id]; if (p[0] > r[0] && p[0] < r[2] && p[1] > r[1] && p[1] < r[3]) { s.play('giggle'); this.tuft = { id, at: s.clock }; return; } }
     s.play('tap');
@@ -139,7 +139,7 @@ export default class Doorway {
     if (this.phase === 'passes' && this.isOpen && !this.boo && !this.actors.length && s.clock > this.waitAt) { if (this.pass < this.passes.length) this.nextPass(); else if (this.hers) { this.phase = 'hers'; this.homeAt = s.clock; s.play('cat_hold'); s.cue(500, () => s.play('cat_mew')); this.changed(); } else { this.phase = 'pops'; this.waitAt = s.clock + 1700; this.changed(); } }
     if (this.phase === 'hers') { this.want = 1; const o = this.now; if (o && !this.ride && (o.got ? s.clock - o.got > 900 : s.clock > o.at + o.hold)) { this.now = null; if (this.rides.length >= RIDES) this.everyWay(); else { this.homeAt = s.clock; s.play('pop'); } } }
     if (this.phase === 'pops') { const o = this.now; if (o && (o.got ? s.clock - o.got > 900 : s.clock > o.at + o.hold)) { if (!o.got) s.play('giggle'); this.now = null; this.waitAt = s.clock + 750; } if (!this.now && s.clock > this.waitAt && this.caught < CATCHES) this.popNext(); }
-    if (this.phase === 'hers') { if (this.patience.tick(dt, 'hers' + this.rides.length, !!s.hand || !!this.ride || this.rides.length >= RIDES)) this.showWay(); } else if (this.patience.tick(dt, this.phase + this.isOpen + this.caught, !!s.hand || !!this.actors.length || !!this.boo || (this.phase === 'passes' ? this.isOpen : this.phase !== 'pops'))) { const d = this.holes.door; if (this.phase === 'passes') { this.knock(); if (this.patience.shown > 1 || !this.pass) s.point({ tap: [(d[0] + d[2]) / 2, d[1] + this.dh * .55] }); } else if (this.now && !this.now.got) s.point({ tap: this.headAt(this.now) }); }
+    if (this.phase === 'hers') { if (this.patience.tick(dt, 'hers' + this.rides.length, !!s.hand || !!this.ride || this.rides.length >= RIDES)) this.showWay(); } else if (this.patience.tick(dt, this.phase + this.isOpen + this.caught, !!s.hand || !!this.actors.length || !!this.boo || (this.phase === 'passes' ? this.isOpen : this.phase !== 'pops'))) { const d = this.holes.door; if (this.phase === 'passes') { if (!this.patience.hushed) this.knock(); if (this.patience.shown > 1 || !this.pass) s.point({ tap: [(d[0] + d[2]) / 2, d[1] + this.dh * .55] }); } else if (this.now && !this.now.got && s.clock > this.now.at) s.point({ tap: this.headAt(this.now) }); else { this.patience.shown--; this.patience.quiet = 1e6; } }   // nobody is out just now: the next head that pops up
   }
   showWay() {
     const s = this.s, a = this.now ? this.headAt(this.now) : this.step(), left = this.rides.length === 1, x = s.w * (left ? .24 : .80), y = s.h * .5, r = Math.min(.13, s.w * .12), n = 18; this.jumpAt = s.clock;
@@ -178,13 +178,15 @@ export default class Doorway {
     else if (q.side === 2) { if (o.got) b.put('caught', q.x, q.y + q.size * (1.02 * up - .02), { w: q.size, angle: Math.PI + shake, v: 0, sy: 1 }); else b.put('flip', q.x, q.y - q.size * (1 - up) * 1.05, { w: q.size, v: 0, angle: shake }); }
     else b.put(art, q.x, q.y + q.size * (1.05 - 1.02 * up), { w: q.size, angle: shake });
   }
+  /** He is in one hole at a time: no elbow in the window while his head is in the door. */
+  only(ctx, S, r) { ctx.beginPath(); ctx.rect((r[0] - .03) * S, (r[1] - .03) * S, (r[2] - r[0] + .06) * S, (r[3] - r[1] + .08) * S); ctx.clip(); }
   paint(b, t) {
     const s = this.s, d = this.holes.door, { ctx } = b, S = s.S;
     for (const a of this.actors) this.actor(b, a, t);
     if (this.boo && !this.dizzy) { const k = pop((t - this.boo) / 240) * (1 - ease((t - this.boo - 1050) / 250)); b.put('boo', (d[0] + d[2]) / 2, d[3] + .04 + (1 - k) * this.dh, { w: this.dw * 1.12, sy: 1 + Math.sin(t / 50) * .012 }); }
-    if (this.dizzy) { const k = clamp((t - this.boo) / 700); b.put('caught', (d[0] + d[2]) / 2, d[3] + .02 + (k < 1 ? -.35 * (1 - k * k) : 0), { w: this.dw * .92, angle: k < 1 ? (1 - k) * -2 : Math.sin(t / 300) * .06 }); }
+    if (this.dizzy) { ctx.save(); this.only(ctx, S, d); const k = clamp((t - this.boo) / 700); const x = (d[0] + d[2]) / 2, up = pop((t - this.boo - 700) / 260); if (k < 1) b.put('front', x, lerp(d[1] - this.tall * .5, d[3] - this.tall * .28, k * k), { h: this.tall * .9, v: .5, angle: (1 - k) * -5 }); else b.put('caught', x, d[3] + .02 + (1 - up) * this.dw * .6, { w: this.dw * .92, angle: Math.sin(t / 300) * .06 }); ctx.restore(); }
     if (this.phase === 'hers' && !this.ride && !this.now && (this.homeAt ?? null) !== null) { const [x, y] = this.step(), k = pop((t - this.homeAt) / 320), j = this.jumpAt ? clamp((t - this.jumpAt) / 460) : 1; b.put('front', x, y + .04 + (1 - k) * .3 - (j < 1 ? .06 * Math.sin(Math.PI * j) : 0), { h: this.tall * .96, shade: .3, sy: 1 + (s.calm ? 0 : Math.sin(t / 300) * .01) }); }
-    if (['pops', 'hers'].includes(this.phase) && this.now) { const o = this.now, edge = ['low', 'mid', 'high'].includes(o.id); ctx.save(); if (edge) { ctx.beginPath(); ctx.rect((d[0] - .02) * S, 0, (this.dw + .04) * S, s.H); ctx.clip(); } this.head(b, o, t); ctx.restore(); }
+    if (['pops', 'hers'].includes(this.phase) && this.now) { const o = this.now; ctx.save(); this.only(ctx, S, this.holes[o.id] || d); this.head(b, o, t); ctx.restore(); }
     if (this.all) { const k = pop((t - this.all) / 260), jig = s.calm ? 0 : Math.sin(t / 70) * .03; b.put('boo', (d[0] + d[2]) / 2, d[3] + .04 + (1 - k) * this.dh, { w: this.dw * 1.1, angle: jig * .5 }); for (const [id, art, big] of [['port', 'dada-look', 2.6], ['window', 'mama-look', 2.2], ['flap', 'cat-look', 1.1]]) { const r = this.holes[id], w = r[2] - r[0]; ctx.save(); ctx.beginPath(); ctx.rect((r[0] - .02) * S, (r[1] - .02) * S, (w + .04) * S, (r[3] - r[1] + .04) * S); ctx.clip(); b.put(art, (r[0] + r[2]) / 2, r[3] + (id === 'flap' ? .02 : w * big * .55) + (1 - k) * w, { h: w * big, angle: jig }); ctx.restore(); } }
     // The wall is in front of all of it. His head may lean out over the frame.
     b.put(this.key, this.wall[0] + this.wall[2], this.wall[1], { w: this.wall[2], u: 0, v: 0, flip: true });

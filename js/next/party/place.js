@@ -16,16 +16,16 @@ import speech from '../../audio/speech.js';
 import { pictureOf } from '../entry.js';
 import { POSE_SIZE, poseFor } from '../ba/plan.js';
 import { sendFor, backHome } from '../asks.js';
-import { PARTIES, needsOf, missing, isReady, picksFor } from './plan.js';
+import { PARTIES, needsOf, missing, isReady, picksFor, askFor } from './plan.js';
 import { loadParty, saveParty, todayKey } from './save.js';
 import { thing } from './things.js';
 import { Sparks } from './sparks.js';
+import { Patience } from '../patience.js';
 
 export const ART = 'assets/art/final/';
 const SCRIPT = { newyear: () => import('./newyear.js'), bear: () => import('./bear.js'), uttarayan: () => import('./uttarayan.js'), chellar: () => import('./chellar.js') };
 const YARD = ['next/party/yard', 'next/party/yard-near', 'next/party/yard-tall'];
 const CHILD = { veer: .75, ishan: .57 }; // the children are painted as tall as the grown-ups
-const HINT_FIRST = 6500, HINT_AGAIN = 13000;
 export const make = (tag, cls = '', html = '') => { const el = document.createElement(tag); if (cls) el.className = cls; if (html) el.innerHTML = html; return el; };
 export const press = (cls, label) => { const b = make('button', cls); b.type = 'button'; b.setAttribute('aria-label', label); return b; };
 export const PENCIL = '<svg class="np-pencil" viewBox="0 0 64 64" aria-hidden="true"><path d="M12 52 17 36 44 9q4-4 8 0l3 3q4 4 0 8L28 47Z" fill="#ffd34d" stroke="#5a3a2c" stroke-width="4" stroke-linejoin="round"/><path d="m12 52 5-16 11 11Z" fill="#fff3dc" stroke="#5a3a2c" stroke-width="4" stroke-linejoin="round"/></svg>';
@@ -38,7 +38,7 @@ function dress() {
 }
 
 export class Place {
-  constructor(host) { this.host = host; this.alive = true; this.timers = new Set(); this.people = new Map(); this.needs = new Map(); this.phase = 'open'; this.touched = performance.now(); }
+  constructor(host) { this.host = host; this.alive = true; this.timers = new Set(); this.people = new Map(); this.needs = new Map(); this.phase = 'open'; this.handAt = 0; this.patience = new Patience(6000, 8000); }
   later(fn, ms) { const id = setTimeout(() => { this.timers.delete(id); if (this.alive) fn(); }, ms); this.timers.add(id); return id; }
   drop(id) { clearTimeout(id); this.timers.delete(id); }
   /** Resolves while she is here. If she leaves, whatever was being told simply stops. */
@@ -53,6 +53,20 @@ export class Place {
   say(...keys) { const key = keys.find(k => k && PHRASES[k]); return key && !settings.get().muted ? speech.say(key) : Promise.resolve(); }
   hush() { try { speech.cancel?.(); } catch { /* quiet */ } }
 
+  /**
+   * A touch that slides is still a touch. She pulls a thing, rubs it, or her finger drifts, and then
+   * the browser sends no click at all: if none has come by the time she has let go, it is sent.
+   */
+  slides(root) {
+    let on = null; root.addEventListener('click', e => { if (on && on.b.contains(e.target)) on = null; }, { capture: true });
+    root.addEventListener('pointerdown', e => { const b = e.isPrimary && !e.button && e.target.closest?.('button'); on = b ? { b, id: e.pointerId, x: e.clientX, y: e.clientY } : null; }, { capture: true });
+    root.addEventListener('pointerup', e => {
+      const was = on; if (!was || e.pointerId !== was.id || Math.hypot(e.clientX - was.x, e.clientY - was.y) < 6) return;
+      const r = was.b.getBoundingClientRect(), near = Math.max(40, Math.min(r.width, r.height) * .5); if (e.clientX < r.left - near || e.clientX > r.right + near || e.clientY < r.top - near || e.clientY > r.bottom + near) return;
+      this.later(() => { if (on !== was) return; on = null; if (was.b.isConnected && this.phase !== 'show') was.b.click(); }, 90);
+    }, { capture: true });
+  }
+
   async start() {
     backHome();
     const [save] = await Promise.all([loadParty(), dress()]); if (!this.alive) return;
@@ -65,8 +79,13 @@ export class Place {
     this.hand = pictureOf(ART + 'ui/hand.webp', 'next-hand'); this.hand.hidden = true; this.home = homeButton(); this.mute = muteButton();
     root.append(this.dusk, this.sky, this.behind, this.rope, this.floor, this.air, this.hand); this.host.append(root, this.home, this.mute);
     this.sparks = new Sparks(this.sky, { calm: this.calm });
-    const touch = e => { if (e.type === 'pointerdown' || e.buttons) { this.touched = performance.now(); this.hand.hidden = true; } };
+    const touch = e => {
+      if (e.type !== 'pointerdown' && !e.buttons) return; this.handAt = performance.now(); this.hand.hidden = true; this.patience.touch();
+      // Tapping about where nothing answers: she is looking for it, so it is shown as soon as she rests.
+      if (e.type === 'pointerdown' && ['build', 'ready'].includes(this.phase) && !e.target.closest?.('button')) this.patience.fumble();
+    };
     for (const type of ['pointerdown', 'pointermove']) root.addEventListener(type, touch, { capture: true });
+    this.slides(root);
     const newDay = this.now.day !== todayKey(); this.now.visits++; this.now.day = todayKey(); this.newDay = newDay && this.now.visits > 1;
     await this.lend(); if (!this.alive) return;
     this.script.build(this); for (const need of needsOf(this.now.id)) this.dressNeed(need);
@@ -122,7 +141,7 @@ export class Place {
     if (this.now.made[kind]) { if (this.busy) { if (this.phase !== 'show') this.hop(inner, .5); return; } this.hop(inner, 1.2); await this.once(() => this.script.again?.[kind]?.(this)); return; }
     this.play('wall_toe'); this.hop(inner, 1); this.pose(this.spec.host, 'cheer', 900);
     if (need.pick) { await this.choose(need, b); return; }
-    await this.go(need, need.word ? { word: need.word } : need.id ? { id: need.id } : need.act ? { act: need.act } : {});
+    await this.go(need, askFor(need));
   }
   async go(need, params) {
     if (this.leaving) return; this.leaving = true;
@@ -133,14 +152,14 @@ export class Place {
   async choose(need, b) {
     if (this.bubble) { this.bubble.remove(); this.bubble = null; return; }
     const [{ pictureById }, along] = await Promise.all([import('../along/pictures.js'), import('../along/save.js').then(m => m.loadAlong()).catch(() => null)]); if (!this.alive || this.bubble) return;
-    const bubble = this.bubble = make('div', 'np-bubble'), half = along?.now?.id;
-    const ids = [...new Set([...(half && half !== 'own' ? [half] : []), ...picksFor(need, along?.recent)])].slice(0, 2);
+    const bubble = this.bubble = make('div', 'np-bubble'), half = [along?.now, ...(along?.aside || [])].map(sheet => sheet?.id).find(id => id && id !== 'own');
+    const ids = [...new Set([...(half ? [half] : []), ...picksFor(need, along?.recent)])].slice(0, 2);
     for (const id of [...ids, 'own']) { const pic = pictureById(id), card = press('np-idea', id === 'own' ? 'A clean sheet of my own' : 'Draw a ' + pic.label); card.innerHTML = id === 'own' ? PENCIL : `<svg viewBox="0 0 100 100" aria-hidden="true">${pic.glyph.strokes.map(d => `<path d="${d}" fill="none" stroke="#8a5a3c" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}</svg>`; card.addEventListener('click', () => { this.play('tap'); void this.go(need, { id }); }); bubble.append(card); }
     const at = this.box(b); this.root.append(bubble); const w = bubble.offsetWidth, h = bubble.offsetHeight, x = Math.max(8, Math.min(this.root.clientWidth - w - 8, at.x - w * .72)); Object.assign(bubble.style, { left: x + 'px', top: Math.max(96, at.top - h * .72) + 'px' });
     this.move(bubble, [{ transform: 'scale(.4)', opacity: 0 }, { transform: 'scale(1.06)', opacity: 1, offset: .7 }, { transform: 'none' }], { duration: 300, easing: 'ease-out' }); void this.say('ui_lets_draw');
   }
   /** One thing at a time: her second tap waits for the first joke to finish. */
-  async once(fn) { if (this.busy) return; this.busy = true; await fn(); this.busy = false; this.touched = performance.now(); if (this.next) { const next = this.next; this.next = null; await this.once(next); } }
+  async once(fn) { if (this.busy) return; this.busy = true; await fn(); this.busy = false; if (this.next) { const next = this.next; this.next = null; await this.once(next); } }
   /** The big one is never lost: if a small joke is still running, it comes straight after. */
   begin(fn) { if (this.busy) this.next = fn; else void this.once(fn); }
 
@@ -161,19 +180,41 @@ export class Place {
   async held() { this.now.times++; this.phase = 'after'; await this.given(); }
 
   // ------------------------------------------------------------------ she has stopped
-  watch() {
-    let shown = 0, phase = '';
-    const look = () => {
-      if (phase !== this.phase) { phase = this.phase; shown = 0; }
-      const still = performance.now() - this.touched > (shown ? HINT_AGAIN : HINT_FIRST) && !this.busy && !this.leaving && !document.hidden && !document.querySelector('.play-entry-cover, [role="dialog"], dialog[open]') && !router.isMoving();
-      if (still && shown < 2 && (['build', 'ready'].includes(this.phase) || this.phase === 'after' && this.target?.())) { shown++; this.touched = performance.now(); const el = this.bubble?.firstChild || this.target?.() || (this.phase === 'build' && this.needs.get(missing(this.now)[shown % Math.max(1, missing(this.now).length)]?.kind)?.b); if (el) this.point(el); }
-      this.later(look, 1200);
-    };
-    this.later(look, 2500);
+  /** What she could do next: `key` is how far she has got, `el` what to touch, `pull` when it is
+   * a thing to pull, `sign(quiet)` how it asks for her by itself. Null while nothing is wanted. */
+  ahead() {
+    if (this.bubble) return { key: 'ideas', el: this.bubble.children[Math.max(0, this.patience.shown - 1) % this.bubble.children.length] };
+    if (this.phase !== 'build') return this.script.ask?.(this) || null;
+    const left = missing(this.now); if (!left.length) return null;
+    // The same place twice, first with a wriggle and then with the hand; after that the next one.
+    const { b, inner } = this.needs.get(left[(Math.max(1, this.now.visits) - 1 + Math.max(0, this.patience.shown - 1)) % left.length].kind);
+    return { key: left.map(n => n.kind).join(), el: b, sign: () => { this.hop(inner, 1); this.pose(this.spec.host, 'looking', 1300); } };
   }
-  point(el) {
-    const at = this.box(el); this.hand.hidden = false; Object.assign(this.hand.style, { left: Math.min(this.root.clientWidth - 90, at.x) + 'px', top: at.y + 'px', width: '88px', height: '88px' });
-    this.move(this.hand, [{ opacity: 0, transform: 'translate(34px,46px)' }, { opacity: 1, transform: 'none', offset: .3 }, { transform: 'scale(.84)', offset: .42 }, { transform: 'none', offset: .54 }, { transform: 'scale(.84)', offset: .66 }, { opacity: 0 }], { duration: 2300, easing: 'ease-in-out' }); this.later(() => { this.hand.hidden = true; }, 2280);
+  /** patience.js: help begins again whenever she gets further, ends with the hand doing the very
+   * thing, goes on without a sound, and never stops for good. */
+  watch() {
+    let was = performance.now();
+    const look = () => {
+      const now = performance.now(), dt = Math.min(900, now - was), next = this.ahead(); was = now;
+      const busy = !next || this.busy || this.leaving || document.hidden || !!document.querySelector('.play-entry-cover, [role="dialog"], dialog[open]') || router.isMoving() || !!speech.isSpeaking?.();
+      if (this.patience.tick(dt, next ? next.key : this.phase, busy)) this.help(next);
+      this.later(look, 400);
+    };
+    this.later(look, 400);
+  }
+  help(next) {
+    const { shown, hushed } = this.patience, at = performance.now(); next.sign?.(hushed); if (shown < 2 && next.sign) return;
+    this.later(() => { if (this.handAt < at && !this.leaving && next.el.isConnected) this.point(next.el, next); }, next.sign ? 520 : 0);
+  }
+  /** Something has just become hers to do: she is shown at once, and after that only if she stops. */
+  async yourTurn(after = 700) {
+    await this.wait(after); let next = this.ahead(); if (!next || this.busy || performance.now() - this.handAt < 900) return;
+    this.patience.tick(0, next.key, true); next = this.ahead(); this.patience.shown = 2; this.help(next); this.patience.shown = 1;
+  }
+  point(el, { pull = false } = {}) {
+    const at = this.box(el), far = Math.min(110, at.h * .5); this.hand.hidden = false; Object.assign(this.hand.style, { left: Math.min(this.root.clientWidth - 90, at.x) + 'px', top: at.y + 'px', width: '88px', height: '88px' });
+    this.drop(this.handOff); this.move(this.hand, pull ? [{ opacity: 0, transform: 'translate(34px,46px)' }, { opacity: 1, transform: 'none', offset: .24 }, { transform: 'scale(.84)', offset: .36 }, { transform: `translate(${-far * .4}px,${far}px) scale(.84)`, offset: .7 }, { opacity: 1, transform: `translate(${-far * .4}px,${far}px)`, offset: .8 }, { opacity: 0, transform: `translate(${-far * .4}px,${far}px)` }]
+      : [{ opacity: 0, transform: 'translate(34px,46px)' }, { opacity: 1, transform: 'none', offset: .3 }, { transform: 'scale(.84)', offset: .42 }, { transform: 'none', offset: .54 }, { transform: 'scale(.84)', offset: .66 }, { opacity: 0 }], { duration: 2300, easing: 'ease-in-out' }); this.handOff = this.later(() => { this.hand.hidden = true; }, 2280);
   }
   stop() {
     this.alive = false; for (const id of this.timers) clearTimeout(id); this.timers.clear(); this.script?.stop?.(this); this.sparks?.destroy(); this.hush();

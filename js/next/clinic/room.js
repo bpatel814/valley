@@ -12,7 +12,8 @@ import speech from '../../audio/speech.js';
 import { pictureOf } from '../entry.js';
 import { carry } from '../carry.js';
 import { note } from '../notes.js';
-import { CAUSES, FRIENDS, LOOK_TOOLS, HELP_TOOLS, PER_VISIT, BUSY, toolArt, cardArt, planVisit, tryHelp, restoredClinic } from './plan.js';
+import { Patience } from '../patience.js';
+import { CAUSES, FRIENDS, LOOK_TOOLS, HELP_TOOLS, PER_VISIT, BUSY, toolArt, cardArt, planVisit, tryHelp, nextStep, restoredClinic } from './plan.js';
 import { openClaws, paintedPaw } from './claws.js';
 
 export const CLINIC_SAVE = 'next:clinic:v1';
@@ -21,10 +22,11 @@ const NAMES = { stethoscope: 'Listen', thermometer: 'Is he cold or warm?', earli
 const make = (tag, cls) => { const el = document.createElement(tag); if (cls) el.className = cls; return el; };
 const press = (cls, label) => { const b = make('button', cls); b.type = 'button'; b.setAttribute('aria-label', label); return b; };
 const RUB = 620; // how far her finger rubs his tummy before the bell comes up
+const PAT = 130; // once she has heard it, a pat helps it up a little too
 let clinic = null;
 
 class Clinic {
-  constructor(host) { this.host = host; this.alive = true; this.timers = new Set(); this.token = 0; }
+  constructor(host) { this.host = host; this.alive = true; this.timers = new Set(); this.token = 0; this.patience = new Patience(5600, 8000); }
   later(fn, ms) { const id = setTimeout(() => { this.timers.delete(id); if (this.alive) fn(); }, ms); this.timers.add(id); return id; }
   wait(ms) { return new Promise(done => this.later(done, ms)); }
   move(el, frames, opts) { return prefersReducedMotion() ? null : el?.animate?.(frames, opts); }
@@ -36,7 +38,7 @@ class Clinic {
     if (this.save.now?.done >= this.save.now?.line.length) this.save.visits++;
     if (!this.save.now || this.save.now.done >= this.save.now.line.length) this.save.now = { line: planVisit(this.save), done: 0 };
     const root = this.root = make('main', 'next-clinic');
-    this.rayna = press('cl-rayna', 'Doctor Rayna'); this.raynaPic = pictureOf(DOC + 'rayna-welcome.webp'); this.rayna.append(this.raynaPic); this.rayna.addEventListener('click', () => { sfx.play('pop'); this.hop(this.rayna); });
+    this.rayna = press('cl-rayna', 'Doctor Rayna'); this.raynaPic = pictureOf(DOC + 'rayna-welcome.webp'); this.rayna.append(this.raynaPic); this.rayna.addEventListener('click', () => { sfx.play('pop'); this.hop(this.rayna); this.patience.fumble(); });
     this.queue = make('div', 'cl-queue'); this.queue.setAttribute('role', 'img'); this.queue.setAttribute('aria-label', 'Who is waiting');
     this.frame = make('div', 'cl-frame'); this.bench = make('div', 'cl-bench'); this.dark = make('div', 'cl-dark'); this.tray = make('div', 'cl-tray');
     this.hand = pictureOf(ART + 'ui/hand.webp', 'next-hand'); this.hand.hidden = true;
@@ -44,7 +46,7 @@ class Clinic {
     const scene = make('div', 'cl-scene'); scene.append(pictureOf(DOC + 'room.webp', 'cl-back is-wide'), pictureOf(ART + 'next/clinic-tall.webp', 'cl-back is-tall'), this.frame);
     root.append(scene, this.queue, this.rayna, this.bench, this.dark, this.tray, this.hand);
     this.host.append(root, this.home, this.mute); this.layTray();
-    const touch = e => { if (e.type === 'pointerdown' || e.buttons) { this.touched = performance.now(); this.hand.hidden = true; } };
+    const touch = e => { if (e.type === 'pointerdown' || e.buttons) { this.touched = performance.now(); this.patience.touch(); this.stopHand(); } };
     for (const type of ['pointerdown', 'pointermove']) root.addEventListener(type, touch, { capture: true });
     this.next(); this.watch();
   }
@@ -66,7 +68,7 @@ class Clinic {
   // ------------------------------------------------------------ who is on the bench
   get case() { return this.save.now?.line[this.save.now.done] || null; }
   next() {
-    const c = this.case; this.token++; this.shine(null); this.pose('welcome'); this.bench.replaceChildren(); this.root.classList.remove('is-done');
+    const c = this.case; this.token++; this.shine(null); this.stopHand(); this.pose('welcome'); this.bench.replaceChildren(); this.root.classList.remove('is-done');
     this.drawQueue(); if (!c) { this.finish(); return; }
     const f = FRIENDS[c.id], why = CAUSES[c.cause]; this.friend = f; this.why = why; this.cause = c.cause; this.root.classList.toggle('is-paw-turn', c.cause === 'claws'); this.found = false; this.solved = false; this.well = null; this.rubbed = 0; this.wrong = 0; this.looked = new Set();
     const p = this.patient = make('div', 'cl-patient' + (f.tall ? ' is-tall' : '')); p.dataset.id = c.id; p.dataset.sign = why.sign;
@@ -173,16 +175,24 @@ class Clinic {
     this.blanket?.remove(); this.better(this.cause === 'spider' ? 'hug' : 'last');
   }
   rubbing(p) {
-    let from = null, giggled = 0;
-    p.addEventListener('pointerdown', e => { if (e.target.closest('button') || !e.isPrimary) return; from = [e.clientX, e.clientY]; try { p.setPointerCapture(e.pointerId); } catch { /* gone */ } this.hop(this.body, .3); sfx.play('pop'); });
+    let from = null, giggled = 0, far = 0;
+    p.addEventListener('pointerdown', e => { if (e.target.closest('button') || !e.isPrimary) return; from = [e.clientX, e.clientY]; far = 0; try { p.setPointerCapture(e.pointerId); } catch { /* gone */ } this.hop(this.body, .3); sfx.play('pop'); });
     p.addEventListener('pointermove', e => {
-      if (!from || this.solved) return; const step = Math.hypot(e.clientX - from[0], e.clientY - from[1]); if (step < 4) return; from = [e.clientX, e.clientY];
-      if (!this.near(this.spotOf(e.clientX, e.clientY), this.friend.tummy, .3)) return; this.rubbed += Math.min(step, 60);
+      if (!from || this.solved) return; const step = Math.hypot(e.clientX - from[0], e.clientY - from[1]); if (step < 4) return; from = [e.clientX, e.clientY]; far += step;
+      if (!this.near(this.spotOf(e.clientX, e.clientY), this.friend.tummy, .3)) return; this.rubbed += Math.min(step, 60); this.bellUp();
       if (this.rubbed - giggled > 170) { giggled = this.rubbed; sfx.play(this.cause === 'bell' && giggled % 2 ? 'jingle' : 'giggle'); this.move(this.body, [{ transform: 'none' }, { transform: 'rotate(-3deg) scale(1.04,.97)' }, { transform: 'rotate(3deg)' }, { transform: 'none' }], { duration: 300 }); }
       if (this.cause === 'bell' && this.rubbed > RUB) this.popBell();
     });
+    p.addEventListener('pointerup', e => {
+      if (!from || this.solved || far > 24) return;
+      // A tap. On its own it only makes him wobble, so a few of them bring the hand that shows what does work.
+      this.patience.fumble(); if (this.cause !== 'bell' || !this.found || !this.near(this.spotOf(e.clientX, e.clientY), this.friend.tummy, .3)) return;
+      this.rubbed += PAT; this.bellUp(); sfx.play('jingle'); if (this.rubbed > RUB) this.popBell();
+    });
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) p.addEventListener(type, () => { from = null; });
   }
+  /** The bell climbs in its round window as she rubs, so she can see it is working. */
+  bellUp() { this.body.querySelector('.cl-lens[data-shows=bell]')?.style.setProperty('--up', Math.min(1, this.rubbed / RUB).toFixed(2)); }
   popBell() {
     if (this.solved) return; const bell = pictureOf(ART + 'music-band/bell-v1.webp', 'cl-popped'); this.at(bell, [50, 30]); this.body.append(bell); this.body.querySelector('.cl-lens')?.remove(); sfx.play('boing');
     this.move(bell, [{ transform: 'scale(.3)' }, { transform: 'translate(120%,-170%) scale(1) rotate(200deg)', offset: .5 }, { transform: 'translate(230%,170%) rotate(380deg)' }], { duration: 1000, easing: 'ease-in-out', fill: 'forwards' }); this.later(() => sfx.play('mandir_bell'), 900); this.better('bell');
@@ -190,7 +200,7 @@ class Clinic {
 
   // ------------------------------------------------------- the kitten and her claws
   claws() {
-    if (this.solved || this.closeUp || this.admired || !this.paw) return; this.found = true; sfx.play('pop'); this.hand.hidden = true;
+    if (this.solved || this.closeUp || this.admired || !this.paw) return; this.found = true; sfx.play('pop'); this.stopHand();
     this.closeUp = openClaws(this.root, { marks: this.save.claws, onChange: marks => { this.save.claws = marks; void this.keep(); }, onDone: ({ marks }) => { this.closeUp = null; this.save.claws = marks; void this.keep(); this.admire(marks); } });
   }
   /** She holds her paw up and looks. Then the wish to nibble comes back, as it does. */
@@ -203,7 +213,7 @@ class Clinic {
   busyPaws(b, box) {
     if (this.solved || !box.isConnected) return; this.counts('claws'); box.remove(); this.busyBox = null; for (const a of this.paw.getAnimations?.() || []) a.cancel(); this.pic.src = this.friend.well;
     const toy = pictureOf(b.art, 'cl-toy' + (b.id === 'carrot' ? ' is-food' : '')); this.body.append(toy);
-    for (const i of [0, 1, 2]) this.later(() => { if (!toy.isConnected) return; if (b.id === 'carrot') sfx.play(i === 1 ? 'leaf_bite' : 'cat_crunch'); else if (!i) sfx.play(b.id === 'bell' ? 'paw_ring' : 'paw_squeeze'); else if (i === 2 && b.id === 'spider') sfx.play('pond_lip'); this.move(toy, b.id === 'carrot' ? [{ scale: '1' }, { scale: '.86', rotate: '6deg' }, { scale: '1' }] : b.id === 'bell' ? [{ rotate: '0deg' }, { rotate: '-24deg' }, { rotate: '24deg' }, { rotate: '0deg' }] : [{ scale: '1' }, { scale: '1.3 .6' }, { scale: '1' }], { duration: 380 }); if (b.id === 'carrot') toy.style.clipPath = `inset(0 0 0 ${(i + 1) * 24}%)`; this.hop(this.body, .4); }, i * 520);
+    for (const i of [0, 1, 2]) this.later(() => { if (!toy.isConnected) return; if (b.id === 'carrot') sfx.play(i === 1 ? 'leaf_bite' : 'cstagecrunch'); else if (!i) sfx.play(b.id === 'bell' ? 'paw_ring' : 'paw_squeeze'); else if (i === 2 && b.id === 'spider') sfx.play('pond_lip'); this.move(toy, b.id === 'carrot' ? [{ scale: '1' }, { scale: '.86', rotate: '6deg' }, { scale: '1' }] : b.id === 'bell' ? [{ rotate: '0deg' }, { rotate: '-24deg' }, { rotate: '24deg' }, { rotate: '0deg' }] : [{ scale: '1' }, { scale: '1.3 .6' }, { scale: '1' }], { duration: 380 }); if (b.id === 'carrot') toy.style.clipPath = `inset(0 0 0 ${(i + 1) * 24}%)`; this.hop(this.body, .4); }, i * 520);
     this.later(() => { toy.remove(); this.better('claws'); }, 1900);
   }
 
@@ -234,33 +244,50 @@ class Clinic {
     this.bench.append(crowd); this.root.append(again);
   }
 
-  // -------------------------------------------- she has stopped: a hand shows, twice
+  // ------------------------------------ she has stopped: a small sign, then the move itself
+  /** Everything that counts as getting further. A new one, and help starts again (patience.js). */
+  get stage() { return [this.save.now?.done, this.found, this.looked.size, this.wrong, this.admired, !!this.busyBox, Math.floor(this.rubbed / 200), this.closeUp?.key || ''].join(':'); }
   watch() {
-    let shown = 0, on = 0;
-    // Arriving counts as her last touch, so a hand comes for someone who has not touched anything yet.
-    this.touched ||= performance.now() - 2000;
+    let was = performance.now();
     const look = () => {
-      const quiet = performance.now() - (this.touched || performance.now() - 2000) > 6500 && !this.solved && this.case && !document.hidden && !document.querySelector('.play-entry-cover, [role="dialog"], dialog[open]') && !router.isMoving();
-      if (this.token !== on) { on = this.token; shown = 0; }
-      if (quiet && shown < 2) { shown++; this.touched = performance.now(); this.hint(); }
-      this.later(look, 1200);
+      const now = performance.now(), dt = Math.min(900, now - was); was = now;
+      const busy = this.solved || !this.case || document.hidden || !!document.querySelector('.play-entry-cover, [role="dialog"], dialog[open]') || router.isMoving() || !!speech.isSpeaking?.();
+      if (this.patience.tick(dt, this.case ? this.stage : '', busy)) this.hint();
+      this.later(look, 300);
     };
-    this.later(look, 3000);
+    this.later(look, 300);
+  }
+  /** What would really help from here: which tool to look with, or what to do about what she found. */
+  nextMove() {
+    if (this.busyBox) return { from: this.busyBox.children[1], to: this.pic };
+    if (this.closeUp) return this.closeUp.move();
+    if (this.paw && !this.admired) return { from: this.paw };
+    const step = nextStep(this.cause, this);
+    if (step.hand === 'take') return { from: this.thing }; if (step.hand) return { from: this.pic, rub: true };
+    return { from: this.tray.querySelector(`[data-tool="${step.tool}"]`), to: this.pic, ...step };
   }
   hint() {
-    if (this.busyBox) return this.point(this.busyBox.children[1], this.pic); if (this.closeUp) return; if (this.paw) return this.point(this.paw);
-    // Once something is found, what to do about it. Before that, a tool that would tell her.
-    if (this.found && this.thing) return this.point(this.thing);
-    if (this.found && this.cause === 'bell') return this.point(this.pic, null, true);
-    const id = this.found || this.looked.size > 1 ? this.why.fix : { shiver: 'thermometer', sneeze: 'earlight', tummy: 'stethoscope', owie: 'bandage' }[this.why.sign], tool = this.tray.querySelector(`[data-tool="${id}"]`) || this.tray.querySelector('[data-tool="earlight"]');
-    this.point(tool, this.pic);
+    const m = this.nextMove(); if (!m?.from) return;
+    // While there is something to find out, the tool only stirs at first. Finding out is hers.
+    if (m.finding && this.patience.shown < 2) { this.act(false); this.move(m.from, [{ rotate: '0deg' }, { rotate: '-12deg' }, { rotate: '11deg' }, { rotate: '-6deg' }, { rotate: '0deg' }], { duration: 900 }); return; }
+    this.point(m);
   }
-  point(from, to = null, rub = false) {
-    const r = this.root.getBoundingClientRect(), a = from.getBoundingClientRect(), x = a.left - r.left + a.width * .5, y = a.top - r.top + a.height * (rub ? .66 : .45); this.hand.hidden = false; Object.assign(this.hand.style, { left: x + 'px', top: y + 'px', width: '84px', height: '84px' });
-    const b = to?.getBoundingClientRect(), dx = b ? b.left - r.left + b.width / 2 - x : 0, dy = b ? b.top - r.top + b.height / 2 - y : 0;
-    const frames = rub ? Array.from({ length: 17 }, (_, i) => ({ transform: `translate(${Math.cos(i * Math.PI / 4) * 34}px,${Math.sin(i * Math.PI / 4) * 26}px)`, opacity: i && i < 16 ? 1 : 0 })) : [{ transform: 'none', opacity: 0 }, { transform: 'scale(.85)', opacity: 1, offset: .25 }, { transform: `translate(${dx}px,${dy}px) scale(.85)`, opacity: 1, offset: .8 }, { transform: `translate(${dx}px,${dy}px)`, opacity: 0 }];
-    this.move(this.hand, frames, { duration: 2000, easing: 'ease-in-out' }); this.later(() => { this.hand.hidden = true; }, 1980);
+  /** The hand does it: taps the thing, carries it over, or rubs. What it carries goes with it. */
+  point({ from, to = null, rub = false, along = null }) {
+    this.stopHand(); const r = this.root.getBoundingClientRect(), a = from.getBoundingClientRect(), x = a.left - r.left + a.width * .5, spot = rub ? this.friend.tummy[1] / 100 : .45, y = a.top - r.top + a.height * spot;
+    this.hand.hidden = false; Object.assign(this.hand.style, { left: x + 'px', top: y + 'px', width: '84px', height: '84px' });
+    const b = to?.getBoundingClientRect(), dx = b ? b.left - r.left + b.width / 2 - x : 0, dy = b ? b.top - r.top + b.height / 2 - y : 0, wide = Math.min(90, a.width * .2), go = (px, py, s = .85) => `translate(${px}px,${py}px) scale(${s})`;
+    const way = rub ? Array.from({ length: 25 }, (_, i) => [Math.cos(i * Math.PI / 4) * wide, Math.sin(i * Math.PI / 4) * wide * .6]) : along ? along.map(([u, v]) => [(u - .5) * a.width, (v - spot) * a.height]) : null;
+    const frames = way ? way.map(([px, py], i) => ({ transform: go(px, py), opacity: i && i < way.length - 1 ? 1 : 0 }))
+      : b ? [{ transform: 'none', opacity: 0 }, { transform: go(0, 0), opacity: 1, offset: .25 }, { transform: go(dx, dy), opacity: 1, offset: .8 }, { transform: go(dx, dy, 1), opacity: 0 }]
+        : [{ transform: 'none', opacity: 0 }, { transform: 'none', opacity: 1, offset: .2 }, { transform: 'scale(.8)', offset: .4 }, { transform: 'none', offset: .55 }, { transform: 'scale(.8)', offset: .75 }, { transform: 'none', opacity: 0 }];
+    const ms = way ? 2800 : 2100; this.shown = [this.move(this.hand, frames, { duration: ms, easing: way ? 'linear' : 'ease-in-out' })];
+    if (rub) this.shown.push(this.move(this.body, [{ transform: 'none' }, { transform: 'rotate(-2deg) scale(1.03,.98)' }, { transform: 'rotate(2deg)' }, { transform: 'none' }], { duration: 700, iterations: 4 }));
+    if (b) { const copy = this.lent = make('span', 'cl-flying is-lent'), own = from.firstElementChild?.cloneNode(true); if (own) { own.style.cssText = 'width:100%;height:100%;object-fit:contain'; copy.append(own); } Object.assign(copy.style, { left: a.left - r.left + 'px', top: a.top - r.top + 'px', width: a.width + 'px', height: a.height + 'px' }); this.root.append(copy); this.shown.push(this.move(copy, [{ transform: 'none', opacity: 0 }, { transform: 'none', opacity: .9, offset: .25 }, { transform: go(dx, dy, 1), opacity: .9, offset: .8 }, { transform: go(dx, dy, .8), opacity: 0 }], { duration: ms, easing: 'ease-in-out' })); }
+    this.handOff = this.later(() => this.stopHand(), ms - 20);
   }
+  /** Gone the moment she touches anything. */
+  stopHand() { clearTimeout(this.handOff); this.hand.hidden = true; for (const m of this.shown || []) m?.cancel(); this.shown = null; this.lent?.remove(); this.lent = null; }
   stop() { this.alive = false; this.closeUp?.close(); for (const id of this.timers) clearTimeout(id); this.home?.destroy?.(); this.mute?.destroy?.(); speech.cancel(); }
 }
 export { PER_VISIT };

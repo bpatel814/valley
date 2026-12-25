@@ -24,7 +24,7 @@ import { DarkAct } from './dark.js';
 import { CartAct } from './cart.js';
 import { DoorAct, DOOR_PICTURES } from './door.js';
 import { DenAct, quiltMarks } from './den.js';
-import { INKS, askOf, brokenLadder, cleanLines, comeIn, learned, loadDraw, planTrip, saveDraw, washedOut } from './save.js';
+import { INKS, askOf, brokenLadder, cleanLines, comeInto, goBack, learned, loadDraw, planTrip, saveDraw, washedOut } from './save.js';
 
 const A = 'assets/art/final/', el = (cls, tag = 'div') => Object.assign(document.createElement(tag), { className: cls });
 const POSES = ['sit', 'crouch', 'leap', 'land', 'wow', 'laugh', 'reach', 'peek', 'hug'];
@@ -57,12 +57,13 @@ async function picture(file) {
 class DrawRoom {
   constructor(host) { this.host = host; this.alive = true; this.images = {}; }
 
-  /** `act`: the problem to go to first, when something she just drew asks for it. */
-  async start({ act: want = '' } = {}) {
+  /** `act`: the problem to go to first, when something she just drew asks for it. `from`: somebody
+   * sent her for exactly that (Dada's kite), so nothing else opens; what she was doing waits. */
+  async start({ act: want = '', from = '' } = {}) {
     // Sky at once, so the room she left never shows through while the paintings arrive.
     this.cover = el('dw-cover'); this.cover.style.cssText = 'position:absolute;inset:0;z-index:5;background:#a9d3ec'; this.host.append(this.cover);
-    const save = await loadDraw(), here = comeIn(save, want), first = here.act;
-    this.plan = save.plan = here.plan; if (here.fresh) save.now = null;
+    const save = await loadDraw(), here = comeInto(save, { act: want, from }), first = here.act;
+    this.plan = save.plan = here.plan; if (here.fresh) save.now = null; if (here.aside?.length) save.aside = here.aside; if (here.made) save.made = here.made;
     await Promise.all([dress(), this.backdrop(first),
       ...Object.entries(PICTURES).map(async ([key, file]) => { this.images[key] = await picture(file); })]);
     if (!this.alive) return;
@@ -120,7 +121,7 @@ class DrawRoom {
       say: key => { if (this.alive && !this.pen?.drawing && !document.hidden && !settings.get().muted && PHRASES[key]) void say(key).catch(() => {}); },
       clue: detail => this.clue(detail), changed: () => { this.mark(); this.keep(); },
       crossed: () => { this.mark(); this.win(this.act); }, done: result => this.arrived(result), board: now?.board || null, openBoard: (word, how) => this.openBoard(word, how), sayWord: word => { if (this.alive && !document.hidden && !settings.get().muted) void speech.word(word)?.catch?.(() => {}); },
-      onward: () => { if (this.alive) void this.goOn(this.nextAct); }, wool: this.save.crossed,
+      onward: () => { if (this.alive) void this.goOn(this.nextAct, this.save.now?.act === this.nextAct ? this.save.now : null); }, wool: this.save.crossed,
     });
   }
 
@@ -192,9 +193,11 @@ class DrawRoom {
     this.save.made = { ...(this.id === this.plan[0] ? {} : this.save.made), [this.id]: mine };
     this.save.skill = learned(this.save.skill, this.id, { tries, helped }); this.save.last = { ...this.save.last, [this.id]: this.save.trips + 1 };
     this.save.crossed += 1; this.save.now = { act: next, lines: [], ink: this.ink, tries: 0, helped: false };
+    // What somebody asked her for is made: the trip she had been on is there again, just as it was.
+    const back = goBack(this.save); if (back) { Object.assign(this.save, { made: back.made, now: back.now, aside: back.aside }); this.plan = this.save.plan = back.plan; }
     this.saving = saveDraw(this.save);
     bus.emit('draw:crossed', { act: this.id, tries, helped });
-    this.nextAct = next;
+    this.nextAct = back ? back.act : next;
   }
 
   /** The evening is done. Someone from the trip may ask to be drawn, or there is clean paper. */
@@ -211,6 +214,7 @@ class DrawRoom {
     this.root.classList.add('is-turning'); this.clue(null);
     await Promise.all([this.backdrop(id), new Promise(done => setTimeout(done, calm() ? 60 : 420))]);
     if (!this.alive) return;
+    if (now?.lines?.length) this.ink = now.ink || 0;
     this.newAct(id, now); this.arrange(); this.act.greet(); this.mark(); this.root.classList.remove('is-turning');
   }
 

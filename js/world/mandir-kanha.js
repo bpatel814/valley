@@ -215,11 +215,10 @@ export function openKanha(opts) {
     cancel(idle);
     idle = later(() => {
       if (!live(my) || state.phase !== 'seek') return;
-      // His feather shows, and Ba asks again; after three asks the feather just waits.
+      // His feather shows, and Ba asks again; after three asks it is only the feather, now and then.
       clue(true);
-      if ((state.nudges = (state.nudges || 0) + 1) > 3) return;
-      say('kanha_where');
-      nudgeLater(my, 16000);
+      if ((state.nudges = (state.nudges || 0) + 1) <= 3) say('kanha_where');
+      nudgeLater(my, state.nudges < 3 ? 16000 : 26000);
     }, ms);
   }
 

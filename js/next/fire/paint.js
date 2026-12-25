@@ -170,6 +170,13 @@ function pile(r, q, side) {
   if (q.id === 'colours') { ['puff-pink', 'puff-yellow', 'puff-blue', 'puff-yellow', 'puff-pink'].forEach((c, i) => stand(r, c, [x + [-.1, .1, 0, -.045, .055][i], y + [.02, .02, .0, .045, .045][i]], { w: [.13, .13, .15, .12, .12][i] * k, sy: sy * .8, shade: false })); return; }
   stand(r, src.pile, [x, y + .035], { w: .34 * k, sy: Math.max(.05, sy) });
 }
+/** What the one up high is hoping for: pale, sailing from where it stands to the foot of the tower, then gone. */
+function dream(r) {
+  const d = r.dream; if (!d || r.act !== 2) return; const t = r.clock - d.at, { ctx } = r; if (t > 3200) { r.dream = null; return; }
+  const items = SOURCES[d.id].items, [bx, by] = r.L.base; ctx.save(); ctx.globalAlpha = .8 * clamp((3200 - t) / 500);
+  for (let i = 0; i < 4 && !r.calm; i++) { const k = (t - 150 - i * 170) / 750; if (k <= 0 || k >= 1) continue; const x = lerp(d.from[0], bx, k), y = lerp(d.from[1] - .04, by, k) - .2 * Math.sin(Math.PI * k); r.kit.draw(d.id === 'ducks' ? 'duck-look' : items[i % items.length], x * r.L.S, y * r.L.S, r.L.S * r.itemSize(d.id), null, 0, .5, .5, false, 1); }
+  if (t > 750) { ctx.globalAlpha *= .72; pile(r, { id: d.id, at: d.at + 750 }, 0); } ctx.restore();
+}
 /** What they come out wearing. */
 function wear(r, id, x, y, size, i = 0) {
   if (id === 'ducks') stand(r, 'duck', [x, y], { w: size * .55, shade: false });
@@ -275,7 +282,7 @@ export function paint(r) {
   if (r.parade && t > r.parade.at) { parade(r); return; }
   engine(r); if (r.L.helmet) girl(r); sparks(r, true); if (!r.L.helmet) girl(r); sparks(r, false);
   bigOne(r);
-  piles(r);
+  piles(r); dream(r);
   const items = [...r.litter].sort((a, b) => a.y - b.y);
   for (const o of items) { const duck = o.id === 'ducks', walk = duck && !r.calm ? Math.sin(t / 700 + o.at) : 0; stand(r, o.key, [o.x + walk * .02, o.y - (duck ? Math.abs(Math.sin(t / 150 + o.at)) * .004 : 0)], { w: o.size, angle: o.turn, flip: duck ? walk > 0 : o.flip }); }
   joint(r); guest(r); rider(r); person(r); wish(r); sitter(r);

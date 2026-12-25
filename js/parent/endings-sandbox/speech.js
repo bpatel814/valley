@@ -23,6 +23,7 @@ export const cancel = pass('cancel');
 export const hushHint = pass('hushHint');
 export const dialogSpeaker = pass('dialogSpeaker', () => Promise.resolve());
 export const hasLocalLine = async () => false;
+export const hasOwnLine = async () => false;
 export const praise = pass('praise', Promise.resolve(false));
 export const retry = pass('retry', Promise.resolve(false));
 export const letter = pass('letter', Promise.resolve(false));

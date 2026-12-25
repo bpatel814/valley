@@ -29,6 +29,7 @@ import { WordStrip } from './word-strip.js';
 import { drawMarks, marksFrom, paintInk, LETTER_INKS, letterColor } from './ink-paint.js';
 import memory from './writing-memory.js';
 import { bring } from './asks.js';
+import { beckon } from './beckon.js';
 
 export const ROOM_KEY = 'next:words-room:v1';
 /** A strip holds a short word at a size she can write. Longer names stay in the old Valley. */
@@ -122,6 +123,8 @@ class Room {
     this.finale = make('div', 'wr-finale meadow'); this.finale.hidden = true;
     root.append(this.friend, this.sheet, this.others, this.finale, this.home, this.mute);
     this.host.append(root);
+    // While she writes, her page helps by itself. When two friends are waiting to be picked, one of them hops.
+    this.beckoning = beckon(root, { next: turn => this.stage === 'choose' && this.others.children[turn % Math.max(1, this.others.children.length)], key: () => this.stage + this.word });
     this.observer = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { cancelAnimationFrame(this.fit); this.fit = requestAnimationFrame(() => this.arrange()); }) : null;
     this.observer?.observe(root);
     this.arrange();
@@ -337,7 +340,7 @@ class Room {
   destroy() {
     this.alive = false;
     for (const id of this.timers) clearTimeout(id);
-    this.timers.clear(); this.observer?.disconnect(); cancelAnimationFrame(this.fit);
+    this.timers.clear(); this.observer?.disconnect(); this.beckoning?.stop(); cancelAnimationFrame(this.fit);
     this.ending?.destroy(); this.where?.destroy(); this.strip?.destroy();
     this.mute?.destroy?.(); this.home?.destroy?.();
     this.root?.remove();

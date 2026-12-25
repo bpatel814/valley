@@ -13,6 +13,9 @@ import { onPress } from '../shop/press.js';
 import { Paper, printMarks } from '../shop/paper.js';
 import { PRICES, COINS, BELT, MAX_RECEIPTS, MAX_DRAWN, loadTill, saveTill, ringUp, payIn, changeCoins, totalOf, nextToys, toyArt } from './book.js';
 import { tillLayout } from './layout.js';
+import { numberKeys } from '../shop/ask.js';
+import { Patience } from '../patience.js';
+import { ShowingHand } from '../hand.js';
 import { IPAD_CORNER_DROP } from '../../engine/immersive.js';
 
 const ART = 'assets/art/final/next/till/', COIN = 'assets/art/final/next/shop/coin';
@@ -39,13 +42,16 @@ class Till {
   play(n) { if (this.alive) { try { sfx.play(n); } catch { /* sound is never needed */ } } }
   // Only numbers are spoken here, and only the newest one.
   async number(n) {
-    if (!this.alive || n < 1 || n > 20) return;
-    const key = 'mkt_count_' + n, run = this.amount = (this.amount || 0) + 1;
-    await speech.say(key);
-    const heard = speech.lastResolution();
-    if (this.alive && this.amount === run && heard.key === key && heard.path === 'silent') {
-      await speech.say((n < 10 ? 'digit_' : 'gu_count_') + n);
+    if (!this.alive || n < 1) return;
+    // Her own till counts in English from the first number to the last. Where nobody has recorded
+    // one yet the voice stays out of it, and a bell and the big numeral say it. Never the other
+    // language in the middle of a sum.
+    const run = this.amount = (this.amount || 0) + 1;
+    for (const key of n > 20 ? [] : numberKeys(n, 'en')) {
+      await speech.say(key); const heard = speech.lastResolution();
+      if (!this.alive || this.amount !== run || heard.key !== key || heard.path !== 'silent') return;
     }
+    this.play('ding'); this.hop(this.num);
   }
   hop(n, name = 'pulse') { if (!n) return; n.classList.remove('tl-pulse', 'tl-shake', 'tl-hop'); void n.offsetWidth; n.classList.add('tl-' + name); }
 
@@ -65,10 +71,10 @@ class Till {
     this.air = add('tl-air'); this.home = homeButton(); this.mute = muteButton(); r.append(this.home, this.mute);
     this.toys = Array.from({ length: BELT }, () => null);
     this.eye.addEventListener('pointerdown', e => this.touchEye(e)); r.addEventListener('pointerdown', e => this.down(e)); r.addEventListener('pointermove', e => this.move(e)); for (const t of ['pointerup', 'pointercancel']) r.addEventListener(t, e => this.up(e, t !== 'pointerup'));
-    r.addEventListener('contextmenu', e => e.preventDefault()); r.addEventListener('pointerdown', () => { this.quiet = performance.now(); this.stopHint(); }, true);
+    r.addEventListener('contextmenu', e => e.preventDefault()); r.addEventListener('pointerdown', () => { this.patience?.touch(); this.hand?.hide(); this.stopHint(); }, true);
     this.observer = new ResizeObserver(() => this.arrange()); this.observer.observe(r); this.chrome = new MutationObserver(() => this.arrange()); this.chrome.observe(document.documentElement, { attributes: true, attributeFilter: ['data-ipad-chrome'] }); this.arrange();
     if (!this.s.belt.length || this.s.belt.every(t => t === null)) this.s.belt = nextToys(this.s.drawn); this.fillBelt(); this.show(); this.drawReceipt(); this.drawHook();
-    if (this.s.phase === 'pay') this.openDrawer(true); this.mark(); this.quiet = performance.now(); this.hints = 0; this.idle = setInterval(() => this.hint(), 700); r.dataset.ready = 'true';
+    if (this.s.phase === 'pay') this.openDrawer(true); this.mark(); this.hand = new ShowingHand(r, { calm }); this.patience = new Patience(7500, 9000); let was = performance.now(); this.idle = setInterval(() => { const now = performance.now(), dt = Math.min(1500, now - was); was = now; if (this.patience.tick(dt, [this.s.phase, this.s.items.length, this.s.paid] + '', this.occupied)) this.hint(); }, 500); r.dataset.ready = 'true';
   }
   btn(cls, label, act) { const b = el(cls, 'button'); b.type = 'button'; b.setAttribute('aria-label', label); onPress(b, act); this.root.append(b); return b; }
   arrange() {
@@ -186,10 +192,16 @@ class Till {
   }
 
   // ------------------------------------------------------------------ if nothing happens
-  hint() { if (!this.alive || document.hidden || this.held || this.card || this.finishing || this.hints >= 2 || performance.now() - this.quiet < 7500) return; this.hints++; this.quiet = performance.now(); const n = this.s.phase === 'pay' ? this.purse.firstChild : this.s.items.length >= 3 ? this.heart : this.eye; this.hinted = n; n?.classList.add('tl-look'); setTimeout(() => this.stopHint(), 3200); }
+  get occupied() { return !this.alive || document.hidden || !!this.held || !!this.card || !!this.finishing || !!this.rolling || this.hand.out || speech.isSpeaking(); }
+  /** What could be next stirs; after a longer stall the hand really does it: a toy over the glass, the heart, a coin into the drawer. */
+  hint() {
+    const paying = this.s.phase === 'pay', n = paying ? this.purse.firstChild : this.s.items.length >= 3 ? this.heart : this.eye; this.stopHint(); this.hinted = n; n?.classList.add('tl-look'); clearTimeout(this.looked); this.looked = setTimeout(() => this.stopHint(), 3200);
+    if (this.patience.shown < 2) return; const toy = this.toys.find(Boolean), to = n && this.at(n);
+    if (paying) this.hand.show(to, mid(this.L.drawer)); else if (n === this.eye && toy) this.hand.show(this.at(toy.el), mid(this.L.eye)); else if (to) this.hand.show(to);
+  }
   stopHint() { this.hinted?.classList.remove('tl-look'); this.hinted = null; }
   async leave() { if (this.s) { const keep = { ...this.kept }; delete keep.half; await saveTill(keep); } }
-  destroy() { this.alive = false; clearInterval(this.idle); for (const t of this.timers) clearTimeout(t); if (this.held?.raf) cancelAnimationFrame(this.held.raf); this.observer?.disconnect(); this.chrome?.disconnect(); this.sheetPaper?.destroy(); this.home?.destroy?.(); this.mute?.destroy?.(); speech.cancel?.(); this.root?.remove(); }
+  destroy() { this.alive = false; clearInterval(this.idle); clearTimeout(this.looked); this.hand?.destroy(); for (const t of this.timers) clearTimeout(t); if (this.held?.raf) cancelAnimationFrame(this.held.raf); this.observer?.disconnect(); this.chrome?.disconnect(); this.sheetPaper?.destroy(); this.home?.destroy?.(); this.mute?.destroy?.(); speech.cancel?.(); this.root?.remove(); }
 }
 
 let game = null;

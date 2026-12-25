@@ -43,7 +43,7 @@ export default class Birthday {
   paintBack(b, s) { b.cover(s.tall ? 'party-tall' : 'party', s.W, s.H, 1); }
   toCake(p) { return [(p[0] - this.cx) / this.cw, (p[1] - this.topY) / this.cw]; }
   toPage(p) { return [this.cx + p[0] * this.cw, this.topY + p[1] * this.cw]; }
-  start() { this.from = this.s.clock; if (this.phase === 'choose') { this.s.play('chime'); this.s.cue(500, () => this.s.say('story_party_who')); } else { this.wait(); this.arriveCake(0); } this.tools(); }
+  start() { this.from = this.s.clock; if (this.phase === 'choose') { this.cakeAt = this.from - 9999; this.s.play('chime'); this.s.cue(500, () => this.s.say('story_party_who')); } else { this.wait(); this.arriveCake(0); } this.tools(); }
   arriveCake(ms = 420) { this.cakeAt = this.s.clock + ms; this.s.cue(ms + 380, () => { this.s.play('shop_thunk'); this.jolt = this.s.clock; }); }
   friends() { const { w, tall } = this.s; return ['bear', 'cat', 'daddy'].map((who, i) => ({ who, x: w * (tall ? [.2, .5, .8][i] : [.22, .5, .78][i]), y: this.table + .01 })); }
 
@@ -73,13 +73,13 @@ export default class Birthday {
     if (this.free && far(p, this.card) < .15) { this.settle(); return; }
     if (far(p, this.card) < .13) { this.cardJump = s.clock; this.speak(this.want); s.play('tap'); return; }
     if (far(p, [this.seat[0], this.seat[1] - this.size * .5]) < this.size * .5) { this.hop = s.clock; s.play(WHO[this.who].voice); return; }
-    this.jolt = s.clock; s.play('shop_wobble');
+    this.patience.fumble(); this.jolt = s.clock; s.play('shop_wobble');
   }
   nearest(p) { return this.friends().reduce((a, b) => Math.abs(b.x - p[0]) < Math.abs(a.x - p[0]) ? b : a).who; }
   choose(who) {
     if (this.phase !== 'choose') return; const s = this.s;
     this.who = who; this.want = this.free ? 0 : wanted(who, this.times[who] || 0); this.phase = 'candles'; this.chosenAt = s.clock; this.fromX = this.friends().find(f => f.who === who).x;
-    s.play('cheer'); this.arriveCake(700); s.cue(1500, () => { this.cardJump = s.clock; s.play('unwrap'); }); s.cue(1900, () => { if (this.want) this.speak(this.want); }); this.changed(); this.tools();
+    s.play('cheer'); this.slideAt = s.clock; s.cue(700, () => { s.play('shop_thunk'); this.jolt = s.clock; }); s.cue(1500, () => { this.cardJump = s.clock; s.play('unwrap'); }); s.cue(1900, () => { if (this.want) this.speak(this.want); }); this.changed(); this.tools();
   }
 
   // -------------------------------------------------------------------- candles
@@ -152,7 +152,7 @@ export default class Birthday {
     this.fallen = this.fallen.filter(f => s.clock - f.at < 1300); this.puffs = this.puffs.filter(f => s.clock - f.at < 900);
     if (this.phase === 'candles' && this.free && this.marks.length && this.patience.shown > 1 && this.patience.quiet > 6000 && !s.hand) { this.settle(); return; }
     if (this.phase === 'candles' && !this.free && this.marks.length === this.want && !s.hand && this.quietAt && s.clock - this.quietAt > (s.calm ? 900 : 1500)) { this.right(); return; }
-    if (this.patience.tick(dt, this.phase + ':' + this.marks.length, !!s.hand || !['candles', 'blow', 'choose'].includes(this.phase))) this.help();
+    if (this.patience.tick(dt, this.phase + ':' + this.marks.length + ':' + this.marks.filter(m => m.out).length, !!s.hand || !['candles', 'blow', 'choose'].includes(this.phase))) this.help();
   }
   help() {
     const s = this.s, second = this.patience.shown > 1;
@@ -184,13 +184,14 @@ export default class Birthday {
     }
     if (leaves(this)) this.leftovers(b, t); if (this.guestAt) this.guest(b, t);
     ctx.restore();
-    if (this.who && !this.guestAt) this.cake(b, t); if (this.who && this.phase !== 'choose') this.paintCard(b, t);
+    // The cake is on the table while she is asked who it is for, and goes to whoever she says.
+    if (!this.guestAt) this.cake(b, t); if (this.who && this.phase !== 'choose') this.paintCard(b, t);
     if (this.dark > .01) this.night(b, t);
     for (const f of this.puffs) { const k = (t - f.at) / 900; for (let i = 0; i < 3; i++) b.dot(f.x + Math.sin(k * 7 + i * 2) * .014, f.y - k * .12 - i * .014, .012 * (1 - k) + .003, `rgba(236,232,240,${.7 * (1 - k)})`); }
   }
   cake(b, t) {
     const s = this.s, k = this.cakeAt === undefined ? 1 : clamp((t - this.cakeAt) / 420); if (k <= 0) return;
-    const slide = (1 - ease(k)) * (s.w - this.cx + this.cw), j = this.jolt ? clamp((t - this.jolt) / 420) : 1, sq = j < 1 && !s.calm ? Math.sin(j * Math.PI * 2) * .05 * (1 - j) : 0;
+    const slide = (1 - ease(k)) * (s.w - this.cx + this.cw) + (this.who && !this.slideAt ? 0 : (1 - ease((t - (this.slideAt ?? t)) / 700)) * (s.w * .5 - this.cx)), j = this.jolt ? clamp((t - this.jolt) / 420) : 1, sq = j < 1 && !s.calm ? Math.sin(j * Math.PI * 2) * .05 * (1 - j) : 0;
     b.put('cake', this.cx + slide, this.foot, { w: this.cw, sy: 1 + sq, sx: 1 - sq * .6 });
     if (k < 1) return; const list = [...this.marks].sort((m, n) => this.lowest(m.p)[1] - this.lowest(n.p)[1]);
     const spare = this.spares(); for (const m of list) this.candle(b, m, t, spare.includes(m) ? this.lean(t) : 0);

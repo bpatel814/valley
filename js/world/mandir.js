@@ -376,12 +376,12 @@ export function openMandir(host, onBack, { from } = {}) {
       if (step() === 'aarti' && state.aartiPhase !== 'circle') return;
       if (state.pointer !== null || singing() || state.lighting) return quietFor(4000);
       if (!state.helping) return help('quiet');
-      if (state.nudges >= 3) return;
-      state.nudges++;
-      sayStep();
+      // Three times with Ba's voice. After that it is only shown, now and then, for as long as she sits there.
+      const hushed = ++state.nudges > 3;
+      if (!hushed) sayStep();
       if (inCircle()) orbit();
       else pointTo(nextTarget());
-      quietFor(12000);
+      quietFor(state.nudges < 3 ? 12000 : 26000);
     }, ms);
   }
   /** A step's own counts start over the moment the one before it is done, so a quick

@@ -70,6 +70,12 @@ export function tryHelp(cause, help) {
   const clue = { blanket: { spider: 'legs', nose: 'blown', flower: 'blown' }, tissue: { flower: 'petals' }, snack: { bell: 'jingles', spider: 'shares' }, bandage: {} }[help]?.[cause] || 'nothing';
   return { better: false, clue };
 }
+/** What to show somebody who has stopped: first how to find out, then what to do about it. */
+export function nextStep(cause, { found = false, looked = new Set() } = {}) {
+  const c = CAUSES[cause]; if (!c) return null;
+  if (!found) { const first = { shiver: 'thermometer', sneeze: 'earlight', tummy: 'stethoscope' }[c.sign]; if (first && !looked.has(first)) return { tool: first, finding: true }; if (c.hides) return { tool: 'earlight', finding: true }; }
+  return HELP_TOOLS.includes(c.fix) ? { tool: c.fix } : { hand: c.fix };
+}
 /** Something better for busy paws when the wish to nibble comes back. All of them work. */
 export const BUSY = Object.freeze([
   { id: 'carrot', art: ART + 'next/shop/carrot.webp', sound: 'crunch', label: 'A crunchy carrot' },

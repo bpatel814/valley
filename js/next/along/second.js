@@ -133,7 +133,7 @@ export class ShareAct extends Act {
   }
   touch(kind, _at, px) { if (kind !== 'down') return; const f = this.friends.find(q => this.s.hit(q, px.x, px.y, 18)); if (f || this.phase === 'after') { this.taps++; this.chosen = f; } if (f && this.phase === 'after') void this.s.hop(f, {}, { high: 7, ms: 320 }).then(() => this.s.play(f.sound), () => {}); }
   async give(f) {
-    const s = this.s, me = this.me, b = me.puppet.box, i = this.given++, spot = { x: b.x + b.w * ((i % 3) + 0.5) / 3, y: b.y + b.h * (Math.floor(i / 3) % 3 + 0.5) / 3 }, o = me.puppet.spot(me.from), k = me.size / 100, m = me.puppet.flip ? -1 : 1; me.puppet.bite(spot.x, spot.y, Math.max(12, Math.max(b.w, b.h) / 5.4)); s.play('nibble');
+    const s = this.s, me = this.me, b = me.puppet.box, i = this.given++, spot = { x: b.x + b.w * ((i % 3) + 0.5) / 3, y: b.y + b.h * (Math.floor(i / 3) % 3 + 0.5) / 3 }, o = me.puppet.spot(me.from), k = me.size / 100, m = me.puppet.flip ? -1 : 1; const r = Math.max(12, Math.max(b.w, b.h) / 5.4); me.puppet.bite(spot.x, spot.y, r); me.puppet.loose(r * r * 1.7); s.play('nibble');
     const c = me.puppet.lines[i % me.puppet.lines.length]?.c || '#c8650f', bite = { c, x: s.X(me.x + (spot.x - o.x) * k * m / s.wide), y: s.Y(me.y + (o.y - spot.y) * k), t: 0 }; f.bites.push(bite); await s.to(bite, { t: 1 }, 460, 'both'); s.play('pop'); this.room.count(f.bites.length); void s.hop(f, {}, { high: 4, ms: 260 });
   }
   async play() {

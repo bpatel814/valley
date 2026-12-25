@@ -26,7 +26,8 @@ import { paintInk, paintPlain } from '../ink-paint.js';
 import { Land } from './land.js';
 import { Crawler } from './crawler.js';
 import { Crawl, Free, inTheWay, moments, thin, tune } from './crawl.js';
-import { LEGS, GROUND, PITCH, START, WIDE, dayOf } from './paths.js';
+import { LEGS, GROUND, PITCH, START, WIDE, dayOf, someWay } from './paths.js';
+import { Patience } from '../patience.js';
 const put = x => START + (x - 3) * WIDE;     // a spot of a path as it was drawn up in paths.js
 import { ROAD, LINE, DOTS, loadCrawl, saveCrawl, walked, hatches, flown } from './save.js';
 
@@ -36,7 +37,7 @@ const ART = {
   cocoon: 'characters/cocoon', open: 'characters/cocoon_open', butterfly: 'characters/butterfly_open',
 };
 const EDGE = 3.2, BITE = 6.5, INK = 1.2;          // her line, in hundredths of the page
-const LIGHT_MS = 5000, SHOW_MS = 12500;
+const LIGHT_MS = 5000, SHOW_MS = 9000;
 const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19];
 const el = (cls, tag = 'div') => Object.assign(document.createElement(tag), { className: cls });
 const calm = () => settings.get().reducedMotion || document.documentElement.classList.contains('reduced-motion') || !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -52,8 +53,8 @@ function pluck(high, loud = 0.13) {
   playTine(pitch, loud);
 }
 
-class Garden {
-  constructor(host) { this.host = host; this.alive = true; this.phase = 'open'; this.fading = []; this.baked = LEGS.map(() => null); this.quiet = 0; this.hints = 0; this.taps = 0; this.night = 0; this.inkAlpha = 1; this.img = {}; this.flowers = []; this.flock = []; }
+export class Garden {
+  constructor(host) { this.host = host; this.alive = true; this.phase = 'open'; this.fading = []; this.baked = LEGS.map(() => null); this.quiet = 0; this.help = new Patience(LIGHT_MS, SHOW_MS); this.taps = 0; this.night = 0; this.inkAlpha = 1; this.img = {}; this.flowers = []; this.flock = []; }
   color(leg) { return CRAYONS[(leg + this.save.count) % CRAYONS.length]; }
 
   async start() {
@@ -74,10 +75,10 @@ class Garden {
 
   // --------------------------------------------------------------- one stretch
   begin(first = false) {
-    const { save, cat, s } = this, leg = this.leg = save.leg; this.day = dayOf(save.count); this.track = null; this.helped = false; this.misses = 0; this.hints = 0; this.quiet = 0; this.shown = 0;
+    const { save, cat, s } = this, leg = this.leg = save.leg; this.day = dayOf(save.count); this.track = null; this.helped = false; this.misses = 0; this.shown = 0; this.show = null;
     if (leg >= LEGS.length) { this.settle(LEGS.length - 1, true); s.cam = LEGS.length - 1 + s.slide; this.phase = 'wrap'; void s.script(() => this.wrap()); return; }
     if (first) { this.settle(leg); s.cam = leg; }
-    const L = this.L = this.day[leg], x0 = leg * PITCH; this.crawl = new (L.free ? Free : Crawl)(L.points, { stage: save.level, reach: L.reach, at: save.at, spot: save.spot && { x: save.spot[0], y: save.spot[1] } });
+    const L = this.L = this.day[leg], x0 = leg * PITCH; this.crawl = new (L.free ? Free : Crawl)(L.points, { stage: save.level, reach: L.reach, at: save.at, spot: save.spot && { x: save.spot[0], y: save.spot[1] }, waiting: save.wait });
     this.leaves = L.spots.map((p, i) => ({ i, w: p.w, x: x0 + p.x, y: p.y, eaten: this.hadOne(L, p, save, leg), t: Math.random() * 9 }));
     this.phase = 'draw'; this.glow = L.free ? null : { t: -500, from: this.crawl.at, to: Math.min(L.points.length - 1, this.crawl.at + 46) };
     if (first && leg === 0 && !save.at) void s.script(() => this.hatch());
@@ -100,7 +101,7 @@ class Garden {
   here(p) { const q = this.s.at(p.x, p.y); return { x: q.x - this.leg * PITCH, y: q.py }; }
   down(p) {
     this.taps++; this.finger = this.s.at(p.x, p.y); this.touched = true; if (this.phase !== 'draw') { this.poke(p); return; }
-    const kind = this.crawl.down(this.here(p)), { cat } = this; this.quiet = 0; this.show = null; this.line = { kind, done: 0 }; bus.emit('stroke:start', { x: p.x, y: p.y, v: 0 });
+    const kind = this.crawl.down(this.here(p)), { cat } = this; this.help.touch(); this.show = null; this.glow = null; this.line = { kind, done: 0 }; bus.emit('stroke:start', { x: p.x, y: p.y, v: 0 });
     if (kind === 'on') { cat.look('happy', 700); sfx.play('ink_touch'); } else cat.side = this.finger.x < cat.where().x ? -1 : 1;
   }
   move(p) {
@@ -109,8 +110,10 @@ class Garden {
   }
   /** He sets off along whatever of it he may walk. */
   follow() {
-    const l = this.crawl.live, line = this.line, x0 = this.leg * PITCH; if (!l || !line || line.kind !== 'on') return;
-    if (l.dizzy) { if (!line.dizzy) { line.dizzy = true; const t = this.cat.trail; if (line.done) t.length = Math.max(1, t.length - line.done); this.cat.spin = 1; this.cat.look('sleepy', 1100); this.misses++; this.s.play('boing'); const w = this.cat.where(); this.s.stars(w.x, w.up + 6, 6); } return; }
+    const l = this.crawl.live, line = this.line, x0 = this.leg * PITCH; if (!l || !line || !l.on) return;
+    // She began behind him and has just come past: he climbs on.
+    if (line.kind !== 'on') { line.kind = 'on'; line.done = l.join; this.cat.look('happy', 700); }
+    if (l.dizzy) { if (!line.dizzy) { line.dizzy = true; const t = this.cat.trail, keep = l.fair ? l.fair.n : l.join || 0; if (line.done > keep) { t.length = Math.max(1, t.length - (line.done - keep)); line.done = keep; } this.cat.spin = 1; this.cat.look('sleepy', 1100); this.misses++; this.s.play('boing'); const w = this.cat.where(); this.s.stars(w.x, w.up + 6, 6); } return; }
     while (line.done < l.good) { const q = l.pts[line.done++]; this.cat.push(x0 + q.x, q.y, this.crawl.at, this.leg); }
     if (this.crawl.done) this.arrived();
   }
@@ -120,26 +123,39 @@ class Garden {
     this.touched = false; bus.emit('stroke:end', {}); if (!this.line || this.phase !== 'draw') this.line = null; else this.settleLine(); if (this.turned) this.fitNow();
   }
   settleLine() {
-    const { save } = this, leg = this.leg, line = this.line; this.follow(); if (this.phase !== 'draw') return; const r = this.crawl.up(); this.line = null; this.quiet = 0; if (!r) return;
+    const { save } = this, leg = this.leg, line = this.line; this.follow(); if (this.phase !== 'draw') return; const join = this.crawl.live?.join || 0, r = this.crawl.up(); this.line = null; this.help.touch(); if (!r) return;
     if (r.turned && r.pts.length > 1) for (const q of r.pts) this.cat.push(leg * PITCH + q.x, q.y, this.crawl.at, leg);
+    // The end of it ran away from the way: he comes back to where it left.
+    else if (line.kind === 'on' && line.done - join > r.pts.length) { const t = this.cat.trail; t.length = Math.max(1, t.length - (line.done - join - r.pts.length)); }
     if (this.crawl.done) { this.crawl.live = null; this.arrived(r); return; }
-    if (r.pts.length > 1) this.keepLine(leg, r.pts);
+    this.keep(leg, r);
     const sky = r.kind === 'away' && r.rest.length > 1 && !inTheWay(r.rest, this.L.free ? [] : this.L.points, this.crawl.at);
     // Up in the sky, out of his way: hers. It stays, it buys nothing and it costs nothing.
     if (sky) { if (save.own[leg].length < 40) { save.own[leg].push(thin(r.rest).map(q => [q.x, q.y])); this.baked[leg] = null; this.s.play('pop'); } }
-    else {
+    else if (r.held) {
+      // Drawn further on than he has come. It waits there for him, and one light runs to it.
+      this.s.play('pop'); const w = this.crawl.waiting.at(-1); if (w) this.glow = { t: 0, from: this.crawl.at, to: Math.max(this.crawl.at + 8, w.from) };
+    } else {
       if (r.rest.length > 5) this.fading.push({ leg, pts: r.rest, t: 0, c: line.dizzy ? '#b9a08c' : '#c9b9a6' });
-      if (r.gained > 6) this.hints = 0; else if (r.kind !== 'dizzy' && r.rest.length > 5) { this.misses++; if (line.kind === 'end') this.puzzled(); }
+      // A tap, a tangle, a line he cannot walk: she is trying. After a few the hand shows it soon.
+      if (r.gained <= 6) { this.help.fumble(); if (r.kind !== 'dizzy' && r.rest.length > 5) { this.misses++; if (line.kind === 'end') this.puzzled(); } }
     }
     save.at = this.crawl.at; save.spot = this.crawl.at ? [this.crawl.spot.x, this.crawl.spot.y] : null; void saveCrawl(save);
+  }
+  /** All of it that is his way now, and all that is still waiting for him. */
+  keep(leg, r) {
+    const { save, cat } = this; if (r.before?.length > 4) { save.ink[leg].unshift(thin(r.before).map(q => [q.x, q.y])); this.baked[leg] = null; } if (r.pts.length > 1) this.keepLine(leg, r.pts);
+    for (const w of r.walk || []) { w.pts.forEach((q, i) => cat.push(leg * PITCH + q.x, q.y, Math.round(w.from + (w.to - w.from) * i / Math.max(1, w.pts.length - 1)), leg)); this.keepLine(leg, w.pts); }
+    for (const pts of r.passed || []) if (pts.length > 1 && save.own[leg].length < 40) { save.own[leg].push(thin(pts).map(q => [q.x, q.y])); this.baked[leg] = null; }
+    const wait = (this.crawl.waiting || []).map(w => thin(w.pts).map(q => [q.x, q.y])); if (wait.length || save.wait.length) this.baked[leg] = null; save.wait = wait;
   }
   keepLine(leg, pts) { this.save.ink[leg].push(thin(pts).map(q => [q.x, q.y])); this.baked[leg] = null; }
   /** She drew from the flower to him. Nobody is there. He looks, and waits. */
   puzzled() { const { s, cat } = this; if (this.nodding) return; this.nodding = true; void s.script(async () => { s.play('squeak'); cat.side = 1; for (let i = 0; i < 4; i++) await s.to(cat, { nod: i % 2 ? 0.22 : -0.22 }, 110); await s.to(cat, { nod: 0 }, 90); this.nodding = false; this.glow = { t: 0, from: this.crawl.at, to: Math.min(this.crawl.way.length - 1, this.crawl.at + 34) }; }); }
 
   arrived(done = null) {
-    const { save } = this, leg = this.leg, r = done || this.crawl.up(); this.line = null; this.phase = 'walk'; if (r?.pts.length > 1) this.keepLine(leg, r.pts); const helped = this.helped || this.misses >= 4;
-    const next = JSON.parse(JSON.stringify(save)); if (!this.L.free) walked(next, { helped }); Object.assign(save, next, { leg: leg + 1, at: 0, spot: null }); if (leg + 1 >= LEGS.length) hatches(save); void saveCrawl(save); bus.emit('crawl:walked', { leg, helped }); void this.s.script(() => this.payoff(leg));
+    const { save } = this, leg = this.leg, r = done || this.crawl.up(); this.line = null; this.phase = 'walk'; if (r) this.keep(leg, r); const helped = this.helped || this.misses >= 4;
+    const next = JSON.parse(JSON.stringify(save)); if (!this.L.free) walked(next, { helped }); Object.assign(save, next, { leg: leg + 1, at: 0, spot: null, wait: [] }); if (leg + 1 >= LEGS.length) hatches(save); void saveCrawl(save); bus.emit('crawl:walked', { leg, helped }); void this.s.script(() => this.payoff(leg));
   }
 
   // --------------------------------------------------------------- what her line does
@@ -270,17 +286,22 @@ class Garden {
     if (this.glow && (this.glow.t += dt) > 1300) this.glow = null; if (this.show && (this.show.t += dt) > this.show.ms + 500) this.show = null;
     const t = s.t; for (const b of this.flock) { b.loop = Math.max(0, (b.loop || 0) - dt / 900); const cx = s.left + b.home.x / s.zoom + Math.sin(t / 2600 + b.seed) * 9, cy = b.home.y + Math.sin(t / 1300 + b.seed * 2) * 5; b.px = cx + Math.sin(b.loop * 6.283) * 7; b.py = Math.min(cy, s.Y(0) / s.u - 12) + (1 - Math.cos(b.loop * 6.283)) * 7; b.lean = Math.cos(t / 2600 + b.seed) * 0.2 + b.loop * 6.283; }
     if (this.phase !== 'draw') return;
-    // Help comes from stillness, never while her hand is moving: one light, then one showing.
-    if (this.line) { this.quiet = 0; if (this.crawl.lost && !this.line.told) { this.line.told = true; cat.look('idle'); cat.side = 1; } return; }
-    this.quiet += cat.there ? dt : 0; const c = this.crawl;
-    if (this.L.free) { if (this.hints < 2 && this.quiet > (this.hints ? SHOW_MS : LIGHT_MS)) { this.hints++; this.wave = 1500; this.peer(); } this.wave = Math.max(0, (this.wave || 0) - dt); return; } if (this.hints === 0 && this.quiet > LIGHT_MS) { this.hints = 1; this.glow = { t: 0, from: c.at, to: Math.min(c.way.length - 1, c.at + 36) }; this.peer(); }
-    else if (this.hints === 1 && this.quiet > SHOW_MS) { this.hints = 2; this.shown++; this.helped = this.helped || this.shown > 1; const from = c.at, to = Math.min(c.way.length - 1, c.at + Math.round(52 / s.zoom ** 0.6)); this.show = { t: 0, from, to, ms: (to - from) * 42 + 300 }; }
+    // Help comes from stillness, never while her hand is moving (patience.js).
+    if (this.line) { if (this.crawl.lost && !this.line.told) { this.line.told = true; cat.look('idle'); cat.side = 1; } }
+    this.wave = Math.max(0, (this.wave || 0) - dt);
+    // However far he has come, and whatever of hers is waiting for him: a step on, and help starts again.
+    const c = this.crawl, far = this.L.free ? this.save.ink[this.leg].length : c.at + ':' + c.waiting.length;
+    if (this.help.tick(dt, this.leg + ':' + far, !!this.line || !cat.there || !!this.show || !!this.nodding || this.sliding)) this.offer();
   }
   /** Upright, only part of a stretch fits. The garden moves when her hand is up, never under it. */
   pan(dt) {
     const { s, cat } = this; if (!s.slide || ['open', 'fly'].includes(this.phase)) return; const leg = Math.min(5, this.leg), head = () => cat.where().x; let goal = null, ease = 300;
     if (this.track) { goal = this.track() - s.span * 0.46; ease = 190; }
-    else if (this.phase === 'draw' && !this.line && cat.there) { const x = head(), at = (x - s.left) / s.span; if (at > 0.5 || at < 0.08) this.sliding = true; if (this.sliding) goal = x - s.span * 0.2; }
+    else if (this.phase === 'draw' && !this.line && cat.there) {
+      // What she is to draw next is always on the page: a loop goes back over his head before it goes on.
+      const x = head(), at = (x - s.left) / s.span, x0 = this.leg * PITCH, { lo, hi } = this.crawl.next || { lo: x - x0, hi: x - x0 };
+      if (at > 0.5 || at < 0.08 || x0 + lo < s.left + 3 || x0 + hi > s.left + s.span - 3) this.sliding = true; if (this.sliding) goal = Math.min(x - s.span * 0.2, x0 + lo - 7);
+    }
     if (goal == null) return; const to = clamp((goal + EDGE) / PITCH, leg, leg + s.slide); s.cam += (to - s.cam) * Math.min(1, dt / ease); if (this.phase === 'draw' && Math.abs(s.cam - to) < 0.003) { s.cam = to; this.sliding = false; }
   }
   /** On her own way things happen where her line takes him: into the pond, or too near a cat. */
@@ -289,8 +310,17 @@ class Garden {
     if (this.L.over === 'pond' && x > 14 && x < 90 && w.y > 47.5) { this.wet = (this.wet || 0) - dt; if (this.wet <= 0) { this.wet = 330; s.splash(w.x, 0, 0.8); cat.look('happy', 500); } }
     const c = this.chellar; if (this.L.over === 'cat' && c && !c.booped && Math.abs(w.x - c.x) < 11 && w.y > 24) { c.booped = true; s.pose(c, this.img.catreach); s.play('meow'); cat.spin = 1; s.stars(w.x, s.up(w.y) + 4, 5); void s.script(async () => { await s.wait(900); s.play('giggle'); s.pose(c, this.img.catlaugh); await s.wait(1500); s.pose(c, this.img.catwow); }); }
   }
+  /** First one light runs from him to where it goes next. After that the hand draws it, really: the
+   * very next bend of the way. Where no way is drawn it draws some line from him to the flower, a
+   * different one each time, because any line will do. */
+  offer() {
+    const { s, help } = this, c = this.crawl; if (help.shown === 1) { if (this.L.free) this.wave = 1500; else this.glow = { t: 0, from: c.at, to: Math.min(c.way.length - 1, c.at + 36) }; this.peer(); return; }
+    if (!help.hushed) this.peer(); this.wave = 1500;
+    if (this.L.free) { const edge = s.left - this.leg * PITCH + s.span - 7, pts = someWay(c.spot, c.end, this.ways = (this.ways || 0) + 1).filter(p => p.x < edge); if (pts.length > 8) this.show = { t: 0, pts, ms: pts.length * 34 + 300 }; return; }
+    this.shown++; this.helped = this.helped || this.shown > 1; const from = c.at, to = Math.min(c.way.length - 1, from + Math.round(52 / s.zoom ** 0.6)); this.show = { t: 0, pts: c.way.slice(from, to + 1), ms: (to - from) * 42 + 300 };
+  }
   /** A little hop: here I am. */
-  peer() { const { s, cat } = this; cat.look('happy', 900); s.play('tiny_peep'); void s.script(async () => { await s.to(cat, { big: 1.16 }, 180, 'out'); await s.to(cat, { big: 1 }, 260, 'back'); }); }
+  peer() { const { s, cat } = this; cat.look('happy', 900); if (!this.help.hushed) s.play('tiny_peep'); void s.script(async () => { await s.to(cat, { big: 1.16 }, 180, 'out'); await s.to(cat, { big: 1 }, 260, 'back'); }); }
 
   // --------------------------------------------------------------- painting
   /** What stands behind her line: the pond, the snail, the tree, the way itself. */
@@ -325,7 +355,7 @@ class Garden {
     const [ex, ey] = pt(way.length - 1), r = s.u * (2.6 + Math.sin(s.t / 380) * 0.35 + (this.wave ? Math.abs(Math.sin(this.wave / 120)) * 1.6 : 0)); if (this.leg < 4) { g.fillStyle = '#ff9fb2'; g.strokeStyle = '#4b2e24'; g.lineWidth = s.u * 0.45; g.beginPath(); g.arc(ex, ey - r, r, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#ffd45c'; g.beginPath(); g.arc(ex, ey - r, r * 0.42, 0, 7); g.fill(); }
     // One light runs ahead of him, once.
     if (this.glow && this.glow.t > 0 && !this.line) { const q = this.glow, v = q.t / 1300, j = Math.round(q.from + (q.to - q.from) * v), a = Math.max(q.from, j - 14); g.globalAlpha = Math.min(1, 4 * v, 4 * (1 - v)); trace(a, j); g.strokeStyle = '#ffd45c'; g.lineWidth = s.k * 2.4; g.stroke(); const [x, y] = pt(j); g.fillStyle = '#fffdf6'; g.beginPath(); g.arc(x, y, s.k * 1.7, 0, 7); g.fill(); g.globalAlpha = 1; }
-    if (this.show) { const q = this.show, v = clamp((q.t - 200) / q.ms, 0, 1), j = Math.round(q.from + (q.to - q.from) * v), [x, y] = pt(j); g.globalAlpha = q.t > q.ms ? 1 - (q.t - q.ms) / 500 : 1; trace(q.from, Math.max(q.from + 1, j)); g.strokeStyle = this.color(this.leg); g.setLineDash([1, s.k * 2.2]); g.lineWidth = s.k * 1.2; g.stroke(); g.setLineDash([]); const h = s.u * 11; if (this.img.hand) g.drawImage(this.img.hand, x - h * 0.4, y - h * 0.18, h, h); }
+    if (this.show) { const q = this.show, v = clamp((q.t - 200) / q.ms, 0, 1), j = Math.round((q.pts.length - 1) * v), on = i => [s.X(x0 + q.pts[i].x), s.PY(q.pts[i].y)], [x, y] = on(j); g.globalAlpha = q.t > q.ms ? Math.max(0, 1 - (q.t - q.ms) / 500) : 1; g.beginPath(); for (let i = 0; i <= Math.max(1, j); i++) i ? g.lineTo(...on(i)) : g.moveTo(...on(i)); g.strokeStyle = this.color(this.leg); g.setLineDash([1, s.k * 2.2]); g.lineWidth = s.k * 1.2; g.stroke(); g.setLineDash([]); const h = s.u * 11; if (this.img.hand) g.drawImage(this.img.hand, x - h * 0.4, y - h * 0.18, h, h); }
     g.restore();
   }
   paintLeaves(g) {
@@ -334,10 +364,10 @@ class Garden {
   paintLive(g) { const l = this.crawl.live, on = this.line.kind === 'on' && !l.dizzy, pts = this.px(this.leg, l.pts); paintPlain(g, pts, { color: '#fffdf6', width: (INK + 0.7) * this.s.k }); paintInk(g, pts, { color: on ? this.color(this.leg) : '#a48f7d', width: INK * this.s.k, kind: 'crayon', seed: this.save.ink[this.leg].length + 1 }); }
   /** Her kept lines, one picture for each screen of the garden. */
   paintLines(g, leg) {
-    const { s, save } = this, lines = save.ink[leg], own = save.own[leg]; if (!lines.length && !own.length) return; const W = PITCH * s.k, pad = W * 0.08, H = Math.min(s.H, s.ground + 9 * s.ky), q = Math.min(1.5, s.dpr) * (Math.abs(s.cam - leg) < 0.95 ? 1 : 0.72);
+    const { s, save } = this, lines = save.ink[leg], own = save.own[leg], wait = leg === save.leg ? save.wait : []; if (!lines.length && !own.length && !wait.length) return; const W = PITCH * s.k, pad = W * 0.08, H = Math.min(s.H, s.ground + 9 * s.ky), q = Math.min(1.5, s.dpr) * (Math.abs(s.cam - leg) < 0.95 ? 1 : 0.72);
     if (!this.baked[leg]) {
       const c = Object.assign(document.createElement('canvas'), { width: Math.round((W + pad * 2) * q), height: Math.round(H * q) }), x = c.getContext('2d'); if (!x) return; x.scale(q, q); const spot = ([px, py]) => ({ x: (px + EDGE) * s.k + pad, y: s.PY(py), p: 0.5 });
-      [...lines.map(l => [l, this.color(leg)]), ...own.map((l, i) => [l, CRAYONS[(leg + i + 2) % 6]])].forEach(([l, color], i) => { const pts = l.map(spot); paintPlain(x, pts, { color: '#fffdf6', width: (INK + 0.7) * s.k }); paintInk(x, pts, { color, width: INK * s.k, kind: 'crayon', seed: i + 1 }); }); this.baked[leg] = c;
+      [...[...lines, ...wait].map(l => [l, this.color(leg)]), ...own.map((l, i) => [l, CRAYONS[(leg + i + 2) % 6]])].forEach(([l, color], i) => { const pts = l.map(spot); paintPlain(x, pts, { color: '#fffdf6', width: (INK + 0.7) * s.k }); paintInk(x, pts, { color, width: INK * s.k, kind: 'crayon', seed: i + 1 }); }); this.baked[leg] = c;
     }
     const shift = leg === 4 && this.snail ? this.snail.dx : 0; g.drawImage(this.baked[leg], s.X(leg * PITCH - EDGE + shift) - pad, 0, W + pad * 2, H);
   }

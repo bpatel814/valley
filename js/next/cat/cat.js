@@ -10,6 +10,7 @@ import { loadCat, saveCat } from './save.js';
 import { catLayout, spots, along, printSpots } from './layout.js';
 import { footprint, stamp, picture, forget } from './prints.js';
 import { Paper, printMarks } from '../shop/paper.js';
+import { Patience } from '../patience.js';
 
 const el = (cls, tag = 'div') => Object.assign(document.createElement(tag), { className: cls });
 function pic(src, cls = '') { const i = el(cls, 'img'); i.src = src; i.alt = ''; i.draggable = false; i.decoding = 'async'; return i; }
@@ -17,7 +18,7 @@ function press(cls, label, act) { const b = el(cls, 'button'); b.type = 'button'
 const put = (node, r) => Object.assign(node.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
 const calm = () => settings.get().reducedMotion || document.documentElement.classList.contains('reduced-motion') || !!matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const INKS = ['#e2463f', '#2f9e62', '#2f7fd0', '#8a4fd0', '#e0559b', '#33282b'];   // each shows on skin, on a paw and on the pale floor
-const IDLE_MS = 6500, TICKLE = 1500;
+const FIRST_MS = { dark: 2200, look: 10000 }, IDLE_MS = 6500, TICKLE = 1500;
 const HAND = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M24 58c-7-8-13-16-14-21-1-4 4-6 7-2l5 6V11c0-6 9-6 9 0v17c1-5 9-5 9 1 1-5 9-4 9 2 1-4 8-3 8 3 0 12-3 18-6 24Z" fill="#fffaf0" stroke="#4b3730" stroke-width="4" stroke-linejoin="round"/></svg>';
 const COOKIE = 'assets/art/final/next/shop/cookie.webp', CAT_WALK = 'assets/art/final/gags/chellar-trot.webp';
 const CAT_FACE = 'face-chellar-hold';
@@ -222,7 +223,7 @@ class Mystery {
 
   // ------------------------------------------------------------------ who was it?
   async look(back = false) {
-    const c = this.case; this.keep('look'); this.setLine(lineUp(c)); if (back) { await this.makeTrails(true); if (!this.alive) return; } if (c.trick === 'hide') this.lump(); this.setPhase('look'); if (c.trick === 'door') void this.prance(back); this.helped = 0; for (const t of this.main()) if (this.found.includes(t.who)) for (const n of t.nodes) n.classList.add('is-solved');
+    const c = this.case; this.keep('look'); this.setLine(lineUp(c)); if (back) { await this.makeTrails(true); if (!this.alive) return; } if (c.trick === 'hide') this.lump(); this.setPhase('look'); if (c.trick === 'door') void this.prance(back); for (const t of this.main()) if (this.found.includes(t.who)) for (const n of t.nodes) n.classList.add('is-solved');
     for (const n of this.floor.children) n.classList.add('is-on'); for (const id of [...this.tested, ...this.found]) if (this.line.includes(id)) this.clearFig(this.fig(id));
     if (back) { for (const f of this.figs.values()) if (f.id !== 'chellar' && !this.tested.includes(f.id) && !this.found.length) this.blame(f); return; }
     const still = () => this.alive && this.phase === 'look' && !this.held && this.case === c;
@@ -293,7 +294,7 @@ class Mystery {
       await this.until(done => {
         const t0 = performance.now(), ms = 2300; let step = -1; d.hidden = false;
         const tick = now => { if (!on()) { d.hidden = true; done(); return; } const t = Math.min(1, (now - t0) / ms), n = Math.floor((now - t0) / 260), H = this.L.door.h, W = this.L.door.w;
-          if (n !== step) { step = n; this.lastTouch = now; const src = catArt(way === 1 ? 'daddy-spin' : n % 2 ? 'daddy-walk-b' : 'daddy-walk-a'); if (!d.src.endsWith(src)) d.src = src; this.play(way === 1 ? 'whoosh' : 'heel_tap'); }
+          if (n !== step) { step = n; this.patience?.touch(); const src = catArt(way === 1 ? 'daddy-spin' : n % 2 ? 'daddy-walk-b' : 'daddy-walk-a'); if (!d.src.endsWith(src)) d.src = src; this.play(way === 1 ? 'whoosh' : 'heel_tap'); }
           d.style.height = H * .97 + 'px'; d.style.transform = `translate(${(from + (to - from) * t) * W}px,${H - Math.abs(Math.sin((now - t0) / 165)) * 9}px) translate(-50%,-100%) scaleX(${way === 1 ? Math.cos((now - t0) / 95) : 1})`; if (t >= 1) { d.hidden = true; done(); return; } requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
       if (!on()) return;
     }
@@ -370,19 +371,25 @@ class Mystery {
     this.quilt.addEventListener('click', () => { if (this.phase === 'look' && this.quilt.classList.contains('is-lump')) void this.unwrap(); });
   }
   centre(node) { const r = node.getBoundingClientRect(), o = this.root.getBoundingClientRect(); return { x: r.left - o.left + r.width / 2, y: r.top - o.top + r.height / 2 }; }
-  touched() { this.lastTouch = performance.now(); if (!this.hand.hidden) this.stopHand(); }
-  idle() { this.idleTimer = setInterval(() => { if (!this.alive || document.hidden || this.held || !this.hand.hidden) return; if (performance.now() - this.lastTouch < (this.phase === 'dark' ? 2200 : this.phase === 'look' ? 10000 : IDLE_MS)) return; this.help(); }, 400); this.touched(); }
-  help() {
+  touched() { this.patience?.touch(); if (!this.hand.hidden) this.stopHand(); }
+  /** Whoever she tries, whichever foot she is on: each is a step on, and help starts again from there. */
+  idle() {
+    const p = this.patience = new Patience(IDLE_MS, 9000); let was = performance.now();
+    this.idleTimer = setInterval(() => {
+      if (!this.alive) return; const now = performance.now(), dt = Math.min(900, now - was); was = now; p.first = FIRST_MS[this.phase] || IDLE_MS;
+      if (p.tick(dt, [this.phase, this.now, this.sheet ? !!this.paper?.marks.length : '', this.tested?.length, this.found?.length].join(':'), document.hidden || !!this.held || !this.hand.hidden || !!document.querySelector('.play-entry-cover,[role="dialog"]'))) this.help(p.shown);
+    }, 400);
+  }
+  help(n = 1) {
     const at = n => this.centre(n), L = this.L;
     if (this.phase === 'paint' && this.sheet) { const f = this.sheet.querySelector('.cm-foot').getBoundingClientRect(), o = this.root.getBoundingClientRect(), p = (x, y) => ({ x: f.left - o.left + f.width * x, y: f.top - o.top + f.height * y }); if (!this.paper?.marks.length) this.showHand(p(.38, .5), p(.62, .5), p(.5, .66)); else { const b = at(this.sheet.querySelector('.cm-next')); this.showHand(b, b); } return; }
     if (this.phase === 'ready' || this.phase === 'off') { const p = at(this.cord); this.showHand(p, { x: p.x, y: p.y + 70 }); return; }
-    if (this.phase === 'dark') { if (!this.beam && !this.torched) { this.torched = true; this.showHand({ x: L.W * .3, y: L.H * .8 }, { x: L.W * .6, y: L.H * .8 }); } return; }
-    if (this.phase === 'look') { this.helped = (this.helped || 0) + 1; const c = this.case, main = this.open()[0], on = main.after?.length ? main.after : main.spots, s = on[Math.floor(on.length / 2)]; for (const n of [...main.nodes, ...main.afterNodes]) this.hop(n, 'pulse'); if (hides(c) && this.helped > 1) { const p = at(c.trick === 'door' ? this.doorway : this.quilt.firstChild); this.showHand(p, p); return; }
+    if (this.phase === 'dark') { if (!this.beam) { this.showHand({ x: L.W * .3, y: L.H * .8 }, { x: L.W * .6, y: L.H * .8 }); } return; }
+    if (this.phase === 'look') { const c = this.case, main = this.open()[0], on = main.after?.length ? main.after : main.spots, s = on[Math.floor(on.length / 2)]; for (const n of [...main.nodes, ...main.afterNodes]) this.hop(n, 'pulse'); if (hides(c) && n > 1) { const p = at(c.trick === 'door' ? this.doorway : this.quilt.firstChild); this.showHand(p, p); return; }
       // First show the way to try, on somebody innocent. Only much later, on the one it was.
-      const left = this.line.filter(id => !this.tested.includes(id) && !this.found.includes(id)), who = this.helped < 3 ? left.find(id => !fits(c, id)) || left[0] : main.who; if (who) { this.say('cat_try'); this.showHand(at(this.fig(who).img), s); } return; }
+      const left = this.line.filter(id => !this.tested.includes(id) && !this.found.includes(id)), who = n < 3 ? left.find(id => !fits(c, id)) || left[0] : main.who; if (who) { this.say('cat_try'); this.showHand(at(this.fig(who).img), s); } return; }
     if (this.phase === 'tickle' && this.sheet) { const p = at(this.sheet.querySelector('.cm-foot')); this.showHand({ x: p.x - 60, y: p.y }, { x: p.x + 60, y: p.y + 20 }, { x: p.x - 60, y: p.y + 40 }); return; }
-    if (this.phase === 'again') { const b = this.root.querySelector('.cm-invite'); if (b) { const p = at(b); this.showHand(p, p); } return; }
-    this.lastTouch = performance.now();
+    if (this.phase === 'again') { const b = this.root.querySelector('.cm-invite'); if (b) { const p = at(b); this.showHand(p, p); } }
   }
   showHand(...points) {
     const h = this.hand; h.hidden = false; const f = p => `translate(${p.x}px,${p.y}px)`, tap = points.every(p => p.x === points[0].x && p.y === points[0].y);
@@ -391,7 +398,7 @@ class Mystery {
     if (!h.animate) { h.style.transform = f(points.at(-1)); setTimeout(() => this.stopHand(), 1600); return; }
     this.handMove = h.animate(frames, { duration: tap ? 1500 : 2200, iterations: 2, easing: 'ease-in-out' }); this.handMove.finished.then(() => this.stopHand()).catch(() => {});
   }
-  stopHand() { this.handMove?.cancel(); this.handMove = null; this.hand.hidden = true; this.lastTouch = performance.now(); }
+  stopHand() { this.handMove?.cancel(); this.handMove = null; this.hand.hidden = true; }
 
   async leave() { if (this.paper && this.now) { this.save.feet[this.now] = this.paper.marks; } if (this.case && this.savedPhase) await this.keep(); await this.kept; }
   destroy() {

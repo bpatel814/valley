@@ -16,7 +16,7 @@ export const LEVELS = Object.freeze(['road', 'line', 'dots', 'beside', 'memory']
 export const ROAD = 0, LINE = 1, DOTS = 2, BESIDE = 3, MEMORY = 4;
 /** The coach's guide for each: the last two are both blank paper. */
 export const stageOf = level => [0, 1, 2, 4, 4][Math.max(0, Math.min(MEMORY, level | 0))];
-const KEEP = 4, MADE_POINTS = 700, DAY = /^\d{4}-\d{2}-\d{2}$/, COLOR = /^#[0-9a-f]{6}$/i;
+const KEEP = 4, MOST_ASIDE = 12, MADE_POINTS = 700, DAY = /^\d{4}-\d{2}-\d{2}$/, COLOR = /^#[0-9a-f]{6}$/i;
 const whole = (n, max = 1e6) => Math.max(0, Math.min(max, Number(n) | 0));
 
 /** Pure. One finish: what her level is now, and what that finish did to it. */
@@ -61,6 +61,24 @@ export function cleanInk(value, budget = MADE_POINTS) {
 }
 const cleanMade = m => ({ at: Number(m?.at) || 0, level: whole(m?.level, MEMORY), how: ['alone', 'mended', 'helped'].includes(m?.how) ? m.how : 'helped', ...(m?.flip ? { flip: 1 } : {}), ...(m?.e ? { e: 1 } : {}), ink: cleanInk(m?.ink) });
 
+/** A page she is still at. `for`: who asked her for it, when somebody did. */
+const sheetOf = n => n && pictureById(n.id) && n.sheet && typeof n.sheet === 'object' ? { id: n.id, level: whole(n.level, MEMORY), pen: whole(n.pen, 5), sheet: n.sheet, drawn: n.drawn === true, ...(Number(n.counted) > 0 ? { counted: Number(n.counted), ...(typeof n.hung === 'string' ? { hung: n.hung.slice(0, 200) } : {}) } : {}), ...(typeof n.for === 'string' ? { for: n.for.slice(0, 24) } : {}) } : null;
+/**
+ * Pure. Which page is on the clipboard when she comes in, and what waits for her.
+ *  - asked for something (`id`): that opens. Its own half-done page if there is one. Whatever else
+ *    she was at is set aside with every line on it, never written over;
+ *  - by herself: what she left half done, the newest first.
+ * A clean sheet for somebody (`from`) is only ever the one she began for them.
+ */
+export function comeTo(state, { id = '', from = '', back = false } = {}) {
+  const now = state.now || null, pile = [...(state.aside || [])], asked = pictureById(id) ? id : '';
+  if (!asked || back && now) return { id: (now || pile.at(-1))?.id || '', resume: now || pile.pop() || null, aside: pile };
+  const mine = sheet => sheet?.id === asked && (asked !== 'own' || !from || sheet.for === from);
+  if (mine(now)) return { id: asked, resume: now, aside: pile };
+  const at = pile.findLastIndex ? pile.findLastIndex(mine) : pile.map(mine).lastIndexOf(true), resume = at >= 0 ? pile.splice(at, 1)[0] : null;
+  if (now) pile.push(now);
+  return { id: asked, resume, aside: pile.slice(-MOST_ASIDE) };
+}
 export function restoredAlong(raw) {
   const s = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
   const made = {};
@@ -70,9 +88,9 @@ export function restoredAlong(raw) {
     // The first one ever stays beside the newest few: that is how anyone sees her grow.
     if (rows.length) made[id] = rows.length > KEEP ? [rows[0], ...rows.slice(1 - KEEP)] : rows;
   }
-  const n = s.now, now = n && pictureById(n.id) && n.sheet && typeof n.sheet === 'object' ? { id: n.id, level: whole(n.level, MEMORY), pen: whole(n.pen, 5), sheet: n.sheet, drawn: n.drawn === true, ...(Number(n.counted) > 0 ? { counted: Number(n.counted), ...(typeof n.hung === 'string' ? { hung: n.hung.slice(0, 200) } : {}) } : {}) } : null;
+  const now = sheetOf(s.now), aside = (Array.isArray(s.aside) ? s.aside : []).map(sheetOf).filter(Boolean).slice(-MOST_ASIDE);
   return { v: 1, level: whole(s.level, MEMORY), cleans: (Array.isArray(s.cleans) ? s.cleans : []).filter(d => DAY.test(d)).slice(-4), helped: whole(s.helped, 1), seeded: s.seeded === true,
-    count: whole(s.count), recent: (Array.isArray(s.recent) ? s.recent : []).filter(pictureById).slice(-8), at: Number(s.at) || 0, made, now };
+    count: whole(s.count), recent: (Array.isArray(s.recent) ? s.recent : []).filter(pictureById).slice(-8), at: Number(s.at) || 0, made, now, ...(aside.length ? { aside } : {}) };
 }
 
 export async function loadAlong({ io = db } = {}) {
@@ -94,12 +112,17 @@ export function nextPictures(state, { not = null, count = 2 } = {}) {
   return PICTURES.filter(p => p.id !== not).map((p, order) => ({ p, score: (age(p) < 0 ? 0 : 20 + age(p) * 3) + (p.act === act ? 10 : 0) + order * 0.1 }))
     .sort((a, b) => a.score - b.score).slice(0, count).map(e => e.p);
 }
+/** The two wishes after a finished picture. One she had begun and left for somebody's sake goes first. */
+export function wishesAfter(state, not = null) {
+  const half = [...(state.aside || [])].reverse().find(page => page.id !== 'own' && page.id !== not), rest = nextPictures(state, { not, count: 3 });
+  return [...(half ? [pictureById(half.id)] : []), ...rest.filter(pic => pic.id !== half?.id)].slice(0, 2);
+}
 
 /** Behind the clipboard at home: the drawing room with something half done, else this one.
  * The rooms hand her on to one another themselves (js/next/draw/onward.js). */
 export async function nextDrawRoom() {
   const [along, way] = await Promise.all([loadAlong().catch(() => null), loadDraw().catch(() => null)]);
-  if (along?.now?.sheet?.strokes?.length) return 'draw-along';
+  if ([along?.now, ...(along?.aside || [])].some(page => page?.sheet?.strokes?.length)) return 'draw-along';
   if (way?.now?.lines?.length) return 'draw-room';
   return 'draw-along';
 }

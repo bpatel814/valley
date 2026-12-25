@@ -8,6 +8,7 @@ import bus from '../../world/bus.js';
 import session from '../../state/session.js';
 import speech from '../../audio/speech.js';
 import sfx from '../../audio/sfx.js';
+import { Patience } from '../patience.js';
 import { beats, renew } from '../../world/canvas-care.js';
 import { PenInput } from '../../engine/pen.js';
 import { pictureOf } from '../entry.js';
@@ -32,7 +33,7 @@ function styles() { return sheet ||= new Promise(done => { const l = el('', 'lin
 const bareArt = (who, pose) => poseArt(who, paintedPoses[who]?.includes(pose + '-barefoot') ? pose + '-barefoot' : pose);
 
 class Step {
-  constructor(host) { this.host = host; this.alive = true; this.timers = new Set(); this.said = new Map(); this.bits = []; this.dots = []; this.night = 0; this.dark = 0; this.hints = 0; this.asked = 0; this.lamps = []; this.people = []; this.sold = 0; }
+  constructor(host) { this.host = host; this.alive = true; this.timers = new Set(); this.said = new Map(); this.bits = []; this.dots = []; this.night = 0; this.dark = 0; this.patience = new Patience(6500, 8000); this.asked = 0; this.lamps = []; this.people = []; this.sold = 0; }
   later(fn, ms) { const t = setTimeout(() => { this.timers.delete(t); if (this.alive) fn(); }, ms); this.timers.add(t); return t; }
   wait(ms) { return new Promise(ok => this.later(() => ok(true), ms)); }
   play(n) { try { sfx.play(n); } catch { /* sound is never needed */ } }
@@ -68,7 +69,7 @@ class Step {
     void saveRangoli(this.s); this.idle = setInterval(() => this.hint(), 800); this.frame = requestAnimationFrame(t => this.tick(t)); r.dataset.ready = 'true';
   }
   btn(cls, label, act) { const b = el(cls, 'button'); b.type = 'button'; b.setAttribute('aria-label', label); b.addEventListener('pointerdown', e => { if (e.button > 0) return; e.preventDefault(); b.dataset.at = performance.now(); act(); }); b.addEventListener('click', e => { if (e.detail === 0 && performance.now() - (b.dataset.at || -999) > 400) act(); }); return b; }
-  stir() { this.quiet = performance.now(); if (!this.hand.hidden) { this.hand.hidden = true; this.hand.getAnimations?.().forEach(a => a.cancel()); } }
+  stir() { this.patience.touch(); if (!this.hand.hidden) { this.hand.hidden = true; this.hand.getAnimations?.().forEach(a => a.cancel()); } }
   get pattern() { return PATTERNS[this.now.pattern] || PATTERNS[0]; }
 
   // ------------------------------------------------------------------ the step itself
@@ -105,7 +106,7 @@ class Step {
     const ring = this.rings()[this.now.ring]; if (!ring) { this.dots = []; this.lampReady(); return; } this.setDots(ring);
   }
   setDots(ring, slices = null) {
-    const all = ringDots(ring, this.now.fold), rung = slices ? 0 : this.s.rung; this.ring = ring; this.full = all; this.shows = 0;
+    const all = ringDots(ring, this.now.fold), rung = slices ? 0 : this.s.rung; this.ring = ring; this.full = all;
     this.dots = dotsShown(all, rung).filter((d, i, a) => i === 0 || Math.hypot(d.x - a[0].x, d.y - a[0].y) > 4).map((d, i) => ({ ...d, at: performance.now() + i * 90, on: false })); this.only = slices; this.note = 0;
     this.dots.forEach((_, i) => this.later(() => pluck(i, .35), i * 90)); this.hopBa();
   }
@@ -217,16 +218,30 @@ class Step {
 
   // ------------------------------------------------------------------ help, by showing
   hint() {
-    if (!this.alive || document.hidden || this.live || this.held || this.cat || this.busy || this.people.length || this.root.classList.contains('is-evening') || speech.isSpeaking?.() || performance.now() - this.quiet < 7000 || this.hints >= 6 || document.querySelector('.play-entry-cover,[role="dialog"]')) return;
-    this.quiet = performance.now(); this.hints++;
-    if (this.dots.length && this.shows < 2) { this.shows++; this.showJoin(); return; } if (!this.lamp.hidden) { this.say('rg_diya'); this.showDrag(this.lamp, this.page({ x: 640, y: 830 })); return; }
-    if (this.lamps.length && this.lamps.some(l => !l.lit) && !this.now.done) { this.say('rg_light'); this.showTap(this.page(this.lamps[0])); return; } if (!this.poured && this.now.marks.some(holds)) this.showPour(); else if (this.now.done) this.showSweep(); else this.hopBa();
+    if (!this.alive) return; const now = performance.now(), dt = Math.min(900, now - (this.looked || now)), n = this.now, p = this.patience; this.looked = now;
+    const busy = document.hidden || !!this.live || !!this.held || !!this.cat || this.busy || this.people.length > 0 || this.root.classList.contains('is-evening') || !!speech.isSpeaking?.() || !!document.querySelector('.play-entry-cover,[role="dialog"]');
+    // One more line, one more dot, a lamp: each is a step on, and help starts again from there.
+    if (!p.tick(dt, [n.marks.length, n.ring, n.done, this.dots.length, this.dots.filter(d => d.on).length, this.lamp.hidden, this.lamps.filter(l => l.lit).length, !!this.gap].join(':'), busy)) return;
+    const line = n.marks.some(holds), turn = p.shown;
+    if (this.gap) { this.showGap(); return; }
+    if (this.dots.length && (turn % 3 || this.poured || !line)) { this.showJoin(); return; }   // the first dot has been glowing all along: that was the sign
+    if (!this.lamp.hidden) { this.say('rg_diya'); this.showDrag(this.lamp, this.page({ x: 640, y: 830 })); return; }
+    if (this.lamps.some(l => !l.lit) && !n.done) { this.say('rg_light'); this.showTap(this.page(this.lamps[0])); return; }
+    if (!this.poured && line) { this.showPour(); return; }
+    // It is finished and lovely to look at. The broom says so twice, then lets her look.
+    if (n.done) { if (turn < 3) this.showSweep(); return; }
+    // An empty floor of her own: Ba looks up, the hand pours one petal, and after that Ba lays a few dots to grow from.
+    if (turn < 2) this.hopBa(); else if (turn === 2 || reachOf(n) >= 420) this.showPetal(); else this.askBa();
   }
   handAt(frames, ms) { this.hand.hidden = false; const f = frames.map(([x, y, down, offset]) => ({ transform: `translate(${x}px,${y}px) scale(${down ? .86 : 1})`, opacity: 1, ...(offset != null ? { offset } : {}) })); f[0].opacity = 0; f.at(-1).opacity = 0; if (calm()) { this.hand.style.transform = f[1].transform; this.later(() => { this.hand.hidden = true; }, 1200); return; } const a = this.hand.animate(f, { duration: ms, easing: 'linear' }); a.finished.then(() => { this.hand.hidden = true; }).catch(() => {}); }
   showJoin() {
     const from = Math.max(0, this.dots.findIndex(d => !d.on)), start = this.dots[from]?.i ?? 0, k = this.only?.[0] || 0, path = pathThrough(this.full, 10, ringRuns(this.ring) ? this.now.fold : 0).slice(start * 10).map(p => this.page(turn(p, k, this.now.fold)));
     if (path.length > 3) this.handAt([[path[0].x, path[0].y, false], ...path.filter((_, i) => i % 3 === 0).map(p => [p.x, p.y, true]), [path.at(-1).x, path.at(-1).y, false]], 1500 + path.length * 16); this.dots.forEach(d => { if (!d.on) d.lit = performance.now(); });
   }
+  /** A first petal on an empty floor, poured by the hand from the middle out and back. */
+  showPetal() { const path = Array.from({ length: 24 }, (_, i) => { const a = i / 23 * Math.PI, r = 90 + 230 * Math.sin(a); return this.page({ x: MID + Math.cos(a) * 110, y: MID - r }); }); this.handAt([[path[0].x, path[0].y, false], ...path.map(p => [p.x, p.y, true]), [path.at(-1).x, path.at(-1).y, false]], 2600); }
+  /** The powder ran out here: the hand joins the two ends. */
+  showGap() { const [a, b] = this.gap.ends.map(e => this.page(e)); if (!b) return; this.handAt([[a.x, a.y, false], [a.x, a.y, true], [(a.x + b.x) / 2, (a.y + b.y) / 2, true], [b.x, b.y, true], [b.x, b.y, false]], 1900); }
   showTap(p) { this.handAt([[p.x + 50, p.y + 50, false], [p.x, p.y, false], [p.x, p.y, true], [p.x, p.y, false], [p.x + 30, p.y + 40, false]], 1500); }
   showDrag(node, to) { const a = node.getBoundingClientRect(), o = this.root.getBoundingClientRect(), x = a.left - o.left + a.width / 2, y = a.top - o.top + a.height / 2; this.wiggle(node); this.handAt([[x, y, false], [x, y, true], [to.x, to.y, true], [to.x, to.y, false]], 1900); }
   showPour() { if (this.poured || this.live) return; const m = this.now.marks.find(holds); if (!m) return; const c = m.p.reduce((s, q) => ({ x: s.x + q[0] / m.p.length, y: s.y + q[1] / m.p.length }), { x: 0, y: 0 }), p = this.page(c), b = this.bowls[1].getBoundingClientRect(), o = this.root.getBoundingClientRect(); this.say('rg_colour'); this.wiggle(this.bowls[1]); const x = b.left - o.left + b.width / 2, y = b.top - o.top + b.height / 2; this.handAt([[x, y, false], [x, y, true], [x, y, false], [p.x, p.y, false], [p.x, p.y, true], [p.x, p.y, false]], 2600); }

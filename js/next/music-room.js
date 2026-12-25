@@ -15,6 +15,7 @@ import music from '../audio/music.js';
 import { treehouseKit } from '../audio/treehouse.js';
 import { pictureOf } from './entry.js';
 import { bring, delivered } from './asks.js';
+import { Patience } from './patience.js';
 
 const ART = 'assets/art/final/';
 export const PLAYERS = Object.freeze([
@@ -97,7 +98,7 @@ export const musicRoom = {
   /** She touches somebody. Her tune always wins over the band's. */
   touch(who, stamp) {
     if (!this._alive || this._leaving) return;
-    this.hush(); this._hand.hidden = true;
+    this.hush(); this._hand.hidden = true; if (this._showing) { this._showing = null; this.lights(this._asked || [], 0); }
     this.hit(who);
     const now = performance.now();
     const at = stamp > 0 && stamp <= now ? stamp : now;
@@ -198,19 +199,27 @@ export const musicRoom = {
     const lamp = this._lights?.children[i]; if (!lamp || prefersReducedMotion()) return;
     lamp.animate?.([{ transform: 'none' }, { transform: 'translateY(4px) scale(1.34)', offset: .3 }, { transform: 'none' }], { duration: 300, easing: 'ease-out' });
   },
-  /** Nobody touching: the hand shows her own tune's next beat, or just somebody to touch. */
+  /** Nobody touching: the hand shows somebody to touch. When her tune hangs there waiting, it shows
+   *  who comes first, and if she is still stuck it plays the tune through, softly at first and then
+   *  only to be seen. Whatever she touches, she has it and the hand is gone. */
   idle() {
-    clearTimeout(this._idle);
-    this._idle = this.later(() => {
-      if (document.hidden || router.isMoving() || document.querySelector('.play-entry-cover')) { this.idle(); return; }
-      if ((this._shown = (this._shown || 0) + 1) > 4) return; // shown enough: the band waits for her
-      const who = this._asked?.[0] || 'ba', person = this._people.get(who), box = person.b.getBoundingClientRect(), at = this.root.getBoundingClientRect();
-      Object.assign(this._hand.style, { width: '84px', height: '84px', left: box.left - at.left + box.width * .5 + 'px', top: box.top - at.top + box.height * .5 + 'px' });
-      this._hand.hidden = false;
-      if (!prefersReducedMotion()) this._hand.animate?.([{ opacity: 0, transform: 'translate(30px,40px)' }, { opacity: 1, transform: 'none', offset: .35 }, { transform: 'scale(.82)', offset: .5 }, { transform: 'none', offset: .65 }, { opacity: 0 }], { duration: 1900, easing: 'ease-in-out' });
-      this.later(() => { this._hand.hidden = true; }, 1900); this.later(() => { if (!this._beats.length && !this._playing?.length) this.hit(who, true); }, 950);
-      this.idle();
-    }, 7500);
+    clearInterval(this._idle); let was = performance.now(); const p = this._patience ||= new Patience(7500, 9000); p.touch();
+    this._idle = setInterval(() => {
+      if (!this._alive) return; const now = performance.now(), dt = Math.min(900, now - was); was = now;
+      const busy = document.hidden || router.isMoving() || !!document.querySelector('.play-entry-cover, [role="dialog"]') || !!this._playing?.length || this._leaving || !!this._showing;
+      if (p.tick(dt, this._rounds + ':' + !!this._asked, busy)) this.show(this._asked && p.shown > 1 ? this._asked : [this._asked?.[0] || 'ba'], p.hushed);
+    }, 400);
+  },
+  /** The hand goes from one to the next, and each of them plays as it lands. */
+  show(order, hushed) {
+    const step = order.length > 1 ? 720 : 1900, mine = this._showing = {}, over = () => { if (this._showing !== mine) return; this._showing = null; if (this._hand) this._hand.hidden = true; if (this._asked) this.lights(this._asked, 0); };
+    order.forEach((who, i) => this.later(() => {
+      if (this._showing !== mine) return; const box = this._people.get(who).b.getBoundingClientRect(), at = this.root.getBoundingClientRect();
+      Object.assign(this._hand.style, { width: '84px', height: '84px', left: box.left - at.left + box.width * .5 + 'px', top: box.top - at.top + box.height * .5 + 'px' }); this._hand.hidden = false;
+      if (!prefersReducedMotion()) this._hand.animate?.([{ opacity: 0, transform: 'translate(30px,40px)' }, { opacity: 1, transform: 'none', offset: .35 }, { transform: 'scale(.82)', offset: .5 }, { transform: 'none', offset: .65 }, { opacity: 0 }], { duration: step, easing: 'ease-in-out' });
+      this.later(() => { if (this._showing !== mine) return; this.hit(who, true, hushed); if (order.length > 1) { this.lights(order, i + 1); this.twinkle(i); } }, step / 2);
+    }, i * step));
+    this.later(over, order.length * step + (order.length > 1 ? 700 : 0));
   },
   toPiano() {
     if (this._leaving || router.isMoving()) return;
@@ -227,7 +236,7 @@ export const musicRoom = {
   unmount() {
     document.removeEventListener('visibilitychange', this._hide);
     this._kit?.destroy();
-    this._alive = false; for (const id of this._timers) clearTimeout(id); this._timers.clear();
+    this._alive = false; clearInterval(this._idle); this._idle = this._patience = this._showing = null; for (const id of this._timers) clearTimeout(id); this._timers.clear();
     this._home?.destroy?.(); this._mute?.destroy?.();
     if (this._bed && !settings.get().muted) music.start?.();
     this.root = this._people = this._cat = this._hand = this._piano = this._lights = null; this._playing = [];

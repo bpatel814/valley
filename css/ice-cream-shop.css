@@ -830,21 +830,15 @@ html.dark-paper .scoop-present { background: #535653; }
   z-index: 11;
   pointer-events: none;
 }
+/* Each coin's place and size: js/next/icecream/layout.js. */
 .scoop-count-row {
   position: absolute;
-  left: 3%;
-  width: 40%;
-  top: 70%;
-  height: 9%;
-  display: flex;
-  justify-content: center;
-  gap: 2.2%;
+  inset: 0;
   z-index: 7;
   pointer-events: none;
 }
 .scoop-count-coin {
-  height: 100%;
-  aspect-ratio: 1;
+  position: absolute;
   opacity: 0;
   filter: drop-shadow(0 3px 1px #5b3b2a55);
 }

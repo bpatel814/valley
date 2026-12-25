@@ -10,7 +10,7 @@ export const PARTIES = Object.freeze({
   newyear: { id: 'newyear', label: 'the New Year party', host: 'daddy', from: [12, 26], to: [1, 3], needs: [
     { kind: 'picture', route: 'draw-along', label: 'Draw on the rocket', pick: ['sun', 'fish', 'balloon', 'spider', 'car', 'house'] },
     { kind: 'tune', route: 'next-music', label: 'Make a tune for the party' },
-    { kind: 'cone', route: 'ice-cream-shop', label: 'Make an ice cream for Daddy' }] },
+    { kind: 'cone', route: 'ice-cream-shop', who: 'daddy', label: 'Make an ice cream for Daddy' }] },
   // Dada has the string and nothing on it. The roof, the biggest kite there ever was.
   uttarayan: { id: 'uttarayan', label: 'the kite party on the roof', host: 'dada', from: [1, 8], to: [1, 18], needs: [
     { kind: 'kite', route: 'draw-room', act: 'wind', label: 'Make Dada’s kite' },
@@ -25,7 +25,7 @@ export const PARTIES = Object.freeze({
   chellar: { id: 'chellar', label: 'Chellar’s birthday', host: 'veer', needs: [
     { kind: 'tune', route: 'next-music', label: 'Make a tune to dance to' },
     { kind: 'word', route: 'words-room', word: 'CAT', label: 'Write CAT on his box' },
-    { kind: 'cone', route: 'ice-cream-shop', label: 'Make an ice cream for Chellar' }] },
+    { kind: 'cone', route: 'ice-cream-shop', who: 'chellar', label: 'Make an ice cream for Chellar' }] },
 });
 export const ANY_DAY = Object.freeze(Object.values(PARTIES).filter(p => !p.from).map(p => p.id));
 export const SEASONAL = Object.freeze(Object.values(PARTIES).filter(p => p.from).map(p => p.id));
@@ -41,6 +41,8 @@ export const dayOf = date => date.getFullYear() + '-' + String(date.getMonth() +
 const daysBetween = (a, b) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 86400000);
 
 export const needsOf = id => PARTIES[id]?.needs || [];
+/** What a room is told when she touches an empty place: exactly the thing its outline shows. */
+export const askFor = need => Object.fromEntries(['word', 'id', 'act', 'who'].filter(key => need[key]).map(key => [key, need[key]]));
 export const missing = now => needsOf(now?.id).filter(n => !now.made[n.kind]);
 export const isReady = now => !!now && !missing(now).length;
 export const wants = (now, kind, made) => {

@@ -10,6 +10,8 @@ export class SunAct extends Act {
   get hills() { const s = this.s; return s.set ? s.set.y + s.set.h * 0.47 : 0; }
   /** The same line, as a height in the scene. */
   get rim() { return (this.s.ground - this.hills) / this.s.u; }
+  /** How low she has to go before the last tip of the longest ray is behind the hills. */
+  get deep() { const me = this.me; return this.rim - Math.max(18, me?.puppet ? me.puppet.round(me.from) / 100 * me.size * 1.04 + 1 : 18); }
   seat() { return { x: 0.52, y: 66, size: 52, z: 0.5, from: { x: 50, y: 50 } }; }
   begin() {
     const s = this.s; this.day = 0; this.wet = 1; this.lit = 0; this.stars = Array.from({ length: 40 }, () => [Math.random(), Math.random() * 0.55, Math.random()]);
@@ -47,7 +49,7 @@ export class SunAct extends Act {
   touch(kind, at) {
     if (this.phase !== 'hers' && this.phase !== 'after') return; if (kind === 'down') this.taps++;
     if (kind === 'up') { this.held = false; return; }
-    this.held = true; this.tapped = at.y; this.me.x += (Math.max(0.1, Math.min(0.9, at.x)) - this.me.x) * 0.6; this.me.y += (Math.max(this.rim - 24, Math.min(90, at.y)) - this.me.y) * 0.6;
+    this.held = true; this.tapped = at.y; this.me.x += (Math.max(0.1, Math.min(0.9, at.x)) - this.me.x) * 0.6; this.me.y += (Math.max(Math.min(this.rim - 24, this.deep - 4), Math.min(90, at.y)) - this.me.y) * 0.6;
   }
   async play() {
     const s = this.s, me = this.me, n = this.many([1, 2, 3, 5, 7]); this.phase = 'play'; await s.to(me, { x: 0.5, y: this.rim + 28, size: 44 }, 700);
@@ -55,7 +57,7 @@ export class SunAct extends Act {
     this.phase = 'hers'; let asleep = false;
     for (let day = 0; day < 3; day++) {
       // Down she goes...
-      this.room.hint(me.x, this.rim - 14); let wait = 0; await s.until(() => { wait += 16; if (!this.held && (wait > 4600 || this.tapped < this.rim)) me.y -= 0.9; return me.y < this.rim - 18; }, 16000); this.room.hint(null);
+      this.room.hint(me.x, this.rim - 14); let wait = 0; await s.until(() => { wait += 16; if (!this.held && (wait > 4600 || this.tapped < this.rim)) me.y -= 0.9; return me.y < this.deep; }, 16000); this.room.hint(null);
       if (!asleep) { asleep = true; s.play('wall_snore'); s.pose(this.bear, this.img.sleep); s.pose(this.cat, this.img.catsleep); }
       await s.wait(900); this.room.hint(me.x, this.rim + 30); wait = 0; this.tapped = null;
       // ...and up again, and everything that was waiting grows.

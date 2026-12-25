@@ -145,7 +145,7 @@ function makeRoom(p) {
 }
 /** Everything back where it was, for the next time. */
 function tidy(p) { p.bits.splice(0).forEach(b => b.remove()); p.spider?.remove(); p.spider = null; p.catBody.querySelectorAll('.np-worn').forEach(e => e.remove()); p.cone.style.visibility = ''; }
-async function nudge(p) { const mine = p.nudging = {}; await p.wait(500); for (let n = 0; p.phase === 'ready' && p.nudging === mine; n++) { if (!p.busy) { p.play('mandir_dhol'); p.hop(p.dhol, 1.4); await p.wait(500); if (p.phase === 'ready' && n < 5) p.point(p.dhol); } await p.wait(n < 3 ? 4300 : 8500); } }
+function nudge(p) { void p.yourTurn(500); }
 
 export default {
   build(p) {
@@ -181,6 +181,7 @@ export default {
     p.dhol = p.at(press('np-dhol', 'Music'), AT.dhol); p.dhol.append(Object.assign(new Image(), { src: ART + 'next/party/dhol.webp', alt: '' })); p.dhol.style.zIndex = 140; p.floor.append(p.dhol); p.play('boing'); await p.glide(p.dhol, [{ transform: 'translateY(130%)' }, { transform: 'translateY(-22%)', offset: .6 }, { transform: 'none' }], { duration: 520, easing: 'ease-out' }); p.everybody(id => p.hop(id, .8), 90);
     p.dhol.addEventListener('click', () => { if (p.phase === 'ready') { p.play('mandir_dhol'); p.begin(() => show(p)); } }); void nudge(p);
   },
+  ask: p => p.phase === 'ready' && p.dhol ? { key: 'dance' + p.now.times, el: p.dhol, sign: quiet => { if (!quiet) p.play('mandir_dhol'); p.hop(p.dhol, 1.4); } } : null,
   async after(p) { p.phase = 'ready'; await this.ready(p); },
   stop(p) { p.resize?.disconnect(); p.dancing = null; p.tune?.destroy(); },
 };

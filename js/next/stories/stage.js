@@ -119,11 +119,7 @@ export class Stage {
   busy() { return !!this.hand; }
   destroy() { this.alive = false; this.close(); cancelAnimationFrame(this.raf); this.watch.disconnect(); this.pen.destroy(); this.off?.(); }
 }
-/** Stalls, not the clock: called every frame, true twice at most until `key` changes. */
-export class Patience {
-  constructor(first = 5200, again = 9000) { Object.assign(this, { first, again, quiet: 0, shown: 0 }); }
-  tick(dt, key, busy) { if (busy) { this.quiet = 0; return false; } if (key !== this.key) { this.key = key; this.quiet = 0; this.shown = 0; } this.quiet += dt; if (this.shown >= 2 || this.quiet < (this.shown ? this.again : this.first)) return false; this.quiet = 0; this.shown++; return true; }
-}
+export { Patience } from '../patience.js';
 /** Marks as whole thousandths of a box, and back. Never drops a line. */
 export const pack = (marks, [x0, y0, w, h]) => marks.map(m => ({ c: m.c, p: m.p.map(([x, y]) => [Math.round((x - x0) / w * 1000), Math.round((y - y0) / h * 1000)]) }));
 export const unpack = (marks, [x0, y0, w, h]) => marks.map(m => ({ c: m.c, p: m.p.map(([x, y]) => [x0 + x / 1000 * w, y0 + y / 1000 * h]) }));

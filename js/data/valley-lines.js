@@ -62,11 +62,9 @@ export const GUIDE_REUSE = Object.freeze({
   mkt_job_push: 'shop_slide',
   mkt_job_same_dada: 'mandir_say_bell_same',
   mkt_fits: 'ink_match',
-  mkt_too_long: 'doctor_not_that',
   mkt_fair: 'discovery_share_success',
   mkt_not_fair: 'shop_again',
   mkt_old_way: 'discovery_replay',
-  mkt_too_much: 'play_stage_capacity_swap',
   mkt_not_enough: 'retry_1',
   mkt_chellar_took: 'mandir_say_chellar_got',
   cat_lights_out: 'kite_pull',
@@ -86,9 +84,7 @@ export const GUIDE_REUSE = Object.freeze({
 
 export function guideInstead(key, scene) {
   if (key === 'mkt_job_share') return scene?.plates === 2 ? 'discovery_share_intro' : null;
-  if (key === 'mkt_job_more_dada' || key === 'mkt_job_more_veer') {
-    // "One more" is relative to the other person's row, not her unfinished pile.
-    return scene?.besideEmpty === true ? 'mkt_one_more' : null;
-  }
+  // One back is one: with two coins too many it would leave her wrong again.
+  if (key === 'mkt_too_much') return scene?.extra === 1 ? 'play_stage_capacity_swap' : null;
   return Object.hasOwn(GUIDE_REUSE, key) ? GUIDE_REUSE[key] : null;
 }

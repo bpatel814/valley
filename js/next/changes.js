@@ -4,9 +4,21 @@
 // BUILT_AT is stamped by `node tools/stamp-build.mjs` just before the release build
 // (then run tools/build_precache.py as always). To add a line, put a new entry on top:
 //   { at: '2026-12-25T09:30:00-05:00', title: 'Short name', play: 'One sentence a parent can act on.' }
-export const BUILT_AT = '2026-12-25T01:50:00-05:00';
+export const BUILT_AT = '2026-12-25T05:46:00-05:00';
 
 export const CHANGES = [
+  { at: '2026-12-25T05:46:00-05:00', title: 'Help that never runs out',
+    play: 'When she is stuck, a little hand shows her the real move, quietly, for as long as she needs it. It starts fresh each time she gets further and goes away when she touches.' },
+  { at: '2026-12-25T05:46:00-05:00', title: 'They get what they asked for',
+    play: 'When Dada asks for a kite or Daddy asks for a cone, that is what opens. Anything she left half done waits for her. She can pull the finished kite’s string too.' },
+  { at: '2026-12-25T05:46:00-05:00', title: 'The caterpillar waits for her loops',
+    play: 'A good line always counts now, wherever she starts it.' },
+  { at: '2026-12-25T05:46:00-05:00', title: 'Counting she can trust',
+    play: 'Every ice cream coin is in sight as she counts it. In her shop, customers act out what they are asking for, and a count stays in one language from start to finish.' },
+  { at: '2026-12-25T05:46:00-05:00', title: 'Stories that change more',
+    play: 'Pull Dada’s glasses down and he sees, until somebody runs off with them. Chellar flies the rocket every other time.' },
+  { at: '2026-12-25T05:46:00-05:00', title: 'A clean page after a finished painting',
+    play: 'She picks her picture or a new sheet, and it waits until she does.' },
   { at: '2026-12-25T01:39:00-05:00', title: 'Paint: her lines are a ride',
     play: 'A friend on a little board rides whatever she draws: down a hill, round a loop, off the end. She can throw him, bump him or carry him off the paper and paint in peace. Her picture stays just as she drew it.' },
   { at: '2026-12-25T01:39:00-05:00', title: 'Her name with no dots',

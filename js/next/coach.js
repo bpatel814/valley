@@ -61,6 +61,7 @@ export const COACH = Object.freeze({
   showMs: 12500,           // ...the hand shows it, once
   startClueMs: 6000, startShowMs: 13500,
   showsPerPart: 2,         // quiet showings of one part, however often she stalls on it
+  againMs: 14000, restMs: 26000, // still sitting there: the hand shows it again, only to be seen, and then every so often
   leftMs: 1500,            // she went on and left a part behind: say so this soon after a lift
   waitMs: 1500,            // a line that is no part of anything yet: this long before a word about it
   waitMost: 14,            // how many such lines the page keeps
@@ -1296,15 +1297,19 @@ export class Coach {
       this.rung = due + 1;
       return this._quietHelp(l, ladder[due][1]);
     }
-    return null;             // the light stays where it is and the page waits for her
+    // Everything has been said and shown, and she has not touched the page since. The light stays
+    // where it is, and now and then the hand goes over it again without a sound.
+    const past = this.rung - ladder.length;
+    if (past >= 0 && quiet >= ladder.at(-1)[0] + T.againMs + past * T.restMs) { this.rung++; return this._quietHelp(l, 3, true); }
+    return null;
   }
 
-  _quietHelp(l, level) {
+  _quietHelp(l, level, hushed = false) {
     this._show(l);
     const kept = this._clue?.letter === l.index && !l.matched.has(this._clue.part) ? this._clue : null;
     const lacks = kept ? { part: kept.part, reason: kept.reason, why: kept.why } : this._lacks(l.index);
     if (lacks.part == null) return null;
-    if (level >= 3) {
+    if (level >= 3 && !hushed) {
       const id = this.partId(l.index, lacks.part), shown = this._showings.get(id) || 0;
       if (shown >= this.T.showsPerPart) return null;
       this._showings.set(id, shown + 1);
@@ -1312,7 +1317,7 @@ export class Coach {
     }
     this._clue = { letter: l.index, ...lacks, gap: this.gapOf(l.index, lacks.part), level };
     this._raise(l, Math.min(3, level));
-    const detail = { letter: l.index, index: lacks.part, level, gap: this._clue.gap, reason: lacks.reason, why: lacks.why, quiet: true };
+    const detail = { letter: l.index, index: lacks.part, level, gap: this._clue.gap, reason: lacks.reason, why: lacks.why, quiet: true, ...(hushed ? { hushed } : {}) };
     if (this._shape !== this._shapeNow()) this.announce();
     this._say('help', detail);
     return { type: 'help', ...detail, part: lacks.part, zoom: this.zoom === l.index };

@@ -58,7 +58,7 @@ function take(p, who) { const q = p.people.get(who), at = p.box(q.img), spot = p
 
 // ------------------------------------------------------------------------------- the build
 function flags(made) { return CLOTH.map((c, i) => { const f = make('span', 'np-flag' + (made ? '' : ' is-blank')); f.style.setProperty('--cloth', c); f.innerHTML = made?.letters[i] ? letterSVG(made.letters[i], i, '#5a2f22') : i === 1 ? PENCIL : ''; return f; }); }
-async function gust(p, k = 1) { p.play('whoosh'); p.sim.kite.vy -= near(p) * 1.3 * k; p.sim.kite.vx += near(p) * .7 * k; await p.wait(260); }
+async function gust(p, k = 1, quiet = false) { if (!quiet) p.play('whoosh'); p.sim.kite.vy -= near(p) * 1.3 * k; p.sim.kite.vx += near(p) * .7 * k; await p.wait(260); }
 /** Whoever bought something at her shop brings her bag up. Out comes what was in it, which is
  * theirs to keep, and in goes the chikki. */
 async function handover(p) {
@@ -138,14 +138,14 @@ async function winder(p) {
   const b = p.firki = p.at(press('np-firki', 'Wind the string'), AT.firki); b.append(Object.assign(new Image(), { src: ART + 'january/firki.webp', alt: '' })); b.style.zIndex = 240; p.floor.append(b); p.play('boing'); void p.glide(b, [{ transform: 'translateY(130%)' }, { transform: 'translateY(-20%)', offset: .6 }, { transform: 'none' }], { duration: 480, easing: 'ease-out' });
   let from = null, gone = 0, quiet = 0; const num = p.num = make('div', 'np-num'); num.hidden = true; const [fx, , fh] = AT.firki[p.shape ? 1 : 0]; Object.assign(num.style, { left: fx + '%', top: 98 - fh * 1.35 - 6 + '%' }); p.root.append(num);
   const turn = () => {
-    if (!p.flying || p.landing || performance.now() - quiet < 240) return; quiet = performance.now(); const n = ++p.wound, W = p.root.clientWidth, H = p.root.clientHeight; p.touched = quiet; num.hidden = false; num.textContent = n; p.move(num, [{ transform: 'translate(-50%,-50%) scale(.3)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.15)', opacity: 1, offset: .4 }, { transform: 'translate(-50%,-50%)' }], { duration: 280 });
+    if (!p.flying || p.landing || performance.now() - quiet < 240) return; quiet = performance.now(); const n = ++p.wound, W = p.root.clientWidth, H = p.root.clientHeight; num.hidden = false; num.textContent = n; p.move(num, [{ transform: 'translate(-50%,-50%) scale(.3)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.15)', opacity: 1, offset: .4 }, { transform: 'translate(-50%,-50%)' }], { duration: 280 });
     p.play('bead'); p.hush(); void p.say('gu_count_' + n, 'mkt_count_' + n); p.move(b.firstChild, [{ transform: 'none' }, { transform: 'rotate(-26deg) scale(1.08)' }, { transform: 'none' }], { duration: 260 }); p.steered = performance.now() + 2500; p.sim.to = { x: W * (.5 + (n % 2 ? .1 : -.1) * (1 - n / TURNS)), y: H * (.16 + .16 * n / TURNS) }; p.sim.stiff = 9;
     if (n >= TURNS) { p.landing = true; void p.once(() => land(p)); }
   };
   b.addEventListener('pointerdown', e => { from = [e.clientX, e.clientY]; gone = 0; try { b.setPointerCapture(e.pointerId); } catch { /* a quick finger */ } turn(); }); b.addEventListener('pointermove', e => { if (!from) return; gone += Math.hypot(e.clientX - from[0], e.clientY - from[1]); from = [e.clientX, e.clientY]; if (gone > b.offsetWidth * 1.1) { gone = 0; turn(); } });
   for (const t of ['pointerup', 'pointercancel']) b.addEventListener(t, () => { from = null; }); b.addEventListener('click', e => { if (e.detail === 0) turn(); });
   // First a hand on the kite: it is hers to fly. Later one on the firki, for when she has had enough.
-  await p.wait(500); let n = 0; const show = () => { if (!p.flying || p.landing) return; if (performance.now() - p.touched > 3000) { p.point(n++ % 2 ? b : p.kite); } p.later(show, n < 4 ? 4600 : 11000); }; p.later(show, 900);
+  void p.yourTurn(1300);
 }
 /** Down in a heap. */
 async function land(p) {
@@ -158,11 +158,24 @@ async function land(p) {
   await p.wait(700); p.landing = false; for (const who of ALL) p.pose(who, who === 'dada' ? 'kite-spool' : 'standing'); p.phase = 'ready'; void nudge(p);
 }
 async function show(p) { p.phase = 'show'; p.hand.hidden = true; p.kite.classList.remove('is-asked'); p.pose('dada', 'kite-flying'); void p.given(); await (p.now.times % 2 ? catUp(p) : everybodyUp(p)); }
-/** Nobody can hold it much longer, and they all look up at it. */
-async function nudge(p) {
-  const mine = p.nudging = {}; p.kite.classList.add('is-asked'); await p.wait(700);
-  for (let n = 0; p.phase === 'ready' && p.nudging === mine; n++) { if (!p.busy) { p.pose('dada', 'kite-flying', 1700); void gust(p, .45); for (const who of ['ba', 'daddy', 'veer', 'mama']) p.later(() => { if (p.phase === 'ready') p.pose(who, 'looking', 1300); }, 200); await p.wait(600); if (p.phase === 'ready' && n < 5) p.point(p.kite); } await p.wait(n < 3 ? 4300 : 8500); }
+/**
+ * It is a kite on a string, so she pulls it: the kite, its tail or the string itself. It comes a
+ * little way with her finger, and as soon as it does that is as good as a touch.
+ */
+function pull(p) {
+  let id = null, from = null, going = false; const place = e => { const a = p.root.getBoundingClientRect(); return { x: e.clientX - a.left, y: e.clientY - a.top }; };
+  const onString = at => { const a = p.sim?.rope[0], b = p.sim?.rope[1]; if (!a || !b) return false; const dx = b.x - a.x, dy = b.y - a.y, t = Math.max(0, Math.min(1, ((at.x - a.x) * dx + (at.y - a.y) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(at.x - a.x - dx * t, at.y - a.y - dy * t) < 34; };
+  p.root.addEventListener('pointerdown', e => { if (id !== null || !e.isPrimary || e.button || p.flying || !p.now.made.kite) return; const at = place(e); if (!e.target.closest?.(p.now.made.word ? '.np-kite, .np-tail' : '.np-kite') && !onString(at)) return; id = e.pointerId; from = at; going = false; });
+  p.root.addEventListener('pointermove', e => {
+    if (e.pointerId !== id) return; const at = place(e), dx = at.x - from.x, dy = at.y - from.y, far = Math.hypot(dx, dy); if (far < 16) return;
+    if (!p.flying) { const most = near(p) * .16, k = Math.min(1, most / far); p.sim.to = { x: p.kiteAt.x + dx * k, y: p.kiteAt.y + dy * k }; p.sim.stiff = 16; }
+    if (going) return; going = true; p.play('rubber_pull'); if (p.phase === 'ready') p.begin(() => show(p)); else if (p.phase === 'build') void p.once(() => tug(p));
+  });
+  for (const type of ['pointerup', 'pointercancel']) p.root.addEventListener(type, e => { if (e.pointerId !== id) return; id = null; p.sim.stiff = 7; if (!p.flying) p.sim.to = { x: p.kiteAt.x, y: p.kiteAt.y }; });
 }
+/** Nobody can hold it much longer, and they all look up at it. */
+function nudge(p) { p.kite.classList.add('is-asked'); void p.yourTurn(); }
+function look(p, quiet) { p.pose('dada', 'kite-flying', 1700); void gust(p, .45, quiet); for (const who of ['ba', 'daddy', 'veer', 'mama']) p.later(() => { if (p.phase === 'ready') p.pose(who, 'looking', 1300); }, 200); }
 
 export default {
   yard: ['next/party/roof', 'next/party/roof-tall'],
@@ -173,7 +186,7 @@ export default {
     p.kite = p.need('kite', AT.kite, 'np-kite'); p.kite.style.zIndex = 60; p.tail = p.need('word', null, 'np-tail'); p.tail.style.zIndex = 62; p.need('bag', AT.bag, 'np-weight');
     p.person('dada', AT.dada, { pose: p.now.made.kite ? 'kite-spool' : w[0], label: 'Dada', tap: () => { p.play(p.now.made.kite ? 'giggle' : w[1]); p.hop('dada', 1.2); if (p.now.made.kite) void gust(p, .5); } });
     p.catEl = p.at(press('np-cat', 'Chellar'), AT.cat); p.catEl.append(Object.assign(new Image(), { alt: '' })); p.floor.append(p.catEl); p.cat = pose => { p.catEl.firstChild.src = ART + CAT[pose] + '.webp'; }; p.cat('sit'); p.catEl.addEventListener('click', () => { p.hop(p.catEl.firstChild, 1); if (!p.busy) p.play(p.now.made.bag ? 'kitten_ask' : 'meow'); });
-    measure(p); p.resize = new ResizeObserver(() => measure(p)); p.resize.observe(p.root); p.raf = requestAnimationFrame(t => draw(p, t));
+    pull(p); measure(p); p.resize = new ResizeObserver(() => measure(p)); p.resize.observe(p.root); p.raf = requestAnimationFrame(t => draw(p, t));
     for (const who of ALL) new Image().src = ART + 'people/' + who + '/kite-cheer.webp';
   },
   dress(p, kind, made, inner) {
@@ -181,6 +194,11 @@ export default {
     if (made) return;
     if (kind === 'kite') inner.innerHTML = '<svg class="np-ghost" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 5 93 46 50 93 7 46Z"/><path d="M50 5V93M7 46Q50 14 93 46" fill="none"/></svg>' + PENCIL;
     if (kind === 'bag') inner.innerHTML = '<svg class="np-ghost" viewBox="0 0 100 100" aria-hidden="true"><path d="M16 34H84V97H16Z"/><path d="M36 34C36 8 64 8 64 34" fill="none"/></svg>';
+  },
+  /** The hand pulls the kite for her. In the air it is hers to fly, and the firki brings them down. */
+  ask(p) {
+    if (p.phase === 'ready') return { key: 'up' + p.now.times, el: p.kite, pull: true, sign: quiet => look(p, quiet) };
+    return p.flying && !p.landing && p.firki ? { key: 'wind' + p.wound, el: p.wound || p.patience.shown % 2 ? p.firki : p.kite } : null;
   },
   /** Once it flies, touching her kite is what starts everything. */
   tap: { kite: p => { if (p.flying) return true; if (p.phase === 'ready') p.begin(() => show(p)); else if (p.phase === 'build' || p.phase === 'open') return false; return true; } },

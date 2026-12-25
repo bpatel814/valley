@@ -521,6 +521,7 @@ export class WordStrip {
       return;
     }
     if (d.zoom) this._focus();
+    if (d.hushed) return;      // only to be seen
     if (d.level >= 2) play(SOUND.hint);
     if (d.level >= 2) this._say(this.coach.strokes.length ? clueLine(d) : LINES.start, d.letter + ':' + (d.part ?? d.index));
   }

@@ -93,3 +93,24 @@
 }
 @media (prefers-reduced-motion: reduce) { .studio .is-crayon .crayon-face { transition: none; } }
 .reduced-motion .studio .is-crayon .crayon-face { transition: none; }
+
+/* Her picture is kept: go on with it, or a clean sheet. Two pictures as big as each other. */
+.studio .studio-saved-dialog { display: flex; flex-direction: column; align-items: center; gap: 14px; width: min(860px, 94vw); padding: 20px; box-sizing: border-box; }
+.studio-after { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; width: 100%; }
+.studio .studio-dialog .studio-after-choice { width: 100%; height: min(46vh, 340px); height: min(calc(var(--app-height, 100vh) * .46), 340px); min-height: 150px; padding: 12px; border: 0; border-radius: 30px; box-shadow: 0 7px 0 rgb(60 40 60 / .22), 0 12px 16px rgb(50 30 20 / .2); display: grid; place-items: center; overflow: hidden; }
+.studio .studio-after-choice.studio-dialog-keep { background: #b8f0d2; }
+.studio .studio-after-choice.studio-dialog-new { background: #bfe3ff; }
+.studio .studio-saved-dialog .studio-after-choice .studio-saved-preview { width: 100%; height: 100%; max-width: none; max-height: none; object-fit: contain; border: 0; border-radius: 12px; background: none; box-shadow: none; pointer-events: none; }
+.studio .studio-after-choice { position: relative; }
+/* Pinned to the button: WebKit gives a percentage height inside this grid no height at all. */
+.studio-clean-sheet { position: absolute; top: 12px; bottom: 12px; left: 50%; width: min(86%, 340px); transform: translateX(-50%); display: block; border-radius: 12px; background: #fffdf8; box-shadow: 0 4px 10px rgb(50 30 20 / .22); pointer-events: none; }
+.studio-clean-sheet.is-tree { background: #233e65; }
+.studio-clean-tree { position: absolute; inset: 4% 14% 4% 14%; width: 72%; height: 92%; object-fit: contain; }
+.studio-clean-crayon { position: absolute; right: -3%; bottom: -2%; width: 44%; height: auto; }
+.studio .studio-saved-dialog .studio-dialog-actions { display: flex; justify-content: center; gap: 14px; }
+.studio .studio-saved-dialog .studio-dialog-actions .studio-button { width: 72px; height: 72px; }
+/* Once it is kept she may simply be done: the door stays, whatever the card asks. Other cards of
+   this room still hide it (css/way-back.css), so this says it more plainly. */
+#app .studio:has(.studio-overlay .studio-saved-dialog) > .home { display: grid; }
+@media (orientation: portrait) and (max-width: 599px) { .studio-after { gap: 12px; } .studio .studio-dialog .studio-after-choice { height: 190px; padding: 8px; } }
+@media (orientation: landscape) and (max-height: 520px) { .studio .studio-overlay { padding: 10px; } .studio .studio-saved-dialog { padding: 10px; gap: 8px; } .studio .studio-dialog .studio-after-choice { height: 46vh; } .studio .studio-saved-dialog .studio-dialog-actions .studio-button { width: 56px; height: 56px; } }

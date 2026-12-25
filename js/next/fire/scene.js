@@ -10,6 +10,7 @@
 import { readHose, picks, spray, measure, HOSE } from './hose.js';
 import { SOURCES, STUCK, TOWERS, SITTERS, wishesOn, layoutYard, toShare, fromShare } from './plan.js';
 import { paintKit, clamp, ease, lerp } from '../../world/river-paint.js';
+import { Patience } from '../patience.js';
 import { feet } from '../../world/river-anchors.js';
 
 const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -25,7 +26,7 @@ export class Rescue {
    */
   constructor({ ctx, images, plan, calm = false, now = null, play = () => {}, say = () => {}, clue = () => {}, hand = () => {}, changed = () => {}, earned = () => {}, done = () => {} }) {
     Object.assign(this, { ctx, images, plan, calm, play, say, clue, hand, changed, earned, done });
-    this.kit = paintKit(ctx, images);
+    this.kit = paintKit(ctx, images); this.patience = new Patience(5200, 8000);
     this.act = now?.act || 0; this.outCount = now?.out || 0; this.used = [...(now?.used || [])]; this.hoses = [...(now?.hoses || [])]; this.tries = now?.tries || 0; this.sat = !!now?.sat; this.wish = [...(now?.wish || [])]; this.given = [...(now?.given || [])]; this.piles = this.given.map(id => ({ id, at: -9999, hit: -9999 }));
     this.shares = (now?.lines || []).map(line => line.map(([x, y]) => [x / 1000, y / 1000]));
     this.clock = 0; this.cues = []; this.flights = []; this.litter = []; this.puffs = []; this.drops = []; this.grown = [];
@@ -96,7 +97,7 @@ export class Rescue {
     if (!this.open) return false;
     if (this.sitter?.on && far(p, [this.sitter.x, this.sitter.y - .07]) < .15) { this.bounceSitter(); return false; }
     if (this.phase === 'arrive') { this.phase = 'draw'; this.engineX = 0; this.arriveAt = -9999; }
-    this.quiet = 0; this.level = 0; this.clue(null); this.hand(null);
+    this.quiet = 0; this.level = 0; this.clue(null); this.hand(null); this.dream = null;
     const path = this.read?.path || [], tip = path.length && this.read.knot < 0 ? path.at(-1) : this.L.out;
     const grab = far(p, tip) < (path.length ? .11 : HOSE.outlet) || (!path.length && this.onEngine(p));
     // A tap is only a tap: the water runs on until she really pulls.
@@ -136,6 +137,7 @@ export class Rescue {
   poke(p) {
     const { L } = this;
     if (this.act === 3) { if (this.phase === 'full') this.achoo(); return; }
+    if (this.phase === 'draw') this.patience.fumble();   // taps are for fun: a few in a row and the hand shows how to draw it
     const spot = L.spots.find(s => Math.hypot((p[0] - s.x) / s.rx, (p[1] - s.y) / s.ry) < 1.15);
     if (spot) { this.wobble[spot.id] = this.clock; this.play(this.used.includes(spot.id) ? 'tap' : SOURCES[spot.id].call); return; }
     for (const s of this.sparks) if (s.alive && !s.hidden && far(p, [s.x, s.y - .04]) < .1) { s.jump = this.clock; this.play('giggle'); return; }
@@ -222,7 +224,7 @@ export class Rescue {
     if (wall < Infinity && w.front >= wall) {
       if (!w.held) { w.held = this.clock; this.play('hose_swell'); this.setFace('full'); }
       s.lift = Math.min(1, s.lift + dt / 1500);
-      if (this.clock - w.held > 2100 && !s.hinted) { s.hinted = true; this.hand({ tap: [s.x, s.y - .05] }); }
+      if (this.clock > (s.hintAt ||= w.held + 2100)) { s.hints = (s.hints || 0) + 1; s.hintAt = this.clock + (s.hints < 3 ? 7000 : 16000); this.hand({ tap: [s.x, s.y - .05] }); }   // he sits there until she does it
       return;
     }
     if (this.read.knot >= 0) { if (w.front >= total) this.tickKnot(dt); return; }
@@ -343,13 +345,13 @@ export class Rescue {
   callSpots() {
     if (this.broken) { this.cue(200, () => { if (this.phase === 'draw' && !this.live) this.nudge(); }); return; }
     let k = 0; for (const s of this.L.spots) if (!this.used.includes(s.id)) { this.cue(200 + k * 420, () => { this.wobble[s.id] = this.clock; this.play(SOURCES[s.id].call); }); k++; }
+    if (this.act === 2) this.cue(200 + k * 420, () => { if (this.phase !== 'draw' || this.live) return; this.imagine(true); this.patience.shown = 1; this.patience.quiet = 0; });   // and what they are for
     this.cue(200 + k * 420, () => { if (this.phase === 'draw' && !this.live && this.tries > 1 && this.thirstyTold) this.nudgeRound(); this.thirstyTold = true; });
   }
   /** Second time plain water did nothing: show a way round through something. */
   nudgeRound() {
     const s = this.nearSpot(this.L.out), t = this.targets()[0]; if (!s || !t) return;
-    const tip = this.read?.path.length ? this.read.tip : this.L.out;
-    this.clue({ route: [tip, [s.x, s.y], [t.x, t.y]], tries: this.tries, level: 1 });
+    this.clue({ route: [this.L.out, [s.x, s.y], [t.x, t.y]], tries: this.tries, level: 1 });
   }
 
   /** At the bottom of the tower. What came out is what they land in. */
@@ -396,7 +398,7 @@ export class Rescue {
   slurp(next) {
     this.phase = 'slurp'; this.hoses[this.act] = this.keepLines(); this.slurpAt = this.clock; this.stopWater(); this.play('shop_coil'); this.clue(null); this.hand(null);
     this.cue(this.path?.total ? 850 : 100, () => {
-      this.lines = []; this.read = null; this.path = null; this.act = next; this.phase = 'draw'; this.quiet = 0; this.got = null; this.thirsty = false; this.thirstyTold = false; 
+      this.lines = []; this.read = null; this.path = null; this.act = next; this.phase = 'draw'; this.quiet = 0; this.got = null; this.thirsty = false; this.thirstyTold = false; this.dream = null;
       this.setFace('laugh', 700); this.play('shop_pop'); this.changed();
       if (next === 1) { this.big.pose = 'big-umbrella'; this.wobble.big = this.clock; this.play('giggle'); }
       if (next === 2) { this.wish = this.wishes(); this.given = []; this.stuck.askAt = this.clock; this.wobble.wish = this.clock; this.play(STUCK[this.plan.who].call); this.changed(); }
@@ -459,18 +461,37 @@ export class Rescue {
     if (this.sitter && !this.sitter.on && !this.sitter.flung && !this.sitter.sit && this.clock - this.sitter.at > 900) { this.sitter.on = true; this.play('market_stamp'); this.play(this.sitter.say); }
     this.tickHelp(dt);
   }
+  get quiet() { return this.patience.quiet; }
+  set quiet(v) { this.patience.quiet = v; }
   tickHelp(dt) {
-    if (this.live || this.wantAt || !['draw', 'full'].includes(this.phase)) { this.quiet = 0; return; }
-    this.quiet += dt; const wait = this.phase === 'full' ? 2600 : 5200;
-    if (this.quiet < wait) return;
-    this.quiet = this.phase === 'full' ? -2500 : -7000;
-    if (this.phase === 'draw') { const at = this.act + ':' + this.outCount + ':' + this.given.length; if (this.shownAt !== at) { this.shownAt = at; this.shownTimes = 0; } if (++this.shownTimes > 2) return; }   // twice at most, then she is left alone with it
-    if (this.phase === 'full') { this.hand({ tap: this.enginePoint(ENGINE_ART.cheek) }); if (++this.fullHints > 4) this.achoo(); return; }
+    if (this.phase === 'full' && !this.live) {
+      this.quiet += dt; if (this.quiet < 2600) return; this.quiet = -2500;
+      this.hand({ tap: this.enginePoint(ENGINE_ART.cheek) }); if (++this.fullHints > 4) this.achoo(); return;
+    }
     this.fullHints = 0;
-    const tip = this.read?.path.length ? this.read.tip : this.L.out, t = this.targets()[0]; if (!t) return;
-    if (this.broken) { this.hand({ route: this.broken }); return; }
-    const near = this.targets().reduce((a, b) => far(tip, [b.x, b.y]) < far(tip, [a.x, a.y]) ? b : a);
-    this.hand({ route: this.routeTo(tip, near) });
+    if (this.patience.tick(dt, [this.act, this.outCount, this.given.length, !!this.thirsty, !!this.broken].join(':'), !!this.live || !!this.wantAt || this.phase !== 'draw')) this.help(this.patience.shown);
+  }
+  /** She has stopped. First whoever is waiting for it asks again. After that the hand draws the hose that would do it. */
+  help(n) {
+    const route = this.shownRoute(n); if (!route) return;
+    if (this.act > 0 && this.thirsty && n < 2 && !this.broken) { this.imagine(true); return; }
+    if (this.act === 2 && !this.broken && route.length > 2) this.imagine(false);
+    this.hand({ route });
+  }
+  /** Plain water does nothing for the big one or for whoever is up high, so once she knows that,
+   *  or has been stuck a while, the way shown goes through something that does. */
+  shownRoute(n = 2) {
+    if (this.broken) return this.broken;
+    const tip = this.read?.path.length ? this.read.tip : this.L.out, list = this.targets(); if (!list.length) return null;
+    const t = list.reduce((a, b) => far(tip, [b.x, b.y]) < far(tip, [a.x, a.y]) ? b : a), s = this.act > 0 && (this.thirsty || n > 1) && this.nearSpot(this.L.out);
+    return s ? [this.L.out, [s.x, s.y], [t.x, t.y]] : this.routeTo(tip, t);
+  }
+  /** What the one up high is hoping for: something soft, sailing over to the foot of the tower. Another one each time. */
+  imagine(call) {
+    const near = this.nearSpot(this.L.out); if (!near) return; let s = near;
+    if (this.act === 2) { if (call) { const free = this.L.spots.filter(q => !this.used.includes(q.id) && (!this.wish.length || this.wish.includes(q.id))); s = free[(this.dreams = (this.dreams ?? -1) + 1) % free.length] || near; }
+      this.dream = { id: s.id, from: [s.x, s.y], at: this.clock }; this.stuck.askAt = this.clock; this.wobble.wish = this.clock; }
+    this.wobble[s.id] = this.clock; if (call) this.play(this.act === 2 ? STUCK[this.plan.who].call : SOURCES[s.id].call);
   }
 
   // ------------------------------------------------------------------- positions

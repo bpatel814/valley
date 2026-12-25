@@ -5,12 +5,15 @@ import progress from '../../state/progress.js';
 import db from '../../state/db.js';
 import speech from '../../audio/speech.js';
 import sfx from '../../audio/sfx.js';
-import { installIdleHelp } from '../idle-help.js';
+import { Patience } from '../../next/patience.js';
+import { ShowingHand } from '../../next/hand.js';
 import { shareMilk } from '../family-christmas.js';
 import { christmasActive, christmasArt, snowySeason } from '../../data/season.js';
 import { nextHomeOn } from '../../next/pref.js';
-import { NOTE, loadExtra, saveExtra, afterExtra } from '../../next/icecream/extra.js';
+import { NOTE, loadExtra, saveExtra, afterExtra, finishedRow } from '../../next/icecream/extra.js';
+import { shelfBox, coinRow } from '../../next/icecream/layout.js';
 import { bring, delivered } from '../../next/asks.js';
+import { openErrand, keepErrand } from '../../next/icecream/errand.js';
 import {
   SHOP_KEY,
   MEMORY_KEY,
@@ -183,10 +186,10 @@ async function present(game, replay = false) {
       part.classList.replace('is-waiting', 'is-landing');
       sfx.play(i === 0 ? 'place' : part.classList.contains('scoop-top') ? 'crunch' : 'shop_scoop');
       // Each flavour and topping is named as it lands (a cone or cup is plain to see;
-      // Santa's cocoa is named). The next part lands as the name finishes: 0.62 to 0.95 s.
+      // Santa's cocoa is named). The next part lands when the name is finished, never in the middle of it.
       const quiet = i === 0 && !solo(part.dataset.part);
       named = quiet ? Promise.resolve() : say('name_' + part.dataset.part);
-      if (i < parts.length - 1) await Promise.all([wait(calm ? 450 : quiet ? 550 : 620), Promise.race([named, wait(950)])]);
+      if (i < parts.length - 1) await Promise.all([wait(calm ? 450 : quiet ? 550 : 620), Promise.race([named, wait(1700)])]);
     }
     // A clip that is slow to load never holds the order up: at most 1.5 s more.
     await Promise.all([Promise.race([named, wait(1500)]), wait(450)]);
@@ -210,7 +213,7 @@ async function present(game, replay = false) {
       game.presenting = false;
       delete scene.dataset.presenting;
       // She has just watched the order: no pause hint for a little while.
-      game.quietUntil = performance.now() + 7000;
+      game.quietUntil = performance.now() + 3000;
     }
   }
 }
@@ -231,7 +234,7 @@ async function presentRow(game, replay, run, alive) {
     if (game.presentRun === run) {
       game.presenting = false;
       delete game.scene.dataset.presenting;
-      game.quietUntil = performance.now() + 7000;
+      game.quietUntil = performance.now() + 3000;
     }
   }
 }
@@ -272,6 +275,11 @@ let current = null,
 // level lives in its own key beside it and is written second, and the visit
 // (the line, the tip jar and the savings) third.
 function persist(game) {
+  // An order for a party has its own small save (js/next/icecream/errand.js): the shop's stays as she left it.
+  if (game.errand) {
+    const { who } = game.errand, dish = game.state.last ? null : structuredClone(game.state.dish);
+    return (writes = writes.catch(() => {}).then(() => keepErrand(who, dish)));
+  }
   const copy = structuredClone(game.state), memory = structuredClone(game.memory);
   const visit = game.visit ? structuredClone(game.visit) : null;
   const favs = game.favs ? structuredClone(game.favs) : null;
@@ -382,7 +390,7 @@ function beginOrder(game, returning = false) {
   const { served, dish } = game.state;
   // Each order gets its own two "show me the way" taps and a fresh-sized catch.
   Object.assign(game, { wrongs: 0, taps: 0, misses: 0, offers: 0, gap: null, sprinkles: null, machine: null, idleHints: 0, fixHints: 0, quietHints: 0 });
-  game.memory = planOrder(game.memory, served, game.winter, session.today(), Date.now(), dish, shopNow(game));
+  if (!game.errand) game.memory = planOrder(game.memory, served, game.winter, session.today(), Date.now(), dish, shopNow(game));
   const pin = game.memory.current, order = orderNow(game);
   if (!dishFits(dish, pin.order, served, game.winter))
     game.state.dish = dishSteps(dish).reduce(
@@ -477,20 +485,40 @@ function wobbleWrong(game) {
   if (shelf) game.scene.querySelector(shelf)?.classList.add('scoop-hint');
   return false;
 }
+/** The very next thing for her hand: press this, or carry this to the plate. */
+function realMove(game) {
+  const q = (sel) => [...game.scene.querySelectorAll(sel)].find((el) => el.getClientRects().length && !el.disabled && getComputedStyle(el).visibility !== 'hidden');
+  if (game.reopened || game.state.last) return [q('.scoop-bell')];
+  const dish = game.state.dish, order = orderNow(game), miss = mismatch(dish, order), pot = (id) => q(`.scoop-pot[data-ingredient="${id}"]`), plate = q('.scoop-plate');
+  // Only once she has served it and it came back is a part called wrong.
+  if (fixing(game) && !canSwap(game) && order.kind !== 'invent' && (miss.base || miss.scoops.length || miss.swirl || miss.topping)) return [q('.scoop-undo')];
+  if (!dish.base || (miss.base && fixing(game))) return [pot(order.base), plate];
+  const [step, selector] = nextStep(game);
+  if (step === 'lever') return [q('.scoop-machine-lever')];
+  if (selector === '.scoop-swirls') return [q(`.scoop-soft[data-soft="${order.swirl.flavor}"]`)];
+  if (step === 'scoop') return order.kind === 'invent' || order.scoops[dish.scoops.length] ? [pot(order.scoops[dish.scoops.length]) || q('.scoop-options .scoop-pot'), plate] : [q('.scoop-bell')];
+  if (step === 'topping') return [pot(order.topping), plate];
+  return [q('.scoop-bell')];
+}
+function showMove(game, places = realMove(game)) {
+  const at = places.filter(Boolean).map((el) => inScene(game, centre(el)));
+  if (at.length) game.hand.show(...at);
+}
 /**
- * How many hints she may get in one stretch without touching anything: one at
- * 8 s and one gentle nudge at about 28 s, then quiet until she touches again
- * (three on a hidden order: point, glow the bubble, then show it). Never a loop.
+ * She has been still for a while (js/next/patience.js). First the next thing glows and is
+ * named; then the order is said again, big, and the hand shows the real move; from then on the hand again,
+ * without a word, less and less often but for as long as she sits there. A hidden order
+ * takes one step longer: point, glow the bubble, show it, and then the hand.
  */
-const quietCap = (game) => (game.scene.querySelector('.scoop-ticket.is-hidden-order') ? 3 : 2);
 function idleInvitation(game) {
-  game.quietHints = (game.quietHints || 0) + 1;
+  const shown = game.patience.shown, quiet = game.patience.hushed, tell = (key) => !quiet && guide(game, key);
   const bell = game.scene.querySelector('.scoop-bell');
   if (game.reopened || game.state.last) {
     // Open again, or a customer has tasted and paid: the bell shows who is next.
     if (!bell || bell.disabled) return null;
     bell.classList.add('scoop-hint');
-    guide(game, 'next');
+    tell('next');
+    if (shown > 1) showMove(game);
     return () => bell.classList.remove('scoop-hint');
   }
   if (fixing(game) && !exactDish(game.state.dish, orderNow(game))) {
@@ -499,8 +527,9 @@ function idleInvitation(game) {
     game.fixHints = (game.fixHints || 0) + 1;
     if (wobbleWrong(game)) {
       if (game.fixHints >= 2) game.scene.querySelector('.scoop-undo')?.classList.add('scoop-hint');
-      setTimeout(() => fixing(game) && !game.busy && guide(game, 'again'), 430);
-    } else guide(game, nextStep(game)[0]);
+      setTimeout(() => fixing(game) && !game.busy && tell('again'), 430);
+    } else tell(nextStep(game)[0]);
+    if (shown > 1) showMove(game);
     return () => game.scene.querySelectorAll('.scoop-hint').forEach((el) => el.classList.remove('scoop-hint'));
   }
   const [key, selector] = nextStep(game);
@@ -523,8 +552,9 @@ function idleInvitation(game) {
   target?.classList.add('scoop-hint');
   // The gentle nudge (the second hint in a quiet stretch, order in sight): the
   // customer says the order again, big, and then the step is named.
-  if (!ghost && game.quietHints === 2) void present(game, true).then(() => current === game && guide(game, key));
-  else guide(game, key);
+  if (!ghost && shown === 2) void present(game, true).then(() => { if (current !== game || game.state.last || game.presenting) return; tell(key); if (!game.scene.querySelector('.is-hidden-order')) showMove(game); });
+  else if (!ghost && shown > 2) showMove(game);
+  else tell(key);
   return () => target?.classList.remove('scoop-hint');
 }
 /** The game shows the order because she has been stuck a long while: one look, at most. */
@@ -777,17 +807,17 @@ async function serve(game, rung = false, offeredFrom = '') {
   game.favs = noteFavorite(game.favs, order, { matched, clean });
   game.memory = judgeOrder(game.memory, state.dish, session.today(), Date.now());
   // A customer served right (first time or fixed) leaves a coin in the tip jar.
-  game.coinFlight = matched;
+  game.coinFlight = matched && !game.errand;
   if (game.extra && order.kind) {
     game.extra = afterExtra(game.extra, order, state.dish, { clean: matched && !game.fixedNow, served: state.served });
     void saveExtra(game.extra);
-    game.rowDone = order.kind === 'row' ? order : null;
   }
+  game.rowDone = finishedRow(order, matched);
   game.kindNow = order.kind || '';
   void bring('cone', last.dish, { after: 3200 });
-  if (matched) game.visit = payCoin(game.visit);
+  if (matched && !game.errand) game.visit = payCoin(game.visit);
   game.machine = null;
-  state.served++;
+  if (!game.errand) state.served++; // he is not one of the line: whoever stood here is still next
   state.recent = [...state.recent, order.guest].slice(-10);
   state.last = last;
   state.dish = freshDish();
@@ -929,7 +959,7 @@ async function react(game, last, coin, fixed, remembered) {
   } else if (!last.matched) await spoken('surprise');
   if (!alive()) return;
   await spoken((remembered ? 'fav_known_' : '') + last.guest.replaceAll('-', '_'));
-  if (!alive() || !lineDone(game.visit, game.state.served)) return;
+  if (!alive() || game.errand || !lineDone(game.visit, game.state.served)) return;
   // That was the last customer in the line: the shop closes for a moment.
   await wait(Math.max(600, 2800 - (performance.now() - started)));
   if (alive()) closeShop(game);
@@ -997,16 +1027,22 @@ function closeShop(game) {
     if (!alive()) return;
     if (!game.visit.jar) return void reopen(game);
     guide(game, 'closing');
-    // While the jar waits it sways now and then; the guide asks again after 9 s,
-    // after 20 s, and then every half minute, so closing time never just sits there.
-    for (const gap of [9000, 11000, 30000, 30000, 30000, 30000]) {
-      await wait(gap);
+    // While the jar waits it sways now and then; the guide asks again after 9 s and
+    // after 20 s, and then every half minute the hand tips it, for as long as she sits there.
+    for (let n = 0; ; n++) {
+      await wait([9000, 11000][n] ?? 30000);
       if (!alive() || game.tipped) return;
       if (document.hidden || session.isBreakLocked()) continue;
       jingle(game);
-      guide(game, 'closing');
+      if (n < 2) guide(game, 'closing');
+      if (n > 0) showMove(game, [game.jarEl]);
     }
   })();
+}
+/** Every coin she is about to count stands whole on the counter, whichever way up. */
+function placeCoins(game, row) {
+  const s = game.scene.getBoundingClientRect(), at = coinRow(row.children.length, s.width, s.height);
+  [...row.children].forEach((coin, i) => Object.assign(coin.style, { left: at[i].x + 'px', top: at[i].y + 'px', width: at[i].w + 'px', height: at[i].h + 'px' }));
 }
 /** The coins come out one at a time into a row on the counter, counted aloud. */
 async function countCoins(game) {
@@ -1027,6 +1063,7 @@ async function countCoins(game) {
     row.append(slot);
     return slot;
   });
+  placeCoins(game, row);
   game.scene.append(row);
   for (let i = 0; i < n; i++) {
     if (!alive()) return;
@@ -1095,8 +1132,19 @@ function reopen(game) {
   render(game);
   setTimeout(() => game.reopened && game.phase == null && guide(game, 'open'), 520);
 }
+/** The party's ice cream is made. The counter is as she had left it, half-made cone and all. */
+async function afterErrand(game) {
+  const { host } = game, old = [...host.children];
+  sfx.play('shop_bell');
+  unmount();
+  await mount(host);
+  old.forEach((el) => el.remove());
+  // Somebody was still eating when she was called away: this bell is their bell too.
+  if (current?.host === host && current.state.last) await nextCustomer(current);
+}
 async function nextCustomer(game) {
   if (game.busy || current !== game || !(game.state.last || game.reopened) || game.phase) return;
+  if (game.errand) return void afterErrand(game);
   game.busy = true;
   const last = game.state.last;
   try {
@@ -1191,7 +1239,8 @@ function paintLine(game) {
   game.lineArrives = false;
   // The one at the counter is not in the line; nor, while someone is tasting (or the
   // shop has just opened again), is the next one: their face is on the bell.
-  const from = state.served + (state.last || game.reopened ? (lineDone(visit, state.served) ? 0 : 1) : 1);
+  // (Somebody from a party goes before all of them: then the one she was serving heads the line.)
+  const from = state.served + (game.errand && !state.last ? 0 : state.last || game.reopened ? (lineDone(visit, state.served) ? 0 : 1) : 1);
   const want = closing || game.phase === 'delivery' ? [] : Array.from({ length: Math.max(0, visit.start + visit.size - from) }, (_, i) => from + i);
   const have = new Map([...lineEl.children].filter((el) => !el.classList.contains('is-leaving')).map((el) => [Number(el.dataset.n), el]));
   for (const [n, face] of have) {
@@ -1375,7 +1424,7 @@ function render(game, editing = false, coinIncoming = false) {
     }
   }
   // The last customer in the line has been served: no one is next until closing time.
-  const lastInLine = !!last && !game.reopened && lineDone(game.visit, state.served);
+  const lastInLine = !!last && !game.reopened && !game.errand && lineDone(game.visit, state.served);
   const bell = button(
     'scoop-bell',
     last || away ? 'Next customer' : 'Give your ice cream to ' + guestName(customer),
@@ -1425,8 +1474,6 @@ function partAt(scene, x, y) {
 const ITEM_ART = { machine: 'soft-serve-machine', mango: 'mango', kesar: 'kesar', rose: 'rose', kulfi: 'kulfi' };
 const isTub = (id) => id && id !== 'machine';
 const PER_PLANK = 5;
-// The paintings' proportions: the shelf is 340 x 380 with its ledge at 330; a plank is 340 x 76.
-const SHELF_H = 380 / 340, PLANK_H = 76 / 340;
 function shelfBoard(item) {
   const back = node('span', 'scoop-shelf-back');
   const board = image(shopArt('saving-shelf'));
@@ -1449,7 +1496,7 @@ function coinPlank() {
 }
 /**
  * After the machine, the shelf hangs on the wall at the right, under the sign and
- * above the jar. With more planks it is drawn narrower so it never reaches the jar
+ * above the jar (upright: at the left, so it never hangs over the order). With more planks it is drawn narrower so it never reaches the jar
  * (on a short phone screen it stops shrinking and the jar stands in front of it).
  */
 function placeShelf(game, shelf, planks) {
@@ -1461,14 +1508,10 @@ function placeShelf(game, shelf, planks) {
     shelf.style.removeProperty('top');
     return;
   }
-  const signBottom = s.height * 0.072 + s.width * 0.096 * (220 / 260);
-  const jarTop = s.height * (1 - 0.312) - s.width * 0.116 * (360 / 300);
-  const top = signBottom + s.height * 0.008;
-  const fits = (jarTop - top - s.height * 0.01) / (SHELF_H + planks * PLANK_H);
-  const width = Math.max(s.width * 0.085, Math.min(s.width * 0.144, fits));
-  shelf.style.width = width + 'px';
-  shelf.style.top = top + 'px';
-  shelf.style.left = s.width * 0.854 - width / 2 + 'px';
+  const at = shelfBox(s.width, s.height, planks);
+  shelf.style.width = at.w + 'px';
+  shelf.style.top = at.y + 'px';
+  shelf.style.left = at.x + 'px';
 }
 function paintShelf(game) {
   const { visit, shelfEl: shelf, homeEl: home } = game;
@@ -1536,15 +1579,16 @@ function startDelivery(game) {
     await wait(250);
     if (!alive()) return;
     sayWhere(game);
-    for (const gap of [9000, 11000, 30000, 30000, 30000, 30000]) {
-      await wait(gap);
+    for (let n = 0; ; n++) {
+      await wait([9000, 11000][n] ?? 30000);
       if (!alive()) return;
       if (document.hidden || session.isBreakLocked()) continue;
       const box = game.scene.querySelector('.scoop-delivered');
       box?.classList.remove('is-nudged');
       void box?.offsetWidth;
       box?.classList.add('is-nudged');
-      sayWhere(game);
+      if (n < 2) sayWhere(game);
+      if (n > 0 && !document.querySelector('.scoop-carry')) showMove(game, [box, game.scene.querySelector('.scoop-tub-place') || game.shelfEl.querySelector('.scoop-shelf-item')]);
     }
   })();
 }
@@ -2242,7 +2286,7 @@ function handsInteractions(game) {
   scene.addEventListener('lostpointercapture', cancelDrag);
   game.clearDrag = clear;
 }
-export async function mount(host) {
+export async function mount(host, params = {}) {
   const styled = loadStyles();
   const game = {
     host,
@@ -2271,9 +2315,17 @@ export async function mount(host) {
   game.state = restoredShop(raw, game.winter);
   game.memory = restoredMemory(rawMemory, game.state.served, session.today(), Date.now());
   game.visit = restoredVisit(rawVisit, game.state.served, easyTonight(game.memory, session.today()), !!game.state.last);
+  // Somebody at a party asked for this one: it stands at the counter now, whatever was going on.
+  game.errand = await openErrand(params || {}, { served: game.state.served, winter: game.winter });
+  if (current !== game) return;
+  if (game.errand) {
+    const { order, dish } = game.errand;
+    game.state = { ...game.state, dish: structuredClone(dish), last: null };
+    game.memory = { ...game.memory, current: { served: game.state.served, order, peeks: 0, paused: false, returned: false, wrong: 0 } };
+  }
   // The counter is shown once its stylesheet and first paintings are in (at most 1.5 s),
   // never as a bare room or one giant unstyled face.
-  const guest = game.state.last?.guest || guestFor(game.state.served, game.winter);
+  const guest = game.errand?.who || game.state.last?.guest || guestFor(game.state.served, game.winter);
   await Promise.race([
     Promise.all([styled, preload([backdrop, guestArt(guest, game.state.last ? 'tasting' : 'ordering'), shopArt('bell'), shopArt('tip-jar'), shopArt('saving-shelf'), shopArt('coin-plank'), shopArt('sign-open')])]),
     wait(1500),
@@ -2291,9 +2343,9 @@ export async function mount(host) {
   }
   if (current !== game) return;
   // Everyone in the line was served before she left: it is still closing time.
-  const closing = lineDone(game.visit, game.state.served);
+  const closing = !game.errand && lineDone(game.visit, game.state.served);
   // Its slots filled before she left: the delivery is waiting for her.
-  const delivering = !closing && itemDue(game.visit);
+  const delivering = !game.errand && !closing && itemDue(game.visit);
   if (!game.state.last && !closing && !delivering) {
     beginOrder(game, true);
     void persist(game).catch(() => retrySave(game, () => persist(game)));
@@ -2302,17 +2354,25 @@ export async function mount(host) {
   handsInteractions(game);
   deliveryInteractions(game);
   // The shelf on the right wall is sized to the counter: turning the iPad re-hangs it.
-  game.resized = globalThis.ResizeObserver ? new ResizeObserver(() => current === game && game.visit && paintShelf(game)) : null;
+  game.resized = globalThis.ResizeObserver ? new ResizeObserver(() => { if (current !== game || !game.visit) return; paintShelf(game); const row = game.scene.querySelector('.scoop-count-row'); if (row) placeCoins(game, row); }) : null;
   game.resized?.observe(game.scene);
-  // Any touch starts a new quiet stretch: hints may come again after it.
-  game.onTouch = () => current === game && (game.quietHints = 0);
-  host.addEventListener('pointerdown', game.onTouch, true);
-  game.stopHelp = installIdleHelp(host, {
-    active: () => current === game && (!game.reopened || performance.now() - game.reopenedAt > 12000) && !game.phase && !game.busy &&
-      performance.now() > (game.quietUntil || 0) && !game.presenting && (game.quietHints || 0) < quietCap(game) && !session.isBreakLocked() &&
-      !game.host.closest('[inert]') && !document.querySelector('[aria-modal="true"]'),
-    demonstrate: () => idleInvitation(game),
-  });
+  game.hand = new ShowingHand(game.scene, { calm: calmMotion });
+  game.patience = new Patience(8000, 11000);
+  let was = performance.now(), stop = null;
+  const calmDown = () => { stop?.(); stop = null; game.hand.hide(); };
+  // Her hand, or a key, and whatever was being shown is gone.
+  game.onTouch = () => { if (current === game) { calmDown(); game.patience.touch(); } };
+  for (const type of ['pointerdown', 'keydown']) host.addEventListener(type, game.onTouch, true);
+  const busy = () => document.hidden || !!game.busy || !!game.presenting || !!game.pour || game.hand.out || !!document.querySelector('.scoop-carry') || (game.reopened && performance.now() - game.reopenedAt < 4000) ||
+    performance.now() < (game.quietUntil || 0) || session.isBreakLocked() || !!host.closest('[inert]') || !!document.querySelector('[aria-modal="true"]') || speech.isSpeaking();
+  const where = () => game.phase ? game.phase + !!game.tipped : JSON.stringify([game.state.served, !!game.state.last, !!game.reopened, game.state.dish, fixing(game), game.machine]);
+  const beat = setInterval(() => {
+    const now = performance.now(), dt = Math.min(1500, now - was); was = now;
+    if (current !== game || game.phase || !game.state) return;
+    if (game.patience.tick(dt, where(), busy())) { calmDown(); stop = idleInvitation(game) || null; if (stop) setTimeout(calmDownOf(stop), 6000); }
+  }, 500);
+  const calmDownOf = (mine) => () => { if (stop === mine) { stop(); stop = null; } };
+  game.stopHelp = () => { clearInterval(beat); calmDown(); game.hand.destroy(); host.removeEventListener('keydown', game.onTouch, true); };
   if (closing) return void closeShop(game);
   if (delivering) return void startDelivery(game);
   render(game);

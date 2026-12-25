@@ -5,6 +5,7 @@ import router, { homeButton, muteButton, tapify, iconSVG } from '../../world/rou
 import settings from '../../state/settings.js';
 import sfx from '../../audio/sfx.js';
 import bus from '../../world/bus.js';
+import { beckon } from '../beckon.js';
 import { Stage, Brush, pictures, forget, A } from './stage.js';
 import { loadStories, saveStories, TALES } from './save.js';
 import { paintCover, COVER_FILES, LABELS } from './covers.js';
@@ -33,6 +34,8 @@ class StoryRoom {
     root.classList.toggle('is-left', settings.get().handedness === 'left');
     root.classList.toggle('is-upright', root.clientWidth / Math.max(1, root.clientHeight) < .92); this.layDay(); this.fill(); this.watch = new ResizeObserver(() => { root.classList.toggle('is-upright', root.clientWidth / Math.max(1, root.clientHeight) < .92); if (!this.shelf.hidden) this.paintCovers(); requestAnimationFrame(() => this.placeAgain()); }); this.watch.observe(root);
     void this.standDay();
+    // A story helps by itself while it is being told. On the shelf, and when it is over, this does.
+    this.beckoning = beckon(root, { next: turn => !this.shelf.hidden ? this.covers[turn % this.covers.length]?.b : this.over && !this.again.hidden ? this.again : null, key: () => (this.id || 'shelf') + !!this.over, first: 9000, again: 9000 });
     if (TALES.includes(params?.story)) await this.open(params.story); root.dataset.ready = 'true';
   }
   // ------------------------------------------------------------------ the shelf
@@ -83,7 +86,7 @@ class StoryRoom {
   placeAgain() { if (!this.alive || !this.over || !this.stage) return; const at = this.tale?.nextAt?.(), st = this.again.style; if (!at) { st.cssText = ''; return; } const S = this.stage.S, d = Math.max(92, Math.min(132, at[2] * S)); Object.assign(st, { left: at[0] * S - d / 2 + 'px', top: at[1] * S - d / 2 + 'px', right: 'auto', bottom: 'auto', width: d + 'px', height: d + 'px', padding: d * .19 + 'px' }); }
   busy() { return !!this.stage?.busy(); }
   async leave() { this.keep(); await this.saving; return true; }
-  destroy() { this.alive = false; forget(); this.stage?.destroy(); this.watch?.disconnect(); this.home?.destroy?.(); this.mute?.destroy?.(); this.root?.remove(); }
+  destroy() { this.alive = false; this.beckoning?.stop(); forget(); this.stage?.destroy(); this.watch?.disconnect(); this.home?.destroy?.(); this.mute?.destroy?.(); this.root?.remove(); }
 }
 let room = null;
 export default {

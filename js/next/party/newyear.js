@@ -138,6 +138,8 @@ function sky(p) {
   });
 }
 
+const jump = p => p.move(p.button, [{ transform: 'none' }, { transform: 'scale(1.12,.84)', offset: .2 }, { transform: 'translateY(-34%) scale(.95,1.1)', offset: .5 }, { transform: 'none', offset: .8 }, { transform: 'scale(1.05,.94)', offset: .9 }, { transform: 'none' }], { duration: 620, easing: 'ease-out' });
+
 export default {
   build(p) {
     const w = WAITING[(p.now.visits - 1) % WAITING.length];
@@ -147,7 +149,6 @@ export default {
     p.rocket = p.need('picture', AT.rocket, 'np-rocket'); const skin = Object.assign(new Image(), { src: ART + 'next/party/rocket.webp', alt: '', className: 'np-skin' }); p.rocket.prepend(skin, make('span', 'np-flame'));
     p.person('daddy', AT.daddy, { pose: p.now.held ? 'tada' : w[0], label: 'Daddy', tap: () => { p.play(p.phase === 'build' ? w[1] : 'chuckle'); p.hop('daddy', 1.2); } });
     p.catEl = p.at(press('np-cat', 'Chellar'), AT.cat); p.catEl.append(Object.assign(new Image(), { alt: '' })); p.floor.append(p.catEl); p.cat = pose => { p.catEl.firstChild.src = ART + CAT[pose] + '.webp'; }; p.cat(p.now.made.cone ? 'crouch' : p.now.visits % 2 ? 'sit' : 'asleep'); p.catEl.addEventListener('click', () => { p.hop(p.catEl.firstChild, 1); if (!p.busy) p.play(p.now.made.cone ? 'kitten_ask' : 'meow'); });
-    p.target = () => p.phase === 'ready' ? p.button : null;
     for (const who of Object.keys(PLAY)) for (const pose of [PLAY[who], HAPPY[who]]) new Image().src = ART + 'people/' + who + '/' + pose + '.webp';
   },
   /** The empty place, or what she put in it. */
@@ -175,10 +176,17 @@ export default {
     p.pressed = (most, least) => new Promise(done => { const from = performance.now(); let over = false; const end = () => { if (over || !p.alive) return; over = true; p.wake = null; done(); }; p.wake = () => { const left = least - (performance.now() - from); if (left > 0) p.later(end, left); else end(); }; p.later(end, most); });
     p.button.addEventListener('pointerdown', () => { p.hop(p.button, .3); if (p.phase === 'show') p.wake?.(); else if (['ready', 'after'].includes(p.phase)) p.begin(() => show(p)); });
     p.button.addEventListener('click', e => { if (e.detail === 0 && p.phase !== 'show') p.begin(() => show(p)); });
-    p.everybody(id => p.hop(id, .8), 90); void this.nudge(p);
+    p.everybody(id => p.hop(id, .8), 90); void p.yourTurn(900);
   },
-  /** Nobody waits for her to guess. The button jumps, Daddy looks at it, and a hand shows how. */
-  async nudge(p) { await p.wait(900); for (let n = 0; p.phase !== 'show' && p.phase !== 'after'; n++) { if (!p.busy) { if (n === 0) p.play('wall_toe'); p.move(p.button, [{ transform: 'none' }, { transform: 'scale(1.12,.84)', offset: .2 }, { transform: 'translateY(-34%) scale(.95,1.1)', offset: .5 }, { transform: 'none', offset: .8 }, { transform: 'scale(1.05,.94)', offset: .9 }, { transform: 'none' }], { duration: 620, easing: 'ease-out' }); if (n < 4) p.point(p.button); } await p.wait(n < 3 ? 4600 : 9000); } },
+  /** Nobody waits for her to guess. The button jumps, and a hand shows how. */
+  ask(p) {
+    if (p.phase === 'ready' && p.button) return { key: 'button', el: p.button, sign: quiet => { if (!quiet) p.play('wall_toe'); jump(p); } };
+    // Afterwards the whole sky is hers, and the button sends up another.
+    if (p.phase !== 'after' || !p.skyOn) return null; const n = p.patience.shown; if (n % 3 === 2) return { key: 'sky', el: p.button, sign: () => jump(p) };
+    // Never where the lantern rope is: a touch there plays her tune.
+    p.high ||= p.air.appendChild(make('i', 'np-high')); Object.assign(p.high.style, { position: 'absolute', width: '2px', height: '2px', left: p.tall ? 18 + n * 37 % 24 + '%' : 22 + n * 37 % 50 + '%', top: (p.tall ? 28 : 9) + n * 13 % 6 + '%' });
+    return { key: 'sky', el: p.high, sign: () => { const at = p.box(p.high); p.sparks.burst(p.now.made.picture.lines, { x: at.x, y: at.y, size: near(p) * .22, hang: 900, most: 140 }); } };
+  },
   /** She came back on the same evening: they are all still here. */
   async after(p) { p.root.classList.add('is-late'); await this.ready(p); p.phase = 'after'; dance(p, 1); sky(p); },
   stop(p) { p.tune?.destroy(); },

@@ -6,6 +6,7 @@ import sfx from '../../audio/sfx.js';
 import speech from '../../audio/speech.js';
 import { pictureOf } from '../entry.js';
 import { prefersReducedMotion } from '../../world/scene.js';
+import { Patience } from '../patience.js';
 
 const ART = 'assets/art/final/', HERE = ART + 'next/rangoli/', COMERS = Object.freeze(['mama', 'veer', 'daddy', 'hiralba', 'ishan']);
 /** Who comes today, Daddy always among them, and whether he tries it on. Pure. */
@@ -52,14 +53,14 @@ export function sharePrasad(room, turn, done) {
   function finish() { over = true; plate.remove(); for (const who of [...room.people.keys()]) if (!['ba', 'dada', guest].includes(who)) { room.people.get(who).b.remove(); room.people.delete(who); } if (guest && room.people.has(guest)) { const p = room.people.get(guest); p.b.style.visibility = ''; room.settle(guest); } room.rug.classList.remove('is-put-away'); room.offering = false; done?.(); }
   function fly(b, to) { if (calm) return; const a = room.box(b), c = room.box(to); b.style.zIndex = 40; b.animate?.([{ translate: b.style.translate || '0 0' }, { translate: `${c.x + c.w / 2 - a.x - a.w / 2 + (parseFloat(b.style.translate) || 0)}px ${c.y + c.h * .45 - a.y - a.h / 2 + (parseFloat((b.style.translate || '').split(' ')[1]) || 0)}px`, scale: '.7' }], { duration: 330, easing: 'ease-in', fill: 'forwards' }); }
   function carry(b) {
-    b.addEventListener('pointerdown', e => { if (held || e.button > 0) return; e.preventDefault(); held = { id: e.pointerId, x: e.clientX, y: e.clientY, far: false }; b.classList.add('is-held'); sfx.play('tap'); try { b.setPointerCapture(e.pointerId); } catch { /* gone */ } });
+    b.addEventListener('pointerdown', e => { patience.touch(); if (held || e.button > 0) return; e.preventDefault(); held = { id: e.pointerId, x: e.clientX, y: e.clientY, far: false }; b.classList.add('is-held'); sfx.play('tap'); try { b.setPointerCapture(e.pointerId); } catch { /* gone */ } });
     b.addEventListener('pointermove', e => { if (e.pointerId !== held?.id) return; const dx = e.clientX - held.x, dy = e.clientY - held.y; if (Math.hypot(dx, dy) > 12) held.far = true; b.style.translate = dx + 'px ' + dy + 'px'; });
     const end = (e, cancelled) => { if (e.pointerId !== held?.id) return; const far = held.far; held = null; b.dataset.at = performance.now(); b.classList.remove('is-held'); const to = far && !cancelled ? room.under(e.clientX, e.clientY, { kind: 'word' })?.who : null; if (now === 'rayna' && !cancelled) { void eatMine(b); return; } if (!cancelled && !busy && (!far || to)) { const ok = !to || to === now; void give(b, to); if (ok) return; } const from = b.style.translate; b.style.translate = ''; if (from) room.move(b, [{ translate: from }, { translate: '0 0' }], { duration: 220 }); };
     b.addEventListener('pointerup', e => end(e, false)); b.addEventListener('pointercancel', e => end(e, true)); b.addEventListener('lostpointercapture', e => end(e, true));
     b.addEventListener('click', e => { if (e.detail === 0 && performance.now() - (b.dataset.at || -999) > 500) { if (now === 'rayna') void eatMine(b); else void give(b, null); } });
   }
-  // Nobody touching: whoever is waiting bounces, now and then, and stops asking after a while.
-  let nudges = 0; const nudge = () => { if (over || !room.alive) return; if (!busy && !held && nudges < 4) { nudges++; if (now === 'rayna') room.move(plate.querySelector('.nb-ladoo'), [{ scale: '1' }, { scale: '1.2' }, { scale: '1' }], { duration: 500 }); else if (now) room.hop(now); } room.later(nudge, 5000); }; room.later(nudge, 6000);
+  // Nobody touching: whoever is waiting bounces. If she is still stuck the hand gives them one, and that comes back now and then.
+  const patience = new Patience(5000, 7000), nudge = () => { if (over || !room.alive) return; if (patience.tick(500, at + ':' + now + tricked, busy || !!held || !now || document.hidden)) { const sweet = plate.querySelector('.nb-ladoo'), to = room.people.get(now)?.b; if (patience.shown > 1 && sweet) room.point(sweet, now === 'rayna' ? sweet : to || sweet); if (now === 'rayna') room.move(plate.querySelector('.nb-ladoo'), [{ scale: '1' }, { scale: '1.2' }, { scale: '1' }], { duration: 500 }); else if (now) room.hop(now); } room.later(nudge, 500); }; room.later(nudge, 1500);
   room.later(() => void next(), 700);
   return { stop: finish, get now() { return now; } };
 }

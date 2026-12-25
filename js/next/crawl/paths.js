@@ -54,6 +54,12 @@ export const LEGS = Object.freeze([
  * past Chellar, turn about. */
 const OWN = [[[30, 12], [52, 36], [74, 6]], [[26, 34], [50, 8], [76, 30]], [[38, 20], [60, 4], [84, 24]]];
 export const ownWay = count => { const at = count % 2 ? 2 : 1; return Object.freeze({ id: 'mine', free: true, over: at === 1 ? 'pond' : 'cat', food: 'leaf', points: Object.freeze([{ x: START, y: GROUND }, { x: 95, y: GROUND }]), spots: Object.freeze(OWN[count % OWN.length].map(([x, y]) => Object.freeze({ x, y }))) }); };
+/** One way he could go where none is drawn: over a hill, over two, up and round. `n` says which. */
+export function someWay(from, end, n = 0) {
+  const kind = n % 3, wide = end.x - from.x, out = [];
+  for (let i = 0; i <= 70; i++) { const u = i / 70, base = from.y + (end.y - from.y) * u, x = from.x + wide * u; out.push(kind === 1 ? { x, y: base - 28 * Math.sin(Math.PI * u) } : kind === 2 ? { x, y: base - 20 * Math.abs(Math.sin(Math.PI * 2 * u)) } : { x: x + (u > 0.35 && u < 0.65 ? 8 * Math.sin((u - 0.35) / 0.3 * Math.PI * 2) : 0), y: base - 22 * Math.sin(Math.PI * u) - (u > 0.35 && u < 0.65 ? 7 * (1 - Math.cos((u - 0.35) / 0.3 * Math.PI * 2)) : 0) }); }
+  return evenly(out);
+}
 /** The six stretches of her `count + 1`th day. */
 export const dayOf = (count = 0) => count < 2 ? LEGS : LEGS.map((l, i) => i === (count % 2 ? 2 : 1) ? ownWay(count) : l);
 export default LEGS;

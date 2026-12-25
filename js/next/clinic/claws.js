@@ -66,5 +66,14 @@ export function openClaws(root, { marks = [], onDone, onChange = () => {} }) {
   paper = new Paper(ink, { marks, color: POLISH[0], width: 34, brush: true, onChange: now => { done.classList.toggle('is-ready', now.length > 0); onChange(now); } }); done.classList.toggle('is-ready', marks.length > 0);
   move(view, [{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'ease-out' });
   function close() { alive = false; for (const id of timers) clearTimeout(id); paper.destroy(); view.remove(); }
-  return { close, rub, soak, dry, get filed() { return filed; } };
+  /** Where she has got to, and what to do from here: the warm bowl, the file, a claw to paint, then show her. */
+  const key = () => [view.classList.contains('is-wet'), soaked, filed.filter(f => f >= 1).length, paper.marks.length].join(',');
+  const acrossClaw = i => { const [x, y, rx] = CLAWS[i]; return Array.from({ length: 21 }, (_, k) => [(x + Math.sin(k / 20 * Math.PI * 4) * rx * .7) / 1000, (y + (k / 20 - .5) * 60) / HIGH]); };
+  function next() {
+    if (view.classList.contains('is-wet')) return { from: water.querySelector('.kc-bubble') };
+    if (paper.marks.length > marks.length) return { from: done };
+    if (!soaked) return { from: bowl, to: paw };
+    const i = filed.findIndex(f => f < 1); return i >= 0 ? { from: file, to: paw } : paper.marks.length ? { from: done } : { from: paw, along: acrossClaw(0) };
+  }
+  return { close, rub, soak, dry, move: next, get key() { return key(); }, get filed() { return filed; } };
 }

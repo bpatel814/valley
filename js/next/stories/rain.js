@@ -10,10 +10,11 @@ import { umbrellaRain } from '../../audio/umbrella.js';
 
 const F = 'next/stories/', P = 'people/';
 export const FILES = { rain: F + 'rain', 'rain-tall': F + 'rain-tall', yard: 'next/fire/yard', 'yard-tall': 'next/fire/yard-tall', cloud: F + 'cloud', boat: F + 'paper-boat', tub: 'next/fire/tub-empty', splash: 'riverlight/splash', hand: 'ui/hand', girl: F + 'rayna-rain', daddy: P + 'daddy/looking', 'daddy-wet': 'next/fire/daddy-wet',
-  'ba-wet': F + 'ba-wet', ba: P + 'ba/clapping', 'ba-play': P + 'ba/garba', 'dada-wet': F + 'dada-wet', dada: P + 'dada/laughing', 'dada-play': P + 'dada/slippers', 'bear-wet': F + 'bear-wet', bear: 'riverlight/bear-sit', 'bear-play': 'riverlight/bear-laugh', 'cat-wet': F + 'cat-wet', cat: 'riverlight/cat-sit', 'cat-play': 'riverlight/cat-laugh' };
+  'ba-wet': F + 'ba-wet', ba: P + 'ba/clapping', 'ba-play': P + 'ba/garba', 'dada-wet': F + 'dada-wet', dada: P + 'dada/laughing', 'dada-play': P + 'dada/slippers', 'bear-wet': F + 'bear-wet', bear: 'riverlight/bear-sit', 'bear-play': 'riverlight/bear-laugh', 'cat-wet': F + 'cat-wet', cat: 'riverlight/cat-sit', 'cat-play': 'riverlight/cat-laugh', duck: 'next/fire/duck', 'duck-play': 'next/fire/duck' };
 const SIZE = { ba: .40, dada: .42, bear: .25, cat: .23 }, HALF = { ba: .075, dada: .08, bear: .095, cat: .085 };
-/** Who is out in it. Somebody else each time, and the boat waits on the other side. */
-export const castFor = visits => [{ one: 'ba', two: ['dada', 'bear'], sail: 'cat' }, { one: 'bear', two: ['ba', 'cat'], sail: 'bear' }, { one: 'dada', two: ['cat', 'ba'], sail: 'cat' }][visits % 3];
+/** Who is out in it. Somebody else each time, and the boat waits on the other side. Whoever
+ *  sails is never one of those on the grass: there is only one of everybody. */
+export const castFor = visits => [{ one: 'ba', two: ['dada', 'bear'], sail: 'cat' }, { one: 'bear', two: ['ba', 'cat'], sail: 'duck' }, { one: 'dada', two: ['cat', 'ba'], sail: 'bear' }][visits % 3];
 
 /** Does the cloud ask her what to rain today? */
 export const asksOn = visits => visits >= 2 && visits % 2 === 0;
@@ -75,7 +76,7 @@ export default class Rain {
   canUndo() { return this.phase === 'ask' ? !!this.wish.length : this.phase === 'rain' && !!this.roofs.length; }
   /** Who is standing out in it. For the slide they have all gone to watch, and rain falls straight past. */
   get out() { return this.act < 2 ? this.folk : []; }
-  tap(p) { if (this.phase === 'ask') { const c = this.belly; if (Math.hypot((p[0] - c.x) / 1.5, p[1] - c.y) < c.r * 1.1) { this.jiggle = this.s.clock; if (this.wish.length) this.feed(); else this.s.play('cloud_puff'); } return; } const s = this.s, o = this.out.find(f => Math.abs(f.x - p[0]) < .12 && p[1] > f.head - .05); if (far(p, [this.cloudX, this.cloudY]) < .2) { this.cross = s.clock; s.play('squeak'); this.burst = s.clock; return; } if (o) { o.jump = s.clock; s.play(o.who === 'cat' ? 'meow' : 'giggle'); return; } this.splash(p[0], p[1], .06); s.play('drip'); }
+  tap(p) { if (this.phase === 'ask') { const c = this.belly; if (Math.hypot((p[0] - c.x) / 1.5, p[1] - c.y) < c.r * 1.1) { this.jiggle = this.s.clock; if (this.wish.length) this.feed(); else { this.s.play('cloud_puff'); this.patience.fumble(); } } return; } this.patience.fumble(); const s = this.s, o = this.out.find(f => Math.abs(f.x - p[0]) < .12 && p[1] > f.head - .05); if (far(p, [this.cloudX, this.cloudY]) < .2) { this.cross = s.clock; s.play('squeak'); this.burst = s.clock; return; } if (o) { o.jump = s.clock; s.play(o.who === 'cat' ? 'meow' : 'giggle'); return; } this.splash(p[0], p[1], .06); s.play('drip'); }
   splash(x, y, w = .05) { this.bits.push({ x, y, w, at: this.s.clock }); if (this.bits.length > 40) this.bits.shift(); }
 
   // ------------------------------------------------------------------- the rain
@@ -115,7 +116,7 @@ export default class Rain {
   next() {
     const s = this.s; this.phase = 'between'; this.tools(); this.cross = s.clock; s.play('ink_done');
     if (this.act === 0) { s.cue(1300, () => { s.play('shop_hmm'); this.act = 1; this.places(); this.moveCloud(); for (const f of this.folk.slice(1)) { f.enter = s.clock; } s.play('patter'); }); s.cue(2400, () => { this.phase = 'rain'; this.changed(); this.tools(); }); }
-    else { s.cue(1300, () => { this.act = 2; this.leaving = s.clock; this.moveCloud(); s.play('whoosh'); }); s.cue(2300, () => { this.falling.push(...this.roofs.map(r => ({ r, at: s.clock, keep: true }))); this.gifts = this.roofs.map(r => ({ c: r.c, p: r.p })); this.roofs = []; this.drops = []; this.fill = 0; this.tubAt = s.clock; s.play('shop_thunk'); s.play(this.cast.sail === 'cat' ? 'meow' : 'giggle'); this.phase = 'rain'; this.changed(); this.tools(); }); }
+    else { s.cue(1300, () => { this.act = 2; this.leaving = s.clock; this.moveCloud(); s.play('whoosh'); }); s.cue(2300, () => { this.falling.push(...this.roofs.map(r => ({ r, at: s.clock, keep: true }))); this.gifts = this.roofs.map(r => ({ c: r.c, p: r.p })); this.roofs = []; this.drops = []; this.fill = 0; this.tubAt = s.clock; s.play('shop_thunk'); s.play({ cat: 'meow', duck: 'quack' }[this.cast.sail] || 'giggle'); this.phase = 'rain'; this.changed(); this.tools(); }); }
   }
   moveCloud() { this.cloudFrom = this.cloudX; this.cloudAt = this.s.clock; }
   float() {
@@ -178,8 +179,8 @@ export default class Rain {
   /** The empty cloud, big, with room for a drawing in the middle of it. */
   ask(b, t) {
     const s = this.s, { ctx } = b, S = s.S, c = this.belly, g = this.phase === 'gulp' ? clamp((t - this.gulpAt) / 420) : 0, j = this.jiggle ? clamp((t - this.jiggle) / 420) : 1, wob = j < 1 && !s.calm ? Math.sin(j * Math.PI * 3) * .03 * (1 - j) : 0, bob = s.calm ? 0 : Math.sin(t / 700) * .008, inn = pop((t - (this.puff ?? 0)) / 520);
-    b.put('cloud', c.x, c.y + c.r * .86 + bob, { w: c.r * 3.5 * inn, sx: 1 + wob, sy: 1 - wob + (g ? Math.sin(g * Math.PI) * .10 : 0) }); this.face(b, c.x + .02, c.y - c.r * .36 + bob, .062, t, !!this.wish.length);
-    if (!this.wish.length && !s.hand?.inking) { ctx.save(); ctx.setLineDash([S * .016, S * .018]); ctx.lineCap = 'round'; ctx.lineWidth = S * .006; ctx.strokeStyle = 'rgba(94,82,140,.6)'; ctx.beginPath(); ctx.ellipse(c.x * S, (c.y + c.r * .34 + bob) * S, .15 * S, .105 * S, 0, 0, TAU); ctx.stroke(); ctx.restore(); }
+    b.put('cloud', c.x, c.y + c.r * .86 + bob, { w: c.r * 3.5 * inn, sx: 1 + wob, sy: 1 - wob + (g ? Math.sin(g * Math.PI) * .10 : 0) }); if (inn > .1) this.face(b, c.x + .02 * inn, c.y + c.r * (.86 - 1.22 * inn) + bob, .062 * inn, t, !!this.wish.length);
+    if (inn > .9 && !this.wish.length && !s.hand?.inking) { ctx.save(); ctx.setLineDash([S * .016, S * .018]); ctx.lineCap = 'round'; ctx.lineWidth = S * .006; ctx.strokeStyle = 'rgba(94,82,140,.6)'; ctx.beginPath(); ctx.ellipse(c.x * S, (c.y + c.r * .34 + bob) * S, .15 * S, .105 * S, 0, 0, TAU); ctx.stroke(); ctx.restore(); }
     const k = 1 - ease(g); if (!this.sprite || g < 1) for (const m of this.wish) b.ink(m.p, m.c, .02 * Math.max(.4, k), { alpha: k > .05 ? 1 : 0, map: p => [c.x + p[0] * k, c.y + p[1] * k + bob] });
     const hand = s.hand; if (hand?.inking && hand.moved > .01) b.ink(hand.points, INKS[this.wish.length % INKS.length], .02);
   }
@@ -216,7 +217,7 @@ export default class Rain {
     b.put('tub', q.x, q.y + (1 - k) * -.4, { w: q.w, shade: .5 });
     const level = q.y - q.w * lerp(.30, .46, this.fill); if (this.fill > .02) { ctx.save(); ctx.fillStyle = 'rgba(96,180,232,.92)'; ctx.beginPath(); ctx.ellipse(q.x * S, (q.y - q.w * .52) * S, q.w * (.2 + .22 * Math.sqrt(this.fill)) * S, q.w * (.05 + .10 * Math.sqrt(this.fill)) * S, 0, 0, TAU); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = S * .004; ctx.stroke(); ctx.restore(); if (this.sprite) for (let i = 0; i < Math.round(this.fill * 11); i++) this.own(ctx, S, q.x + Math.cos(i * 2.4) * q.w * .34 * Math.sqrt((i + 1) / 12), q.y - q.w * .52 + Math.sin(i * 2.4) * q.w * .10 * Math.sqrt((i + 1) / 12) + (s.calm ? 0 : Math.sin(t / 400 + i) * .004), .058, i * 1.1); }
     const x = q.x + dir * sail * this.w * 1.1, y = (sail ? Math.min(this.ground + .06, level + .02 + sail * 2) - Math.abs(Math.sin(sail * 9)) * .05 : level) + wave - (1 - k) * .4 - (jump < 1 ? .03 * Math.sin(Math.PI * jump) : 0), key = this.cast.sail; if (sail > 1.4) return;
-    b.put(this.fill > .5 ? key + '-play' : key, x, y - .055, { h: .15, flip: dir > 0, angle: wave * 3 }); b.put('boat', x, y + .02, { w: .21, flip: dir > 0, angle: wave * 3 }); void h;
+    b.put(this.fill > .5 ? key + '-play' : key, x, y - .055, { h: .15, flip: key.startsWith('duck') ? dir < 0 : dir > 0, angle: wave * 3 }); b.put('boat', x, y + .02, { w: .21, flip: dir > 0, angle: wave * 3 }); void h;
   }
   /** One small wet cloud was left over, and here comes Daddy. */
   last(b, t) {
