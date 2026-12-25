@@ -165,8 +165,8 @@ body:has(.next-home) #parent-entry .rv-parent-entry.is-compact, body:has(.next-h
 /* The little boat sits in its own bit of water, whichever way up. */
 .next-place--boat::before { left:-7%; right:-7%; bottom:-7%; height:24%; background:radial-gradient(closest-side,#7cc9ec 0 62%,#b9e6f8 63% 78%,#ffffffd9 80% 90%,#fff0); }
 .next-firehouse, .next-stall { position:absolute; left:0; bottom:0; width:100%; height:100%; object-fit:contain; object-position:50% 100%; } .next-stall { height:auto; }
-.next-scene--bend .next-place--fire .next-art { inset:auto; left:12%; bottom:-4%; width:82%; height:auto; } .next-scene--bend .next-place--till .next-art { inset:auto; left:50%; bottom:25%; width:38%; height:auto; }
-.next-stall-toys { position:absolute; left:8%; bottom:26%; width:41%; height:25%; display:flex; align-items:flex-end; justify-content:center; pointer-events:none; } .next-stall-toys img { min-width:0; width:52%; height:100%; margin:0 -3%; object-fit:contain; object-position:50% 100%; }
+.next-scene--bend .next-place--fire .next-art { inset:auto; left:12%; bottom:-4%; width:82%; height:auto; } .next-scene--bend .next-place--till .next-art { inset:auto; left:52%; bottom:27%; width:32%; height:auto; }
+.next-stall-toys { position:absolute; left:8%; bottom:26%; width:41%; height:25%; display:flex; align-items:flex-end; justify-content:center; pointer-events:none; } .next-stall-toys img { min-width:0; width:52%; height:100%; margin:0 -3%; object-fit:contain; object-position:50% 100%; } .next-stall-toys canvas { width:52%; min-width:0; margin:0 -2% -4%; }
 .is-night :is(.next-scene--bend, .next-scene--lane) { filter:brightness(.55) saturate(.85); }
 @media (orientation:portrait) and (max-width:600px) { .next-peek { top:auto; bottom:calc(max(16px,env(safe-area-inset-bottom)) + 100px); } }
 @media (max-height:480px) and (orientation:landscape) { .next-peek { top:22%; } }

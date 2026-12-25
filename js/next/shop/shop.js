@@ -2,7 +2,7 @@ import { laughFor } from '../../audio/room-sounds.js';
 // Rayna's shop. She pulls the shutter up, somebody comes with what they chose, and she runs it:
 // scan it, catch the toy who is not a mango, ring it up, take their money, make the bag theirs,
 // and see what they do with what she sold them. The sale itself is in sale.js.
-import router, { homeButton, muteButton, iconSVG } from '../../world/router.js';
+import { homeButton, muteButton, iconSVG } from '../../world/router.js';
 import settings from '../../state/settings.js';
 import speech, { hasOwnLine } from '../../audio/speech.js';
 import sfx from '../../audio/sfx.js';
@@ -96,8 +96,7 @@ class Shop {
     this.things = new Things(this); this.street = el('mk-street'); this.guestEl = el('mk-guest'); this.guestPic = pic('', 'mk-guest-pic'); this.guestEl.append(this.guestPic); this.street.append(this.guestEl);
     this.slip = press('mk-slip', 'See the order again', () => this.peek());
     this.till = el('mk-till'); this.tillPic = pic(shopArt('till')); this.tillOpen = pic(shopArt('till-open'), 'mk-till-open'); this.lights = el('mk-lights'); this.till.append(this.tillPic, this.tillOpen, this.lights);
-    // While something is sold the till is her button. Between customers it is a toy: touch it and it fills the screen.
-    this.till.addEventListener('pointerdown', () => { if (this.leaving || !this.tillPressed()) return; this.leaving = true; this.play('market_pay'); this.hop(this.till, 'pulse'); void router.go('toy-till', {}, { dir: 'left' }); });
+    this.till.addEventListener('pointerdown', () => this.tillPressed());
     this.scanner = el('mk-scanner'); this.scanner.append(pic(shopArt('scanner')), pic(shopArt('scanner-lit'), 'mk-lit'));
     this.bagEl = el('mk-bag'); this.bagIn = el('mk-bag-in'); this.bagInk = el('mk-bag-ink', 'canvas');
     this.bagEl.append(pic(shopArt('bag'), 'mk-bag-back'), this.bagIn, pic(shopArt('bag'), 'mk-bag-front'), this.bagInk);

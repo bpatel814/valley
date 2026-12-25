@@ -1,44 +1,42 @@
-// Rayna's pretend till: what it adds up and what it keeps. Pure apart from load and save.
-// Made for her own toys on the floor beside the iPad: anything that touches the glass eye
-// rings, the lit key says how much each thing costs, and nothing here can be wrong.
+// What the toy machine keeps. Pure apart from load and save.
+// Until Dec 25 this room was a big till. What she drew and rang up there stays in the save:
+// her drawn toys walk in the parade, her old receipts are only kept.
 import db from '../../state/db.js';
 import { cleanMarks } from '../shop/save.js';
+import { TRAITS, PLAIN_TOY, PICKING, SHELF, CUSTOMERS, DEMO } from './toys.js';
 
 export const TILL_SAVE = 'next:till:v1';
-export const PRICES = Object.freeze([1, 2, 3, 4, 5, 10]);
-export const COINS = Object.freeze([1, 5, 10]);
-export const TOYS = Object.freeze(['bear', 'kitty', 'spider', 'ball', 'car', 'duck', 'doll', 'dino', 'blocks', 'cup', 'book', 'plane', 'elephant', 'phone', 'crown']);
-export const MAX_TOTAL = 50, MAX_DRAWN = 8, MAX_RECEIPTS = 12, BELT = 4;
+export const MAX_TOYS = 60;
 const whole = (v, a, b) => Math.max(a, Math.min(b, Math.floor(Number(v)) || a));
-export const toyArt = id => ['bear', 'kitty', 'spider'].includes(id) ? `assets/art/final/next/shop/${id}-caught.webp` : `assets/art/final/next/till/toy-${id}.webp`;
-export const isToy = (id, drawn = []) => TOYS.includes(id) || drawn.some(d => d.id === id);
-
-export const totalOf = items => items.reduce((n, i) => n + i.price, 0);
-/** One more thing on the receipt, or null when the till is full and it is time to pay. */
-export function ringUp(items, price, toy = '') { return totalOf(items) + price > MAX_TOTAL ? null : [...items, { toy, price }]; }
-/** A coin goes in. Whatever is too much comes straight back out as change. */
-export function payIn(due, paid, coin) { const now = paid + coin; return { paid: Math.min(due, now), change: Math.max(0, now - due), done: now >= due }; }
-/** Change in the fewest coins, big ones first. */
-export function changeCoins(n) { const out = []; for (const c of [10, 5, 1]) while (n >= c) { out.push(c); n -= c; } return out; }
-/** The next toys along the belt: hers first now and then, never two the same in view. */
-export function nextToys(drawn = [], seen = [], rnd = Math.random, count = BELT) {
-  const all = [...drawn.map(d => d.id), ...TOYS], fresh = all.filter(t => !seen.includes(t)), from = fresh.length >= count ? fresh : all, out = [];
-  const pool = [...from]; while (out.length < count && pool.length) out.push(pool.splice(Math.floor(rnd() * pool.length) % pool.length, 1)[0]);
-  if (drawn.length && !out.some(t => drawn.some(d => d.id === t)) && rnd() < .5) out[0] = drawn[Math.floor(rnd() * drawn.length) % drawn.length].id;
-  return out;
-}
+const isPair = p => Array.isArray(p) && TRAITS[p[0]]?.includes(p[1]);
+export const cleanIs = is => Object.fromEntries(Object.keys(TRAITS).map(t => [t, TRAITS[t].includes(is?.[t]) ? is[t] : PLAIN_TOY[t]]));
 
 export function restoredTill(raw) {
-  const s = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
-  const drawn = (Array.isArray(s.drawn) ? s.drawn : []).filter(d => typeof d?.id === 'string' && /^mine-\d+$/.test(d.id)).map(d => ({ id: d.id, marks: cleanMarks(d.marks, 1800) })).filter(d => d.marks.length).slice(-MAX_DRAWN);
-  const items = list => { let out = []; for (const i of Array.isArray(list) ? list : []) { const next = ringUp(out, PRICES.includes(i?.price) ? i.price : 1, isToy(i?.toy, drawn) ? i.toy : ''); if (next) out = next; } return out; };
-  const now = items(s.items), due = totalOf(now);
+  const s = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}, list = v => (Array.isArray(v) ? v : []), seen = new Set();
+  const toys = list(s.toys).filter(t => typeof t?.id === 'string' && /^toy-\d+$/.test(t.id) && t.is && !seen.has(t.id) && seen.add(t.id)).map(t => ({ id: t.id, is: cleanIs(t.is), marks: cleanMarks(t.marks, 1800), at: Number(t.at) || 0 })).slice(-MAX_TOYS);
+  const drawn = list(s.drawn).filter(d => typeof d?.id === 'string' && /^mine-\d+$/.test(d.id)).map(d => ({ id: d.id, marks: cleanMarks(d.marks, 1800) })).filter(d => d.marks.length);
+  const n = s.now, ask = list(n?.ask).filter((t, i, a) => TRAITS[t] && a.indexOf(t) === i);
   return {
-    v: 1, price: PRICES.includes(s.price) ? s.price : 1, items: now, phase: s.phase === 'pay' && due > 0 ? 'pay' : 'ring', paid: s.phase === 'pay' ? whole(s.paid, 0, Math.max(0, due - 1)) : 0, drawn,
-    belt: (Array.isArray(s.belt) ? s.belt : []).filter(t => t === null || isToy(t, drawn)).slice(0, BELT), made: whole(s.made, 0, 1e6),
-    receipts: (Array.isArray(s.receipts) ? s.receipts : []).map(r => ({ items: items(r?.items), at: Number(r?.at) || 0 })).filter(r => r.items.length).slice(-MAX_RECEIPTS),
+    v: 2, toys, drawn, receipts: list(s.receipts).slice(-12),
+    mine: whole(s.mine, 0, 1e6),       // twins of her own toys so far
+    served: whole(s.served, 0, 1e6),   // who comes next
+    since: whole(s.since, 0, 99),      // new ones since somebody wanted an old one
+    row: Math.min(toys.length, whole(s.row, 0, SHELF)), // how many stand on the shelf
+    picking: { level: whole(s.picking?.level, 0, PICKING.length - 1) }, lastPick: typeof s.lastPick === 'string' ? s.lastPick : null,
+    // A toy that is half told is picked up where she left it.
+    now: ask.length ? { demo: !!n.demo, who: n.demo ? DEMO.who : CUSTOMERS.includes(n.who) ? n.who : CUSTOMERS[0], wish: list(n.wish).filter(isPair).slice(0, 2).map(p => [p[0], p[1]]), is: cleanIs(n.is), ask, step: whole(n.step, 0, ask.length), marks: cleanMarks(n.marks, 4000) } : null,
   };
 }
 export async function loadTill() { try { return restoredTill(await db.get('kv', TILL_SAVE)); } catch { return restoredTill(null); } }
 let writing = Promise.resolve();
-export function saveTill(state) { const copy = JSON.parse(JSON.stringify(state)); writing = writing.then(() => db.put('kv', TILL_SAVE, copy)).catch(e => console.info('[till] save skipped', e?.name)); return writing; }
+export function saveTill(state) { const copy = JSON.parse(JSON.stringify(state)); writing = writing.then(() => db.put('kv', TILL_SAVE, copy)).catch(e => console.info('[toys] save skipped', e?.name)); return writing; }
+
+/** A toy on the glass: what is known at once, and what will be asked. */
+export function startToy(s, { demo = false, who, wish = [], ask }) {
+  s.now = { demo, who, wish: wish.map(p => [...p]), is: { ...PLAIN_TOY, ...(demo ? { feel: DEMO.is.feel, size: DEMO.is.size } : {}), ...Object.fromEntries(wish) }, ask: [...ask], step: 0, marks: [] }; return s.now;
+}
+/** The twin is hers the moment it is finished, before it dances or anybody pays. */
+export function finishToy(s, at = Date.now()) {
+  const n = s.now; if (!n) return null; const id = 'toy-' + (1 + Math.max(0, ...s.toys.map(t => Number(t.id.slice(4))))), toy = { id, is: n.is, marks: cleanMarks(n.marks, 1800), at };
+  s.toys = [...s.toys, toy].slice(-MAX_TOYS); s.row = Math.min(SHELF, s.row + 1); s.since++; s.served++; if (!n.demo) s.mine++; s.now = null; return toy;
+}

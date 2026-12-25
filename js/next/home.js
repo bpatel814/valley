@@ -301,9 +301,15 @@ export const home = {
     if (place.id === 'ba' && this._cast.window) { const pane = node('span', 'next-window'); pane.append(pictureOf(ART + this.atBasWindow())); body.append(pane); }
     return null;
   },
-  /** The till stands on a toy stall, and the toys she has caught at her shop sit beside it. */
+  /** The toy machine stands on a toy stall. Beside it sit the newest toys that came alive in it,
+   * or, before there are any, the ones she has caught at her shop. */
   addStall(body) {
     body.prepend(pictureOf(ART + 'next/square/stall.webp', 'next-stall'));
+    void Promise.all([import('./till/book.js'), import('./till/twin.js')]).then(async ([book, twin]) => {
+      const made = (await book.loadTill()).toys.slice(-2); if (!made.length) return; await twin.loadParts(); if (!body.isConnected) return;
+      const row = node('span', 'next-stall-toys'); for (const toy of made) { const c = node('canvas'); row.append(c); twin.paintTwin(c, toy, { px: 110, size: false }); }
+      body.querySelector('.next-stall-toys')?.remove(); body.append(row);
+    }).catch(() => {});
     const toys = node('span', 'next-stall-toys'); for (const toy of this._now.shop.toys.slice(0, 4)) toys.append(pictureOf(ART + 'next/shop/' + { spider: 'spider-caught', kitty: 'kitty-caught', bear: 'bear-caught', chellar: 'chellar-coin' }[toy] + '.webp'));
     if (toys.childElementCount) body.append(toys);
   },

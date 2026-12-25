@@ -122,13 +122,11 @@ export const Sale = {
   },
   /** The till is a button: it rings a sale up, and it shuts the drawer on the coins. */
   tillPressed() {
-    if (this.phase === 'choose') { if (this.nums.sales < 3) { this.play('tap'); this.hop(this.till, 'pulse'); return false; } return true; }
     this.hop(this.till, 'pulse');
-    if (this.phase === 'ring' && this.pressed) { this.pressed(); return false; }
-    if (this.phase === 'pay' && this.bench) { void this.ringBench(); return false; }
-    this.play('tap'); if (this.phase === 'shop' && this.belt.every(i => i.going)) { this.early = true; return false; } // pressed while the last one is still in the air: it counts
+    if (this.phase === 'ring' && this.pressed) { this.pressed(); return; }
+    if (this.phase === 'pay' && this.bench) { void this.ringBench(); return; }
+    this.play('tap'); if (this.phase === 'shop' && this.belt.every(i => i.going)) { this.early = true; return; } // pressed while the last one is still in the air: it counts
     if (this.phase === 'shop') this.belt.forEach((i, k) => setTimeout(() => this.alive && !i.flying && this.hop(i.el.firstChild, 'pulse'), k * 80)); // these come first
-    return false;
   },
   /** "That'll be three coins!" Each coin on the slip is counted, then the price stands between them. */
   async announceStep() {

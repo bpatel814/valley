@@ -37,6 +37,7 @@ const groups = [
   ['Water Garden', /^wg_/],
   ['River Run', /^(river_|rr_)/],
   ['Play stage', /^play_stage_/],
+  ['Toy machine', /^toy_(?!click$)/],
   ['Toy workshop', /^(toy_|workshop_)/],
   ['Town tracks', /^town_/],
   ['Picture puzzles', /^puzzle_/],

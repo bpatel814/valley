@@ -1,227 +1,340 @@
-// Rayna's big till, for the toys on the floor and the toys on the belt.
+// The toy machine: a till for her own real toys.
 //
-// One thing always answers: whatever touches the glass eye goes BEEP. A bear's paw held in
-// her hand, a block, her thumb, or a toy dragged off the belt. The lit key says what each
-// thing costs, so key 2 and four toys count two, four, six, eight. The heart rings it up:
-// the drawer jumps out, coins go in until it is paid, too much comes back as change, and
-// the receipt tears off and hangs on the hook. No camera, no set-up, no wrong answer.
-import router, { homeButton, muteButton, iconSVG } from '../../world/router.js';
+// Somebody wants a toy: "Find something red!" She takes one of her own, presses it on the glass
+// (most toys cannot be felt by a screen, the hand that holds them always can), and BEEP: its twin
+// is in the window. The machine asks what the toy is like, she picks the picture, the twin changes
+// at once, and she draws its face. It comes out alive. The customer pays, the coin goes in, the
+// drawer rings, the receipt comes out, and they go home with one just like it. Hers stands on the
+// shelf. Later somebody wants one she has made: "It's red! It has wheels!" Which one? When the
+// shelf is full there is a parade. No camera, no set-up. Bear shows it once, with his ball.
+import { homeButton, muteButton, iconSVG } from '../../world/router.js';
 import settings from '../../state/settings.js';
 import speech from '../../audio/speech.js';
 import sfx from '../../audio/sfx.js';
+import { laughFor } from '../../audio/room-sounds.js';
 import { onPress } from '../shop/press.js';
 import { Paper, printMarks } from '../shop/paper.js';
-import { PRICES, COINS, BELT, MAX_RECEIPTS, MAX_DRAWN, loadTill, saveTill, ringUp, payIn, changeCoins, totalOf, nextToys, toyArt } from './book.js';
-import { tillLayout } from './layout.js';
-import { numberKeys, totalKey } from '../shop/ask.js';
+import { GUESTS, COIN_IN_HAND, shopArt } from '../shop/plan.js';
+import { loadTill, saveTill, startToy, finishToy } from './book.js';
+import { DEMO, COLORS, SHELF, asksFor, choicesFor, isRight, nextUp, afterPick, wishLine, inHand, askArt, happyArt, payArt, paidArt } from './toys.js';
+import { loadParts, paintTwin, paintSign } from './twin.js';
+import { toyLayout, cardSpots, RUG } from './layout.js';
 import { Patience } from '../patience.js';
 import { ShowingHand } from '../hand.js';
-import { IPAD_CORNER_DROP } from '../../engine/immersive.js';
 
-const ART = 'assets/art/final/next/till/', COIN = 'assets/art/final/next/shop/coin';
+const ART = 'assets/art/final/next/till/', INKS = ['#3a2b28', '#e2463f', '#f2a51f', '#2f9e62', '#2f7fd0', '#fffdf8'];
+/** The middle of the toy in the picture of her arm, as shares of it, and how tall the picture is. */
+const ARM = { x: .69, y: .2, tall: 1500 / 858 };
+/** Toys on the blanket: which, how big, how it lies, and where the middle of it is, on a wide and on a tall screen. */
+const REAL = [['duck', 1, -8, [9, 24], [13, 15]], ['car', 1.15, 10, [91, 21], [64, 15]], ['blocks', 1.1, -6, [92, 56], [89, 16]], ['elephant', 1.25, 6, [8, 60], [66, 93]], ['dino', 1.2, -4, [84, 90], [90, 92]], ['ball', .8, 0, [60, 7], [39, 14]]];
 const el = (cls, tag = 'div') => Object.assign(document.createElement(tag), { className: cls });
-/** Her toy fills its card: her drawing's own box grown to the card, in a line thick enough to see on the belt. */
+function pic(src, cls = '') { const i = el(cls, 'img'); if (src) i.src = src; i.alt = ''; i.draggable = false; i.decoding = 'async'; return i; }
+const put = (n, r) => Object.assign(n.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
+const mid = r => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
+const calm = () => settings.get().reducedMotion || document.documentElement.classList.contains('reduced-motion') || !!matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+/** An old drawn toy fills its place: its own box grown, in a line thick enough to see. */
 export function fitted(marks) {
   const pts = (marks || []).flatMap(m => m.p || []); if (!pts.length) return marks || [];
   const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
   const k = Math.min(3, 700 / Math.max(x1 - x0, y1 - y0, 60)), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-  return marks.map(m => ({ ...m, w: Math.max(m.w * k, 48), p: m.p.map(([x, y]) => [500 + (x - cx) * k, 500 + (y - cy) * k]) }));
+  return marks.map(m => ({ ...m, w: Math.max(m.w * k, 40), p: m.p.map(([x, y]) => [500 + (x - cx) * k, 500 + (y - cy) * k]) }));
 }
-function pic(src, cls = '') { const i = el(cls, 'img'); i.src = src; i.alt = ''; i.draggable = false; i.decoding = 'async'; return i; }
-const put = (n, r) => Object.assign(n.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
-const calm = () => settings.get().reducedMotion || document.documentElement.classList.contains('reduced-motion') || !!matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-const inside = (p, r, pad = 0) => p.x > r.x - pad && p.x < r.x + r.w + pad && p.y > r.y - pad && p.y < r.y + r.h + pad;
-const mid = r => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
-const coinArt = c => COIN + c + '.webp';
+/** Where eyes and a smile would go, very pale, until her first line. */
+function faceGuide(c) {
+  const g = c.getContext('2d'); if (!g) return; const k = c.width / 1000; g.save(); g.setTransform(k, 0, 0, k, 0, 0); g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 16; g.lineCap = 'round'; g.setLineDash([2, 32]);
+  for (const x of [400, 600]) { g.beginPath(); g.arc(x, 380, 42, 0, 7); g.stroke(); } g.beginPath(); g.arc(500, 440, 160, .35, Math.PI - .35); g.stroke(); g.restore();
+}
 let sheet;
 function styles() { return sheet ||= new Promise(done => { const l = el('', 'link'); l.rel = 'stylesheet'; l.href = 'css/next/till.css'; l.onload = l.onerror = () => done(); document.head.append(l); }); }
 
-class Till {
-  constructor(host) { this.host = host; this.alive = true; this.timers = new Set(); this.held = null; this.busy = 0; this.lastBeep = -1e9; }
-  wait(ms) { return new Promise(ok => { const t = setTimeout(() => { this.timers.delete(t); ok(this.alive); }, calm() ? Math.min(ms, 350) : ms); this.timers.add(t); }); }
+class ToyMachine {
+  constructor(host) { this.host = host; this.alive = true; this.timers = new Set(); this.phase = 'start'; this.busy = 0; this.lastBeep = -1e9; }
+  wait(ms) { return new Promise(ok => { const t = setTimeout(() => { this.timers.delete(t); ok(this.alive); }, calm() ? Math.min(ms, 400) : ms); this.timers.add(t); }); }
   play(n) { if (this.alive) { try { sfx.play(n); } catch { /* sound is never needed */ } } }
-  // Only numbers are spoken here, and only the newest one.
-  async number(n, checkout = false) {
-    if (!this.alive || n < 1) return;
-    // Her own till counts in English from the first number to the last. Where nobody has recorded
-    // one yet the voice stays out of it, and a bell and the big numeral say it. Never the other
-    // language in the middle of a sum.
-    const run = this.amount = (this.amount || 0) + 1;
-    // Key taps and coins respond immediately. Finish the price before
-    // speaking a balance, dropping any changes she has already paid past.
-    if (this.speaking) await this.speaking;
-    if (!this.alive || this.amount !== run) return;
-    const quote = checkout && totalKey(n);
-    for (const key of quote ? [quote] : n > 20 ? [] : numberKeys(n, 'en')) {
-      const line = this.speaking = speech.say(key);
-      await line;
-      if (line === this.speaking) this.speaking = null;
-      const heard = speech.lastResolution();
-      if (!this.alive || this.amount !== run || heard.key !== key || heard.path !== 'silent') return;
-    }
-    this.play('ding'); this.hop(this.num);
-  }
-  hop(n, name = 'pulse') { if (!n) return; n.classList.remove('tl-pulse', 'tl-shake', 'tl-hop'); void n.offsetWidth; n.classList.add('tl-' + name); }
+  say(key) { return this.alive ? Promise.resolve(speech.say(key)).catch(() => {}) : Promise.resolve(); }
+  /** A line to its end, never longer than `most`, and with room for a picture when there is no voice yet. */
+  async told(key, least = 700, most = 3200) { await Promise.all([this.wait(least), Promise.race([this.say(key), this.wait(most)])]); return this.alive; }
+  hop(n, name = 'pulse') { if (!n) return; n.classList.remove('tm-pulse', 'tm-shake', 'tm-hop'); void n.offsetWidth; n.classList.add('tm-' + name); }
 
   async start() {
-    [this.s] = await Promise.all([loadTill(), styles()]); if (!this.alive) return;
-    const r = this.root = el('tl'), add = (cls, tag) => { const n = el(cls, tag); r.append(n); return n; }; this.host.append(r);
-    this.panel = add('tl-panel'); this.screen = add('tl-screen'); this.num = el('tl-num'); this.tens = el('tl-tens'); this.screen.append(this.num, this.tens);
-    this.eye = add('tl-eye'); this.eye.append(pic(ART + 'eye.webp'), pic(ART + 'eye-lit.webp', 'tl-lit'), el('tl-ring'));
-    this.keys = PRICES.map(p => { const b = add('tl-key', 'button'); b.type = 'button'; b.setAttribute('aria-label', p + ' coins'); const face = el('tl-key-face', 'span'), dots = el('tl-dots', 'span'), num = el('tl-key-num', 'span'); num.textContent = p; for (let i = 0; i < p; i++) dots.append(el('', 'i')); dots.dataset.n = p; face.append(num, dots); b.append(pic(ART + 'key.webp'), face); b.addEventListener('pointerdown', () => this.choose(p)); b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') this.choose(p); }); return b; });
-    this.heart = this.btn('tl-heart', 'Ring it up', () => this.ringItUp()); this.heart.append(pic(ART + 'heart.webp'));
-    this.pencil = this.btn('tl-pencil', 'Draw a toy', () => this.openCard()); this.pencil.innerHTML = '<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="7" y="9" width="40" height="46" rx="6" fill="#fffdf4" stroke="#5b4033" stroke-width="4"/><path d="M15 40c5-12 9 5 13-5s5-4 9-6" fill="none" stroke="#e2463f" stroke-width="4" stroke-linecap="round"/><path d="m35 45 3-10 16-18 7 6-16 18Z" fill="#f6c945" stroke="#5b4033" stroke-width="4" stroke-linejoin="round"/></svg>';
-    this.hook = this.btn('tl-hook', 'Old receipts', () => this.openHook()); this.hook.append(pic(ART + 'hook.webp')); this.hung = el('tl-hung'); this.hook.append(this.hung);
-    this.slot = add('tl-slot'); this.paper = add('tl-paper'); this.lines = el('tl-lines'); this.paper.append(this.lines);
-    this.belt = add('tl-belt'); this.beltTop = el('tl-belt-top'); this.belt.append(this.beltTop); this.crank = this.btn('tl-crank', 'More toys', () => this.roll()); this.crank.append(pic(ART + 'crank.webp'));
-    this.drawer = add('tl-drawer'); this.drawer.append(pic(ART + 'drawer.webp')); this.inDrawer = el('tl-in'); this.drawer.append(this.inDrawer); this.purse = add('tl-purse');
-    this.shop = this.btn('tl-shop', 'Back to the shop', () => { this.play('door'); void router.go('corner-shop', {}, { dir: 'right' }); }); this.shop.append(pic('assets/art/final/next/shop-door.webp'));
-    this.air = add('tl-air'); this.home = homeButton(); this.mute = muteButton(); r.append(this.home, this.mute);
-    this.toys = Array.from({ length: BELT }, () => null);
-    this.eye.addEventListener('pointerdown', e => this.touchEye(e)); r.addEventListener('pointerdown', e => this.down(e)); r.addEventListener('pointermove', e => this.move(e)); for (const t of ['pointerup', 'pointercancel']) r.addEventListener(t, e => this.up(e, t !== 'pointerup'));
-    r.addEventListener('contextmenu', e => e.preventDefault()); r.addEventListener('pointerdown', () => { this.patience?.touch(); this.hand?.hide(); this.stopHint(); }, true);
-    this.observer = new ResizeObserver(() => this.arrange()); this.observer.observe(r); this.chrome = new MutationObserver(() => this.arrange()); this.chrome.observe(document.documentElement, { attributes: true, attributeFilter: ['data-ipad-chrome'] }); this.arrange();
-    if (!this.s.belt.length || this.s.belt.every(t => t === null)) this.s.belt = nextToys(this.s.drawn); this.fillBelt(); this.show(); this.drawReceipt(); this.drawHook();
-    if (this.s.phase === 'pay') this.openDrawer(true); this.mark(); this.hand = new ShowingHand(r, { calm }); this.patience = new Patience(7500, 9000); let was = performance.now(); this.idle = setInterval(() => { const now = performance.now(), dt = Math.min(1500, now - was); was = now; if (this.patience.tick(dt, [this.s.phase, this.s.items.length, this.s.paid] + '', this.occupied)) this.hint(); }, 500); r.dataset.ready = 'true';
+    [this.s] = await Promise.all([loadTill(), styles(), loadParts()]); if (!this.alive) return;
+    const r = this.root = el('tm'), w = this.world = el('tm-world'), add = (cls, tag) => { const n = el(cls, tag); w.append(n); return n; }; this.host.append(r);
+    // What lies round the iPad when we step back from it: a blanket, and real toys.
+    this.floorEl = el('tm-blanket'); this.floorEl.append(...REAL.map(([n, size, turn]) => { const i = pic(`${ART}toy-${n}.webp`, 'tm-real'); i.name = n; i.style.rotate = turn + 'deg'; i.style.setProperty('--size', size); i.addEventListener('pointerdown', e => { e.stopPropagation(); this.play('giggle'); this.hop(i, 'hop'); }); return i; }));
+    r.append(this.floorEl, w); this.room = pic('', 'tm-room'); w.append(this.room);
+    this.shelf = add('tm-shelf'); this.shelf.append(pic(ART + 'shelf.webp', 'tm-plank'), ...Array.from({ length: SHELF }, () => el('tm-spot')));
+    this.glass = add('tm-glass'); this.twin = el('tm-twin', 'canvas'); this.here = el('tm-here'); this.hereToy = el('tm-arm-toy', 'canvas'); this.hereReal = pic('', 'tm-arm-real'); this.here.append(this.hereToy, this.hereReal, pic(ART + 'arm.webp', 'tm-arm-teddy'), pic(ART + 'arm-hand.webp', 'tm-arm-hand')); this.glass.append(this.twin, this.here, el('tm-beam'));
+    this.machine = add('tm-machine'); this.machine.append(pic(ART + 'machine.webp'), el('tm-lamp'));
+    this.glow = add('tm-glow'); this.paper1 = add('tm-paper');
+    // Anything that touches the machine counts, the moment it touches: a paw, a block, the whole hand.
+    this.press = add('tm-press', 'button'); this.press.type = 'button'; this.press.setAttribute('aria-label', 'The glass'); this.press.dataset.hands = 'free';
+    this.friend = add('tm-friend'); this.friendPic = pic('', 'tm-friend-pic'); this.friend.append(this.friendPic); this.held = add('tm-held'); this.ball = pic(DEMO.art, 'tm-ball'); this.gift = el('tm-gift', 'canvas'); this.held.append(this.ball, this.gift);
+    this.wishEl = add('tm-wish'); this.bubble = el('tm-bubble', 'button'); this.bubble.type = 'button'; this.bubble.setAttribute('aria-label', 'What they want'); this.wishEl.append(this.bubble);
+    this.row = add('tm-row'); this.arm = el('tm-arm'); r.append(this.arm); this.armToy = el('tm-arm-toy', 'canvas'); this.armReal = pic('', 'tm-arm-real'); this.arm.append(this.armToy, this.armReal, pic(ART + 'arm.webp', 'tm-arm-teddy'), pic(ART + 'arm-hand.webp', 'tm-arm-hand')); this.cards = add('tm-cards'); this.air = add('tm-air');
+    this.coin = add('tm-coin', 'button'); this.coin.type = 'button'; this.coin.setAttribute('aria-label', 'The coin'); this.coin.append(pic(shopArt('coin1')));
+    this.home = homeButton(); this.mute = muteButton(); r.append(this.home, this.mute);
+    this.press.addEventListener('pointerdown', e => { e.preventDefault(); this.touched(); }); this.press.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') this.touched(); });
+    this.coin.addEventListener('pointerdown', e => { e.preventDefault(); void this.takeCoin(); }); this.coin.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') void this.takeCoin(); });
+    for (const n of [this.friend, this.bubble, this.held]) onPress(n, () => this.askAgain());
+    r.addEventListener('contextmenu', e => e.preventDefault()); r.addEventListener('pointerdown', () => { this.patience?.touch(); this.hand?.hide(); }, true); r.addEventListener('pointerdown', () => this.endShow());
+    this.hand = new ShowingHand(r, { calm }); this.observer = new ResizeObserver(() => this.arrange()); this.observer.observe(r); this.arrange(); this.fillShelf();
+    this.patience = new Patience(6500, 9000); let was = performance.now(); this.idle = setInterval(() => { const now = performance.now(), dt = Math.min(1500, now - was); was = now; if (this.patience.tick(dt, [this.phase, this.s.now?.step, this.s.served] + '', this.occupied)) this.hint(); }, 400);
+    r.dataset.ready = 'true'; while (this.alive && document.querySelector('.play-entry-cover')) await this.wait(150); // nobody shows her anything behind a closed curtain
+    if (!this.alive) return; if (this.s.now) this.resume(); else void this.next();
   }
-  btn(cls, label, act) { const b = el(cls, 'button'); b.type = 'button'; b.setAttribute('aria-label', label); onPress(b, act); this.root.append(b); return b; }
   arrange() {
-    const W = this.root.clientWidth, H = this.root.clientHeight; if (!W || !H) return; const L = this.L = tillLayout(W, H, { aside: document.documentElement.dataset.ipadChrome === 'fullscreen' ? IPAD_CORNER_DROP : 0 }); this.W = W; this.H = H; this.root.classList.toggle('is-tall', L.tall);
-    for (const k of ['panel', 'screen', 'eye', 'heart', 'pencil', 'hook', 'belt', 'drawer', 'purse', 'crank', 'shop']) put(this[k], L[k]); L.keys.forEach((r, i) => put(this.keys[i], r)); put(this.slot, { ...L.receipt, x: L.receipt.x - 12, w: L.receipt.w + 24, y: L.receipt.y - 14, h: 28 }); put(this.paper, L.receipt);
-    this.root.style.setProperty('--k', L.keys[0].w + 'px'); this.placeToys(); this.show(); this.fitCard?.();
+    const W = this.root.clientWidth, H = this.root.clientHeight; if (!W || !H) return; const L = this.L = toyLayout(W, H); this.W = W; this.H = H; this.root.classList.toggle('is-tall', L.tall); const src = ART + (L.tall ? 'room-tall' : 'room') + '.webp'; if (this.room.getAttribute('src') !== src) this.room.src = src;
+    for (const k of ['machine', 'glass', 'friend', 'held', 'shelf']) put(this[k], L[k]); put(this.wishEl, L.wish); put(this.glow, L.glass);
+    put(this.press, { ...L.machine, h: H - L.machine.y }); put(this.paper1, { x: L.slot.x + L.slot.w * .12, y: L.slot.y + L.slot.h * .5, w: L.slot.w * .76, h: H - L.slot.y - L.slot.h * .5 });
+    this.showTwin(); this.placeCards(); this.placeRow(); this.fitSheet?.(); this.paintShelf(); this.paintWish(); this.placeCoin(); this.placeArm(); this.placeLive();
   }
-  /** Paid is paid: once the last coin is in, a page that closes finds the receipt torn off already. */
-  get kept() { return this.owed ? { ...this.s, receipts: this.owed, items: [], paid: 0, phase: 'ring' } : this.s; }
-  save() { void saveTill(this.kept); }
-  mark() { this.root.dataset.phase = this.s.phase; this.keys.forEach((k, i) => k.classList.toggle('is-on', PRICES[i] === this.s.price)); this.heart.classList.toggle('is-ready', this.s.phase === 'ring' && this.s.items.length > 0); }
+  setPhase(p) { this.phase = this.root.dataset.phase = p; }
+  save() { void saveTill(this.s); }
+  at(n) { const r = n.getBoundingClientRect(), o = this.root.getBoundingClientRect(); return { x: r.left - o.left + r.width / 2, y: r.top - o.top + r.height / 2, w: r.width, h: r.height }; }
+  move(n, frames, ms, more = {}) { if (calm() || !n.animate) return Promise.resolve(); return n.animate(frames, { duration: ms, easing: 'ease-in-out', ...more }).finished.catch(() => {}); }
+  lamp(on) { this.machine.classList.toggle('is-lit', on); this.glass.classList.toggle('is-lit', on); }
+  beep() { this.lamp(true); this.play('market_scan'); this.hop(this.machine); void this.wait(620).then(() => this.lamp(false)); }
 
-  // ------------------------------------------------------------------ how much
-  choose(p) { if (this.s.phase !== 'ring') return; this.s.price = p; this.play('tap'); this.mark(); this.hop(this.keys[PRICES.indexOf(p)]); this.number(p); this.save(); }
-  /** The total as coins in tens, with its numeral: seven is five and two, twelve is a ten and two. */
-  show() {
-    if (!this.s) return; const due = totalOf(this.s.items), paying = this.s.phase === 'pay', n = paying ? due - this.s.paid : due; this.num.textContent = String(n); const tens = Math.max(1, Math.ceil(due / 10));
-    const have = this.tens.querySelectorAll('.tl-spot').length; if (have !== tens * 10) this.tens.replaceChildren(...Array.from({ length: tens }, () => { const t = el('tl-ten'); for (let i = 0; i < 10; i++) t.append(el('tl-spot')); return t; })); this.tens.dataset.n = tens;
-    this.tens.querySelectorAll('.tl-spot').forEach((d, i) => { d.classList.toggle('is-on', i < due); d.classList.toggle('is-paid', paying && i < this.s.paid); });
+  // ------------------------------------------------------------------ the shelf
+  /** The newest ones since the last parade. `leave`: the one that is still on its way there. */
+  fillShelf(leave = null) {
+    this.shelf.querySelectorAll('.tm-stands').forEach(n => n.remove()); const away = new Set(this.plan?.row || []);
+    this.s.toys.slice(this.s.toys.length - this.s.row).forEach((t, i) => { const b = el('tm-stands', 'button'), c = el('', 'canvas'); b.type = 'button'; b.setAttribute('aria-label', 'A toy'); b.toy = t; b.spot = i; b.append(c); if (t.id === leave) b.style.visibility = 'hidden'; else if (away.has(t.id)) b.classList.add('is-away'); onPress(b, () => { this.play('giggle'); this.hop(c, 'hop'); }); this.shelf.append(b); }); this.paintShelf();
+  }
+  paintShelf() { const w = this.L.shelf.w / SHELF, h = this.L.shelf.h, px = Math.min(w, h); this.shelf.querySelectorAll('.tm-spot').forEach((n, i) => Object.assign(n.style, { visibility: this.shelf.querySelectorAll('.tm-stands')[i] ? 'hidden' : '', left: (i + .5) * w - px * .3 + 'px', width: px * .6 + 'px', height: px * .6 + 'px' })); this.shelf.querySelectorAll('.tm-stands').forEach(b => { Object.assign(b.style, { left: (b.spot + .5) * w - px / 2 + 'px', width: px + 'px', height: px + 'px' }); this.paintToy(b.firstChild, b.toy, px, false); }); }
+  paintToy(c, t, px, size = true) { if (t.is) paintTwin(c, t, { px, size }); else printMarks(c, fitted(t.marks), { width: px, height: px }); }
+
+  // ------------------------------------------------------------------ somebody comes
+  async next() {
+    if (!this.alive) return; const up = nextUp(this.s); this.hideCards(); this.shown = null; this.showTwin();
+    if (up.kind === 'parade') { await this.parade(); return this.next(); }
+    if (up.kind === 'demo') { this.comeIn(up.who, { demo: true }); this.setPhase('watch'); await this.wait(900); if (this.alive) await this.show(); }
+    else if (up.kind === 'pick') { this.comeIn(up.who); await this.pick(up.plan); }
+    else { this.comeIn(up.who, { wish: up.wish }); this.yours(); }
+  }
+  comeIn(who, { wish = [], demo = false } = {}) {
+    this.who = who; this.wish = wish; for (const src of [payArt(who), paidArt(who), happyArt(who)]) new Image().src = src;
+    this.held.classList.toggle('has-ball', demo); this.held.classList.remove('has-gift'); this.pose('ask'); this.friend.classList.add('is-here'); if (demo) this.held.classList.add('is-here'); this.setWish(wish);
+  }
+  pose(p) { const w = this.who, src = { ask: askArt, happy: happyArt, pay: payArt, paid: paidArt }[p](w); this.friendPic.src = src; this.friendPic.classList.toggle('is-flip', p === 'ask'); this.friendPic.style.height = (GUESTS[w].small ? 80 : 100) + '%'; }
+  goOut() { this.friend.classList.remove('is-here'); this.held.classList.remove('is-here'); this.setWish([]); }
+  setWish(list) { this.wants = [...list]; this.bubble.replaceChildren(...this.wants.map(([t, v]) => { const c = el('tm-sign', 'canvas'); c.dataset.t = t; c.dataset.v = v; return c; })); this.wishEl.classList.toggle('is-on', this.wants.length > 0); this.paintWish(); }
+  addWish(pair) { this.setWish([...this.wants, pair]); this.hop(this.bubble.lastChild); this.play('shop_pop'); }
+  paintWish() { if (!this.L) return; const px = Math.round(this.L.wish.w * .72); this.bubble.querySelectorAll('.tm-sign').forEach(c => { c.style.width = c.style.height = px + 'px'; paintSign(c, c.dataset.t, c.dataset.v, px); }); }
+  laugh() { const w = this.who; this.play(w === 'chellar' ? 'purr' : w === 'ishan' ? 'baby_laugh' : laughFor(w)); }
+  /** She touches whoever is waiting, or what they want: they say it again. */
+  askAgain() {
+    if (!this.friend.classList.contains('is-here')) return; if (this.phase === 'pay') { void this.takeCoin(); return; } this.laugh(); this.hop(this.friendPic, 'hop'); [...this.bubble.children].forEach(c => this.hop(c)); if (this.held.classList.contains('has-ball')) this.hop(this.ball);
+    if (this.phase === 'yours') void this.say(wishLine(this.wish)); else if (this.phase === 'ask') void this.say('toy_ask_' + this.trait); else if (this.phase === 'pick' && !this.busy) void this.clueAgain();
+  }
+  /** Bear puts his ball on the glass, so she sees what the glass is for. */
+  async show() {
+    const a = mid(this.L.held), g = mid(this.L.glass), t = this.ball, over = `translate(${g.x - a.x}px,${g.y - a.y}px)`; void this.say('toy_copy'); this.play('market_pick');
+    await this.move(t, [{ transform: 'none' }, { transform: `translate(${(g.x - a.x) * .5}px,${(g.y - a.y) * .5 - this.H * .1}px) scale(1.15)`, offset: .5 }, { transform: over }], 900, { fill: 'forwards' }); if (!this.alive) return;
+    void this.scan({ demo: true, who: DEMO.who, ask: DEMO.ask }); await this.wait(560); await this.move(t, [{ transform: over }, { transform: 'none' }], 520); t.getAnimations?.().forEach(x => x.cancel());
+  }
+  /** How far we step back to show the iPad itself, and where its glass is then. */
+  get back() { const tall = this.L.tall, k = tall ? .6 : .52, y = tall ? this.H * .03 : 0, g = mid(this.L.glass); return { k, y, x0: this.W / 2 + (g.x - this.W / 2) * k, y0: this.H / 2 + y + (g.y - this.H / 2) * k }; }
+  /** Her arm, from her side of the iPad, and in the hand a toy like the one they want. */
+  placeArm() {
+    if (!this.L || !this.arm) return; const b = this.back, a = Math.max(this.L.glass.w * b.k * 1.9, (this.H - b.y0) * .79), it = inHand(this.wish || []); Object.assign(this.arm.style, { width: a + 'px', height: a * ARM.tall + 'px', left: b.x0 - a * ARM.x + 'px', top: b.y0 - a * ARM.tall * ARM.y + 'px' });
+    this.world.style.setProperty('--back', `translateY(${b.y}px) scale(${b.k})`); [...this.floorEl.children].forEach((i, k) => { const [x, y] = REAL[k][this.L.tall ? 4 : 3]; i.style.left = x + '%'; i.style.top = y + '%'; i.style.visibility = it?.toy === i.name ? 'hidden' : ''; });
+    // The same hand again, small, in the window: that is where it goes.
+    const h = this.L.glass.w * 1.12; Object.assign(this.here.style, { width: h + 'px', height: h * ARM.tall + 'px', left: this.L.glass.w / 2 - h * ARM.x + 'px', top: this.L.glass.w * .5 - h * ARM.tall * ARM.y + 'px' });
+    this.giveToy(this.arm, this.armToy, this.armReal, a, it); this.giveToy(this.here, this.hereToy, this.hereReal, h, it);
+  }
+  giveToy(arm, painted, real, a, it) {
+    arm.classList.toggle('has-teddy', !it); arm.classList.toggle('has-real', !!it?.toy); if (!it) return;
+    const q = a * (it.little ? .4 : it.toy ? .56 : .68), n = it.toy ? real : painted; Object.assign(n.style, { width: q + 'px', height: q + 'px', left: a * ARM.x - q / 2 + 'px', top: a * ARM.tall * (it.little ? .235 : .21) - q / 2 + 'px' }); if (it.toy) real.src = `${ART}toy-${it.toy}.webp`; else paintTwin(painted, { is: it.is }, { px: q, size: false });
+  }
+  /** We step back: there is the iPad on the blanket with real toys round it. A hand takes one and
+   * presses it on the glass, BEEP. Then we are back at the machine, and it is her turn. */
+  async showHow() {
+    const run = this.showing = {}, on = () => this.alive && this.showing === run; this.placeArm(); this.root.classList.add('is-back'); if (!await this.wait(750) || !on()) return;
+    const away = `translateY(${this.H * 1.1}px)`, there = 'translateY(0)', press = 'translateY(0) scale(.95)'; this.arm.classList.add('is-out'); this.play('whoosh');
+    if (calm()) { await new Promise(ok => { const t = setTimeout(ok, 2400); this.timers.add(t); }); if (!on()) return; }
+    else {
+      await this.move(this.arm, [{ transform: away }, { transform: `translateY(${this.H * .05}px)`, offset: .75 }, { transform: press }], 950); if (!on()) return; this.beep();
+      await this.move(this.arm, [{ transform: press }, { transform: there, offset: .15 }, { transform: there, offset: .7 }, { transform: away }], 1900); if (!on()) return;
+    }
+    this.endShow(); await this.wait(500);
+  }
+  endShow() { if (!this.showing) return; this.showing = null; this.root.classList.remove('is-back'); this.arm.classList.remove('is-out'); this.arm.getAnimations?.().forEach(a => a.cancel()); }
+  /** Her turn. */
+  async yours() {
+    this.placeArm(); this.setPhase('yours'); const now = this.turn = {}, still = () => this.turn === now && this.phase === 'yours'; const line = this.told(wishLine(this.wish), 600, 4000); if (this.s.mine < 3) await this.showHow(); await line;
+    if (this.wish.length && this.s.mine < 3 && still()) void this.say('toy_press');
+  }
+  touched() {
+    const now = performance.now(); if (now - this.lastBeep < 700) return; this.lastBeep = now;
+    if (this.phase === 'yours') void this.scan({ who: this.who, wish: this.wish, ask: asksFor(this.s.mine, this.wish) }); else if (this.phase === 'pay') void this.takeCoin(); else if (this.phase !== 'scan') { this.play('tap'); this.hop(this.machine); }
+  }
+  async scan(what) {
+    this.endShow(); this.setPhase('scan'); startToy(this.s, what); this.save(); this.beep(); [...this.bubble.children].forEach(c => this.hop(c));
+    await this.wait(620); if (!this.alive) return; this.showTwin(true); this.play('shop_pop'); await this.wait(480); if (this.alive) this.ask();
+  }
+  resume() { const n = this.s.now; this.comeIn(n.who, { wish: n.wish, demo: n.demo }); this.showTwin(); if (n.step >= n.ask.length) this.face(); else this.ask(); }
+  showTwin(pop = false) { const t = this.shown || this.s?.now; this.twin.classList.toggle('is-on', !!t); if (t && this.L) paintTwin(this.twin, { is: t.is, marks: t.marks || [] }, { px: this.L.glass.w * .9, size: false }); if (pop) this.hop(this.twin); }
+
+  // ------------------------------------------------------------------ what is it like?
+  ask() {
+    const n = this.s.now, trait = this.trait = n.ask[n.step]; this.setPhase('ask'); this.no = new Set(); this.cards.replaceChildren(); this.cards.dataset.trait = trait;
+    this.choices = choicesFor(trait).map(v => { const b = el('tm-card', 'button'); b.type = 'button'; b.value = v; b.setAttribute('aria-label', v); if (trait === 'color') { b.classList.add('is-pot'); b.style.setProperty('--c', COLORS[v]); } else b.append(el('', 'canvas')); onPress(b, () => void this.choose(v, b)); this.cards.append(b); return b; });
+    this.placeCards(); this.play('unwrap'); void this.say('toy_ask_' + trait);
+  }
+  placeCards() { if (!this.choices?.length || !this.L) return; const n = this.s.now, S = cardSpots(this.L.cards, this.choices.length, this.L.tall); this.choices.forEach((b, i) => { put(b, S[i]); const c = b.firstChild; if (c && n) paintTwin(c, { is: { ...n.is, [this.trait]: b.value } }, { px: S[i].w * .9, eyes: false, size: false }); }); }
+  hideCards() { this.cards.replaceChildren(); this.choices = null; }
+  async choose(v, b) {
+    const n = this.s.now; if (this.phase !== 'ask' || this.busy || !n || this.no.has(v)) return; const trait = this.trait; this.busy++;
+    try {
+      if (!isRight(n.demo, trait, v)) {
+        // Bear's ball is there to look at: the twin tries it on, and everybody can see it is not the same.
+        this.no.add(v); this.shown = { is: { ...n.is, [trait]: v } }; this.showTwin(true); this.play('market_mixup'); this.hop(this.friendPic, 'shake'); this.hop(this.ball); b.classList.add('is-no'); void this.say('toy_look'); await this.wait(1300); if (!this.alive) return; this.shown = null; this.showTwin(); return;
+      }
+      n.is[trait] = v; n.step++; this.save(); this.showTwin(true); this.play(trait === 'color' ? 'brush_dab' : 'shop_plop'); b.classList.add('is-yes'); this.hop(this.friendPic, 'hop');
+      if (v === 'none') await this.wait(850); else await this.told('toy_is_' + v, 850, 1700); if (!this.alive) return; this.hideCards(); if (n.step >= n.ask.length) this.face(); else this.ask();
+    } finally { this.busy--; }
   }
 
-  // ------------------------------------------------------------------ beep
-  /** Anything at all that touches the glass. Real toys come this way. */
-  touchEye(e) { if (this.held || this.s.phase !== 'ring' || this.card) return; e.preventDefault(); const now = performance.now(); if (now - this.lastBeep < 260) return; this.beep(''); }
-  beep(toy) {
-    this.lastBeep = performance.now(); const next = ringUp(this.s.items, this.s.price, toy);
-    this.eye.classList.remove('is-lit'); void this.eye.offsetWidth; this.eye.classList.add('is-lit');
-    if (!next) { this.play('shop_thunk'); this.hop(this.screen, 'shake'); this.hop(this.heart); return false; }
-    this.play('market_scan');
-    this.s.items = next; this.s.made++; this.save(); this.drawReceipt(true); this.mark(); const total = totalOf(next); this.fall(total - this.s.price, this.s.price); this.number(total); return true;
+  // ------------------------------------------------------------------ its face is hers
+  face() {
+    const n = this.s.now; this.setPhase('face'); this.hideCards(); const sheet = this.sheet = el('tm-sheet'), page = el('tm-page'), body = el('tm-page-toy', 'canvas'), ink = el('tm-page-ink', 'canvas'), pots = el('tm-pots'), undo = el('tm-undo', 'button'), done = el('tm-done', 'button');
+    undo.type = done.type = 'button'; undo.setAttribute('aria-label', 'Undo'); done.setAttribute('aria-label', 'Finished'); undo.innerHTML = iconSVG('undo'); done.innerHTML = iconSVG('check') || iconSVG('next'); page.append(body, ink); sheet.append(page, pots, undo, done); this.root.append(sheet);
+    this.fitSheet = () => { const r = this.L.sheet; put(page, r); paintTwin(body, { is: n.is }, { px: r.w, eyes: false, size: false }); if (this.s.toys.length < 3 && !n.marks.length && !this.paper?.marks.length) faceGuide(body); }; this.fitSheet();
+    const paper = this.paper = new Paper(ink, { marks: n.marks, color: INKS[0], width: 24, onChange: m => { if (m.length && !n.marks.length) { n.marks = m; this.fitSheet(); } n.marks = m; this.save(); undo.disabled = !m.length; done.classList.toggle('is-ready', m.length > 0); } });
+    const inks = INKS.map(c => { const b = el('tm-pot', 'button'); b.type = 'button'; b.setAttribute('aria-label', 'color'); b.style.setProperty('--c', c); onPress(b, () => { paper.color = c; inks.forEach(o => o.classList.toggle('is-on', o === b)); this.play('tap'); }); return b; }); pots.append(...inks); inks[0].classList.add('is-on');
+    undo.disabled = !n.marks.length; done.classList.toggle('is-ready', n.marks.length > 0); onPress(undo, () => paper.undo()); onPress(done, () => { if (this.phase === 'face' && !paper.live) void this.wake(); }); void this.say('toy_face');
+    // The first few times a hand shows at once what kind of drawing is meant.
+    if (this.s.toys.length < 3 && !n.marks.length) void this.wait(1300).then(() => { if (this.phase === 'face' && !paper.live && !paper.marks.length) this.showFace(); });
   }
-  /** Coins hop from the lit key up into the screen, one for each it costs. */
-  fall(from, n) {
-    this.show(); const spots = this.tens.querySelectorAll('.tl-spot'), a = mid(this.L.keys[PRICES.indexOf(this.s.price)]); if (calm()) return;
-    for (let i = 0; i < n; i++) { const d = spots[from + i]; if (!d) break; d.classList.add('is-coming'); const c = pic(coinArt(1), 'tl-fly'); this.air.append(c); const b = this.at(d); void this.fly(c, a, b, { ms: 300, delay: i * Math.min(70, 380 / n), arc: 50, scale: .5 }).then(() => { c.remove(); d.classList.remove('is-coming'); }); }
-    this.hop(this.num);
+  showFace() { const r = this.L.sheet, p = (x, y) => ({ x: r.x + r.w * x, y: r.y + r.h * y }); this.hand.show(p(.4, .5), p(.45, .57), p(.55, .57), p(.6, .5)); }
+  /** It is hers from here, whatever is still dancing. Then out it comes, and does what it can do. */
+  async wake() {
+    const n = this.s.now; n.marks = this.paper.marks; this.paper.destroy(); this.paper = this.fitSheet = null; const toy = finishToy(this.s); this.save(); this.setPhase('alive'); const sheet = this.sheet; this.sheet = null; sheet.classList.add('is-going'); void this.wait(300).then(() => sheet.remove());
+    this.shown = toy; this.showTwin(); await this.wait(260); if (!this.alive) return; this.play('sparkle'); void this.say('toy_alive'); this.held.classList.remove('has-ball'); this.pose('happy');
+    const one = await this.comeOut(toy); if (!this.alive) return; await this.trick(one, toy.is, this.floor, this.T); if (this.alive) await this.pay(toy);
   }
-  at(n) { const r = n.getBoundingClientRect(), o = this.root.getBoundingClientRect(); return { x: r.left - o.left + r.width / 2, y: r.top - o.top + r.height / 2 }; }
-  fly(n, a, b, { ms = 380, arc = 80, spin = 0, scale = 1, delay = 0 } = {}) { const f = t => `translate(${a.x + (b.x - a.x) * t}px,${a.y + (b.y - a.y) * t - Math.sin(Math.PI * t) * arc}px) translate(-50%,-50%) rotate(${spin * t}deg) scale(${1 + (scale - 1) * t})`; n.style.transform = f(1); if (calm() || !n.animate) return Promise.resolve(); return n.animate(Array.from({ length: 11 }, (_, i) => ({ transform: f(i / 10) })), { duration: ms, delay, fill: 'backwards' }).finished.catch(() => {}); }
-
-  // ------------------------------------------------------------------ the belt
-  toyPic(id) { const mine = this.s.drawn.find(d => d.id === id); if (!mine) return pic(toyArt(id)); const c = el('tl-mine', 'canvas'); requestAnimationFrame(() => printMarks(c, fitted(mine.marks), { width: c.clientWidth || 110, height: c.clientHeight || 110 })); return c; }
-  fillBelt(from = 0) { this.toys.forEach(t => t?.el.remove()); this.toys = this.s.belt.map((id, i) => { if (!id) return null; const n = el('tl-toy'); n.append(this.toyPic(id)); const t = { id, el: n, i }; n.toy = t; this.root.insertBefore(n, this.air); return t; }); while (this.toys.length < BELT) this.toys.push(null); this.placeToys(); if (from) for (const t of this.toys) t && !calm() && t.el.animate?.([{ translate: -this.W + 'px 0' }, { translate: '0 0' }], { duration: 700, easing: 'cubic-bezier(.2,.7,.3,1)' }); }
-  spot(i) { const b = this.L.belt, w = b.w * (this.L.tall ? .8 : .86); return { x: b.x + w * (i + .5) / BELT + b.w * .02, y: b.y + b.h * .42 }; }
-  placeToys() { if (!this.L) return; const size = Math.min(this.L.belt.h * .74, this.L.belt.w / BELT * .8); this.root.style.setProperty('--toy', size + 'px'); for (const t of this.toys) if (t && this.held?.toy !== t) { const p = this.spot(t.i); t.el.style.transform = `translate(${p.x}px,${p.y}px) translate(-50%,-50%)`; } }
-  roll() {
-    if (this.s.phase !== 'ring' || this.rolling) return; this.rolling = true; this.play('shop_lever'); this.crank.classList.remove('is-turning'); void this.crank.offsetWidth; this.crank.classList.add('is-turning'); this.beltTop.classList.add('is-rolling');
-    const old = this.toys.filter(Boolean); for (const t of old) { if (calm() || !t.el.animate) t.el.remove(); else void t.el.animate([{ translate: '0 0' }, { translate: this.W + 'px 0' }], { duration: 520, easing: 'ease-in', fill: 'forwards' }).finished.catch(() => {}).finally(() => t.el.remove()); } const seen = this.s.belt.filter(Boolean); this.toys = [];
-    void this.wait(430).then(ok => { if (!ok) return; this.s.belt = nextToys(this.s.drawn, seen); this.save(); this.fillBelt(1); this.play('shop_roll'); void this.wait(650).then(() => { this.rolling = false; this.beltTop?.classList.remove('is-rolling'); }); });
+  /** Its place on the rug, beside where the paper comes out. Also after the iPad has been turned. */
+  placeLive() {
+    const one = this.live; if (!one) return; const px = one.px = Math.min(this.L.glass.w * .96, this.H * .34); one.style.width = one.style.height = px + 'px'; paintTwin(one, one.toy, { px });
+    this.floor = { x: Math.max(px * .5, this.L.slot.x - px * .4), y: this.H * RUG - px * .3 }; this.T = (p, more = '') => `translate(${p.x - px / 2}px,${p.y - px / 2}px) ${more}`; one.style.transform = this.T(this.floor);
   }
-  point(e) { const r = this.root.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
-  down(e) {
-    if (this.held || this.card || (e.button || 0) > 0) return;
-    const node = e.target.closest?.('.tl-toy, .tl-coin, .tl-paper.is-out'); if (!node || !this.root.contains(node)) return; e.preventDefault(); const p = this.point(e), h = { id: e.pointerId, p, start: { ...p }, at: { ...p }, moved: 0 };
-    if (node.toy) { if (this.s.phase !== 'ring') { this.hop(node.firstChild, 'hop'); this.play('giggle'); return; } h.toy = node.toy; h.el = node; node.classList.add('is-up'); }
-    else if (node.coin) { const c = pic(coinArt(node.coin), 'tl-money'); c.dataset.c = node.coin; this.air.append(c); h.coin = node.coin; h.el = c; this.hop(node); }
-    else { h.tear = true; h.el = this.paper; }
-    this.play('market_pick'); this.held = h; try { this.root.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
-    const step = () => { const g = this.held; if (g !== h || !this.alive) return; h.at.x += (h.p.x - h.at.x) * .6; h.at.y += (h.p.y - h.at.y) * .6; if (h.tear) this.pull(h); else { h.el.style.transform = `translate(${h.at.x}px,${h.at.y}px) translate(-50%,-55%)`; if (h.toy && !h.rung && inside(h.at, this.L.eye, 10)) { h.rung = true; h.rang = this.beep(h.toy.id); this.hop(h.el.firstChild); } if (h.rung && !inside(h.at, this.L.eye, 40)) h.rung = false; } h.raf = requestAnimationFrame(step); }; step();
+  /** Out of the window and down on the rug. */
+  async comeOut(toy) {
+    const one = this.live = el('tm-live', 'canvas'); one.toy = toy; this.air.append(one); this.placeLive(); this.shown = null; this.showTwin(); const g = mid(this.L.glass), { floor, T } = this;
+    await this.move(one, [{ transform: T(g, 'scale(.75)') }, { transform: T({ x: (g.x + floor.x) / 2, y: g.y - this.H * .1 }, 'scale(1.1)'), offset: .45 }, { transform: T(floor, 'scale(1.12,.8)'), offset: .85 }, { transform: T(floor) }], 720); this.play('shop_hop');
+    this.shelf.querySelectorAll('.tm-stands canvas').forEach((c, i) => void this.wait(i * 90).then(() => this.hop(c, 'hop'))); this.hop(this.friendPic, 'hop'); return one;
   }
-  move(e) { const h = this.held; if (h && e.pointerId === h.id) { h.p = this.point(e); h.moved = Math.max(h.moved, Math.hypot(h.p.x - h.start.x, h.p.y - h.start.y)); } }
-  up(e, cancelled) {
-    const h = this.held; if (!h || e.pointerId !== h.id) return; cancelAnimationFrame(h.raf); this.held = null; const p = h.p, tap = h.moved < 14;
-    if (h.toy) { h.el.classList.remove('is-up'); /* a toy in the air never takes a tap meant for the heart */ h.el.style.pointerEvents = 'none'; const down = () => { h.el.style.pointerEvents = ''; this.placeToys(); }, home = this.spot(h.toy.i), eye = mid(this.L.eye); if (tap && !cancelled && !h.rang) void this.fly(h.el, p, eye, { ms: 300, arc: 90 }).then(async () => { if (!this.alive) return; if (this.s.phase === 'ring') this.beep(h.toy.id); this.hop(h.el.firstChild); await this.wait(260); if (this.alive) await this.fly(h.el, eye, this.spot(h.toy.i), { ms: 340, arc: 70 }); down(); }); else void this.fly(h.el, p, home, { ms: 260, arc: 40 }).then(() => this.alive && down()); return; }
-    if (h.coin) { const d = this.L.drawer; if (!cancelled && (tap || inside(p, d, 40))) void this.dropCoin(h.el, h.coin, p); else void this.fly(h.el, p, { x: p.x, y: this.H + 60 }, { ms: 220, arc: 0 }).then(() => h.el.remove()); return; }
-    if (h.tear) { const d = Math.hypot(p.x - h.start.x, p.y - h.start.y); if (!cancelled && (d > 46 || tap)) void this.tear(p); else { this.paper.style.transform = ''; } }
+  /** Wheels drive, wings fly, feet stamp, a ball rolls, a box tumbles. Soft ones squash as they land. */
+  async trick(n, is, f, T) {
+    const W = this.W, soft = is.feel === 'soft' ? 'scale(1.2,.72)' : 'scale(1.05,.94)';
+    if (is.on === 'wheels') { this.play('shop_roll'); await this.move(n, [{ transform: T(f) }, { transform: T({ x: f.x - 40, y: f.y }, 'rotate(-4deg)'), offset: .12 }, { transform: T({ x: W * 1.25, y: f.y }, 'rotate(3deg)'), offset: .5 }, { transform: T({ x: -W * .25, y: f.y }), offset: .501 }, { transform: T({ x: f.x + 30, y: f.y }, 'rotate(5deg)'), offset: .92 }, { transform: T(f) }], 1900); }
+    else if (is.on === 'wings') { this.play('whoosh'); const c = { x: W * .45, y: this.H * .42 }; await this.move(n, [{ transform: T(f) }, ...Array.from({ length: 9 }, (_, i) => { const a = Math.PI / 2 + (i / 8) * Math.PI * 2; return { transform: T({ x: c.x + Math.cos(a) * W * .3, y: c.y + Math.sin(a) * this.H * .24 }, `rotate(${i % 2 ? 9 : -9}deg)`), offset: .12 + i * .095 }; }), { transform: T(f, soft), offset: .95 }, { transform: T(f) }], 2300); }
+    else if (is.on === 'feet') { for (let i = 0; i < 4 && this.alive; i++) { const x = f.x + (i % 2 ? 0 : (i ? -1 : 1) * W * .08); await this.move(n, [{ transform: T(i % 2 ? { x: f.x + (i > 2 ? -1 : 1) * W * .08, y: f.y } : f) }, { transform: T({ x: (x + f.x) / 2, y: f.y - this.H * .09 }, `rotate(${i % 2 ? -10 : 10}deg)`), offset: .5 }, { transform: T({ x, y: f.y }, soft), offset: .88 }, { transform: T({ x, y: f.y }) }], 430); this.play(i % 2 ? 'mandir_dandiya' : 'tap'); } }
+    else if (is.shape === 'box') { for (let i = 0; i < 4 && this.alive; i++) { const x = i < 2 ? i : 4 - i, y = i < 2 ? i + 1 : 3 - i, d = W * .11; await this.move(n, [{ transform: T({ x: f.x + x * d, y: f.y }) }, { transform: T({ x: f.x + (x + y) / 2 * d, y: f.y - 34 }, `rotate(${i < 2 ? 45 : -45}deg)`), offset: .55 }, { transform: T({ x: f.x + y * d, y: f.y }, `rotate(${i < 2 ? 90 : -90}deg)`) }], 380, { easing: 'ease-in' }); this.play('shop_thunk'); } }
+    else { this.play('boing'); const d = W * .2; await this.move(n, [{ transform: T(f, 'rotate(0deg)') }, { transform: T({ x: f.x + d, y: f.y }, 'rotate(360deg)'), offset: .32 }, { transform: T({ x: f.x - d * .6, y: f.y }, 'rotate(-200deg)'), offset: .72 }, { transform: T(f, 'rotate(0deg)'), offset: .9 }, { transform: T(f, soft), offset: .95 }, { transform: T(f) }], 1800); }
   }
 
-  // ------------------------------------------------------------------ the receipt
-  row(i) { const n = el('tl-line'), a = el('tl-line-pic'), c = el('tl-line-coins'); a.append(i.toy ? this.toyPic(i.toy) : el('tl-star')); for (let k = 0; k < i.price; k++) c.append(el('', 'i')); c.dataset.n = i.price; n.append(a, c); return n; }
-  drawReceipt(fresh = false) { const list = this.s.items, show = list.slice(-14); this.paper.classList.toggle('is-out', list.length > 0); if (fresh && this.lines.childElementCount === Math.min(13, list.length - 1) && list.length < 14) this.lines.append(this.row(list.at(-1))); else this.lines.replaceChildren(...show.map(i => this.row(i))); if (fresh) { this.hop(this.lines.lastChild); this.play('unwrap'); } this.paper.classList.toggle('is-done', false); }
-  pull(h) { const dx = h.at.x - h.start.x, dy = h.at.y - h.start.y, k = Math.min(1, Math.hypot(dx, dy) / 60); this.paper.style.transform = `translate(${dx * .25}px,${Math.max(0, dy) * .25}px) rotate(${Math.max(-9, Math.min(9, dx * .1)) * k}deg)`; const n = Math.floor(Math.hypot(dx, dy) / 24); if (n > (h.ticks || 0)) { h.ticks = n; this.play('ink_step'); } }
-  /** Off it comes, any time she likes. A torn receipt always starts a new customer. */
-  async tear(at) {
-    if (!this.s.items.length || this.tearing) return; this.tearing = true; const items = this.s.items, r = this.L.receipt, clone = this.paper.cloneNode(true); clone.classList.add('is-torn'); put(clone, r); this.air.append(clone); clone.querySelectorAll('canvas').forEach((c, i) => { const src = this.paper.querySelectorAll('canvas')[i]; c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0); });
-    this.play('market_stamp'); this.play('draw'); this.s.receipts = this.owed || [...this.s.receipts, { items, at: Date.now() }].slice(-MAX_RECEIPTS); this.owed = null; this.s.items = []; this.s.paid = 0; if (this.s.phase === 'pay') this.closeDrawer(); this.s.phase = 'ring'; this.save(); this.paper.style.transform = ''; this.drawReceipt(); this.show(); this.mark();
-    const to = mid(this.L.hook); if (!calm() && clone.animate) await clone.animate([{ transform: 'none' }, { transform: `translate(${(at.x - r.x - r.w / 2) * .4}px,60px) rotate(9deg)`, offset: .3 }, { transform: `translate(${to.x - r.x - r.w / 2}px,${to.y - r.y - r.h / 2}px) rotate(-14deg) scale(.18)` }], { duration: 760, easing: 'ease-in-out' }).finished.catch(() => {}); clone.remove(); if (!this.alive) return; this.drawHook(); this.hop(this.hook); this.play('place'); this.tearing = false;
+  // ------------------------------------------------------------------ the till
+  /** Their coin, held out. One touch and it is in. */
+  async pay(toy) {
+    this.sale = toy; this.pose('pay'); this.setWish([]); await Promise.race([this.friendPic.decode?.().catch(() => {}), this.wait(1500)]); if (!this.alive) return; this.setPhase('pay'); this.placeCoin(); this.play('shop_coin'); void this.say('mkt_pay');
   }
-  drawHook() { this.hung.replaceChildren(...this.s.receipts.slice(-3).map((_, i) => { const p = el('tl-hung-one'); p.style.rotate = (i - 1) * 9 + 'deg'; return p; })); this.hook.classList.toggle('is-empty', !this.s.receipts.length); }
-  /** Yesterday's receipts, big. She turns them one at a time and the till says how much. */
-  openHook() {
-    if (this.card || !this.s.receipts.length) { this.hop(this.hook, 'shake'); this.play('tap'); return; } let i = this.s.receipts.length - 1; const sheet = this.card = el('tl-sheet'), page = el('tl-page'), prev = el('tl-turn is-prev', 'button'), next = el('tl-turn is-next', 'button'), done = el('tl-close', 'button'); prev.innerHTML = iconSVG('back') || iconSVG('next'); next.innerHTML = iconSVG('next'); done.innerHTML = iconSVG('check') || iconSVG('next'); for (const [b, l] of [[prev, 'Older'], [next, 'Newer'], [done, 'Done']]) { b.type = 'button'; b.setAttribute('aria-label', l); }
-    const draw = () => { const r = this.s.receipts[i], n = totalOf(r.items), num = el('tl-page-num'); num.textContent = n; page.replaceChildren(num, ...r.items.slice(-14).map(x => this.row(x))); page.classList.toggle('is-long', r.items.length > 7); prev.disabled = i <= 0; next.disabled = i >= this.s.receipts.length - 1; this.number(n); };
-    onPress(prev, () => { if (i > 0) { i--; this.play('unwrap'); draw(); } }); onPress(next, () => { if (i < this.s.receipts.length - 1) { i++; this.play('unwrap'); draw(); } }); onPress(done, () => { sheet.remove(); this.card = null; this.play('place'); }); sheet.append(page, prev, next, done); this.root.append(sheet); this.play('unwrap'); draw();
+  placeCoin() {
+    if (this.phase !== 'pay' || !this.friendPic.naturalWidth) return; const F = this.L.friend, h = F.h * (GUESTS[this.who].small ? .8 : 1), w = h * this.friendPic.naturalWidth / this.friendPic.naturalHeight, [x, y] = COIN_IN_HAND[this.who], d = Math.max(92, Math.min(this.W, this.H) * .14);
+    put(this.coin, { x: F.x + F.w / 2 - w / 2 + w * x - d * .62, y: F.y + F.h - h + h * y - d / 2, w: d, h: d });
   }
-
-  // ------------------------------------------------------------------ paying
-  ringItUp() { if (this.card || this.s.phase !== 'ring') return; if (!this.s.items.length) { this.hop(this.eye, 'shake'); this.play('shop_thunk'); return; } this.s.phase = 'pay'; this.s.paid = 0; this.save(); this.openDrawer(); }
-  openDrawer(quick = false) {
-    this.mark(); this.show(); this.drawer.classList.add('is-open'); if (!quick) { this.play('market_drawer'); this.hop(this.screen); this.hop(this.panel, 'pulse'); }
-    this.number(totalOf(this.s.items) - this.s.paid, !this.s.paid);
-    this.inDrawer.replaceChildren(); for (const c of changeCoins(this.s.paid)) this.lay(c);
-    this.purse.replaceChildren(...COINS.map(c => { const b = el('tl-coin'); b.coin = c; b.dataset.c = c; b.append(pic(coinArt(c), 'a'), pic(coinArt(c), 'b'), pic(coinArt(c))); const tag = el('tl-coin-num'); tag.textContent = c; b.append(tag); return b; })); this.purse.classList.add('is-open');
+  async takeCoin() {
+    if (this.phase !== 'pay') return; this.setPhase('sold'); this.pose('paid'); const toy = this.sale, c = this.at(this.coin), s = mid(this.L.slot), coin = pic(shopArt('coin1'), 'tm-fly'), k = p => `translate(${p.x - c.w / 2}px,${p.y - c.w / 2}px)`; coin.style.width = c.w + 'px'; this.air.append(coin); this.play('market_pick');
+    await this.move(coin, [{ transform: k(c) }, { transform: k({ x: (c.x + s.x) / 2, y: Math.min(c.y, s.y) - this.H * .13 }) + ' rotate(200deg) scale(1.1)', offset: .5 }, { transform: k({ x: s.x, y: s.y - 6 }) + ' rotate(360deg) scale(.62,.5)', offset: .9 }, { transform: k({ x: s.x, y: s.y + 6 }) + ' rotate(360deg) scale(.6,.02)' }], 620); coin.remove(); if (!this.alive) return;
+    this.play('market_pay'); this.lamp(true); this.hop(this.machine); await this.receipt(toy); this.lamp(false); if (!this.alive) return; await this.takeHome(toy);
   }
-  closeDrawer() { this.drawer.classList.remove('is-open'); this.purse.classList.remove('is-open'); this.play('shop_slot'); }
-  lay(c) { const n = pic(coinArt(c), 'tl-lying'), k = COINS.indexOf(c), same = this.inDrawer.querySelectorAll(`[data-c="${c}"]`).length; n.dataset.c = c; Object.assign(n.style, { left: 19 + k * 30.5 + ((same * 37) % 13 - 6) + '%', top: 26 + ((same * 23) % 30) + '%' }); this.inDrawer.append(n); return n; }
-  async dropCoin(n, coin, from) {
-    if (this.s.phase !== 'pay') { n.remove(); return; } const due = totalOf(this.s.items), r = payIn(due, this.s.paid, coin); this.s.paid = r.paid; if (r.done) this.owed ||= [...this.s.receipts, { items: [...this.s.items], at: Date.now() }].slice(-MAX_RECEIPTS); this.save(); const k = COINS.indexOf(coin), d = this.L.drawer, to = { x: d.x + d.w * (.2 + k * .3), y: d.y + d.h * .42 };
-    await this.fly(n, from, to, { ms: 260, arc: 60 }); n.remove(); if (!this.alive) return; this.lay(coin); this.play('shop_coin'); this.show(); this.hop(this.num); if (!r.done) { this.number(due - r.paid); return; }
-    if (this.finishing) return; this.finishing = true; this.amount++; await this.wait(260); if (!this.alive) return; await this.paid(r.change);
+  /** Tick, tick, tick: what was sold, and one coin. */
+  async receipt(toy) {
+    const w = this.L.slot.w * .76, p = el('tm-receipt'), c = el('', 'canvas'); p.append(c, pic(shopArt('coin1'))); p.style.width = w + 'px'; p.style.height = w * 1.3 + 'px'; paintTwin(c, toy, { px: w * .84, size: false }); this.paper1.replaceChildren(p); const up = k => `translateY(${-100 + k * 100}%)`; p.style.transform = up(1);
+    for (let i = 0; i < 3 && this.alive; i++) { this.play('ink_step'); await this.move(p, [{ transform: up(i / 3) }, { transform: up((i + 1) / 3) }], 170, { easing: 'ease-out' }); await this.wait(80); } if (!this.alive) return; await this.wait(300);
+    const a = this.at(p), f = mid(this.L.friend); this.air.append(p); Object.assign(p.style, { position: 'absolute', left: a.x - a.w / 2 + 'px', top: a.y - a.h / 2 + 'px', transform: 'none' }); this.play('sheet_swish'); await this.move(p, [{ transform: 'none' }, { transform: `translate(${(f.x - a.x) * .5}px,${(f.y - a.y) * .5 - 50}px) rotate(14deg) scale(.8)`, offset: .5 }, { transform: `translate(${f.x - a.x}px,${f.y - a.y}px) rotate(-8deg) scale(.3)` }], 460); p.remove();
   }
-  /** Paid. Too much comes back as change, the toys dance once for each thing she rang. */
-  async paid(change) {
-    if (change) { this.play('market_fix'); const back = changeCoins(change), d = this.L.drawer, b = this.L.belt; for (const [i, c] of back.entries()) { const n = pic(coinArt(c), 'tl-money'); this.air.append(n); void this.fly(n, mid(d), { x: b.w * .3 + i * 74, y: b.y + b.h * .3 }, { ms: 420, arc: 130, spin: 360 }).then(async () => { this.play('shop_coin'); await this.wait(1500); if (n.animate && !calm()) await n.animate([{ opacity: 1 }, { opacity: 0 }], 260).finished.catch(() => {}); n.remove(); }); await this.wait(130); } this.number(change); await this.wait(900); if (!this.alive) return; }
-    this.closeDrawer(); this.play('market_pay'); this.paper.classList.add('is-done'); const who = [...new Set(this.s.items.map(i => i.toy).filter(Boolean))], ids = who.length ? who.slice(-BELT) : this.s.belt.filter(Boolean);
-    this.s.belt = [...ids, ...nextToys(this.s.drawn, ids, Math.random, BELT - ids.length)].slice(0, BELT); this.s.phase = 'ring'; this.s.paid = 0; this.done = true; this.root.dataset.phase = 'thanks'; this.fillBelt();
-    for (let k = 0; k < Math.min(8, this.s.items.length); k++) { if (!this.alive) return; for (const t of this.toys) if (t) this.hop(t.el.firstChild, 'hop'); this.play(k % 2 ? 'mandir_dandiya' : 'tap'); await this.wait(330); }
-    this.finishing = false; if (this.alive && this.s.items.length) await this.tear({ x: this.L.receipt.x, y: this.L.receipt.y + 80 }); this.mark();
+  /** The machine makes one more: that one goes home with whoever paid, and the first is hers. */
+  async takeHome(toy) {
+    const one = this.live, px = one.px, T = this.T, f = this.floor, h = mid(this.L.held), g = mid(this.L.glass), two = el('tm-live', 'canvas'); this.pose('happy'); this.shown = toy; this.showTwin(true); this.play('shop_pop'); await this.wait(380); if (!this.alive) return;
+    this.shown = null; this.showTwin(); two.style.width = two.style.height = px + 'px'; paintTwin(two, toy, { px }); this.air.append(two); this.play('whoosh'); this.hop(one, 'hop');
+    await this.move(two, [{ transform: T(g, 'scale(.85)') }, { transform: T({ x: (g.x + h.x) / 2, y: Math.min(g.y, h.y) - this.H * .08 }, 'scale(.9)'), offset: .5 }, { transform: T(h, `scale(${this.L.held.w / px})`) }], 560); two.remove(); if (!this.alive) return;
+    paintTwin(this.gift, toy, { px: this.L.held.w }); this.held.classList.add('is-here', 'has-gift'); this.hop(this.friendPic, 'hop'); this.hop(this.gift, 'hop'); this.laugh(); await this.wait(480); if (!this.alive) return;
+    this.goOut(); this.fillShelf(toy.id); const seat = [...this.shelf.querySelectorAll('.tm-stands')].find(b => b.toy.id === toy.id), to = seat ? this.at(seat) : { x: this.W * .5, y: -px, w: px }; this.play('whoosh');
+    await this.move(one, [{ transform: T(f) }, { transform: T({ x: (f.x + to.x) / 2, y: Math.min(f.y, to.y) - 40 }, 'scale(.8) rotate(200deg)'), offset: .5 }, { transform: T(to, `scale(${to.w / px}) rotate(360deg)`) }], 720); one.remove(); this.live = null; if (!this.alive) return; if (seat) { seat.style.visibility = ''; this.play('place'); this.hop(seat.firstChild, 'hop'); } await this.wait(200); void this.next();
   }
 
-  // ------------------------------------------------------------------ her own toy, drawn
-  openCard() {
-    if (this.card || this.s.phase !== 'ring') return; const sheet = this.card = el('tl-sheet'), page = el('tl-draw'), face = el('tl-draw-face', 'canvas'), pots = el('mk-pots tl-pots'), undo = el('tl-undo', 'button'), done = el('tl-close', 'button'); page.append(face); undo.innerHTML = iconSVG('undo'); undo.type = done.type = 'button'; undo.setAttribute('aria-label', 'Undo'); done.setAttribute('aria-label', 'Put it on the belt'); done.innerHTML = iconSVG('check') || iconSVG('next'); sheet.append(page, pots, undo, done); this.root.append(sheet); this.play('unwrap');
-    let paper; const inks = ['#e2463f', '#f2a51f', '#2f9e62', '#2f7fd0', '#8a4fd0', '#3a2b28'].map(c => { const b = el('tl-pot', 'button'); b.type = 'button'; b.setAttribute('aria-label', 'color'); b.style.setProperty('--c', c); onPress(b, () => { paper.color = c; inks.forEach(o => o.classList.toggle('is-on', o === b)); this.play('tap'); }); return b; }); pots.append(...inks); inks[3].classList.add('is-on');
-    paper = this.sheetPaper = new Paper(face, { marks: this.s.half || [], color: '#2f7fd0', width: 36, onChange: m => { this.s.half = m; done.classList.toggle('is-ready', m.length > 0); undo.disabled = !m.length; } }); undo.disabled = true; onPress(undo, () => paper.undo());
-    onPress(done, () => { const marks = paper.marks; paper.destroy(); this.sheetPaper = null; this.s.half = null; sheet.remove(); this.card = null; if (!marks.length) return; const id = 'mine-' + (1 + Math.max(0, ...this.s.drawn.map(d => Number(d.id.slice(5))))); this.s.drawn = [...this.s.drawn, { id, marks }].slice(-MAX_DRAWN); const keep = new Set(this.s.drawn.map(d => d.id)), ok = t => !t || !t.startsWith('mine-') || keep.has(t); this.s.belt = [id, ...this.s.belt.filter(t => t && ok(t))].slice(0, BELT); this.save(); this.fillBelt(); this.play('market_stamp'); this.hop(this.toys[0]?.el.firstChild, 'hop'); });
+  // ------------------------------------------------------------------ one she has made already
+  async pick(plan) {
+    this.plan = plan; this.clues = 0; this.misses = 0; this.out = new Set(); this.setPhase('pick'); this.fillShelf(); this.play('shop_slot');
+    this.standing = plan.row.map(id => { const t = this.s.toys.find(x => x.id === id), b = el('tm-suspect', 'button'), c = el('', 'canvas'); b.type = 'button'; b.setAttribute('aria-label', 'This one?'); b.toy = t; b.append(c); this.carry(b); this.row.append(b); return b; }); this.placeRow(); this.standing.forEach((b, i) => { b.style.opacity = '0'; void this.wait(140 * i).then(() => { b.style.opacity = ''; this.play('shop_pop'); this.hop(b.firstChild, 'hop'); }); });
+    this.busy++; await this.told('toy_which', 900, 3000); this.busy--; if (this.alive) await this.tell(plan);
+  }
+  placeRow() { if (!this.standing || !this.L) return; const S = cardSpots(this.L.row, this.standing.length, false); this.standing.forEach((b, i) => { put(b, S[i]); this.paintToy(b.firstChild, b.toy, S[i].w); }); }
+  /** What it is like, one thing after the other, seen and said. */
+  async tell(run) { while (this.alive && this.plan === run && this.clues < run.clues.length) { const c = run.clues[this.clues++]; this.addWish(c); await this.told('toy_is_' + c[1], 1000, 2200); } }
+  async clueAgain() { const run = this.plan, all = run.clues.slice(0, this.clues); for (const [i, c] of all.entries()) { if (!this.alive || this.plan !== run) return; this.hop(this.bubble.children[i]); await this.told('toy_is_' + c[1], 700, 2200); } }
+  /** A tap sends it to the glass, and so does carrying it there. It never leaves its parent: WebKit would drop the touch. */
+  carry(b) {
+    let on = null; const end = go => { const d = on; on = null; if (!d) return; b.classList.remove('is-held'); if (go && this.phase === 'pick' && !this.busy && !this.out.has(b.toy.id)) void this.guess(b, d); else if (d.x || d.y) { const from = `translate(${d.x}px,${d.y}px)`; b.style.transform = ''; void this.move(b, [{ transform: from }, { transform: 'none' }], 220); } };
+    b.addEventListener('pointerdown', e => { if (on || this.phase !== 'pick' || this.busy || this.out.has(b.toy.id)) return; on = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: 0, y: 0 }; try { b.setPointerCapture(e.pointerId); } catch { /* it still answers */ } b.classList.add('is-held'); this.play('market_pick'); });
+    b.addEventListener('pointermove', e => { if (on?.id !== e.pointerId) return; on.x = e.clientX - on.x0; on.y = e.clientY - on.y0; b.style.transform = `translate(${on.x}px,${on.y}px)`; });
+    b.addEventListener('pointerup', e => { if (on?.id !== e.pointerId) return; const r = this.L.machine, o = this.root.getBoundingClientRect(), x = e.clientX - o.left, y = e.clientY - o.top; end(Math.hypot(on.x, on.y) < 22 || x > r.x && x < r.x + r.w && y < r.y + r.h || on.y < -90); });
+    b.addEventListener('pointercancel', e => { if (on?.id === e.pointerId) end(false); }); b.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && this.phase === 'pick' && !this.busy) void this.guess(b); });
+  }
+  async guess(b, d = { x: 0, y: 0 }) {
+    const plan = this.plan; this.busy++; b.style.transform = '';
+    try {
+      const a = this.at(b), g = mid(this.L.glass), k = this.L.glass.w * .8 / a.w, go = `translate(${g.x - a.x}px,${g.y - a.y}px) scale(${k})`; b.classList.add('is-going');
+      await this.move(b, [{ transform: `translate(${d.x}px,${d.y}px)` }, { transform: go }], 380, { fill: 'forwards' }); if (!this.alive) return; this.beep();
+      if (b.toy.id === plan.wants) { await this.wait(300); if (this.alive) void this.found(b); return; }
+      // Not this one. The sign it does not match shivers, and it sits the rest out where she can see it.
+      this.misses++; this.out.add(b.toy.id); const wrong = plan.clues.findIndex(([t, v]) => b.toy.is[t] !== v); while (this.clues <= wrong) this.addWish(plan.clues[this.clues++]);
+      const sign = this.bubble.children[wrong]; await this.wait(260); this.play('market_mixup'); this.hop(b.firstChild, 'shake'); this.hop(this.friendPic, 'shake'); this.hop(sign, 'shake'); sign?.classList.add('is-why'); await this.told('toy_not', 1000, 2000); if (!this.alive) return;
+      await this.move(b, [{ transform: go }, { transform: 'none' }], 380); b.getAnimations?.().forEach(x => x.cancel()); b.classList.remove('is-going'); b.classList.add('is-no'); void this.say('toy_is_' + plan.clues[wrong][1]); void this.wait(1500).then(() => this.bubble.querySelectorAll('.is-why').forEach(n => n.classList.remove('is-why')));
+    } finally { this.busy--; }
+  }
+  async found(b) {
+    const toy = b.toy; Object.assign(this.s, { picking: afterPick(this.s.picking, this.misses), since: 0, lastPick: toy.id, served: this.s.served + 1 }); this.save(); this.setPhase('found'); void this.say('toy_found'); this.pose('happy'); this.shown = toy; this.showTwin(true); b.style.visibility = 'hidden'; this.standing.forEach(o => { if (o !== b) this.hop(o.firstChild, 'hop'); }); await this.wait(900); if (!this.alive) return;
+    this.standing = null; this.row.classList.add('is-going'); void this.wait(300).then(() => { this.row.replaceChildren(); this.row.classList.remove('is-going'); }); this.plan = null; this.fillShelf(toy.id); const one = await this.comeOut(toy); if (!this.alive) return; await this.trick(one, toy.is, this.floor, this.T); if (this.alive) await this.pay(toy);
+  }
+
+  // ------------------------------------------------------------------ a full shelf
+  /** All of them walk past, the ones she drew on the old till as well. Touch one and it jumps. */
+  async parade() {
+    this.setPhase('parade'); this.goOut(); const seats = [...this.shelf.querySelectorAll('.tm-stands')]; this.s.row = 0; this.save(); void this.say('toy_parade'); this.play('mandir_trumpet'); this.machine.classList.add('is-lit');
+    seats.forEach((b, i) => void this.wait(i * 130).then(() => { this.play('shop_hop'); void this.move(b, [{ transform: 'none' }, { transform: `translateY(-${this.L.shelf.h * .5}px)`, offset: .3 }, { transform: `translateY(${this.H}px) rotate(180deg)` }], 700, { fill: 'forwards' }); })); await this.wait(900); if (!this.alive) return; this.fillShelf();
+    const all = [...this.s.toys.slice(-7).reverse(), ...this.s.drawn.slice(-2)], px = Math.min(this.H * .25, this.W * .27), step = px * .86, line = el('tm-parade'), long = step * all.length; this.air.append(line); Object.assign(line.style, { width: long + 'px', height: px + 'px', top: this.H * .93 - px + 'px' });
+    all.forEach((t, i) => { const b = el('tm-walker', 'button'), c = el('', 'canvas'); b.type = 'button'; b.setAttribute('aria-label', 'A toy'); Object.assign(b.style, { right: i * step + 'px', width: px + 'px', height: px + 'px', animationDelay: -(i % 2) * .42 + 's' }); b.append(c); this.paintToy(c, t, px); onPress(b, () => { this.play('giggle'); this.hop(c, 'hop'); }); line.append(b); });
+    let on = true; void (async () => { for (let k = 0; on && this.alive; k++) { this.play(k % 2 ? 'mandir_dandiya' : 'mandir_dhol'); this.hop(this.machine); await this.wait(420); } })();
+    if (calm()) await new Promise(ok => { const t = setTimeout(ok, 2600); this.timers.add(t); }); else await this.move(line, [{ transform: `translateX(${-long}px)` }, { transform: `translateX(${this.W}px)` }], (this.W + long) / this.W * 3400, { easing: 'linear' });
+    on = false; line.remove(); this.machine.classList.remove('is-lit'); await this.wait(300);
   }
 
   // ------------------------------------------------------------------ if nothing happens
-  get occupied() { return !this.alive || document.hidden || !!this.held || !!this.card || !!this.finishing || !!this.rolling || this.hand.out || speech.isSpeaking(); }
-  /** What could be next stirs; after a longer stall the hand really does it: a toy over the glass, the heart, a coin into the drawer. */
+  get occupied() { return !this.alive || document.hidden || !!document.querySelector('.play-entry-cover, [role="dialog"], dialog[open]') || this.busy > 0 || !!this.paper?.live || !!this.showing || this.hand.out || !['yours', 'ask', 'face', 'pick', 'pay'].includes(this.phase) || speech.isSpeaking(); }
+  /** First the thing itself, or the line again. After that the hand does it. She may be away fetching a toy: the arm goes on by itself. */
   hint() {
-    const paying = this.s.phase === 'pay', n = paying ? this.purse.firstChild : this.s.items.length >= 3 ? this.heart : this.eye; this.stopHint(); this.hinted = n; n?.classList.add('tl-look'); clearTimeout(this.looked); this.looked = setTimeout(() => this.stopHint(), 3200);
-    if (this.patience.shown < 2) return; const toy = this.toys.find(Boolean), to = n && this.at(n);
-    if (paying) this.hand.show(to, mid(this.L.drawer)); else if (n === this.eye && toy) this.hand.show(this.at(toy.el), mid(this.L.eye)); else if (to) this.hand.show(to);
+    const n = this.s.now, again = this.patience.shown, spoken = !this.patience.hushed;
+    if (this.phase === 'yours') { if (again % 2) { if (spoken) void this.say('toy_press'); this.hop(this.machine); this.root.classList.add('is-hand'); this.hand.show(mid(this.L.glass)); void this.wait(3100).then(() => this.root.classList.remove('is-hand')); } else { if (spoken) void this.say(wishLine(this.wish)); void this.showHow(); } }
+    else if (this.phase === 'pay') { if (spoken) void this.say('mkt_pay'); this.hand.show(this.at(this.coin), mid(this.L.slot)); }
+    else if (this.phase === 'ask') { const right = n.demo ? this.choices.find(b => isRight(true, this.trait, b.value)) : null; if (again === 1) { void this.say('toy_ask_' + this.trait); this.hop(n.demo ? this.ball : this.twin); this.choices.forEach((b, i) => void this.wait(i * 70).then(() => this.hop(b))); } else this.hand.show(this.at(right || this.choices[again % this.choices.length])); }
+    else if (this.phase === 'face') { if (n.marks.length) { const d = this.sheet.querySelector('.tm-done'); this.hop(d); if (again > 1) this.hand.show(this.at(d)); } else { if (again === 2) void this.say('toy_face'); this.showFace(); } }
+    else if (this.phase === 'pick') { if (again === 1) void this.clueAgain(); else if (again === 2) this.standing.filter(b => !this.out.has(b.toy.id)).forEach((b, i) => void this.wait(i * 120).then(() => this.hop(b.firstChild, 'hop'))); else this.hand.show(this.at(this.standing.find(b => b.toy.id === this.plan.wants)), mid(this.L.glass)); }
   }
-  stopHint() { this.hinted?.classList.remove('tl-look'); this.hinted = null; }
-  async leave() { if (this.s) { const keep = { ...this.kept }; delete keep.half; await saveTill(keep); } }
-  destroy() { this.alive = false; clearInterval(this.idle); clearTimeout(this.looked); this.hand?.destroy(); for (const t of this.timers) clearTimeout(t); if (this.held?.raf) cancelAnimationFrame(this.held.raf); this.observer?.disconnect(); this.chrome?.disconnect(); this.sheetPaper?.destroy(); this.home?.destroy?.(); this.mute?.destroy?.(); speech.cancel?.(); this.root?.remove(); }
+  async leave() { if (this.s) await saveTill(this.s); }
+  destroy() { this.alive = false; clearInterval(this.idle); this.showing = null; this.hand?.destroy(); for (const t of this.timers) clearTimeout(t); this.observer?.disconnect(); this.paper?.destroy(); this.home?.destroy?.(); this.mute?.destroy?.(); speech.cancel?.(); this.root?.remove(); }
 }
 
 let game = null;
 export const toyTill = {
   id: 'toy-till',
-  async mount(host) { host.classList.add('tl-host'); game = new Till(host); await game.start(); },
+  async mount(host) { host.classList.add('tm-host'); game = new ToyMachine(host); await game.start(); },
   unmount() { game?.destroy(); game = null; },
   async beforeLeave() { await game?.leave(); return true; },
   async beforeBreak() { await game?.leave(); return true; },
-  busy() { return !!game?.held || !!game?.sheetPaper?.live; },
+  busy() { return !!game?.paper?.live; },
   get _till() { return game; },
 };
 export default toyTill;

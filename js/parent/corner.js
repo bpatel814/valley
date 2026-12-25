@@ -1116,7 +1116,7 @@ function playSection() {
   const activityLabels = [
     ["next-music", "Music treehouse"],
     ["fire-rescue", "Elephant fire engine"],
-    ["toy-till", "Toy till"],
+    ["toy-till", "Toy machine"],
     ["discovery", "Puzzles"],
     ["treehouse", "Scrapbook"],
     ["town-tracks", "Town (trains and roads)"],

@@ -30,7 +30,7 @@ export const LANE_PLACES = Object.freeze([
 // its room is in the game, so nothing has to be moved to make space for it.
 export const BEND_PLACES = Object.freeze([
   { id: 'fire', route: 'fire-rescue', label: 'The elephant fire engine', sound: 'mandir_trumpet', art: 'assets/art/final/next/fire/engine-calm.webp' },
-  { id: 'till', route: 'toy-till', label: 'The toy till', sound: 'shop_coin', art: 'assets/art/final/next/shop/till.webp' },
+  { id: 'till', route: 'toy-till', label: 'The toy machine', sound: 'market_scan', art: 'assets/art/final/next/till/door.webp' },
 ].map(Object.freeze));
 export const ALL_PLACES = Object.freeze([...HOME_PLACES, ...LANE_PLACES, ...BEND_PLACES]);
 
