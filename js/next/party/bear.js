@@ -19,7 +19,7 @@ const AT = {
   // Once they have jumped up, the three at the table stand apart, so nobody's face is behind Bear.
   apart: { ba: [[35, 81, 40], [16, 70, 34], [29, 73, 25]], dada: [[44, 81, 41], [39, 70, 35], [46, 73, 26]], mama: [[62, 81, 40], [84, 70, 34], [78, 73, 25]] },
   // These four hide behind the yard wall, with only their hair showing.
-  behind: { hiralba: [[9, 73, 41], [12, 50, 31], [15, 69, 25]], veer: [[25.5, 63, 39], [37, 43, 32], [35, 64, 25]], ishan: [[72.5, 58.5, 47], [62.5, 38.4, 40], [66, 61, 32]], daddy: [[90, 73, 42], [88, 50, 32], [87, 69, 26]] },
+  behind: { hiralba: [[9, 73, 41], [12, 50, 31], [15, 69, 25]], veer: [[25.5, 63, 39], [37, 43, 32], [35, 64, 25]], ishan: [[72.5, 58.5, 47], [62.5, 41.4, 40], [66, 61, 32]], daddy: [[90, 73, 42], [88, 50, 32], [87, 69, 26]] },
 };
 const ALL = ['ba', 'dada', 'mama', 'daddy', 'veer', 'ishan'], MESSY = ['veer', 'ba', 'mama', 'hiralba', 'ishan', 'daddy'];
 // What Hiral Ba is up to, a new thing each time she looks in.

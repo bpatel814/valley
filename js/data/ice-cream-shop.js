@@ -22,6 +22,7 @@ export const LABELS = {
   star: 'Star cookie',
   cherry: 'Cherry',
   sprinkles: 'Sprinkles',
+  sauce: 'Chocolate sauce',
   cocoa: 'Cocoa',
   'swirl-vanilla': 'Vanilla soft serve',
   'swirl-chocolate': 'Chocolate soft serve',
@@ -45,7 +46,9 @@ export const BASES = ['cone', 'cup'];
 export const SOLO = ['cocoa', 'kulfi'];
 export const solo = (base) => SOLO.includes(base);
 export const FLAVORS = ['vanilla', 'strawberry', 'chocolate', 'mint', 'blueberry', 'honey'];
-export const TOPPINGS = ['cherry', 'star', 'sprinkles', 'fish'];
+export const TOPPINGS = ['cherry', 'star', 'sprinkles', 'fish', 'sauce'];
+/** What a customer may want on top, the one she draws herself first (the fish cookie is only Chellar's). */
+export const WANTED = ['sauce', 'cherry', 'star', 'sprinkles'];
 export const guestName = (id) => names[id] || 'Santa';
 export const shopArt = (id) => (id === 'cocoa' ? christmasArt('shop-cocoa') : ROOT + id + '.webp');
 export const swirlArt = (flavor, coils) => ROOT + 'swirl-' + flavor + '-' + Math.max(1, Math.min(MAX_COILS, coils)) + '.webp';
@@ -71,12 +74,22 @@ export function guestFor(served, winter) {
 // flavours and the receipts; the level alone picks the size of the order.
 export const LEVELS = [
   { scoops: 1, topping: false, hides: false },
-  { scoops: 1, topping: false, hides: true },
   { scoops: 2, topping: false, hides: true },
   { scoops: 2, topping: true, hides: true },
   { scoops: 3, topping: false, hides: true },
   { scoops: 3, topping: true, hides: true },
+  { scoops: 4, topping: false, hides: true },
+  { scoops: 4, topping: true, hides: true },
+  { scoops: 5, topping: false, hides: true },
 ];
+export const MAX_SCOOPS = 5;
+/** Four and five high there is a pattern in it, so there is a trick to keeping it in mind. */
+const TALL = { 4: ['abab', 'aabb', 'abba'], 5: ['ababa', 'aabaa', 'abcba'] };
+function scoopsFor(limit, served, flavors) {
+  const at = (i) => flavors[(served + i * 2 + 1) % flavors.length];
+  const pattern = TALL[limit]?.[served % 3];
+  return Array.from({ length: limit }, (_, i) => at(pattern ? 'abc'.indexOf(pattern[i]) : i));
+}
 export const TOP_LEVEL = LEVELS.length - 1;
 const FAMILIAR = FLAVORS.slice(0, 3);
 const clampLevel = (level) => Math.max(0, Math.min(TOP_LEVEL, Number.isSafeInteger(level) ? level : 1));
@@ -210,7 +223,7 @@ export function orderFor(served, winter, level = 1, easy = false, shop = null) {
     };
   }
   const shape = easy
-    ? { scoops: step >= 3 ? 2 : 1, topping: false, hides: false }
+    ? { scoops: step >= 2 ? 2 : 1, topping: false, hides: false }
     : LEVELS[step];
   // Kulfi on a stick: the kulfi alone, and a topping to remember (none on Easy tonight).
   if (kulfiTurn(served, winter, shop))
@@ -218,7 +231,7 @@ export function orderFor(served, winter, level = 1, easy = false, shop = null) {
       guest,
       base: 'kulfi',
       scoops: [],
-      topping: easy ? '' : guest === 'chellar' ? 'fish' : guest === 'santa' ? 'star' : TOPPINGS[served % 3],
+      topping: easy ? '' : guest === 'chellar' ? 'fish' : guest === 'santa' ? 'star' : WANTED[(served + 2) % WANTED.length],
       limit: 1,
       memory: shape.hides,
       level: step,
@@ -230,9 +243,9 @@ export function orderFor(served, winter, level = 1, easy = false, shop = null) {
       guest,
       base: BASES[served % 2],
       scoops: [],
-      swirl: { flavor: soft, coils: shape.scoops },
-      topping: shape.topping ? TOPPINGS[served % 3] : '',
-      limit: shape.scoops,
+      swirl: { flavor: soft, coils: Math.min(MAX_COILS, shape.scoops) },
+      topping: shape.topping ? WANTED[(served + 2) % WANTED.length] : '',
+      limit: Math.min(MAX_COILS, shape.scoops),
       memory: shape.hides,
       level: step,
       easy: !!easy,
@@ -240,13 +253,13 @@ export function orderFor(served, winter, level = 1, easy = false, shop = null) {
   // A tub she has bought joins every customer's choices; the first customer after
   // it arrives asks for it, so she uses it straight away.
   const tubs = TUBS.filter((id) => shop?.owned?.includes(id));
-  const flavors = [...(easy || step <= 2 ? FAMILIAR : flavorsFor(served)), ...tubs];
+  const flavors = [...(easy || step <= 1 ? FAMILIAR : flavorsFor(served)), ...tubs];
   const limit = shape.scoops;
-  const scoops = Array.from({ length: limit }, (_, i) => flavors[(served + i * 2 + 1) % flavors.length]);
+  const scoops = scoopsFor(limit, served, flavors);
   if (TUBS.includes(shop?.newest?.id) && shop.newest.at === served) scoops[0] = shop.newest.id;
   if (guest === 'chellar') scoops[scoops.length - 1] = 'salmon';
   const cocoa = guest === 'santa';
-  const topping = cocoa ? 'star' : guest === 'chellar' ? 'fish' : shape.topping ? TOPPINGS[served % 3] : '';
+  const topping = cocoa ? 'star' : guest === 'chellar' ? 'fish' : shape.topping ? WANTED[(served + 2) % WANTED.length] : '';
   return {
     guest,
     base: cocoa ? 'cocoa' : BASES[served % 2],
@@ -336,7 +349,7 @@ function cleanDish(raw, winter) {
   if (!(BASES.includes(raw.base) || (raw.base === 'cocoa' && winter) || raw.base === 'kulfi')) return dish;
   dish.base = raw.base;
   if (!solo(raw.base))
-    dish.scoops = raw.scoops.filter((id) => FLAVORS.includes(id) || TUBS.includes(id) || id === 'salmon').slice(0, 3);
+    dish.scoops = raw.scoops.filter((id) => FLAVORS.includes(id) || TUBS.includes(id) || id === 'salmon').slice(0, MAX_SCOOPS);
   if (BASES.includes(raw.base) && !dish.scoops.length && validSwirl(raw.swirl)) dish.swirl = { flavor: raw.swirl.flavor, coils: raw.swirl.coils };
   if (TOPPINGS.includes(raw.topping) && readyDish(dish)) dish.topping = raw.topping;
   return dish;
@@ -371,8 +384,9 @@ export function restoredShop(raw, winter) {
 
 // ---- Memory level: a key beside the shop save, so the older build keeps loading.
 export const MEMORY_KEY = 'ice-cream-shop:memory:v1';
-/** The ladder's rules as of Dec 10 (see judgeOrder); a save from before carries no mark. */
-export const TUNE = 2;
+/** The ladder's rules (see judgeOrder). 2: Dec 10. 3: Dec 25, when one scoop from memory went and four and five
+ *  scoops came, so every rung moved down by one. A save from before Dec 10 carries no mark. */
+export const TUNE = 3;
 /** Where a child who has served a few orders is lifted to, once, when the rules changed. */
 export const TUNE_LIFT = 3;
 /** A new visit is a new local day, or a long gap on the same day. Until Dec 10 a new
@@ -393,10 +407,10 @@ function cleanKind(raw) {
 function cleanOrder(raw) {
   if (!raw || typeof raw !== 'object' || !known(raw.guest)) return null;
   if (!(BASES.includes(raw.base) || solo(raw.base))) return null;
-  if (!Array.isArray(raw.scoops) || raw.scoops.length > 3) return null;
+  if (!Array.isArray(raw.scoops) || raw.scoops.length > MAX_SCOOPS) return null;
   if (!raw.scoops.every((id) => FLAVORS.includes(id) || TUBS.includes(id) || id === 'salmon')) return null;
   if (!(raw.topping === '' || TOPPINGS.includes(raw.topping))) return null;
-  if (!Number.isSafeInteger(raw.limit) || raw.limit < 1 || raw.limit > 3 || raw.limit < raw.scoops.length) return null;
+  if (!Number.isSafeInteger(raw.limit) || raw.limit < 1 || raw.limit > MAX_SCOOPS || raw.limit < raw.scoops.length) return null;
   if (raw.swirl != null && (!validSwirl(raw.swirl) || raw.scoops.length || !BASES.includes(raw.base))) return null;
   return {
     guest: raw.guest,
@@ -435,7 +449,7 @@ export function cleanMemory(raw) {
     v: 1,
     level: Number.isSafeInteger(r.level) && r.level >= 1 && r.level <= TOP_LEVEL ? r.level : null,
     run: r.run === 1 ? 1 : 0,
-    tune: r.tune === TUNE ? TUNE : 0,
+    tune: [2, TUNE].includes(r.tune) ? r.tune : 0,
     day: DAY.test(r.day) ? r.day : '',
     at: Number.isFinite(r.at) ? r.at : 0,
     results: Array.isArray(r.results) ? r.results.filter((mark) => MARKS.includes(mark)).slice(-5) : [],
@@ -452,7 +466,9 @@ export function restoredMemory(raw, served, day, at) {
   const memory = cleanMemory(raw);
   if (memory.level == null) Object.assign(memory, { level: served >= 2 ? 2 : 1, run: 0, day, at });
   if (memory.tune !== TUNE) {
-    if (served >= 6) memory.level = Math.max(memory.level, TUNE_LIFT);
+    const fresh = !(Number.isSafeInteger(raw?.level) && raw.level >= 1);
+    if (memory.tune !== 2 && served >= 6) memory.level = Math.max(memory.level, TUNE_LIFT);
+    if (!fresh || served >= 6) memory.level = Math.max(1, memory.level - 1);
     memory.run = 0;
     memory.tune = TUNE;
   }
@@ -551,11 +567,13 @@ export function mismatch(dish, order) {
 export function memoryWords(level) {
   return [
     'Copies the order from the picture',
-    'Remembers 1 scoop',
     'Remembers 2 scoops',
     'Remembers 2 scoops and a topping',
     'Remembers 3 scoops',
     'Remembers 3 scoops and a topping',
+    'Remembers 4 scoops',
+    'Remembers 4 scoops and a topping',
+    'Remembers 5 scoops',
   ][clampLevel(level)];
 }
 
@@ -566,6 +584,9 @@ export function memoryWords(level) {
 export const VISIT_KEY = 'ice-cream-shop:visit:v1';
 export const LINE_SIZE = 5;
 export const EASY_LINE = 3;
+/** One coin a scoop: the most a line of five can bring. */
+export const JAR_MAX = LINE_SIZE * MAX_SCOOPS;
+export const price = (dish) => Math.max(1, dish?.scoops?.length || 0, dish?.swirl?.coils || 0);
 const count = (n, max = 1e6) => (Number.isSafeInteger(n) && n >= 0 ? Math.min(n, max) : 0);
 /** Types only. `start` is the customer count when this line began (null: no line yet). */
 export function cleanVisit(raw) {
@@ -575,7 +596,7 @@ export function cleanVisit(raw) {
     v: 1,
     start: Number.isSafeInteger(r.start) && r.start >= 0 ? r.start : null,
     size,
-    jar: count(r.jar, LINE_SIZE),
+    jar: count(r.jar, JAR_MAX),
     bank: count(r.bank),
     earned: count(r.earned),
     lines: count(r.lines),
@@ -639,8 +660,8 @@ export function lineWaiting(visit, served, winter, atCounter = true) {
   const from = served + (atCounter ? 1 : 0);
   return Array.from({ length: Math.max(0, end - from) }, (_, i) => guestFor(from + i, winter));
 }
-/** One coin in the jar for a customer served right (first time or fixed). */
-export const payCoin = (visit) => ({ ...visit, jar: Math.min(LINE_SIZE, visit.jar + 1) });
+/** A customer served right (first time or fixed) pays one coin for every scoop. */
+export const payCoin = (visit, coins = 1) => ({ ...visit, jar: Math.min(JAR_MAX, visit.jar + coins) });
 /** Counted: the jar's coins go to the shop's savings, and the next line begins here. */
 export function closeLine(visit, served, easy) {
   return {

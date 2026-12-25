@@ -516,7 +516,7 @@ class Shop {
     if (this.bench && this.benchOpen()) {
       const path = this.bench.helpPath(); if (!path) { this.lastTouch = performance.now(); return; }
       if (path === 'bell') { this.bell.classList.add('is-ready'); this.showHand(at(this.bell), at(this.bell)); return; }
-      if (this.bench.job.skill === 'price') { if (this.patience.shown < 2 && !this.bench.fixing) { void this.say('mkt_coins_in'); if (this.nums.sales > 2) return; } if (this.nums.sales) this.shown++; this.showHand(...path); return; }
+      if (this.bench.job.skill === 'price') { if (this.patience.shown < 2 && !this.bench.fixing) { void this.say(this.bench.check().over ? 'mkt_coin_back' : 'mkt_coins_in'); if (this.nums.sales > 2) return; } if (this.nums.sales) this.shown++; this.showHand(...path); return; }
       // Sliding the two trays together is how a join is asked, not its answer: the hand shows it at once, and it is not counted as help.
       if (this.bench.baskets && this.bench.job?.skill === 'join') { this.showHand(...path); return; }
       // First they only ask again. The hand is help, and help is remembered.

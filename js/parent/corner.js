@@ -49,7 +49,7 @@ import {
 } from "../state/meadow-labels.js";
 import { normalizeDiscoveryState, flushDiscoveryWrites, load as loadDiscovery } from "../state/discovery.js";
 import { enterFullscreen, exitFullscreen, fullscreenElement, isStandalone } from "../engine/immersive.js";
-import { SHOP_KEY, MEMORY_KEY as SHOP_MEMORY_KEY, VISIT_KEY as SHOP_VISIT_KEY, restoredShop, cleanMemory, cleanVisit as cleanShopVisit, nextItem as nextShopItem, ITEMS as SHOP_ITEMS, FAVORITES_KEY as SHOP_FAVORITES_KEY, FAVORITES as SHOP_FAVORITES, BY_HEART_AFTER as SHOP_BY_HEART, cleanFavorites as cleanShopFavorites, easyTonight, memoryWords, LABELS as SHOP_LABELS, guestName as shopGuestName } from "../data/ice-cream-shop.js";
+import { SHOP_KEY, MEMORY_KEY as SHOP_MEMORY_KEY, VISIT_KEY as SHOP_VISIT_KEY, restoredShop, cleanMemory, restoredMemory as restoredShopMemory, cleanVisit as cleanShopVisit, nextItem as nextShopItem, ITEMS as SHOP_ITEMS, FAVORITES_KEY as SHOP_FAVORITES_KEY, FAVORITES as SHOP_FAVORITES, BY_HEART_AFTER as SHOP_BY_HEART, cleanFavorites as cleanShopFavorites, easyTonight, memoryWords, LABELS as SHOP_LABELS, guestName as shopGuestName } from "../data/ice-cream-shop.js";
 import picnicState, { PICNIC_KEY, normalizePicnicStore } from "../state/picnic.js";
 import buildLabState, { BUILD_LAB_KEY, normalizeBuildLabState, buildLabGalleryKey, buildLabGalleryRow } from "../state/build-lab.js";
 import { WATER_GARDEN_KEY, normalizeWaterGardenStore, flushWaterGarden } from "../state/water-garden.js";
@@ -788,7 +788,8 @@ function shopMemoryLine(refreshers) {
       (learning.length ? "Learning favourites: " + learning.map((id) => shopGuestName(id) + (f.made[id] >= SHOP_BY_HEART ? " (asked by heart next time)" : " (made right " + f.made[id] + " of " + SHOP_BY_HEART + ")")).join(", ") + "." : "");
     if (ticket !== read) return;
     const m = cleanMemory(memory), served = Number(shop?.served) || 0;
-    const level = m.level ?? (served >= 2 ? 2 : served >= 1 ? 1 : 0);
+    // The same rung the shop would put her on (an older save has other numbers).
+    const level = served ? restoredShopMemory(memory, served, session.today(), Date.now()).level : m.level ?? 0;
     words.textContent = "Ice cream shop: " + memoryWords(level).toLowerCase() +
       (easyTonight(m, session.today()) ? ". Easy tonight is on." : ".");
     // The tip jar: coins come only from customers served right (first time or fixed).

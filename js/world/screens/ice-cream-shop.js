@@ -12,7 +12,9 @@ import { shareMilk } from '../family-christmas.js';
 import { christmasActive, christmasArt, snowySeason } from '../../data/season.js';
 import { nextHomeOn } from '../../next/pref.js';
 import { NOTE, loadExtra, saveExtra, afterExtra, finishedRow } from '../../next/icecream/extra.js';
-import { shelfBox, coinRow } from '../../next/icecream/layout.js';
+import { shelfBox, coinRow, heap, jarSpot } from '../../next/icecream/layout.js';
+import { paintSauce, pointOn, lengthOf, zigzag, STEP, ENOUGH } from '../../next/icecream/sauce.js';
+import { faceOf, heldBox, jokeFor, lick } from '../../next/icecream/treat.js';
 import { bring, delivered, sentFor, goBack } from '../../next/asks.js';
 import { openErrand, keepErrand } from '../../next/icecream/errand.js';
 import {
@@ -47,6 +49,7 @@ import {
   restoredVisit,
   lineDone,
   payCoin,
+  price,
   closeLine,
   dishSteps,
   swirlArt,
@@ -74,7 +77,8 @@ function button(cls, label, action) {
   b.addEventListener('click', action);
   return b;
 }
-function dishPicture(dish) {
+/** `sizes`: how big she rolled each scoop. `sauce`: her own lines, if it is the sauce she squeezed herself. */
+function dishPicture(dish, { sizes = null, sauce = null } = {}) {
   const stack = node('span', 'scoop-stack');
   stack.dataset.base = dish.base;
   stack.style.setProperty('--layers', String(dish.scoops.length));
@@ -89,6 +93,7 @@ function dishPicture(dish) {
     img.dataset.part = id;
     img.dataset.index = i;
     img.style.setProperty('--level', i);
+    if (sizes?.length === dish.scoops.length && sizes[i] !== 1) img.style.scale = String(sizes[i]);
     stack.append(img);
   });
   if (dish.swirl) {
@@ -102,6 +107,8 @@ function dishPicture(dish) {
     img.className = 'scoop-top';
     img.dataset.part = dish.topping;
     stack.append(img);
+    // Her own line of sauce, once the picture has a size to paint it at.
+    if (dish.topping === 'sauce' && sauce?.length) requestAnimationFrame(() => paintSauce(stack, sauce));
   }
   return stack;
 }
@@ -190,7 +197,7 @@ async function present(game, replay = false) {
       // Santa's cocoa is named). The next part lands when the name is finished, never in the middle of it.
       const quiet = i === 0 && !solo(part.dataset.part);
       named = quiet ? Promise.resolve() : say('name_' + part.dataset.part);
-      if (i < parts.length - 1) await Promise.all([wait(calm ? 450 : quiet ? 550 : 620), Promise.race([named, wait(1700)])]);
+      if (i < parts.length - 1) await Promise.all([wait(calm ? 450 : quiet ? 550 : 620), Promise.race([named, wait(parts.length > 4 ? 950 : 1700)])]);
     }
     // A clip that is slow to load never holds the order up: at most 1.5 s more.
     await Promise.all([Promise.race([named, wait(1500)]), wait(450)]);
@@ -392,7 +399,7 @@ function noteOrder(game, change) {
 function beginOrder(game, returning = false) {
   const { served, dish } = game.state;
   // Each order gets its own two "show me the way" taps and a fresh-sized catch.
-  Object.assign(game, { wrongs: 0, taps: 0, misses: 0, offers: 0, gap: null, sprinkles: null, machine: null, idleHints: 0, fixHints: 0, quietHints: 0 });
+  Object.assign(game, { wrongs: 0, taps: 0, misses: 0, offers: 0, gap: null, sprinkles: null, sauce: null, sizes: [], machine: null, idleHints: 0, fixHints: 0, quietHints: 0 });
   if (!game.errand) game.memory = planOrder(game.memory, served, game.winter, session.today(), Date.now(), dish, shopNow(game));
   const pin = game.memory.current, order = orderNow(game);
   if (!dishFits(dish, pin.order, served, game.winter))
@@ -586,7 +593,7 @@ function paintCabinet(game, order) {
   if (!swap && dish.base && !solo(dish.base) && order.guest === 'chellar') choices.push('salmon');
   // On a topping order the topping row is there from the cone or cup on (waiting
   // until a scoop is in), so the flavours never jump up under her finger.
-  const topChoices = dish.base && !swap && (order.topping || order.kind === 'invent' || dish.base === 'cocoa') ? TOPPINGS : [];
+  const topChoices = dish.base && !swap && (order.topping || order.kind === 'invent' || dish.base === 'cocoa') ? ['sauce', ...TOPPINGS.filter((id) => id !== 'sauce')] : [];
   function shelf(ids, toppings, folded = false) {
     if (!ids.length) return;
     const group = node('div', toppings ? 'scoop-toppings' : 'scoop-options');
@@ -597,7 +604,7 @@ function paintCabinet(game, order) {
       // Fingers are handled on touch-down (drag, tap); a click with no touch before it (keyboard, switch) places it.
       const b = button('scoop-pot', LABELS[id], () => performance.now() - (game.pointerAt || 0) > 900 && select(game, id));
       b.dataset.ingredient = id;
-      b.append(image(shopArt(id)));
+      b.append(image(shopArt(BASES.includes(id) || solo(id) ? id : toppings ? id === 'sauce' ? 'sauce-bottle' : id : 'tub-' + id)));
       if (!toppings && !swap && dish.base && (dish.scoops.length >= order.limit || dish.swirl)) b.disabled = true;
       if (toppings && !toppingsOpen(dish, order)) b.disabled = true;
       if (id === dish.topping) b.classList.add('chosen');
@@ -613,7 +620,7 @@ function paintCabinet(game, order) {
   // With the machine in the shop, the three soft-serve flavours have their own row.
   if (machine) {
     const group = node('div', 'scoop-swirls');
-    if (dish.scoops.length) fold(group);
+    if (dish.scoops.length || (dish.swirl && topChoices.length)) fold(group);
     for (const flavor of SWIRLS) {
       const b = button('scoop-pot scoop-soft', LABELS['swirl-' + flavor], () => openMachine(game, flavor));
       b.dataset.soft = flavor;
@@ -623,7 +630,8 @@ function paintCabinet(game, order) {
     }
     cabinet.append(group);
   }
-  shelf(topChoices, true);
+  // Before there is anything to put it on, the soft serve stands in the toppings' place.
+  shelf(topChoices, true, machine && !dish.scoops.length && !dish.swirl);
   return cabinet;
 }
 /** A row that is not for now: still there, keeping its space, not seen and not touchable. */
@@ -649,6 +657,10 @@ function select(game, id, { quiet = false } = {}) {
   game.state.dish = next;
   void persist(game).catch(() => retrySave(game, () => persist(game)));
   if (next.topping !== 'sprinkles') game.sprinkles = null;
+  if (next.topping !== 'sauce') game.sauce = null;
+  if (next.scoops.length > dish.scoops.length) game.sizes.splice(placed, 0, game.rolled || 1);
+  game.sizes.length = Math.min(game.sizes.length, next.scoops.length);
+  game.rolled = 0;
   if (!next.base || next.scoops.length) game.machine = null;
   // Every act has its own sound: a cone set down, a scoop's plop, a cherry's tock, a cookie, a shake.
   if (!quiet) sfx.play(id === 'undo' ? 'tap' : next.base !== dish.base ? 'place' : next.scoops.length > dish.scoops.length ? 'shop_plop'
@@ -705,8 +717,10 @@ function takeOff(game, part, all = false, above = false) {
     const to = shelf ? inScene(game, centre(shelf)) : { x: from.x - 200, y: from.y + 120 };
     void flight(ghost, from, to, { ms: 520, lift: 70, spin: -40 }).then(() => ghost.remove());
   }
+  if (next.scoops.length < dish.scoops.length) game.sizes = next.scoops.length ? game.sizes.filter((_, i) => (above || all ? i < next.scoops.length : i !== game.gap)) : [];
   game.state.dish = next;
   if (next.topping !== 'sprinkles') game.sprinkles = null;
+  if (next.topping !== 'sauce') game.sauce = null;
   void persist(game).catch(() => retrySave(game, () => persist(game)));
   sfx.play('shop_pop');
   render(game, true);
@@ -730,11 +744,11 @@ function introduce(game, dish, next, order) {
     game.biggest = Math.max(game.biggest, count);
     if (!said.has('memory')) return once('memory');
     if (bigger && count === 2) return once('two');
-    if (bigger && count === 3) return once('three');
+    if (bigger && count > 2) return once(['three', 'four', 'five'][count - 3]);
     return;
   }
   if (next.scoops.length > dish.scoops.length && next.scoops.length === order.limit && order.topping && !next.topping)
-    once(order.guest === 'chellar' ? 'fish' : 'topping');
+    once(order.guest === 'chellar' ? 'fish' : order.topping === 'sauce' ? 'squeeze' : 'topping');
 }
 async function credit(game) {
   const last = game.state.last;
@@ -809,8 +823,10 @@ async function serve(game, rung = false, offeredFrom = '') {
   game.rememberedNow = !!order.recall && clean;
   game.favs = noteFavorite(game.favs, order, { matched, clean });
   game.memory = judgeOrder(game.memory, state.dish, session.today(), Date.now());
-  // A customer served right (first time or fixed) leaves a coin in the tip jar.
-  game.coinFlight = matched && !game.errand;
+  // A customer served right (first time or fixed) pays a coin for every scoop.
+  game.coinFlight = matched && !game.errand ? price(state.dish) : 0;
+  game.madeNow = { sizes: [...game.sizes], sauce: game.sauce };
+  game.handFrom = workStack(game)?.getBoundingClientRect() || null;
   if (game.extra && order.kind) {
     game.extra = afterExtra(game.extra, order, state.dish, { clean: matched && !game.fixedNow, served: state.served });
     void saveExtra(game.extra);
@@ -818,7 +834,7 @@ async function serve(game, rung = false, offeredFrom = '') {
   game.rowDone = finishedRow(order, matched);
   game.kindNow = order.kind || '';
   void bring('cone', last.dish, { after: 3200 });
-  if (matched && !game.errand) game.visit = payCoin(game.visit);
+  if (matched && !game.errand) game.visit = payCoin(game.visit, price(last.dish));
   game.machine = null;
   if (!game.errand) state.served++; // he is not one of the line: whoever stood here is still next
   state.recent = [...state.recent, order.guest].slice(-10);
@@ -926,7 +942,7 @@ async function finishOrder(game) {
     }).catch(()=>{});
     if (current !== game) return;
     const coin = game.coinFlight;
-    game.coinFlight = false;
+    game.coinFlight = 0;
     render(game, false, coin);
     void react(game, last, coin, game.fixedNow, game.rememberedNow);
   } catch {
@@ -935,23 +951,31 @@ async function finishOrder(game) {
     game.busy = false;
   }
 }
-/** The customer tastes it, pays (a coin into the jar), and says their line. */
-async function react(game, last, coin, fixed, remembered) {
+/**
+ * They eat it, from the top down: every lick takes one scoop off and brings one coin, and the
+ * coins are counted. Then what it did to them (js/next/icecream/treat.js), then their line.
+ */
+async function react(game, last, coins, fixed, remembered) {
   const alive = () => current === game && game.state.last === last && !game.phase;
-  const started = performance.now();
-  // The dish reaches them and they pay at once: the coin flies into the jar and
-  // lands with its clink. Then they speak (never over the bell or the clink).
-  // The dish reaches them: one lick.
-  setTimeout(() => alive() && sfx.play('shop_lick'), calmMotion() ? 120 : 860);
-  if (coin) {
-    await wait(calmMotion() ? 450 : 1120);
-    if (!alive()) return;
-    await dropCoin(game);
-    await wait(180);
-  } else await wait(calmMotion() ? 450 : 1150);
-  if (!alive()) return;
+  const started = performance.now(), calm = calmMotion(), n = price(last.dish);
+  await wait(calm ? 350 : 900);
   // Each line is waited for, but never longer than a slow clip deserves.
   const spoken = (key) => Promise.race([say(key), wait(2600)]);
+  for (let k = 1; k <= n; k++) {
+    if (!alive()) return;
+    const guest = game.scene.querySelector('.scoop-guest img');
+    sfx.play('shop_lick');
+    guest?.animate && !calm && guest.animate([{ transform: 'none' }, { transform: 'rotate(4deg) translateY(1.5%)' }, { transform: 'none' }], { duration: 320 });
+    const stack = game.heldEl?.querySelector('.scoop-stack');
+    if (stack && !(k === n && jokeFor(n) === 'hat')) { lick(stack, calm); if (stack.querySelector('canvas.scoop-top')) paintSauce(stack, game.madeNow?.sauce); }
+    if (coins) void dropCoin(game, k, coins);
+    await wait(calm ? 260 : 200);
+    if (alive() && coins > 1) void speech.say('mkt_count_' + k);
+    await wait(calm ? 260 : 400);
+  }
+  if (!alive()) return;
+  await joke(game, last, n, alive);
+  if (!alive()) return;
   if (game.rowDone && game.scene.querySelector('.scoop-row')) await playRow(game.scene.querySelector('.scoop-row'), alive);
   if (!alive()) return;
   if (game.kindNow === 'invent') { heartRise(game); await Promise.race([speech.say('ice_new'), wait(2650)]); }
@@ -968,6 +992,22 @@ async function react(game, last, coin, fixed, remembered) {
   await wait(Math.max(600, 2800 - (performance.now() - started)));
   if (alive()) closeShop(game);
 }
+/** The taller it was, the sillier: a dab on the nose, a scoop on the head, a brain freeze. The cone goes last. */
+async function joke(game, last, n, alive) {
+  const { scene } = game, calm = calmMotion(), kind = jokeFor(n), guest = scene.querySelector('.scoop-guest'), held = game.heldEl, face = faceOf(scene, guest, last.guest), base = held?.querySelector('.scoop-base');
+  const flavor = last.dish.scoops[0] || (last.dish.swirl ? last.dish.swirl.flavor : 'vanilla');
+  const put = (at, w, cls) => { const el = image(shopArt(flavor)); el.className = 'scoop-joke ' + cls; Object.assign(el.style, { left: at[0] + 'px', top: at[1] + 'px', width: w + 'px' }); scene.append(el); return el; };
+  if (face && kind === 'hat') {
+    const ball = held?.querySelector('.scoop-ball'), from = ball && inScene(game, centre(ball)); ball?.remove(); held?.querySelector('.scoop-top')?.remove();
+    const el = put(face.head, face.w * .44, 'is-hat');
+    if (from && !calm && el.animate) { sfx.play('boing'); await el.animate([{ left: from.x + 'px', top: from.y + 'px', rotate: '0deg' }, { left: (from.x + face.head[0]) / 2 + 'px', top: Math.min(from.y, face.head[1]) - face.w * .3 + 'px', rotate: '-200deg', offset: .55 }, { left: face.head[0] + 'px', top: face.head[1] + 'px', rotate: '-360deg' }], { duration: 560, easing: 'cubic-bezier(.4,.1,.6,1)' }).finished.catch(() => {}); }
+    if (!alive()) return; el.classList.add('is-landed'); sfx.play('shop_coilplop');
+  } else if (face && kind === 'nose') { put(face.nose, face.w * .16, 'is-nose is-landed'); sfx.play('shop_pop'); }
+  else if (kind === 'freeze') { guest?.classList.add('is-frozen'); sfx.play('doctor_chatter'); await wait(1150); if (!alive()) return; sfx.play('doctor_chatter'); await wait(700); guest?.classList.remove('is-frozen'); }
+  if (base) { sfx.play({ cone: 'crunch', kulfi: 'crunch', cocoa: 'milk_sip' }[last.dish.base] || 'shop_thunk'); base.animate && !calm ? await base.animate([{ scale: 1 }, { scale: '1.1 .8', offset: .3 }, { scale: 0 }], { duration: 300, fill: 'forwards' }).finished.catch(() => {}) : 0; }
+  held?.remove(); game.heldEl = null;
+  if (kind && alive()) { sfx.play(sfx.familyCue(last.guest)); await wait(420); }
+}
 /** A heart floats up from the customer and fades (she made their favourite by heart). */
 function heartRise(game) {
   const guest = game.scene.querySelector('.scoop-guest');
@@ -980,11 +1020,11 @@ function heartRise(game) {
   game.scene.append(heart);
   heart.addEventListener('animationend', () => heart.remove(), { once: true });
 }
-/** The coin flies from the customer into the jar and lands with a clink. */
-function dropCoin(game) {
-  const slot = game.jarEl.querySelector('.scoop-jar-coin.is-incoming');
+/** Coin k of `of` flies from the customer into the jar and lands with a clink. */
+function dropCoin(game, k = 1, of = 1) {
+  const all = game.jarEl.querySelectorAll('.scoop-jar-coin'), slot = all[all.length - of + k - 1];
   const guest = game.scene.querySelector('.scoop-guest');
-  if (!slot) return;
+  if (!slot?.classList.contains('is-incoming')) return;
   const land = () => {
     slot.classList.remove('is-incoming');
     slot.classList.add('is-landing');
@@ -998,8 +1038,8 @@ function dropCoin(game) {
   const coin = image(shopArt('coin'));
   coin.className = 'scoop-coin-flying';
   game.scene.append(coin);
-  const from = inScene(game, { x: g.left + g.width * 0.55, y: g.top + g.height * 0.62 });
-  return flight(coin, from, inScene(game, centre(slot)), { ms: 700, lift: 110, spin: 540 }).then(() => {
+  const from = inScene(game, { x: g.left + g.width * 0.62, y: g.top + g.height * 0.72 });
+  return flight(coin, from, inScene(game, centre(slot)), { ms: 480, lift: 90, spin: 540 }).then(() => {
     coin.remove();
     if (current === game && slot.isConnected) land();
   });
@@ -1043,12 +1083,16 @@ function closeShop(game) {
     }
   })();
 }
-/** Every coin she is about to count stands whole on the counter, whichever way up. */
+/** Every coin lies whole on the counter, whichever way up: rolled about until she has counted it, then in a row, in fives. */
 function placeCoins(game, row) {
-  const s = game.scene.getBoundingClientRect(), at = coinRow(row.children.length, s.width, s.height);
-  [...row.children].forEach((coin, i) => Object.assign(coin.style, { left: at[i].x + 'px', top: at[i].y + 'px', width: at[i].w + 'px', height: at[i].h + 'px' }));
+  const s = game.scene.getBoundingClientRect(), n = row.children.length, line = coinRow(n, s.width, s.height), loose = heap(n, s.width, s.height);
+  [...row.children].forEach((coin, i) => { const k = Number(coin.dataset.k) || 0, at = k ? line[k - 1] : loose[i]; Object.assign(coin.style, { left: at.x + 'px', top: at.y + 'px', width: at.w + 'px', height: at.h + 'px', rotate: k ? '0deg' : at.turn + 'deg' }); });
 }
-/** The coins come out one at a time into a row on the counter, counted aloud. */
+/**
+ * The jar tips and the coins roll out. She counts them: each one she touches, or slides her finger
+ * over, hops into the row and says its number. If she only looks, the hand shows one, and after a
+ * while they start to hop by themselves, one by one, until she takes over.
+ */
 async function countCoins(game) {
   if (game.tipped || game.phase !== 'closing' || current !== game) return;
   game.tipped = true;
@@ -1061,37 +1105,25 @@ async function countCoins(game) {
   await wait(calm ? 80 : 520);
   if (!alive()) return;
   const row = node('div', 'scoop-count-row');
-  const slots = Array.from({ length: n }, () => {
-    const slot = image(shopArt('coin'));
-    slot.className = 'scoop-count-coin';
-    row.append(slot);
-    return slot;
-  });
+  for (let i = 0; i < n; i++) { const coin = image(shopArt('coin')); coin.className = 'scoop-count-coin'; row.append(coin); }
   placeCoins(game, row);
   game.scene.append(row);
-  for (let i = 0; i < n; i++) {
-    if (!alive()) return;
-    const inJar = jar.querySelector('.scoop-jar-coins')?.lastElementChild;
-    const j = jar.getBoundingClientRect();
-    const mouth = inScene(game, { x: j.left + j.width * 0.12, y: j.top + j.height * 0.5 });
-    inJar?.remove();
-    if (!calm) {
-      const coin = image(shopArt('coin'));
-      coin.className = 'scoop-coin-flying';
-      game.scene.append(coin);
-      await flight(coin, mouth, inScene(game, centre(slots[i])), { ms: 420, lift: 46, spin: -300 });
-      coin.remove();
-      if (!alive()) return;
-    }
-    slots[i].classList.add('is-counted');
-    sfx.play('shop_count');
-    // The number right after the coin's tock, never on top of it.
-    await wait(130);
-    if (!alive()) return;
-    const said = speech.say('digit_' + (i + 1));
-    await Promise.all([wait(calm ? 520 : 760), Promise.race([said, wait(1300)])]);
-  }
+  jar.querySelector('.scoop-jar-coins')?.replaceChildren();
+  const j = jar.getBoundingClientRect(), mouth = inScene(game, { x: j.left + j.width * 0.12, y: j.top + j.height * 0.5 });
+  [...row.children].forEach((coin, i) => {
+    if (calm || !coin.animate) return;
+    const x = mouth.x - coin.offsetLeft - coin.offsetWidth / 2, y = mouth.y - coin.offsetTop - coin.offsetHeight / 2;
+    coin.animate([{ translate: `${x}px ${y}px`, rotate: '0deg', opacity: 0 }, { translate: `${x * .5}px ${y * .5 - 40}px`, opacity: 1, offset: .45 }, { translate: '0 0', rotate: '-360deg' }], { duration: 520, delay: i * 45, easing: 'cubic-bezier(.3,.2,.5,1)', fill: 'backwards' });
+    if (i % 3 === 0) setTimeout(() => alive() && sfx.play('shop_coin'), 380 + i * 45);
+  });
+  await wait(calm ? 80 : 480 + n * 45);
   if (!alive()) return;
+  jar.classList.remove('is-tipped', 'is-forward'); // empty: back to its place, out of her way
+  await new Promise((done) => { game.counting = { row, n, k: 0, touched: performance.now(), done }; guide(game, 'count'); void helpCount(game, alive); });
+  game.counting = null;
+  const slots = [...row.children].sort((a, b) => a.dataset.k - b.dataset.k);
+  if (!alive()) return;
+  await wait(250);
   await Promise.all([Promise.race([say('coins_' + n), wait(2400)]), wait(900)]);
   if (!alive()) return;
   // Counted: the coins are the shop's now, and the next line begins. They go one
@@ -1102,11 +1134,16 @@ async function countCoins(game) {
   const item = nextItem(game.visit);
   game.slotsPending = item ? Math.max(0, Math.min(game.visit.bank, item.cost) - Math.min(before, item.cost)) : 0;
   paintShelf(game);
-  jar.classList.remove('is-tipped');
   const rest = item ? await fillSlots(game, slots, alive) : slots;
   game.slotsPending = 0;
   if (!alive()) return;
-  if (rest?.length) {
+  // More than it costs: the others go back into the jar, in plain sight, for the next thing on the shelf.
+  if (rest?.length && item) {
+    for (const [i, coin] of rest.entries()) { if (!alive()) return; const to = inScene(game, centre(jar)); coin.style.transition = 'none'; void coin.animate?.([{ translate: '0 0' }, { translate: `${to.x - coin.offsetLeft - coin.offsetWidth / 2}px ${to.y - coin.offsetTop - coin.offsetHeight / 2}px` }], { duration: calm ? 0 : 420, delay: i * 60, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'forwards' }); }
+    await wait(calm ? 80 : 460 + rest.length * 60);
+    if (!alive()) return;
+    game.kept = rest.length; game.jarEl.querySelector('.scoop-jar-coins')?.replaceChildren(); jarCoins(game); sfx.play('shop_jar');
+  } else if (rest?.length) {
     sfx.play('shop_save');
     rest.forEach((coin) => coin.classList.add('is-saving'));
     row.classList.add('is-saving');
@@ -1119,9 +1156,30 @@ async function countCoins(game) {
     if (alive()) startDelivery(game);
   } else reopen(game);
 }
+/** One coin is counted: into the row with it, and its number after the tock. */
+function countOne(game, coin) {
+  const c = game.counting; if (!c || !coin || coin.dataset.k) return false;
+  coin.dataset.k = String(++c.k); coin.classList.add('is-counted'); placeCoins(game, c.row); sfx.play('shop_count');
+  if (c.k <= 20) void speech.say('mkt_count_' + c.k);
+  if (c.k === c.n) setTimeout(c.done, calmMotion() ? 300 : 700);
+  return true;
+}
+/** The loose coin under her finger, or close to it. */
+function coinAt(game, x, y) {
+  let best = null, least = Infinity; for (const coin of game.counting?.row.children || []) { if (coin.dataset.k) continue; const c = centre(coin), d = Math.hypot(c.x - x, c.y - y); if (d < Math.max(34, coin.offsetWidth * .72) && d < least) { least = d; best = coin; } } return best;
+}
+async function helpCount(game, alive) {
+  const c = game.counting; let shown = 0;
+  while (alive() && game.counting === c && c.k < c.n) {
+    await wait(300); if (!alive() || c.k >= c.n || c.down || document.hidden || session.isBreakLocked()) { c.touched = performance.now(); continue; }
+    const quiet = performance.now() - c.touched, next = [...c.row.children].find((coin) => !coin.dataset.k);
+    if (!shown && quiet > 2600) { shown = 1; showMove(game, [next]); } else if (shown && quiet > (c.alone ? 850 : 6500)) { c.alone = true; c.touched = performance.now(); countOne(game, next); }
+  }
+}
 /** The sign turns back to open and the next line of customers is waiting. */
 function reopen(game) {
   if (current !== game) return;
+  game.counting = null;
   if (lineDone(game.visit, game.state.served)) {
     game.visit = closeLine(game.visit, game.state.served, easyTonight(game.memory, session.today()));
     void persist(game).catch(() => retrySave(game, () => persist(game)));
@@ -1162,6 +1220,7 @@ async function nextCustomer(game) {
     sfx.play(sfx.familyCue(orderNow(game).guest, 'door'));
     render(game);
     void present(game).then(() => guide(game, nextStep(game)[0]));
+    void preload([guestArt(orderNow(game).guest, 'tasting')]);
   } catch {
     game.state.last = last;
     retrySave(game, () => nextCustomer(game));
@@ -1199,8 +1258,15 @@ function buildFixtures(game) {
   game.scene.addEventListener('pointerdown', (e) => {
     if (!e.isPrimary || current !== game || game.phase !== 'closing') return;
     e.preventDefault();
+    const c = game.counting;
+    if (c) { c.down = true; c.alone = false; c.touched = performance.now(); if (!countOne(game, coinAt(game, e.clientX, e.clientY))) sfx.play('tap'); return; }
     void countCoins(game);
   });
+  game.scene.addEventListener('pointermove', (e) => {
+    const c = game.counting; if (!c?.down || !e.isPrimary) return; c.touched = performance.now();
+    if (c.touched - (c.last || 0) > 130 && countOne(game, coinAt(game, e.clientX, e.clientY))) c.last = c.touched;   // one at a time, however fast she sweeps
+  });
+  for (const type of ['pointerup', 'pointercancel']) game.scene.addEventListener(type, () => { if (game.counting) { game.counting.down = false; game.counting.touched = performance.now(); } });
   jar.addEventListener('keydown', (e) => {
     if (game.phase !== 'closing' || (e.key !== 'Enter' && e.key !== ' ')) return;
     e.preventDefault();
@@ -1289,18 +1355,22 @@ function turnSign(game, closed) {
   game.signTimer = setTimeout(() => sign.classList.toggle('is-closed', closed), 315);
   setTimeout(() => sign.classList.remove('is-flipping'), 720);
 }
-function paintJar(game, incoming = false) {
+/** As many coins in the glass as the line has paid so far, or as are left over after a big evening. */
+function jarCoins(game) {
+  const coins = game.jarEl.querySelector('.scoop-jar-coins'), n = game.visit.jar + (game.kept || 0);
+  while (coins.children.length < n) {
+    const coin = image(shopArt('coin'));
+    coin.className = 'scoop-jar-coin';
+    Object.assign(coin.style, jarSpot(coins.children.length));
+    coins.append(coin);
+  }
+  while (coins.children.length > n) coins.lastElementChild.remove();
+}
+function paintJar(game, incoming = 0) {
   const { jarEl, visit } = game;
   const coins = jarEl.querySelector('.scoop-jar-coins');
-  if (!game.tipped || game.phase !== 'closing') {
-    while (coins.children.length < visit.jar) {
-      const coin = image(shopArt('coin'));
-      coin.className = 'scoop-jar-coin';
-      coins.append(coin);
-    }
-    while (coins.children.length > visit.jar) coins.lastElementChild.remove();
-  }
-  [...coins.children].forEach((coin, i) => coin.classList.toggle('is-incoming', incoming && i === coins.children.length - 1));
+  if (!game.tipped || game.phase !== 'closing') jarCoins(game);
+  [...coins.children].forEach((coin, i) => coin.classList.toggle('is-incoming', i >= coins.children.length - incoming));
   const forward = game.phase === 'closing';
   // Start the slide forward from where the jar stands, even on the first paint.
   if (forward && !jarEl.classList.contains('is-forward')) void getComputedStyle(jarEl).left;
@@ -1311,7 +1381,7 @@ function paintJar(game, incoming = false) {
   if (forward) jarEl.tabIndex = 0;
   else jarEl.removeAttribute('tabindex');
 }
-function render(game, editing = false, coinIncoming = false) {
+function render(game, editing = false, coinIncoming = 0) {
   const { state, scene } = game,
     last = state.last,
     closing = game.phase === 'closing',
@@ -1333,6 +1403,8 @@ function render(game, editing = false, coinIncoming = false) {
   scene.dataset.phase = closing ? 'closing' : delivering ? 'delivery' : last ? 'tasting' : 'ordering';
   scene.dataset.served = state.served;
   scene.dataset.fixing = String(!last && fixing(game));
+  scene.dataset.kind = away || last ? game.rowDone && last ? 'row' : '' : order.kind || '';
+  scene.dataset.tubs = flavorsFor(state.served, game.visit.owned).length > 6 ? 'many' : 'few';
   paintLine(game);
   turnSign(game, closing || delivering);
   paintJar(game, coinIncoming);
@@ -1364,14 +1436,7 @@ function render(game, editing = false, coinIncoming = false) {
       shareMilk(scene, [{ get el() { return scene.querySelector('.scoop-guest'); }, name:'Santa', x:.54, y:.40, align:0 }]);
     }
   }
-  if (last && !away && previousPhase === 'ordering') {
-    const delivery = dishPicture(last.dish);
-    delivery.classList.add('scoop-delivery');
-    if (game.offeredFrom) delivery.style.setProperty('--offered-from', game.offeredFrom);
-    game.offeredFrom = '';
-    scene.append(delivery);
-    delivery.addEventListener('animationend', () => delivery.remove(), { once: true });
-  }
+  if (last && !away && previousPhase === 'ordering') hold(game, last);
   if (last && game.rowDone && !away) scene.append(paintRow(game, last.dish));
   if (!last && !away && order.kind === 'row') scene.append(paintRow(game));
   if (!last && !away && order.kind !== 'row') {
@@ -1402,7 +1467,7 @@ function render(game, editing = false, coinIncoming = false) {
     plate.setAttribute('aria-label', 'Your ice cream');
   }
   plate.dataset.work = '';
-  const work = dishPicture(state.dish);
+  const work = dishPicture(state.dish, game);
   // Soft serve is made in the machine: her dish sits under the nozzle instead of on the plate.
   const inMachine = !last && !away && (game.machine || state.dish.swirl);
   if (inMachine && !game.machine) game.machine = state.dish.swirl.flavor;
@@ -1411,6 +1476,9 @@ function render(game, editing = false, coinIncoming = false) {
   const landed = game.landed;
   game.landed = null;
   if (landed) work.querySelector(landed)?.classList.add('is-plopping');
+  // The taller it stands, the more it rocks when something lands on it.
+  work.dataset.tall = String(state.dish.scoops.length);
+  if (landed && state.dish.scoops.length > 1) { work.style.setProperty('--rock', state.dish.scoops.length * 0.9 + 'deg'); work.classList.add('is-rocking'); }
   const sprinkled = work.querySelector('.scoop-top[data-part="sprinkles"]');
   if (sprinkled) sprinkled.dataset.stage = String(game.sprinkles ?? 3);
   if (inMachine) {
@@ -1447,13 +1515,7 @@ function render(game, editing = false, coinIncoming = false) {
       bell.disabled = true;
       bell.classList.add('scoop-just-rang');
       // The next customer can be rung in once this one has paid.
-      if (!lastInLine) setTimeout(() => { bell.disabled = false; }, coinIncoming ? 1750 : 800);
-    }
-    if (last && !away) {
-      const receipt = node('span', 'scoop-receipt');
-      receipt.setAttribute('aria-label', 'The recipe you made');
-      receipt.append(dishPicture(last.dish));
-      scene.append(receipt);
+      if (!lastInLine) setTimeout(() => { bell.disabled = false; }, coinIncoming ? 900 + coinIncoming * 600 : 800);
     }
     if (!lastInLine) {
       const next = node('span', 'scoop-next-face');
@@ -1463,12 +1525,23 @@ function render(game, editing = false, coinIncoming = false) {
   }
   scene.append(bell);
 }
-/** The part of her dish under a point: the topping, then scoops from the top down, then the base. */
+/** Up it goes to the customer, from wherever her hand left it, and they hold it beside their mouth. */
+function hold(game, last) {
+  const { scene } = game, s = scene.getBoundingClientRect(), face = faceOf(scene, scene.querySelector('.scoop-guest'), last.guest), from = game.handFrom;
+  game.heldEl = null; if (!face) { const img = scene.querySelector('.scoop-guest img'); if (img && !img.complete) img.addEventListener('load', () => { if (current === game && game.state.last === last && !game.heldEl) hold(game, last); }, { once: true }); return; }
+  const at = heldBox(face, last.dish.scoops.length, s.width, s.height), held = (game.heldEl = node('div', 'scoop-held'));
+  Object.assign(held.style, { left: at.x + 'px', top: at.y + 'px', width: at.w + 'px', height: at.h + 'px' });
+  held.append(dishPicture(last.dish, game.madeNow || {})); scene.append(held);
+  if (!from || calmMotion() || !held.animate) return;
+  const k = from.height / at.h, x = from.left - s.left - at.x, y = from.top - s.top - at.y; held.style.transformOrigin = '0 0';
+  held.animate([{ transform: `translate(${x}px, ${y}px) scale(${k})` }, { transform: `translate(${x * .45}px, ${y * .45 - 50}px) scale(${1 + (k - 1) * .5}) rotate(-5deg)`, offset: .55 }, { transform: 'none' }], { duration: 680, easing: 'cubic-bezier(.3,.2,.4,1)' });
+}
+/** The part of her dish under a point: the topping, then scoops from the top down, then the base. (Her sauce lies over all of it: a touch there means the scoop.) */
 function partAt(scene, x, y) {
   const stack = scene.querySelector('.scoop-plate .scoop-stack');
   if (!stack) return null;
   const balls = [...stack.querySelectorAll('.scoop-ball')].reverse();
-  const parts = [stack.querySelector('.scoop-top'), ...balls, stack.querySelector('.scoop-base')].filter(Boolean);
+  const parts = [stack.querySelector('.scoop-top:not([data-part="sauce"])'), ...balls, stack.querySelector('.scoop-base')].filter(Boolean);
   return parts.find((part) => {
     const r = part.getBoundingClientRect();
     return x >= r.left + r.width * 0.1 && x <= r.right - r.width * 0.1 && y >= r.top + r.height * 0.08 && y <= r.bottom;
@@ -1477,7 +1550,7 @@ function partAt(scene, x, y) {
 // ---- The shelf: what the coins are saving for, a pale outline with a slot for
 // each coin it costs. When the slots fill, it is delivered there and then and
 // she puts it in its place herself.
-const ITEM_ART = { machine: 'soft-serve-machine', mango: 'mango', kesar: 'kesar', rose: 'rose', kulfi: 'kulfi' };
+const ITEM_ART = { machine: 'soft-serve-machine', mango: 'tub-mango', kesar: 'tub-kesar', rose: 'tub-rose', kulfi: 'kulfi' };
 const isTub = (id) => id && id !== 'machine';
 const PER_PLANK = 5;
 function shelfBoard(item) {
@@ -1635,7 +1708,7 @@ function waitingCabinet(game, id, placed = false) {
   group.dataset.count = ids.length + 1;
   for (const one of ids) {
     const pot = node('span', 'scoop-pot');
-    pot.append(image(shopArt(one)));
+    pot.append(image(shopArt(kulfi ? one : 'tub-' + one)));
     group.append(pot);
   }
   const place = node('span', placed ? 'scoop-pot is-placed' : 'scoop-pot scoop-tub-place');
@@ -1672,6 +1745,9 @@ async function placeItem(game, box) {
   if (current !== game || game.phase !== 'delivery') return;
   sfx.play('shop_thunk');
   game.visit = deliver(game.visit, game.state.served);
+  // What was left over fills the first places of the next thing on the shelf, coin by coin, once this one stands.
+  const later = nextItem(game.visit), kept = later ? Math.min(game.kept || 0, game.visit.bank, later.cost) : 0;
+  game.slotsPending = kept;
   void persist(game).catch(() => retrySave(game, () => persist(game)));
   box.remove();
   // In its place with the others: the empty place now holds it, until the shop opens.
@@ -1685,6 +1761,9 @@ async function placeItem(game, box) {
   setTimeout(() => game.homeEl.classList.remove('is-landing'), 500);
   // The sign turns after the thunk, not on top of it.
   await wait(calmMotion() ? 0 : 380);
+  if (current !== game || game.phase !== 'delivery') return;
+  if (kept) await fillSlots(game, [...game.jarEl.querySelectorAll('.scoop-jar-coin')].slice(-kept).reverse(), () => current === game && game.phase === 'delivery');
+  game.kept = game.slotsPending = 0;
   if (current !== game || game.phase !== 'delivery') return;
   game.phase = null;
   reopen(game);
@@ -1936,6 +2015,7 @@ const SCOOPER_BOWL = { x: 0.26, y: 0.22 };
 function kindOf(id) {
   if (BASES.includes(id) || solo(id)) return 'base';
   if (id === 'sprinkles') return 'shaker';
+  if (id === 'sauce') return 'sauce';
   if (TOPPINGS.includes(id)) return 'topping';
   return 'scoop';
 }
@@ -1978,9 +2058,10 @@ function carryFor(id, kind) {
     tool.className = 'scoop-carry-tool';
     carry.append(tool);
   }
-  const item = image(shopArt(kind === 'shaker' ? 'shaker' : id));
+  const item = image(shopArt(kind === 'shaker' ? 'shaker' : kind === 'sauce' ? 'sauce-bottle' : id));
   item.className = 'scoop-carry-item';
   carry.append(item);
+  if (kind === 'sauce') { const pressed = image(shopArt('sauce-bottle-squeeze')); pressed.className = 'scoop-carry-pressed'; carry.append(pressed); }
   document.body.append(carry);
   return carry;
 }
@@ -2001,12 +2082,45 @@ function glide(el, to, { ms = 320, lift = 60, shrink = 1 } = {}) {
 }
 /** The scoop (or topping) lands on her dish: it drops the last little way and squashes. */
 async function land(game, carry, id, kind) {
-  const to = landingPoint(game, kind);
-  if (to) await glide(carry, to, { ms: 170, lift: 12 });
+  const to = landingPoint(game, kind), far = to ? Math.hypot(to.x - parseFloat(carry.style.left), to.y - parseFloat(carry.style.top)) : 0;
+  if (to) await glide(carry, to, { ms: far > 200 ? 330 : 170, lift: far > 200 ? 70 : 12 });
   carry.remove();
   game.misses = 0;
   select(game, id);
 }
+/** A tap on a tub: the scooper curls one up before it goes. */
+async function curlUp(carry) {
+  const item = carry.querySelector('.scoop-carry-item'), tool = carry.querySelector('.scoop-carry-tool');
+  if (calmMotion() || !item?.animate) return;
+  tool?.animate([{ rotate: '-34deg', translate: '-14% 6%' }, { rotate: '16deg', translate: '10% 0' }, { rotate: '0deg', translate: '0 0' }], { duration: 300, easing: 'ease-in-out' });
+  await item.animate([{ scale: .2, rotate: '-120deg' }, { scale: 1.12, rotate: '10deg', offset: .8 }, { scale: 1, rotate: '0deg' }], { duration: 300, easing: 'ease-out' }).finished.catch(() => {});
+}
+/** How big the scoop under her finger is: it fills on its way, and rubbing in the tub makes it a giant. */
+const rolledSize = (drag) => Math.round((0.5 + 0.5 * Math.min(1, drag.moved / 130) + 0.32 * Math.min(1, drag.rub / 480)) * 100) / 100;
+/** The bottle over her dish: a line of sauce follows her finger, and stays where she drew it. */
+function squeeze(game, drag, x, y, begin = false) {
+  const stack = workStack(game), rect = stack?.getBoundingClientRect(); if (!rect?.width) return;
+  if (game.state.dish.topping !== 'sauce') {
+    const next = changeDish(game.state.dish, 'sauce', orderNow(game), game.state.served, game.winter); if (next === game.state.dish) return;
+    game.state.dish = next; game.sauce = []; game.stale = true;
+    void persist(game).catch(() => retrySave(game, () => persist(game)));
+    stack.querySelector('.scoop-top')?.remove();
+  }
+  game.sauce ||= []; stack.style.setProperty('--layers', String(game.state.dish.scoops.length));
+  const p = pointOn(rect, x, y); if (begin || !drag.line) game.sauce.push((drag.line = [p])); else { const q = drag.line.at(-1); if (Math.hypot(p[0] - q[0], p[1] - q[1]) < STEP) return; drag.line.push(p); }
+  const now = performance.now(); if (now - (game.squished || 0) > 420) { game.squished = now; sfx.play('sticky'); }
+  if (!game.saucing) game.saucing = requestAnimationFrame(() => { game.saucing = 0; if (current === game) paintSauce(workStack(game), game.sauce); });
+}
+/** After a tap, or if she only holds it there: the bottle goes to and fro over the top scoop by itself. */
+async function pourOver(game, carry, home) {
+  const rect = workStack(game)?.getBoundingClientRect(); if (!rect) return void carry.remove();
+  const to = landingPoint(game, 'shaker'), top = (rect.bottom - to.y) / rect.height - .03, road = zigzag(top), at = (p) => [rect.left + p[0] * rect.width, rect.bottom - p[1] * rect.height], drag = {};
+  const [x0, y0] = at(road[0]); await glide(carry, { x: x0, y: y0 }, { ms: 340, lift: 60 }); carry.classList.add('is-squeezing');
+  for (const p of road) { if (current !== game || !carry.isConnected) return; const [x, y] = at(p); place(carry, x, y); squeeze(game, drag, x, y); await wait(calmMotion() ? 4 : 22); }
+  carry.classList.remove('is-squeezing'); settleSprinkles(game); introduceBell(game); await glide(carry, home, { ms: 320, lift: 40, shrink: 0.4 }); carry.remove();
+}
+/** Put right with the last thing she did: the bell says so. */
+function introduceBell(game) { if (current === game && fixing(game) && exactDish(game.state.dish, orderNow(game))) { sfx.play('market_fix'); game.scene.querySelector('.scoop-bell')?.classList.add('scoop-hint'); } }
 /** A tap on a tub: the scoop hops toward the dish and back, the way to go. */
 async function hop(game, carry, home) {
   const plate = game.scene.querySelector('.scoop-plate')?.getBoundingClientRect();
@@ -2142,6 +2256,7 @@ function liftPlate(game, plate, e) {
   }
   return Object.assign(hand, { move, release });
 }
+const carryItem = (drag) => drag.carry.querySelector('.scoop-carry-item');
 function handsInteractions(game) {
   const scene = game.scene;
   let drag = null, swallowUntil = 0;
@@ -2154,6 +2269,7 @@ function handsInteractions(game) {
   };
   const target = (on) => workArea(game)?.classList.toggle('is-target', on);
   scene.addEventListener('pointerdown', (e) => {
+    swallowUntil = 0; // a new touch is a new wish, however soon
     if (e.button !== 0 || drag || game.busy || game.presenting || game.state.last || game.phase || game.pour) return;
     const pot = e.target.closest('[data-ingredient]');
     const plate = !pot && e.target.closest('.scoop-plate');
@@ -2174,7 +2290,7 @@ function handsInteractions(game) {
     }
     const id = pot.dataset.ingredient, kind = kindOf(id);
     const home = centre(pot);
-    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, at: performance.now(), ingredient: id, kind, home, moved: 0, last: { x: e.clientX, y: e.clientY }, rects: catchRects(game), over: false };
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, at: performance.now(), ingredient: id, kind, home, moved: 0, last: { x: e.clientX, y: e.clientY }, rects: catchRects(game), over: false, rub: 0 };
     if (e.isTrusted) try { scene.setPointerCapture(e.pointerId); } catch { /* already lifted */ }
     if (kind === 'base') return;
     // It comes up under her finger at once: the scoop curls up on the scooper with a scrape.
@@ -2182,6 +2298,7 @@ function handsInteractions(game) {
     place(drag.carry, e.clientX, e.clientY);
     drag.carry.classList.add('is-lifting');
     sfx.play(kind === 'scoop' ? 'shop_scrape' : kind === 'shaker' ? 'shop_rattle' : 'shop_pick');
+    if (kind === 'scoop') { drag.pot = pot.getBoundingClientRect(); carryItem(drag).style.scale = '.5'; }
   });
   scene.addEventListener('pointermove', (e) => {
     if (!drag || e.pointerId !== drag.id) return;
@@ -2199,8 +2316,15 @@ function handsInteractions(game) {
       if (drag.ghost) place(drag.ghost, e.clientX, e.clientY);
     } else {
       place(drag.carry, e.clientX, e.clientY);
+      if (drag.kind === 'scoop') {
+        const p = drag.pot, step = Math.hypot(dx, dy), was = drag.rub;
+        if (e.clientX > p.left && e.clientX < p.right && e.clientY > p.top - 20 && e.clientY < p.bottom + 20) drag.rub += step;
+        if (Math.floor(drag.rub / 120) > Math.floor(was / 120)) sfx.play('shop_scrape');
+        carryItem(drag).style.scale = String(rolledSize(drag));
+      }
       const over = inCatch(game, e.clientX, e.clientY, drag.home, drag.rects);
       if (over !== drag.over) target((drag.over = over));
+      if (drag.kind === 'sauce') { drag.carry.classList.toggle('is-squeezing', over); if (over) squeeze(game, drag, e.clientX, e.clientY); else drag.line = null; }
       if (drag.kind === 'shaker' && over && drag.moved > 20) {
         // A shake is a turn of direction (up and down, or side to side) after a little travel.
         const axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y', sign = Math.sign(axis === 'x' ? dx : dy);
@@ -2251,7 +2375,16 @@ function handsInteractions(game) {
           setTimeout(() => guide(game, base === 'cone' ? 'slide_cone' : base === 'cup' ? 'slide_cup' : 'slide'), 420);
         }
       } else if (kind === 'shaker') void shakeOver(game, carry, home);
-      else void land(game, carry, id, kind);
+      else if (kind === 'sauce') void pourOver(game, carry, home);
+      else { game.rolled = 1; void curlUp(carry).then(() => land(game, carry, id, kind)); }
+      return;
+    }
+    if (kind === 'sauce') {
+      carry.classList.remove('is-squeezing');
+      // A drop of it is not much of a line: the bottle does the rest.
+      if (game.state.dish.topping === 'sauce' && lengthOf(game.sauce || []) > ENOUGH) { settleSprinkles(game); introduceBell(game); void glide(carry, home, { ms: 340, lift: 40, shrink: 0.4 }).then(() => carry.remove()); }
+      else if (d.line || inCatch(game, e.clientX, e.clientY, home)) void pourOver(game, carry, home);
+      else { game.misses = (game.misses || 0) + 1; void rollBack(carry, home); }
       return;
     }
     if (kind === 'shaker') {
@@ -2266,7 +2399,7 @@ function handsInteractions(game) {
       }
       return;
     }
-    if (inCatch(game, e.clientX, e.clientY, home)) void land(game, carry, id, kind);
+    if (inCatch(game, e.clientX, e.clientY, home)) { if (kind === 'scoop') game.rolled = rolledSize(d); void land(game, carry, id, kind); }
     else {
       game.misses = (game.misses || 0) + 1;
       void rollBack(carry, home);
@@ -2285,7 +2418,7 @@ function handsInteractions(game) {
     if (d.plate) return d.release(null);
     target(false);
     d.ghost?.remove();
-    if (d.kind === 'shaker') settleSprinkles(game);
+    if (d.kind === 'shaker' || d.kind === 'sauce') settleSprinkles(game);
     if (d.carry) void rollBack(d.carry, d.home);
   };
   scene.addEventListener('pointercancel', cancelDrag);
@@ -2301,6 +2434,8 @@ export async function mount(host, params = {}) {
     busy: false,
     peeks: 0,
     introduced: new Set(),
+    sizes: [],
+    sauce: null,
     biggest: 0,
   };
   current = game;
@@ -2384,6 +2519,7 @@ export async function mount(host, params = {}) {
   if (closing) return void closeShop(game);
   if (delivering) return void startDelivery(game);
   render(game);
+  void preload([guestArt(guest, 'tasting'), ...flavorsFor(game.state.served, game.visit.owned).map((id) => shopArt('tub-' + id)), shopArt('sauce'), shopArt('sauce-bottle'), shopArt('sauce-bottle-squeeze')]);
   if (game.state.last) guide(game, 'next');
   // An order she comes back to plays again, big, the same as a new one.
   else void present(game, !!game.state.dish.base).then(() => guide(game, nextStep(game)[0]));

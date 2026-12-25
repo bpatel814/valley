@@ -42,7 +42,7 @@ class Step {
   /** One calm voice, at most once for any one thing, never while her hand is moving. */
   async say(key) {
     if (this.said.has(key) || this.live || performance.now() < this.busyUntil || speech.isSpeaking?.()) return;
-    await speech.say(key);
+    this.said.set(key, true); await speech.say(key);
   }
 
   async start() {
@@ -229,8 +229,9 @@ class Step {
     const line = n.marks.some(holds), turn = p.shown;
     if (this.gap) { this.showGap(); return; }
     if (this.dots.length && (turn % 3 || this.poured || !line)) { this.showJoin(); return; }   // the first dot has been glowing all along: that was the sign
+    // Lamps that stand there want lighting. Another ring of them is her own idea.
+    if (this.lamps.some(l => !l.lit) && !n.done) { this.say('rg_light'); this.showTap(this.page(this.lamps.find(l => !l.lit))); return; }
     if (!this.lamp.hidden) { this.say('rg_diya'); this.showDrag(this.lamp, this.page({ x: 640, y: 830 })); return; }
-    if (this.lamps.some(l => !l.lit) && !n.done) { this.say('rg_light'); this.showTap(this.page(this.lamps[0])); return; }
     if (!this.poured && line) { this.showPour(); return; }
     // It is finished and lovely to look at. The broom says so twice, then lets her look.
     if (n.done) { if (turn < 3) this.showSweep(); return; }

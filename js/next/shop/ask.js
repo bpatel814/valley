@@ -33,6 +33,7 @@ export const tongueFor = who => (GUJARATI.has(who) ? 'gu' : 'en');
 export const totalKey = n => Number.isInteger(n) && n >= 1 && n <= 10 ? 'mkt_total_' + n : null;
 /** The recordings to try for one number, best first. None of them: the numeral says it. */
 export function numberKeys(n, tongue, asking = false) {
-  if (tongue === 'gu') return n <= 10 || !asking ? ['gu_count_' + n] : [];
+  // An order saved before the grandparents stopped at ten is asked in English: never in silence.
+  if (tongue === 'gu' && !(asking && n > 10)) return ['gu_count_' + n];
   return ['mkt_count_' + n];
 }

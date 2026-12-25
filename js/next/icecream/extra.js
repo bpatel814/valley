@@ -24,7 +24,7 @@ export function planRow(step = 0, turn = 0) {
 }
 export function cleanExtra(raw) {
   const s = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}, int = (v, top) => Math.max(0, Math.min(top, Math.floor(Number(v)) || 0)), d = s.special?.dish;
-  const ok = d && ['cone', 'cup'].includes(d.base) && Array.isArray(d.scoops) && d.scoops.length > 0 && d.scoops.length <= 3 && d.scoops.every(x => typeof x === 'string');
+  const ok = d && ['cone', 'cup'].includes(d.base) && Array.isArray(d.scoops) && d.scoops.length > 0 && d.scoops.length <= 5 && d.scoops.every(x => typeof x === 'string');
   return { v: 1, step: int(s.step, ROW_STEPS - 1), clean: int(s.clean, 9), rows: int(s.rows, 1e6), special: ok ? { dish: { base: d.base, scoops: [...d.scoops], topping: typeof d.topping === 'string' ? d.topping : '' }, at: int(s.special.at, 1e9), asked: int(s.special.asked, 99) } : null };
 }
 export async function loadExtra() { try { return cleanExtra(await db.get('kv', EXTRA_SAVE)); } catch { return cleanExtra(null); } }
@@ -37,7 +37,7 @@ export function extraOrder(served, guest, extra, { level = 1 } = {}) {
   const plain = { guest, topping: '', level, easy: false }, sp = extra.special;
   // Her special comes back two customers after she made it, then once more much later.
   if (sp && (sp.asked === 0 && served - sp.at >= 2 || sp.asked === 1 && served - sp.at >= 9)) return { ...plain, base: sp.dish.base, scoops: [...sp.dish.scoops], topping: sp.dish.topping, limit: Math.max(1, sp.dish.scoops.length), memory: true, kind: 'special' };
-  if (served % 7 === 5) return { ...plain, base: 'cone', scoops: ['vanilla'], limit: 3, memory: false, kind: 'invent' };
+  if (served % 7 === 5) return { ...plain, base: 'cone', scoops: ['vanilla'], limit: 5, memory: false, kind: 'invent' };
   if (served % 7 === 2 || served % 7 === 0) { const { row, answer } = planRow(extra.step, extra.rows + served); return { ...plain, base: answer.base, scoops: [...answer.scoops], limit: answer.scoops.length, memory: false, kind: 'row', row }; }
   return null;
 }

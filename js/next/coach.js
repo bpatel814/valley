@@ -785,6 +785,8 @@ export class Coach {
     if (this.drawing || !this.letters[letter].done || !this.letters[letter + 1] || this.letters[letter + 1].done) return false;
     const hers = this.strokes.filter(s => s.letter === letter).map(s => this._px(s)), high = this._frames[letter].h;
     if (!hers.length || centre(px).x < centre(hers.flat()).x) return false;
+    // The bars of her I reach out to both sides of it. The next letter begins beside it.
+    if (bounds(px).x < centre(hers.flat()).x - high * .06) return false;
     return px.filter(p => hers.some(path => nearestOn(p, path).d < high * .045)).length < px.length * .6;
   }
 

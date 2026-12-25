@@ -92,8 +92,8 @@ export const HABITS = Object.freeze({
 
   veer: ['more', 'list'],                // wants more than Dada
   ishan: ['more', 'share'],              // wants what Veer has
-  mama: ['share', 'join', 'ways'],       // has two boys to keep happy
-  daddy: ['take', 'join', 'list'],       // cookies vanish near him
+  mama: ['share', 'count', 'join', 'ways'], // has two boys to keep happy, and a party to feed: ten and some more
+  daddy: ['take', 'count', 'join', 'list'], // cookies vanish near him, however many he buys
   hiralba: ['ten', 'ways', 'count'],    // a whole stack of roti
   bear: ['compare', 'join', 'take'],    // wants the most
   chellar: ['list', 'take', 'compare'],  // helps himself
@@ -116,6 +116,8 @@ export function planJob(skill, rung, { who = 'ba', star = 'mango', rnd = Math.ra
   const base = { skill, step, good: star };
   // The same amount twice running is the same picture twice running.
   const fresh = range => { let n = between(range, rnd); if (n === avoid) n = n < range[1] ? n + 1 : Math.max(range[0], n - 1); return n; };
+  // In Gujarati she is only asked for numbers she knows by name: the grandparents stop at ten.
+  if (skill === 'count' && step && GUJARATI.has(who)) return { ...base, want: fresh([6, 10]), cells: 10, stock: [1, 5], hide: R.hide };
   if (skill === 'count') { const want = fresh(R.want); return { ...base, want, cells: want > 10 || R.stock.includes(10) ? 20 : 10, stock: [...R.stock], hide: R.hide }; }
   if (skill === 'join') {
     const want = fresh(R.sum), low = Math.max(1, want - 6), a = low + Math.floor(rnd() * (Math.min(6, want - 1) - low + 1)) % (Math.min(6, want - 1) - low + 1), at = Math.floor(rnd() * 3) % 3;
