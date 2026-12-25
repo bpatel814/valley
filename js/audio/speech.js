@@ -147,9 +147,11 @@ export function voiceName() { return null; }
 // A media element can lose its own playback permission independently of
 // Web Audio. Keep iPad narration on its known-working media route and
 // retry the same verified recording on the graph if playback is denied.
-async function playSrc(src, revoke) {
+async function playSrc(src, revoke, shortCount = false) {
   const my = token, ctx = sfx.context();
-  const mediaFirst = sfx.default?.preferMedia || !returned;
+  // Replacing the media element's source for every digit can cost longer
+  // than the digit itself. Keep the iPad route and local recordings intact.
+  const mediaFirst = sfx.default?.preferMedia || (!returned && !shortCount);
   try {
     if (mediaFirst) {
       const result = await playElement(src);
@@ -292,7 +294,7 @@ async function resolveAndPlay(key, vars, my) {
   if (narrator?.text === text) {
     startedSaying(key, "guide", "neural", null, text);
     if (my !== token) return;
-    const result = await playSrc(VOICES_ROOT + "neural/" + narrator.file, false);
+    const result = await playSrc(VOICES_ROOT + "neural/" + narrator.file, false, /^(?:gu_count|mkt_count|digit)_\d+$/.test(key));
     if (my !== token || result !== "error") return;
   }
 

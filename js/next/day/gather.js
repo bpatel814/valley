@@ -78,19 +78,33 @@ const kin = t => t.kind === 'along' ? 'along-' + t.what : t.kind === 'way' ? 'wa
 /**
  * The pages of one day: at most five, no two of the same sort, in the order she did them.
  * The silliest always gets in, and so does the best thing she simply drew. Her name goes on
- * the cover instead. -> { pages, name, silly } (silly = which page) or null.
+ * the cover instead. `told` is the book of the day before: what was in it stands back a
+ * little, so two busy days do not make the same book. -> { pages, name, silly } (silly = which page) or null.
  */
-export function bookOf(list, most = MOST) {
+export function bookOf(list, most = MOST, told = []) {
+  const again = new Set(told.map(kin)), worth = t => t.silly - (again.has(kin(t)) ? 3 : 0);
   const name = list.filter(t => t.kind === 'word' && t.name).at(-1) || null, rest = list.filter(t => !(t.kind === 'word' && t.name)), best = new Map();
   for (const t of rest) { const had = best.get(kin(t)); if (!had || t.silly > had.silly || (t.silly === had.silly && t.at > had.at)) best.set(kin(t), t); }
   if (!best.size) return name ? { pages: [{ ...name }], name, silly: 0 } : null;
-  const order = [...best.values()].sort((a, b) => b.silly - a.silly || b.at - a.at), drawn = order.find(t => ['rangoli', 'picture', 'along', 'way', 'kite'].includes(t.kind)), taken = [];
+  const order = [...best.values()].sort((a, b) => worth(b) - worth(a) || b.at - a.at), drawn = order.find(t => ['rangoli', 'picture', 'along', 'way', 'kite'].includes(t.kind)), taken = [];
   for (const t of [order[0], drawn, ...order]) if (t && !taken.includes(t) && taken.length < most && taken.filter(x => x.kind === t.kind).length < 2) taken.push(t);
   const pages = taken.sort((a, b) => a.at - b.at), silly = pages.reduce((n, p, i) => p.silly > pages[n].silly ? i : n, 0);
   return { pages, name, silly };
 }
 /** Things by the day they happened. */
 export function byDay(list) { const days = new Map(); for (const t of list) { const d = today(t.at); if (!days.has(d)) days.set(d, []); days.get(d).push(t); } return days; }
+
+/** The same saves with only the days `want(day)` asks for. A month of play is mostly days whose
+ * books are already made, and tidying all of her lines again made the shelf slow to open. */
+export function only(raw = {}, want) {
+  const kept = list => (Array.isArray(list) ? list : []).filter(x => Number(x?.at) > 0 && want(today(Number(x.at)))), each = (map, fn) => Object.fromEntries(Object.entries(map && typeof map === 'object' ? map : {}).map(([k, v]) => [k, fn(v)])), out = { ...raw };
+  const trim = (key, more) => { if (raw[key] && typeof raw[key] === 'object') out[key] = { ...raw[key], ...more(raw[key]) }; };
+  trim(STORY_SAVE, s => ({ pages: each(s.pages, kept) })); trim(ALONG_SAVE, s => ({ made: each(s.made, kept) }));
+  trim(FIRE_SAVE, s => ({ kept: kept(s.kept) })); trim(DRAW_SAVE, s => ({ kept: kept(s.kept) })); trim(CAT_SAVE, s => ({ caught: kept(s.caught) }));
+  trim(SHOP_SAVE, s => ({ bags: kept(s.bags) })); trim(CRAWL_SAVE, s => ({ flock: kept(s.flock) })); if (raw.gallery) out.gallery = kept(raw.gallery);
+  trim(WRITING_KEY, s => ({ words: each(s.words, w => ({ ...w, recent: (Array.isArray(w?.recent) ? w.recent : []).filter(e => want(e?.day)) })) }));
+  return out;
+}
 
 export const SAVES = Object.freeze([SHOP_SAVE, ALONG_SAVE, CRAWL_SAVE, CAT_SAVE, DRAW_SAVE, FIRE_SAVE, STORY_SAVE, WRITING_KEY, KITE_SAVE, PARTY_SAVE, RANGOLI_SAVE, CLINIC_SAVE, BOAT_SAVE, BA_SAVE]);
 export async function load(io = db) { const raw = {}; await Promise.all(SAVES.map(async key => { try { raw[key] = await io.get('kv', key); } catch { /* that room has nothing to tell tonight */ } }));

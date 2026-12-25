@@ -84,12 +84,9 @@ export function mountNextSign(root, place) {
   return wrap;
 }
 
-/** On the new home: the way back to the old Valley, as easy to find as the way in. */
-export function oldValleyButton() {
-  const b = button('next-old', 'Go to the old Valley', () => void openOldValley());
-  b.append(pictureOf(ART + 'ui/way-back-valley-' + (snowySeason() ? 'snow' : 'green') + '.webp', 'next-old-picture'), el('span', '', 'Old Valley'));
-  return b;
-}
+/** On the new home, for a grown-up: what's new, and in that sheet the way back to the old Valley.
+ * It used to be a button of its own where the way-home door stands in every room, so a child who
+ * tapped the door twice landed in the old game, and stayed there (found by a cold play, Dec 24). */
 export function versionChip(root, cls = '') {
   const b = button('next-chip ' + cls, 'What’s new, for grown-ups', () => openNews(root));
   b.append(el('strong', '', 'What’s new'), el('span', '', whenText(BUILT_AT)));

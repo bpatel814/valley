@@ -4,9 +4,17 @@
 // BUILT_AT is stamped by `node tools/stamp-build.mjs` just before the release build
 // (then run tools/build_precache.py as always). To add a line, put a new entry on top:
 //   { at: '2026-12-25T09:30:00-05:00', title: 'Short name', play: 'One sentence a parent can act on.' }
-export const BUILT_AT = '2026-12-24T22:12:00-05:00';
+export const BUILT_AT = '2026-12-24T22:31:00-05:00';
 
 export const CHANGES = [
+  { at: '2026-12-24T22:31:00-05:00', title: 'The shop card tells the truth',
+    play: 'When somebody wants one more than Dada, the card now shows exactly what Dada has. She can count it and get it right.' },
+  { at: '2026-12-24T22:31:00-05:00', title: 'The red door is safe',
+    play: 'Tapping it twice used to drop her into the old Valley. The way there is now inside What’s new, and in Grown-ups.' },
+  { at: '2026-12-24T22:31:00-05:00', title: 'Aarti with her own rangoli',
+    play: 'Her newest rangoli lies in front of the mandir, the marigolds she picked are offered, and her flame lights whoever it passes.' },
+  { at: '2026-12-24T22:31:00-05:00', title: 'Calmer beginnings',
+    play: 'Fewer little sounds and prompts at once when she starts.' },
   { at: '2026-12-24T22:12:00-05:00', title: 'The book of her day',
     play: 'At night, touch the moon and the valley goes to sleep. A red book waits by the shop. Inside is what she really did today, in her own lines. Good at bedtime with Mama.' },
   { at: '2026-12-24T22:12:00-05:00', title: 'Rangoli on Ba’s step',

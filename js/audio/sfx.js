@@ -1141,6 +1141,7 @@ const cuts = {
   wet: [30.760,.572], dab: [31.412,.41], file: [31.902,.474], fine: [32.456,.326],
   press: [32.862,.25], heel: [33.192,.33], pillow: [33.602,1.835], leaf: [35.517,.254],
   powder: [35.851,.335], pour: [36.266,.84], clay: [37.186,.371], sweep: [37.637,.501],
+  starfall: [38.218,2.18],
 };
 let hands, fetchingHands, nextAttempt = 0, contactIndex = 0;
 const contacts = ['bead','pit','snap'];
@@ -1209,6 +1210,7 @@ const gestures = {
   diya_set: ['tap', 170, ['clay',.41]],
   diya_low: ['tap', 170, ['clay',.45,0,.86]],
   broom: ['sheet_swish', 430, ['sweep',.23]],
+  sky_bloom: ['pop', 1200, ['starfall',.82]],
   cat_hold: ['squeak', 430, ['held',.66]],
   cat_laugh: ['giggle', 720, ['giggle',.72,0,.94]],
   cat_chuckle: ['chuckle', 1760, ['chuckle',.69]],

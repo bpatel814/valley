@@ -7,6 +7,8 @@
 import { make, press, PENCIL, ART } from './place.js';
 import { thing } from './things.js';
 import { ROPE, lanterns, Tune } from './band.js';
+import { hasLocalLine } from '../../audio/speech.js';
+import { countKey, tongueFor } from '../stories/counting.js';
 
 const CAT = { sit: 'stories/black-cat', crouch: 'gags/chellar-crouch', pounce: 'gags/chellar-pounce', roll: 'gags/chellar-roll', asleep: 'hide/resting-cat' };
 const PLAY = { ba: 'dhol', dada: 'dandiya-clack', mama: 'trumpet', veer: 'xylo' }, HAPPY = { ba: 'garba', dada: 'laughing', mama: 'sing', veer: 'jumprope', daddy: 'tada' };
@@ -28,7 +30,7 @@ const near = p => Math.min(p.root.clientWidth, p.root.clientHeight);
 async function fromTheWall(p) {
   const made = p.now.made.tune, tune = p.tune ||= new Tune(p, made.beats, p.lamps);
   const four = [...new Set(made.beats.map(b => b.who))];
-  for (const [i, who] of four.entries()) { if (!p.people.has('wall-' + who)) p.person('wall-' + who, AT.wall[who], { on: p.behind, art: name => ART + 'people/' + who + '/' + name + '.webp', pose: PLAY[who], label: who }); const b = p.people.get('wall-' + who).b; b.hidden = false; p.later(() => { p.play('pop'); p.move(b, [{ translate: '0 105%' }, { translate: '0 -5%', offset: .7 }, { translate: '0 0' }], { duration: 420, easing: 'ease-out' }); }, i * 130); }
+  for (const [i, who] of four.entries()) { if (!p.people.has('wall-' + who)) p.person('wall-' + who, AT.wall[who], { on: p.behind, art: name => ART + 'people/' + who + '/' + name + '.webp', pose: PLAY[who], label: who }); const b = p.people.get('wall-' + who).b; b.hidden = false; p.later(() => { if (i === 0 || i === four.length - 1) p.play('wall_toe'); p.move(b, [{ translate: '0 105%' }, { translate: '0 -5%', offset: .7 }, { translate: '0 0' }], { duration: 420, easing: 'ease-out' }); }, i * 130); }
   await p.wait(700 + four.length * 130);
   await tune.play({ hit: who => p.hop('wall-' + who, 1.1) });
   p.play('giggle'); await p.wait(420);
@@ -42,16 +44,23 @@ async function lick(p) { p.play('lick_sweep'); p.pose('daddy', 'lick', 1500); aw
 async function hiccup(p) { const r = p.rocket; p.play('big_inhale'); void p.glide(r, [{ transform: 'none' }, { transform: 'scale(1.1,.88)', offset: .4 }, { transform: 'translateY(-16%) scale(.95,1.06)', offset: .62 }, { transform: 'none', offset: .84 }, { transform: 'scale(1.05,.95)', offset: .92 }, { transform: 'none' }], { duration: 900, easing: 'ease-in-out' }); await p.wait(430); p.play('raspberry'); const b = p.box(r); puff(p, b.x, b.bottom - 8, b.w * .8, 6); p.pose('daddy', 'tada', 1300); await p.wait(900); }
 
 async function count(p) {
-  const gu = p.now.times % 2 === 1, num = make('div', 'np-num'); p.root.append(num);
+  // English has one through nine. Use it only when ten is available too.
+  const recorded = new Set();
+  try { if (await hasLocalLine('mkt_count_10')) recorded.add(10); } catch { /* Gujarati is complete */ }
+  if (!p.alive) return;
+  const tongue = tongueFor(10, p.now.times, recorded);
+  const num = make('div', 'np-num'); p.root.append(num);
   const four = ['ba', 'dada', 'mama', 'veer', 'daddy'];
   for (let n = 10; n > 0; n--) {
     num.textContent = n; p.move(num, [{ transform: 'translate(-50%,-50%) scale(.3)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.15)', opacity: 1, offset: .4 }, { transform: 'translate(-50%,-50%)' }], { duration: 300, easing: 'ease-out' });
-    p.play('drip'); p.hush(); void p.say(gu && 'gu_count_' + n, 'mkt_count_' + n);
+    // A fast tap still moves the button. Leave the number its final syllable.
+    const spoken = p.say(countKey(n, tongue, recorded));
     p.move(p.button, [{ transform: 'none' }, { transform: 'scale(1.06,.86)' }, { transform: 'none' }], { duration: 200 });
     // They get lower and lower.
     const low = 1 - (11 - n) * .032; for (const id of four) { const el = p.people.get(id)?.body; if (el) { el.style.transform = `scale(${1 + (1 - low) * .5},${low})`; } }
     p.rocket.style.setProperty('--shake', (11 - n) * .35 + 'px'); p.rocket.classList.add('is-shaking');
-    await p.pressed(2300, 420);
+    await Promise.all([p.pressed(2300, 420), Promise.race([spoken, p.wait(2400)])]);
+    if (!p.alive) return;
   }
   num.remove(); p.rocket.classList.remove('is-shaking'); for (const id of four) { const el = p.people.get(id)?.body; if (el) el.style.transform = ''; }
 }
@@ -59,7 +68,7 @@ async function count(p) {
 /** Off it goes: across, back upside down, and up out of the picture. */
 async function flight(p, { wild = true } = {}) {
   const r = p.rocket, b = p.box(r), W = p.root.clientWidth, H = p.root.clientHeight, go = (x, y) => `${x - b.x}px,${y - b.y}px`;
-  p.play('rocket'); r.style.zIndex = 300; r.classList.add('is-lit');
+  r.style.zIndex = 300; r.classList.add('is-lit');
   const duck = (ms, back) => ['daddy', 'ba', 'dada', 'mama', 'veer'].forEach(id => { const q = p.people.get(id); if (!q) return; const at = p.box(q.b).x / W; p.later(() => { p.move(q.body, [{ transform: 'none' }, { transform: 'scale(1.16,.5)', offset: .25 }, { transform: 'scale(1.16,.5)', offset: .6 }, { transform: 'none' }], { duration: 620, easing: 'ease-out' }); }, ms * (back ? at : 1 - at) * .85); });
   if (wild && !p.calm) {
     const low = H * (p.tall ? .7 : .6);
@@ -67,18 +76,18 @@ async function flight(p, { wild = true } = {}) {
     duck(700, true); p.play('whoosh'); void p.glide(r, [{ transform: `translate(${go(-W * .2, low - H * .06)}) rotate(90deg)` }, { transform: `translate(${go(W * .5, low - H * .16)}) rotate(450deg)`, offset: .55 }, { transform: `translate(${go(W * 1.2, low - H * .05)}) rotate(452deg)` }], { duration: 820, fill: 'forwards' }); await p.wait(1150);
     p.play('slide_up'); void p.glide(r, [{ transform: `translate(${go(W * .5, H * 1.25)}) rotate(0deg)` }, { transform: `translate(${go(W * .5, -H * .45)}) rotate(0deg)` }], { duration: 760, easing: 'ease-in', fill: 'forwards' }); await p.wait(700);
   } else { p.play('slide_up'); void p.glide(r, [{ transform: 'none' }, { transform: `translate(0,${H * .03}px) scale(1.05,.94)`, offset: .2 }, { transform: `translate(${go(W * .5, -H * .45)}) rotate(4deg)` }], { duration: 1050, easing: 'ease-in', fill: 'forwards' }); await p.wait(1000); }
-  p.play('fall_whistle'); await p.wait(620);
+  await p.wait(620);
 }
 /** What she drew, as big as the sky. */
 async function boom(p) {
   const W = p.root.clientWidth, H = p.root.clientHeight, lines = p.now.made.picture.lines, size = Math.min(W * .86, H * [.42, .35, .36][p.shape]), y = H * [.24, .2, .23][p.shape];
-  p.play('blast'); const flash = make('div', 'np-flash'); p.root.append(flash); void p.glide(flash, [{ opacity: .85 }, { opacity: 0 }], { duration: 520 }); p.later(() => flash.remove(), 520); if (p.calm) flash.remove();
-  p.sparks.burst(lines, { x: W / 2, y, size, hang: 3200 }); await p.wait(450); p.play('cheer'); for (const id of Object.keys(HAPPY)) { p.pose(id, 'cheer'); p.later(() => p.hop(id, 1.4), Math.random() * 300); }
+  p.play('sky_bloom'); const flash = make('div', 'np-flash'); p.root.append(flash); void p.glide(flash, [{ opacity: .85 }, { opacity: 0 }], { duration: 520 }); p.later(() => flash.remove(), 520); if (p.calm) flash.remove();
+  p.sparks.burst(lines, { x: W / 2, y, size, hang: 3200 }); await p.wait(640); for (const id of Object.keys(HAPPY)) { p.pose(id, 'cheer'); p.later(() => p.hop(id, 1.4), Math.random() * 300); }
   await p.held();
-  await p.wait(1500); for (const [x, k] of [[.2, .5], [.8, .5]]) { p.play('pop'); p.sparks.burst(lines, { x: W * x, y: y * 1.05, size: size * k, hang: 1600 }); await p.wait(420); }
+  await p.wait(1500); for (const [x, k] of [[.2, .5], [.8, .5]]) { p.play(x < .5 ? 'pond_lip' : 'pond_drop'); p.sparks.burst(lines, { x: W * x, y: y * 1.05, size: size * k, hang: 1600 }); await p.wait(420); }
   await p.wait(900);
 }
-function dance(p, times = 2) { for (const id of Object.keys(HAPPY)) p.pose(id, PLAY[id] || HAPPY[id]); p.tune ||= new Tune(p, p.now.made.tune.beats, p.lamps); void p.tune.play({ times, hit: (who, i) => { p.hop(who, 1.2); if (i % 2) p.hop('daddy', .8); } }).then(() => { if (p.phase === 'after') for (const [id, pose] of Object.entries(HAPPY)) p.pose(id, pose); }); }
+function dance(p, times = 1) { for (const id of Object.keys(HAPPY)) p.pose(id, PLAY[id] || HAPPY[id]); p.tune ||= new Tune(p, p.now.made.tune.beats, p.lamps); void p.tune.play({ times, hit: (who, i) => { p.hop(who, 1.2); if (i % 2) p.hop('daddy', .8); } }).then(() => { if (p.phase === 'after') for (const [id, pose] of Object.entries(HAPPY)) p.pose(id, pose); }); }
 
 /** The first year: nothing. Then the cat, who has been looking at that ice cream all day. */
 async function fizzle(p) {
@@ -112,18 +121,18 @@ async function floatDown(p) {
 }
 
 async function show(p) {
-  p.phase = 'show'; p.hush(); p.onHead?.remove(); p.onHead = null; p.cone.style.visibility = ''; p.pose('daddy', 'tada'); for (const who of Object.keys(PLAY)) p.pose(who, 'standing'); await count(p);
+  p.phase = 'show'; p.tune?.hush(); p.hush(); p.onHead?.remove(); p.onHead = null; p.cone.style.visibility = ''; p.pose('daddy', 'tada'); for (const who of Object.keys(PLAY)) p.pose(who, 'standing'); await count(p); if (!p.alive) return;
   const first = p.now.times === 0; await (p.now.times % 2 ? rider(p) : fizzle(p)); await boom(p); if (!first && p.now.times % 2 === 0) await floatDown(p);
   p.rocket.querySelector('.np-rider')?.remove(); dance(p); await standRocket(p); sky(p);
 }
 /** A new rocket is dropped in with the same drawing on it, ready for as long as she likes. */
-async function standRocket(p) { const r = p.rocket; await p.wait(1700); r.getAnimations?.().forEach(a => a.cancel()); r.classList.remove('is-lit'); r.style.zIndex = ''; p.at(r, AT.rocket); p.play('fall_whistle'); await p.glide(r, [{ transform: `translateY(${-p.root.clientHeight}px)` }, { transform: 'none', offset: .7 }, { transform: 'scale(1.1,.88)', offset: .8 }, { transform: 'none' }], { duration: 800, easing: 'ease-in' }); p.play('place'); }
+async function standRocket(p) { const r = p.rocket; await p.wait(1700); r.getAnimations?.().forEach(a => a.cancel()); r.classList.remove('is-lit'); r.style.zIndex = ''; p.at(r, AT.rocket); await p.glide(r, [{ transform: `translateY(${-p.root.clientHeight}px)` }, { transform: 'none', offset: .7 }, { transform: 'scale(1.1,.88)', offset: .8 }, { transform: 'none' }], { duration: 800, easing: 'ease-in' }); }
 /** Every touch on the sky is one more of hers. */
 function sky(p) {
   if (p.skyOn) return; p.skyOn = true; let n = 0;
   p.root.addEventListener('pointerdown', e => {
     if (p.phase !== 'after' || p.busy || !e.isPrimary || e.target.closest('button')) return; const a = p.root.getBoundingClientRect(), y = e.clientY - a.top; if (y > p.root.clientHeight * (p.tall ? .55 : .52)) return;
-    n++; p.play(n % 4 ? 'pop' : 'sparkle'); p.sparks.burst(p.now.made.picture.lines, { x: e.clientX - a.left, y, size: near(p) * (.26 + (n * 37 % 20) / 100), hang: 1100, most: 180 });
+    n++; p.play(n % 4 ? (n % 2 ? 'pond_lip' : 'pond_drop') : 'paw_ring'); p.sparks.burst(p.now.made.picture.lines, { x: e.clientX - a.left, y, size: near(p) * (.26 + (n * 37 % 20) / 100), hang: 1100, most: 180 });
   });
 }
 
@@ -155,11 +164,11 @@ export default {
   /** Coming back another day: he has been waiting, in his own way. */
   async visit(p) { if (!p.newDay) return; await p.wait(500); p.play(WAITING[(p.now.visits - 1) % WAITING.length][1]); p.hop('daddy', 1); },
   async ready(p) {
-    await p.wait(300); p.play('sleep_yawn'); p.root.classList.add('is-night'); await p.wait(1300); p.pose('daddy', 'tada'); p.play('hoho');
+    await p.wait(300); p.play('way_tug'); p.root.classList.add('is-night'); await p.wait(1300); p.pose('daddy', 'tada'); p.play('hoho');
     // The ice cream is his now, and he is not going to put it down.
     const cone = p.needs.get('cone').b; p.stand.style.visibility = 'hidden'; cone.classList.add('is-held'); p.at(cone, AT.held); cone.style.zIndex = 250; p.move(cone, [{ transform: 'translate(60%,40%)' }, { transform: 'none' }], { duration: 380, easing: 'ease-out' });
-    ['ba', 'dada', 'mama', 'veer'].forEach((who, i) => { p.person(who, AT[who], { pose: 'standing', label: who }); const b = p.people.get(who).b; p.move(b, [{ translate: (i % 2 ? 90 : -70) + 'vw 0' }, { translate: '0 0' }], { duration: 900 + i * 120, easing: 'cubic-bezier(.3,.8,.4,1)' }); }); p.play('patter'); await p.wait(1250);
-    p.button = p.at(press('np-button', 'Count down'), AT.button); p.button.append(Object.assign(new Image(), { src: ART + 'next/party/button.webp', alt: '' })); p.floor.append(p.button); p.play('boing'); await p.glide(p.button, [{ transform: 'translateY(120%)' }, { transform: 'translateY(-26%)', offset: .6 }, { transform: 'none' }], { duration: 520, easing: 'ease-out' });
+    ['ba', 'dada', 'mama', 'veer'].forEach((who, i) => { p.person(who, AT[who], { pose: 'standing', label: who }); const b = p.people.get(who).b; p.move(b, [{ translate: (i % 2 ? 90 : -70) + 'vw 0' }, { translate: '-50% 0' }], { duration: 900 + i * 120, easing: 'cubic-bezier(.3,.8,.4,1)' }); }); p.play('cat_steps'); await p.wait(1250);
+    p.button = p.at(press('np-button', 'Count down'), AT.button); p.button.append(Object.assign(new Image(), { src: ART + 'next/party/button.webp', alt: '' })); p.floor.append(p.button); p.play('stamp_press'); await p.glide(p.button, [{ transform: 'translateY(120%)' }, { transform: 'translateY(-26%)', offset: .6 }, { transform: 'none' }], { duration: 520, easing: 'ease-out' });
     // Every press moves the count along. If she only watches, the family counts by itself.
     p.pressed = (most, least) => new Promise(done => { const from = performance.now(); let over = false; const end = () => { if (over || !p.alive) return; over = true; p.wake = null; done(); }; p.wake = () => { const left = least - (performance.now() - from); if (left > 0) p.later(end, left); else end(); }; p.later(end, most); });
     p.button.addEventListener('pointerdown', () => { p.hop(p.button, .3); if (p.phase === 'show') p.wake?.(); else if (['ready', 'after'].includes(p.phase)) p.begin(() => show(p)); });
@@ -167,7 +176,7 @@ export default {
     p.everybody(id => p.hop(id, .8), 90); void this.nudge(p);
   },
   /** Nobody waits for her to guess. The button jumps, Daddy looks at it, and a hand shows how. */
-  async nudge(p) { await p.wait(900); for (let n = 0; p.phase !== 'show' && p.phase !== 'after'; n++) { if (!p.busy) { p.play('boing'); p.move(p.button, [{ transform: 'none' }, { transform: 'scale(1.12,.84)', offset: .2 }, { transform: 'translateY(-34%) scale(.95,1.1)', offset: .5 }, { transform: 'none', offset: .8 }, { transform: 'scale(1.05,.94)', offset: .9 }, { transform: 'none' }], { duration: 620, easing: 'ease-out' }); if (n < 4) p.point(p.button); } await p.wait(n < 3 ? 4600 : 9000); } },
+  async nudge(p) { await p.wait(900); for (let n = 0; p.phase !== 'show' && p.phase !== 'after'; n++) { if (!p.busy) { if (n === 0) p.play('wall_toe'); p.move(p.button, [{ transform: 'none' }, { transform: 'scale(1.12,.84)', offset: .2 }, { transform: 'translateY(-34%) scale(.95,1.1)', offset: .5 }, { transform: 'none', offset: .8 }, { transform: 'scale(1.05,.94)', offset: .9 }, { transform: 'none' }], { duration: 620, easing: 'ease-out' }); if (n < 4) p.point(p.button); } await p.wait(n < 3 ? 4600 : 9000); } },
   /** She came back on the same evening: they are all still here. */
   async after(p) { p.root.classList.add('is-late'); await this.ready(p); p.phase = 'after'; dance(p, 1); sky(p); },
   stop(p) { p.tune?.destroy(); },

@@ -10,6 +10,8 @@ export function herMandir(stage) {
   let alive = true, watch = null, left = 0; const scene = stage.querySelector('.mandir-scene'), back = stage.querySelector('.mandir-background'), button = stage.querySelector('.mandir-flower');
   const pile = document.createElement('span'); pile.className = 'nb-picked'; pile.setAttribute('aria-hidden', 'true');
   const show = () => { pile.replaceChildren(...Array.from({ length: Math.min(6, left) }, (_, i) => { const f = img(ART + 'family-home/mandir-flower.webp', 'nb-picked-one'); f.style.setProperty('--i', i); return f; })); pile.dataset.n = left; };
+  // Upright, the painting is shorter than the screen: the wall goes on above it and the rug below.
+  if (scene && back) back.after(img(ART + 'next/rangoli/mandir-above.webp', 'nb-more-wall'), img(ART + 'next/rangoli/mandir-below.webp', 'nb-more-rug')); stage.classList.add('nb-mandir');
   void latestRangoli().then(r => {
     if (!alive || !r || !scene) return; const mat = document.createElement('canvas'), size = Math.min(720, (scene.clientWidth || innerWidth) * .4); mat.className = 'nb-floor-mat'; mat.setAttribute('role', 'img'); mat.setAttribute('aria-label', 'My rangoli');
     paintRangoli(mat, r, { size, diyas: false }); back.after(img(ART + 'next/rangoli/mandir-floor.webp', 'nb-floor-patch'), mat); stage.classList.add('nb-has-mat');

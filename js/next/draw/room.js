@@ -17,7 +17,8 @@ import { GapAct } from './gap.js';
 import { WallAct } from './wall.js';
 import { RainAct } from './rain.js';
 import { WindAct } from './wind.js';
-import { saveKite } from './kite.js';
+import { keepable, saveKite } from './kite.js';
+import { bring } from '../asks.js';
 import { offerOnward } from './onward.js';
 import { DarkAct } from './dark.js';
 import { CartAct } from './cart.js';
@@ -173,7 +174,7 @@ class DrawRoom {
   arrived({ lines = [], tries, helped, kite }) {
     if (!this.alive) return;
     if (this.id === 'den') { this.save.trips += 1; this.save.now = null; this.saving = saveDraw(this.save); this.moon.hidden = false; this.offer(); return; }
-    if (kite) void saveKite(kite);
+    if (kite) { void saveKite(kite); void bring('kite', { lines: (keepable(kite) || []).map(line => ({ c: line.c, p: line.p.map(([x, y]) => [x / 10, y / 10]) })) }, { after: 1600 }); }
     const mine = kept(lines), next = this.plan[this.plan.indexOf(this.id) + 1] || 'den';
     this.save.kept = [...this.save.kept, { act: this.id, lines: mine, tries, helped, at: Date.now() }];
     this.save.made = { ...(this.id === this.plan[0] ? {} : this.save.made), [this.id]: mine };

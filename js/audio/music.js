@@ -78,6 +78,12 @@ const FIGURES = [
 // This is 1/4 of the former mix gain (about -12.04 dB), including existing saves.
 // It is NOT a measured device loudness or a hearing-safety guarantee.
 const MUSIC_PEAK = 0.0825;
+let lastAction = 0, quietPause = false;
+function playingAgain() {
+  if (!ctx) return;
+  lastAction = ctx.currentTime;
+  if (quietPause) { quietPause = false; applyVolume(2); }
+}
 const PAD_PEAK = 0.10;
 const PLUCK_PEAK = 0.18;
 const BASS_PEAK = 0.16;
@@ -111,6 +117,7 @@ function build(shared = sfx.unlock()) {
   if (!shared) return false;
   if (ctx === shared && mix) return true;
   ctx = shared;
+  lastAction = ctx.currentTime; quietPause = false;
 
   muteG = ctx.createGain();
   muteG.gain.value = muted ? 0 : 1;
@@ -449,6 +456,12 @@ function tick() {
   // A denied/pending resume has a frozen audio clock. Do not accumulate notes
   // there; a later running clock schedules only the current musical position.
   if (!ctx || !running || ctx.state !== "running" || hidden()) return;
+  // Give her space to think. Use the existing audio clock so a parked
+  // or muted room never needs a separate timer.
+  if (!quietPause && ctx.currentTime - lastAction >= 10) {
+    quietPause = true;
+    applyVolume(4);
+  }
   while (nextTime < ctx.currentTime + SCHEDULE_AHEAD) {
     if (nextTime < ctx.currentTime) nextTime = ctx.currentTime + 0.02;  // woken from a throttle
     if (movement) {
@@ -557,7 +570,7 @@ export function duck(on) {
 /** Ramp the bed's overall level to MUSIC_PEAK * musicGain(). seconds=0 jumps immediately. */
 function applyVolume(seconds) {
   if (!ctx || !mix) return;
-  const target = MUSIC_PEAK * musicGain();
+  const target = MUSIC_PEAK * musicGain() * (quietPause ? .38 : 1);
   const t = ctx.currentTime;
   mix.gain.cancelScheduledValues(t);
   mix.gain.setValueAtTime(mix.gain.value, t);
@@ -635,8 +648,11 @@ bus.on("mute:changed", (d) => {
 // A volume slider move (settings.volume / settings.musicVolume) must be heard right
 // away, mid-bar: ramp the bed's overall gain, same as a layer cross-fade.
 bus.on("settings:changed", () => applyVolume(0.3));
+bus.on("stroke:move", playingAgain);
 
 if (typeof document !== "undefined") {
+  document.addEventListener("pointerdown", playingAgain, { capture: true, passive: true });
+  document.addEventListener("keydown", playingAgain, true);
   document.addEventListener("visibilitychange", () => {
     if (startWhenVisible && !document.hidden) { start(); return; }
     if (!started) return;

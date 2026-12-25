@@ -36,7 +36,7 @@ import { backHome } from './asks.js';
 import { miniParty, labelOf } from './party/mini.js';
 import { needsOf, isReady } from './party/plan.js';
 import { saveParty } from './party/save.js';
-import { shopPicture, pictureOf, oldValleyButton, versionChip, closeNews } from './entry.js';
+import { shopPicture, pictureOf, versionChip, closeNews } from './entry.js';
 
 const ART = 'assets/art/final/';
 const STANDS_FOR = { bear: 'visitor', daybook: 'customer' }; // at night, where somebody stood by day
@@ -125,7 +125,7 @@ export const home = {
     this._next.type = 'button'; paintArrow(this._next, 'next'); this._next.setAttribute('aria-label', 'More of the valley');
     this._back = tapify(node('button', 'next-back'), () => { if (this._page) { sfx.play('door'); noteWayBackTap('valley'); this.turnTo(0); } });
     this._back.type = 'button'; paintWayBack(this._back, 'valley'); this._back.setAttribute('aria-label', 'Back to my shop');
-    this._grown = node('div', 'next-grown'); this._grown.append(oldValleyButton(), versionChip(root));
+    this._grown = node('div', 'next-grown'); this._grown.append(versionChip(root));
     this._hand = pictureOf(ART + 'ui/hand.webp', 'next-hand'); this._hand.hidden = true;
     root.append(this._next, this._back, this._grown, this._hand);
     this._offs.push(touchTheScene(root));

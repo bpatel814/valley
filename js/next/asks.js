@@ -13,7 +13,7 @@
 //     tune     { beats }                  beats: { who, at } as the music room keeps them
 //     cone     { base, scoops, topping }  as the ice cream shop serves it
 //     bag      { who, good, marks }       marks as the shop keeps them
-//     light    { lines }                  lines: { c, p }
+//     kite     { lines }                  lines: { c, p: [[x, y]] } on a 0..100 page
 //
 // SOMEBODY WHO ASKS sends her with sendFor(route, params). Until she is back, "home" in that
 // room is whoever sent her: the room's own door, its back gesture, everything, unchanged.
@@ -23,7 +23,7 @@ import sfx from '../audio/sfx.js';
 import { nextHomeOn } from './pref.js';
 import { loadParty, saveParty, take } from './party/save.js';
 
-export const KINDS = Object.freeze(['word', 'picture', 'tune', 'cone', 'bag', 'light']);
+export const KINDS = Object.freeze(['word', 'picture', 'tune', 'cone', 'bag', 'kite']);
 let line = Promise.resolve();
 
 /** Her making, offered. Resolves true when somebody was waiting for it. */

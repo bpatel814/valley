@@ -108,6 +108,8 @@ export default class Glasses {
   help() {
     const s = this.s; if (this.phase === 'share') { const q = this.pairs?.find(k => !k.on), o = this.spots.find(f => !this.pairs?.some(k => k.on === f.id)); if (q && o) s.point({ road: [[q.x, q.y], [(q.x + o.x) / 2, (q.y + o.y) / 2 - .15], [o.x, o.y - FRIENDS[o.id].h * .74]] }); return; }
     if (this.asleep) { const a = this.alarm; if (this.lines.length) { this.alarmAt = s.clock; s.point({ tap: [a.x, a.y - a.h * .5] }); return; } const c = this.toPage([.5, FACE[this.who].nose + .10]); s.point({ road: Array.from({ length: 25 }, (_, i) => { const q = i / 24; return [c[0] + (q - .5) * .34, c[1] - Math.abs(Math.sin(q * TAU)) * .035 + .02]; }) }); return; }
+    // Scribbled over: no going round will help, the line has to come off again.
+    if (this.eyes.l.dark || this.eyes.r.dark) { const u = s.host.parentElement?.querySelector('.sr-undo')?.getBoundingClientRect(), r = s.host.getBoundingClientRect(); s.play('shop_hmm'); if (u?.width) s.point({ tap: [(u.left + u.width / 2 - r.left) / s.S, (u.top + u.height / 2 - r.top) / s.S] }); return; }
     const k = this.eyes.l.clear ? 'r' : 'l', e = this.eyes[k], c = this.toPage(FACE[this.who][k]), r = .115, from = e.gap && e.round > .2 ? e.gap[0] : -Math.PI / 2, to = e.gap && e.round > .2 ? e.gap[1] : Math.PI * 1.5; this.point = { k, at: s.clock }; s.play('shop_hmm');
     if (this.patience.shown > 1 || !this.lines.length) s.point({ road: Array.from({ length: 22 }, (_, i) => { const a = lerp(from, to, i / 21); return [c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r]; }) });
   }

@@ -22,7 +22,7 @@ const CLEAN = {
   tune: m => { const beats = (Array.isArray(m.beats) ? m.beats : []).filter(b => WHO.includes(b?.who) && Number.isFinite(b.at)).slice(0, 10).map(b => ({ who: b.who, at: Math.round(b.at) })), from = beats[0]?.at || 0; return beats.length > 1 ? { beats: beats.map(b => ({ who: b.who, at: Math.max(0, Math.min(16000, b.at - from)) })) } : null; },
   cone: m => { const id = s => typeof s === 'string' && /^[a-z-]{2,24}$/.test(s); return id(m.base) ? { base: m.base, scoops: (Array.isArray(m.scoops) ? m.scoops : []).filter(id).slice(0, 4), topping: id(m.topping) ? m.topping : '', ...(id(m.swirl?.flavor) && [1, 2, 3].includes(m.swirl.coils) ? { swirl: { flavor: m.swirl.flavor, coils: m.swirl.coils } } : {}) } : null; },
   bag: m => ({ who: typeof m.who === 'string' ? m.who.slice(0, 16) : '', good: typeof m.good === 'string' ? m.good.slice(0, 16) : '', marks: cleanMarks(m.marks, 1800) }),
-  light: m => { const lines = cleanLines(m.lines); return lines.length ? { lines } : null; },
+  kite: m => { const lines = cleanLines(m.lines); return lines.length ? { lines } : null; },
 };
 const cleanMade = (kind, m) => { if (!m || typeof m !== 'object') return null; const c = CLEAN[kind]?.(m); return c ? { ...c, at: Number(m.at) || 0, seen: m.seen === true, home: m.home === true } : null; };
 const whole = v => Math.max(0, Math.min(1e6, Number(v) | 0));

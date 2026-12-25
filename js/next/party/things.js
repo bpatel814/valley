@@ -38,6 +38,9 @@ const MAKE = {
     if (m.swirl) stack.append(pictureOf(swirlArt(m.swirl.flavor, m.swirl.coils), 'pt-swirl')); if (m.topping) stack.append(pictureOf(iceArt(m.topping), 'pt-top')); el.append(stack); return el;
   },
   bag: m => { const el = box('pt--bag'), bag = document.createElement('span'), ink = document.createElement('canvas'); bag.className = 'pt-bag'; Object.assign(ink.style, { left: BAG_FACE.x * 100 + '%', top: BAG_FACE.y * 100 + '%', width: BAG_FACE.w * 100 + '%', height: BAG_FACE.h * 100 + '%' }); bag.append(pictureOf(goodsArt('bag')), ink); el.append(bag); printMarks(ink, m.marks || [], { width: 200, height: 130 }); return el; },
-  light: m => box('pt--light', pictureSVG(m.lines)),
+  kite: m => {
+    const el = box('pt--kite'); // its cloth is worked out by the draw room's own hand, fetched when there is a kite to show
+    void import('../draw/kite.js').then(({ kiteCanvas }) => el.append(kiteCanvas({ lines: m.lines.map(l => ({ c: l.c, p: l.p.map(([x, y]) => [x * 10, y * 10]) })) }, 440))).catch(() => { el.innerHTML = pictureSVG(m.lines); }); return el;
+  },
 };
 export const thing = (kind, made) => MAKE[kind](made);

@@ -96,38 +96,45 @@ function powder(g, c) {
     tile = document.createElement('canvas'); tile.width = tile.height = 160; const t = tile.getContext('2d'), [base, light, dark] = POWDERS[c], next = rand(c.length * 977 + c.charCodeAt(0));
     t.fillStyle = base; t.fillRect(0, 0, 160, 160);
     for (let i = 0; i < 2600; i++) { t.globalAlpha = .2 + next() * .55; t.fillStyle = i % 5 < 3 ? light : dark; const d = .7 + next() * 1.5; t.fillRect(next() * 160, next() * 160, d, d); }
-    tiles.set(c, tile);
+    tile = g.createPattern(tile, 'repeat'); tiles.set(c, tile);
   }
-  return g.createPattern(tile, 'repeat');
+  return tile;
 }
 export function trace(g, p) {
   g.beginPath(); g.moveTo(p[0][0], p[0][1]);
   for (let i = 1; i < p.length - 1; i++) g.quadraticCurveTo(p[i][0], p[i][1], (p[i][0] + p[i + 1][0]) / 2, (p[i][1] + p[i + 1][1]) / 2);
   if (p.length > 1) g.lineTo(p.at(-1)[0], p.at(-1)[1]);
 }
-function scatter(g, p, w, c, seed) {
-  const next = rand(seed), [base, light] = POWDERS[c]; g.globalAlpha = .8;
-  for (let i = 0; i < p.length; i++) {
-    const a = p[i], b = p[i + 1] || a, n = Math.max(2, Math.min(26, Math.round(Math.hypot(a[0] - b[0], a[1] - b[1]) / 5)));
-    for (let j = 0; j < n; j++) { const u = next(), out = w * .42 + next() * next() * w * .62, way = next() * TAU, d = 1.2 + next() * 2.4; g.fillStyle = j % 3 ? base : light; g.fillRect(a[0] + (b[0] - a[0]) * u + Math.cos(way) * out, a[1] + (b[1] - a[1]) * u + Math.sin(way) * out, d, d); }
+// Loose grains beside the line. Two paths and two fills for the whole line, not one for each grain.
+const loose = new WeakMap();
+function scatter(g, m, w, seed) {
+  let grains = loose.get(m); const p = m.p, key = p.length + '|' + w;
+  if (grains?.key !== key) {
+    const next = rand(seed), base = new Path2D(), light = new Path2D(); let i = 0;
+    for (let k = 0; k < p.length; k++) {
+      const a = p[k], b = p[k + 1] || a, n = Math.max(2, Math.min(18, Math.round(Math.hypot(a[0] - b[0], a[1] - b[1]) / 7)));
+      for (let j = 0; j < n; j++) { const u = next(), out = w * .42 + next() * next() * w * .62, way = next() * TAU, d = 1.4 + next() * 2.6; (i++ % 3 ? base : light).rect(a[0] + (b[0] - a[0]) * u + Math.cos(way) * out, a[1] + (b[1] - a[1]) * u + Math.sin(way) * out, d, d); }
+    }
+    grains = { key, base, light }; loose.set(m, grains);
   }
-  g.globalAlpha = 1;
+  g.globalAlpha = .8; g.fillStyle = POWDERS[m.c][0]; g.fill(grains.base); g.fillStyle = POWDERS[m.c][1]; g.fill(grains.light); g.globalAlpha = 1;
 }
 /** Work in the k-th slice. */
 export function slice(g, k, fold, draw) { g.save(); if (k) { g.translate(MID, MID); g.rotate(k * TAU / fold); g.translate(-MID, -MID); } draw(g); g.restore(); }
 export function paintLine(g, m, seed = 1) {
   g.lineCap = g.lineJoin = 'round'; g.strokeStyle = g.fillStyle = powder(g, m.c); g.lineWidth = m.w;
   if (m.p.length === 1) { g.beginPath(); g.arc(m.p[0][0], m.p[0][1], m.w * .72, 0, TAU); g.fill(); } else { trace(g, m.p); g.stroke(); }
-  scatter(g, m.p, m.p.length === 1 ? m.w * 1.6 : m.w, m.c, seed);
+  scatter(g, m, m.p.length === 1 ? m.w * 1.6 : m.w, seed);
 }
 /** Only where the lines are, plain and solid: what stops powder that is poured. */
-export function paintWalls(g, r) {
+export function paintWalls(g, r, marks = r.marks) {
   g.lineCap = g.lineJoin = 'round'; g.strokeStyle = g.fillStyle = '#000';
-  for (const m of r.marks) if (m.k === 'line') for (let k = 0; k < (m.one ? 1 : r.fold); k++) slice(g, k, r.fold, () => { if (m.p.length === 1) { g.beginPath(); g.arc(m.p[0][0], m.p[0][1], m.w * .72, 0, TAU); g.fill(); } else { g.lineWidth = m.w; trace(g, m.p); g.stroke(); } }); else if (m.k === 'wipe') wipe(g, m); else if (m.k === 'paw') { g.save(); g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.arc(m.x, m.y, 30, 0, TAU); g.fill(); g.restore(); }
+  for (const m of marks) if (m.k === 'line') for (let k = 0; k < (m.one ? 1 : r.fold); k++) slice(g, k, r.fold, () => { if (m.p.length === 1) { g.beginPath(); g.arc(m.p[0][0], m.p[0][1], m.w * .72, 0, TAU); g.fill(); } else { g.lineWidth = m.w; trace(g, m.p); g.stroke(); } }); else if (m.k === 'wipe') wipe(g, m); else if (m.k === 'paw') { g.save(); g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.arc(m.x, m.y, 30, 0, TAU); g.fill(); g.restore(); }
 }
-export function paintPatch(g, m) { g.beginPath(); for (const l of m.q) { g.moveTo(l[0][0], l[0][1]); for (let i = 1; i < l.length; i++) g.lineTo(l[i][0], l[i][1]); g.closePath(); } g.fillStyle = powder(g, m.c); g.fill('evenodd'); }
+/** `near` is a round of floor the powder has reached so far. */
+export function paintPatch(g, m, near = null) { g.beginPath(); for (const l of m.q) { g.moveTo(l[0][0], l[0][1]); for (let i = 1; i < l.length; i++) g.lineTo(l[i][0], l[i][1]); g.closePath(); } g.fillStyle = powder(g, m.c); if (!near) { g.fill('evenodd'); return; } g.save(); g.clip('evenodd'); g.beginPath(); g.arc(near.x, near.y, near.r, 0, TAU); g.fill(); g.restore(); }
 export function paintFill(g, m, c) { trace(g, m.p); g.closePath(); g.fillStyle = powder(g, c); g.fill(); }
-function wipe(g, m) {
+export function wipe(g, m) {
   g.save(); g.globalCompositeOperation = 'destination-out'; g.lineCap = g.lineJoin = 'round';
   for (const [w, a] of [[1, .35], [.82, .5], [.62, .8]]) { g.lineWidth = m.w * w; g.strokeStyle = `rgba(0,0,0,${a})`; if (m.p.length === 1) { g.fillStyle = g.strokeStyle; g.beginPath(); g.arc(m.p[0][0], m.p[0][1], m.w * w / 2, 0, TAU); g.fill(); } else { trace(g, m.p); g.stroke(); } }
   g.restore();
@@ -151,24 +158,22 @@ export function paintDiya(g, x, y, lit, size = 30) {
   g.restore();
 }
 
-/** Everything on the floor, in 1000 x 1000 units. Colour lies under every line, big shapes first. */
-export function paintMarks(g, r, { diyas = true } = {}) {
-  let from = 0;
-  const layer = to => {
-    const here = r.marks.map((m, i) => ({ m, i })).slice(from, to), lines = here.filter(x => x.m.k === 'line'), colour = new Map();
-    for (const m of r.marks) if (m.k === 'fill') colour.set(m.of, m.c);
-    for (const { m, i } of lines.filter(x => colour.has(x.i)).sort((a, b) => areaOf(b.m.p) - areaOf(a.m.p))) for (let k = 0; k < (m.one ? 1 : r.fold); k++) slice(g, k, r.fold, () => paintFill(g, m, colour.get(i)));
-    for (const { m } of here) if (m.k === 'patch') for (let k = 0; k < (m.one ? 1 : r.fold); k++) slice(g, k, r.fold, () => paintPatch(g, m));
-    for (const { m, i } of lines) for (let k = 0; k < (m.one ? 1 : r.fold); k++) slice(g, k, r.fold, () => paintLine(g, m, i * 31 + k + 1));
-    from = to;
-  };
-  for (const [i, m] of r.marks.entries()) if (m.k === 'wipe' || m.k === 'paw') { layer(i); if (m.k === 'wipe') wipe(g, m); else paintPaw(g, m); from = i + 1; }
-  layer(r.marks.length);
-  for (const [i, m] of r.marks.entries()) if (m.k === 'flower') for (let k = 0; k < r.fold; k++) slice(g, k, r.fold, () => paintFlower(g, m.x, m.y, 31, i + k));
-  if (diyas) for (const m of r.marks) if (m.k === 'diya') for (let k = 0; k < r.fold; k++) { const a = k * TAU / r.fold, c = Math.cos(a), s = Math.sin(a), x = m.x - MID, y = m.y - MID; paintDiya(g, MID + x * c - y * s, MID + x * s + y * c, r.lit); }
+/** The two sheets a rangoli is made of: colour below, lines above. A broom or a paw goes through both. */
+export function paintColour(g, r) {
+  const colour = new Map(); for (const m of r.marks) if (m.k === 'fill') colour.set(m.of, m.c);
+  for (const [i, c] of [...colour].sort((a, b) => areaOf(r.marks[b[0]].p) - areaOf(r.marks[a[0]].p))) for (let k = 0; k < (r.marks[i].one ? 1 : r.fold); k++) slice(g, k, r.fold, () => paintFill(g, r.marks[i], c));
+  for (const m of r.marks) if (m.k === 'patch') for (let k = 0; k < (m.one ? 1 : r.fold); k++) slice(g, k, r.fold, () => paintPatch(g, m)); else if (m.k === 'wipe') wipe(g, m); else if (m.k === 'paw') tread(g, m);
 }
+export function paintLines(g, r) {
+  for (const [i, m] of r.marks.entries()) if (m.k === 'line') for (let k = 0; k < (m.one ? 1 : r.fold); k++) slice(g, k, r.fold, () => paintLine(g, m, i * 31 + 1)); else if (m.k === 'wipe') wipe(g, m); else if (m.k === 'paw') { tread(g, m); paintPaw(g, m); }
+    else if (m.k === 'flower') for (let k = 0; k < r.fold; k++) slice(g, k, r.fold, () => paintFlower(g, m.x, m.y, 31, i + k));
+}
+/** A paw scuffs away what it steps on. */
+export function tread(g, m) { g.save(); g.globalCompositeOperation = 'destination-out'; g.fillStyle = 'rgba(0,0,0,.85)'; g.beginPath(); g.arc(m.x, m.y, 36, 0, TAU); g.fill(); g.restore(); }
 /** Paint a whole rangoli, clear outside, at any size in CSS pixels. */
 export function paintRangoli(canvas, r, { size = canvas.clientWidth || 200, diyas = true } = {}) {
   const ratio = Math.min(3, globalThis.devicePixelRatio || 1), n = Math.max(1, Math.round(size * ratio)); canvas.width = canvas.height = n;
-  const g = canvas.getContext('2d'); if (!g || !r) return; g.setTransform(n / 1000, 0, 0, n / 1000, 0, 0); paintMarks(g, r, { diyas });
+  const g = canvas.getContext('2d'); if (!g || !r) return; const over = document.createElement('canvas'); over.width = over.height = n; const o = over.getContext('2d'); for (const x of [g, o]) x.setTransform(n / 1000, 0, 0, n / 1000, 0, 0);
+  paintColour(g, r); paintLines(o, r); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(over, 0, 0); g.setTransform(n / 1000, 0, 0, n / 1000, 0, 0);
+  if (diyas) for (const m of r.marks) if (m.k === 'diya') for (let k = 0; k < r.fold; k++) { const a = k * TAU / r.fold, c = Math.cos(a), s = Math.sin(a), x = m.x - MID, y = m.y - MID; paintDiya(g, MID + x * c - y * s, MID + x * s + y * c, r.lit); }
 }

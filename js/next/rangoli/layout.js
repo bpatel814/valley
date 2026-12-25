@@ -8,8 +8,8 @@ export function stepLayout(W, H) {
   out.pots = (tall ? [[287, 220], [740, 220]] : [[467, 95], [1350, 92]]).map(([x, y]) => { const p = at(x, y); return { x: p.x, y: p.y, r: Math.max(46, 92 * p.k) }; });
   const stone = tall ? at(504, 366) : at(313, 168); out.pile = { x: stone.x, y: stone.y, w: Math.max(26, 50 * stone.k) };
   if (tall) {
-    const d = Math.min(W * .95, H * .645), row = Math.min(H * .1, W / 8 * 1.12), cy = Math.min(H * .268 + d / 2, H - row - d / 2 - 4); out.round = { x: W / 2, y: cy, d };
-    const w = (W - 12) / 8; for (let i = 0; i < 8; i++) out.bowls.push(box(6 + i * w, H - row, w, row - 4));
+    const d = Math.min(W * .95, H * .645), two = H - H * .268 - d > W * .5, row = two ? W / 4 * .92 : Math.min(H * .1, W / 8 * 1.12), rows = two ? 2 : 1, cy = Math.min(H * .268 + d / 2, H - row * rows - d / 2 - 4) + (two ? (H * .732 - d - row * 2) * .35 : 0); out.round = { x: W / 2, y: cy, d };
+    const many = 8 / rows, w = (W - 12) / many; for (let i = 0; i < 8; i++) out.bowls.push(box(6 + (i % many) * w, H - row * (rows - Math.floor(i / many)), w, row - 4));
     out.ba = box(W * .015, cy - d / 2 - H * .075, W * .235, H * .155); out.lamp = box(W * .02, cy + d / 2 - H * .1, W * .16, H * .1);
     out.door = { x: W * .5, y: H * .262 }; out.person = H * .2;
     out.spots = [{ x: W * .9, y: H * .315 }, { x: W * .72, y: H * .275 }, { x: W * .345, y: H * .27 }, { x: W * .5, y: H * .258, s: .92 }, { x: W * .93, y: H * .985 }];

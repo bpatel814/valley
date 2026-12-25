@@ -129,17 +129,16 @@ canvas.next-shop-sign { border-radius:50%; }
 .next-home > .next-back { top:max(var(--gutter,14px), env(safe-area-inset-top)); left:max(var(--gutter,14px), env(safe-area-inset-left)); }
 .next-home > [hidden] { display:none !important; }
 .next-grown {
-  position:absolute; z-index:150; top:max(var(--gutter,14px), env(safe-area-inset-top)); left:max(var(--gutter,14px), env(safe-area-inset-left));
+  position:absolute; z-index:150; top:max(var(--gutter,14px), env(safe-area-inset-top)); /* past the spot of the way-home door */ left:calc(max(var(--gutter,14px), env(safe-area-inset-left)) + 118px);
   display:flex; align-items:stretch; gap:8px;
 }
-.next-old, .next-chip {
+.next-chip {
   box-sizing:border-box; display:flex; align-items:center; gap:8px; min-height:56px; margin:0; padding:6px 14px; border:2px solid #8f7a66;
   border-radius:18px; background:#fffaf0e8; color:#4a3b34; font:700 15px/1.2 system-ui,-apple-system,'Segoe UI',sans-serif; cursor:pointer; touch-action:manipulation; text-align:left;
 }
-.next-old-picture { width:42px; height:42px; margin-left:-6px; border-radius:12px; object-fit:cover; object-position:50% 40%; }
 .next-chip { flex-direction:column; align-items:flex-start; justify-content:center; gap:1px; font-size:14px; }
 .next-chip span { font-weight:500; font-size:12.5px; }
-.next-old.is-down, .next-chip.is-down { background:#ffeccb; }
+.next-chip.is-down { background:#ffeccb; }
 .next-chip--title { position:absolute; left:max(var(--gutter,14px), env(safe-area-inset-left)); bottom:max(var(--gutter,14px), env(safe-area-inset-bottom)); z-index:6; }
 body:has(.next-home) #parent-entry .rv-parent-entry.is-compact, body:has(.next-home) #parent-entry.rv-parent-entry.is-compact { width:64px; min-width:64px; min-height:64px; }
 #parent-entry.is-set-aside { display:none; }
@@ -302,6 +301,8 @@ html.reduced-motion .next-music-toot::before, html.reduced-motion .next-music-to
 .npm-row { inset:0; display:flex; justify-content:space-around; } .npm-lantern { position:relative; flex:0 1 12%; height:100%; } .npm-lantern:nth-child(even) { top:16%; } .npm-lantern img { width:100%; height:auto; display:block; } .npm-lantern b { position:absolute; left:2%; right:2%; top:12%; width:96%; aspect-ratio:1; border-radius:50%; } .npm-lantern.is-lit b { background:var(--who); mix-blend-mode:multiply; }
 .npm-banner { inset:0; } .npm-banner img { width:100%; height:100%; } .npm-banner .npm-empty { left:42%; right:42%; top:20%; bottom:0; }
 [data-party=newyear] .npm-host { left:-1%; bottom:14%; height:56%; width:32%; } [data-party=newyear] .npm-spot--picture { right:1%; bottom:9%; width:33%; aspect-ratio:332/479; } .npm-rocket, .npm-rocket > img { position:absolute; inset:0; width:100%; height:100%; } .npm-panel { left:22.6%; top:24.5%; width:56.5%; height:51.5%; display:grid; place-items:center; } .npm-panel > .npm-empty { inset:24% 12%; }
+[data-party=uttarayan] .npm-host { left:4%; bottom:13%; height:58%; width:36%; } [data-party=uttarayan] .npm-spot--kite { right:4%; top:-10%; width:46%; aspect-ratio:1; } [data-party=uttarayan] .npm-spot--word { left:40%; right:6%; top:42%; height:22%; aspect-ratio:auto; } [data-party=uttarayan] .npm-spot--bag { right:4%; width:29%; bottom:12%; aspect-ratio:1; }
+.npm-flags { position:absolute; inset:0; display:flex; justify-content:space-between; } .npm-flag { flex:0 0 23%; aspect-ratio:1; border-radius:16%; background:var(--cloth); border:1.5px solid #6a3a24; box-sizing:border-box; display:block; } .npm-flag:nth-child(even) { translate:0 22%; } .npm-flag svg { width:100%; height:100%; display:block; } .npm-flag.is-blank { background:#fffaf0cc; border:1.5px dashed #8a5a3c; }
 [data-party=bear] .npm-host { right:-2%; bottom:10%; height:46%; width:34%; } [data-party=bear] .npm-spot--picture { left:33%; width:32%; bottom:47%; aspect-ratio:1; } [data-party=bear] .npm-spot--bag { left:3%; width:29%; bottom:12%; aspect-ratio:1; }
 /* What she made (js/next/party/things.js): on the stage here, at the party, and on its way
    out through a room's door, so these few rules are always loaded. */

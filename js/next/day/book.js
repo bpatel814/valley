@@ -66,13 +66,15 @@ export default class DayBook {
     const s = this.s, to = this.i + way; if (this.phase !== 'read' || this.turning) return; if (to < 0) { s.play('tap'); return; } if (to > this.last) { this.shut(); return; }
     void this.ready(to); this.turning = { from: this.i, to, way, at: s.clock }; this.snap = this.photo(); s.play('sheet_swish'); s.cue(TURN, () => { this.i = to; this.turning = null; this.snap = null; this.arrive(); });
   }
-  shut() { const s = this.s; this.phase = 'closing'; this.closeAt = s.clock; this.done = true; s.play('sheet_swish'); s.cue(560, () => { this.phase = 'shut'; s.play('shop_thunk'); this.read(this.book); this.pages = []; this.tools(); s.cue(500, () => s.play('mwah')); s.cue(1500, () => { this.darkAt = s.clock; s.play('toy_click'); }); s.cue(3000, () => this.goodnight()); }); }
+  shut() { const s = this.s; this.phase = 'closing'; this.closeAt = s.clock; this.done = true; s.play('sheet_swish'); s.cue(560, () => { this.phase = 'shut'; this.shutAt = s.clock; s.play('shop_thunk'); this.read(this.book); this.pages = []; this.tools(); s.cue(500, () => s.play('mwah')); s.cue(1500, () => { this.darkAt = s.clock; s.play('toy_click'); }); s.cue(3000, () => this.goodnight()); }); }
 
   // ------------------------------------------------------------------------- her hand
   begin() { return this.phase === 'read' || this.phase === 'shut'; }
   lift(p, hand) { if (this.phase !== 'read') return; const dx = p[0] - hand.from[0], dy = p[1] - hand.from[1]; if (Math.abs(dx) > .10 && Math.abs(dx) > Math.abs(dy) * 1.2) { this.turn(dx < 0 ? 1 : -1); return; } this.touch(hand.from); }
   tap(p) {
     const s = this.s;
+    // The tap that was meant for the last page must not open the book again.
+    if (this.phase === 'shut' && s.clock - (this.shutAt ?? -1e9) < 1100) return;
     if (this.phase === 'shut') { const n = this.old.findIndex(o => Math.abs(p[0] - o.x) < o.h * .42 && p[1] > o.y - o.h - .02 && p[1] < o.y + .02); if (n >= 0) { const list = this.books.map((_, i) => i).filter(i => i !== this.at); this.pick(list[n]); this.swapAt = s.clock; this.done = false; s.play('pop'); return; } const q = this.big; if (Math.abs(p[0] - q.x) < q.h * .5 && p[1] > q.y - q.h - .03 && p[1] < q.y + .05) this.open(); else s.play('tap'); return; }
     if (this.phase === 'read') this.touch(p);
   }

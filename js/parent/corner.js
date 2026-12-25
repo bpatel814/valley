@@ -1858,8 +1858,8 @@ function ensureStylesheet() {
 function goBack() {
   if (session.isBreakLocked()) { routerApi?.go?.("mama-break", { sessionEnd: true }); return; }
   if (typeof backFn === "function") { backFn(); return; }
-  if (routerApi && routerApi.back) { routerApi.back(); return; }
-  if (routerApi && routerApi.go) { routerApi.go("map", null, { dir: "fade" }); }
+  // Never routerApi.back() from here: that asks this page how to go back, and round it goes.
+  if (routerApi && routerApi.go) { void routerApi.go("map", {}, { dir: "right" }); }
 }
 
 // Same drawing as the game's Home icon (router.js ICONS.home).

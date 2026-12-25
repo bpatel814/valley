@@ -5,7 +5,7 @@ import settings from '../../state/settings.js';
 import { today } from '../../state/session.js';
 import { cleanRangoli } from '../rangoli/keep.js';
 import { cleanMarks } from '../shop/save.js';
-import { load, things, bookOf, byDay, light } from './gather.js';
+import { load, only, things, bookOf, byDay, light } from './gather.js';
 
 export const DAY_SAVE = 'next:daybooks:v1', MAX_BOOKS = 14;
 const DAY = /^\d{4}-\d{2}-\d{2}$/, COLOR = /^#[0-9a-f]{6}$/i, WORD = /^[A-Za-z0-9-]{1,40}$/, whole = (n, top = 99) => Math.max(0, Math.min(top, Math.floor(Number(n)) || 0));
@@ -28,17 +28,22 @@ export function shelve(shelf, list, now = Date.now()) {
   const day = today(now), books = shelf.books.map(b => ({ ...b }));
   for (const [d, made] of byDay(list)) {
     if (d > day) continue; const had = books.find(b => b.day === d); if (had && d !== day) continue;
-    const seen = new Set(made.map(t => t.kind + t.id)), all = [...made, ...[...(had?.pages || []), had?.name].filter(t => t && !seen.has(t.kind + t.id))].sort((a, b) => a.at - b.at), book = bookOf(all); if (!book) continue;
+    const seen = new Set(made.map(t => t.kind + t.id)), all = [...made, ...[...(had?.pages || []), had?.name].filter(t => t && !seen.has(t.kind + t.id))].sort((a, b) => a.at - b.at), book = bookOf(all, undefined, books.filter(b => b.day < d).sort((a, b) => a.day < b.day ? 1 : -1)[0]?.pages); if (!book) continue;
     if (had) Object.assign(had, book); else books.push({ day: d, ...book, read: 0 });
   }
   return restoredBooks({ books });
 }
 let tail = Promise.resolve();
 export function saveBooks(shelf, io = db) { const copy = restoredBooks(shelf); return tail = tail.then(() => io.put('kv', DAY_SAVE, copy)).catch(e => console.info('[day] books not kept', e?.name)); }
+/** Pure. Which days still want making: today, and any day with no book that would stay on the shelf. */
+export function missing(shelf, now = Date.now()) {
+  const day = today(now), have = new Set(shelf.books.map(b => b.day)), oldest = shelf.books.length >= MAX_BOOKS ? shelf.books[0].day : '';
+  return d => d === day || (d > oldest && d < day && !have.has(d));
+}
 /** Her books, tonight's included if she did anything today. */
 export async function openShelf({ io = db, now = Date.now() } = {}) {
   let raw = null; try { raw = await io.get('kv', DAY_SAVE); } catch { /* a fresh shelf */ }
-  const own = settings.get()?.valleyProfile === 'veer' ? 'VEER' : 'RAYNA', shelf = shelve(restoredBooks(raw), things(await load(io), own), now); void saveBooks(shelf, io); return shelf;
+  const own = settings.get()?.valleyProfile === 'veer' ? 'VEER' : 'RAYNA', books = restoredBooks(raw), shelf = shelve(books, things(only(await load(io), missing(books, now)), own), now); void saveBooks(shelf, io); return shelf;
 }
 /** For the home at night: is there anything to read? The day of tonight's book, or null. */
 export async function tonight(io = db, now = Date.now()) { try { const s = await openShelf({ io, now }), b = s.books.at(-1); return b?.day === today(now) ? b : null; } catch { return null; } }

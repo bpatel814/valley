@@ -19,14 +19,17 @@ export function wishPicture(job, who) {
   if (job.skill === 'count') paper.append(num(job.want), amount(job.want, good));
   else if (job.skill === 'price') paper.append(num(job.want), amount(job.want, shopArt('coin1')));
   else if (job.skill === 'ten') paper.append(num(job.cells), amount(job.cells, good));
-  else if (job.skill === 'join') { const row = el('wk-join'), a = el('wk-pile'), b = el('wk-pile'); for (let i = 0; i < 2; i++) { a.append(pic(good)); b.append(pic(good)); } a.append(face(job.pair[0])); b.append(face(job.pair[1])); row.append(a, el('wk-into'), b); paper.append(row, amount(0, good, 5)); }
+  else if (job.skill === 'join') { const row = el('wk-join'), pile = (n, whose) => { const one = el('wk-pile'), g = el('wk-heap'); g.dataset.n = n; for (let k = 0; k < n; k++) g.append(pic(good)); one.append(g, face(whose)); return one; }; row.append(pile(job.a, job.pair[0]), el('wk-into'), pile(job.b, job.pair[1])); paper.append(row, el('wk-ask')); }
   else if (job.skill === 'ways') { const two = el('wk-two'); two.append(pic(goodArt(job.goods[0])), pic(goodArt(job.goods[1]))); paper.append(two, amount(0, good, job.cells)); }
   else if (job.skill === 'more') {
-    // Two towers, always the same height whatever the amount: only the difference means anything.
-    const row = el('wk-towers'), one = el('wk-tower'), two = el('wk-tower'); one.append(stack(3), face(job.other)); two.append(job.d > 0 ? stack(3, 'is-plus', job.d) : job.d < 0 ? stack(2, 'is-minus') : stack(3), face(who)); row.append(one, two); paper.append(row);
+    // Two towers, as tall as the real amounts: she counts what she sees, so the card must be true.
+    const row = el('wk-towers'), one = el('wk-tower'), two = el('wk-tower'), d = job.d; one.append(stack(job.base), face(job.other)); two.append(d > 0 ? stack(job.base, 'is-plus', d) : d < 0 ? stack(job.want, 'is-minus', -d) : stack(job.base), face(who)); row.append(one, two); row.style.setProperty('--tall', Math.max(job.base, job.want)); paper.append(row);
   } else if (job.skill === 'compare') {
     const row = el('wk-towers'), a = el('wk-tower'), b = el('wk-tower'), many = stack(5), few = stack(2); a.append(few); b.append(many); (job.fewest ? a : b).classList.add('is-this'); row.append(a, b); paper.append(row, face(who));
-  } else if (job.skill === 'share') { const row = el('wk-plates'); for (const p of job.plates) { const one = el('wk-plate'), dots = el('wk-plate-dots'); dots.append(pic(good), pic(good)); one.append(face(p), dots); row.append(one); } paper.append(row); }
+  } else if (job.skill === 'share') {
+    // Everything there is, and an empty plate for each of them. How many each gets is hers to find.
+    const row = el('wk-plates'); row.dataset.n = job.plates.length; for (const p of job.plates) { const one = el('wk-plate'); one.append(face(p), el('wk-plate-dots')); row.append(one); } paper.append(amount(job.n, good), row);
+  }
   else if (job.skill === 'take') { const box = el('wk-hidden'); box.append(pic(shopArt('cloth')), pic(good, 'wk-peek')); paper.append(box, el('wk-ask')); }
   return paper;
 }

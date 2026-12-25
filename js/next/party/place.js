@@ -21,7 +21,8 @@ import { thing } from './things.js';
 import { Sparks } from './sparks.js';
 
 export const ART = 'assets/art/final/';
-const SCRIPT = { newyear: () => import('./newyear.js'), bear: () => import('./bear.js') };
+const SCRIPT = { newyear: () => import('./newyear.js'), bear: () => import('./bear.js'), uttarayan: () => import('./uttarayan.js') };
+const YARD = ['next/party/yard', 'next/party/yard-near', 'next/party/yard-tall'];
 const CHILD = { veer: .75, ishan: .57 }; // the children are painted as tall as the grown-ups
 const HINT_FIRST = 6500, HINT_AGAIN = 13000;
 export const make = (tag, cls = '', html = '') => { const el = document.createElement(tag); if (cls) el.className = cls; if (html) el.innerHTML = html; return el; };
@@ -57,7 +58,7 @@ export class Place {
     this.save = save; this.now = save.now; this.spec = PARTIES[this.now.id];
     this.script = (await SCRIPT[this.now.id]()).default; if (!this.alive) return;
     const root = this.root = make('main', 'next-party'); root.dataset.party = this.now.id; this.host.setAttribute('aria-label', this.spec.label);
-    root.append(pictureOf(ART + 'next/party/yard.webp', 'np-yard is-wide'), pictureOf(ART + 'next/party/yard-near.webp', 'np-yard is-tall'), pictureOf(ART + 'next/party/yard-tall.webp', 'np-yard is-phone'));
+    const [wide, tall, phone = tall] = this.script.yard || YARD; root.append(pictureOf(ART + wide + '.webp', 'np-yard is-wide'), pictureOf(ART + tall + '.webp', 'np-yard is-tall'), pictureOf(ART + phone + '.webp', 'np-yard is-phone'));
     this.dusk = make('div', 'np-dusk'); for (let i = 0; i < 34; i++) { const s = make('i'); s.style.cssText = `left:${(i * 37 + 9) % 98}%;top:${(i * i * 5 + i * 11) % 44}%;--late:${(i * 83 % 40) / 10}s;--big:${3 + i * 5 % 4}px`; this.dusk.append(s); }
     this.sky = make('canvas', 'np-sky'); this.behind = make('div', 'np-behind'); this.rope = make('div', 'np-rope'); this.floor = make('div', 'np-floor'); this.air = make('div', 'np-air');
     this.hand = pictureOf(ART + 'ui/hand.webp', 'next-hand'); this.hand.hidden = true; this.home = homeButton(); this.mute = muteButton();
@@ -108,11 +109,12 @@ export class Place {
   async tapNeed(kind) {
     if (this.leaving) return;
     const need = needsOf(this.now.id).find(n => n.kind === kind), { b, inner } = this.needs.get(kind);
+    if (this.script.tap?.[kind]?.(this)) return;
     // An empty place answers at once, whatever joke is still running. What she made can wait its turn.
-    if (this.now.made[kind]) { if (this.busy) return; this.play('pop'); this.hop(inner, 1.2); await this.once(() => this.script.again?.[kind]?.(this)); return; }
-    this.play('pop'); this.hop(inner, 1); this.pose(this.spec.host, 'cheer', 900);
+    if (this.now.made[kind]) { if (this.busy) return; this.hop(inner, 1.2); await this.once(() => this.script.again?.[kind]?.(this)); return; }
+    this.play('wall_toe'); this.hop(inner, 1); this.pose(this.spec.host, 'cheer', 900);
     if (need.pick) { await this.choose(need, b); return; }
-    await this.go(need, need.word ? { word: need.word } : need.id ? { id: need.id } : {});
+    await this.go(need, need.word ? { word: need.word } : need.id ? { id: need.id } : need.act ? { act: need.act } : {});
   }
   async go(need, params) {
     if (this.leaving) return; this.leaving = true;
@@ -137,7 +139,7 @@ export class Place {
   async arrivals() {
     const fresh = needsOf(this.now.id).filter(n => this.now.made[n.kind] && !this.now.made[n.kind].seen).sort((a, b) => this.now.made[a.kind].at - this.now.made[b.kind].at);
     if (fresh.length) await this.once(async () => {
-      for (const need of fresh) { const { b } = this.needs.get(need.kind); this.arriving = this.now.made[need.kind]; await this.script.arrive[need.kind](this, b); b.classList.remove('is-coming'); Object.assign(this.now.made[need.kind], { seen: true, home: true }); this.arriving = null; void saveParty(this.save); await this.wait(350); }
+      for (const need of fresh) { const { b } = this.needs.get(need.kind); this.arriving = this.now.made[need.kind]; b.classList.remove('is-coming'); await this.script.arrive[need.kind](this, b); Object.assign(this.now.made[need.kind], { seen: true, home: true }); this.arriving = null; void saveParty(this.save); await this.wait(350); }
     });
     if (this.now.held) { this.phase = 'after'; await this.once(() => this.script.after(this)); return; }
     if (isReady(this.now)) { await this.once(() => this.evening()); return; }

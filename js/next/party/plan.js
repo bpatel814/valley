@@ -11,6 +11,11 @@ export const PARTIES = Object.freeze({
     { kind: 'picture', route: 'draw-along', label: 'Draw on the rocket', pick: ['sun', 'fish', 'balloon', 'spider', 'car', 'house'] },
     { kind: 'tune', route: 'next-music', label: 'Make a tune for the party' },
     { kind: 'cone', route: 'ice-cream-shop', label: 'Make an ice cream for Daddy' }] },
+  // Dada has the string and nothing on it. The roof, the biggest kite there ever was.
+  uttarayan: { id: 'uttarayan', label: 'the kite party on the roof', host: 'dada', from: [1, 8], to: [1, 18], needs: [
+    { kind: 'kite', route: 'draw-room', act: 'wind', label: 'Make Dada’s kite' },
+    { kind: 'word', route: 'words-room', word: 'DADA', label: 'Write DADA on its tail' },
+    { kind: 'bag', route: 'corner-shop', label: 'Get chikki from the shop' }] },
   // Bear is asleep in the middle of his own surprise. Everybody has to be very quiet.
   bear: { id: 'bear', label: 'Bear’s surprise party', host: 'hiralba', needs: [
     { kind: 'word', route: 'words-room', word: 'BEAR', label: 'Write BEAR on the banner' },

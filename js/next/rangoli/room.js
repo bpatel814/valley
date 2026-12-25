@@ -14,7 +14,7 @@ import { pictureOf } from '../entry.js';
 import { personPose } from '../../data/people.js';
 import { poseArt } from '../ba/plan.js';
 import { MID, RIM, TAU, ringDots, dotsShown, ringRuns, turn, pathThrough, nextPattern, PATTERNS, ringOnAsk, catPlan } from './plan.js';
-import { POWDERS, MAX_MARKS, MOST_FLOWERS, KEPT, paintFlower, paintWalls, areaOf, loadRangoli, saveRangoli, thin, lengthOf, holds, reachOf, linesIn, paintMarks, paintLine, paintPaw, slice } from './keep.js';
+import { POWDERS, MAX_MARKS, MOST_FLOWERS, KEPT, paintFlower, paintWalls, areaOf, loadRangoli, saveRangoli, thin, lengthOf, holds, reachOf, linesIn, paintColour, paintLines, paintPatch, paintLine, paintPaw, tread, wipe, slice } from './keep.js';
 import { N, pourAt, inCells } from './pour.js';
 import { stepLayout } from './layout.js';
 import { pluck, clay } from './notes.js';
@@ -51,7 +51,7 @@ class Step {
     [this.s] = await Promise.all([loadRangoli(), styles()]); if (!this.alive) return;
     this.s.visits++; const r = this.root = el('rg'), add = n => { r.append(n); return n; }; this.host.append(r);
     add(pictureOf(HERE + 'step-wide.webp', 'rg-paint is-wide')); add(pictureOf(HERE + 'step-tall.webp', 'rg-paint is-tall'));
-    this.floor = add(el('rg-floor', 'canvas')); this.lampBox = add(el('rg-lamps')); this.shade = add(el('rg-shade', 'canvas')); this.air = add(el('rg-air', 'canvas')); this.pad = add(el('rg-pad'));
+    this.floor = add(el('rg-floor', 'canvas')); this.over = add(el('rg-over', 'canvas')); this.wet = add(el('rg-now', 'canvas')); this.lampBox = add(el('rg-lamps')); this.shade = add(el('rg-shade', 'canvas')); this.air = add(el('rg-air', 'canvas')); this.pad = add(el('rg-pad'));
     this.crowd = add(el('rg-crowd'));
     this.ba = add(this.btn('rg-ba', 'Ba', () => this.askBa())); this.baPic = pictureOf(HERE + 'ba-pour.webp'); this.ba.append(this.baPic);
     this.bowls = COLOURS.map(c => { const b = this.btn('rg-bowl', c + ' powder', () => this.choose(c)); b.dataset.c = c; b.append(pictureOf(HERE + 'bowl-' + c + '.webp')); return add(b); });
@@ -60,12 +60,13 @@ class Step {
     this.lamp = add(el('rg-lamp', 'button')); this.lamp.type = 'button'; this.lamp.setAttribute('aria-label', 'A diya'); this.lamp.append(pictureOf(ART + 'family-home/mandir-diya.webp')); this.lamp.hidden = true; this.lampDrag();
     this.hand = add(pictureOf(ART + 'ui/hand.webp', 'rg-hand')); this.hand.hidden = true;
     this.home = homeButton(); this.mute = muteButton(); r.append(this.home, this.mute);
-    this.g = this.floor.getContext('2d'); this.ag = this.air.getContext('2d'); this.sg = this.shade.getContext('2d');
-    this.pen = new PenInput(this.pad, { onStrokeStart: p => this.down(p), onStrokeMove: p => this.move(p), onStrokeEnd: (_, info) => this.up(info), restingTouch: true });
+    this.cg = this.floor.getContext('2d'); this.g = this.over.getContext('2d'); this.ng = this.wet.getContext('2d'); this.ag = this.air.getContext('2d'); this.sg = this.shade.getContext('2d');
+    this.pen = new PenInput(this.pad, { onStrokeStart: p => this.down(p), onStrokeMove: p => this.move(p), onStrokeEnd: (_, info) => { this.up(info); if (this.due) { this.due = false; this.arrange(); } }, restingTouch: true, whenPaperMoves: 'hold', laidOut: () => [Math.round(this.L.round.d), Math.round(this.L.round.d)] });
     // A finger's tap straight after a Crayon line pours colour too (quick-tap.js).
     this.taps = quickTaps(this.pad, this.pen, p => { if (this.alive && !this.live) { this.down(p); this.up({}); } });
     r.addEventListener('pointerdown', () => this.stir(), true); r.addEventListener('pointermove', e => { if (e.buttons) this.stir(); }, true); r.addEventListener('contextmenu', e => e.preventDefault());
-    this.observer = new ResizeObserver(() => this.arrange()); this.arrange(); this.observer.observe(r);
+    // Turning the iPad with a line half drawn: the line is finished where it began, then the step is laid out again.
+    this.observer = new ResizeObserver(() => { if (this.pen?.drawing) this.due = true; else this.arrange(); }); this.arrange(); this.observer.observe(r);
     this.choose('white', true); this.stir();
     if (this.s.now) { this.now = this.s.now; this.back(); } else this.begin();
     void saveRangoli(this.s); this.idle = setInterval(() => this.hint(), 800); this.frame = requestAnimationFrame(t => this.tick(t)); r.dataset.ready = 'true';
@@ -77,19 +78,24 @@ class Step {
   // ------------------------------------------------------------------ the step itself
   arrange() {
     const W = this.root.clientWidth || (this.L ? 0 : innerWidth), H = this.root.clientHeight || (this.L ? 0 : innerHeight); if (!W || !H) return; const L = this.L = stepLayout(W, H), k = Math.min(2, devicePixelRatio || 1); this.root.classList.toggle('is-tall', L.tall);
-    for (const c of [this.floor, this.shade, this.air]) { c.width = Math.round(W * k); c.height = Math.round(H * k); }
+    // Lamplight and falling powder are soft, so their paper can be coarse.
+    this.soft = Math.min(.5, 420 / Math.max(W, H)); for (const [c, q] of [[this.floor, k], [this.over, k], [this.wet, k], [this.shade, this.soft], [this.air, 1]]) { c.width = Math.round(W * q); c.height = Math.round(H * q); }
     this.k = k; this.unit = L.round.d / 1000; put(this.pad, { x: L.round.x - L.round.d / 2, y: L.round.y - L.round.d / 2, w: L.round.d, h: L.round.d });
     [...this.bowls, this.broom].forEach((b, i) => put(b, L.bowls[i])); put(this.ba, L.ba); put(this.lamp, L.lamp); this.pots.forEach((b, i) => { const p = L.pots[i]; put(b, { x: p.x - p.r, y: Math.max(0, p.y - p.r), w: p.r * 2, h: p.r * 2 }); }); Object.assign(this.pile.style, { left: L.pile.x + 'px', top: L.pile.y + 'px' }); this.pile.style.setProperty('--f', L.pile.w + 'px'); this.root.style.setProperty('--bloom', L.round.d * .078 + 'px');
     this.root.style.setProperty('--ph', L.person + 'px'); this.root.style.setProperty('--lamp', Math.max(44, L.round.d * .105) + 'px'); this.people.forEach(p => p.stand?.());
     if (this.now) { this.repaint(); this.setLamps(); } this.drawShade();
   }
   /** Canvas units: 1000 across the round, wherever it is. */
-  units(g) { const u = this.unit * this.k; g.setTransform(u, 0, 0, u, (this.L.round.x - this.L.round.d / 2) * this.k, (this.L.round.y - this.L.round.d / 2) * this.k); return g; }
+  units(g, k = this.k) { const u = this.unit * k; g.setTransform(u, 0, 0, u, (this.L.round.x - this.L.round.d / 2) * k, (this.L.round.y - this.L.round.d / 2) * k); return g; }
   page(p) { return { x: this.L.round.x + (p.x - MID) * this.unit, y: this.L.round.y + (p.y - MID) * this.unit }; }
   floorPoint(x, y) { const o = this.root.getBoundingClientRect(); return { x: MID + (x - o.left - this.L.round.x) / this.unit, y: MID + (y - o.top - this.L.round.y) / this.unit }; }
-  paintOn(canvas) { const g = canvas.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, canvas.width, canvas.height); paintMarks(this.units(g), this.now, { diyas: false }); return canvas; }
-  repaint() { this.run = (this.run || 0) + 1; if (this.gap && this.now.marks.length < (this.gap.n ||= this.now.marks.length)) this.gap = null; this.paintOn(this.floor); if (this.live) paintLine(this.units(this.g), this.live, 3); }
-  copy() { const c = el('', 'canvas'); c.width = this.floor.width; c.height = this.floor.height; return c; }
+  clear(g) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, g.canvas.width, g.canvas.height); return this.units(g); }
+  repaint(what = 'all') {
+    this.run = (this.run || 0) + 1; if (this.gap && this.now.marks.length < (this.gap.n ||= this.now.marks.length)) this.gap = null;
+    if (what !== 'lines') paintColour(this.clear(this.cg), this.now); if (what !== 'colour') { paintLines(this.clear(this.g), this.now); this.walls = null; }
+  }
+  /** A mark just made: only it is painted, in every slice. */
+  wallsToo(m) { if (this.walls) paintWalls(this.walls, this.now, [m]); }
   save() { this.s.now = this.now; void saveRangoli(this.s); }
 
   begin() {
@@ -119,16 +125,16 @@ class Step {
     if (!this.live) return; const p = this.at(pt), l = this.live.p.at(-1); if (Math.hypot(p.x - l[0], p.y - l[1]) < 3.5) return;
     this.live.p.push([p.x, p.y]); this.ink(); this.touch(p); this.pourAt(p); this.play('colour_trail');
   }
-  ink() { const p = this.live.p.slice(-4); if (p.length > 1) paintLine(this.units(this.g), { ...this.live, p: p.length > 3 ? p.slice(-3) : p }, this.live.p.length); }
+  ink() { const p = this.live.p.slice(-3); if (p.length > 1) paintLine(this.units(this.ng), { ...this.live, p }, this.live.p.length); }
   touch(p) { for (const d of this.dots) if (!d.on && this.onto(p, d)) { d.on = true; d.lit = performance.now(); pluck(this.note++, .7); } }
   up(info = {}) {
-    sfx.stopScratch?.(); const live = this.live; if (!live) return; this.live = null; if (info.discarded) { this.repaint(); return; }
+    sfx.stopScratch?.(); const live = this.live; if (!live) return; this.live = null; this.clear(this.ng); if (info.discarded) return;
     const first = { x: live.p[0][0], y: live.p[0][1] }, long = lengthOf(live.p);
-    if (long < 16) { this.repaint(); this.tapAt(first); return; }
+    if (long < 16) { this.tapAt(first); return; }
     const inside = this.rubbed(live, long); if (inside) { this.pour(inside, { x: live.p.at(-1)[0], y: live.p.at(-1)[1] }); return; }
-    if (this.now.marks.length >= MAX_MARKS) { this.repaint(); this.play('shop_thunk'); this.wiggle(this.broom); return; }
+    if (this.now.marks.length >= MAX_MARKS) { this.play('shop_thunk'); this.wiggle(this.broom); return; }
     const mark = { k: 'line', c: live.c, w: live.w, p: thin(live.p.map(q => [Math.round(q[0]), Math.round(q[1])])) }; if (this.mending(live.p)) mark.one = true;
-    this.now.marks.push(mark); this.save(); if (!mark.one) this.bloom(mark); else this.play('ink_keep'); this.closed(); this.after();
+    this.now.marks.push(mark); this.wallsToo(mark); paintLine(this.units(this.g), mark, this.now.marks.length * 31); this.save(); if (!mark.one) this.bloom(mark); else this.play('ink_keep'); this.closed(); this.after();
   }
   /** Rubbing back and forth inside a shape is pouring colour, the way everybody does it. */
   rubbed(live, long) {
@@ -137,15 +143,15 @@ class Step {
   }
   /** Where would powder go from here? Every line on the floor is a wall. */
   region(x, y) {
-    const c = this.wallPaper ||= Object.assign(document.createElement('canvas'), { width: N, height: N }), g = c.getContext('2d', { willReadFrequently: true }); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, N, N); g.setTransform(N / 1000, 0, 0, N / 1000, 0, 0); paintWalls(g, this.now);
-    const a = g.getImageData(0, 0, N, N).data, wall = new Uint8Array(N * N); for (let i = 0; i < wall.length; i++) wall[i] = a[i * 4 + 3] > 90 ? 1 : 0; return pourAt(wall, x, y, this.now.fold);
+    if (!this.walls) { const c = this.wallPaper ||= Object.assign(document.createElement('canvas'), { width: N, height: N }), g = this.walls = c.getContext('2d', { willReadFrequently: true }); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, N, N); g.setTransform(N / 1000, 0, 0, N / 1000, 0, 0); paintWalls(g, this.now); }
+    const a = this.walls.getImageData(0, 0, N, N).data, wall = new Uint8Array(N * N); for (let i = 0; i < wall.length; i++) wall[i] = a[i * 4 + 3] > 90 ? 1 : 0; return pourAt(wall, x, y, this.now.fold);
   }
   /** A line where something was wiped away only mends that place. */
   mending(p) { const marks = this.now.marks.filter(m => m.k === 'wipe' || m.k === 'paw'); if (!marks.length) return false; const near = q => marks.some(m => m.k === 'paw' ? Math.hypot(m.x - q[0], m.y - q[1]) < 56 : m.p.some(w => Math.hypot(w[0] - q[0], w[1] - q[1]) < m.w * .9)); return p.filter(near).length / p.length > .5; }
   tapAt(p) {
     const near = this.lamps.find(l => Math.hypot(l.x - p.x, l.y - p.y) < 62); if (near) { this.light(near); return; }
     const r = this.region(p.x, p.y); if (r.closed) { this.pour(r, p); return; } if (r.gap) { this.runOut(r, p); return; }
-    if (this.now.marks.length >= MAX_MARKS) return; const mark = { k: 'line', c: this.colour, w: WIDTH, p: [[Math.round(p.x), Math.round(p.y)]] }; this.now.marks.push(mark); paintLine(this.units(this.g), mark, 5); this.save(); this.bloom(mark); this.after();
+    if (this.now.marks.length >= MAX_MARKS) return; const mark = { k: 'line', c: this.colour, w: WIDTH, p: [[Math.round(p.x), Math.round(p.y)]] }; this.now.marks.push(mark); this.wallsToo(mark); paintLine(this.units(this.g), mark, 5); this.save(); this.bloom(mark); this.after();
   }
   choose(c, silent) { this.colour = c; this.bowls.forEach(b => b.classList.toggle('is-on', b.dataset.c === c)); if (!silent) { this.play('market_pick'); this.puff(this.bowls.find(b => b.dataset.c === c), c); } }
 
@@ -180,22 +186,18 @@ class Step {
   pour(r, p, c = this.colour) {
     this.gap = null; const m = { k: 'patch', c, q: r.loops }, hurt = this.now.marks.filter(x => x.one && x.k === 'line' || x.k === 'wipe' || x.k === 'paw').flatMap(x => x.p || [[x.x, x.y]]); if (r.whole || hurt.some(q => inCells(r.cells, q[0], q[1]) || r.loops[0].some(e => Math.hypot(e[0] - q[0], e[1] - q[1]) < 30))) m.one = true;
     // The same place again only changes its colour.
-    const size = q => areaOf(q[0]), old = this.now.marks.findIndex(x => x.k === 'patch' && !!x.one === !!m.one && Math.abs(size(x.q) - size(m.q)) < size(m.q) * .06 && x.q[0].every(e => m.q[0].some(f => Math.hypot(e[0] - f[0], e[1] - f[1]) < 60))); this.paintOn(this.floor); this.run++; const a = this.copy(); a.getContext('2d').drawImage(this.floor, 0, 0);
-    if (old >= 0) this.now.marks.splice(old, 1); this.now.marks.push(m);
-    this.poured = true; this.save(); this.play('colour_pour'); const fold = m.one ? 1 : this.now.fold, spots = Array.from({ length: fold }, (_, k) => turn(p, k, this.now.fold));
-    // Which slice did she touch? Start there.
-    if (calm()) { this.paintOn(this.floor); this.after(); return; }
-    const b = this.paintOn(this.copy()), run = this.run, t0 = performance.now(), far = Math.max(...m.q[0].map(q => Math.hypot(q[0] - p.x, q[1] - p.y))) * 1.06; spots.forEach((s, k) => this.later(() => { pluck(k % 8, .35); this.burst(s, c, 5); }, k * 45));
+    const size = q => areaOf(q[0]), old = this.now.marks.findIndex(x => x.k === 'patch' && !!x.one === !!m.one && Math.abs(size(x.q) - size(m.q)) < size(m.q) * .06 && x.q[0].every(e => m.q[0].some(f => Math.hypot(e[0] - f[0], e[1] - f[1]) < 60))); if (old >= 0) this.now.marks.splice(old, 1); this.now.marks.push(m); this.poured = true; this.save(); this.play('colour_pour'); const fold = m.one ? 1 : this.now.fold, spots = Array.from({ length: fold }, (_, k) => turn(p, k, this.now.fold));
+    if (old >= 0 && this.now.marks.length > old) this.gap = null; if (calm()) { for (let k = 0; k < fold; k++) slice(this.units(this.cg), k, this.now.fold, g => paintPatch(g, m)); this.after(); return; }
+    const run = this.run, t0 = performance.now(), far = Math.max(...m.q[0].map(q => Math.hypot(q[0] - p.x, q[1] - p.y))) * 1.06, left = new Set(spots.keys()); spots.forEach((s, k) => this.later(() => { pluck(k % 8, .35); this.burst(s, c, 5); }, k * 45));
     const go = now => {
-      if (!this.alive || this.run !== run) return; const g = this.g, t = now - t0; g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'copy'; g.drawImage(a, 0, 0); g.globalCompositeOperation = 'source-over'; g.save(); this.units(g); g.beginPath();
-      for (const [k, s] of spots.entries()) { const u = Math.max(0, Math.min(1, (t - k * 45) / 420)); if (u > 0) { const r = far * (1 - (1 - u) ** 2); g.moveTo(s.x + r, s.y); g.arc(s.x, s.y, r, 0, TAU); } } g.clip(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(b, 0, 0); g.restore();
-      if (this.live) paintLine(this.units(g), this.live, 3); if (t < 420 + spots.length * 45) requestAnimationFrame(go); else if (!this.live) this.paintOn(this.floor);
+      if (!this.alive || this.run !== run) return; for (const k of left) { const u = Math.min(1, (now - t0 - k * 45) / 420); if (u <= 0) continue; if (u === 1) left.delete(k); slice(this.units(this.cg), k, this.now.fold, g => paintPatch(g, m, u < 1 ? { x: p.x, y: p.y, r: far * (1 - (1 - u) ** 2) } : null)); }
+      if (left.size) requestAnimationFrame(go);
     }; requestAnimationFrame(go); this.after();
   }
   /** It looks closed but it is not: the powder runs along and out, and two dots show where. */
   runOut(r, p) {
-    const c = this.colour; this.poured = true; this.play('snow'); const path = r.path, step = Math.max(9, 760 / path.length); this.gap = { ends: r.ends.map(e => ({ ...e })), c, p, at: performance.now() + path.length * step * .7 };
-    path.forEach((q, i) => this.later(() => { this.burst(q, c, 2); if (!calm()) for (let j = 0; j < 9; j++) this.bits.push({ x: q.x + (Math.random() - .5) * 34, y: q.y + (Math.random() - .5) * 34, vx: 0, vy: 0, c, s: 5 + Math.random() * 7, born: performance.now(), life: 1500 }); }, i * step)); const last = path.at(-1); this.later(() => { this.burst(last, c, 26); this.play('sheet_swish'); r.ends.forEach((_, i) => this.later(() => pluck(i * 2, .6), i * 140)); }, path.length * step);
+    const c = this.colour; this.poured = true; this.play('colour_pour'); const path = r.path, step = Math.max(9, 760 / path.length); this.gap = { ends: r.ends.map(e => ({ ...e })), c, p, at: performance.now() + path.length * step * .7 };
+    path.forEach((q, i) => this.later(() => { this.burst(q, c, 2); if (!calm()) for (let j = 0; j < 9; j++) this.bits.push({ x: q.x + (Math.random() - .5) * 34, y: q.y + (Math.random() - .5) * 34, vx: 0, vy: 0, c, s: 5 + Math.random() * 7, born: performance.now(), life: 1500 }); }, i * step)); const last = path.at(-1); this.later(() => { this.burst(last, c, 26); r.ends.forEach((_, i) => this.later(() => pluck(i * 2, .6), i * 140)); }, path.length * step);
   }
   /** She closed it, so the colour she wanted goes in. */
   closed() { const g = this.gap; if (!g) return; const r = this.region(g.p.x, g.p.y); if (r.closed) { this.gap = null; this.later(() => { if (!this.live) this.pour(r, g.p, g.c); }, this.now.fold * 85 + 120); } }
@@ -250,11 +252,11 @@ class Step {
         if (h.seen.size > 62) { this.sweepAway(); return; } this.now.marks.push({ k: 'wipe', w: 130, p: thin(h.path, 6) }); this.save(); this.repaint();
       } });
   }
-  brush(p) { const g = this.units(this.g); g.save(); g.globalCompositeOperation = 'destination-out'; g.lineCap = 'round'; g.lineWidth = 125; g.strokeStyle = 'rgba(0,0,0,.72)'; g.beginPath(); g.moveTo(...p[0]); g.lineTo(...p.at(-1)); g.stroke(); g.restore(); const last = this.now.marks.filter(m => m.c); if (last.length) this.burst({ x: p.at(-1)[0], y: p.at(-1)[1] }, last[Math.floor(Math.random() * last.length)].c, 4); }
+  brush(p) { for (const g of [this.cg, this.g]) { this.units(g); g.save(); g.globalCompositeOperation = 'destination-out'; g.lineCap = 'round'; g.lineWidth = 125; g.strokeStyle = 'rgba(0,0,0,.72)'; g.beginPath(); g.moveTo(...p[0]); g.lineTo(...p.at(-1)); g.stroke(); g.restore(); } const last = this.now.marks.filter(m => m.c); if (last.length) this.burst({ x: p.at(-1)[0], y: p.at(-1)[1] }, last[Math.floor(Math.random() * last.length)].c, 4); }
   /** One tap takes back the last thing she poured. */
   undo() {
     if (this.now.done && !this.now.marks.some((m, i) => m.k === 'line' && m.one)) { this.showSweep(); return; } const i = this.now.marks.findLastIndex(m => ['line', 'fill', 'patch', 'wipe', 'flower'].includes(m.k)); if (i < 0) { this.wiggle(this.broom); return; }
-    const m = this.now.marks[i]; this.now.marks = this.now.marks.slice(0, i).concat(this.now.marks.slice(i + 1).filter(x => x.k === 'diya')); if (m.c && m.p) this.burst({ x: m.p[0][0], y: m.p[0][1] }, m.c, 12); this.play('broom'); this.repaint(); this.save(); this.lampReady();
+    const m = this.now.marks[i]; this.now.marks = this.now.marks.slice(0, i).concat(this.now.marks.slice(i + 1).filter(x => x.k === 'diya')); if (m.c && m.p) this.burst({ x: m.p[0][0], y: m.p[0][1] }, m.c, 12); this.play('broom'); this.repaint(m.k === 'patch' ? 'colour' : m.k === 'wipe' ? 'all' : 'lines'); this.save(); this.lampReady();
   }
   sweepAway() {
     const old = this.now; if (old.done || linesIn(old) >= 3) this.s.kept = [...this.s.kept, { ...old }].slice(-KEPT); const all = old.marks.filter(m => m.c); for (let i = 0; i < 90 && !calm(); i++) this.burst({ x: MID + (Math.random() - .5) * 800, y: MID + (Math.random() - .5) * 800 }, all.length ? all[i % all.length].c : 'white', 2);
@@ -306,7 +308,7 @@ class Step {
   }
   setNight(v) { this.dark = v; const night = v > .5; this.root.classList.toggle('is-evening', night); const face = night ? poseArt('ba', 'clapping-barefoot') : HERE + 'ba-pour.webp'; if (!this.baPic.src.endsWith(face)) this.baPic.src = face; this.drawShade(); }
   drawShade(t = 0) {
-    const g = this.sg; if (!g || !this.L) return; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.shade.width, this.shade.height); if (this.dark < .02) return; g.globalCompositeOperation = 'source-over'; g.fillStyle = `rgba(20,12,58,${this.dark})`; g.fillRect(0, 0, this.shade.width, this.shade.height); this.units(g); g.globalCompositeOperation = 'destination-out';
+    const g = this.sg; if (!g || !this.L) return; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.shade.width, this.shade.height); if (this.dark < .02) return; g.globalCompositeOperation = 'source-over'; g.fillStyle = `rgba(20,12,58,${this.dark})`; g.fillRect(0, 0, this.shade.width, this.shade.height); this.units(g, this.soft); g.globalCompositeOperation = 'destination-out';
     for (const [i, l] of this.lamps.entries()) if (l.lit) { const r = 200 + Math.sin(t / 130 + i * 2.1) * 9, h = g.createRadialGradient(l.x, l.y, 4, l.x, l.y, r); h.addColorStop(0, 'rgba(0,0,0,.95)'); h.addColorStop(.45, 'rgba(0,0,0,.6)'); h.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = h; g.fillRect(l.x - r, l.y - r, r * 2, r * 2); }
     // All of them together light her whole flower, a little brighter with each one.
     const some = this.lamps.length ? this.lamps.filter(l => l.lit).length / this.lamps.length : 0; if (some) { const h = g.createRadialGradient(MID, MID, 60, MID, MID, 640); h.addColorStop(0, `rgba(0,0,0,${.86 * some})`); h.addColorStop(.72, `rgba(0,0,0,${.8 * some})`); h.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = h; g.fillRect(-200, -200, 1400, 1400); }
@@ -314,7 +316,7 @@ class Step {
     for (const [i, l] of this.lamps.entries()) if (l.lit) { const r = 120 + Math.sin(t / 110 + i) * 7, h = g.createRadialGradient(l.x, l.y - 12, 2, l.x, l.y - 12, r); h.addColorStop(0, 'rgba(255,196,84,.42)'); h.addColorStop(1, 'rgba(255,170,60,0)'); g.fillStyle = h; g.fillRect(l.x - r, l.y - r - 12, r * 2, r * 2); }
   }
   async evening() {
-    const first = !this.now.done; this.now.done = true; if (first) { this.now.day = session.today(); this.s.made++; if ((this.joined || 0) >= 2) this.s.rung = Math.min(5, this.s.rung + 1); this.joined = 0; } this.save(); this.dots = []; this.lampReady(); this.busy = true; this.play('mandir_done');
+    const first = !this.now.done; this.now.done = true; if (first) { this.now.day = session.today(); void import('../asks.js').then(x => x.bring('rangoli', this.now)).catch(() => {}); this.s.made++; if ((this.joined || 0) >= 2) this.s.rung = Math.min(5, this.s.rung + 1); this.joined = 0; } this.save(); this.dots = []; this.lampReady(); this.busy = true; this.play('mandir_done');
     const come = first ? ['dada', 'mama', 'veer', 'daddy', 'hiralba'].slice(0, 4) : ['dada', 'mama']; for (const [i, who] of come.entries()) { await this.wait(i ? 420 : 500); if (!this.alive) return; this.bring(who, i); }
     await this.wait(1700); if (!this.alive) return; for (const p of this.people) p.cheer(); this.play('cheer'); this.hopBa(); await this.wait(2100); if (!this.alive) return; this.busy = false; if (first) void this.chellar(catPlan(this.s.made, this.s.cat)); else this.later(() => this.sendAll(), 5000);
   }
@@ -356,7 +358,7 @@ class Step {
   /** Straight through the middle of everything, each paw a different colour. */
   async through(c, y) {
     const cs = [...new Set(this.now.marks.filter(m => m.c).map(m => m.c))], paint = cs.length ? cs : ['pink']; c.img.src = HERE + 'chellar-paws.webp'; let swish = 0;
-    const step = (x, py, i) => { const m = { k: 'paw', c: paint[i % paint.length], x: Math.round(x), y: Math.round(py + (i % 2 ? 24 : -20)), a: 3.14 }; this.now.marks.push(m); const g = this.units(this.g); g.save(); g.globalCompositeOperation = 'destination-out'; g.fillStyle = 'rgba(0,0,0,.85)'; g.beginPath(); g.arc(m.x, m.y, 36, 0, TAU); g.fill(); g.restore(); paintPaw(g, m); this.play('patter'); this.burst(m, m.c, 5); if ((i === 4 || i === 8) && swish < 2) { swish++; this.now.marks.push({ k: 'wipe', w: 84, p: [[Math.round(x + 40), Math.round(py - 40)], [Math.round(x + 10), Math.round(py - 96)], [Math.round(x + 52), Math.round(py - 140)]] }); this.repaint(); this.play('broom'); } };
+    const step = (x, py, i) => { const m = { k: 'paw', c: paint[i % paint.length], x: Math.round(x), y: Math.round(py + (i % 2 ? 24 : -20)), a: 3.14 }; this.now.marks.push(m); this.walls = null; tread(this.units(this.cg), m); tread(this.units(this.g), m); paintPaw(this.g, m); this.play('patter'); this.burst(m, m.c, 5); if ((i === 4 || i === 8) && swish < 2) { swish++; const w = { k: 'wipe', w: 84, p: [[Math.round(x + 40), Math.round(py - 40)], [Math.round(x + 10), Math.round(py - 96)], [Math.round(x + 52), Math.round(py - 140)]] }; this.now.marks.push(w); wipe(this.units(this.cg), w); wipe(this.units(this.g), w); this.play('broom'); } };
     for (const p of this.people) { p.img.src = poseArt(p.who, p.who === 'dada' ? 'ears' : 'looking'); p.n.animate?.([{ translate: '0 0' }, { translate: '0 -26px' }, { translate: '0 0' }], { duration: 300 }); } this.say('rg_cat'); await this.walkCat(c, 260, y + 30, 3000, step); if (!this.alive) return; c.img.src = HERE + 'chellar-sit.webp'; this.play('purr'); await this.wait(1900); if (!this.alive) return; for (const p of this.people) p.cheer(); this.play('giggle'); c.img.src = HERE + 'chellar-paws.webp'; await this.walkCat(c, -330, y + 60, 1500, (x, py, i) => step(x, py, i + 9)); this.repaint(); this.save();
   }
   /** Right over the top, clean as anything, and into the powder. */
@@ -373,8 +375,7 @@ class Step {
 
   // ------------------------------------------------------------------ dots, falling powder, flicker
   tick(now) {
-    if (this.alive && !this.live && this.L && now - (this.cared || 0) > 2000) { this.cared = now; const all = [this.floor, this.shade, this.air]; if (!all.every(beats)) { all.forEach(renew); this.arrange(); } }
-    if (!this.alive) return; this.frame = requestAnimationFrame(t => this.tick(t)); if (document.hidden) return; const g = this.ag, dt = Math.min(40, now - (this.last || now)); this.last = now; const busy = this.bits.length || this.dots.length || this.gap || this.wasBusy; if (busy) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.air.width, this.air.height); this.units(g); }
+    if (!this.alive) return; this.frame = requestAnimationFrame(t => this.tick(t)); if (document.hidden) return; const g = this.ag, dt = Math.min(40, now - (this.last || now)); this.last = now; const busy = this.bits.length || this.dots.length || this.gap || this.wasBusy; if (busy) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.air.width, this.air.height); this.units(g, 1); }
     for (const d of this.dots) { if (now < d.at) continue; const pop = Math.min(1, (now - d.at) / 180), first = d === this.dots.find(x => !x.on); for (const k of this.only || Array.from({ length: this.now.fold }, (_, i) => i)) { const p = turn(d, k, this.now.fold), front = k === (this.only?.[0] ?? 0); if (d.on) continue; const beat = first && front ? 1 + Math.sin(now / 190) * .22 : 1; g.globalAlpha = front ? 1 : .5; g.fillStyle = first && front ? '#ffe37a' : '#fff8ee'; g.beginPath(); g.arc(p.x, p.y, (front ? 12.5 : 8) * pop * beat, 0, TAU); g.fill(); } } g.globalAlpha = 1;
     if (this.gap && now > this.gap.at) for (const e of this.gap.ends) { g.fillStyle = '#ffe37a'; g.strokeStyle = '#7d3f2f'; g.lineWidth = 4; g.beginPath(); g.arc(e.x, e.y, 15 * (1 + Math.sin(now / 170) * .22), 0, TAU); g.fill(); g.stroke(); }
     this.bits = this.bits.filter(b => now - b.born < b.life); for (const b of this.bits) { b.x += b.vx * dt; b.y += b.vy * dt; g.globalAlpha = Math.max(0, 1 - (now - b.born) / b.life); g.fillStyle = POWDERS[b.c][0]; g.fillRect(b.x, b.y, b.s, b.s); } g.globalAlpha = 1; this.wasBusy = this.bits.length || this.dots.length || this.gap;
