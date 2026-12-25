@@ -1,0 +1,51 @@
+// paths.js - the six stretches of one caterpillar's day, as lines a hand can learn.
+// Pure data. A stretch is 100 wide; y 52 is the ground (he walks on it between them), up is
+// smaller. `leaves` are where along the line he eats, 0..1. Three in each: with the two he
+// is born with that makes twenty of him at the end, and she can count to twenty.
+export const GROUND = 52, PITCH = 106.4, STEP = 1;
+// He stands a little way in, so all of his face shows and her finger has room beside it.
+export const START = 9, WIDE = 0.915;
+
+const line = (...points) => points.map(([x, y]) => ({ x, y }));
+const wave = (from, to, f) => Array.from({ length: 241 }, (_, i) => { const u = i / 240; return { x: from + (to - from) * u, y: f(u) }; });
+const soft = u => u * u * (3 - 2 * u);
+/** Evenly spaced along the line, so "how far has he got" is an index. */
+export function evenly(points, step = STEP) {
+  const out = [{ ...points[0] }]; let carry = 0;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1], b = points[i], d = Math.hypot(b.x - a.x, b.y - a.y); if (!d) continue;
+    let at = step - carry; for (; at <= d; at += step) out.push({ x: a.x + (b.x - a.x) * at / d, y: a.y + (b.y - a.y) * at / d });
+    carry = d - (at - step);
+  }
+  const end = points.at(-1), last = out.at(-1); if (Math.hypot(end.x - last.x, end.y - last.y) > 0.2) out.push({ ...end });
+  return out;
+}
+
+const hills = wave(3, 97, u => GROUND - 34 * Math.sin(Math.PI * Math.min(1, u * 2 % 1 || (u ? 1 : 0))) ** 0.9);
+const waves = wave(3, 97, u => { const low = GROUND - 8 * soft(Math.min(1, u * 5)) * soft(Math.min(1, (1 - u) * 5)); return low - 13 + 13 * Math.cos(u * Math.PI * 8); });
+const zigzag = line([3, 52], [17, 14], [31, 46], [45, 14], [59, 46], [73, 14], [97, 52]);
+// Three loops, the way cursive e and l go round: up on the right, over the top, down on the left.
+const loops = (() => {
+  const out = line([3, 52], [9, 52]), n = 180, a = 26 / (Math.PI * 2);
+  for (let i = 0; i <= n; i++) { const t = i / n * Math.PI * 6; out.push({ x: 11 + a * t + 12 * Math.sin(t), y: 49 - 18 * (1 - Math.cos(t)) }); }
+  return [...out, ...line([97, 52])];
+})();
+// In along the ground and round, and round: the shell of somebody who is asleep.
+const spiral = (() => {
+  const cx = 55, cy = 28, out = line([3, 52], [26, 53]), n = 200;
+  for (let i = 0; i <= n; i++) { const u = i / n, r = 25.5 - 19 * u, t = Math.PI / 2 - u * Math.PI * 3.6; out.push({ x: cx + r * 1.05 * Math.cos(t), y: cy + r * Math.sin(t) }); }
+  return out;
+})();
+const stairs = line([3, 52], [27, 52], [27, 33], [53, 33], [53, 14], [82, 14]);
+
+/** In the order he meets them. `reach` narrows what counts where the line lies close to itself
+ * or a straight slope would do instead of the corners. */
+export const LEGS = Object.freeze([
+  { id: 'hills', line: hills, leaves: [0.26, 0.52, 0.77] },
+  { id: 'waves', line: waves, leaves: [0.2, 0.5, 0.8] },
+  { id: 'zigzag', line: zigzag, leaves: [0.17, 0.5, 0.83] },
+  { id: 'loops', line: loops, leaves: [0.21, 0.5, 0.79] },
+  { id: 'spiral', line: spiral, leaves: [0.32, 0.6, 0.85], reach: 0.62 },
+  { id: 'stairs', line: stairs, leaves: [0.2, 0.52, 0.84], reach: 0.7 },
+].map(({ line: way, ...l }) => Object.freeze({ ...l, points: Object.freeze(evenly(way.map(p => ({ x: START + (p.x - 3) * WIDE, y: p.y })))) })));
+export default LEGS;

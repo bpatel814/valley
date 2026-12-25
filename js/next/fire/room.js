@@ -9,6 +9,7 @@ import speech from '../../audio/speech.js';
 import { PenInput } from '../../engine/pen.js';
 import { attach as attachLook } from '../stroke-look.js';
 import { soundFor } from '../stand-in.js';
+import { quickTaps } from '../quick-tap.js';
 import { Rescue } from './scene.js';
 import { paint, paintBack } from './paint.js';
 import { SOURCES, STUCK, GUESTS, SITTERS } from './plan.js';
@@ -62,7 +63,7 @@ class FireRoom {
     this.ctx = this.stage.getContext('2d');
     this.look = attachLook(this.lookHost, { toPage: p => { const S = this.act.L.S; return { x: (p[0] ?? p.x) * S, y: (p[1] ?? p.y) * S }; }, bus: false, trail: false, surface: 'scene' });
     this.pen = new PenInput(this.stage, { allowFinger: !settings.get().penOnly, restingTouch: true, onStrokeStart: pt => this.down(pt), onStrokeMove: pt => this.move(pt), onStrokeEnd: (_p, info) => this.up(info) });
-    this.offs = [bus.on('settings:changed', () => this.pen?.setAllowFinger(!settings.get().penOnly))];
+    this.offs = [quickTaps(this.stage, this.pen, p => { if (this.alive && !this.pen.drawing) { this.down(p); this.up({}); } }), bus.on('settings:changed', () => this.pen?.setAllowFinger(!settings.get().penOnly))];
     this.newAct(plan, save.now);
     this.resize = new ResizeObserver(() => { if (!this.pen?.drawing) this.arrange(); else this.moved = true; }); this.resize.observe(root);
     this.arrange(); this.mark(); root.dataset.ready = 'true';

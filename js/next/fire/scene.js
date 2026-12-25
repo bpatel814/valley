@@ -375,7 +375,7 @@ export class Rescue {
     r.d -= Math.max(.75, this.path.total / 3.4) * dt / 1000 * (this.calm ? 3 : 1);
     if (Math.floor(r.d / .22) !== r.beat) { r.beat = Math.floor(r.d / .22); this.play(r.beat % 2 ? 'whoosh' : 'spring'); }
     if (r.d > 0) return;
-    this.ride = null; this.stuck.home = this.clock; this.play('boing'); this.play('mandir_trumpet'); this.wobble.engine = this.clock; this.setFace('laugh', 1500);
+    this.ride = null; this.stuck.home = this.clock; this.play('boing'); this.wobble.engine = this.clock; this.setFace('laugh', 1500);
     this.cue(1100, () => this.slurp(3));
   }
 
@@ -426,7 +426,7 @@ export class Rescue {
     if (all.length < 8) return;
     const path = measure(all), ms = clamp(path.total / .75, 4, 8.5) * 1000; this.parade = { path, roads, at: this.clock + 300, ms: this.calm ? 900 : ms };
     this.cue(300, () => this.play('mandir_trumpet')); for (let i = 1; i < 6; i++) this.cue(300 + ms * i / 6, () => this.play(i % 2 ? 'patter' : 'giggle'));
-    this.cue(400 + ms, () => { this.play('mandir_trumpet'); this.play('cheer'); });
+    this.cue(400 + ms, () => { this.play('mandir_trumpet'); });
   }
 
   // --------------------------------------------------------------------- the clock

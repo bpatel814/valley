@@ -72,7 +72,7 @@ class Along {
   // --------------------------------------------------------------- a picture is asked for
   async open(pic, resume = null) {
     const turn = this.turn = (this.turn || 0) + 1;
-    this.onward?.destroy(); this.onward = null; this.act = null; this.stage.clear(); this.strip?.destroy(); this.strip = null;
+    this.onward?.destroy(); this.onward = null; this.act = null; this.cut = null; cancelAnimationFrame(this.cutting); this.stage.clear(); this.strip?.destroy(); this.strip = null;
     this.pic = pic; this.phase = 'draw'; this.peeks = 0; this.told = false; this.root.dataset.picture = pic.id;
     this.next.hidden = true; this.go.hidden = true; this.hint(null); this.tally.textContent = '';
     const made = this.save.made[pic.id] || [];
@@ -128,11 +128,15 @@ class Along {
     const cut = () => {
       const { lines, flip, has } = linesFrom(coach), done = lines.length && (own || !has || has.size);
       const use = has ? lines.filter(x => !x.f || has.size) : lines;
-      if (this.act) this.act.drawn(done ? new Puppet(this.pic, own ? use.map(x => ({ ...x, f: undefined })) : use, { flip, has: own ? null : has }) : new Puppet(this.pic, []), matched, fresh);
+      if (this.act) this.act.drawn(done ? new Puppet(this.pic, own ? use.map(x => ({ ...x, f: undefined })) : use, { flip, has: own ? null : has, from: this.act.puppet }) : new Puppet(this.pic, []), matched, fresh);
     };
-    cancelAnimationFrame(this.cutting);
-    if (first || fresh.length) cut(); else this.cutting = requestAnimationFrame(() => { if (this.alive && this.strip && this.phase === 'draw') cut(); });
+    // Her line settles on the page first; the scissors come a frame later.
+    const late = this.cut; cancelAnimationFrame(this.cutting); this.cut = null; if (late?.fresh.length) { late(); }
+    if (first) return cut();
+    this.cut = Object.assign(cut, { fresh }); this.cutting = requestAnimationFrame(() => setTimeout(() => this.snip(cut), 0));
   }
+  /** Cut now, if that is still to do. */
+  snip(only = this.cut) { if (!only || this.cut !== only) return; this.cut = null; if (this.alive && this.strip && this.phase === 'draw') only(); }
   get whole() { const c = this.strip?.coach; return !!c && (this.pic.id === 'own' ? c.strokes.length > 0 : c.done); }
   setGo() {
     const on = this.whole && this.phase === 'draw'; if (!this.go.hidden === on) return;
@@ -149,7 +153,7 @@ class Along {
 
   // --------------------------------------------------------------- off it goes
   async send() {
-    if (this.phase !== 'draw' || !this.whole || this.strip._live) return;
+    if (this.phase !== 'draw' || !this.whole || this.strip._live) return; this.snip();
     this.phase = 'play'; const turn = this.turn, { lines, flip } = linesFrom(this.strip.coach), own = this.pic.id === 'own', result = own ? { how: 'alone' } : this.strip.coach.result(0);
     const helped = result.how === 'helped' || this.peeks > 1, puppet = this.act.puppet;
     this.finished({ lines, flip, how: helped ? 'helped' : result.how, helped, puppet, own });

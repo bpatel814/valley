@@ -101,6 +101,19 @@ function cleanup(visit) {
   try { visit.screen.unmount?.(); }
   catch (error) { console.error('[router] cleanup', visit.id, error); }
 }
+// Safari keeps a removed canvas's pixels until it next tidies up by itself. A room here has
+// 15 to 50 MB of them, so an afternoon of going in and out could fill a 4 GB iPad and reload
+// the page. Hand them back once the room has gone. Leaving already waited for its saving; the
+// few seconds are for anything still finishing, and a canvas back on a page is left alone.
+export const CANVAS_REST_MS = 6000;
+export function releaseCanvases(host, wait = CANVAS_REST_MS) {
+  if (!host?.querySelectorAll) return;
+  const timer = setTimeout(() => {
+    if (host.isConnected) return;
+    for (const canvas of host.querySelectorAll('canvas')) if (!canvas.isConnected) canvas.width = canvas.height = 0;
+  }, wait);
+  timer?.unref?.();
+}
 function animate(el, keyframes, duration) {
   if (!el?.animate || !duration) return Promise.resolve();
   const a = el.animate(keyframes, { duration, easing: EASE });
@@ -193,6 +206,7 @@ export async function go(id, params = {}, opts = {}) {
   } finally {
     doneWaiting();
     old?.host.remove();
+    releaseCanvases(old?.host);
     el.style.pointerEvents = '';
     el.classList.remove('is-entering');
     parent.removeAttribute('aria-busy');

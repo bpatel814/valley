@@ -66,7 +66,7 @@ export default class Doorway {
     this.actors.push({ kind, who, at: this.s.clock + delay, ms: t }); return t + delay;
   }
   nextPass() {
-    const s = this.s, kind = this.passes[this.pass]; let t = this.go(kind); s.play({ walk: 'cat_steps', back: 'cat_back', spin: 'cat_spin', cow: 'moo', duck: 'squeak', tiptoe: 'shh' }[kind]);
+    const s = this.s, kind = this.passes[this.pass]; let t = this.go(kind); s.play({ walk: 'cat_steps', back: 'cat_back', spin: 'cat_spin', cow: 'moo', duck: 'quack', tiptoe: 'shh' }[kind]);
     if (this.copy) t = this.go(kind, this.copy, t * .72);
     this.pass++; this.changed(); this.waitAt = s.clock + t + [350, 300, 500, 400][Math.min(3, this.pass - 1)];
     if (kind !== 'walk') s.cue(t * .6, () => { if (this.isOpen) s.play('giggle'); });

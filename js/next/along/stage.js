@@ -118,10 +118,9 @@ export class Stage {
     const g = this.ctx; if (!g || !this.set) return;
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); g.globalAlpha = 1;
     if (this.shake && !this.calm) g.translate(Math.sin(this.t / 21) * this.shake * 7, Math.cos(this.t / 17) * this.shake * 5);
-    g.drawImage(this.set.img, this.set.x, this.set.y, this.set.w, this.set.h);
-    const foot = this.set.y + this.set.h; if (foot < this.H) g.drawImage(this.set.img, 0, this.set.img.height - 5, this.set.img.width, 4, this.set.x, foot - 1, this.set.w, this.H - foot + 2);
+    this.paintPlace(g);
     this.behind?.(g);
-    for (const a of [...this.actors].sort((p, q) => p.z - q.z)) this.show(g, a);
+    for (const a of [...this.actors].sort((p, q) => p.z - q.z)) if (!a.back) this.show(g, a);
     this.before?.(g);
     for (const b of this.bits) {
       g.save(); g.globalAlpha = Math.min(1, 2.4 * (1 - b.t / b.life)); g.translate(this.X(b.x), this.Y(b.y)); g.rotate(b.rot); const r = b.size * this.u; g.fillStyle = b.c;
@@ -130,8 +129,12 @@ export class Stage {
       g.restore();
     }
   }
+  paintPlace(g) {
+    g.drawImage(this.set.img, this.set.x, this.set.y, this.set.w, this.set.h);
+    const foot = this.set.y + this.set.h; if (foot < this.H) g.drawImage(this.set.img, 0, this.set.img.height - 5, this.set.img.width, 4, this.set.x, foot - 1, this.set.w, this.H - foot + 2);
+  }
   show(g, a) {
-    if (a.alpha <= 0) return;
+    if (a.alpha <= 0) return; if (a.raw) { a.draw(g); return; }
     const x = this.X(a.x), y = this.Y(a.y);
     if (a.shadow && a.y < 40) { g.save(); g.globalAlpha = 0.16 * a.alpha * (1 - a.y / 40); g.fillStyle = '#4b3560'; g.beginPath(); g.ellipse(x, this.Y(0) + 1, a.shadow * this.u * (1 - a.y / 120), a.shadow * this.u * 0.2, 0, 0, 7); g.fill(); g.restore(); }
     if (a.puppet) { a.puppet.draw(g, x, y, a.size * this.u, { rot: a.rot, sx: a.sx, sy: a.sy, alpha: a.alpha, pose: a.pose || {}, from: a.from || 'base', mirror: !!a.mirror, only: a.only }); return; }

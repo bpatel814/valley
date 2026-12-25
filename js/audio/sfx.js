@@ -1217,6 +1217,7 @@ const gestures = {
   ink_fix: ['pop', 160, ['wood',.99], ['beep',.55,.065,1.12]],
   ink_done: ['ding', 380, ['snap',.87], ['bell',.62,.058,1.05]],
   ink_undo: ['draw', 140, ['fold',.77,0,1.42]],
+  step: ['tap', 155, ['foot',.77]],
   way_step: ['step', 188, ['foot',.45,0,.89]],
   way_tug: ['unwrap', 420, ['cloth',.50,0,1.13]],
   way_mend: ['place', 250, ['fold',.65,0,1.28], ['wood',.93,.135,.94]],

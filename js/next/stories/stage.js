@@ -5,7 +5,9 @@ import sfx from '../../audio/sfx.js';
 import speech, { hasLocalLine } from '../../audio/speech.js';
 import { PenInput } from '../../engine/pen.js';
 import settings from '../../state/settings.js';
+import { countKey } from './counting.js';
 import { soundFor } from '../stand-in.js';
+import { quickTaps } from '../quick-tap.js';
 import session from '../../state/session.js';
 import bus from '../../world/bus.js';
 
@@ -25,6 +27,8 @@ export function picture(file) {
 export const forget = () => box.clear();
 export async function pictures(files) { const out = {}; await Promise.all(Object.entries(files).map(async ([key, file]) => { out[key] = await picture(file); })); return out; }
 
+/** Which of ten to twenty the family has recorded in English. */
+async function englishTens() { const set = new Set(); await Promise.all(Array.from({ length: 11 }, async (_, i) => { try { if (await hasLocalLine('mkt_count_' + (i + 10))) set.add(i + 10); } catch { /* none here */ } })); return set; }
 const el = (cls, tag = 'div') => Object.assign(document.createElement(tag), { className: cls });
 
 /** Painting helpers over one 2d context, in story units. */
@@ -63,11 +67,12 @@ export class Stage {
     this.back = el('sr-back', 'canvas'); this.top = el('sr-stage', 'canvas'); host.append(this.back, this.top);
     this.ctx = this.top.getContext('2d'); this.brush = new Brush(this.ctx, this.images);
     this.pen = new PenInput(this.top, { allowFinger: !settings.get().penOnly, restingTouch: true, onStrokeStart: p => this.down(p), onStrokeMove: p => this.move(p), onStrokeEnd: (_a, info) => this.up(info) });
+    this.taps = quickTaps(this.top, this.pen, p => { if (this.alive && !this.hand) { this.down(p); this.up({}); } });
     this.off = bus.on('settings:changed', () => this.pen?.setAllowFinger(!settings.get().penOnly));
     this.watch = new ResizeObserver(() => { if (this.hand) this.turned = true; else this.arrange(); }); this.watch.observe(host);
     this.prior = performance.now(); this.tick = this.tick.bind(this); this.raf = requestAnimationFrame(this.tick);
   }
-  async open(story) { const files = typeof story.files === 'function' ? story.files() : story.files; Object.assign(this.images, await pictures(files)); if (!this.alive) return false; this.story = story; this.cues = []; this.hand = null; story.stage = this; this.W = 0; this.arrange(); story.start?.(); return true; }
+  async open(story) { const files = typeof story.files === 'function' ? story.files() : story.files; const [art, recorded] = await Promise.all([pictures(files), this.recorded || englishTens()]); Object.assign(this.images, art); this.recorded = recorded; if (!this.alive) return false; this.story = story; this.cues = []; this.hand = null; story.stage = this; this.W = 0; this.arrange(); story.start?.(); return true; }
   close() { this.story?.stop?.(); this.story = null; this.cues = []; this.hand = null; sfx.stopScratch?.(); speech.cancel?.(); this.ctx.clearRect(0, 0, this.top.width, this.top.height); }
   arrange() {
     const W = this.host.clientWidth, H = this.host.clientHeight; this.turned = false; if (!W || !H || !this.story || (W === this.W && H === this.H)) return;
@@ -81,17 +86,11 @@ export class Stage {
   drop(c) { this.cues = this.cues.filter(x => x !== c); }
   play(name) { if (this.alive) { try { sfx.play(soundFor(name)); } catch { /* a missing sound never stops play */ } } }
   /** Button counts answer on press. Other lines wait for a free hand. */
-  async say(key, { button = false } = {}) {
-    const story = this.story, run = this.voiceRun = (this.voiceRun || 0) + 1;
-    const ready = () => this.alive && (!this.hand || (button && this.hand.button));
-    if (!ready()) return;
-    // Share the shop's local count recordings. The larger digits have no bundled English take.
-    const n = /^(?:digit|mkt_count)_(1\d|20)$/.exec(key)?.[1];
-    if (n) key = (await hasLocalLine('mkt_count_' + n) ? 'mkt_count_' : 'gu_count_') + n;
-    if (ready() && this.story === story && this.voiceRun === run) void speech.say(key);
-  }
+  say(key, { button = false } = {}) { if (key && this.alive && (!this.hand || (button && this.hand.button))) void speech.say(key); }
+  /** A number out loud. The story settles the language once for the whole count (counting.js). */
+  number(n, tongue, o) { this.say(countKey(n, tongue, this.recorded), o); }
   unit(p) { return [p.x / this.S, p.y / this.S]; }
-  down(p) { if (!this.story) return; const at = this.unit(p); this.hand = { from: at, at, moved: 0, held: false, points: [at] }; this.voiceRun = (this.voiceRun || 0) + 1; speech.cancel?.(); this.hand.taken = this.story.begin?.(at, this.hand) !== false; bus.emit('stroke:start', { screen: 'story-room' }); }
+  down(p) { if (!this.story) return; const at = this.unit(p); this.hand = { from: at, at, moved: 0, held: false, points: [at] }; speech.cancel?.(); this.hand.taken = this.story.begin?.(at, this.hand) !== false; bus.emit('stroke:start', { screen: 'story-room' }); }
   move(p) { const h = this.hand; if (!h || !this.story) return; const at = this.unit(p), d = far(at, h.at); if (d < .003) return; h.moved += d; h.last = h.at; h.at = at; h.points.push(at); if (h.taken) { this.story.extend?.(at, h); if (h.inking) sfx.scratch?.(p.v); } }
   up(info) { const h = this.hand; this.hand = null; sfx.stopScratch?.(); bus.emit('stroke:end', { screen: 'story-room' }); if (h && this.story) { if (info.discarded) this.story.cancel?.(h); else if (h.moved < .03) this.story.tap?.(h.from, h); else if (h.taken) this.story.lift?.(h.at, h); } if (this.turned) this.arrange(); }
   tick(now) {
@@ -111,7 +110,7 @@ export class Stage {
     const w = S * .125 * (press ? .92 : 1); g.drawImage(img, x * S - w * .3, y * S - w * .08, w, w * img.height / img.width); g.restore();
   }
   busy() { return !!this.hand; }
-  destroy() { this.alive = false; this.close(); cancelAnimationFrame(this.raf); this.watch.disconnect(); this.pen.destroy(); this.off?.(); }
+  destroy() { this.alive = false; this.close(); cancelAnimationFrame(this.raf); this.watch.disconnect(); this.taps(); this.pen.destroy(); this.off?.(); }
 }
 /** Stalls, not the clock: called every frame, true twice at most until `key` changes. */
 export class Patience {

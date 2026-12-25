@@ -1,0 +1,10 @@
+/* crawl.css - the caterpillar's garden. Everything but the number is painted on one canvas. */
+.cg { position: absolute; inset: 0; overflow: hidden; background: #9fbdf5; -webkit-user-select: none; user-select: none; }
+.cg-land { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+.cg .mute { left: 112px; right: auto; }
+.hand-left .cg .mute { left: auto; right: 16px; }
+.cg .control-caption { display: none; }
+.cg-tally { position: absolute; z-index: 3; left: 50%; top: 3%; min-width: 96px; translate: -50% 0; color: #fffdf6; font: 800 clamp(64px, 12vmin, 108px)/1 ui-rounded, "Arial Rounded MT Bold", system-ui, sans-serif; text-align: center; -webkit-text-stroke: 10px #4a3b34; paint-order: stroke fill; opacity: 0; pointer-events: none; }
+.cg-tally.is-new { animation: cg-tally 1.4s; }
+@keyframes cg-tally { 0% { opacity: 0; transform: scale(.3); } 14% { opacity: 1; transform: scale(1.18); } 24%, 72% { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-14px); } }
+@media (prefers-reduced-motion: reduce) { .cg-tally.is-new { animation-timing-function: steps(2, jump-none); } }

@@ -143,7 +143,7 @@ class Clinic {
     const result = tryHelp(this.cause, id);
     if (id === 'bandage') {
       // A bandage goes exactly where she puts it, on anybody. On the owie it is the right one.
-      const where = spot || this.friend.spot && this.why.sign === 'owie' && this.friend.spot || [50, 40]; this.stick(where);
+      const where = spot || (this.why.sign === 'owie' && this.friend.spot) || this.friend.paw || [50, 40]; this.stick(where);
       if (result.better && this.near(where, this.friend.spot, .2)) { this.better(); return; }
       this.wrong++; this.leanIn(3200); this.later(() => { if (!this.solved) this.hop(this.body, .5); }, 300); return;
     }

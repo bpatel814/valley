@@ -4,6 +4,7 @@
 // The card says how old they really are. Too few, too many: she can see it on his face,
 // draw one more, or pinch one out. Then she blows, and he gets younger candle by candle.
 import { clamp, ease, lerp, far, pop, INKS, Patience, TAU } from './stage.js';
+import { tongueFor } from './counting.js';
 
 export const WHO = Object.freeze({
   bear: { ages: [[2, 'baby'], [6, 'self'], [10, 'grown'], [99, 'old']], wants: [6, 9, 3, 12], voice: 'giggle' },
@@ -65,7 +66,7 @@ export default class Birthday {
     if (this.phase === 'blow') { this.blowAt(p); return; }
     if (this.phase !== 'candles') { this.jolt = s.clock; return; }
     this.wait(); const lit = this.flameAt(p) || this.candleAt(p); if (lit) { this.pinch(lit); return; }
-    if (far(p, this.card) < .13) { this.cardJump = s.clock; s.say('digit_' + this.want); s.play('tap'); return; }
+    if (far(p, this.card) < .13) { this.cardJump = s.clock; this.speak(this.want); s.play('tap'); return; }
     if (far(p, [this.seat[0], this.seat[1] - this.size * .5]) < this.size * .5) { this.hop = s.clock; s.play(WHO[this.who].voice); return; }
     this.jolt = s.clock; s.play('shop_wobble');
   }
@@ -73,7 +74,7 @@ export default class Birthday {
   choose(who) {
     if (this.phase !== 'choose') return; const s = this.s;
     this.who = who; this.want = wanted(who, this.times[who] || 0); this.phase = 'candles'; this.chosenAt = s.clock; this.fromX = this.friends().find(f => f.who === who).x;
-    s.play('cheer'); this.arriveCake(700); s.cue(1500, () => { this.cardJump = s.clock; s.play('unwrap'); }); s.cue(1900, () => { s.say('digit_' + this.want); }); this.changed(); this.tools();
+    s.play('cheer'); this.arriveCake(700); s.cue(1500, () => { this.cardJump = s.clock; s.play('unwrap'); }); s.cue(1900, () => { this.speak(this.want); }); this.changed(); this.tools();
   }
 
   // -------------------------------------------------------------------- candles
@@ -90,9 +91,11 @@ export default class Birthday {
   count(pinched = false) {
     const s = this.s, n = this.marks.length, age = ageOf(this.who, n), was = this.age || 'self'; this.age = age;
     if (age !== was) s.cue(pinched ? 60 : 320, () => { this.changeAt = s.clock; s.play(age === 'baby' ? 'baby_laugh' : age === 'old' ? 'hoho' : age === 'grown' ? 'shop_hmm' : 'pop'); });
-    s.cue(420, () => { if (this.phase === 'candles' && this.marks.length === n && n) s.say(n <= 5 ? 'mkt_count_' + n : 'digit_' + n); });
+    s.cue(420, () => { if (this.phase === 'candles' && this.marks.length === n && n) this.speak(n); });
     this.changed(); this.tools(); this.wait();
   }
+  /** This cake's language: settled by the number on the card, then kept for every candle. */
+  speak(n) { this.s.number(n, this.tongue ||= tongueFor(this.want, this.visits, this.s.recorded)); }
   wait() { this.quietAt = this.s.clock; }
   flameAt(p) { return this.marks.find(m => { const q = this.toPage(this.wick(m)); return far(p, [q[0], q[1] - .02]) < .045; }) || null; }
   candleAt(p) { return this.marks.find(m => m.p.some(q => far(this.toPage(q), p) < .03)) || null; }
@@ -137,7 +140,7 @@ export default class Birthday {
     const s = this.s, second = this.patience.shown > 1;
     if (this.phase === 'choose') { const f = this.friends()[1]; s.point({ tap: [f.x, f.y - .2] }); return; }
     if (this.phase === 'blow') { const y = this.topY - .2; s.point({ road: [[this.cx - .28, y], [this.cx, y - .02], [this.cx + .28, y]] }); return; }
-    this.cardJump = s.clock; if (!second) { s.say('digit_' + this.want); return; }
+    this.cardJump = s.clock; if (!second) { this.speak(this.want); return; }
     if (this.marks.length > this.want) { const q = this.toPage(this.wick(this.marks.at(-1))); s.point({ tap: [q[0], q[1] - .02] }); } else { const x = this.cx + ((this.marks.length * .37) % .5 - .25) * this.cw; s.point({ road: [[x, this.topY - .2], [x, this.topY - .1], [x, this.topY]] }); }
   }
   state() { return this.who ? { who: this.who, want: this.want, marks: this.marks.map(m => ({ c: m.c, p: m.p.map(([x, y]) => [Math.round(x * 1000), Math.round(y * 1000)]) })) } : null; }

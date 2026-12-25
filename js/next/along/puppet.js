@@ -88,14 +88,17 @@ const canvasOf = size => Object.assign(document.createElement('canvas'), { width
 
 export class Puppet {
   /** lines: [{ c, f, pts: [{ x, y }] }] on the picture's own 0..100 page. */
-  constructor(picture, lines, { has = null, flip = false } = {}) {
+  constructor(picture, lines, { has = null, flip = false, from = null } = {}) {
     this.picture = picture; this.flip = !!flip;
     this.lines = sortInk(picture, lines, has);
     this.box = boundsOf(this.lines);
     this.layers = [];
     for (const name of ['body', ...new Set(picture.parts.map(p => p.layer).filter(Boolean))]) {
       const own = this.lines.filter(l => l.layer === name);
-      if (own.length) this.layers.push(this._cut(name, own, picture.parts.find(p => p.layer === name)));
+      if (!own.length) continue;
+      // A part she did not touch is already cut out: only the new one costs anything.
+      const key = own.map(l => { const a = l.pts[0], b = l.pts.at(-1); return [l.c, l.f || 0, l.pts.length, a.x, a.y, b.x, b.y].join(); }).join('|'), kept = from?.picture === picture && from.layers.find(l => l.name === name && l.key === key && !l.bitten);
+      this.layers.push(kept || Object.assign(this._cut(name, own, picture.parts.find(p => p.layer === name)), { key }));
     }
   }
 
@@ -158,7 +161,7 @@ export class Puppet {
   /** Take a bite out of every layer, for good. Page units. */
   bite(x, y, r) {
     for (const layer of this.layers) {
-      const g = layer.canvas.getContext('2d'); if (!g) continue;
+      const g = layer.canvas.getContext('2d'); if (!g) continue; layer.bitten = true;
       g.save(); g.globalCompositeOperation = 'destination-out';
       for (const [dx, dy, s] of [[0, 0, 1], [-0.7, 0.35, 0.62], [0.7, 0.35, 0.62], [0, 0.75, 0.55]]) { g.beginPath(); g.arc((x + dx * r + PAD) * PX, (y + dy * r + PAD) * PX, r * s * PX, 0, 7); g.fill(); }
       g.restore();

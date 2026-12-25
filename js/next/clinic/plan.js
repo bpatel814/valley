@@ -29,11 +29,11 @@ export const FRIENDS = Object.freeze({
   bear: who('bear', { shiver: ART + 'next/clinic/bear-chilly.webp', sneeze: DOC + 'bear-sneezy.webp', tummy: DOC + 'bear-poorly.webp', owie: DOC + 'bear-scrape.webp' }, { spot: [76, 73] }),
   kitty: who('kitty', { shiver: ART + 'next/clinic/kitty-chilly.webp', sneeze: DOC + 'kitty-sneezy.webp', owie: DOC + 'kitty-poorly.webp' }, { spot: [37, 16] }),
   // Painted with her paw at her mouth. Her own painted claws go on top once she has them.
-  kitten: { id: 'kitten', signs: { nibble: ART + 'next/clinic/kitten-nibble.webp' }, well: ART + 'next/clinic/kitten-nibble.webp', chest: [54, 64], arm: [84, 60], ear: [78, 17], tummy: [50, 78], sound: 'meow' },
+  kitten: { id: 'kitten', signs: { nibble: ART + 'next/clinic/kitten-nibble.webp' }, well: ART + 'next/clinic/kitten-well.webp', chest: [54, 64], arm: [84, 60], ear: [78, 17], tummy: [50, 78], paw: [27, 60], sound: 'meow' },
   chellar: who('chellar', { shiver: DOC + 'chellar-chilly.webp', sneeze: DOC + 'chellar-sneezy.webp', owie: DOC + 'chellar-poorly.webp' }, { spot: [70, 51] }),
   daddy: who('daddy', { sneeze: DOC + 'daddy-poorly.webp' }, { tall: true }),
   dada: who('dada', { tummy: ART + 'people/dada/snowman.webp', owie: DOC + 'dada-poorly.webp' }, { tall: true, spot: [43, 12], tummy: [50, 48] }),
-  mama: who('mama', { shiver: DOC + 'mama-chilly.webp', owie: DOC + 'mama-cut.webp' }, { tall: true, spot: [80, 35] }),
+  mama: who('mama', { shiver: ART + 'next/clinic/mama-chilly.webp', owie: DOC + 'mama-cut.webp' }, { tall: true, spot: [80, 35] }),
   caterpillar: who('caterpillar', { sneeze: DOC + 'caterpillar-sneezy.webp' }, { well: ART + 'characters/caterpillar_happy.webp' }),
   pip: who('pip', { owie: DOC + 'pip-scrape.webp' }, { well: ART + 'characters/pip_happy.webp', spot: [85, 75] }),
 });

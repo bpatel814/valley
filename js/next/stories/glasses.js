@@ -75,7 +75,7 @@ export default class Glasses {
     const s = this.s; q.held = false; const free = this.spots.filter(o => !this.pairs.some(k => k.on === o.id)), o = free.find(f => Math.abs(q.x - f.x) < .15 && q.y > f.y - FRIENDS[f.id].h * 1.08 && q.y < f.y + .02); if (!o) { q.back = s.clock; q.from = [q.x, q.y]; s.play('place'); return; }
     // Near the eyes is on the eyes; anywhere else is where she put them.
     q.on = o.id; q.dx = q.x - o.x; q.dy = (o.y - q.y) / FRIENDS[o.id].h; q.at = s.clock; o.jump = s.clock; const f = FRIENDS[o.id], face = q.dy > .55 && Math.abs(q.dx) < .11; if (face) { q.dx = f.eye[0] * f.h; q.dy = f.eye[1]; q.a = f.a || 0; } s.play(face ? 'sparkle' : 'boing'); s.cue(300, () => s.play(o.id === 'cat' ? 'meow' : 'giggle'));
-    if (this.pairs.every(k => k.on)) { this.phase = 'all'; this.tools(); s.cue(1500, () => { this.finale = s.clock; s.play('chime'); s.play('step'); }); s.cue(3300, () => { this.found = s.clock; s.play('boing'); s.play('market_joke'); }); s.cue(4300, () => s.play('giggle')); s.cue(6000, () => { this.phase = 'end'; this.done({ who: this.who, marks: this.packed() }); }); }
+    if (this.pairs.every(k => k.on)) { this.phase = 'all'; this.tools(); s.cue(1500, () => { this.finale = s.clock; s.play('step'); }); s.cue(3300, () => { this.found = s.clock; s.play('market_joke'); }); s.cue(4300, () => s.play('giggle')); s.cue(6000, () => { this.phase = 'end'; this.done({ who: this.who, marks: this.packed() }); }); }
   }
   packed() { return this.lines.map(l => ({ c: l.c, p: l.p.map(([x, y]) => [Math.round(x * 1000), Math.round(y * 1000)]) })); }
   state() { return this.phase === 'end' ? null : { act: ['share', 'all'].includes(this.phase) ? 1 : 0, marks: this.packed() }; }

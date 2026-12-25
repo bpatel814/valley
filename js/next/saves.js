@@ -10,7 +10,7 @@ export const NEXT_SAVE_KEYS = Object.freeze([
   'next:studio-swept:v1',
   'next:cat-mystery:v1',
   'next:onward:v1',
-  'next:draw-along:v1',
+  'next:draw-along:v1', 'next:caterpillar:v1',
   'next:ba:v1',
   'next:kite:v1',
   'next:clinic:v1',

@@ -3,6 +3,7 @@
 // Ba finishes her chai. Then it flies where her finger goes, loops and all, and every time
 // she brings it low over them they get the whole wind again.
 import { clamp, ease, lerp, far, pop, INKS, Patience, TAU } from './stage.js';
+import { tongueFor } from './counting.js';
 import { measure } from '../fire/hose.js';
 
 const F = 'next/stories/';
@@ -10,8 +11,6 @@ export const FILES = { launch: F + 'launch', 'launch-tall': F + 'launch-tall', p
   ...Object.fromEntries(['daddy', 'mama', 'dada'].flatMap(w => [[w + '-watch', F + w + '-watch'], [w + '-blast', F + w + '-blast']])), 'ba-calm': F + 'ba-calm', 'ba-blown': F + 'ba-blown', 'ba-nod': F + 'ba-nod', 'cat-watch': F + 'cat-watch', 'cat-puff': F + 'cat-puff', 'cat-roll': F + 'cat-roll' };
 /** From ten: she knows them all written down. */
 export const countFrom = () => 10;
-/** One day in English, the next das, nav, aath: she knows both that far. */
-export const countKey = (n, visits) => visits % 2 ? 'gu_count_' + n : n > 5 && n < 10 ? 'digit_' + n : 'mkt_count_' + n;
 export const starsFor = visits => Math.min(6, 3 + visits);
 const SKY = [[.42, .20], [.66, .34], [.93, .40], [.20, .16], [.60, .11], [.44, .50]];
 export const MOST = 40;
@@ -51,13 +50,13 @@ export default class Rocket {
     this.showing = { n, at: s.clock }; this.shake = 1 - (n - 1) / countFrom(this.visits);
     s.play('market_stamp');
     s.cue(60, () => {
-      if (this.showing?.n === n) s.say(countKey(n, this.visits), { button: true });
+      if (this.showing?.n === n) s.number(n, this.tongue ||= tongueFor(countFrom(), this.visits, s.recorded), { button: true });
     });
     this.count--;
     if (this.count === 0) { this.phase = 'go'; s.cue(1000, () => this.launch()); }
   }
   /** Her drawing, stood on the pad, small enough to fly and never changed. */
-  fit() { const all = this.marks.flatMap(m => m.p), xs = all.map(p => p[0]), ys = all.map(p => p[1]); this.box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; const [x0, y0, x1, y1] = this.box, big = Math.max(x1 - x0, y1 - y0, .06); this.k = Math.min(1, .26 / big); this.k0 = 1; this.fitAt = this.s.clock; this.at = this.padTop.slice(); }
+  fit() { const all = this.marks.flatMap(m => m.p), xs = all.map(p => p[0]), ys = all.map(p => p[1]); this.box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; this.seat = all[ys.indexOf(this.box[1])][0]; const [x0, y0, x1, y1] = this.box, big = Math.max(x1 - x0, y1 - y0, .06); this.k = Math.min(1, .26 / big); this.k0 = 1; this.fitAt = this.s.clock; this.at = this.padTop.slice(); }
   launch() {
     const s = this.s; this.goAt = s.clock; this.at = this.padTop.slice(); s.play('blast'); this.wind(false);
     s.cue(1700, () => { this.phase = 'fly'; this.at = [this.padTop[0] + .05, this.s.h * .42]; this.road = [this.at.slice()]; this.d = 0; this.measured = null; });
@@ -92,7 +91,7 @@ export default class Rocket {
   }
   help() {
     const s = this.s, [x, y] = this.padTop; if (this.phase === 'draw' && !this.marks.length) { s.point({ road: [[x - .07, y - .02], [x - .07, y - .22], [x, y - .34], [x + .07, y - .22], [x + .07, y - .02]] }); return; }
-    if (this.phase !== 'fly') { this.nudge = s.clock; s.point({ tap: [this.button[0], this.button[1] - this.bs * .5] }); return; }
+    if (this.phase !== 'fly') { this.nudge = s.clock; s.point({ tap: [this.button[0], this.button[1] - this.bs * .66] }); return; }
     const q = this.stars.find(k => !k.got), to = q ? [q.x, q.y] : [x, y]; s.point({ road: [this.at, [(this.at[0] + to[0]) / 2, Math.min(this.at[1], to[1]) - .06 + (q ? 0 : .05)], to] });
   }
 
@@ -100,7 +99,7 @@ export default class Rocket {
   ship(b, x, y, k, angle, t, burn = 0) {
     const [x0, , x1, y1] = this.box || [-.05, -.2, .05, 0], y0 = this.box ? this.box[1] : -.2, mx = (x0 + x1) / 2, co = Math.cos(angle), si = Math.sin(angle), h = (y1 - y0) * k, map = p => { const a = (p[0] - mx) * k, c = (p[1] - y1) * k + h * .5; return [x + a * co - c * si, y + a * si + c * co]; };
     if (burn) { const { ctx } = b, S = this.s.S, f = burn * (.075 + (this.s.calm ? 0 : Math.sin(t / 34) * .014)), at = map([mx, y1 - .004]); ctx.save(); ctx.translate(at[0] * S, at[1] * S); ctx.rotate(angle); for (const [q, c] of [[1, '#f4792b'], [.66, '#ffc93d'], [.34, '#fff6cf']]) { ctx.beginPath(); ctx.moveTo(-.03 * q * S, 0); ctx.quadraticCurveTo(-.034 * q * S, f * q * S, 0, f * 1.9 * q * S); ctx.quadraticCurveTo(.034 * q * S, f * q * S, .03 * q * S, 0); ctx.fillStyle = c; ctx.fill(); } ctx.restore(); }
-    if (!this.outAt) { const top = map([mx, y0]); b.put(this.phase === 'fly' || this.goAt ? 'bear-go' : 'bear-in', top[0] - si * .01, top[1] + co * .035, { h: .105, angle }); }
+    if (!this.outAt) { const top = map([this.seat ?? mx, y0]); b.put(this.phase === 'fly' || this.goAt ? 'bear-go' : 'bear-in', top[0] - si * .01, top[1] + co * .035, { h: .105, angle }); }
     for (const m of this.marks) b.ink(m.p, m.c, Math.max(.011, .02 * Math.sqrt(k)), { map });
   }
   person(b, o, t) {

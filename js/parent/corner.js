@@ -19,6 +19,7 @@ import * as session from "../state/session.js";
 import * as resume from "../state/resume.js";
 import * as perf from "../state/perf.js";
 import * as gallery from "./gallery.js";
+import { growthSection } from "../next/growth.js";
 import { todayTally, todayLine, todayDetail } from "./today-tally.js";
 import { homeScreenMoveCard } from "./home-screen-move.js";
 import * as db from "../state/db.js";
@@ -1791,6 +1792,7 @@ function build() {
     onRight(pwaSection()),
     seasonSection({ flush: flushSavedPlayWrites }),
     todaySection(refreshers),
+    growthSection(refreshers),
     progressSection(refreshers),
     gallerySection(refreshers),
     endingsSection(),

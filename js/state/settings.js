@@ -179,6 +179,7 @@ export function activityRegion(route) {
   if (route === "riverlight" || route === "moonpath") return "stories";
   if (route === "doctor") return "grandma";
   if (route === "words-room") return "meadow";
+  if (route === "caterpillar") return "garden";
   if (route === "draw-room" || route === "draw-along") return "bridge";
   if (route === "ba-house" || route === "clinic") return "grandma";
   if (route === "cat-mystery") return "discovery";

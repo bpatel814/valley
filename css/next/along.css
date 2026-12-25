@@ -29,7 +29,10 @@
 .da-crayon-tip::after { content: ''; position: absolute; left: -16px; top: -8px; border: solid transparent; border-width: 8px 0 8px 11px; border-left-color: var(--c); }
 .da-crayon.is-picked { transform: translateX(9px) scale(1.1); }
 .nx-strip--left .da-crayon { scale: -1 1; } .nx-strip--left .da-crayon.is-picked { transform: translateX(9px) scale(1.1); }
-.nx-strip--under .da-crayon { width: 54px; height: 60px; } .nx-strip--under .da-crayon.is-picked { transform: translateY(-7px) scale(1.12); }
+/* In a row under her page they stand up, points in the air. */
+.nx-strip--under .da-crayon { width: 50px; height: 72px; scale: none; } .nx-strip--under .da-crayon.is-picked, .nx-strip--under.nx-strip--left .da-crayon.is-picked { transform: translateY(-10px) scale(1.1); }
+.nx-strip--under .da-crayon::before { left: 9px; right: 9px; top: 21px; bottom: 0; border: 3px solid #4a3b34; border-radius: 0 0 8px 8px; background: linear-gradient(0deg, var(--c) 20%, #fffdf6 20% 28%, var(--c) 28% 74%, #fffdf6 74% 82%, var(--c) 82%); }
+.nx-strip--under .da-crayon-tip { left: 9px; right: auto; top: 5px; border-width: 0 16px 18px; border-color: transparent transparent #4a3b34; } .nx-strip--under .da-crayon-tip::after { left: -10px; top: 6px; border-width: 0 10px 12px; border-color: transparent transparent var(--c); }
 
 /* What somebody is wishing for. */
 .da-wish { position: absolute; z-index: 3; left: calc(var(--view-x, 0px) + var(--view-w, 400px) - 210px); top: 18px; width: 178px; height: 160px; padding: 0; border: 0; background: none; transition: opacity .25s; }
@@ -38,6 +41,12 @@
 .da-wish img { position: absolute; inset: 16px 22px; width: calc(100% - 44px); height: calc(100% - 32px); object-fit: contain; transition: opacity .25s, transform .3s; }
 .is-beside .da-wish { width: 236px; height: 214px; left: calc(var(--view-x, 0px) + var(--view-w, 400px) - 262px); }
 .is-tall .da-wish { left: auto; right: 14px; top: 14px; }
+
+.is-left .da-wish { left: calc(var(--view-x, 0px) + 16px); }
+.is-left.is-beside .da-wish { left: calc(var(--view-x, 0px) + 12px); }
+.is-tall.is-left .da-wish { left: 14px; right: auto; }
+/* With a left hand the way out is at the top right, and the sound button is in the corner beside it. */
+.da.is-left .mute { left: auto; right: 16px; }
 
 .da-wish.is-hidden img { opacity: 0; transform: scale(.4); }
 .da-wish.is-hidden::before { background: #fffdf6 radial-gradient(circle at 50% 50%, #b9a08c 0 9px, transparent 10px) no-repeat; }

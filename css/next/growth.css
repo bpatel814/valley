@@ -1,0 +1,15 @@
+/* growth.css - her marks then and now, on the grown-ups' page. */
+.gr-pair + .gr-pair { margin-top: 6px; }
+.gr-card .rv-h3 { margin: 16px 0 8px; }
+.gr-pair:first-child .rv-h3 { margin-top: 0; }
+.gr-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: stretch; }
+.gr-paper { margin: 0; min-width: 0; display: flex; flex-direction: column; }
+.gr-sheet { display: grid; place-items: center; height: 132px; padding: 10px; border: 2px solid #dccdb8; border-radius: 14px; background: #fffef9; }
+.gr-sheet.is-wide { height: 92px; padding: 8px; }
+.gr-ink { width: 100%; height: 100%; min-height: 0; }
+.gr-paper figcaption { display: flex; flex-wrap: wrap; gap: 0 8px; margin-top: 5px; font-size: 16px; line-height: 1.3; }
+.gr-paper figcaption span { opacity: .82; }
+.gr-wait { align-self: center; margin: 0; padding: 0 6px; }
+.gr-list { margin: 0; padding: 0 0 0 20px; }
+.gr-list li { margin: 0 0 6px; }
+.gr-try { margin: 0; }

@@ -21,7 +21,7 @@ export const LANE_PLACES = Object.freeze([
   { id: 'doctor', route: 'clinic', label: 'Doctor Rayna', sound: 'chime' },
   { id: 'icecream', route: 'ice-cream-shop', label: 'Ice cream shop', sound: 'chime', line: 'object_icecream' },
   { id: 'boat', route: 'riverlight', label: 'The Stowaway Picnic', sound: 'splash' },
-  { id: 'garden', route: 'garden', label: 'Caterpillar garden', sound: 'nibble', line: 'ui_lets_feed' },
+  { id: 'garden', route: 'caterpillar', was: 'garden', label: 'Caterpillar garden', sound: 'nibble', line: 'ui_lets_feed' },
   { id: 'paint', route: 'studio', label: 'Paint and stamp', sound: 'pop', line: 'family_mural_intro' },
 ].map(Object.freeze));
 
