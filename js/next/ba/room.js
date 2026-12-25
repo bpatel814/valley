@@ -16,12 +16,12 @@ import { addChristmasRoom } from '../../world/family-christmas.js';
 import { prefersReducedMotion } from '../../world/scene.js';
 import { personPose, PEOPLE } from '../../data/people.js';
 import { christmasActive } from '../../data/season.js';
-import { BA_LINES, baVoice } from '../../data/ba-phrases.js';
+import { BA_SAY, baVoice } from '../../data/ba-phrases.js';
 import { newestWith } from '../../state/gallery-newest.js';
 import settings from '../../state/settings.js';
 import session from '../../state/session.js';
 import sfx from '../../audio/sfx.js';
-import speech, { hasLocalLine, hasOwnLine } from '../../audio/speech.js';
+import speech, { hasLocalLine, hasOwnLine, useFamilyLine } from '../../audio/speech.js';
 import { marksSVG } from '../ink-paint.js';
 import { loadShop } from '../shop/save.js';
 import { goodArt, shopArt } from '../shop/plan.js';
@@ -58,7 +58,7 @@ class BaRoom {
   get calm() { return prefersReducedMotion(); }
   move(el, frames, opts) { return this.calm ? null : el?.animate?.(frames, opts); }
 
-  /** A family recording wins; otherwise the narrator. A line nobody has recorded stays quiet. */
+  /** Start with the family's recording, then the matching guide in Gujarati or English. */
   say(moment) {
     // One calm voice: any one thing is said twice at most in a visit, then it stays quiet.
     const times = this.told.get(moment) || 0; if (times >= 2) return Promise.resolve(); this.told.set(moment, times + 1);
@@ -70,8 +70,13 @@ class BaRoom {
     loadStyles();
     const ba = loadBa();
     const [state, words, shop, mat, pictures] = await Promise.all([ba, herWords(), loadShop(), loadRangoli().then(s => onTheStep(s, session.today(), at => session.today(at))).catch(() => null), ba.then(s => newestWith(s.wall.map(p => p.id), 10)).catch(() => null),
-      ...Object.keys(BA_LINES).filter(key => BA_LINES[key].speaker !== 'guide').map(async key => {
-        if (await hasLocalLine(key)) this.recorded.add(key);
+      ...Object.entries(BA_SAY).map(async ([moment, [key, english]]) => {
+        if (moment === 'brought' && !(await hasLocalLine(key))) {
+          // Either a recorded question or Ba's own welcome beats a stock question.
+          if (await hasLocalLine(english)) { this.recorded.add(english); return; }
+          if (await hasLocalLine('ba_come')) return;
+        }
+        if (await useFamilyLine(key, moment === 'come' ? 'grandma_hello' : english)) this.recorded.add(key);
       })]);
     if (!this.alive) return;
     this.state = freshToran(state); this.words = words; this.shop = shop; this.mat = mat; this.state.asked = askedToday(this.state.asked, session.today());
@@ -542,7 +547,7 @@ class BaRoom {
     // Ba counts. The number stands up where the flower landed; her own voice when it is recorded.
     const num = Object.assign(make('b', 'nb-count'), { textContent: String(n) }); const at = this.box(slot); Object.assign(num.style, { left: at.x + at.w / 2 + 'px', top: at.y + at.h + 'px' }); this.root.append(num);
     this.root.querySelectorAll('.nb-count').forEach(old => { if (old !== num) old.remove(); }); this.later(() => num.remove(), 1100);
-    void speech.say(this.recorded.has('ba_ginti_' + n) ? 'ba_ginti_' + n : 'gu_count_' + n);
+    void speech.say('gu_count_' + n, { counter: 'ba' });
     this.setCount('ba');
     this.toran.setAttribute('aria-label', n + ' of 20 marigolds');
     if (n === TEN) { this.later(() => { this.toran.classList.add('is-done'); this.petals(0, 50); this.pose('ba', 'garba', 2600); this.hop('ba', 1.2); sfx.play('cheer'); void this.say('ten'); }, 1000); this.later(() => this.toran.classList.remove('is-done'), 4000); this.granted('flowers', 4200); }

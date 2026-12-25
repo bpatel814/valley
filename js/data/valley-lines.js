@@ -49,13 +49,6 @@ export const GUIDE_REUSE = Object.freeze({
   // Keep the family's recording keys intact. These stock takes already say
   // the same number, greeting or invocation in the room's language.
   ...Object.fromEntries(Array.from({ length: 20 }, (_, i) => ['ba_ginti_' + (i + 1), 'gu_count_' + (i + 1)])),
-  kite_gu_ek: 'gu_count_1',
-  kite_gu_be: 'gu_count_2',
-  kite_gu_tran: 'gu_count_3',
-  mandir_ganpati: 'mandir_say_ganpati',
-  mandir_hanuman: 'mandir_say_hanuman',
-  mandir_done: 'mandir_say_jai_you',
-  mandir_jai_dada: 'mandir_say_jai_you',
   rg_cat: 'word_CHELLAR',
 });
 

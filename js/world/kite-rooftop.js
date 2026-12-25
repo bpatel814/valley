@@ -16,7 +16,7 @@ import progress from '../state/progress.js';
 import db from '../state/db.js';
 import settings from '../state/settings.js';
 import sfx from '../audio/sfx.js';
-import { dialogSpeaker, cancel as hush } from '../audio/speech.js';
+import { dialogSpeaker, cancel as hush, useFamilyLine } from '../audio/speech.js';
 import { dayKey, seasonNow, seasonPreview } from '../data/season.js';
 import { kiteSound } from './kite-sounds.js';
 import { GUJARATI_COLOR, KITE_GUJARATI } from '../data/kite-phrases.js';
@@ -222,13 +222,15 @@ export function openKiteRoof(root, { onClose, showAlbum, date = seasonNow() }) {
     return saving;
   }
 
-  // Voice: the family's own Gujarati recording when there is one, else English.
-  // Which Gujarati lines are recorded is looked up once, so a count never waits on it.
+  // Decide before the kite goes up, so the count never waits on a lookup.
+  const fallback = {
+    kite_gu_ek: 'gu_count_1', kite_gu_be: 'gu_count_2', kite_gu_tran: 'gu_count_3',
+    kite_gu_kai_po_che: 'kite_cut', kite_gu_jo_patang: 'kite_rival', kite_gu_khench: 'kite_pull',
+    kite_gu_firki: 'kite_reel', kite_gu_tal_na_ladu: 'kite_sweets',
+  };
   const recorded = new Set();
   void Promise.all(Object.keys(KITE_GUJARATI).map(async key => {
-    for (const who of [KITE_GUJARATI[key].speaker, 'guide']) {
-      try { if (await db.get('voices', who + '/' + key)) { recorded.add(key); return; } } catch { /* none */ }
-    }
+    if (await useFamilyLine(key, fallback[key])) recorded.add(key);
   }));
   function say(key) { return speak(key).catch(() => {}); }
   // One remark for a kite, and Dada's count. What she can see for herself is only explained the first time she is up here.

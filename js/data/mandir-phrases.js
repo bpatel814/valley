@@ -2,7 +2,7 @@
 //
 // 1. Family lines (speaker 'grandma' for Ba, 'grandpa' for Dada): the Gujarati a
 //    relative says at home. Grown-ups can record each one on the tablet; a
-//    recording always wins. They also wait for a Gujarati voice service.
+//    recording always wins over the bundled Gujarati voices.
 // 2. Narrator lines use the words a grown-up can read or record. The pack
 //    manifest keeps the original synthesis text for the existing English takes.
 //
@@ -213,7 +213,7 @@ const NARRATOR = {
  * Grown-ups lists only the family ones (speaker grandma/grandpa) for recording. */
 export const MANDIR_LINES = { ...FAMILY, ...NARRATOR };
 
-/** Each moment: the family line that wins when recorded, else the narrator line. */
+/** Each moment pairs the Gujarati line with its English alternative. */
 export const MANDIR_SAY = Object.freeze({
   hello: ['mandir_come', 'mandir_say_hello'],
   yourself: ['mandir_come', 'mandir_say_yourself'],

@@ -17,7 +17,7 @@ const familyChecks = {
 
 function familyPrompt(id) {
   const line = BA_LINES[id] || MANDIR_LINES[id] || KITE_GUJARATI[id];
-  const place = id.startsWith('ba_') ? 'Ba’s house' : id.startsWith('kite_') ? 'Kite roof' : 'Mandir';
+  const place = id.startsWith('dada_ginti_') ? 'Shop' : id.startsWith('ba_') ? 'Ba’s house' : id.startsWith('kite_') ? 'Kite roof' : 'Mandir';
   return {
     key: () => id, label: line.text, place,
     family: { ...line, check: familyChecks[id] },

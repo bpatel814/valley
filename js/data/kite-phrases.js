@@ -49,7 +49,7 @@ export const KITE_LINES = {
   kite_bye: guide('Come back tomorrow to fly again!', 'end of a visit'),
 };
 
-// Hooks for Dada's own words. Silent unless recorded; never sent to the English voice.
+// Dada's own recordings take priority over these Gujarati clips.
 export const KITE_GUJARATI = {
   kite_gu_kai_po_che: { speaker: 'grandpa', text: 'કાઈ પો છે!', reading: 'Kai po che!', meaning: 'I cut it! (the Uttarayan shout)' },
   kite_gu_ek: { speaker: 'grandpa', text: 'એક', reading: 'Ek', meaning: 'One' },

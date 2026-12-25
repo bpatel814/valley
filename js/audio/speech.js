@@ -279,15 +279,28 @@ export async function hasOwnLine(key, vars) {
   return (await narratorIndexOnce()).get(key)?.text === fill(phrase.text, vars);
 }
 
+// Prefer either real recording to a bundled guide. Only an exact take can
+// replace the English instructions, never a borrowed cue from another room.
+export async function useFamilyLine(key, alternate) {
+  if (!key) return false;
+  if (await hasLocalLine(key)) return true;
+  if (alternate && await hasLocalLine(alternate)) return false;
+  return !!PHRASES[key] && (await narratorIndexOnce()).get(key)?.text === PHRASES[key].text;
+}
+
 async function resolveAndPlay(key, vars, my) {
   const phrase = PHRASES[key];
   if (!phrase) return;
   const text = fill(phrase.text, vars);
-  const speakers = speakerOrder(phrase.speaker);
+  // The shop keeps gu_count_N as the public cue for scanners, prices and
+  // coins. Both the named family take and the old shared take beat stock.
+  const count = /^gu_count_(\d+)$/.exec(key);
+  const variant = count && vars?.counter ? (vars.counter === 'dada' ? 'dada_ginti_' : 'ba_ginti_') + count[1] : null;
+  const ids = variant && PHRASES[variant]?.text === text ? [variant, key] : [key];
 
   // (a) a recording made in the app
-  for (const sp of speakers) {
-    const rec = await dbGet("voices", sp + "/" + key);
+  for (const id of ids) for (const sp of speakerOrder(PHRASES[id].speaker)) {
+    const rec = await dbGet("voices", sp + "/" + id);
     if (my !== token) return;
     const b = blobOf(rec);
     if (b) {
@@ -305,7 +318,7 @@ async function resolveAndPlay(key, vars, my) {
   // Synthetic guides read authored lines. They never clone a relative.
   const narrated = await narratorIndexOnce();
   if (my !== token) return;
-  let narrator = narrated.get(key), spoken = text;
+  let narrator = narrated.get(ids[0])?.text === text ? narrated.get(ids[0]) : narrated.get(key), spoken = text;
   if (narrator?.text !== text) {
     const other = guideInstead(key, vars);
     if (other && PHRASES[other]) {

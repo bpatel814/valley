@@ -1256,8 +1256,10 @@ const gestures = {
   way_tug: ['unwrap', 420, ['cloth',.50,0,1.13]],
   way_mend: ['place', 250, ['fold',.65,0,1.28], ['wood',.93,.135,.94]],
 };
-function gesture(key) {
+function gesture(key, scene) {
   const [fallback, gap, ...layers] = gestures[key];
+  // The bag lands on the last consonant of ek. The drawer opens on the final coin.
+  const scale = scene !== 'counting' ? 1 : key === 'market_bag' ? .42 : key === 'market_pay' ? .60 : 1;
   const now = ctx.currentTime;
   if ((now - (lastTouch.get(key) ?? -Infinity)) * 1000 < gap) return;
   lastTouch.set(key, now);
@@ -1271,7 +1273,7 @@ function gesture(key) {
     const src = ctx.createBufferSource(), level = ctx.createGain();
     src.buffer = hands.buffer;
     src.playbackRate.value = rate * (wood ? variation() : 1);
-    level.gain.value = gain;
+    level.gain.value = gain * scale;
     src.connect(level).connect(bellMaster);
     src.onended = () => {
       playingHands.delete(src);
@@ -1307,7 +1309,7 @@ export function play(name, scene) {
     name = fallback;
   }
   if (Object.hasOwn(gestures, name)) {
-    try { gesture(name); } catch { /* feedback must never block input */ }
+    try { gesture(name, scene); } catch { /* feedback must never block input */ }
     return;
   }
   const fn = SOUNDS[name];

@@ -4,9 +4,13 @@
 // BUILT_AT is stamped by `node tools/stamp-build.mjs` just before the release build
 // (then run tools/build_precache.py as always). To add a line, put a new entry on top:
 //   { at: '2026-12-25T09:30:00-05:00', title: 'Short name', play: 'One sentence a parent can act on.' }
-export const BUILT_AT = '2026-12-25T17:02:00-05:00';
+export const BUILT_AT = '2026-12-25T17:18:00-05:00';
 
 export const CHANGES = [
+  { at: '2026-12-25T17:18:00-05:00', title: 'The alphabet has the warm voice too',
+    play: 'Every letter she finishes, big or little, is now said by the same voice as everything else. So are the lines about Chellar.' },
+  { at: '2026-12-25T17:18:00-05:00', title: 'Ba and Dada speak Gujarati',
+    play: 'Ba and Dada each have a warm new Gujarati voice of their own. Dada counts his own shopping, Ba counts the marigolds, and both talk to her in Ba’s house, at the mandir and on the kite roof. Any line you record yourself still wins: Grown-ups, Family voices.' },
   { at: '2026-12-25T17:02:00-05:00', title: 'Knock, and Daddy pops out',
     play: 'In Stories, the doorway one. Daddy still walks past, backwards and spinning. Then something good hangs on a string in front of the door. She knocks, and his head pops out as high as she knocked: three knocks, number three. Just right and he eats it. She counts to 5 first, later to 8 and 10. Sometimes the kitten is quicker, and the last thing on the string is a trick on him.' },
   { at: '2026-12-25T16:45:00-05:00', title: 'A calmer first page',

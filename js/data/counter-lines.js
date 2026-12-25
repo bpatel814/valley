@@ -26,6 +26,7 @@ export const COUNTER_LINES = {
   "mkt_again_or_close": "One more, or close up?",
   "mkt_ba_hello": "Kem cho, Ba?",
   "mkt_dada_hello": "Aavo, Dada!",
+  "mkt_hiralba_hello": "કેમ છો, હિરલ બા?",
   "mkt_daddy_hello": "Hi, Daddy!",
   "mkt_mama_hello": "Hi, Mama!",
   "mkt_veer_hello": "Hello, Veer!",

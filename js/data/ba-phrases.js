@@ -1,5 +1,5 @@
-// Ba's house. The Gujarati lines wait for the family: a grown-up records them under
-// Grown-ups > Voices and the recording always wins. The `ba_say_` lines are the English
+// Ba's house. The Gujarati voices yield to the family's own recordings in
+// Grown-ups > Voices. The `ba_say_` lines are the English
 // narrator's, for when there is no recording. Spoken Gujarati, the way Ba says it to her.
 // Ba counts with her in Gujarati as she threads the marigolds.
 export const GINTI = Object.freeze([['એક', 'ek'], ['બે', 'be'], ['ત્રણ', 'tran'], ['ચાર', 'chaar'], ['પાંચ', 'paanch'], ['છ', 'chha'], ['સાત', 'saat'], ['આઠ', 'aath'], ['નવ', 'nav'], ['દસ', 'das'],
@@ -31,8 +31,12 @@ const NARRATOR = {
   ba_say_more: guide('Write another one!', 'She has used every word'),
   ba_say_ten: guide('Ten flowers! Beautiful!', 'Half the toran is up'),
 };
-export const BA_LINES = Object.freeze({ ...FAMILY, ...COUNT, ...NARRATOR });
-/** Each moment: the family line that wins when recorded, else the narrator's. */
+const DADA_COUNT = Object.fromEntries(GINTI.map(([text, reading], i) => ['dada_ginti_' + (i + 1), {
+  speaker: 'grandpa', text: text + '.', reading: reading[0].toUpperCase() + reading.slice(1) + '.',
+  meaning: (i + 1) + ' (Dada counts at the shop)',
+}]));
+export const BA_LINES = Object.freeze({ ...FAMILY, ...COUNT, ...DADA_COUNT, ...NARRATOR });
+/** Each moment pairs the Gujarati line with its English alternative. */
 export const BA_SAY = Object.freeze({
   come: ['ba_come', null], brought: ['ba_brought', 'ba_say_come'], stick: [null, 'ba_say_stick'], still: ['ba_still', 'ba_say_still'], back: ['ba_dada_nice', 'ba_say_back'],
   hang: ['ba_wah', 'ba_say_hang'], tilt: [null, 'ba_say_tilt'], offer: ['ba_first', 'ba_say_offer'], share: ['ba_share', 'ba_say_share'], more: [null, 'ba_say_more'], toran: ['ba_toran', null], bye: ['ba_bye', null], oh: ['ba_oh', null], ten: [null, 'ba_say_ten'],
@@ -41,6 +45,7 @@ export const BA_SAY = Object.freeze({
 export function baVoice(moment, recorded) {
   const [family, guide] = BA_SAY[moment] || [];
   if (family && recorded.has(family)) return family;
+  if (guide && recorded.has(guide)) return guide;
   // A welcome works with or without a gift. Asking what she made only
   // makes sense when she really brought something.
   if (moment === 'brought' && recorded.has('ba_come')) return 'ba_come';

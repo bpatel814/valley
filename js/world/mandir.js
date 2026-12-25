@@ -1,9 +1,9 @@
 import music from '../audio/music.js';
-import speech, { hasLocalLine } from '../audio/speech.js';
+import speech, { hasLocalLine, useFamilyLine } from '../audio/speech.js';
 import sfx from '../audio/sfx.js';
 import { today } from '../state/session.js';
 import { visitMandir, loadPuja, savePuja } from '../state/mandir.js';
-import { MANDIR_LINES, MANDIR_SAY } from '../data/mandir-phrases.js';
+import { MANDIR_SAY } from '../data/mandir-phrases.js';
 import { PUJA_LEVELS, pujaRecord, resumeFor, finishPuja, foundKanha, loopCount, headingTurn, stepsFor, nextMurti, earnSurprises, earn, AARTI_HELP_AFTER } from './mandir-puja.js';
 import { MANDIR_SCENE, mandirArt, AARTI_TAKE, AGARBATTI, DIYA_FLAME, mandirPose } from './mandir-scene.js';
 import { openKanha } from './mandir-kanha.js';
@@ -239,16 +239,22 @@ export function openMandir(host, onBack, { from, after = null } = {}) {
   if (!resize) addEventListener('resize', layout);
 
   // ------------------------------------------------------------ voice
-  // A family recording of the Gujarati line wins; otherwise the English narrator.
+  // The family's recordings in either language come before the bundled voices.
   const recorded = new Set();
-  const localKeys = Object.keys(MANDIR_LINES).filter(k => MANDIR_LINES[k].speaker !== 'guide');
+  // Keep the sung aarti unless the family recorded its own Chalisa.
+  const localKeys = ['mandir_chalisa'];
   for (let n = 1; n <= 9; n++) localKeys.push('digit_' + n);
-  const recordingsRead = Promise.all(localKeys.map(async key => {
-    if (await hasLocalLine(key)) recorded.add(key);
-  }));
+  const gujarati = new Set();
+  const recordingsRead = Promise.all([
+    ...localKeys.map(async key => { if (await hasLocalLine(key)) recorded.add(key); }),
+    ...Object.entries(MANDIR_SAY).map(async ([moment, [family, narrator]]) => {
+      // The invitation to visit the mandir doesn't ask her to try on her own.
+      if (moment === 'yourself' ? await hasLocalLine(family) : await useFamilyLine(family, narrator)) gujarati.add(moment);
+    }),
+  ]);
   function say(moment) {
     const [family, narrator] = MANDIR_SAY[moment] || [];
-    const key = family && recorded.has(family) ? family : narrator;
+    const key = gujarati.has(moment) ? family : narrator;
     if (!key) return Promise.resolve();
     speech.cancel();
     return speech.say(key);
@@ -938,7 +944,12 @@ export function openMandir(host, onBack, { from, after = null } = {}) {
       await chalisa.finish(CHALISA_AT_LEAST);
       delete stage.dataset.chalisa;
     } else if (familyChalisa) await familyChalisa;
-    else {
+    else if (!recorded.has('mandir_chalisa') && !stage.dataset.chalisa) {
+      // If the sung excerpt couldn't load, let Dada speak the opening couplet.
+      // Invalidate the pending fetch so it cannot start singing over him.
+      chalisa.stop();
+      await speech.say('mandir_chalisa');
+    } else {
       sfx.play('mandir_aarti');
       await pause(2600);
     }

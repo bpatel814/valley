@@ -40,6 +40,7 @@ class Shop {
   wait(ms, voice = false) { return new Promise(resolve => { const t = setTimeout(() => { this.timers.delete(t); resolve(this.alive); }, !voice && calm() ? Math.min(ms, 500) : ms); this.timers.add(t); }); }
   say(key, context) {
     if (!this.alive) return Promise.resolve();
+    if (key.startsWith('gu_count_')) context = { ...context, counter: this.order?.who };
     const line = this.latestLine = speech.say(key, context);
     this.naming = key.startsWith('mkt_want_');
     // A fast scan or coin may land halfway through the spoken instruction.
@@ -87,7 +88,7 @@ class Shop {
   }
   /** What she presses when she is done: her till for money, the desk bell for anything she made up. */
   get bell() { return this.L?.sale ? this.till : this.deskBell; }
-  play(name) { if (this.alive) { try { sfx.play(name); } catch { /* a missing sound never stops play */ } } }
+  play(name) { if (this.alive) { try { sfx.play(name, this.counting ? 'counting' : undefined); } catch { /* a missing sound never stops play */ } } }
 
   async start() {
     this.save = await loadShop(); this.nums = await loadNumbers(this.save); this.doorDay = await doorDay(); if (!this.alive) return;
