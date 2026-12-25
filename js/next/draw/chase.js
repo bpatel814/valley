@@ -11,6 +11,7 @@
 // run.js says who gets whom. This file only shows it.
 import { WayScene, clamp, ease, lerp } from './scene.js';
 import { Chase, RUN } from './run.js';
+import { strand, dye } from './wool.js';
 
 const TAU = Math.PI * 2, C = 'next/chase/', F = 'next/fire/', P = 'people/', far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 export const CHASE_FILES = Object.freeze({
@@ -18,7 +19,10 @@ export const CHASE_FILES = Object.freeze({
   run1: C + 'daddy-run1', run2: C + 'daddy-run2', dive: C + 'daddy-dive', sneak: C + 'daddy-sneak', stiff: C + 'daddy-stiff', stifflaugh: C + 'daddy-stiff-laugh', flop: C + 'daddy-flop', caught: C + 'caught', yarn: C + 'yarn', dizzy: C + 'daddy-dizzy', feet: C + 'daddy-feet',
   back: 'next/stories/walk-back', walk1: 'next/stories/walk-a', walk2: 'next/stories/walk-b', front: P + 'daddy/tada', eyes: P + 'daddy/counting', cow: P + 'daddy/cow', duck: P + 'daddy/duck', wet: F + 'daddy-wet', boo: 'next/stories/pop-tongue', tickle: P + 'daddy/tickle', proud: P + 'daddy/proud',
   pool: F + 'pond', flowers: F + 'flowerbed', 'flowers-used': F + 'flowerbed-empty', wash: F + 'laundry', 'wash-used': F + 'laundry-empty', marigold: F + 'marigold', sock: F + 'sock', dada: P + 'dada/gallop', ba: P + 'ba/purse', mama: P + 'mama/trumpet', veer: P + 'veer/chasing', chellar: 'gags/chellar-trot',
+  'mama-fan': P + 'mama/kite-cheer', 'ba-fan': P + 'ba/kite-cheer', 'dada-fan': P + 'dada/kite-cheer', 'veer-fan': P + 'veer/kite-cheer', 'hiralba-fan': P + 'hiralba/cheer',
 });
+/** Who comes to look over the hedge when she has won, how tall they are. */
+const FANS = [['mama', .97], ['dada', 1], ['veer', .74], ['ba', .95], ['hiralba', .95]];
 /** How tall each painting stands, so that his head is the same size in all of them. 1 is Daddy standing. */
 const TALL = { run1: .87, run2: .87, dive: .64, sneak: 1.05, stiff: 1, stifflaugh: .98, flop: .50, back: 1, walk1: 1, walk2: 1, front: 1.24, eyes: 1.02, cow: .72, duck: .98, wet: 1, tickle: 1.02, proud: 1.02,
   'run1-r': .95, 'run2-r': .95, 'leap-r': .88, 'giggle-r': 1, 'look-r': 1, 'cheer-r': 1, dada: .94, ba: .92, mama: .95, veer: .66, chellar: .36 };
@@ -48,7 +52,7 @@ export function chaseLayout(W, H, img) {
   const S = Math.min(W, H), tall = W / H < .92, art = YARD[tall ? 'yard-tall' : 'yard'], iw = img?.width || (tall ? 1024 : 1536), ih = img?.height || (tall ? 1536 : 1024), k = Math.max(W / iw, H / ih), top = (H - ih * k) * .4;
   const w = W / S, h = H / S, lawn = (top + art.lawn * ih * k) / S, room = [.07, Math.max(lawn, .16), w - .07, h - .035];
   return { W, H, S, w, h, tall, k, top, iw, ih, room, hedge: (top + art.hedge * ih * k) / S, left: 0, width: S, grass: H, size: S * HER, bear: HER, ink: Math.max(11, S * .021), toPage: p => [p[0] * S, p[1] * S], toGap: (x, y) => [x / S, y / S],
-    him: [w * (tall ? .17 : .17), lerp(room[1], room[3], .52)], her: [w * (tall ? .44 : .40), lerp(room[1], room[3], .52)] };
+    him: [w * (tall ? .12 : .10), lerp(room[1], room[3], .52)], her: [w * (tall ? .47 : .42), lerp(room[1], room[3], .52)] };
 }
 /** The way shown to her: on from where she stands, and round one loop. `loop` on the list says which of its points are the loop. */
 export function guideFrom([x, y], room, turn = 0) {
@@ -148,6 +152,9 @@ export class ChaseAct extends WayScene {
     if (what === 'off') { this.play('patter'); this.level = 0; }
     if (what === 'creep') { this.play('shh'); }
     if (what === 'near') { this.play('giggle'); }
+    // Nearly! She jumps, and he laughs himself silly. Heard the first few times only.
+    if (what === 'lunge') { this.startled = this.clock + 90; if ((this.lunges = (this.lunges || 0) + 1) < 4) { this.play('whoosh'); this.later(110, () => this.play('giggle')); } }
+    if (what === 'haha' && this.lunges < 4) this.play('laugh_daddy');
     if (what === 'wrap') { const c = this.colorAt(loop.to - .01); this.ropes.push({ c, pts: loop.pts, mid: loop.mid, at: this.clock, n: this.ropes.length }); this.play('spring'); this.later(210, () => this.play('boing')); this.later(330, () => this.count(n)); }
     if (what === 'hop') { this.hopAt = this.clock; this.play('shop_hop'); this.later(260, () => this.play('laugh_daddy')); this.once('chase_big'); }
     if (what === 'wig') { const near_ = g.way.part(Math.max(g.mine, loop.from - .5), loop.to); this.messy = null; this.hat = { c: this.colorAt(loop.to - .01), p: near_ }; this.play('spring'); this.later(240, () => this.play('laugh_daddy')); this.fx.push({ kind: 'dust', x: at[0], y: at[1], at: this.clock, ms: 700 }); }
@@ -179,7 +186,7 @@ export class ChaseAct extends WayScene {
   }
   tickOver() {
     const t = this.clock - this.overAt, b = this.ball, q = this.calm ? .5 : 1, grow = 700, roll = 1050, back = 2150, stop = 2750;
-    if (t > grow * q && !b.grown) { b.grown = this.clock; this.play('cat_zip'); this.later(150, () => this.play('shop_pop')); this.later(300, () => this.play('laugh_rayna')); this.once('chase_wound'); }
+    if (t > grow * q && !b.grown) { b.grown = this.clock; this.play('cat_zip'); this.later(150, () => this.play('shop_pop')); this.later(420, () => this.play('cheer')); this.later(1500, () => this.play('magic_tada')); this.later(300, () => this.play('laugh_rayna')); this.once('chase_wound'); }
     if (t > roll * q) {
       const u = clamp((t - roll * q) / ((back - roll) * q)), v = clamp((t - back * q) / ((stop - back) * q)), was = b.at[0], out = u ** 1.4, home = 1 - (1 - v) ** 2;
       b.at = v ? [lerp(b.wall[0], b.to[0], home), lerp(b.wall[1], b.to[1], home)] : [lerp(b.from[0], b.wall[0], out), lerp(b.from[1], b.wall[1], out)]; b.spin += (b.at[0] - was) / b.r;
@@ -196,7 +203,7 @@ export class ChaseAct extends WayScene {
   }
   tickBall(dt) {
     const b = this.ball; this.quiet += dt; if (!b.burst && this.quiet > 3000 && this.level < 2 && !this.live) { this.level = 2; this.pat = this.clock; } if (!b.burst && this.quiet > 9000) { b.burst = this.clock; this.play('pop'); this.play('cat_spin'); }
-    if (!b.burst) return; const t = this.clock - b.burst; if (t > 420 && !b.flown) { b.flown = this.clock; this.play('whoosh'); } if (b.flown && this.clock - b.flown > 760 && !b.up) { b.up = 1; this.balls.at(-1).fresh = false; this.balls.at(-1).landed = this.clock; this.play('shop_bell'); }
+    if (!b.burst) return; const t = this.clock - b.burst; if (t > 420 && !b.flown) { b.flown = this.clock; this.play('whoosh'); } if (b.flown && this.clock - b.flown > 760 && !b.up) { b.up = 1; this.balls.at(-1).fresh = false; this.balls.at(-1).landed = this.clock; this.play('shop_bell'); const to = this.hedgeSpot(this.balls.length - 1); this.sparkle([to.x / this.L.S, to.y / this.L.S], 8); }
     if (t > 1900 && !this.live) this.nextRound();
   }
   nextRound() {
@@ -214,10 +221,10 @@ export class ChaseAct extends WayScene {
     this.clock += dt; const due = (this.soon || []).filter(c => c.at <= this.clock); if (due.length) { this.soon = this.soon.filter(c => c.at > this.clock); for (const c of due) c.fn(); }
     this.fx = this.fx.filter(f => this.clock - f.at < f.ms); if (this.catAt && this.clock > this.catAt && !this.peeked) { this.peeked = this.clock; this.play('meow'); }
     if (this.phase === 'intro') { this.tickIntro(); return; } if (this.phase === 'over') { this.tickOver(); return; } if (this.phase === 'ball') { this.tickBall(dt); return; }
-    const g = this.game; if (this.leaving) return; for (const n of g.step(dt, !!this.live)) this.happen(n); if (this.phase !== 'chase') return;
+    const g = this.game; if (this.leaving) return; g.hold = !!this.demo; for (const n of g.step(dt, !!this.live)) this.happen(n); if (this.phase !== 'chase') return;
     if (this.live?.piece) this.live.piece.to = g.way.total;
     // Feet. The nearer he is, the more of him she hears.
-    const a = Math.floor(g.him.s / .15); if (a !== this.step_) { this.step_ = a; if (g.state === 'run' && g.him.v > .08) this.play(a % 2 ? 'wall_step' : 'wall_toe'); }
+    const a = Math.floor(g.him.s / .15); if (a !== this.step_) { this.step_ = a; if ((g.state === 'run' || g.tease === 'creep') && g.him.v > .08) this.play(a % 2 ? 'wall_step' : 'wall_toe'); }
     for (const [who, s] of [['him', g.him.s], ['her', g.her.s]]) { const f = g.way.side(s); if (f && (who === 'him' ? g.him.v : g.her.v) > .03) this.face[who] = f; } if (g.state === 'wait' || g.gap < .36) this.face.him = Math.sign(g.her.at[0] - g.him.at[0]) || this.face.him;
     this.crew.forEach((m, i) => this.follow(m, i, dt));
     if (g.state === 'wait' && !this.live) { this.quiet += dt; if (this.quiet > (this.won < 1 ? 3200 : 6500) && this.level < 2) this.hint(2);
@@ -250,12 +257,7 @@ export class ChaseAct extends WayScene {
     for (const l of g.way.loops) if (l.big && l.lit && l.to > g.him.s) { const k = this.calm ? .5 : .55 + .35 * Math.sin((this.clock - l.lit) / 130); this.trace(l.pts, `rgba(255,248,200,${k})`, L.ink * .42); }
   }
   /** Her line is wool: strands twisted round each other. `from` is how far along the way it begins, so the twist lies still while the rest is run over. */
-  strand(pts, color, width, from = 0, alpha = 1) {
-    if (pts.length < 2) return; const { ctx } = this, path = () => { ctx.beginPath(); ctx.moveTo(...pts[0]); for (let i = 1; i < pts.length - 1; i++) ctx.quadraticCurveTo(pts[i][0], pts[i][1], (pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2); ctx.lineTo(...pts.at(-1)); };
-    ctx.save(); ctx.globalAlpha *= alpha; ctx.lineCap = ctx.lineJoin = 'round'; path(); ctx.strokeStyle = '#4b2c25'; ctx.lineWidth = width * 1.34; ctx.stroke(); ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke();
-    const step = width * .62, twist = (lift, w, style) => { ctx.beginPath(); let next = Math.ceil(from / step) * step - from + lift, gone = 0; for (let i = 1; i < pts.length; i++) { const [ax, ay] = pts[i - 1], [bx, by] = pts[i], d = Math.hypot(bx - ax, by - ay); if (!d) continue; const tx = (bx - ax) / d, ty = (by - ay) / d; for (; next <= gone + d; next += step) { if (next < gone) continue; const k = (next - gone), x = ax + tx * k, y = ay + ty * k, u = width * .42, v = width * .30; ctx.moveTo(x - ty * u - tx * v, y + tx * u - ty * v); ctx.quadraticCurveTo(x + tx * v * .1, y + ty * v * .1, x + ty * u + tx * v, y - tx * u + ty * v); } gone += d; } ctx.lineWidth = w; ctx.strokeStyle = style; ctx.stroke(); };
-    ctx.lineCap = 'butt'; twist(0, width * .13, 'rgba(58,18,22,.42)'); twist(step * .42, width * .12, 'rgba(255,244,226,.34)'); ctx.restore();
-  }
+  strand(pts, color, width, from = 0, alpha = 1) { strand(this.ctx, pts, color, width, from, alpha); }
   trace(pts, color, width) { const { ctx, L } = this; ctx.save(); ctx.lineCap = ctx.lineJoin = 'round'; ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath(); pts.forEach((p, i) => { const [x, y] = L.toPage(p); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }); ctx.stroke(); ctx.restore(); }
 
   /** One turn of rope round somebody `h` tall whose feet are at x, y: the front of it, and its two ends going round behind. */
@@ -276,6 +278,11 @@ export class ChaseAct extends WayScene {
     if (s === 'flop') id = 'flop'; else if (s === 'dive') { id = 'dive'; hop = .07 * Math.sin(Math.PI * clamp(g.since / RUN.dive)); }
     else if (s === 'count') id = 'eyes'; else if (s === 'mess' && this.messy?.kind === 'pool') id = 'wet'; else if (s === 'mess') id = stiff ? 'stifflaugh' : 'front';
     else if (s === 'wrap') { const k = clamp(g.since / RUN.wrap), c = this.calm ? 1 : Math.cos(k * TAU * 1.5); id = c > 0 ? 'stiff' : 'back'; opts.sx = Math.max(.12, Math.abs(c)); opts.flip = false; }
+    else if (s === 'wait' && !g.gone && g.tease && !stiff) {
+      const part = g.tease; if (part === 'creep') { id = 'sneak'; hop = Math.abs(Math.sin(t / 170)) * .018; sway = Math.sin(t / 170) * .07; }
+      else if (part === 'crouch') { id = 'tickle'; opts.sy = .88; opts.flip = false; sway = Math.sin(t / 30) * .035; } else if (part === 'lunge') { id = 'run1'; hop = .06 * Math.sin(Math.PI * g.part); }
+      else if (part === 'laugh') { id = 'tickle'; opts.flip = false; hop = Math.abs(Math.sin(t / 95)) * .035; sway = Math.sin(t / 95) * .07; } else { id = Math.floor(t / 170) % 2 ? 'walk1' : 'walk2'; opts.flip = right; hop = Math.abs(Math.sin(t / 170)) * .014; }
+    }
     else if (stiff) { id = close && !moving ? 'stifflaugh' : 'stiff'; hop = moving && !this.calm ? Math.abs(Math.sin(beat * 1.1)) * .045 : 0; sway = this.wiggle(150, moving ? .09 : .04); opts.flip = false; }
     else if (s === 'wait' && g.gone && !this.calm) { id = 'front'; hop = Math.abs(Math.sin(t / 60)) * .03; }
     else if (s === 'wait' || s === 'windup' || (close && !moving)) { id = 'tickle'; hop = this.calm ? 0 : Math.abs(Math.sin(t / (s === 'windup' ? 60 : 230))) * .012; sway = this.wiggle(s === 'windup' ? 34 : 115, .05); opts.flip = false; if (s === 'windup') opts.sy = 1 - .10 * ease(g.since / 200) * (g.since < 380 ? 1 : 0); }
@@ -299,6 +306,7 @@ export class ChaseAct extends WayScene {
   paintHer() {
     const g = this.game, t = this.clock, s = g.state; if (s === 'hug') return; const at = g.her.at, right = this.face.her > 0, going = g.her.v > .05 && this.phase === 'chase', beat = g.her.s / .055, over = g.things?.some(q => far([q.x, q.y], at) < q.r * 1.35) && going, near = g.gap < .4;
     const jump = this.jumpHer && t - this.jumpHer < 420 ? Math.sin(Math.PI * (t - this.jumpHer) / 420) * .05 : 0, glad = this.phase === 'over' || this.phase === 'ball';
+    if (this.startled && t > this.startled && t - this.startled < 480 && s === 'wait' && !going) { this.stand('leap-r', at, HER, { flip: g.him.at[0] > at[0], up: .075 * Math.sin(Math.PI * (t - this.startled) / 480) }); return; }
     if (over) { this.stand('leap-r', at, HER, { flip: !right, up: .05 + jump }); return; }
     if (going) { this.stand(Math.floor(beat / 1.5) % 2 ? 'run1-r' : 'run2-r', at, HER, { flip: !right, angle: this.calm ? 0 : Math.sin(beat * 1.3) * .05, up: (this.calm ? 0 : Math.abs(Math.sin(beat * 1.3)) * .016) + jump }); return; }
     const hop = this.calm ? 0 : Math.abs(Math.sin(t / (near ? 95 : 190))) * (glad ? .03 : near ? .022 : .010), back = g.him.at[0] > at[0];
@@ -308,7 +316,7 @@ export class ChaseAct extends WayScene {
   himAt() { const g = this.game, q = g.state === 'mess' && this.messy; if (!q) return g.him.at; const u = clamp(g.since / 140) * clamp((RUN.mess - g.since) / 180); return [lerp(g.him.at[0], q.x, u), lerp(g.him.at[1], q.y + .012, u)]; }
   /** First only his face and his ten fingers, over the hedge. */
   paintPeekIn() {
-    if (!this.peekIn || this.vault || this.phase !== 'intro') return; const { L } = this, img = this.images.boo, k = ease((this.clock - this.peekIn) / 240); if (!img) return; const w = L.S * .20, h = w * img.height / img.width, x = L.him[0] * L.S, y = L.hedge * L.S + h * .24; this.kit.draw('boo', x, lerp(y + h, y, k) + this.wiggle(120, L.S * .006), w, null, this.wiggle(95, .05), .5, 1, false); this.paintHedgeFront();
+    if (!this.peekIn || this.vault || this.phase !== 'intro') return; const { L } = this, img = this.images.boo, k = ease((this.clock - this.peekIn) / 240); if (!img) return; const w = L.S * .20, h = w * img.height / img.width, x = (L.him[0] + .11) * L.S, y = L.hedge * L.S + h * .24; this.kit.draw('boo', x, lerp(y + h, y, k) + this.wiggle(120, L.S * .006), w, null, this.wiggle(95, .05), .5, 1, false); this.paintHedgeFront();
   }
   /** The hedge again, in front of him, leaf by leaf: the sky and the hills behind it are taken out. */
   paintHedgeFront() {
@@ -317,7 +325,7 @@ export class ChaseAct extends WayScene {
     this.ctx.drawImage(this.leaves.page, (L.W - L.iw * L.k) / 2, L.top + sy * L.k, L.iw * L.k, sh * L.k);
   }
   /** Then all of him, over it in one leap. */
-  paintVault() { if (!this.vault) return; const { L } = this, u = clamp((this.clock - this.vault) / 480), at = [lerp(L.him[0] - .05, L.him[0], u), lerp(L.hedge + .10, L.him[1], u)]; if (u < 1) this.stand('front', at, HIM, { up: Math.sin(Math.PI * u) * .16, angle: this.calm ? 0 : (1 - u) * -.25 }); else this.stand('tickle', at, HIM, { angle: this.wiggle(115, .05) }); }
+  paintVault() { if (!this.vault) return; const { L } = this, u = clamp((this.clock - this.vault) / 480), at = [lerp(L.him[0] + .11, L.him[0], u), lerp(L.hedge + .10, L.him[1], u)]; if (u < 1) this.stand('front', at, HIM, { up: Math.sin(Math.PI * u) * .16, angle: this.calm ? 0 : (1 - u) * -.25 }); else this.stand('tickle', at, HIM, { angle: this.wiggle(115, .05) }); }
 
   // ---------------------------------------------------------- the wool, and what she is thinking
   /** The ball of wool rolls at her finger and the line is what it leaves behind. Until she comes it lies at Rayna's feet. */
@@ -334,12 +342,12 @@ export class ChaseAct extends WayScene {
   }
   /** How it is done and what comes of it, once: a hand rolls the ball round the loop, and a little Daddy runs straight into it. */
   paintDemo() {
-    const d = this.demo; if (!d) return; const { L, ctx } = this, t = this.clock - d.at, end = 4700, out = clamp((t - end + 350) / 350); if (t > end) { this.demo = null; this.skein = null; this.play('pop'); return; }
-    const n = d.pts.length - 1, spot = k => { const i = Math.min(n - 1, Math.floor(k)), f = k - i, a = d.pts[i], b = d.pts[i + 1]; return [lerp(a[0], b[0], f), lerp(a[1], b[1], f)]; }, k = ease((t - 380) / 2050) * n, tip = spot(k), c = this.crayon(), r = L.S * .036, [x, y] = L.toPage(tip), img = this.images.hand, w = L.S * .115, last = d.pts.loop[1], him = clamp((t - 1050) / 1650) * last, caught = him >= last ? t - 2700 : 0, bound = clamp(caught / 260);
+    const d = this.demo; if (!d) return; const { L, ctx } = this, t = this.clock - d.at, end = 5000, out = clamp((t - end + 350) / 350); if (t > end) { this.demo = null; this.skein = null; this.play('pop'); return; }
+    const n = d.pts.length - 1, spot = k => { const i = Math.min(n - 1, Math.floor(k)), f = k - i, a = d.pts[i], b = d.pts[i + 1]; return [lerp(a[0], b[0], f), lerp(a[1], b[1], f)]; }, k = ease((t - 380) / 2050) * n, tip = spot(k), home = this.game.him.at, lead = Math.max(1, Math.round(far(home, d.pts[0]) / .030)), c = this.crayon(), r = L.S * .036, [x, y] = L.toPage(tip), img = this.images.hand, w = L.S * .115, last = d.pts.loop[1], all = clamp((t - 750) / 2150) * (last + lead), him = Math.max(0, all - lead), caught = all >= last + lead ? t - 2900 : 0, bound = clamp(caught / 260);
     ctx.save(); ctx.globalAlpha = 1 - out;
     if (k > .4) { const from = him > d.pts.loop[0] && !bound ? d.pts.loop[0] : bound ? last : Math.floor(him), some = [...d.pts.slice(from, Math.floor(k) + 1), tip]; if (some.length > 1) this.strand(some.map(p => L.toPage(p)), c, L.ink * .8); }
-    if (t > 900) { const at = bound ? d.pts[last] : spot(him), [px, py] = L.toPage(at), small = HIM * .62, tall = small * L.S * this.depth(at[1]), ahead = spot(Math.min(n, him + .6)), left = ahead[0] < at[0] - .001; ctx.globalAlpha *= clamp((t - 900) / 200);
-      if (!bound) this.stand(Math.floor(t / 110) % 2 ? 'run1' : 'run2', at, small, { flip: left, up: Math.abs(Math.sin(t / 90)) * .010 }); else if (caught < 520) { if (!d.heard) { d.heard = 1; this.play('spring'); } this.stand('stiff', at, small, { angle: Math.sin(caught / 40) * .05 }); this.band({ c, n: 0, pts: d.pts.slice(d.pts.loop[0], last + 1), mid: [d.pts[last][0], d.pts[last][1] - .08], at: this.clock - caught }, px, py, tall, { need: 3 }); }
+    if (t > 750) { const at = bound ? d.pts[last] : all < lead ? [lerp(home[0], d.pts[0][0], all / lead), lerp(home[1], d.pts[0][1], all / lead)] : spot(him), [px, py] = L.toPage(at), small = HIM * .62, tall = small * L.S * this.depth(at[1]), ahead = all < lead ? d.pts[0] : spot(Math.min(n, him + .6)), left = ahead[0] < at[0] - .001; ctx.globalAlpha *= clamp((t - 750) / 200);
+      if (!bound) this.stand(Math.floor(t / 110) % 2 ? 'run1' : 'run2', at, small, { flip: left, up: Math.abs(Math.sin(t / 90)) * .010 }); else if (caught < 520) { if (!d.heard) { d.heard = 1; this.play('spring'); } this.stand('stifflaugh', at, small, { angle: Math.sin(caught / 40) * .09, up: Math.abs(Math.sin(caught / 70)) * .010 }); this.band({ c, n: 0, pts: d.pts.slice(d.pts.loop[0], last + 1), mid: [d.pts[last][0], d.pts[last][1] - .08], at: this.clock - caught }, px, py, tall, { need: 3 }); }
       else { if (d.heard < 2) { d.heard = 2; this.play('shop_pop'); this.later(120, () => this.play('laugh_daddy')); } const q = L.S * .066 * (1 + .25 * Math.sin(Math.PI * clamp((caught - 520) / 260))); ctx.save(); ctx.translate(px, py - q); ctx.rotate(this.calm ? 0 : Math.sin(caught / 70) * .16); this.woundUp(c, q); ctx.restore(); } }
     this.yarn(c, x, y - r * .4, r, k * .5); if (img) ctx.drawImage(img, x - w * .2, y - w * .05 + (t < 380 ? Math.sin(t / 60) * 3 : 0), w, w * img.height / img.width); ctx.restore();
   }
@@ -354,14 +362,23 @@ export class ChaseAct extends WayScene {
     const q = r * .50, turn = this.wiggle(300, .10); ctx.translate(x, y + wob + r * .26); ctx.rotate(turn); this.woundUp(this.crayon(), q); ctx.restore();
   }
 
+  /** A win is for everybody: the whole family is behind the hedge, jumping, and it rains paper. Being caught is only the two of them. */
+  paintFans() {
+    const b = this.ball; if (!b?.grown) return; const { L } = this, S = L.S, out = b.burst ? clamp((this.clock - b.burst - 1450) / 350) : 0, fans = FANS.filter(([who]) => !this.round.crew.includes(who)).slice(0, 4);
+    // The hedge hides them from the waist down, shoes and all.
+    this.ctx.save(); this.ctx.beginPath(); this.ctx.rect(0, 0, L.W, (L.hedge + .03) * S); this.ctx.clip();
+    fans.forEach(([who, tall], i) => { const id = who + '-fan', img = this.images[id]; if (!img) return; const k = ease((this.clock - b.grown - 200 - i * 130) / 260) * (1 - out); if (k <= 0) return; const h = S * .27 * tall, hop = this.calm ? 0 : Math.abs(Math.sin(this.clock / 150 + i * 1.3)) * S * .035, x = L.W * (L.tall ? .25 + .165 * i : .27 + .15 * i); this.kit.draw(id, x, L.hedge * S + h * .55 + (1 - k) * h * .6 - hop, h * img.width / img.height, h, this.wiggle(150 + i * 17, .05), .5, 1, false); });
+    this.ctx.restore(); this.paintHedgeFront();
+  }
+  paintPaper() {
+    const b = this.ball; if (!b?.grown || this.calm) return; const { L, ctx } = this, S = L.S, t = (this.clock - b.grown - 260) / 1000; if (t < 0 || t > 5.2) return; ctx.save();
+    for (let i = 0; i < 84; i++) { const a = (i * .618034) % 1, late = (i * .7549) % 1 * 1.5, u = (t - late) / 3.1; if (u < 0 || u > 1) continue; const x = L.W * a + Math.sin(u * 7 + i) * S * .03, y = -S * .03 + u * (L.H + S * .06), w = S * (.012 + .008 * ((i * .37) % 1)), turn = u * (6 + i % 5) + i; ctx.save(); ctx.translate(x, y); ctx.rotate(turn); ctx.scale(1, .35 + .65 * Math.abs(Math.cos(turn * 1.7))); ctx.fillStyle = ['#ffd44d', '#ff7fb8', '#4fd3c4', '#7ab8ff', '#ff9a4d', '#b48cff'][i % 6]; if (i % 4) ctx.fillRect(-w / 2, -w * .8, w, w * 1.6); else { ctx.beginPath(); ctx.arc(0, 0, w * .7, 0, TAU); ctx.fill(); } ctx.restore(); } ctx.restore();
+  }
   paintDash() { if (!this.dash) return; const { L } = this, u = (this.clock - this.dash) / 1500; if (u > 1) return; const x = lerp(-.1, L.w + .2, u), y = L.room[1] + .10 - Math.abs(Math.sin(u * 16)) * .02; this.stand('chellar', [x, y], HIM, {}); const [px, py] = L.toPage([x, y]); this.blanket(px + L.S * .05, py - L.S * .075, L.S * .13); }
   paintCrew(m, i) { const t = this.clock, k = m.down ? clamp((t - m.down) / 900) : 0, fall = m.down ? (k < 1 ? k * TAU * (i % 2 ? 1 : -1) : 0) : 0, up = m.down && k < 1 ? Math.sin(Math.PI * k) * .16 : m.moving && !this.calm ? Math.abs(Math.sin(t / 95 + i)) * .018 : 0; this.stand(m.who, m.at, HIM, { flip: m.face < 0, angle: fall || (m.moving ? this.wiggle(95, .05) : 0), up }); }
 
   /** The yarn ball in her colour, painted once. */
-  yarnOf(c) {
-    this.tints ||= new Map(); if (this.tints.has(c)) return this.tints.get(c); const img = this.images.yarn; if (!img || typeof document === 'undefined') return null; const page = document.createElement('canvas'); page.width = img.width; page.height = img.height; const g = page.getContext('2d');
-    g.drawImage(img, 0, 0); g.globalCompositeOperation = 'multiply'; g.fillStyle = c; g.fillRect(0, 0, page.width, page.height); g.globalCompositeOperation = 'screen'; g.fillStyle = 'rgba(255,255,255,.10)'; g.fillRect(0, 0, page.width, page.height); g.globalCompositeOperation = 'destination-in'; g.drawImage(img, 0, 0); this.tints.set(c, page); return page;
-  }
+  yarnOf(c) { this.tints ||= new Map(); if (!this.tints.has(c)) { const page = dye(this.images.yarn, c); if (!page) return null; this.tints.set(c, page); } return this.tints.get(c); }
   yarn(c, x, y, r, angle = 0) {
     let img = this.yarnOf(c); const { ctx } = this; if (!img || r < 1) return;
     // Small ones come from a small painting: shrunk ten times over in one go it turns to grit.
@@ -407,9 +424,9 @@ export class ChaseAct extends WayScene {
     const { L } = this, [x, y] = this.peekAt(), s = L.size * .95, k = ease((this.clock - this.catTurned) / 380), inn = this.leaving ? 1 - ease((this.clock - this.leaving) / 260) : show ? k : 1 - k; if (inn <= 0) return; const cx = x + (1 - inn) * s * 1.6, sway = this.wiggle(300, .035), pose = this.calm || ((this.clock - this.peeked) % 2600) < 1700 ? 'peek' : 'laugh'; this.figure('cat', pose, cx, y, s * .9, { flip: true, angle: sway }); this.blanket(cx - s * .12, y - s * .4, s * .56, { turn: -.75 + sway * 2 });
   }
   paint() {
-    const g = this.game, { L } = this; if (!L || !g) return; this.paintPeekIn(); this.paintHedge(); this.paintDash(); this.paintGuide(); this.paintWay(); for (const f of this.fx) if (f.kind === 'ring') this.paintFx(f);
+    const g = this.game, { L } = this; if (!L || !g) return; this.paintPeekIn(); this.paintFans(); this.paintHedge(); this.paintDash(); this.paintGuide(); this.paintWay(); for (const f of this.fx) if (f.kind === 'ring') this.paintFx(f);
     // Whoever runs along is always behind him.
     const who = [[g.her.at[1], () => this.paintHer()], [(this.skein || g.way.end)[1] - .004, () => this.paintSkein()], ...g.things.map(q => [q.y - .02, () => this.paintThing(q)]), ...this.crew.map((m, i) => [Math.min(m.at[1], g.him.at[1]) - .01, () => this.phase !== 'intro' && this.paintCrew(m, i)])]; who.push(this.ball ? [this.ball.at[1] + .001, () => this.paintBall()] : [g.him.at[1] + .001, () => this.paintHim()]);
-    for (const [, draw] of who.sort((a, b) => a[0] - b[0])) draw(); for (const f of this.fx) if (f.kind !== 'ring') this.paintFx(f); this.paintThought(); this.paintDemo(); this.paintCatPeek();
+    for (const [, draw] of who.sort((a, b) => a[0] - b[0])) draw(); for (const f of this.fx) if (f.kind !== 'ring') this.paintFx(f); this.paintThought(); this.paintDemo(); this.paintPaper(); this.paintCatPeek();
   }
 }

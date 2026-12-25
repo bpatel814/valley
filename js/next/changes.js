@@ -4,9 +4,17 @@
 // BUILT_AT is stamped by `node tools/stamp-build.mjs` just before the release build
 // (then run tools/build_precache.py as always). To add a line, put a new entry on top:
 //   { at: '2026-12-25T09:30:00-05:00', title: 'Short name', play: 'One sentence a parent can act on.' }
-export const BUILT_AT = '2026-12-25T16:31:00-05:00';
+export const BUILT_AT = '2026-12-25T16:45:00-05:00';
 
 export const CHANGES = [
+  { at: '2026-12-25T16:45:00-05:00', title: 'A calmer first page',
+    play: 'Her shop, Ba’s house, the drawing board and her name, and one thing at a time that stands in the light. Everything else is down the road: she can pull the valley along with a finger, or touch the arrow.' },
+  { at: '2026-12-25T16:45:00-05:00', title: 'Somebody comes to fetch her',
+    play: 'Bear is shivering, Daddy cannot find his glasses, a cookie is gone. One touch and she is there. Another day it is somebody else, so every room comes round.' },
+  { at: '2026-12-25T16:45:00-05:00', title: 'Something may go past',
+    play: 'Now and then, when she comes home. We will not say what. Let her find it, and if she laughs, let her catch him.' },
+  { at: '2026-12-25T16:45:00-05:00', title: 'Daddy nearly has her, and everybody cheers',
+    play: 'While he waits, Daddy tiptoes up, nearly pounces and laughs. When she winds him up, the whole family jumps up behind the hedge. The chase is now in the book of her day too, along the very line she ran.' },
   { at: '2026-12-25T16:31:00-05:00', title: 'Ba, Dada and Hiral Ba count in Gujarati again',
     play: 'When one of them is the customer, the scanner, the price and the coins are all counted in Gujarati: ek, be, tran. Everybody else stays in English.' },
   { at: '2026-12-25T16:25:00-05:00', title: 'Daddy is going to get her',

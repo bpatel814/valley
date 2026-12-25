@@ -42,7 +42,7 @@ export async function readHome(name = 'RAYNA') {
   const [shop, pictures, written, party] = await Promise.all([loadShop(), newestPictures(), ownName(name), loadParty()]), stage = await onStage();
   // Nobody gives a party on her very first day here: first there is one obvious thing to do.
   const begun = shop.served > 0 || pictures.length > 0 || !!written || [party.now, party.also].some(p => p && Object.keys(p.made).length > 0) || stage || party.past.length > 0;
-  return { shop, pictures, written, wentHome: whoWentHome(shop), party: begun ? party : null };
+  return { shop, pictures, written, wentHome: whoWentHome(shop), stage, party: begun ? party : null };
 }
 
 /** The moon lantern comes out when a good stop is near: evening, or after a proper play. */

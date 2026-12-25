@@ -74,6 +74,13 @@ export function planVisit(save = {}, rnd = Math.random) {
   return line;
 }
 
+/** Somebody is always in line: whoever she left waiting, or else a new line. Asked by the room and
+ * by the home page (calls.js), so the one who comes to fetch her is the one she finds inside. */
+export function lineUp(save, rnd = Math.random) {
+  if (save.now && save.now.done >= save.now.line.length) { save.visits++; save.now = null; }
+  if (!save.now) save.now = { line: planVisit(save, rnd), done: 0 };
+  return save.now.line[save.now.done];
+}
 export const helps = (cause, tool) => CAUSES[cause]?.fix === tool;
 /** How many things are offered. It grows as she gets sharper. */
 export const offers = (sharp = 0) => sharp < 2 ? 2 : sharp < 5 ? 3 : 4;

@@ -9,7 +9,7 @@ import { load, only, things, bookOf, byDay, light } from './gather.js';
 
 export const DAY_SAVE = 'next:daybooks:v1', MAX_BOOKS = 14;
 const DAY = /^\d{4}-\d{2}-\d{2}$/, COLOR = /^#[0-9a-f]{6}$/i, WORD = /^[A-Za-z0-9-]{1,40}$/, whole = (n, top = 99) => Math.max(0, Math.min(top, Math.floor(Number(n)) || 0));
-const KINDS = ['birthday', 'doorway', 'glasses', 'rain', 'rocket', 'fire', 'cat', 'shop', 'along', 'way', 'butterfly', 'kite', 'word', 'picture', 'party', 'rangoli', 'clinic', 'boat', 'ba'];
+const KINDS = ['birthday', 'doorway', 'glasses', 'rain', 'rocket', 'fire', 'cat', 'shop', 'along', 'way', 'butterfly', 'kite', 'word', 'picture', 'party', 'rangoli', 'clinic', 'boat', 'ba', 'chase'];
 const marks = list => light((Array.isArray(list) ? list : []).map(m => ({ c: COLOR.test(m?.c) ? m.c : '#d7413b', p: (Array.isArray(m?.p) ? m.p : []).filter(q => Array.isArray(q) && Number.isFinite(q[0]) && Number.isFinite(q[1])).map(q => [Math.max(-9000, Math.min(9000, Math.round(q[0]))), Math.max(-9000, Math.min(9000, Math.round(q[1])))]) })).filter(m => m.p.length));
 function cleanThing(t) {
   if (!t || !KINDS.includes(t.kind) || !(Number(t.at) > 0)) return null; const out = { kind: t.kind, id: String(t.id).slice(0, 60), at: Number(t.at), silly: whole(t.silly), marks: marks(t.marks) };

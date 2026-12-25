@@ -4,13 +4,17 @@
 /* ---- The scene ---------------------------------------------------------------- */
 .next-home { position:absolute; inset:0; overflow:hidden; background:#cfe6ff; touch-action:none; user-select:none; -webkit-user-select:none; }
 .next-scene { position:absolute; inset:0; overflow:hidden; visibility:hidden; opacity:0; }
-.next-scene.is-here { visibility:visible; opacity:1; }
+.next-scene.is-here, .next-scene.is-passing { visibility:visible; opacity:1; }
+.next-scene.is-passing { pointer-events:none; }
 .next-scene .scene-backdrop, .next-scene .scene-layer { position:absolute; inset:0; width:100%; height:100%; }
 .next-scene .scene-layer { object-fit:cover; object-position:50% 100%; }
 /* Upright, the painting's ground begins half way down and Ba's house and the bridge would hang over
-   the hills: her first page stands a step nearer, so there is snow (or grass) under both. */
-@media (orientation:portrait) { .next-scene--home .scene-landscape { transform:scale(1.24); transform-origin:50% 100%; } }
-@media (max-aspect-ratio:3/5) { .next-scene--home .scene-landscape { transform:scale(1.46); } }
+   the hills: the road is a step nearer, so there is snow (or grass) under them. Every other page is
+   the painting turned round, and where two pages meet they are one valley. */
+.next-scene .scene-landscape { transform:scale(var(--near,1)); transform-origin:50% 100%; }
+.next-scene .is-turned .scene-landscape { transform:scale(var(--near,1)) scaleX(-1); }
+@media (orientation:portrait) { :is(.next-scene--home, .next-scene--creek, .next-scene--lane) { --near:1.24; } }
+@media (max-aspect-ratio:3/5) { :is(.next-scene--home, .next-scene--creek, .next-scene--lane) { --near:1.46; } }
 .next-field, .next-trails { position:absolute; inset:0; }
 .next-trails { pointer-events:none; }
 .next-trails canvas { position:absolute; inset:0; width:100%; height:100%; }
@@ -39,20 +43,42 @@
 
 /* Her shop: she is already behind the counter. */
 .next-shop-keeper { position:absolute; left:20.6%; top:43%; width:25%; height:26.6%; overflow:hidden; }
-.next-shop-keeper img { position:absolute; left:-12%; top:4%; width:124%; height:auto; }
-.next-shop-keeper.is-plain img { left:-46%; top:2%; width:200%; }
+/* All of her face and both her ponytails: nothing is cut off beside the jars. */
+.next-shop-keeper img { position:absolute; left:-1%; top:5%; width:104%; height:auto; }
+.next-shop-keeper.is-plain img { left:1%; top:4%; width:98%; }
+.next-shop-keeper img.is-asleep { left:-24%; top:6%; width:144%; }
 .next-shop-sign { position:absolute; left:81.8%; top:33.6%; width:14.6%; height:14.8%; object-fit:contain; }
-.next-place--shop .next-body::after {
-  content:''; position:absolute; inset:-14% -10% -4%; z-index:-1; border-radius:50%;
-  background:radial-gradient(closest-side, #fff2b8e6, #ffe48a80 55%, #ffe48a00); pointer-events:none;
+/* One thing at a time stands in the light: what is worth doing now (js/next/calls.js). */
+.is-lit > .next-body::after {
+  content:''; position:absolute; inset:-20% -18% -8%; z-index:-1; border-radius:50%;
+  background:radial-gradient(closest-side, #ffe07a, #ffd257d9 62%, #ffd25700); pointer-events:none;
 }
+/* On snow a pale glow is nothing, so a small thing stands in a pool of gold as well. */
+:is(.next-caller, .next-place--names, .next-place--draw, .next-place--ba, .next-party-door).is-lit > .next-body::after { inset:-24% -36% -14%; border-radius:0; background:radial-gradient(closest-side, #ffe07a, #ffce45d9 44%, #ffce4500) 50% 0/100% 96% no-repeat, radial-gradient(closest-side, #ffbe2ecc, #ffc83d8c 62%, #ffc83d00) 50% 100%/96% 30% no-repeat; }
 .next-customer .next-art { height:100%; }
 .next-customer.is-flipped .next-art { transform:scaleX(-1); }
 .next-wish {
-  position:absolute; left:-22%; top:-20%; width:52%; aspect-ratio:1; display:grid; place-items:center;
+  position:absolute; left:-15%; top:-20%; width:50%; aspect-ratio:1; display:grid; place-items:center;
   background:#fffaf0; border:4px solid #6a4a3a; border-radius:50% 50% 12% 50%; box-shadow:0 4px 0 #6a4a3a2e;
 }
 .next-customer.is-flipped .next-wish { left:auto; right:-4%; border-radius:50% 50% 50% 12%; }
+/* Somebody has come to fetch her. */
+.next-caller { position:absolute; display:block; margin:0; padding:0; border:0; background:none; cursor:pointer; touch-action:none; -webkit-tap-highlight-color:transparent; border-radius:24px; }
+.next-caller::before { content:''; position:absolute; left:6%; right:6%; bottom:-3%; height:12%; border-radius:50%; background:radial-gradient(closest-side,#4a3a6652,#4a3a6600); }
+.next-caller:focus-visible { outline:4px solid #7459a2; }
+.next-caller.is-down .next-body { transform:scale(1.04,.94); }
+.next-caller.is-hinted .next-body { filter:drop-shadow(0 0 4px #fff6c4) drop-shadow(0 0 14px #ffc83d); }
+.next-caller .next-wish { left:-34%; top:-16%; width:58%; } :is([data-page=tall], [data-page=phone]) .next-caller:not(.is-beside) .next-wish { left:-8%; top:-34%; width:50%; } :is([data-page=tall], [data-page=phone]) .next-caller.is-beside .next-wish { left:-32%; top:2%; width:56%; } .next-caller .next-wish .is-strawberry { position:absolute; width:46%; height:40%; top:16%; z-index:1; } .next-caller .next-wish .is-cone { position:absolute; width:40%; height:48%; top:42%; }
+.next-rain { position:absolute; left:-6%; right:-6%; top:-23%; height:36%; pointer-events:none; } .next-rain img { width:100%; height:auto; display:block; }
+.next-rain i { position:absolute; top:62%; width:4%; height:20%; border-radius:3px; background:#6fb4e8; left:calc(16% + var(--n,0) * 13%); } .next-rain i:nth-of-type(2) { --n:1; } .next-rain i:nth-of-type(3) { --n:2; } .next-rain i:nth-of-type(4) { --n:3; } .next-rain i:nth-of-type(5) { --n:4; } .next-rain i:nth-of-type(6) { --n:5; }
+/* Daddy, going by (js/next/daddy-joke.js). */
+.next-joker { position:absolute; display:block; margin:0; padding:0; border:0; background:none; cursor:pointer; touch-action:none; -webkit-tap-highlight-color:transparent; will-change:transform; }
+.next-joker[hidden] { display:none; } .next-joker img { width:100%; height:100%; object-fit:contain; object-position:50% 100%; pointer-events:none; display:block; }
+.next-joker-hit { position:absolute; z-index:146; touch-action:none; cursor:pointer; -webkit-tap-highlight-color:transparent; } .next-joker-hit[hidden] { display:none; }
+.next-joker.is-near { z-index:145; filter:drop-shadow(0 6px 14px #3a2a4a66); }
+.next-joker.is-flipped img { transform:scaleX(-1); }
+.next-home .is-off { visibility:hidden; } .next-home:is(.is-joking, .is-night) .is-lit > .next-body::after { display:none; }
+.next-nap { position:absolute; pointer-events:none; } .is-night .next-nap { filter:brightness(.8); }
 .next-wish img { width:72%; height:72%; object-fit:contain; }
 
 .next-basket { height:62%; top:38%; }
@@ -109,7 +135,7 @@ canvas.next-shop-sign { border-radius:50%; }
 .is-night .next-scene--home .next-body, .is-night .valley-keepsake-tree { filter:brightness(.62) saturate(.92); }
 .is-night .next-scene--home .next-place--shop .next-body, .is-night .next-scene--home .next-place--ba .next-body { filter:brightness(.9) saturate(1.04) drop-shadow(0 0 16px #ffca6a99); }
 .is-night .next-moon { filter:drop-shadow(0 0 16px #fff6cf) drop-shadow(0 0 44px #ffe08ccc); }
-.is-night :is(.next-customer, .next-visitor, .valley-family-visitor) { visibility:hidden; }
+.is-night :is(.next-customer, .next-visitor, .next-caller, .valley-family-visitor) { visibility:hidden; }
 /* Nothing on a sleeping valley should be brighter than the lantern: the way on and the grown-up corners dim too. */
 #app .next-home.is-night > .next-more { filter:brightness(.6) saturate(.8) drop-shadow(0 3px 0 #1d163559); animation:none; }
 .next-home.is-night > .mute, #app:has(.next-home.is-night) ~ #parent-entry, :root:has(.next-home.is-night) #parent-entry { filter:brightness(.66) saturate(.8); }
@@ -132,9 +158,10 @@ canvas.next-shop-sign { border-radius:50%; }
 }
 .next-home > .next-more img { width:100%; height:100%; object-fit:contain; }
 .next-home > .next-more.is-down { transform:scale(.94); }
-/* The way back along the valley. It has its own free corner of the green: under the fire house. */
-.next-home > .next-prev { right:auto; left:max(10px, env(safe-area-inset-left)); top:86%; }
-@media (orientation:portrait) { .next-home > .next-prev { top:56%; } }
+/* The way back along the valley, across from the way on. On the green the fire house stands there, and it has its own free corner. */
+.next-home > .next-prev { right:auto; left:max(10px, env(safe-area-inset-left)); }
+.next-home[data-stop=bend] > .next-prev { top:86%; }
+@media (orientation:portrait) { .next-home[data-stop=bend] > .next-prev { top:56%; } }
 .next-home > .next-back { top:max(var(--gutter,14px), env(safe-area-inset-top)); left:max(var(--gutter,14px), env(safe-area-inset-left)); }
 .next-home > [hidden] { display:none !important; }
 body:has(.next-home) #parent-entry .rv-parent-entry.is-compact, body:has(.next-home) #parent-entry.rv-parent-entry.is-compact { width:64px; min-width:64px; min-height:64px; }
@@ -167,7 +194,7 @@ body:has(.next-home) #parent-entry .rv-parent-entry.is-compact, body:has(.next-h
 .next-firehouse, .next-stall { position:absolute; left:0; bottom:0; width:100%; height:100%; object-fit:contain; object-position:50% 100%; } .next-stall { height:auto; }
 .next-scene--bend .next-place--fire .next-art { inset:auto; left:12%; bottom:-4%; width:82%; height:auto; } .next-scene--bend .next-place--till .next-art { inset:auto; left:52%; bottom:27%; width:32%; height:auto; }
 .next-stall-toys { position:absolute; left:8%; bottom:26%; width:41%; height:25%; display:flex; align-items:flex-end; justify-content:center; pointer-events:none; } .next-stall-toys img { min-width:0; width:52%; height:100%; margin:0 -3%; object-fit:contain; object-position:50% 100%; } .next-stall-toys canvas { width:52%; min-width:0; margin:0 -2% -4%; }
-.is-night :is(.next-scene--bend, .next-scene--lane) { filter:brightness(.55) saturate(.85); }
+.is-night :is(.next-scene--bend, .next-scene--lane, .next-scene--creek) { filter:brightness(.55) saturate(.85); }
 @media (orientation:portrait) and (max-width:600px) { .next-peek { top:auto; bottom:calc(max(16px,env(safe-area-inset-bottom)) + 100px); } }
 @media (max-height:480px) and (orientation:landscape) { .next-peek { top:22%; } }
 
@@ -236,7 +263,15 @@ body:has(.next-home) #parent-entry .rv-parent-entry.is-compact, body:has(.next-h
   html:not(.reduced-motion) .next-sign { animation:next-sign-in .7s cubic-bezier(.34,1.56,.64,1) .35s both; }
   html:not(.reduced-motion) .next-sign-shine { animation:next-shine 4.6s ease-in-out 1.4s infinite; }
   html:not(.reduced-motion) .next-sign-rayna { animation:next-hop 2.3s ease-in-out 1.2s infinite; transform-origin:50% 100%; }
-  html:not(.reduced-motion) .next-place--shop .next-body::after { animation:next-glow 3.4s ease-in-out infinite; }
+  html:not(.reduced-motion) .is-lit > .next-body::after { animation:next-glow 3.4s ease-in-out infinite; }
+  html:not(.reduced-motion) .next-caller .next-art { animation:next-sway 3.2s ease-in-out infinite; transform-origin:50% 100%; }
+  html:not(.reduced-motion) .next-caller.is-shiver .next-art { animation:next-shiver 2.4s linear infinite; }
+  html:not(.reduced-motion) .next-caller.is-look .next-art { animation:next-look 4.4s ease-in-out infinite; }
+  html:not(.reduced-motion) .next-caller.is-hop .next-art { animation:next-hop 2.3s ease-in-out infinite; }
+  html:not(.reduced-motion) .next-caller.is-sigh .next-art { animation:next-sigh 3.4s ease-in-out infinite; }
+  html:not(.reduced-motion) .next-rain i { animation:next-drip .9s linear calc(var(--n,0) * -.31s) infinite; }
+  @keyframes next-sway { 50% { rotate:2.5deg; translate:0 -2%; } } @keyframes next-sigh { 40%,60% { scale:1.03 .965; } } @keyframes next-look { 0%,30%,100% { transform:none; } 40%,70% { transform:scaleX(-1); } 80% { transform:none; } }
+  @keyframes next-shiver { 0%,60%,100% { translate:0 0; } 64%,72%,80%,88% { translate:1.6% 0; } 68%,76%,84%,92% { translate:-1.6% 0; } } @keyframes next-drip { 0% { transform:none; opacity:0; } 20% { opacity:1; } 100% { transform:translateY(420%); opacity:0; } }
   html:not(.reduced-motion) .next-shop-keeper img { animation:next-bob 2.8s ease-in-out infinite; transform-origin:50% 100%; }
   html:not(.reduced-motion) .next-wish { animation:next-wish 2.8s ease-in-out infinite; transform-origin:90% 100%; }
   html:not(.reduced-motion) .next-window img { animation:next-wave 5.2s ease-in-out infinite; }
@@ -356,7 +391,6 @@ html.reduced-motion .next-music-toot::before, html.reduced-motion .next-music-to
 .pt--kite canvas, .pt--kite svg { width:100%; height:100%; display:block; }
 .pt--bag { display:grid; place-items:center; } .pt-bag { position:relative; display:block; height:100%; aspect-ratio:326/358; } .pt-bag img { width:100%; height:100%; } .pt-bag canvas { position:absolute; }
 .next-flying { position:absolute; z-index:160; pointer-events:none; filter:drop-shadow(0 0 3px #fff) drop-shadow(0 6px 8px #4a2f4a55); }
-.next-home[data-page=phone]:has(.next-party-door) .next-visitor { display:none; }
 /* At night her own lanterns stay lit. */
 .is-night .next-party-door .next-body { filter:none; }
 .is-night .npm > :not(.npm-spot--tune) { filter:brightness(.68) saturate(.95); }
@@ -379,6 +413,6 @@ html.reduced-motion .next-music-toot::before, html.reduced-motion .next-music-to
 .next-house-who { position:absolute; left:42%; bottom:-6%; height:78%; width:auto; max-width:70%; object-fit:contain; transform-origin:50% 100%; } .next-cake-hole { position:absolute; left:0; right:0; bottom:55%; height:120%; overflow:hidden; pointer-events:none; }
 .next-cake-who { position:absolute; left:50%; bottom:0; height:84%; max-width:80%; object-fit:contain; translate:-50% 0; transform-origin:50% 100%; } .next-house-who[hidden], .next-cake-who[hidden] { display:none; }
 .next-cake::before { content:''; position:absolute; left:4%; right:4%; bottom:-6%; height:18%; border-radius:50%; background:radial-gradient(closest-side,#4a3a6652,#4a3a6600); }
-.next-post { position:absolute; left:50%; top:86%; width:104%; height:auto; transform:translateX(-50%) rotate(-4deg); display:none; pointer-events:none; } .next-home[data-at="1"] .next-post.for-1 { display:block; }
+.next-post { position:absolute; left:50%; top:86%; width:104%; height:auto; transform:translateX(-50%) rotate(-4deg); display:none; pointer-events:none; } .next-home[data-at="1"] .next-post.for-1, .next-home[data-at="2"] .next-post.for-2 { display:block; }
 html:not(.reduced-motion) .next-daddy.is-stepping .next-body { animation:next-step .62s ease-in-out infinite; transform-origin:50% 100%; }
 @keyframes next-step { 0%,100% { transform:rotate(-3deg); } 25%,75% { transform:translateY(-3.5%); } 50% { transform:rotate(3deg); } }

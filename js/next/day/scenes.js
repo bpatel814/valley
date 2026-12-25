@@ -14,6 +14,7 @@ import { Clinic, Picnic, BaHouse } from './visits.js';
 import { BAG_FACE } from '../shop/layout.js';
 import { measure } from '../fire/hose.js';
 import { paintRangoli } from '../rangoli/keep.js';
+import { strand, dye } from '../draw/wool.js';
 
 export { inkBox };
 
@@ -121,6 +122,19 @@ class Drawing extends Scene {
     const [x, y] = g.at(g.tall ? .5 : .60, g.tall ? .44 : .52), beat = Math.abs(wave(t, 300, .03)); who(g.tall ? .5 : .20, .95); this.draw(b, m, x, y - beat - hop, g.k * .60, { angle: wave(t, 300, .05) + (n < 900 ? n / 900 * TAU : 0), sy: 1 - wave(t, 150, .02) });
   }
 }
+/** Daddy after her again, along the very line she ran. At the end of it, or when she touches the page, he is a ball of her wool. */
+class Chase extends Scene {
+  constructor(o) { super(o); this.back = [[tall => tall ? 'next/fire/yard-tall' : 'next/fire/yard', .5]]; const C = 'next/chase/'; this.files = { him1: C + 'daddy-run1', him2: C + 'daddy-run2', her1: C + 'rayna-run1', her2: C + 'rayna-run2', cheer: C + 'rayna-cheer', yarn: C + 'yarn', dizzy: C + 'daddy-dizzy', feet: C + 'daddy-feet' }; }
+  place(g) { this.g = g; const size = g.k * .74, [x, y] = g.at(.5, .70), put = m => m.p.map(p => [x + p[0] / 1000 * size, y + p[1] / 1000 * size * .8]); this.lines = this.thing.marks.map(m => ({ c: m.c, p: put(m) })); this.way = measure([...this.lines].sort((a, b) => measure(b.p).total - measure(a.p).total)[0].p); }
+  touch(p, t, s) { this.caught = t; return super.touch(p, t, s); }
+  paint(b, t) {
+    const { g, way } = this, { ctx } = b, S = b.S, run = way.total / (g.k * .34) * 1000, all = run + 2300, u = t % all, d = Math.min(1, u / run) * way.total, back = Math.max(0, d - g.k * .30), n = this.caught ? t - this.caught : 1e9, wound = u > run || n < 1700, c = this.lines.at(-1).c, tall = g.k * .27, leg = Math.floor(t / 130) % 2 + 1, bob = Math.abs(wave(t, 95, .010));
+    for (const l of this.lines) strand(ctx, l.p.map(p => [p[0] * S, p[1] * S]), l.c, g.k * .024 * S); const her = way.point(d), him = way.point(back), left = q => { const a = way.point(Math.max(0, q - .03)), e = way.point(Math.min(way.total, q + .03)); return e[0] < a[0] - .001; };
+    const paintHer = () => u > run ? b.put('cheer', her[0], her[1] - Math.abs(wave(t, 150, .02)), { h: tall * .78, shade: .3 }) : b.put('her' + leg, her[0], her[1] - bob, { h: tall * .74, shade: .3, flip: left(d) });
+    const paintHim = () => { if (!wound) { b.put('him' + leg, him[0], him[1] - bob, { h: tall * .92, shade: .3, flip: left(back) }); return; } const since = Math.min(u > run ? u - run : 1e9, n), r = tall * .34 * pop(clamp(since / 260)); if (r < .004) return; this.ball ||= dye(b.images.yarn, c); ctx.save(); ctx.translate(him[0] * S, (him[1] - r) * S); ctx.rotate(wave(t, 90, .16)); ctx.translate(-him[0] * S, -(him[1] - r) * S); const x = him[0], y = him[1] - r; b.put('feet', x, y + r * 1.06, { w: r * 1.2, v: .62 }); if (this.ball) b.put(this.ball, x, y, { w: r * 2, v: .5 }); b.put('dizzy', x, y - r * .72, { w: r * 1.16, v: .96 }); ctx.restore(); };
+    if (her[1] < him[1]) { paintHer(); paintHim(); } else { paintHim(); paintHer(); }
+  }
+}
 /** What she drew on the way after Chellar, still holding. */
 class Way extends Scene {
   constructor(o) {
@@ -178,5 +192,5 @@ class Rangoli extends Scene {
     const beat = n < 2600 ? .05 : .014; [['ba', g.tall ? .20 : .11, .44], ['dada', g.tall ? .80 : .89, .46], ['cat', g.tall ? .5 : .74, .19]].forEach(([who, u, h], i) => { const p = g.at(u, .97); b.put(who, p[0], p[1] - Math.abs(wave(t + i * 90, 210)) * (who === 'cat' ? .006 : beat), { h: g.k * h, shade: .3, flip: who === 'dada' }); });
   }
 }
-const KIND = { doorway: Doorway, rocket: Rocket, birthday: Birthday, glasses: Glasses, rain: Rain, fire: Fire, cat: Cookie, shop: Shop, along: Drawing, way: Way, butterfly: Butterfly, kite: Kite, word: Word, picture: Picture, party: Party, rangoli: Rangoli, clinic: Clinic, boat: Picnic, ba: BaHouse };
+const KIND = { doorway: Doorway, rocket: Rocket, birthday: Birthday, glasses: Glasses, rain: Rain, fire: Fire, cat: Cookie, shop: Shop, along: Drawing, way: Way, butterfly: Butterfly, kite: Kite, word: Word, picture: Picture, party: Party, rangoli: Rangoli, clinic: Clinic, boat: Picnic, ba: BaHouse, chase: Chase };
 export const sceneFor = thing => new (KIND[thing.kind] || Drawing)(thing);

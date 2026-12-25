@@ -13,7 +13,7 @@ import { restoredAlong, ALONG_SAVE } from '../along/save.js';
 import { pictureById } from '../along/pictures.js';
 import { restoredCrawl, CRAWL_SAVE } from '../crawl/save.js';
 import { restoredCat, CAT_SAVE } from '../cat/save.js';
-import { restoredDraw, DRAW_SAVE, PROBLEMS } from '../draw/save.js';
+import { restoredDraw, CHASE, DRAW_SAVE, PROBLEMS } from '../draw/save.js';
 import { restoredFire, FIRE_SAVE } from '../fire/save.js';
 import { restoredStories, STORY_SAVE } from '../stories/save.js';
 import { normaliseWriting, WRITING_KEY } from '../writing-memory.js';
@@ -58,6 +58,7 @@ export function things(raw = {}, own = 'RAYNA') {
   const shop = restoredShop(raw[SHOP_SAVE]); for (const b of shop.bags) add('shop', b.at, b.at, 5, { who: b.who, good: shop.stars?.[b.who] || '', word: b.word, marks: box(b.marks, 1.4) });
   for (const [id, list] of Object.entries(restoredAlong(raw[ALONG_SAVE]).made)) for (const m of list) add('along', id + '-' + m.at, m.at, id === 'spider' ? 7 : id === 'own' ? 6 : 4, { what: id, who: pictureById(id)?.who || 'bear', marks: box(m.ink) });
   for (const k of restoredDraw(raw[DRAW_SAVE]).kept) if (PROBLEMS.includes(k.act)) add('way', k.act + '-' + k.at, k.at, k.act === 'wind' ? 6 : 4, { act: k.act, marks: box(k.lines) });
+  for (const k of restoredDraw(raw[DRAW_SAVE]).kept) if (k.act === CHASE) add('chase', k.at, k.at, 8, { marks: box(k.lines) });
   for (const b of restoredCrawl(raw[CRAWL_SAVE]).flock) add('butterfly', b.at, b.at, 3, { c: b.c, marks: box(b.ink.map(p => ({ c: '#4a3b34', p }))) });
   const kite = raw[KITE_SAVE]; if (kite?.at) { const marks = box(cleanKite(kite)); if (marks.length) add('kite', kite.at, Number(kite.at), 3, { marks }); }
   for (const p of raw.gallery || []) add('picture', p.key, p.at, 6, { ref: String(p.key) });
@@ -86,7 +87,7 @@ export function bookOf(list, most = MOST, told = []) {
   const name = list.filter(t => t.kind === 'word' && t.name).at(-1) || null, rest = list.filter(t => !(t.kind === 'word' && t.name)), best = new Map();
   for (const t of rest) { const had = best.get(kin(t)); if (!had || t.silly > had.silly || (t.silly === had.silly && t.at > had.at)) best.set(kin(t), t); }
   if (!best.size) return name ? { pages: [{ ...name }], name, silly: 0 } : null;
-  const order = [...best.values()].sort((a, b) => worth(b) - worth(a) || b.at - a.at), drawn = order.find(t => ['rangoli', 'picture', 'along', 'way', 'kite'].includes(t.kind)), taken = [];
+  const order = [...best.values()].sort((a, b) => worth(b) - worth(a) || b.at - a.at), drawn = order.find(t => ['rangoli', 'picture', 'along', 'way', 'kite', 'chase'].includes(t.kind)), taken = [];
   for (const t of [order[0], drawn, ...order]) if (t && !taken.includes(t) && taken.length < most && taken.filter(x => x.kind === t.kind).length < 2) taken.push(t);
   const pages = taken.sort((a, b) => a.at - b.at), silly = pages.reduce((n, p, i) => p.silly > pages[n].silly ? i : n, 0);
   return { pages, name, silly };

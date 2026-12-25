@@ -8,6 +8,8 @@
 // loops she makes, the longer she gets away. Being caught costs nothing: the rope stays on him.
 //
 // Units: 1 is the short side of the screen, y down. Time is in milliseconds.
+/** While he waits for her to go, over and over: up to her on tiptoe, down low, nearly on her, a good laugh, and back. When each part ends. */
+export const TEASE = Object.freeze([['creep', 1900], ['crouch', 2400], ['lunge', 2780], ['laugh', 3700], ['back', 5200]]);
 export const RUN = Object.freeze({
   step: .012,           // how far apart the points of the way are
   behind: .085,         // how far behind her finger she runs, so she is never under it
@@ -110,7 +112,7 @@ export class Chase {
   begin(him, her) {
     this.way = new Way(him, { least: this.least }); this.soft = []; this.link(her); this.way.mark = this.way.total; this.way.low = this.way.high = { t: this.way.turn.at(-1), s: this.way.total };
     this.her = { s: this.way.total, v: 0, at: her.slice() }; this.him = { s: 0, v: 0, at: him.slice() }; this.mine = this.way.total;   // `mine`: from here on it is her line
-    this.state = 'wait'; this.since = 0; this.still = 0; this.drawn = false; this.gone = 0;
+    this.state = 'wait'; this.since = 0; this.still = 0; this.drawn = false; this.gone = 0; this.tease = ''; this.teased = 0;
   }
   say(what, more = {}) { this.news.push({ what, ...more }); }
   to(state) { this.state = state; this.since = 0; }
@@ -144,11 +146,17 @@ export class Chase {
     this[this.state]?.(dt, hand); him.at = this.state === 'dive' || this.state === 'flop' ? this.divedTo() : way.at(him.s);
     way.trim(him.s - 1.2); return this.news.splice(0);
   }
-  /** Until she goes he wriggles his fingers. Left alone a good while, he creeps up and tickles her all the same. */
-  wait() {
+  /** Until she goes he cannot stand still (TEASE). Left alone a good while, he creeps up and tickles her all the same. `hold`: something is being shown to her, and he keeps out of it. */
+  wait(dt) {
     // She is off! He needs a moment to believe it: that is her head start.
     if (this.drawn) { this.gone ||= this.since; if (this.since - this.gone > RUN.start) this.to('run'); return; }
-    if (this.brave && this.alone < 2 && this.since > this.patience) { this.to('run'); this.say('creep'); }
+    if (this.brave && this.alone < 2) this.play(dt);
+    if (this.brave && this.alone < 2 && this.since > this.patience && (this.tease === 'creep' || !this.tease)) { this.tease = ''; this.to('run'); this.say('creep'); }
+  }
+  play(dt) {
+    const { him } = this, was = him.s; if (this.hold && !this.teased) { him.v = 0; return; } this.teased += dt; const t = this.teased % TEASE.at(-1)[1], i = TEASE.findIndex(([, end]) => t < end), [part, end] = TEASE[i], from = i ? TEASE[i - 1][1] : 0, u = (t - from) / (end - from), e = u * u * (3 - 2 * u), near = Math.max(0, this.her.s - .30), nearly = Math.max(near, this.her.s - .20);
+    if (part !== this.tease) { this.tease = part; if (part === 'lunge') this.say('lunge'); if (part === 'laugh') this.say('haha'); } this.part = u;
+    him.s = Math.min(this.her.s - .1, { creep: near * u, crouch: near, lunge: near + (nearly - near) * Math.min(1, u * 1.6), laugh: nearly, back: nearly * (1 - e) }[part]); him.v = dt ? Math.abs(him.s - was) / dt * 1000 : him.v;
   }
   pace(dt, hand) {
     const g = this.gap, moving = hand && this.still < 260 || this.her.v > .12, inLoop = this.way.loops.some(l => l.big && this.him.s > l.from && this.him.s < l.to), ahead = inLoop || this.way.loops.some(l => l.to > this.him.s), stiff = 1 - .07 * Math.min(5, this.turns.length);

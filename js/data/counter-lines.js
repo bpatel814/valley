@@ -354,6 +354,15 @@ export const COUNTER_LINES = {
   "mu_yes": "You did it!",
   "mu_pick": "Who comes next? You pick!",
   "mu_song": "Your song! Everybody dance!",
+  // The home page: who has come to fetch her (js/next/calls.js).
+  "call_shop": "Look! Somebody is at your shop!",
+  "call_glasses": "Daddy can't find his glasses!",
+  "call_doctor": "Doctor Rayna! Can you help?",
+  "call_fire": "Uh-oh, a little fire! Get the elephant!",
+  "call_icecream": "Can I have an ice cream, please?",
+  "call_boat": "The boat is ready! Come and sail!",
+  "call_toys": "Can you find me a toy?",
+  "call_paint": "Bear wants to ride! Can you draw him a line?",
   // The toy machine: somebody wants a toy, her own go on the glass.
   "toy_copy": "Let's copy this toy!",
   "toy_yours": "Now one of your toys! Press it on the glass!",

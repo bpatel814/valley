@@ -21,7 +21,7 @@ import { pictureOf } from '../entry.js';
 import { carry } from '../carry.js';
 import { note } from '../notes.js';
 import { Patience } from '../patience.js';
-import { CAUSES, ASKS, FRIENDS, ALWAYS, PER_VISIT, BUSY, toolArt, cardArt, planVisit, choicesFor, helps, sharpen, restoredClinic } from './plan.js';
+import { CAUSES, ASKS, FRIENDS, ALWAYS, PER_VISIT, BUSY, toolArt, cardArt, planVisit, lineUp, choicesFor, helps, sharpen, restoredClinic } from './plan.js';
 import { openClaws, paintedPaw } from './claws.js';
 
 export const CLINIC_SAVE = 'next:clinic:v1';
@@ -51,8 +51,7 @@ class Clinic {
   async start() {
     if (!document.getElementById('next-clinic-styles')) document.head.append(Object.assign(document.createElement('link'), { id: 'next-clinic-styles', rel: 'stylesheet', href: new URL('../../../css/next/clinic.css', import.meta.url).href }));
     this.save = restoredClinic(await db.get('kv', CLINIC_SAVE).catch(() => null)); if (!this.alive) return;
-    if (this.save.now?.done >= this.save.now?.line.length) this.save.visits++;
-    if (!this.save.now || this.save.now.done >= this.save.now.line.length) this.save.now = { line: planVisit(this.save), done: 0 };
+    lineUp(this.save);
     const root = this.root = make('main', 'next-clinic');
     this.rayna = press('cl-rayna', 'Doctor Rayna'); this.raynaPic = pictureOf(DOC + 'rayna-welcome.webp'); this.rayna.append(this.raynaPic); this.rayna.addEventListener('click', () => { sfx.play('pop'); this.hop(this.rayna); this.patience.fumble(); });
     this.queue = make('div', 'cl-queue'); this.queue.setAttribute('role', 'img'); this.queue.setAttribute('aria-label', 'Who is waiting');

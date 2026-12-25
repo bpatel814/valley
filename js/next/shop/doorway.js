@@ -3,6 +3,7 @@
 // different heights. It happens in the shop window now and then when nobody is at the
 // counter, and only on a day she has not had it at Ba's door. No words, no prompt, nothing to win. The pauses are where she laughs, so they stay.
 import { GUESTS } from './plan.js';
+import db from '../../state/db.js';
 const el = (cls, tag = 'div') => Object.assign(document.createElement(tag), { className: cls });
 // The opening between the shelves and the wall, as shares of the room painting.
 const WINDOW = { wide: { x: .197, w: .571, floor: .592 }, tall: { x: .108, w: .744, floor: .54 } };
@@ -26,8 +27,14 @@ export function doorwayDue({ served = 0, last = 0, lastGuest = '', today = '', g
   const since = served - last; return since >= 11 || since >= 7 && rnd() < .4;
 }
 export const dayOf = at => { const d = new Date(at); return at ? `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}` : ''; };
-/** The last day Daddy went past Ba's door in Draw the Way. Only read, never written. */
-export async function doorDay() { try { const { loadDraw } = await import('../draw/save.js'); return dayOf(Math.max(0, ...(await loadDraw()).kept.filter(k => k.act === 'door').map(k => k.at))); } catch { return ''; } }
+/** The last day Daddy went past Ba's door in Draw the Way, or past the shop on the home page (daddy-joke.js). Only read, never written. */
+export async function doorDay() {
+  const [door, home] = await Promise.all([
+    import('../draw/save.js').then(m => m.loadDraw()).then(s => Math.max(0, ...s.kept.filter(k => k.act === 'door').map(k => k.at))).catch(() => 0),
+    db.get('kv', 'next:calls:v1').then(s => Number(s?.joke?.at) || 0).catch(() => 0),
+  ]);
+  return dayOf(Math.max(door, home));
+}
 export async function doorway(shop, rnd = Math.random) {
   const box = el('mk-doorway'), man = el('mk-daddy', 'img'); man.alt = ''; man.draggable = false; box.append(man); shop.root.insertBefore(box, shop.street.nextSibling);
   const poses = new Map(await Promise.all(DOORWAY_ART.map(async n => { const i = new Image(); i.src = n; try { await i.decode(); } catch { /* the next pose still plays */ } return [n, i]; })));

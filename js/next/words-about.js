@@ -1,8 +1,8 @@
 import { laughFor } from '../audio/room-sounds.js';
-// words-about.js - her words, out in the valley. The boat over the bridge has the name she
+// words-about.js - her words, out in the valley. The boat down the road has the name she
 // gave it. Dada looks out of Ba's window as whatever she made him. And Daddy comes past the
 // shop with her word on his back, still wondering what everybody is laughing at, and goes
-// over the bridge, where she can catch up with him. What she put on the stage stands on the
+// down to the water, where she can catch up with him. What she put on the stage stands on the
 // little stage here. On the village green is the house whose door has her word on it, and on the
 // pedestal the cake that has it in icing: square.js puts them there. Only loaded once the home
 // is standing.
@@ -99,9 +99,9 @@ export async function wordsAbout(home) {
   const bend = home._scenes.findIndex(s => s.name === 'bend'), about = isFree('daddy', cast);
   // One promise on the way there: the elephant looks round the corner of the lane (home.js). Only when
   // the fire engine is switched off does the lane's arrow carry a small copy of her newest word instead.
-  if (bend > 0 && !home.root.querySelector('.next-peek')) { const next = newestBeyond(1, places, { door: bend, cake: bend }); if (next) { const post = signOf(next.marks); post.className = 'next-post for-1'; post.setAttribute('aria-hidden', 'true'); home._next.append(post); } }
+  if (bend > 0 && !home.root.querySelector('.next-peek')) { const next = newestBeyond(bend - 1, places, { door: bend, cake: bend }); if (next) { const post = signOf(next.marks); post.className = 'next-post for-' + (bend - 1); post.setAttribute('aria-hidden', 'true'); home._next.append(post); } }
   if (!places.back || !about) return;
-  const there = () => { const lane = home._scenes.find(s => s.name === 'lane'); if (!lane || home._daddy || !home._alive) return; const d = daddy(places.back); home._daddy = d.el; lane.field.append(d.el); home._spots.push({ scene: 'lane', id: 'daddy', el: d.el }); home.arrange(); };
+  const there = () => { const lane = home._scenes.find(s => s.name === 'creek'); if (!lane || home._daddy || !home._alive) return; const d = daddy(places.back); home._daddy = d.el; lane.field.append(d.el); home._spots.push({ scene: 'creek', id: 'daddy', el: d.el }); home.arrange(); };
   if (home._page || home.root.classList.contains('is-night') || !comesPast(places.back)) { there(); return; }
   lastWalk = { at: Date.now(), sign: places.back.at }; await past(home, places.back); there();
 }
