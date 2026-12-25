@@ -7,7 +7,7 @@ import pwa from '../pwa.js';
 import { paintClose } from '../world/way-back.js';
 import { enterFullscreen } from '../engine/immersive.js';
 import { snowySeason } from '../data/season.js';
-import { nextHomeAvailable, nextHomeOn, setNextHome } from './pref.js';
+import { newValleyFirst, nextHomeAvailable, nextHomeOn, setNextHome } from './pref.js';
 import { BUILT_AT, CHANGES, TRY_FIRST } from './changes.js';
 
 const ART = 'assets/art/final/';
@@ -64,7 +64,8 @@ export function mountNextSign(root, place) {
   if (!nextHomeAvailable()) return null;
   if (nextHomeOn()) { if (place === 'title') root.append(versionChip(root, 'next-chip--title')); return null; }
   const wrap = el('div', 'next-sign-wrap next-sign-wrap--' + place);
-  const sign = button('next-sign', 'Try the new Valley', () => {
+  const says = newValleyFirst() ? 'Back to the new Valley' : 'Try the new Valley';
+  const sign = button('next-sign', says, () => {
     // The title's Play asks for full screen inside the tap; so does this sign.
     if (place === 'title') { try { Promise.resolve(enterFullscreen()).catch(() => {}); } catch (_) {} }
     void openNewValley();
@@ -72,7 +73,7 @@ export function mountNextSign(root, place) {
   const picture = el('span', 'next-sign-picture');
   picture.append(shopPicture('next-sign-shop'), pictureOf(ART + 'people/rayna/kite-cheer.webp', 'next-sign-rayna'));
   const words = el('span', 'next-sign-words');
-  words.append(el('strong', '', 'Try the new Valley'), el('span', 'next-sign-try', TRY_FIRST), el('span', 'next-sign-when', 'Updated ' + whenText(BUILT_AT)));
+  words.append(el('strong', '', says), el('span', 'next-sign-try', TRY_FIRST), el('span', 'next-sign-when', 'Updated ' + whenText(BUILT_AT)));
   sign.append(el('span', 'next-sign-shine'), picture, words);
   const news = button('next-sign-news', 'What’s new, for grown-ups', () => openNews(root));
   news.textContent = 'What’s new';

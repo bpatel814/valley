@@ -2,7 +2,7 @@
 // are kept for every stretch: at the end he flies home over all of them.
 import db from '../../state/db.js';
 import { climb } from '../along/save.js';
-import { LEGS } from './paths.js';
+import { LEGS, dayOf } from './paths.js';
 
 export const CRAWL_SAVE = 'next:caterpillar:v1';
 /** How much of the way is shown: a road, a line, dots, only the leaves. She starts on the line. */
@@ -14,11 +14,13 @@ const cleanLines = list => (Array.isArray(list) ? list : []).map(cleanLine).filt
 
 export function restoredCrawl(raw) {
   const s = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}, leg = whole(s.leg, LEGS.length);
-  const ink = LEGS.map((_l, i) => cleanLines(s.ink?.[i])), max = leg < LEGS.length ? LEGS[leg].points.length - 1 : 0;
+  const ink = LEGS.map((_l, i) => cleanLines(s.ink?.[i])), max = leg < LEGS.length ? dayOf(whole(s.count, 1e6))[leg].points.length - 1 : 0;
   const at = whole(s.at, max), spot = at && Array.isArray(s.spot) && s.spot.every(Number.isFinite) && s.spot.length === 2 ? [s.spot[0], s.spot[1]] : null;
   return { v: 1, level: whole(s.level ?? LINE, LEAVES), cleans: (Array.isArray(s.cleans) ? s.cleans : []).filter(d => DAY.test(d)).slice(-4), helped: whole(s.helped, 1),
     // A stretch counts as walked only with her line on it.
-    leg, at: spot ? at : 0, spot, ink, own: LEGS.map((_l, i) => cleanLines(s.own?.[i])), count: whole(s.count, 1e6), at0: Number(s.at0) || 0,
+    leg, at: spot ? at : 0, spot, ink, own: LEGS.map((_l, i) => cleanLines(s.own?.[i])),
+    // How many leaves he ate on each finished stretch. On her own way that is up to her.
+    ate: LEGS.map((_l, i) => whole(s.ate?.[i] ?? 3, 3)), count: whole(s.count, 1e6), at0: Number(s.at0) || 0,
     flock: (Array.isArray(s.flock) ? s.flock : []).map(b => ({ at: Number(b?.at) || 0, c: whole(b?.c, 5), level: whole(b?.level, LEAVES), ink: cleanLines(b?.ink) })).filter(b => b.ink.length).slice(-FLOCK) };
 }
 /** One stretch walked. Same rule as every other page of hers: two on her own to climb. */
@@ -27,11 +29,11 @@ export function walked(save, { helped, at = Date.now(), day }) {
   // Nothing here is blank paper, so an awkward day never takes anything away.
   Object.assign(save, step.hand, { level: Math.max(from, Math.min(LEAVES, step.hand.level)) }); return save;
 }
-/** He has flown. Her loops stay on his wings; a new one hatches. */
-export function flown(save, at = Date.now()) {
-  const i = LEGS.findIndex(l => l.id === 'loops');
+/** He has flown. Her loops stay on his wings, or whichever of her lines she picked; a new one hatches. */
+export function flown(save, at = Date.now(), pick = null) {
+  const i = pick ?? LEGS.findIndex(l => l.id === 'loops');
   save.flock = [...save.flock, { at, c: save.count % 6, level: save.level, ink: save.ink[i].length ? save.ink[i] : save.ink.flat().slice(0, 4) }].filter(b => b.ink.length).slice(-FLOCK);
-  save.count++; save.leg = 0; save.at = 0; save.spot = null; save.ink = LEGS.map(() => []); save.own = LEGS.map(() => []); return save;
+  save.count++; save.leg = 0; save.at = 0; save.spot = null; save.ink = LEGS.map(() => []); save.own = LEGS.map(() => []); save.ate = LEGS.map(() => 3); return save;
 }
 export async function loadCrawl({ io = db } = {}) { try { return restoredCrawl(await io.get('kv', CRAWL_SAVE)); } catch { return restoredCrawl(null); } }
 let tail = Promise.resolve();

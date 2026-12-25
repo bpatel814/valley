@@ -46,6 +46,14 @@ export const LEGS = Object.freeze([
   { id: 'zigzag', line: zigzag, leaves: [0.17, 0.5, 0.83] },
   { id: 'loops', line: loops, leaves: [0.21, 0.5, 0.79] },
   { id: 'spiral', line: spiral, leaves: [0.32, 0.6, 0.85], reach: 0.62 },
-  { id: 'stairs', line: stairs, leaves: [0.2, 0.52, 0.84], reach: 0.7 },
-].map(({ line: way, ...l }) => Object.freeze({ ...l, points: Object.freeze(evenly(way.map(p => ({ x: START + (p.x - 3) * WIDE, y: p.y })))) })));
+  { id: 'stairs', line: stairs, leaves: [0.2, 0.52, 0.84], reach: 0.7, food: 'apple' },
+].map(({ line: way, ...l }) => { const points = evenly(way.map(p => ({ x: START + (p.x - 3) * WIDE, y: p.y }))); return Object.freeze({ ...l, points: Object.freeze(points), food: l.food || 'leaf', spots: Object.freeze(l.leaves.map(u => { const w = Math.round(u * (points.length - 1)); return Object.freeze({ w, x: points[w].x, y: points[w].y }); })) }); }));
+
+/** Her own way: no line to follow at all. He is here, the flower is there, and three leaves
+ * hang where nobody has to go. From her third day one stretch is hers: over the pond, or
+ * past Chellar, turn about. */
+const OWN = [[[30, 12], [52, 36], [74, 6]], [[26, 34], [50, 8], [76, 30]], [[38, 20], [60, 4], [84, 24]]];
+export const ownWay = count => { const at = count % 2 ? 2 : 1; return Object.freeze({ id: 'mine', free: true, over: at === 1 ? 'pond' : 'cat', food: 'leaf', points: Object.freeze([{ x: START, y: GROUND }, { x: 95, y: GROUND }]), spots: Object.freeze(OWN[count % OWN.length].map(([x, y]) => Object.freeze({ x, y }))) }); };
+/** The six stretches of her `count + 1`th day. */
+export const dayOf = (count = 0) => count < 2 ? LEGS : LEGS.map((l, i) => i === (count % 2 ? 2 : 1) ? ownWay(count) : l);
 export default LEGS;

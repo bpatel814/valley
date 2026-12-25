@@ -43,7 +43,9 @@ export default class Rain {
   lift(_p, hand) { if (!hand.inking || this.phase !== 'rain') return; const r = roof(hand.points, INKS[this.roofs.length % INKS.length]); r.at = this.s.clock; this.roofs.push(r); if (this.roofs.length > 14) this.roofs.shift(); this.s.play('ink_step'); this.changed(); this.tools(); }
   undo() { if (this.phase !== 'rain' || !this.roofs.length) return false; const r = this.roofs.pop(); this.falling.push({ r, at: this.s.clock }); for (const d of this.drops) if (d.on === r) { d.on = null; d.v = .2; } this.s.play('ink_undo'); this.changed(); return true; }
   canUndo() { return this.phase === 'rain' && !!this.roofs.length; }
-  tap(p) { const s = this.s, o = this.folk.find(f => Math.abs(f.x - p[0]) < .12 && p[1] > f.head - .05); if (far(p, [this.cloudX, this.cloudY]) < .2) { this.cross = s.clock; s.play('squeak'); this.burst = s.clock; return; } if (o) { o.jump = s.clock; s.play(o.who === 'cat' ? 'meow' : 'giggle'); return; } this.splash(p[0], p[1], .06); s.play('drip'); }
+  /** Who is standing out in it. For the slide they have all gone to watch, and rain falls straight past. */
+  get out() { return this.act < 2 ? this.folk : []; }
+  tap(p) { const s = this.s, o = this.out.find(f => Math.abs(f.x - p[0]) < .12 && p[1] > f.head - .05); if (far(p, [this.cloudX, this.cloudY]) < .2) { this.cross = s.clock; s.play('squeak'); this.burst = s.clock; return; } if (o) { o.jump = s.clock; s.play(o.who === 'cat' ? 'meow' : 'giggle'); return; } this.splash(p[0], p[1], .06); s.play('drip'); }
   splash(x, y, w = .05) { this.bits.push({ x, y, w, at: this.s.clock }); if (this.bits.length > 40) this.bits.shift(); }
 
   // ------------------------------------------------------------------- the rain
@@ -54,14 +56,14 @@ export default class Rain {
       const what = step(d, this.roofs, dt); if (d.gone && what !== 'tip') continue;
       if (what === 'tip') { this.tip(d); continue; } if (d.on) continue;
       const t = this.tub; if (this.act === 2 && this.tubAt && Math.abs(d.x - t.x) < t.w * .40 && d.y > t.y - t.w * .34) { d.gone = true; this.fill = Math.min(1, this.fill + .0042); if (Math.random() < .25) this.splash(d.x, t.y - t.w * .34, .05); if (!this.heard || s.clock - this.heard > 260) { this.heard = s.clock; s.play('drip'); } continue; }
-      const o = this.folk.find(f => Math.abs(d.x - f.x) < f.half && d.y > f.head && d.y < f.head + .12); if (o) { d.gone = true; o.hits = (o.hits || 0) + 1; o.hitAt = s.clock; if (Math.random() < .5) this.splash(d.x, f_head(o), .045); continue; }
+      const o = this.out.find(f => Math.abs(d.x - f.x) < f.half && d.y > f.head && d.y < f.head + .12); if (o) { d.gone = true; o.hits = (o.hits || 0) + 1; o.hitAt = s.clock; if (Math.random() < .5) this.splash(d.x, f_head(o), .045); continue; }
       if (d.y > this.ground + .04 + ((d.x * 97) % 1) * .06) { d.gone = true; if (Math.random() < .6) this.splash(d.x, d.y, .04); }
     }
     this.drops = this.drops.filter(d => !d.gone);
   }
   /** The dip tips: everything it was holding, all at once, on whoever is under it. */
   tip(d) {
-    const s = this.s; this.dump = { x: d.x, y: d.y, at: s.clock }; s.play('pour'); const under = meets(this.roofs.filter(r => r !== d.on), d.x, d.y + .02, 9), o = !under && this.folk.find(f => Math.abs(d.x - f.x) < f.half + .05);
+    const s = this.s; this.dump = { x: d.x, y: d.y, at: s.clock }; s.play('pour'); const under = meets(this.roofs.filter(r => r !== d.on), d.x, d.y + .02, 9), o = !under && this.out.find(f => Math.abs(d.x - f.x) < f.half + .05);
     s.cue(300, () => { s.play('splash'); if (this.act === 2 && Math.abs(d.x - this.tub.x) < this.tub.w * .45) this.fill = Math.min(1, this.fill + .2); if (o) { o.hits = (o.hits || 0) + 12; o.hitAt = s.clock; o.jump = s.clock; o.dry = false; s.play('giggle'); } this.splash(d.x, o ? o.head : this.ground, .3); });
   }
   look() {

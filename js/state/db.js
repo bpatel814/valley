@@ -36,6 +36,11 @@ let writerOwned = true;
 let leaseUntil = 0;
 let leaseTicker = null;
 let releaseLock = null;
+let releasePolite = null;
+export const WRITER_LOCK = `rayna-valley:${DB_NAME}:writer`;
+// Held beside the writer lock by versions that notice when their turn is taken. An older copy
+// would go on writing over newer play, so its turn is never taken.
+const POLITE_LOCK = `rayna-valley:${DB_NAME}:polite`;
 const writerToken = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}-${Math.random()}`;
 
 function writerError() {
@@ -44,6 +49,7 @@ function writerError() {
 function lostWriter() {
   const wasOwned = writerOwned;
   writerOwned = false;
+  releasePolite?.(); releasePolite = null;
   if (leaseTicker) { clearInterval(leaseTicker); leaseTicker = null; }
   if (wasOwned) emit('saved-world:blocked', { world: savedWorld.id });
   return writerError();
@@ -277,7 +283,7 @@ export function status() {
   };
 }
 
-async function claimLease({ renew = false } = {}) {
+async function claimLease({ renew = false, take = false } = {}) {
   const database = await open();
   if (!database) { writerGuard = 'memory'; writerOwned = true; return true; }
   return new Promise((resolve, reject) => {
@@ -287,7 +293,7 @@ async function claimLease({ renew = false } = {}) {
     const req = store.get(WRITER_LEASE_KEY);
     req.onsuccess = () => {
       const lease = req.result;
-      if (renew ? lease?.token !== writerToken : lease?.token !== writerToken && Number(lease?.until) > Date.now()) return;
+      if (renew ? lease?.token !== writerToken : !take && lease?.token !== writerToken && Number(lease?.until) > Date.now()) return;
       renewedUntil = Date.now() + LEASE_MS;
       store.put({ token: writerToken, until: renewedUntil }, WRITER_LEASE_KEY);
       owned = true;
@@ -323,23 +329,32 @@ async function ensurePersistentOwnership() {
 /** One writable document per saved world. Rayna and Veer may play concurrently.
  * Web Locks remain held while a tab sleeps. Safari 14 uses an atomic IDB lease;
  * every write rechecks its token so a resumed stale tab cannot replace new play.
+ * `take`: she asked for this copy (js/state/take-turns.js). Only then, and only from a copy that
+ * will notice, is a turn taken.
  */
-export async function acquireWritableSession() {
+export async function acquireWritableSession({ take = false } = {}) {
   if (temporaryDemo) { writerGuard = 'demo'; writerOwned = true; memoryMode = true; return true; }
   if (writerGuard) return hasWriteAccess();
   writerOwned = false;
   if (globalThis.navigator?.locks?.request) {
-    const obtained = await new Promise(resolve => {
-      globalThis.navigator.locks.request(`rayna-valley:${DB_NAME}:writer`, { mode: 'exclusive', ifAvailable: true }, async lock => {
+    const request = options => new Promise(resolve => {
+      globalThis.navigator.locks.request(WRITER_LOCK, { mode: 'exclusive', ...options }, async lock => {
         if (!lock) { writerGuard = 'lock'; resolve(false); return; }
         writerGuard = 'lock'; writerOwned = true;
         await new Promise(release => { releaseLock = release; resolve(true); });
-      }).catch(() => resolve(null));
+      }).catch(() => {
+        // Another copy took this turn: stop writing at once, before anything newer is covered.
+        if (releaseLock) { releaseLock = null; lostWriter(); }
+        resolve(null);
+      });
     });
+    let obtained = await request({ ifAvailable: true });
+    if (obtained === false && take && await holderNotices()) obtained = await request({ steal: true });
+    if (obtained) globalThis.navigator.locks.request(POLITE_LOCK, { mode: 'shared' }, () => new Promise(release => { releasePolite = release; })).catch(() => {});
     if (obtained !== null) return obtained;
   }
   writerGuard = 'lease';
-  try { writerOwned = await claimLease(); }
+  try { writerOwned = await claimLease({ take }); }
   catch (error) {
     writerGuard = 'memory'; writerOwned = true;
     fallback('writer ownership unavailable: ' + (error?.name || error?.message), true);
@@ -348,9 +363,21 @@ export async function acquireWritableSession() {
   return writerOwned;
 }
 
+/** Would the copy that holds the turn notice losing it? A lease is checked at every write, by
+ * every version. A lock is not, so its holder has to say so (POLITE_LOCK). */
+export async function holderNotices() {
+  if (writerGuard === 'lease') return true;
+  try {
+    const { held } = await globalThis.navigator.locks.query();
+    const holder = held.find(lock => lock.name === WRITER_LOCK);
+    return !holder || held.some(lock => lock.name === POLITE_LOCK && lock.clientId === holder.clientId);
+  } catch (_) { return false; }
+}
+
 export async function releaseWritableSession() {
   if (!writerGuard) return;
   writerOwned = false;
+  releasePolite?.(); releasePolite = null;
   if (leaseTicker) { clearInterval(leaseTicker); leaseTicker = null; }
   releaseLock?.(); releaseLock = null;
   if (writerGuard !== 'lease') return;
@@ -479,5 +506,5 @@ export function close() {
   opening = null;
 }
 
-export const db = { get, getStrict, put, del, all, keys, keysStrict, entries, entriesStrict, clear, isMemory, status, flushTemporaryWrites, close, snapshot, atomicWrite, acquireWritableSession, releaseWritableSession, hasWriteAccess, writerGuardKind, STORES };
+export const db = { get, getStrict, put, del, all, keys, keysStrict, entries, entriesStrict, clear, isMemory, status, flushTemporaryWrites, close, snapshot, atomicWrite, acquireWritableSession, releaseWritableSession, holderNotices, WRITER_LOCK, hasWriteAccess, writerGuardKind, STORES };
 export default db;

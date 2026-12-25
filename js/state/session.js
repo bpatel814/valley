@@ -176,6 +176,31 @@ export function today(at) {
   return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
 }
 
+// ---- The sound button on the screen is for this visit -----------------------------
+// One stray tap used to silence every word and every sound for good, and alone she had no
+// way to know why nobody spoke to her any more. What she turns off comes back when the game
+// is next opened, or when it has lain untouched for half an hour. "Sound off" in Grown-ups
+// is a grown-up's choice and stays until a grown-up changes it.
+export const AWAY_MS = 30 * 60 * 1000;
+const VISIT = 'rv:visit';
+
+/** Is this the first page of a new visit? A reload or an update is still the same one. */
+export function newVisit(store = globalThis.sessionStorage) {
+  try { if (store.getItem(VISIT)) return false; store.setItem(VISIT, '1'); return true; } catch { return false; }
+}
+const wake = () => settings.get().hush ? settings.set({ muted: false, hush: false }) : null;
+
+/** Call once the saved settings are in, before anything makes a sound. */
+export async function startHush({ doc = globalThis.document, now = Date.now, store } = {}) {
+  if (newVisit(store)) await wake();
+  let left = 0;
+  doc?.addEventListener?.('visibilitychange', () => {
+    if (doc.hidden) { left = now(); return; }
+    if (left && now() - left >= AWAY_MS) void wake();
+    left = 0;
+  });
+}
+
 export const session = {
   start, reset, startNewSession, restore, lockForBreak, isBreakLocked,
   stopTicker, elapsedMs, calmDue, endDue, today, TIMER_STORAGE_KEY,

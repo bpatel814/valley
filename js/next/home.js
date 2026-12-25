@@ -59,11 +59,17 @@ const TRAILS = {
   phone: { main: 'M128 856C166 740 160 620 168 480L244 480C246 610 256 730 236 856Z', side: ['M224 800C280 776 340 812 404 806'] },
   short: { main: 'M346 398C376 366 406 334 408 298L474 298C478 334 510 366 544 398Z', side: ['M500 346C640 318 760 306 852 290'] },
 };
-function trails(pageName, page) {
+// The path with its soft edge is painted once onto its own small sheet, so nothing on the home
+// that moves can ask for a full-screen blur again. It is only ever soft, so one dot per dot will do.
+function trails(host, pageName, page, width, height, snowy) {
   const { main, side } = TRAILS[pageName];
   const wide = Math.round(page.w * .042);
   const lines = side.map(d => `<path d="${d}" fill="none" stroke-width="${wide}" stroke-linecap="round"/>`).join('');
-  return `<svg viewBox="0 0 ${page.w} ${page.h}" preserveAspectRatio="none" aria-hidden="true"><g class="next-trail-edge">${lines}<path d="${main}"/></g><g class="next-trail-top">${lines}<path d="${main}"/></g></svg>`;
+  const soft = (2 * page.w / Math.max(1, width)).toFixed(2), paint = (color, extra) => `<g fill="${color}" stroke="${color}" ${extra}>${lines}<path d="${main}"/></g>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${page.w} ${page.h}" preserveAspectRatio="none"><filter id="s" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="${soft}"/></filter><g filter="url(#s)" opacity=".9">${paint(snowy ? '#b9a3c6' : '#c99f6c', 'transform="translate(0 5)" opacity=".55"')}${paint(snowy ? '#f3ddc4' : '#f2d9a6', '')}</g></svg>`;
+  const sheet = document.createElement('canvas'), art = new Image(); sheet.width = width; sheet.height = height; host.replaceChildren(sheet);
+  art.onload = () => { if (sheet.width) sheet.getContext('2d')?.drawImage(art, 0, 0, width, height); };
+  art.src = 'data:image/svg+xml,' + encodeURIComponent(svg);
 }
 
 export const home = {
@@ -86,6 +92,8 @@ export const home = {
     root.classList.toggle('is-snowy', snowySeason());
     root.classList.toggle('is-halloween', halloweenActive(settings.get()));
     host.append(root);
+    // Without its styles this page is a heap of pictures: let the usual map open instead.
+    if (globalThis.getComputedStyle && getComputedStyle(root).position !== 'absolute') throw new Error('the new home has no styles');
 
     const registered = new Set(router.registered());
     this._open = route => VALLEY_DOORS.includes(route) || (registered.has(route) && isPreviewRouteEnabled(route) && settings.isActivityEnabled(route));
@@ -387,7 +395,7 @@ export const home = {
     }
     if (this._pageName !== pageName) {
       this._pageName = pageName;
-      for (const scene of this._scenes) scene.trail.innerHTML = scene.name === 'home' && !halloweenActive(settings.get()) ? trails(pageName, page) : '';
+      for (const scene of this._scenes) { scene.trail.replaceChildren(); if (scene.name === 'home' && !halloweenActive(settings.get())) trails(scene.trail, pageName, page, Math.round(width), Math.round(height), root.classList.contains('is-snowy')); }
     }
     this.hint(null);
   },

@@ -65,6 +65,41 @@ export class Crawl {
   }
 }
 
+/**
+ * The same walk with no way laid out: he goes wherever her line goes, loops and all, and is
+ * there when it reaches the flower. Nothing is off the way because there is none, and a line
+ * drawn from the flower back to him is a bridge like any other.
+ */
+export class Free {
+  constructor(points, { spot = null } = {}) { this.way = points; this.end = points.at(-1); this.spot = spot ? { ...spot } : { ...points[0] }; this.at = spot ? 1 : 0; this.done = false; this.live = null; }
+  get lost() { return false; }
+  down(p) { const on = far(p, this.spot) <= START; this.live = { on, pts: [{ x: p.x, y: p.y }], good: on ? 1 : 0, ink: 0, dizzy: false }; return on ? 'on' : far(p, this.end) < 14 ? 'end' : 'away'; }
+  move(p) {
+    const l = this.live; if (!l) return 0; const prev = l.pts.at(-1), d = far(p, prev); if (d < 0.4) return l.good; const n = Math.max(1, Math.ceil(d / 1.4)); l.ink += d;
+    for (let i = 1; i <= n; i++) l.pts.push({ x: prev.x + (p.x - prev.x) * i / n, y: prev.y + (p.y - prev.y) * i / n });
+    if (l.on && !this.done) { l.good = l.pts.length; this.spot = { x: p.x, y: p.y }; this.at = 1; if (l.ink > 12 && far(p, this.end) < 8) this.done = true; } return l.good;
+  }
+  up() {
+    const l = this.live; this.live = null; if (!l) return null; let pts = l.pts;
+    if (!l.on && l.ink > 8 && far(pts.at(-1), this.spot) <= START) { pts = [...pts].reverse(); l.on = true; l.good = pts.length; this.spot = { ...pts.at(-1) }; this.at = 1; this.turned = true; if (far(this.spot, this.end) < 14) this.done = true; }
+    return l.on ? { kind: 'on', turned: !!this.turned, pts: pts.slice(0, l.good), rest: pts.slice(l.good), gained: l.ink } : { kind: 'away', pts: [], rest: pts, gained: 0 };
+  }
+}
+/** What is fun about a line when you ride it: loops, sharp corners and long drops, in order,
+ * each at a share 0..1 of the way along. */
+export function moments(pts) {
+  const p = []; for (const q of pts) if (!p.length || far(p.at(-1), q) >= 1.5) p.push(q); if (p.length < 6) return []; const out = [], turn = [0]; let sum = 0;
+  const angle = i => Math.atan2(p[i].y - p[i - 1].y, p[i].x - p[i - 1].x), step = i => { let d = angle(i) - angle(i - 1); while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; };
+  for (let i = 2; i < p.length; i++) turn.push(sum += step(i));
+  let from = 0, drop = null, told = false; const at = i => i / (p.length - 1);
+  for (let i = 1; i < turn.length; i++) {
+    let lo = i; while (lo > from && Math.abs(turn[i] - turn[lo]) < 5.6 && i - lo < 60) lo--; if (Math.abs(turn[i] - turn[lo]) >= 5.6) { out.push({ kind: 'loop', at: at(i) }); from = i; drop = null; continue; }
+    if (i > 4 && Math.abs(turn[i] - turn[i - 3]) > 1.5 && !(out.at(-1)?.kind === 'corner' && at(i) - out.at(-1).at < 5 / p.length)) out.push({ kind: 'corner', at: at(i) });
+    if (p[i + 1].y - p[i].y <= 0.8) { drop = null; told = false; continue; } drop ??= i; if (!told && p[i + 1].y - p[drop].y > 14) { out.push({ kind: 'drop', at: at(drop) }); told = true; }
+  }
+  return out.sort((a, b) => a.at - b.at);
+}
+
 /** Does this line lie on the way that is still to come? Then it would only be in his way. */
 export function inTheWay(pts, way, at, reach = 9) {
   if (pts.length < 2) return true; let n = 0;

@@ -4,9 +4,17 @@
 // BUILT_AT is stamped by `node tools/stamp-build.mjs` just before the release build
 // (then run tools/build_precache.py as always). To add a line, put a new entry on top:
 //   { at: '2026-12-25T09:30:00-05:00', title: 'Short name', play: 'One sentence a parent can act on.' }
-export const BUILT_AT = '2026-12-24T21:01:00-05:00';
+export const BUILT_AT = '2026-12-24T21:17:00-05:00';
 
 export const CHANGES = [
+  { at: '2026-12-24T21:17:00-05:00', title: 'Daddy walks on her line',
+    play: 'In Stories, the doorway one, from her third time. She draws anywhere on the wall and he walks along it, then his head pops out of the nearest hole. In the glasses story she can draw on him while he sleeps.' },
+  { at: '2026-12-24T21:17:00-05:00', title: 'She counts him in',
+    play: 'The caterpillar’s day is bigger on an upright iPad, and at the top of the tree each touch sends one more of him into the cocoon, up to twenty.' },
+  { at: '2026-12-24T21:17:00-05:00', title: 'Sharper family',
+    play: 'Everyone who comes to her shop is painted crisper, same faces.' },
+  { at: '2026-12-24T21:17:00-05:00', title: 'The sound button forgives',
+    play: 'If she turns the sound off by accident, it is back the next time she plays. Sound off in Grown-ups still stays off.' },
   { at: '2026-12-24T21:01:00-05:00', title: 'The caterpillar’s long day',
     play: 'Caterpillar garden, over the bridge. He walks only where she draws: hills, waves, loops, a sleeping snail’s shell. She can stop halfway and he waits. Look at the butterfly’s wings at the end.' },
   { at: '2026-12-24T21:01:00-05:00', title: 'Her marks, then and now',

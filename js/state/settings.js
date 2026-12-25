@@ -84,6 +84,8 @@ function sanitise(s) {
   out.handedness = out.handedness === "left" ? "left" : "right";
   out.penOnly = !!out.penOnly;
   out.muted = !!out.muted;
+  // Muted by the button on the screen: for this visit only (startHush in session.js). Never added to untouched settings.
+  if (Object.hasOwn(out, 'hush')) out.hush = out.muted && out.hush === true;
   out.reducedMotion = !!out.reducedMotion;
   out.darkPaper = !!out.darkPaper;
   // Do not add a field to untouched v8 settings; old backups stay byte-equivalent.

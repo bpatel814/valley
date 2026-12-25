@@ -151,7 +151,7 @@ export class Puppet {
       const p = pose[layer.name], move = typeof p === 'number' ? { rot: p } : p;
       if (move?.hide) continue;
       ctx.save();
-      if (move) { const a = move.at || layer.at; ctx.translate(a.x + (move.x || 0), a.y + (move.y || 0)); ctx.rotate(move.rot || 0); ctx.scale(move.sx ?? 1, move.sy ?? 1); ctx.translate(-a.x, -a.y); if (move.alpha != null) ctx.globalAlpha *= move.alpha; }
+      if (move) { const a = move.at || layer.at; ctx.translate(a.x + (move.x || 0), a.y + (move.y || 0)); ctx.rotate(move.rot || 0); if (move.skew) ctx.transform(1, move.skew, 0, 1, 0, 0); ctx.scale(move.sx ?? 1, move.sy ?? 1); ctx.translate(-a.x, -a.y); if (move.alpha != null) ctx.globalAlpha *= move.alpha; }
       ctx.drawImage(layer.canvas, -PAD, -PAD, SIDE, SIDE);
       ctx.restore();
     }

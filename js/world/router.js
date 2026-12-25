@@ -17,8 +17,22 @@ let entry = null;
 let moving = false;
 // Where "home" is. Every room still says go('map'); while Rayna uses the new Valley
 // (js/next/pref.js) that one word brings her to the new home instead.
-let homeRoute = 'map';
-export function setHomeRoute(id) { homeRoute = id || 'map'; }
+let homeRoute = 'map', wantedHome = 'map', homeWait = 6000;
+export function setHomeRoute(id, { wait = 6000 } = {}) { homeRoute = wantedHome = id || 'map'; homeWait = wait; }
+/** The new home's code is fetched when it is first needed. If it has not come in `homeWait`, or
+ * cannot come, the usual map, whose code is always here, is home instead: nobody is left looking
+ * at an empty page. If it turns up later, the next trip home goes there after all. */
+async function homeIsHere(screen, id) {
+  if (typeof screen.preload !== 'function') return true;
+  let timer = 0;
+  const coming = Promise.resolve(screen.preload()).then(Boolean, () => false);
+  const here = await Promise.race([coming, new Promise(done => { timer = setTimeout(done, homeWait, false); })]);
+  clearTimeout(timer);
+  if (here) return true;
+  homeRoute = 'map';
+  void coming.then(ok => { if (ok && wantedHome === id) homeRoute = id; });
+  return false;
+}
 const EASE = 'cubic-bezier(.22,.61,.36,1)';
 
 function reduced() {
@@ -130,7 +144,7 @@ export async function go(id, params = {}, opts = {}) {
   const isActivity = settings.REGIONS.includes(region);
   const calmRecap = id === 'grandma' && params?.sessionEnd === true;
   if (isActivity && !settings.isActivityEnabled(id) && !calmRecap) return false;
-  const screen = screens.get(id);
+  let screen = screens.get(id);
   if (!screen || (entry?.id === id && !opts.force)) return false;
   const parent = root || init();
   if (!parent) return false;
@@ -146,6 +160,7 @@ export async function go(id, params = {}, opts = {}) {
   const waitingTimer = old ? setTimeout(() => { stopWaiting = showWaiting(parent, old.id, id); }, 180) : 0;
   const doneWaiting = () => { clearTimeout(waitingTimer); stopWaiting?.(); stopWaiting = null; };
   if (old) old.host.inert = true;
+  if (id === homeRoute && id !== 'map' && screens.has('map') && !await homeIsHere(screen, id)) { id = 'map'; screen = screens.get('map'); }
   try {
     await art.ensureRoute(id, params);
   } catch (error) {
@@ -169,7 +184,7 @@ export async function go(id, params = {}, opts = {}) {
   }
   parent.append(el);
   entry = { id, screen, host: el, params };
-  let mounted = false;
+  let mounted = false, toMap = false;
   try {
     // Retire the previous route's checkpoint even before the first action.
     // Reinstall a boot snapshot with its strokes intact after resume.take().
@@ -191,7 +206,9 @@ export async function go(id, params = {}, opts = {}) {
   } catch (error) {
     doneWaiting();
     console.error('[router] mount', id, error);
-    if (id === homeRoute) homeRoute = 'map'; // a home that cannot open must not be the way out
+    // A home that cannot open must not be the way out, and she need not press anything: the
+    // usual map opens by itself, just below.
+    if (id === homeRoute && id !== 'map') { homeRoute = wantedHome = 'map'; toMap = screens.has('map'); }
     await resume.enterRoute('map');
     cleanup(entry);
     el.replaceChildren();
@@ -212,6 +229,7 @@ export async function go(id, params = {}, opts = {}) {
     parent.removeAttribute('aria-busy');
     moving = false;
   }
+  if (toMap) return go('map', {}, { force: true });
   bus.emit('screen:enter', { id, params, mounted });
   return mounted;
 }
@@ -290,7 +308,8 @@ export function muteButton() {
   b.addEventListener('click', async () => {
     const muted = !settings.get().muted;
     // The audio modules receive the settings event; music also supports its legacy API.
-    await settings.set({ muted });
+    // Her own tap is for this visit (startHush in state/session.js). A grown-up's choice stays.
+    await settings.set({ muted, hush: muted });
     music.mute(muted);
     if (!muted) sfx.play('tap');
     paint();

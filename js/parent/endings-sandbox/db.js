@@ -7,6 +7,8 @@
 
 export const STORES = ["kv", "gallery", "voices"];
 export const WRITER_LEASE_KEY = 'valley:writer-lease:v8';
+export const WRITER_LOCK = 'rayna-valley:endings-page:writer';
+export async function holderNotices() { return false; }
 
 const memory = new Map(STORES.map(name => [name, new Map()]));
 const store = name => { if (!memory.has(name)) memory.set(name, new Map()); return memory.get(name); };

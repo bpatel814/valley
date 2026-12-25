@@ -343,6 +343,9 @@ export async function buildBackup() {
     kind: "rainbow-valley-backup",
     version: 2,
     savedWorld: { v: 1, id: savedWorld.id },
+    // Every save this version knows how to carry, so a restore can tell "she had none" from
+    // "the game that wrote this had never heard of it" (see replacedKeys).
+    savedKeys: [...BACKUP_KV_KEYS],
     exportedAt: new Date().toISOString(),
     progress: jsonCopy(progress.normaliseImportedProgress(savedKv.get('progress') || progress.exportJSON().progress)),
     settings: jsonCopy(settings.normaliseSettings(savedKv.get('settings') || settings.get())),
@@ -361,6 +364,16 @@ export function backupDownloadBlob(backup, maxBytes = MAX_BACKUP_IMPORT_BYTES) {
   if (blob.size > limit)
     throw new Error("This collection is too large for the supported backup format. Existing play stays here. Individual pictures can still be exported from Gallery.");
   return blob;
+}
+
+/** The rows a full restore replaces. A backup written by the old game cannot speak for the new
+ * Valley's saves, so those stay as they are: loading it must not empty her shop or her drawings.
+ * Backups from before `savedKeys` count as knowing the new Valley if they carry any of it. */
+export function replacedKeys(backup) {
+  const kv = isBackupRecord(backup?.kv) ? backup.kv : {};
+  if (Array.isArray(backup?.savedKeys)) { const known = new Set(backup.savedKeys); return BACKUP_KV_KEYS.filter(key => known.has(key) || Object.hasOwn(kv, key)); }
+  const knowsNew = NEXT_SAVE_KEYS.some(key => Object.hasOwn(kv, key));
+  return knowsNew ? [...BACKUP_KV_KEYS] : BACKUP_KV_KEYS.filter(key => !NEXT_SAVE_KEYS.includes(key));
 }
 
 /** Restore backup v2, while remaining compatible with the original progress-only file. */
@@ -426,7 +439,7 @@ async function restoreCheckedBackup(obj) {
     ...rowsToRestore.map(([key, row]) => ['gallery', key, row]),
   ];
   if (backup.settings) puts.push(['kv', 'settings', settings.normaliseSettings(backup.settings, settings.get())]);
-  await db.atomicWrite({ put: puts, del: [...BACKUP_KV_KEYS, 'resume'].map(key => ['kv', key]), clear: ['gallery'] });
+  await db.atomicWrite({ put: puts, del: [...replacedKeys(obj), 'resume'].map(key => ['kv', key]), clear: ['gallery'] });
   await Promise.all([progress.load(), settings.load()]);
   busEmit('progress:changed', { kind: 'import' });
   if (backup.settings) busEmit('settings:changed', { patch: backup.settings, settings: settings.get() });
@@ -1112,7 +1125,7 @@ function playSection() {
     toggle("Dark drawing paper", !!s.darkPaper, (v) => settings.set({ darkPaper: v })),
     toggle("Halloween decorations (October 15 to November 3)", !s.halloweenOff, (v) => settings.set({ halloweenOff: !v })),
     toggle("Christmas decorations (December 1 to January 1)", !s.christmasOff, (v) => settings.set({ christmasOff: !v })),
-    toggle("Sound off", !!s.muted, (v) => settings.set({ muted: v })),
+    toggle("Sound off", !!s.muted, (v) => settings.set({ muted: v, hush: false })),
   ]));
 }
 

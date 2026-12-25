@@ -636,7 +636,7 @@ function select(game, id, { quiet = false } = {}) {
  * down), the topping, or the cone or cup once nothing is on it. While she is
  * putting a dish right, a wrong cone or cup takes everything off with it.
  */
-function takeOff(game, part) {
+function takeOff(game, part, all = false) {
   if (current !== game || game.busy || game.presenting || game.state.last || game.phase) return;
   const dish = game.state.dish;
   let next = null;
@@ -644,10 +644,15 @@ function takeOff(game, part) {
   if (part.classList.contains('scoop-top')) next = { ...dish, topping: '' };
   else if (part.classList.contains('scoop-ball')) {
     const index = Number(part.dataset.index);
-    const scoops = dish.scoops.filter((_, i) => i !== index);
-    game.gap = index;
+    const scoops = all ? [] : dish.scoops.filter((_, i) => i !== index);
+    game.gap = all ? null : index;
     // A topping never floats on an empty cone: it comes off with the last scoop.
     next = { ...dish, scoops, topping: scoops.length ? dish.topping : '' };
+  } else if (part.classList.contains('scoop-swirl')) {
+    const { swirl, ...rest } = dish, want = orderNow(game).swirl;
+    next = { ...rest, topping: '' };
+    // The machine stays only when its flavour is right and the swirl was just too tall.
+    if (want?.flavor !== swirl?.flavor) game.machine = null;
   } else if (part.classList.contains('scoop-base')) {
     const bare = !dish.scoops.length && !dish.topping;
     if (bare || (fixing(game) && mismatch(dish, orderNow(game)).base)) next = freshDish();
@@ -849,7 +854,16 @@ function showDifference(game) {
     else void say('name_' + order.base);
     return;
   }
-  if (miss.swirl) { wobble(stack?.querySelector('.scoop-swirl')); glow('.scoop-swirl'); void say('name_swirl_' + (order.swirl?.flavor || dish.swirl.flavor)); return; }
+  // Soft serve where scoops were asked for, scoops where soft serve was, or the wrong swirl.
+  if (miss.swirl || miss.needsSwirl) {
+    const want = order.swirl, parts = [...(stack?.querySelectorAll('.scoop-swirl, .scoop-ball') || [])], first = want ? null : order.scoops[0];
+    const show = () => (want ? scene.querySelector(game.machine === want.flavor ? '.scoop-machine-lever' : `.scoop-soft[data-soft="${want.flavor}"]`) : scene.querySelector(`.scoop-pot[data-ingredient="${first}"]`))?.classList.add('scoop-hint');
+    parts.forEach(wobble); glow(want ? '.scoop-swirl' : '.scoop-ball'); void say(want ? 'name_swirl_' + want.flavor : 'name_' + first);
+    // Only too short: a little more from the same lever puts it right.
+    if (!parts.length || (want && dish.swirl?.flavor === want.flavor && dish.swirl.coils < want.coils)) show();
+    else if (again) setTimeout(() => { if (current === game && !game.busy && !game.pour && fixing(game) && parts[0].isConnected) { takeOff(game, parts[0], true); show(); } }, calmMotion() ? 300 : 1300);
+    return;
+  }
   const wrong = miss.scoops[0] ?? (miss.needsScoop ? dish.scoops.length : -1);
   if (wrong >= 0) {
     const part = stack?.querySelector(`.scoop-ball[data-index="${wrong}"]`), want = order.scoops[wrong];
@@ -1679,7 +1693,9 @@ function deliveryInteractions(game) {
 const POUR_SECONDS = 1.05; // per coil: time for "One." to finish before "Two."
 const workArea = (game) => game.scene.querySelector('.scoop-machine') || game.scene.querySelector('.scoop-plate');
 const workStack = (game) => workArea(game)?.querySelector('.scoop-stack') || null;
-function openMachine(game, flavor) {
+function openMachine(game, flavor, tries = 0) {
+  // A quick finger touches a swirl while the cone is still landing: it counts as soon as it has.
+  if (current === game && game.busy && tries < 12) return void setTimeout(() => openMachine(game, flavor, tries + 1), 80);
   if (current !== game || game.busy || game.presenting || game.state.last || game.phase || game.pour) return;
   const dish = game.state.dish;
   if (!BASES.includes(dish.base) || dish.scoops.length) return;

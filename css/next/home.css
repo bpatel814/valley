@@ -9,16 +9,7 @@
 .next-scene .scene-layer { object-fit:cover; object-position:50% 100%; }
 .next-field, .next-trails { position:absolute; inset:0; }
 .next-trails { pointer-events:none; }
-.next-trails svg { position:absolute; inset:0; width:100%; height:100%; }
-.next-trail-edge path { stroke:#c99f6c; fill:#c99f6c; }
-.next-trail-top path { stroke:#f2d9a6; fill:#f2d9a6; }
-.next-trails path[fill="none"] { fill:none; }
-.next-trail-edge { transform:translateY(5px); opacity:.55; }
-.is-snowy .next-trail-edge path { stroke:#b9a3c6; }
-.is-snowy .next-trail-edge path:not([fill]) { fill:#b9a3c6; }
-.is-snowy .next-trail-top path { stroke:#f3ddc4; }
-.is-snowy .next-trail-top path:not([fill]) { fill:#f3ddc4; }
-.next-trails svg { filter:blur(2px); opacity:.9; }
+.next-trails canvas { position:absolute; inset:0; width:100%; height:100%; }
 
 /* ---- Places ------------------------------------------------------------------- */
 .next-place, .next-customer {

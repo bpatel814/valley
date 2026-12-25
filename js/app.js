@@ -11,7 +11,7 @@ import mamaBreak from './world/screens/mama-break.js';
 import { installParentEntry, uninstallParentEntry } from './parent/gate.js';
 import settings from './state/settings.js';
 import progress from './state/progress.js';
-import session from './state/session.js';
+import session, { startHush } from './state/session.js';
 import resume from './state/resume.js';
 import music from './audio/music.js';
 import speech from './audio/speech.js';
@@ -25,6 +25,7 @@ import { mountPlayInvitation } from './world/play-invitation.js';
 import { watchIpadCorner } from './engine/immersive.js';
 import { mountFullscreenControl } from './world/fullscreen-control.js';
 import { watchWorldUnlock } from './world/world-unlock-watch.js';
+import { answerTurns, askForTurn } from './state/take-turns.js';
 import { lazyScreen, preloadScreens } from './world/lazy-screen.js';
 import { startStoragePersist, STORAGE_PERSIST_KEY } from './state/storage-persist.js';
 import { loadNextHome, nextHomeOn, takeAsked } from './next/pref.js';
@@ -85,8 +86,31 @@ let openingBreak = false;
 let blockedBreak = null;
 let playInvitation = null;
 let worldUnlockStop = null;
+let turnsStop = null;
+const TAKE_TURN = 'valley:take-turn';
 
-function showWorldInUse() {
+/** Another copy asked for its turn. Keep what is on her paper first, then let go. */
+async function giveUpTurn() {
+  const app = document.getElementById('app'), pause = ms => new Promise(done => setTimeout(done, ms));
+  app?.setAttribute('inert', '');
+  await Promise.race([Promise.resolve(router.currentScreen()?.beforeBreak?.()).catch(() => {}), pause(1800)]);
+  await pause(150); // rooms that save at every lift finish writing
+  await db.releaseWritableSession();
+  showWorldInUse({ gave: true });
+}
+/** Her tap on the arrow. This copy takes the turn if the other one will notice, else it only looks again. */
+async function reopenHere() {
+  if (await db.holderNotices()) {
+    await askForTurn(db.WRITER_LOCK);
+    try { window.sessionStorage.setItem(TAKE_TURN, '1'); } catch { /* then this only looks again */ }
+  }
+  window.location.reload();
+}
+function wantsTurn() {
+  try { const want = window.sessionStorage.getItem(TAKE_TURN) === '1'; window.sessionStorage.removeItem(TAKE_TURN); return want; } catch { return false; }
+}
+
+function showWorldInUse({ gave = false } = {}) {
   worldUnlockStop?.(); worldUnlockStop = null;
   playInvitation?.destroy(); playInvitation = null; clearTimeout(checkTimer);
   session.stopTicker(); speech.cancel(); music.stop();
@@ -109,19 +133,20 @@ function showWorldInUse() {
   retry.type = 'button'; retry.setAttribute('aria-label', 'Reopen this world');
   retry.innerHTML = '<svg viewBox="0 0 64 64" width="56" height="56" fill="none" stroke="#49382f" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 19a23 23 0 1 1-5 26M14 6v17H2"/></svg>';
   retry.style.cssText = 'display:grid;place-items:center;box-sizing:border-box;width:96px;height:96px;padding:0;border:3px solid #655044;border-radius:50%;background:#ffdfaa;cursor:pointer;touch-action:manipulation';
-  retry.addEventListener('click', () => { worldUnlockStop?.(); worldUnlockStop = null; window.location.reload(); });
+  retry.addEventListener('click', () => { if (retry.disabled) return; retry.disabled = true; retry.style.opacity = '.5'; worldUnlockStop?.(); worldUnlockStop = null; void reopenHere(); });
   const note = document.createElement('p');
   note.textContent = 'Open in another tab. Saved play is safe.';
   note.style.cssText = 'margin:0;max-width:30ch;opacity:.75';
   cover.replaceChildren(pip, retry, note); retry.focus();
   if (db.writerGuardKind() === 'lock' && typeof navigator.locks?.query === 'function') {
     worldUnlockStop = watchWorldUnlock({ query: () => navigator.locks.query(),
-      lockName: `rayna-valley:${savedWorld.database}:writer`, reload: () => window.location.reload() });
+      lockName: `rayna-valley:${savedWorld.database}:writer`, reload: () => window.location.reload(),
+      awake: () => !document.hidden, first: gave ? 15000 : 2000 });
   }
 }
 
-bus.on('saved-world:blocked', showWorldInUse);
-window.addEventListener('pagehide', () => { worldUnlockStop?.(); worldUnlockStop = null; playInvitation?.destroy(); playInvitation = null; session.stopTicker(); void db.releaseWritableSession(); });
+bus.on('saved-world:blocked', () => showWorldInUse());
+window.addEventListener('pagehide', () => { turnsStop?.(); worldUnlockStop?.(); worldUnlockStop = null; playInvitation?.destroy(); playInvitation = null; session.stopTicker(); void db.releaseWritableSession(); });
 // A back-forward restored document contains old activity caches. Fresh boot is
 // required before it can reclaim writing access.
 window.addEventListener('pageshow', event => { if (event.persisted) window.location.reload(); });
@@ -251,8 +276,11 @@ function showBlockedBreak(screen, app) {
 
 async function boot() {
   installViewport();
-  if (!await db.acquireWritableSession()) throw Object.assign(new Error('Saved world is already open'), { code: 'saved-world-busy' });
-  await Promise.all([settings.load(), progress.load(), art.load(), loadNextHome()]);
+  if (!await db.acquireWritableSession({ take: wantsTurn() })) throw Object.assign(new Error('Saved world is already open'), { code: 'saved-world-busy' });
+  if (!temporaryDemo) turnsStop = answerTurns(db.WRITER_LOCK, giveUpTurn);
+  await Promise.all([settings.load(), progress.load(), art.load()]);
+  await loadNextHome();
+  await startHush();
   if (temporaryDemo) await settings.set({ sessionMinutes: 0 });
   // A quiet preview link is safe to open while someone else is working nearby.
   if (new URLSearchParams(window.location.search).get('muted') === '1') {
@@ -287,6 +315,9 @@ async function boot() {
     if (!document.hidden) { session.tick(); queueSessionCheck(); }
   });
   bus.on('stroke:start', () => { session.setBusy(true); queueSessionCheck(); });
+  // Her first line anywhere ends the title page at every opening. The old rooms' guide does
+  // this for itself, but it stays out of the new rooms.
+  bus.on('stroke:end', info => { if (!info?.cancelled && !progress.get().firstRunDone) void progress.markFirstRun(); });
   for (const name of ['stroke:end', 'trace:result', 'journey:play', 'activity:idle']) bus.on(name, queueSessionCheck);
   // Keep the exact activity resume data while the parent-controlled break is up.
   const locked = session.isBreakLocked();
