@@ -4,9 +4,11 @@
 // BUILT_AT is stamped by `node tools/stamp-build.mjs` just before the release build
 // (then run tools/build_precache.py as always). To add a line, put a new entry on top:
 //   { at: '2026-12-25T09:30:00-05:00', title: 'Short name', play: 'One sentence a parent can act on.' }
-export const BUILT_AT = '2026-12-25T14:46:00-05:00';
+export const BUILT_AT = '2026-12-25T15:19:00-05:00';
 
 export const CHANGES = [
+  { at: '2026-12-25T15:19:00-05:00', title: 'One warm voice almost everywhere',
+    play: 'About eleven hundred older lines that still sounded like a computer are now in the same voice as the shop: the stories, the ice cream, the doctor, hide and seek, the kites. Prayers and a few family names wait for a voice that says them right.' },
   { at: '2026-12-25T14:46:00-05:00', title: 'Real family laughs, if you record them',
     play: 'In Grown-ups, Family voices, there are six new spots, one laugh each. When Daddy, Ba, Dada, Mama, Veer or Rayna laughs in the game, it is their real laugh.' },
   { at: '2026-12-25T14:46:00-05:00', title: 'Backups keep your family’s voices',

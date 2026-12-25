@@ -77,7 +77,7 @@ export const CAT_ART = { cat: toy('chellar').art, rest: hideArt('resting-cat') }
 export const PETS_TO_NAP = 3;
 // Timings of the hiding moment (ms). The count clip (hide_count) is 4.5 s; the room
 // opens on its last words, "Ready or not, here I come!".
-export const HIDE_TIMING = Object.freeze({ intro: 1500, walk: 950, gap: 1000, count: 4500, open: 1700, nextAfter: 1800, stay: 9000 });
+export const HIDE_TIMING = Object.freeze({ intro: 1500, walk: 950, gap: 1000, count: 6200, open: 1700, nextAfter: 1800, stay: 9000 });
 const surpriseSources = [
   ['butterfly', ART + 'characters/butterfly_open.webp', 'whoosh'],
   ['ball', storyArt('ball'), 'boing'],
