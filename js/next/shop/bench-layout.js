@@ -1,6 +1,7 @@
 // Where the number trays and the things to put in them stand on the counter. Pure.
 // One size of cell for everything in view: a strip of three really is as long as the
 // three empty places it would fill, so she can see an answer before she can say it.
+import { coinSpots } from './layout.js';
 const round = r => ({ ...r, x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.w), h: Math.round(r.h) });
 const PAD = .22;                                   // tray rim, as a share of a cell
 const trayW = (t, c) => (t.cols + PAD * 2) * c, trayH = (t, c) => (t.rows + PAD * 2) * c;
@@ -10,7 +11,7 @@ export function traysFor(job, lined = false) {
   const row = (cells, extra = {}) => ({ cells, cols: cells, rows: 1, ...extra });
   const frame = (cells, extra = {}) => ({ cells, cols: Math.min(5, cells), rows: Math.ceil(cells / 5), ...extra });
   switch (job.skill) {
-    case 'count': case 'ten': case 'price':
+    case 'count': case 'ten':
       return { way: 'side', trays: job.cells > 10 ? [frame(10), frame(job.cells - 10)] : [frame(job.cells)] };
     case 'join': return { way: 'side', trays: lined ? [{ cells: job.want > 10 ? 15 : 10, cols: 5, rows: job.want > 10 ? 3 : 2, scattered: true, basket: true }] : job.pair.map(who => ({ cells: 6, cols: 3, rows: 2, scattered: true, basket: true, who })) };
     case 'ways': return { way: 'side', trays: [job.cells <= 5 ? row(job.cells) : { cells: job.cells, cols: Math.ceil(job.cells / 2), rows: 2 }] };
@@ -29,7 +30,6 @@ function stocksFor(job) {
   if (job.skill === 'join') { const b = job.boxes.map((n, i) => ({ n, i, box: true, w: Math.min(5, n) + .24, h: Math.ceil(n / 5) + .24 })); return [[b], [[b[0], b[1]], [b[2]]]]; }
   if (job.skill === 'ways') return [[[{ ...crate, good: 0 }, { ...crate, good: 1 }]]];
   if (job.skill === 'share') { const cols = n => ({ pile: true, w: n + .3, h: Math.ceil(job.n / n) + .3, cols: n }); return [[[cols(job.n)]], [[cols(Math.ceil(job.n / 2))]]]; }
-  if (job.skill === 'price') { const n = job.purse.length; return [[job.purse.map((v, i) => ({ coin: v, i, w: 1.2, h: 1.2 }))], [job.purse.slice(0, Math.ceil(n / 2)).map((v, i) => ({ coin: v, i, w: 1.2, h: 1.2 })), job.purse.slice(Math.ceil(n / 2)).map((v, i) => ({ coin: v, i: i + Math.ceil(n / 2), w: 1.2, h: 1.2 }))]]; }
   const s = job.stock || [1], parts = [crate, ...(s.includes(5) ? [bar(5)] : []), ...(s.includes(10) ? [box] : [])];
   return s.includes(10) ? [[parts], { side: crate, col: [bar(5), box] }] : [[parts]];
 }
@@ -52,6 +52,7 @@ function placeStock(option, x, bottom, c, W, left, centred = false) {
 }
 
 export function benchLayout(L, W, H, job, { lined = false, left = false } = {}) {
+  if (job.skill === 'price') return payLayout(L, job);
   const { way, trays } = traysFor(job, lined), chips = trays.some(t => t.who), bottom = H - 12;
   // Beside the till when the screen is wide, under it when it is tall.
   const area = L.tall ? { x: 14, w: W - 28, y: L.till.y + L.till.h + 10 } : left ? { x: 16, w: L.till.x - 30, y: L.counter + 12 } : { x: L.till.x + L.till.w + 14, w: W - L.till.x - L.till.w - 30, y: L.counter + 12 };
@@ -84,15 +85,20 @@ export function benchLayout(L, W, H, job, { lined = false, left = false } = {}) 
   let x = area.x + (area.w - best.w) / 2, y = top;
   for (const t of trays) {
     const w = trayW(t, c), h = trayH(t, c);
-    if (way === 'side') { out.trays.push({ ...t, ...round({ x, y: top + (best.h - h) / 2, w, h }) }); out.chips.push(t.who ? { who: t.who, ...round({ x: x - c * .5, y: top - c * .3, w: c * 1.1, h: c * 1.1 }) } : null); x += w + c * (t.who ? 1.2 : .35); }
+    if (way === 'side') { out.trays.push({ ...t, ...round({ x, y: top + (best.h - h) / 2, w, h }) }); out.chips.push(t.who ? { who: t.who, ...round({ x: x - c * .74, y: top - c * .82, w: c * 1.1, h: c * 1.1 }) } : null); x += w + c * (t.who ? 1.2 : .35); }
     else { if (t.who) out.chips.push({ who: t.who, ...round({ x: area.x + (area.w - best.w) / 2, y: y + h / 2 - c * .62, w: c * 1.24, h: c * 1.24 }) }); else out.chips.push(null); out.trays.push({ ...t, ...round({ x: area.x + (area.w - best.w) / 2 + chipW * c, y, w, h }) }); y += h + c * .1; }
   }
   return out;
 }
+/** Paying: the only tray is the open drawer of her till, and the coins lie on the customer's side. */
+function payLayout(L, job) {
+  const F = L.felt, cols = job.cells < 5 ? Math.max(3, job.cells) : 5, rows = Math.ceil(job.cells / 5), c = Math.min(F.w / (cols + PAD * 2), F.h / (rows + PAD * 2)), w = (cols + PAD * 2) * c, h = (rows + PAD * 2) * c;
+  return { cell: c, chips: [null], stock: coinSpots(L.coins, job.purse), trays: [{ cells: job.cells, cols, rows, ox: (cols - Math.min(cols, job.cells)) / 2 * c, oy: 0, ...round({ x: F.x + (F.w - w) / 2, y: F.y + (F.h - h) / 2, w, h }) }] };
+}
 /** Middle of one place in a tray. Scattered trays put things where they fall, never overlapping much. */
 export function cellAt(tray, i, c, seed = 1) {
   const col = i % tray.cols, row = Math.floor(i / tray.cols);
-  return { x: tray.x + (PAD + col + .5) * c, y: tray.y + (PAD + row + .5) * c };
+  return { x: tray.x + (tray.ox || 0) + (PAD + col + .5) * c, y: tray.y + (tray.oy || 0) + (PAD + row + .5) * c };
 }
 /** Which places a scattered pile uses: shuffled, so a wide spread is not a sign of more. */
 export function scatter(cells, n, seed = 1) {

@@ -2,6 +2,7 @@
 import db from '../../state/db.js';
 import { GUESTS, GUEST_IDS, GOODS, LEVELS } from './plan.js';
 import { SKILLS, cleanJob } from './numbers.js';
+import { tagsFor, totalOf, MOST } from './price.js';
 
 export const SHOP_SAVE = 'next:shop';
 let writing = Promise.resolve();
@@ -47,20 +48,22 @@ const okLine = line => GOODS.includes(line?.good) && Number.isInteger(line.count
 export function cleanOrder(order) {
   if (!order || !GUESTS[order.who] || !Array.isArray(order.lines) || !order.lines.length || !order.lines.every(okLine)) return null;
   if (order.job && !cleanJob(order.job, order)) return null;
-  const shelf = (Array.isArray(order.shelf) ? order.shelf : []).filter(g => GOODS.includes(g));
-  if (!order.lines.every(line => shelf.includes(line.good))) return null;
-  return { who: order.who, star: GOODS.includes(order.star) ? order.star : order.lines[0].good, lines: order.lines.map(({ good, count }) => ({ good, count })), shelf,
+  const lines = order.lines.map(({ good, count }) => ({ good, count })), plain = tagsFor(lines, 1), cost = Object.fromEntries(lines.map(l => [l.good, [1, 2, 3].includes(order.cost?.[l.good]) ? order.cost[l.good] : plain[l.good]]));
+  return { who: order.who, star: GOODS.includes(order.star) ? order.star : lines[0].good, lines, cost, by: order.by === 'card' || totalOf({ lines, cost }) > MOST ? 'card' : 'coins',
     sneak: order.sneak && GOODS.includes(order.sneak.good) ? { ...order.sneak } : null, mark: ['word', 'again'].includes(order.mark) ? order.mark : 'draw', skill: SKILLS.includes(order.skill) ? order.skill : 'list', job: cleanJob(order.job, order),
-    level: Math.max(0, Math.min(LEVELS.length - 1, order.level | 0)), short: order.short === true };
+    level: Math.max(0, Math.min(LEVELS.length - 1, order.level | 0)) };
 }
 
+// 'mark' comes after paying: the sale has counted, and her bag is still to be drawn on.
 // 'joke' is only read: an older save paid for, and still waiting for the end of the show.
-export const PHASES = ['shop', 'mark', 'pay', 'joke'];
+export const PHASES = ['shop', 'ring', 'pay', 'mark', 'joke'];
+/** An older save drew on the bag first and was paid afterwards: that one is still to be rung up. */
+const phaseNow = now => (now.phase === 'mark' && now.sold !== true ? 'ring' : now.phase);
 export function restoredShop(raw) {
   const s = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
   const now = s.now && cleanOrder(s.now.order) && PHASES.includes(s.now.phase) ? {
-    order: cleanOrder(s.now.order), phase: s.now.phase, bag: (Array.isArray(s.now.bag) ? s.now.bag : []).filter(g => GOODS.includes(g)).slice(0, 20),
-    marks: cleanMarks(s.now.marks), word: s.now.word && typeof s.now.word === 'object' ? s.now.word : null, sneakDone: s.now.sneakDone === true, shown: s.now.shown | 0, missed: s.now.missed | 0, paid: Math.max(0, s.now.paid | 0),
+    order: cleanOrder(s.now.order), phase: phaseNow(s.now), sold: s.now.phase === 'mark' && s.now.sold === true, bag: (Array.isArray(s.now.bag) ? s.now.bag : []).filter(g => GOODS.includes(g)).slice(0, 20),
+    marks: cleanMarks(s.now.marks), word: s.now.word && typeof s.now.word === 'object' ? s.now.word : null, sneakDone: s.now.sneakDone === true, shown: s.now.shown | 0, missed: s.now.missed | 0,
     trays: (Array.isArray(s.now.trays) ? s.now.trays : []).slice(0, 3).map(t => (Array.isArray(t) ? t : []).filter(g => GOODS.includes(g)).slice(0, 20)),
     price: s.now.price?.skill === 'price' ? cleanJob(s.now.price) : null, coins: (Array.isArray(s.now.coins) ? s.now.coins : []).filter(c => c === 1 || c === 5).slice(0, 12), peeks: s.now.peeks | 0,
   } : null;

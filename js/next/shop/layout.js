@@ -36,6 +36,51 @@ export function shopLayout(W, H, { shelf = 3, left = false } = {}) {
   out.big = box((W - face) / 2, H * (tall ? .2 : .1), face, face * 1.098);
   return out;
 }
+
+/** The counter while something is being sold. The far edge is the customer's: their things, their
+ * purse, their card. The near side is Rayna's: scanner, till, drawer, bag, and her own jar under
+ * the till. Money only ever moves one way, from their edge into the drawer and on into the jar. */
+export function saleLayout(W, H, { n = 3, left = false } = {}) {
+  const tall = H > W * 1.05, room = tall ? ROOM.tall : ROOM.wide, s = Math.max(W / room.w, H / room.h), rw = room.w * s, rh = room.h * s, u = Math.min(W, H);
+  const top = clamp(H * (tall ? .5 : .56) - room.counter * rh, H - rh, 0), C = top + room.counter * rh, deep = H - C, out = { sale: true, tall, counter: Math.round(C), room: box((W - rw) / 2, top, rw, rh) };
+  const L = tall ? {
+    till: Math.min(W * .33, deep * .5), sink: .46, scan: Math.min(W * .33, deep * .5), bagH: Math.min(W * .36, deep * .5),
+  } : { till: Math.min(W * .25, deep * .8), sink: .42, scan: Math.min(W * .22, deep * .62), bagH: Math.min(W * .25, deep * .92) };
+  const edge = W * .015 + 4, foot = H - H * .012 - 4;
+  const dw = L.till * 1.2, dh = dw * .675; out.till = box(edge * .7 + (dw - L.till) / 2, C - L.till * 1.017 * (1 - L.sink), L.till, L.till * 1.017);
+  // Pulled out, it covers the shut front the till is painted with.
+  const under = out.till.y + out.till.h; out.drawer = box(edge * .7, under - L.till * .36, dw, dh);
+  // The felt inside the drawer picture, where the coins lie in rows of five.
+  out.felt = box(out.drawer.x + dw * .06, out.drawer.y + dh * .135, dw * .88, dh * .565);
+  out.receipt = { x: Math.round(out.till.x + L.till * .16), w: Math.round(L.till * .68), bottom: Math.round(out.till.y + L.till * .07), top: Math.round(Math.max(H * .1, u * .13)) };
+  const bagW = L.bagH * .91; out.bag = box(W - edge - bagW, tall ? foot - L.bagH : C + deep * .74 - L.bagH, bagW, L.bagH);
+  // What they brought lies along their edge, between the till and the end of the counter.
+  const jarH = tall ? Math.min(foot - out.drawer.y - out.drawer.h - deep * .02, W * .29, deep * .39) : Math.min(deep * .56, u * .25), jarW = jarH * .833;
+  out.jar = tall ? box(edge + (L.till - jarW) * .3, foot - jarH, jarW, jarH) : box(out.drawer.x + out.drawer.w + W * .012, foot - jarH, jarW, jarH);
+  const bx = tall || n > 4 ? out.till.x + out.till.w + W * .02 : out.jar.x + jarW * .5, bw = (tall ? W - edge : out.bag.x - W * .005) - bx, slot = Math.min(bw / Math.max(n, 3), u * .185, deep * .4);
+  out.belt = { x: Math.round(bx + (bw - slot * n) / 2), y: Math.round(C + deep * .015), slot: Math.round(slot), n };
+  const beltFoot = out.belt.y + slot * 1.32, sh = L.scan * .5;
+  out.goal = box(out.jar.x + jarW * (tall ? .78 : .92), out.jar.y - jarH * (tall ? .3 : .12), jarH * .52, jarH * .52);
+  const free = out.goal.x + out.goal.w * .8; out.scanner = tall ? box((out.drawer.x + out.drawer.w * .8 + out.bag.x) / 2 - L.scan / 2 + W * .01, Math.min(beltFoot + (foot - beltFoot - sh) * .42, foot - sh), L.scan, sh) : box(free + (out.bag.x - free - L.scan) / 2, Math.min(beltFoot + (foot - beltFoot - sh) * .4, foot - sh), L.scan, sh);
+  const px = tall ? out.drawer.x + out.drawer.w + W * .02 : out.jar.x + jarW + out.goal.w * .9, pr = tall ? W - edge : out.bag.x - W * .01, purse = Math.min(u * .2, deep * .42);
+  out.purse = box((px + pr) / 2 - purse / 2, C - purse * .42, purse, purse * .826);
+  const cy = out.purse.y + out.purse.h + deep * .02; out.coins = box(px, cy, pr - px, Math.min((tall ? out.bag.y - deep * .02 : foot) - cy, u * .27));
+  const cw = Math.min(u * .34, pr - px); out.card = box((px + pr) / 2 - cw / 2, C - cw * .18, cw, cw * .66);
+  const rd = Math.min(dw * .72, L.till * .9); out.reader = box(out.drawer.x + (dw - rd) / 2, tall ? Math.min(under - rd * .1, out.jar.y - rd * 1.01) : Math.min(under - rd * .1, foot - rd), rd, rd * 1.01);
+  out.guest = { x: bx + bw * .5, h: C * (tall ? 1.12 : 1.46), top: H * .085 };
+  out.total = box((px + pr) / 2 - Math.min(u * .46, pr - px) / 2, C + deep * .08, Math.min(u * .46, pr - px), Math.min(u * .27, deep * .5));
+  out.ledge = tall ? { x: out.scanner.x + W * .02, y: foot - W * .055, gap: W * .1, size: W * .11 } : { x: out.bag.x + W * .035, y: foot - u * .05, gap: W * .06, size: u * .105 };
+  if (left) { for (const r of Object.values(out)) if (r?.w && r !== out.room && 'x' in r) r.x = Math.round(W - r.x - r.w); out.belt.x = Math.round(W - out.belt.x - slot * n); out.guest.x = W - out.guest.x; out.ledge.x = W - out.ledge.x - out.ledge.gap * 3; }
+  const face = tall ? Math.min(W * .74, H * .5) : Math.min(H * .74, W * .52);
+  out.big = box((W - face) / 2, H * (tall ? .2 : .1), face, face * 1.098);
+  return out;
+}
+/** Where each coin they put down lies: in rows, as big as the space allows. */
+export function coinSpots(R, purse) {
+  const n = purse.length; let best = { s: 0 };
+  for (let rows = 1; rows <= 3; rows++) { const per = Math.ceil(n / rows), s = Math.min(R.w / per, R.h / rows, 92); if (s > best.s + 2) best = { s, rows, per }; }
+  const { s, per } = best; return purse.map((coin, i) => { const row = Math.floor(i / per), inRow = Math.min(per, n - row * per), w = s * (coin === 5 ? .98 : .86); return { ...box(R.x + R.w / 2 + (i % per - (inRow - 1) / 2) * s - w / 2 + (row % 2 ? s * .12 : 0), R.y + row * s + (s - w) / 2, w, w), coin, i }; });
+}
 /** The part of the bag picture that is flat paper, as shares of the picture. */
 export const BAG_FACE = Object.freeze({ x: .17, y: .445, w: .755, h: .5 });
 export const TILL_SCREEN = Object.freeze({ x: .235, y: .095, w: .53, h: .2 });

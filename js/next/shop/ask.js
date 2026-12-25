@@ -4,7 +4,6 @@
 // `spare` are recordings that already exist and are true at that very moment of the acting.
 // A question with nothing true to say is only acted out. Never add a line here that is only close.
 import { GUJARATI } from './numbers.js';
-import { ENGLISH_COUNT_MAX } from '../../data/counter-lines.js';
 
 const BESIDE = { 2: 'two_more', 1: 'more', 0: 'same', '-1': 'less' };
 /** `lined`: the two piles of a join are already one, and now she looks for its box. */
@@ -24,14 +23,12 @@ export function askWords(job, { lined = false } = {}) {
     default: return { own: '', spare: [] };
   }
 }
-/** The choice when her tray of coins is full. "Ten coins!" is only true when it was ten. */
-export const treatWords = cost => ({ own: cost === 10 ? 'mkt_ten_coins' : '', spare: ['play_stage_choose_stage_item'] });
 
 /** How far somebody may count aloud while she does this. */
 export const countsTo = job => Math.max(0, ...[job.want, job.start, job.n, job.base, job.skill === 'ten' ? job.cells : 0, ...(job.piles || [])].filter(Number.isFinite));
-/** One count is in one language from its first number to its last. `english`: the highest number
- * there is an English recording of. She knows Gujarati to ten and only listens above that. */
-export const tongueFor = (who, top, english = ENGLISH_COUNT_MAX) => (GUJARATI.has(who) || top > english ? 'gu' : 'en');
+/** The shop speaks English. Only the grandparents count in Gujarati, and then all of one count:
+ * nobody else changes language half way, even where an English number has no recording yet. */
+export const tongueFor = who => (GUJARATI.has(who) ? 'gu' : 'en');
 /** Only quote a complete price. A bare count is a different action. */
 export const totalKey = n => Number.isInteger(n) && n >= 1 && n <= 5 ? 'mkt_total_' + n : null;
 /** The recordings to try for one number, best first. None of them: the numeral says it. */

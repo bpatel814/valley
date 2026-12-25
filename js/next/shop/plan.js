@@ -33,14 +33,14 @@ export const GUESTS = Object.freeze({
 });
 export const GUEST_IDS = Object.freeze(Object.keys(GUESTS));
 
-/** How hard an order to remember is (the `list` skill in numbers.js moves her along it).
- * `ticks`: the slip fills in as she bags. `folds`: it folds away and she remembers. */
+/** What somebody carries to her counter: how many kinds, how many things. It grows with her
+ * `price` rung in numbers.js. `sneak`: how often a toy tries to come through as one of them. */
 export const LEVELS = Object.freeze([
-  { kinds: [2], total: [3, 4], shelf: 4, sneak: .8, ticks: true, folds: false },
-  { kinds: [2], total: [4, 5], shelf: 5, sneak: .6, ticks: false, folds: false },
-  { kinds: [2, 3], total: [5, 6], shelf: 6, sneak: .6, ticks: false, folds: false },
-  { kinds: [3], total: [5, 7], shelf: 6, sneak: .6, ticks: false, folds: true },
-  { kinds: [3], total: [6, 8], shelf: 6, sneak: .6, ticks: false, folds: true },
+  { kinds: [2], total: [3, 3], sneak: .6 },
+  { kinds: [2], total: [3, 4], sneak: .6 },
+  { kinds: [2, 3], total: [3, 5], sneak: .6 },
+  { kinds: [3], total: [4, 5], sneak: .6 },
+  { kinds: [3], total: [4, 5], sneak: .6 },
 ]);
 
 const pick = (list, rnd) => list[Math.floor(rnd() * list.length) % list.length];
@@ -50,11 +50,11 @@ function shuffled(list, rnd) {
   return out;
 }
 
-/** One customer's whole visit. `first`: the very first order she ever takes is always the
- * same good one: Ba, two mangoes, and a spider who thinks he is a mango. */
-export function planOrder({ who, level = 0, first = false, rnd = Math.random, lastStar = null, mark = 'draw' } = {}) {
-  const guest = GUESTS[who] || GUESTS.ba, L = LEVELS[Math.max(0, Math.min(LEVELS.length - 1, level | 0))];
-  if (first) return { who: 'ba', star: 'mango', lines: [{ good: 'mango', count: 2 }], shelf: ['mango', 'banana', 'apple'], sneak: { good: 'mango', at: 1, ...SNEAKS.mango }, mark: 'draw', level: 0, short: false };
+/** What one customer has chosen and brings to be scanned. `first`: the very first sale is always
+ * the same plain good one: Ba, two mangoes and a banana, one coin each. */
+export function planOrder({ who, level = 0, first = false, rnd = Math.random, lastStar = null, mark = 'draw', sneaks = true } = {}) {
+  const guest = GUESTS[who] || GUESTS.ba, at = Math.max(0, Math.min(LEVELS.length - 1, level | 0)), L = LEVELS[at];
+  if (first) return { who: 'ba', star: 'mango', lines: [{ good: 'mango', count: 2 }, { good: 'banana', count: 1 }], sneak: null, mark: 'draw', level: 0 };
   const stars = guest.stars.length > 1 && lastStar ? guest.stars.filter(s => s !== lastStar) : guest.stars;
   const star = pick(stars, rnd);
   const kinds = pick(L.kinds, rnd);
@@ -62,27 +62,14 @@ export function planOrder({ who, level = 0, first = false, rnd = Math.random, la
   const names = [star, ...shuffled(guest.also.filter(g => g !== star), rnd).slice(0, kinds - 1)];
   const lines = names.map(good => ({ good, count: 1 }));
   for (let left = Math.max(0, total - lines.length), i = 0; left > 0; left--, i++) lines[i % lines.length].count++;
-  const others = shuffled(GOODS.filter(g => !names.includes(g)), rnd);
-  const shelf = shuffled([...names, ...others.slice(0, Math.max(1, L.shelf - names.length))], rnd);
   const disguises = names.filter(g => SNEAKS[g] && SNEAKS[g].toy !== who);
-  const sneakGood = disguises.length && rnd() < L.sneak ? pick(disguises, rnd) : null;
+  const sneakGood = sneaks && disguises.length && rnd() < L.sneak ? pick(disguises, rnd) : null;
   const sneak = sneakGood ? { good: sneakGood, at: Math.floor(rnd() * lines.find(l => l.good === sneakGood).count), ...SNEAKS[sneakGood] } : null;
-  return { who, star, lines, shelf, sneak, mark, level: Math.max(0, Math.min(LEVELS.length - 1, level | 0)), short: false };
+  return { who: GUESTS[who] ? who : 'ba', star, lines, sneak, mark, level: at };
 }
-
-export const wantedTotal = order => order.lines.reduce((n, line) => n + line.count, 0);
-
-/** What is wrong with the bag, most useful thing first. Toys are not goods. */
-export function checkBag(order, bag) {
-  const have = {};
-  for (const id of bag) have[id] = (have[id] || 0) + 1;
-  const extra = [], missing = [];
-  for (const [good, n] of Object.entries(have)) {
-    const want = order.lines.find(line => line.good === good)?.count || 0;
-    if (n > want) extra.push({ good, count: n - want, wanted: want });
-  }
-  for (const line of order.lines) if ((have[line.good] || 0) < line.count) missing.push({ good: line.good, count: line.count - (have[line.good] || 0) });
-  return { ok: !extra.length && !missing.length, extra, missing };
+/** Their things as they lie on the counter, one after another, with a dressed-up toy among them. */
+export function beltOf(order) {
+  const s = order.sneak; return order.lines.flatMap(l => { const row = Array.from({ length: l.count }, () => ({ good: l.good, sneak: null })); if (s?.good === l.good) row.splice(Math.min(s.at, row.length), 0, { good: null, sneak: s }); return row; });
 }
 
 /** Two people to choose between: not the one just served, and someone new when possible. */

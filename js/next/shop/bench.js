@@ -94,7 +94,7 @@ export class Bench {
     G.chips.forEach((r, i) => r && Object.assign(this.chipEls[i].style, { transform: `translate(${r.x}px,${r.y}px)`, width: r.w + 'px', height: r.h + 'px' }));
     this.stockEls.forEach((n, i) => { const s = G.stock[i]; n.stock = s; Object.assign(n.style, { left: s.x + 'px', top: s.y + 'px', width: s.w + 'px', height: s.h + 'px' }); });
     this.hers.forEach((H, h) => H.items.forEach((p, k) => this.stand(p, this.spot(h, k))));
-    const j = this.job;
+    G.trays.forEach((t, i) => { const w = this.trayEls[i].wells; w.style.translate = `${t.ox || 0}px ${t.oy || 0}px`; }); const j = this.job;
     if (j.skill === 'more' || j.skill === 'take') { const t = G.trays[0], sc = t.scattered ? scatter(10, this.fixed.length, j.base * 7 + j.want) : null; this.fixed.forEach((p, k) => { const s = sc ? sc[k] : { i: k, dx: 0, dy: 0, turn: 0 }, a = cellAt(t, s.i, c); this.stand(p, { x: a.x + s.dx * c, y: a.y + s.dy * c }, s.turn); }); }
     if (this.heap) { const t = G.trays[0], sc = scatter(t.cells, this.heap.length, j.seed); this.heap.forEach((p, k) => { const s = sc[k], a = cellAt(t, s.i, c); this.stand(p, { x: a.x + s.dx * c, y: a.y + s.dy * c }, s.turn); }); }
     if (this.baskets) this.baskets.forEach((list, b) => { const t = G.trays[b], sc = t.scattered ? scatter(t.cells, list.length, j.seed + b * 13) : null; list.forEach((p, k) => { const s = sc ? sc[k] : { i: k, dx: 0, dy: 0, turn: 0 }, a = cellAt(t, s.i, c); this.stand(p, { x: a.x + s.dx * c, y: a.y + s.dy * c }, s.turn); }); });
@@ -397,12 +397,19 @@ export class Bench {
     if (j.skill === 'more' || j.skill === 'take') this.tie(r);
     if (r.over) { const extra = this.lastWorth(mine, r.over); if (j.skill === 'price' || j.skill === 'count') void this.oneForOne(mine, extra); else odd(extra); s.steer(j.skill === 'price' ? 'mkt_too_much' : 'mkt_too_many', false, { extra: extra.length }); } else { gaps(0, r.under); s.steer(r.under === 1 ? 'mkt_one_more' : 'mkt_not_enough'); }
   }
+  /** Only the marks, without a sound: too many step forward, empty places call. */
+  mark(r) {
+    if (this.job.plates || this.job.skill === 'ways' || !this.hers.length) return; const H = this.hers[0]; if (r.over) for (const p of this.lastWorth(H.items, r.over)) p.el.classList.add('is-odd');
+    else for (let i = 0; i < (r.under || 0); i++) { const k = this.worth(H.items) + i, t = H.trays.length > 1 && k >= 10 ? 1 : 0; this.trayEls[H.trays[t]].wells.children[k - t * 10]?.classList.add('is-gap'); }
+  }
   /** One of hers for each one on their card, a ring round both. What has no ring steps up out of
    * its place, the place it came from opens, and the hand carries it there once. */
   async oneForOne(mine, extra) {
-    const s = this.shop, run = this.pairing, on = () => this.alive && run === this.pairing && !this.held, dots = [...s.slip.querySelectorAll('.wk-dot:not(.is-empty)')], met = mine.filter(p => !extra.includes(p)); let d = 0;
-    for (const p of met) { await s.wait(Math.min(260, 1500 / met.length)); if (!on()) return; p.el.classList.add('is-met'); for (let k = 0; k < (p.coin || 1); k++) dots[d++]?.classList.add('is-met'); s.play('tap'); }
-    await s.wait(260); if (!on()) return; for (const p of extra) p.el.classList.add('is-odd', 'is-loose'); s.play('ink_step');
+    const s = this.shop, run = this.pairing, on = () => this.alive && run === this.pairing && !this.held, dots = [...(this.job.skill === 'price' ? s.receipt : s.slip).querySelectorAll('.wk-dot:not(.is-empty)')], met = mine.filter(p => !extra.includes(p)); let d = 0;
+    // Her hand may end the showing early. What is wrong stays marked all the same.
+    const mark = () => { if (this.alive && run === this.pairing) for (const p of extra) p.el.classList.add('is-odd', 'is-loose'); };
+    for (const p of met) { await s.wait(Math.min(260, 1500 / met.length)); if (!on()) { mark(); return; } p.el.classList.add('is-met'); for (let k = 0; k < (p.coin || 1); k++) dots[d++]?.classList.add('is-met'); s.play('tap'); }
+    await s.wait(260); mark(); if (!on()) return; s.play('ink_step');
     const path = this.helpPath(); if (!Array.isArray(path)) return; const p = extra.at(-1); if (p?.coin) this.stockEls.filter(n => n.hidden && n.stock.coin === p.coin).slice(0, 1).forEach(n => n.classList.add('is-home'));
     await s.wait(700); if (on()) s.showHand(...path);
   }
@@ -412,11 +419,12 @@ export class Bench {
     for (const c of this.cords) c.remove(); this.cords = []; const a = this.fixed.filter(p => !p.gone), b = this.hers[0]?.items || [];
     for (let k = 0; k < Math.min(a.length, b.length); k++) { const n = el('bn-cord'), p = a[k].at, q = b[k].at; Object.assign(n.style, { left: p.x + 'px', top: p.y + this.G.cell * .3 + 'px', height: Math.max(4, q.y - p.y - this.G.cell * .6) + 'px', transitionDelay: k * 40 + 'ms' }); this.layer.append(n); this.cords.push(n); }
   }
-  clear() { this.pairing = (this.pairing || 0) + 1; for (const n of [...this.layer.querySelectorAll('.is-odd,.is-gap,.is-met,.is-home'), ...this.shop.slip.querySelectorAll('.is-met')]) n.classList.remove('is-odd', 'is-gap', 'is-met', 'is-loose', 'is-home'); this.chipEls.forEach((n, i) => n && this.mood(i, 'look')); }
+  clear() { this.pairing = (this.pairing || 0) + 1; for (const n of [...this.layer.querySelectorAll('.is-odd,.is-gap,.is-met,.is-home'), ...this.shop.slip.querySelectorAll('.is-met'), ...this.shop.receipt.querySelectorAll('.is-met')]) n.classList.remove('is-odd', 'is-gap', 'is-met', 'is-loose', 'is-home'); this.chipEls.forEach((n, i) => n && this.mood(i, 'look')); }
   afterFix() {
     const s = this.shop, r = this.check(); if (r.ok) { this.fixing = null; if (this.job.skill === 'price') s.sell(); this.clear(); if (this.cords.length) this.tie(); this.count(); s.play('market_fix'); s.pose('happy'); void s.wait(420).then(ok => ok && this.alive && s.benchRight(true)); return; }
     const was = this.fixing; this.fixing = r; if (this.cords.length) this.tie(); const off = x => (x.over || 0) + (x.under || 0) + Math.max(0, x.pile || 0); if (off(r) < off(was)) { s.pose('ask'); s.play('ink_step'); }
-    this.clear(); clearTimeout(this.again); this.again = setTimeout(() => { if (this.alive && this.fixing === r && !this.held) this.show(r); }, off(r) < off(was) ? 1500 : 700);
+    // Still not right: what is wrong is marked again at once, and shown in full when her hand rests.
+    this.clear(); this.mark(r); clearTimeout(this.again); const again = () => { if (!this.alive || this.fixing !== r) return; if (this.held || this.landing || this.busy) this.again = setTimeout(again, 300); else this.show(r); }; this.again = setTimeout(again, off(r) < off(was) ? 1500 : 700);
   }
   // ------------------------------------------------------------------ which one has the most
   async give(b) {

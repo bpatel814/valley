@@ -1,7 +1,5 @@
-// What her coins buy. Every coin goes into a tray of ten on the counter; a full tray buys
-// one thing for the shop, she chooses which, and it stays and does something when touched.
+// What her jar buys. Each thing she saved for stays in the shop and does something when touched.
 import { shopArt } from './plan.js';
-import { THINGS, treatCost, treatsOffered } from './numbers.js';
 const el = (cls, tag = 'div') => Object.assign(document.createElement(tag), { className: cls });
 function pic(src, cls = '') { const i = el(cls, 'img'); i.src = src; i.alt = ''; i.draggable = false; i.decoding = 'async'; return i; }
 
@@ -50,21 +48,3 @@ export class Things {
   ball(n) { const s = this.shop, c = this.spot(n); if (s.calm()) return; const b = el('mk-gumball'), colors = ['#e2463f', '#f6c945', '#2f9e62', '#2f7fd0', '#8a4fd0', '#f08ab4']; b.style.setProperty('--c', colors[(this.gum = (this.gum || 0) + 1) % 6]); s.air.append(b); const y = s.L.counter + 22; b.animate([{ transform: `translate(${c.x}px,${c.y + 40}px)` }, { transform: `translate(${c.x + 30}px,${y}px)`, offset: .2 }, { transform: `translate(${c.x + 90}px,${y - 34}px)`, offset: .32 }, { transform: `translate(${c.x + 150}px,${y}px)`, offset: .44 }, { transform: `translate(${s.W + 40}px,${y + 8}px)` }], { duration: 2200, easing: 'linear' }).finished.catch(() => {}).finally(() => b.remove()); setTimeout(() => s.play('shop_roll'), 420); }
   destroy() { clearTimeout(this.lights); clearTimeout(this.lamp); this.layer.remove(); }
 }
-
-/** Her coins in their tray of ten (or two of them), on the counter. */
-export class Bank {
-  constructor(shop) { this.shop = shop; this.el = el('mk-bank'); this.draw(shop.nums.bank); }
-  get cost() { return treatCost(this.shop.nums.things.length); }
-  draw(n) { const cost = this.cost; this.el.dataset.tens = cost / 10; this.el.replaceChildren(...Array.from({ length: cost / 10 }, (_, t) => { const f = el('mk-bank-ten'); for (let i = 0; i < 10; i++) { const c = el('mk-bank-well'); if (t * 10 + i < n) c.append(pic(shopArt('coin1'))); f.append(c); } return f; })); this.shown = Math.min(n, cost); }
-  wells() { return [...this.el.querySelectorAll('.mk-bank-well')]; }
-  /** New coins drop in one after another; the voice says how many there are now. */
-  async drop(count, from) {
-    const s = this.shop, wells = this.wells();
-    for (let i = 0; i < count; i++) {
-      const w = wells[this.shown]; if (!w || !s.alive) break; this.shown++; const c = pic(shopArt('coin1'), 'mk-bank-fly'); s.air.append(c); const to = s.centre(w);
-      void s.fly(c, from, to, { ms: 330, arc: 90, spin: 200, scale: .8 }).then(() => { c.remove(); if (w.isConnected && !w.firstChild) w.append(pic(shopArt('coin1'))); s.hop(w, 'pulse'); s.play('shop_coin'); }); await s.wait(110);
-    }
-    await s.wait(380);
-  }
-}
-export { THINGS, treatCost, treatsOffered };

@@ -1,26 +1,25 @@
-// Rayna's shop. She pulls the shutter up, someone wants something, and she runs it:
-// scan it, bag it, catch the toy who is not a mango, put right what is wrong, make the
-// bag theirs, take the coins, and see what they do with what she sold them.
+// Rayna's shop. She pulls the shutter up, somebody comes with what they chose, and she runs it:
+// scan it, catch the toy who is not a mango, ring it up, take their money, make the bag theirs,
+// and see what they do with what she sold them. The sale itself is in sale.js.
 import router, { homeButton, muteButton, iconSVG } from '../../world/router.js';
 import settings from '../../state/settings.js';
 import speech, { hasOwnLine } from '../../audio/speech.js';
 import sfx from '../../audio/sfx.js';
-import { GUESTS, GOOD_COLOR, goodArt, shopArt, checkBag, nextGuests, markFor, wantedTotal, LEVELS } from './plan.js';
-import { planPrice, afterJob, GUJARATI } from './numbers.js';
+import { GUESTS, goodArt, shopArt, nextGuests, markFor } from './plan.js';
+import { afterJob, GUJARATI } from './numbers.js';
 import { loadNumbers, saveNumbers } from './save-numbers.js';
 import { Bench } from './bench.js';
-import { Things, Bank, treatsOffered } from './things.js';
+import { Things } from './things.js';
+import { Sale } from './sale.js';
 import { wishPicture, wishFold } from './wish.js';
 import { doorway, doorwayDue, doorDay, dayOf } from './doorway.js';
 import { onPress } from './press.js';
 import { PHRASES } from '../../data/phrases.js';
-import { ENGLISH_COUNT_MAX } from '../../data/counter-lines.js';
-import { loadShop, saveShop, waitingAt, closeSale } from './save.js';
+import { loadShop, saveShop, waitingAt } from './save.js';
 import { visitFor } from './next-visit.js';
 import { Patience } from '../patience.js';
-import { askWords, treatWords, countsTo, tongueFor, numberKeys, totalKey } from './ask.js';
-import { bring } from '../asks.js';
-import { shopLayout, BAG_FACE, TILL_SCREEN } from './layout.js';
+import { tongueFor, numberKeys } from './ask.js';
+import { shopLayout, saleLayout, BAG_FACE, TILL_SCREEN } from './layout.js';
 import { jokeFor, amountJoke } from './jokes.js';
 import { Paper, printMarks } from './paper.js';
 import { figure } from './figures.js';
@@ -42,7 +41,7 @@ class Shop {
     if (!this.alive) return Promise.resolve();
     const line = this.latestLine = speech.say(key, context);
     this.naming = key.startsWith('mkt_want_');
-    this.counting = /^(mkt_count|mkt_total|gu_count)_/.test(key) || key === 'mkt_pay';
+    this.counting = /^(mkt_count|mkt_total|gu_count)_/.test(key);
     return line;
   }
   /** One calm voice: a hint is one short line, at most twice for any one task, and never
@@ -58,14 +57,6 @@ class Shop {
     if (this.naming || this.counting) await this.heard(line);
     if (this.alive && run === this.countRun && this.latestLine === line) this.say('mkt_count_' + n);
   }
-  /** One count, one language: settled when somebody asks, by who they are and how far it can go. */
-  async speaks(job) {
-    // The cashier quotes the total and counts those same coins with her.
-    if (job.skill === 'price' && totalKey(job.want)) return 'en';
-    const who = this.order.who, top = countsTo(job); let english = ENGLISH_COUNT_MAX;
-    if (tongueFor(who, top) === 'gu' && !GUJARATI.has(who)) while (english < top && await hasOwnLine('mkt_count_' + (english + 1))) english++;
-    return tongueFor(who, top, english);
-  }
   /** A number out loud: Ba and Dada count in Gujarati. A line nobody has recorded yet is passed over. */
   async number(n, asking = false) {
     if (!this.alive || !(n > 0)) return false; this.lastNumber = n;
@@ -76,14 +67,12 @@ class Shop {
     const prior = this.latestLine;
     if (this.counting) await prior;
     if (!this.alive || run !== this.numberRun || prior !== this.latestLine) return false;
-    const price = asking && this.bench?.job?.skill === 'price';
-    const quote = price && totalKey(n);
-    const candidates = quote ? [quote] : numberKeys(n, tongue, asking);
-    if (price && !candidates.length) candidates.push('mkt_pay');
-    const keys = candidates.filter(k => PHRASES[k] && !silent.has(k));
+    const keys = numberKeys(n, tongue, asking).filter(k => PHRASES[k] && !silent.has(k));
     for (const key of keys) { if (!this.alive || run !== this.numberRun) return false; const line = this.say(key); await line; if (this.latestLine !== line) return false; const got = speech.lastResolution?.(); if (got?.key !== key) return false; if (got.path !== 'silent') return key; silent.add(key); }
     return false;
   }
+  /** What she presses when she is done: her till for money, the desk bell for anything she made up. */
+  get bell() { return this.L?.sale ? this.till : this.deskBell; }
   play(name) { if (this.alive) { try { sfx.play(name); } catch { /* a missing sound never stops play */ } } }
 
   async start() {
@@ -93,42 +82,42 @@ class Shop {
     this.things = new Things(this); this.street = el('mk-street'); this.guestEl = el('mk-guest'); this.guestPic = pic('', 'mk-guest-pic'); this.guestEl.append(this.guestPic); this.street.append(this.guestEl);
     this.slip = press('mk-slip', 'See the order again', () => this.peek());
     this.till = el('mk-till'); this.tillPic = pic(shopArt('till')); this.tillOpen = pic(shopArt('till-open'), 'mk-till-open'); this.lights = el('mk-lights'); this.till.append(this.tillPic, this.tillOpen, this.lights);
-    // Between customers the till itself is a toy: touch it and it fills the screen.
-    this.till.addEventListener('pointerdown', () => { if (this.phase !== 'choose' || this.leaving) return; this.leaving = true; this.play('market_pay'); this.hop(this.till, 'pulse'); void router.go('toy-till', {}, { dir: 'left' }); });
+    // While something is sold the till is her button. Between customers it is a toy: touch it and it fills the screen.
+    this.till.addEventListener('pointerdown', () => { if (this.leaving || !this.tillPressed()) return; this.leaving = true; this.play('market_pay'); this.hop(this.till, 'pulse'); void router.go('toy-till', {}, { dir: 'left' }); });
     this.scanner = el('mk-scanner'); this.scanner.append(pic(shopArt('scanner')), pic(shopArt('scanner-lit'), 'mk-lit'));
     this.bagEl = el('mk-bag'); this.bagIn = el('mk-bag-in'); this.bagInk = el('mk-bag-ink', 'canvas');
     this.bagEl.append(pic(shopArt('bag'), 'mk-bag-back'), this.bagIn, pic(shopArt('bag'), 'mk-bag-front'), this.bagInk);
-    this.shelf = el('mk-shelf'); this.ledge = el('mk-ledge');
-    this.bell = press('mk-bell', 'All done', () => this.ring()); this.bell.append(pic('assets/art/final/ice-cream-shop/bell.webp'));
+    this.ledge = el('mk-ledge'); this.buildSale();
+    this.deskBell = press('mk-bell', 'All done', () => this.ring()); this.deskBell.append(pic('assets/art/final/ice-cream-shop/bell.webp'));
     this.air = el('mk-air'); this.hand = el('mk-hand'); this.hand.innerHTML = HAND; this.hand.hidden = true;
-    root.append(this.room, this.things.layer, this.street, this.slip, this.till, this.ledge, this.bagEl, this.scanner, this.shelf, this.bell, this.air, this.hand);
+    root.append(this.room, this.things.layer, this.street, this.slip, this.receipt, this.till, this.reader, this.drawer, this.purse, this.ledge, this.scanner, this.beltEl, this.bagEl, this.jar.el, this.jar.goal, this.card, this.deskBell, this.air, this.hand);
     this.home = homeButton(); this.mute = muteButton(); root.append(this.home, this.mute);
     this.host.append(root);
     this.shutter = el('mk-shutter'); this.shutterSign = el('mk-sign', 'canvas'); this.pull = press('mk-pull', 'Pull the shop open'); this.emblem = el('mk-emblem'); this.emblem.append(pic(goodArt('mango')), pic('assets/art/final/people/rayna/kite-cheer.webp'), pic(goodArt('apple'))); this.shutter.append(this.emblem, this.shutterSign, this.pull); root.append(this.shutter);
     this.resize = new ResizeObserver(() => this.arrange()); this.resize.observe(root);
     root.addEventListener('pointermove', e => this.move(e)); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) root.addEventListener(t, e => this.drop(e, t !== 'pointerup'));
     root.addEventListener('contextmenu', e => e.preventDefault());
+    root.addEventListener('scroll', () => { root.scrollLeft = root.scrollTop = 0; }); // an older iPad does not know `clip`
     for (const t of ['pointerdown', 'pointermove']) root.addEventListener(t, e => this.touched(e.type === 'pointerdown' || e.buttons > 0), true);
     this.arrange(); this.setToys(); this.wireShutter(); this.idle();
-    this.bank = new Bank(this); this.warm(); this.root.dataset.ready = 'true';
+    this.warm(); this.root.dataset.ready = 'true';
     if (this.save.now) await this.resumeOrder();
   }
-  warm() { for (const n of ['tray', 'well', 'coin1', 'coin5', 'cloth', 'scanner-lit', 'till-open', 'spider-sneak', 'spider-caught', 'bag', 'lane']) { const i = new Image(); i.src = shopArt(n); } }
+  warm() { for (const n of ['tray', 'well', 'coin1', 'coin5', 'cloth', 'drawer', 'purse', 'reader', 'card', 'scanner-lit', 'till-open', 'spider-sneak', 'spider-caught', 'bag', 'lane']) { const i = new Image(); i.src = shopArt(n); } }
 
   arrange() {
     const W = this.root.clientWidth, H = this.root.clientHeight; if (!W || !H) return;
-    this.left = settings.get().handedness === 'left'; const L = this.L = shopLayout(W, H, { shelf: this.order?.job ? 3 : this.order?.shelf.length || 3, left: this.left });
+    this.left = settings.get().handedness === 'left'; const bench = this.root.dataset.bench, L = this.L = bench && bench !== 'price' ? shopLayout(W, H, { left: this.left }) : saleLayout(W, H, { n: this.beltN || 3, left: this.left }); this.root.dataset.stage = L.sale ? 'sale' : 'bench';
     this.W = W; this.H = H; this.root.classList.toggle('is-tall', L.tall);
     const src = shopArt(L.tall ? 'room-tall' : 'room'); if (!this.room.src.endsWith(src)) this.room.src = src;
     this.root.style.setProperty('--counter', L.counter + 'px'); put(this.room, L.room); this.street.style.height = L.counter + 'px';
     const g = GUESTS[this.order?.who], h = g?.small ? L.counter * .66 : L.guest.h;
     Object.assign(this.guestEl.style, { left: L.guest.x + 'px', height: h + 'px', top: (g?.small ? L.counter - h * .99 : L.guest.top) + 'px' });
-    put(this.slip, L.slip); put(this.till, L.till); put(this.scanner, L.scanner); put(this.bagEl, L.bag); put(this.bell, L.bell); put(this.shelf, L.shelf);
-    this.shelf.style.setProperty('--slot', L.shelf.slot + 'px'); this.shelf.style.setProperty('--cols', L.shelf.cols);
+    put(this.till, L.till); put(this.scanner, L.scanner); put(this.bagEl, L.bag); if (!L.sale) { put(this.slip, L.slip); put(this.deskBell, L.bell); }
     Object.assign(this.lights.style, { left: TILL_SCREEN.x * 100 + '%', top: TILL_SCREEN.y * 100 + '%', width: TILL_SCREEN.w * 100 + '%', height: TILL_SCREEN.h * 100 + '%' });
     Object.assign(this.bagInk.style, { left: BAG_FACE.x * 100 + '%', top: BAG_FACE.y * 100 + '%', width: BAG_FACE.w * 100 + '%', height: BAG_FACE.h * 100 + '%' });
     printMarks(this.bagInk, this.marks || [], { width: L.bag.w * BAG_FACE.w, height: L.bag.h * BAG_FACE.h });
-    this.things.place(L.room, L.tall); this.bench?.place(); this.placeBag(); this.setToys(); this.bigPlace?.(); this.paintSign(); if (this.lane && !this.lane.classList.contains('is-room')) { const art = shopArt(L.tall ? 'lane-tall' : 'lane'); if (!this.lane.firstChild.src.endsWith(art)) this.lane.firstChild.src = art; }
+    this.things.place(L.room, L.tall); this.placeSale(); this.bench?.place(); this.placeBag(); this.setToys(); this.bigPlace?.(); this.paintSign(); if (this.lane && !this.lane.classList.contains('is-room')) { const art = shopArt(L.tall ? 'lane-tall' : 'lane'); if (!this.lane.firstChild.src.endsWith(art)) this.lane.firstChild.src = art; }
   }
 
   // ------------------------------------------------------------------ the shutter
@@ -162,30 +151,32 @@ class Shop {
     if (!this.alive) return;
     const s = this.save, n = this.nums, old = this.oldPicture(who); this.sold = false; this.said = {};
     this.order = visitFor(s, n, who, { skill, mark: markFor(who, s.served, this.wordReady, !!old) });
-    this.bag = []; this.marks = this.order.mark === 'again' ? old.marks : []; this.word = null; this.sneakDone = !this.order.sneak; this.picked = 0; this.missed = 0; this.shown = 0; this.peeks = 0; this.paid = 0; this.trays = null; this.price = null; this.coinsIn = null; this.scored = false;
-    this.keep('shop'); this.dress(); await this.enter(); if (!this.alive) return;
+    this.bag = []; this.marks = this.order.mark === 'again' ? old.marks : []; this.word = null; this.sneakDone = !this.order.sneak; this.missed = 0; this.shown = 0; this.peeks = 0; this.trays = null; this.price = null; this.coinsIn = null; this.scored = false; this.pending = null; this.rung = false; this.checking = false; this.receiptKey = '';
+    this.setPhase('ask'); this.keep('shop'); this.dress(); await this.enter(); if (!this.alive) return;
     await this.ask();
   }
   /** A bag she drew before, theirs if there is one. Her pictures go on being used. */
   oldPicture(who) { const drawn = this.save.bags.filter(b => !b.word && b.marks.length); return drawn.filter(b => b.who === who).at(-1) || drawn.at(-1) || null; }
   dress() {
     this.bagIn.replaceChildren(); for (const item of this.bag) this.bagIn.append(item.el);
-    this.endBench(); this.fillShelf(); this.drawSlip(); this.drawLights(); this.pose('ask'); this.arrange(); if (this.order.job && (this.resumed || this.phaseSaved) === 'shop') this.openBench(this.order.job, this.trays);
+    this.endBench(); this.lights.dataset.sum = ''; this.lights.replaceChildren(); if (this.order.job) { this.belt = []; this.beltN = 0; this.beltEl.replaceChildren(); this.drawSlip(); } else this.layBelt();
+    this.pose('ask'); this.arrange(); if (this.order.job && (this.resumed || this.phaseSaved) === 'shop') this.openBench(this.order.job, this.trays);
   }
   async resumeOrder() {
     const now = this.save.now; this.order = now.order; this.wordReady = await wordStripReady(); if (!this.alive) return;
-    this.bag = now.bag.map(good => this.item(good)); this.marks = now.marks; this.word = now.word; this.sneakDone = now.sneakDone || !now.order.sneak; this.picked = 0; this.missed = now.missed; this.shown = now.shown; this.peeks = now.peeks || 0; this.paid = now.paid; this.trays = now.trays; this.price = now.price; this.coinsIn = now.coins; this.scored = now.phase !== 'shop';
+    this.bag = now.bag.map(good => this.item(good)); this.marks = now.marks; this.word = now.word; this.sneakDone = now.sneakDone || !now.order.sneak; this.missed = now.missed; this.shown = now.shown; this.peeks = now.peeks || 0; this.trays = now.trays; this.price = now.price; this.coinsIn = now.coins; this.scored = now.phase !== 'shop'; this.sold = now.sold; this.rung = now.phase !== 'shop' && !now.sold; this.phaseSaved = now.phase;
     this.resumed = now.phase; this.guestEl.classList.add('is-here');
     this.dress();
     // The shutter still opens to her hand; behind it everything is as she left it.
-    this.welcome = async () => { delete this.welcome; const p = this.resumed; this.resumed = null; if (p === 'shop') await this.ask(true); else if (p === 'mark') await this.mark(); else await this.pay(); };
+    this.welcome = async () => { delete this.welcome; const p = this.resumed; this.resumed = null; if (p === 'shop') await this.ask(true); else await this.checkout(p); };
   }
   keep(phase) {
-    if (this.sold) return Promise.resolve(); // paid: there is nothing left to come back to
+    if (this.sold && phase !== 'mark') return Promise.resolve(); // paid: only her drawing on the bag is still open
     this.phaseSaved = phase;
-    this.save.now = phase ? { order: this.order, phase, bag: this.bag.filter(i => i.good).map(i => i.good), marks: this.marks || [], word: this.word || null, sneakDone: this.sneakDone, shown: this.shown, missed: this.missed, peeks: this.peeks, paid: this.paid, trays: this.trays || [], price: this.price || null, coins: this.coinsIn || [] } : null;
-    return saveShop(this.save);
+    this.save.now = phase ? { order: this.order, phase, sold: !!this.sold, bag: this.bag.filter(i => i.good).map(i => i.good), marks: this.marks || [], word: this.word || null, sneakDone: this.sneakDone, shown: this.shown, missed: this.missed, peeks: this.peeks, trays: this.trays || [], price: this.price || null, coins: this.coinsIn || [] } : null;
+    return this.store();
   }
+  store() { return saveShop(this.save); }
   setPhase(p) { this.phase = p; this.root.dataset.phase = p; this.touched(); }
   pose(kind) { const g = GUESTS[this.order.who]; const src = g.art(g[kind] || g.ask); if (!this.guestPic.src.endsWith(src)) this.guestPic.src = src; this.size(this.guestPic, src); this.guestEl.classList.toggle('is-small', !!g.small); }
   // Every pose of one person stands equally tall, whatever empty edge its painting has.
@@ -198,76 +189,26 @@ class Shop {
     this.play('knock');
     await Promise.all([this.wait(760), this.heard(hello)]);
   }
-  /** The order, one thing at a time, each named as it lands. It stays in reach on the slip. */
-  async ask(short = false) {
-    if (this.order.job) { await this.askBench(short); return; }
-    this.setPhase('ask'); this.slip.classList.add('is-open'); this.slip.classList.remove('is-folded');
-    const cells = [...this.slip.querySelectorAll('.mk-want')];
-    for (const c of cells) c.classList.add('is-off');
-    await this.wait(short ? 100 : 260);
-    this.setPhase('shop');   // she may start as soon as she knows
-    let last = null, n = 0;
-    for (const c of cells) {
-      if (!this.alive || !this.phase.startsWith('shop')) break;
-      n = c.dataset.good === last ? n + 1 : 1; last = c.dataset.good;
-      c.classList.remove('is-off'); this.play('place');
-      const count = cells.filter(x => x.dataset.good === last).length;
-      if (n === 1 && count > 1 && !short && !this.held && !this.bag.length && !this.pending) {
-        await this.heard(this.say('mkt_want_' + last));
-        if (!this.alive || this.phase !== 'shop') break;
-      }
-      const line = count === 1 ? 'mkt_want_' + last : 'mkt_count_' + Math.min(5, n);
-      await Promise.all([this.wait(short ? 160 : 520), short || this.held || this.bag.length || this.pending ? null : Promise.race([this.say(line), this.wait(3200, true)])]);
-    }
-    for (const c of cells) c.classList.remove('is-off');
-    if (this.level.folds && !short) { await this.wait(2600); if (this.phase === 'shop') this.slip.classList.add('is-folded'); }
-  }
-  get level() { return this.order?.job ? { ticks: false, folds: !!this.order.job.hide } : LEVELS[this.order?.level || 0]; }
+  ask(short = false) { return this.order.job ? this.askBench(short) : this.askSale(short); }
   peek() {
-    if (!this.order) return;
-    if (this.slip.classList.contains('is-folded')) { this.slip.classList.remove('is-folded'); this.peeks++; this.play('unwrap'); if (this.order.job) this.sayJob(undefined, true); clearTimeout(this.foldTimer); this.foldTimer = setTimeout(() => { if (this.alive && this.level.folds) this.slip.classList.add('is-folded'); }, 3200); return; }
-    this.hop(this.slip, 'nod'); this.hop(this.guestEl, 'nod'); this.play('tap'); if (this.bench) { const b = this.bench, again = this.phase === 'shop' && ['take', 'compare'].includes(b.job.skill) && !b.busy && !b.lifted; if (again) this.peeks++; const story = again ? b.intro(true) : null; void Promise.resolve(b.job.skill === 'take' ? story : null).then(() => { if (this.alive && this.bench === b) this.sayJob(b.job, true); }); return; } const l = this.order.lines[0]; this.say('mkt_want_' + l.good);
+    if (!this.order?.job) return;
+    if (this.slip.classList.contains('is-folded')) { this.slip.classList.remove('is-folded'); this.peeks++; this.play('unwrap'); if (this.order.job) this.sayJob(undefined, true); clearTimeout(this.foldTimer); this.foldTimer = setTimeout(() => { if (this.alive && this.order?.job?.hide) this.slip.classList.add('is-folded'); }, 3200); return; }
+    this.hop(this.slip, 'nod'); this.hop(this.guestEl, 'nod'); this.play('tap'); if (this.bench) { const b = this.bench, again = this.phase === 'shop' && ['take', 'compare'].includes(b.job.skill) && !b.busy && !b.lifted; if (again) this.peeks++; const story = again ? b.intro(true) : null; void Promise.resolve(b.job.skill === 'take' ? story : null).then(() => { if (this.alive && this.bench === b) this.sayJob(b.job, true); }); }
   }
-  drawSlip(job = this.order.job) {
-    this.slip.classList.remove('is-heard'); this.root.classList.toggle('has-job', !!this.order.job); this.slip.dataset.job = job?.skill || ''; if (job) { this.slip.replaceChildren(wishPicture(job, this.order.who), wishFold(job, this.order.who)); return; }
-    const paper = el('mk-slip-paper'); let n = 0;
-    for (const line of this.order.lines) { const row = el('mk-row'); for (let i = 0; i < line.count; i++) { const c = el('mk-want'); c.dataset.good = line.good; c.dataset.n = i; c.append(pic(goodArt(line.good))); row.append(c); n++; } paper.append(row); }
-    paper.dataset.n = n; paper.dataset.rows = this.order.lines.length; const fold = el('mk-fold'); fold.append(pic(GUESTS[this.order.who].art(GUESTS[this.order.who].ask))); this.slip.replaceChildren(paper, fold); this.tick();
-  }
-  /** Early on the slip fills in as she bags; later she compares for herself. */
-  tick(force = false) {
-    if (this.bench) return;
-    const have = {}; for (const i of this.bag) if (i.good) have[i.good] = (have[i.good] || 0) + 1;
-    for (const c of this.slip.querySelectorAll('.mk-want')) c.classList.toggle('is-got', (force || this.level.ticks) && (have[c.dataset.good] || 0) > Number(c.dataset.n));
-    this.bell.classList.toggle('is-ready', this.phase === 'shop' && this.level.ticks && checkBag(this.order, this.bag.map(i => i.good).filter(Boolean)).ok);
-  }
+  drawSlip(job = this.order.job) { this.slip.classList.remove('is-heard'); this.slip.dataset.job = job.skill; this.slip.replaceChildren(wishPicture(job, this.order.who), wishFold(job, this.order.who)); }
 
-  // ------------------------------------------------------------------ the shelf
-  fillShelf() {
-    this.shelf.replaceChildren(...this.order.shelf.map(good => {
-      const b = press('mk-crate', good); b.dataset.good = good;
-      b.append(pic(goodArt(good), 'mk-good mk-good--a'), pic(goodArt(good), 'mk-good mk-good--b'), pic(goodArt(good), 'mk-good mk-good--front'), el('mk-crate-board'));
-      b.addEventListener('pointerdown', e => this.grab(e, b)); return b;
-    }));
-    this.showSneak();
-  }
-  sneakNext(good) { const s = this.order.sneak; return !!s && !this.sneakDone && s.good === good && this.bag.filter(i => i.good === good).length >= s.at; }
-  showSneak() { for (const b of this.shelf.children) { const on = this.sneakNext(b.dataset.good), front = b.querySelector('.mk-good--front'); front.src = on ? shopArt(this.order.sneak.art) : goodArt(b.dataset.good); b.classList.toggle('has-sneak', on); } }
-  item(good, toy = null) { const node = el('mk-item'); node.append(pic(toy ? shopArt(toy) : goodArt(good))); const item = { good, toy, el: node, scanned: false }; node.addEventListener('pointerdown', e => this.grab(e, null, item)); return item; }
+  item(good, toy = null) { const node = el('mk-item'); node.append(pic(toy ? shopArt(toy) : goodArt(good))); const item = { good, toy, el: node, scanned: false }; node.addEventListener('pointerdown', e => this.grab(e, item)); return item; }
 
   // ------------------------------------------------------------------ her hand
   point(e) { const r = this.root.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
-  grab(e, crate, from = null) {
-    if (this.held || !this.phase.startsWith('shop') || (e.button || 0) > 0) return;
+  grab(e, item) {
+    if (this.held || this.phase !== 'shop' && !item.toyHome || (e.button || 0) > 0 || item.flying) return;
     e.preventDefault(); e.stopPropagation();
-    const p = this.point(e); let item = from;
-    if (crate) { const good = crate.dataset.good, sneak = this.sneakNext(good); item = sneak ? this.item(null, this.order.sneak.art) : this.item(good); item.sneak = sneak ? this.order.sneak : null; item.crate = crate; this.hop(crate); }
-    else if (item.toyHome) { this.play('giggle'); }
-    else { this.bag = this.bag.filter(i => i !== item); this.placeBag(); this.drawLights(); this.tick(); this.showSneak(); }
-    this.play('market_pick');
-    const size = Math.round(this.L.shelf.slot * (item.toyHome ? .95 : .9));
-    Object.assign(item.el.style, { left: '0', top: '0', width: size + 'px', height: size + 'px', zIndex: 5 }); item.el.className = 'mk-item is-held' + (item.sneak ? ' is-sneak' : ''); this.air.append(item.el);
-    this.held = { item, id: e.pointerId, p, at: { ...p }, start: { ...p }, moved: 0, v: 0, fromBag: !crate && !item.toyHome };
+    // What is in the bag has been scanned and is on its way home: it only wriggles.
+    if (!item.belt && !item.toyHome) { this.play('tap'); this.hop(item.el.firstChild, 'pulse'); return; }
+    if (item.toyHome) this.play('giggle'); this.play('market_pick'); const p = this.point(e), size = Math.round(item.toyHome ? this.L.ledge.size * 1.1 : this.L.belt.slot * 1.02);
+    Object.assign(item.el.style, { left: '0', top: '0', width: size + 'px', height: size + 'px', zIndex: 5 }); item.el.className = 'mk-item is-held' + (item.sneak ? ' is-sneak' : ''); // it stays where it is in the page: WebKit cancels the touch of anything that is moved to another parent
+    this.ledge.classList.toggle('is-lifting', !!item.toyHome); this.held = { item, id: e.pointerId, p, at: { ...p }, start: { ...p }, moved: 0, v: 0 };
     try { this.root.setPointerCapture(e.pointerId); } catch { /* synthetic pointer */ }
     this.follow();
   }
@@ -290,13 +231,7 @@ class Shop {
   scan(item) {
     item.scanned = true; this.scanner.classList.remove('is-lit', 'is-odd'); void this.scanner.offsetWidth;
     if (item.sneak) { this.caught(item); return; }
-    this.scanner.classList.add('is-lit'); this.hop(item.el.firstChild, 'pulse'); this.play('market_scan'); this.pending = item; this.drawLights();
-    const n = this.bag.filter(i => i.good === item.good).length + 1; if (n <= 9) void this.count(n);
-  }
-  drawLights() {
-    const items = this.bag.filter(i => i.good); if (this.pending && !items.includes(this.pending)) items.push(this.pending);
-    this.lights.replaceChildren(...items.map((i, k) => { const l = el('mk-light' + (i === this.pending ? ' is-new' : '') + (this.phase === 'pay' && k < this.paid ? ' is-paid' : '')); l.style.setProperty('--c', GOOD_COLOR[i.good]); l.append(pic(goodArt(i.good))); return l; }));
-    this.lights.dataset.n = items.length;
+    this.scanner.classList.add('is-lit'); this.hop(item.el.firstChild, 'pulse'); this.play('market_scan'); this.pending = item; this.scanned(item);
   }
   drop(e, cancelled) {
     const h = this.held; if (!h || e.pointerId !== h.id) return;
@@ -305,7 +240,6 @@ class Shop {
     if (item.toyHome) { if (over(this.L.bag, 30) && !cancelled) void this.toyInBag(item, h.at); else void this.toyHome(item, h.at); return; }
     if (item.gone) return;
     if (cancelled && !item.scanned) { void this.back(item, h.at); return; }
-    if (h.fromBag) { if (over(this.L.bag, 10) && h.moved > 14) void this.toBag(item, h.at); else void this.takeOut(item, h.at); return; }
     if (item.scanned) { void this.toBag(item, h.at); return; }
     // A tap, or straight for the bag: it hops over the scanner on the way.
     if (h.moved < 14 || over(this.L.bag, 24)) { void this.viaScanner(item, h.at); return; }
@@ -316,27 +250,16 @@ class Shop {
     node.style.transform = f(1); if (calm() || !node.animate) return Promise.resolve();
     return node.animate(Array.from({ length: 13 }, (_, i) => ({ transform: f(i / 12) })), { duration: ms, easing: 'linear' }).finished.catch(() => {});
   }
-  async back(item, at) {
-    const crate = item.crate?.isConnected ? item.crate : [...this.shelf.children].find(c => c.dataset.good === item.good); if (!crate) { item.el.remove(); return; }
-    await this.fly(item.el, at, this.centre(crate), { ms: 300, arc: 40 }); item.el.remove(); if (this.alive) { this.hop(crate); this.play('place'); }
-  }
+  async back(item, at) { item.flying = true; await this.fly(item.el, at, this.beltSpot(item), { ms: 300, arc: 40 }); item.flying = false; if (this.alive) { this.placeBelt(); this.play('place'); } }
   centre(node) { const r = node.getBoundingClientRect(), o = this.root.getBoundingClientRect(); return { x: r.left - o.left + r.width / 2, y: r.top - o.top + r.height / 2 }; }
   async viaScanner(item, at) {
-    const s = mid(this.L.scanner); await this.fly(item.el, at, s, { ms: 420, arc: 110 }); if (!this.alive) return;
+    const s = mid(this.L.scanner); item.going = true; await this.fly(item.el, at, s, { ms: 420, arc: 110 }); if (!this.alive) return;
     this.scan(item); if (item.gone) return; await this.wait(260); if (this.alive) await this.toBag(item, s);
   }
   async toBag(item, at) {
-    const b = this.L.bag; if (this.bag.length >= 9) { this.pending = null; this.drawLights(); await this.takeOut(item, at); return; }
-    this.bag.push(item); if (this.pending === item) this.pending = null;
+    const b = this.L.bag; this.bag.push(item); if (this.pending === item) this.pending = null; item.belt = false;
     await this.fly(item.el, at, { x: b.x + b.w * .55, y: b.y + b.h * .3 }, { ms: 330, arc: 90, spin: 20, scale: .8 }); if (!this.alive) return;
-    item.el.className = 'mk-item is-in'; this.bagIn.append(item.el); this.placeBag(); this.hop(this.bagEl, 'pulse'); this.play('market_bag');
-    this.drawLights(); this.tick(); this.showSneak(); this.keep('shop');
-    if (this.fixing) this.afterFix();
-  }
-  async takeOut(item, at) {
-    const crate = [...this.shelf.children].find(c => c.dataset.good === item.good); this.bag = this.bag.filter(i => i !== item); this.placeBag(); this.drawLights(); this.tick(); this.showSneak(); this.keep('shop');
-    if (crate) await this.fly(item.el, at, this.centre(crate), { ms: 380, arc: 100 }); item.el.remove(); if (!this.alive) return; if (crate) this.hop(crate); this.play('place');
-    if (this.fixing) this.afterFix();
+    item.el.className = 'mk-item is-in'; this.bagIn.append(item.el); this.placeBag(); this.hop(this.bagEl, 'pulse'); this.play('market_bag'); this.keep('shop'); this.bagged();
   }
   placeBag() {
     const { w, h } = this.L.bag, n = this.bag.length, size = Math.min(w * .44, w * (n > 4 ? .34 : .44));
@@ -346,14 +269,14 @@ class Shop {
 
   // ------------------------------------------------------------------ the one who is not a mango
   caught(item) {
-    const s = item.sneak, h = this.held; item.gone = true; this.sneakDone = true; this.scanner.classList.add('is-odd'); this.play('market_mixup');
+    const s = item.sneak, h = this.held; item.gone = true; this.belt = this.belt.filter(i => i !== item); item.el.querySelector('.mk-price')?.remove(); if (s.good === 'mango') this.say('mkt_sneak'); this.sneakDone = true; this.scanner.classList.add('is-odd'); this.play('market_mixup');
     const at = h?.item === item ? { ...h.at } : mid(this.L.scanner); if (h?.item === item) { cancelAnimationFrame(h.raf); this.held = null; }
     item.el.firstChild.src = shopArt(s.caught); item.el.classList.remove('is-sneak'); item.el.classList.add('is-laughing');
     void (async () => {
       const c = mid(this.L.scanner); await this.fly(item.el, at, { x: c.x, y: c.y - this.L.scanner.h * .8 }, { ms: 260, arc: 60 }); if (!this.alive) return;
       this.play('cat_laugh'); this.hop(this.guestEl, 'nod'); await this.wait(1500); if (!this.alive) return;
       if (!this.save.toys.includes(s.toy)) this.save.toys.push(s.toy);
-      item.el.remove(); this.showSneak(); this.keep('shop'); this.setToys(s.toy, { x: c.x, y: c.y - this.L.scanner.h * .8 });
+      item.el.remove(); this.keep('shop'); this.bagged(); this.setToys(s.toy, { x: c.x, y: c.y - this.L.scanner.h * .8 });
     })();
   }
   /** Toys she has caught sit on her counter and keep her company. */
@@ -379,16 +302,17 @@ class Shop {
   calm() { return calm(); }
   benchOpen() { return this.phase === 'shop' || this.phase === 'pay'; }
   openBench(job, saved = null) {
-    this.bench?.destroy(); this.told = {}; this.tongue = this.speaks(job); this.root.dataset.bench = job.skill; this.arrange();
-    this.bench = new Bench(this, job, { saved, onChange: trays => { if (job.skill === 'price') { this.coinsIn = trays[0]; this.keep('pay'); } else { this.trays = trays; this.keep('shop'); } } });
+    this.bench?.destroy(); this.bench = null; this.told = {}; this.tongue = job.skill === 'price' ? 'en' : tongueFor(this.order.who); // the money is one count from the scanner to the drawer
+     this.root.dataset.bench = job.skill; this.arrange();
+    this.bench = new Bench(this, job, { saved, onChange: trays => { if (job.skill === 'price') { this.coinsIn = trays[0]; this.keep('pay'); if (this.bench?.auto && this.bench.check().ok) void this.ringBench(); } else { this.trays = trays; this.keep('shop'); } } });
   }
-  endBench() { this.bench?.destroy(); this.bench = null; if (this.root) delete this.root.dataset.bench; }
+  endBench() { const was = this.root?.dataset.bench; this.bench?.destroy(); this.bench = null; if (was) { delete this.root.dataset.bench; this.arrange(); } }
   shakeGuest() { this.hop(this.guestEl, 'shake'); }
   mouth() { const r = this.guestPic.getBoundingClientRect(), o = this.root.getBoundingClientRect(); return { x: r.left - o.left + r.width / 2, y: r.top - o.top + r.height * (this.guestEl.classList.contains('is-small') ? .5 : .3) }; }
   munch(who) { if (who === this.order?.who) { this.pose('happy'); this.hop(this.guestEl, 'nod'); } this.play('crunch'); }
   dance(ms) { if (this.guestEl.classList.contains('is-here')) { this.guestEl.classList.add('is-dancing'); clearTimeout(this.dancing); this.dancing = setTimeout(() => this.guestEl?.classList.remove('is-dancing'), ms); } }
   /** The till says how much there is: the numeral, always beside the things themselves. */
-  showNumber(n) { const f = el('mk-figure'); f.textContent = n === null ? '' : String(n); this.lights.replaceChildren(f); if (n) this.hop(f, 'pulse'); }
+  showNumber(n) { if (this.root.dataset.bench === 'price') { this.paidSoFar(n); return; } this.lights.dataset.sum = ''; const f = el('mk-figure'); f.textContent = n === null ? '' : String(n); this.lights.replaceChildren(f); if (n) this.hop(f, 'pulse'); }
   sayJob(job = this.bench?.job || this.order.job, asked = false) {
     // She may ask as often as she likes by touching the order. Nobody repeats it at her: twice
     // aloud at most, and after that it is only acted out.
@@ -405,7 +329,9 @@ class Shop {
     if (job.hide && !short) { await this.wait(4200); if (this.alive && this.phase === 'shop' && this.bench === b && !b.fixing) this.slip.classList.add('is-folded'); }
   }
   async ringBench() {
-    const b = this.bench; if (!this.benchOpen() || b.held || b.busy) return; this.hop(this.bell, 'pulse');
+    const b = this.bench; if (!this.benchOpen() || b.ringing) return; this.hop(this.bell, 'pulse');
+    // Rung early: it is remembered, and judged once, when everything she sent has landed.
+    b.ringing = true; for (let i = 0; (b.held || b.busy || b.landing) && i < 60 && this.alive && this.bench === b; i++) await this.wait(60); b.ringing = false; if (!this.alive || this.bench !== b || !this.benchOpen() || b.held || b.busy) return;
     this.slip.classList.remove('is-folded'); const r = await b.ring(); if (!this.alive || this.bench !== b) return;
     if (r === null) { this.pose('look'); this.shakeGuest(); this.sayJob(); await this.wait(800); if (this.alive && this.bench === b) this.pose('ask'); return; }
     if (r !== true) return;
@@ -416,7 +342,7 @@ class Shop {
   async benchRight(fixed) {
     const b = this.bench; if (!b || this.settling) return; this.settling = true;
     try {
-      this.setPhase(this.phase === 'pay' ? 'paid' : 'packing'); if (b.job.skill === 'price') { this.benchDone?.(); return; }
+      this.setPhase(this.phase === 'pay' ? 'paid' : 'packing'); if (b.job.skill === 'price') { if (fixed) this.play('market_fix'); this.benchDone?.(); return; }
       this.pose('happy'); this.hop(this.guestEl);
       if (b.job.skill === 'share') { b.chipEls.forEach((n, i) => { if (n) { b.mood(i, 'happy'); this.hop(n.firstChild); } }); await Promise.all([this.wait(1000), Promise.race([this.say('mkt_fair'), this.wait(3200, true)])]); if (this.alive && b.pile.length) await this.leftover(b); }
       if (b.job.skill === 'ways') { const c = b.check(); this.split = c.split; if (!c.again) this.say('mkt_new_way'); await this.waysCard(b.job, c.split); }
@@ -449,7 +375,7 @@ class Shop {
     if (!this.alive) return; void this.number(n); await this.wait(350); this.endBench();
   }
   /** What she just did by herself, or didn't, decides how the next one of its kind goes. */
-  score(skill = this.order.skill || 'list', want = this.order.job?.want ?? this.order.job?.n ?? wantedTotal(this.order)) {
+  score(skill = this.order.skill, want = this.order.job?.want ?? this.order.job?.n ?? 0) {
     if (skill !== 'price') { if (this.scored) return; this.scored = true; this.nums.last = skill; }
     const n = this.nums, step = n.skills[skill].at; n.skills[skill] = afterJob(skill, n.skills[skill], { missed: this.missed, shown: this.shown, peeks: this.peeks, visit: this.save.served + 1 });
     n.log = [...n.log, { skill, step, want, missed: this.missed, shown: this.shown, peeks: this.peeks, at: Date.now() }].slice(-60);
@@ -457,38 +383,16 @@ class Shop {
     void saveNumbers(n);
   }
 
-  // ------------------------------------------------------------------ is it right?
-  async ring() {
-    if (this.bench) { await this.ringBench(); return; }
-    if (this.phase !== 'shop' || this.held) return; this.hop(this.bell, 'pulse');
-    if (!this.bag.length) { this.play('ink_hint'); this.pose('look'); this.hop(this.guestEl, 'shake'); await this.wait(700); if (this.alive && this.phase === 'shop') { this.pose('ask'); this.slip.classList.remove('is-folded'); void this.ask(); } return; }
-    this.setPhase('check'); this.slip.classList.remove('is-folded'); this.pose('look'); await this.wait(620); if (!this.alive) return;
-    const r = checkBag(this.order, this.bag.map(i => i.good)); if (r.ok) { await this.right(); return; }
-    this.missed++; this.fixing = r; this.showProblem(r); this.setPhase('shop'); this.keep('shop');
-  }
-  /** Say exactly one thing: what is too many first, then what is missing. */
-  showProblem(r) {
-    const bad = r.extra[0], gap = r.missing[0]; this.pose('puzzled'); this.hop(this.guestEl, 'shake'); this.play('market_mixup'); this.tick(true); this.clearCues();
-    if (bad) { const items = this.bag.filter(i => i.good === bad.good).slice(-bad.count); for (const i of items) i.el.classList.add('is-odd'); this.correct(bad.wanted ? 'mkt_too_many' : 'mkt_not_that', bad.good); for (const c of this.slip.querySelectorAll(`.mk-want[data-good="${bad.good}"]`)) this.hop(c, 'pulse'); }
-    else if (gap) { for (const c of this.slip.querySelectorAll('.mk-want:not(.is-got)')) if (c.dataset.good === gap.good) c.classList.add('is-gap'); this.correct('mkt_one_more', gap.good); }
-  }
-  /** One mistake is spoken of twice at most, however often she rings. After that it is only shown. */
-  correct(key, good) { const k = key + good; this.said ||= {}; if ((this.said[k] || 0) >= 2) return; this.said[k] = (this.said[k] || 0) + 1; this.say(key); }
-  clearCues() { for (const n of this.root.querySelectorAll('.is-odd,.is-gap,.is-tip')) if (n !== this.scanner) n.classList.remove('is-odd', 'is-gap', 'is-tip'); }
-  afterFix() {
-    const r = checkBag(this.order, this.bag.map(i => i.good));
-    if (r.ok) { this.fixing = null; this.clearCues(); this.tick(true); this.play('market_fix'); this.setPhase('check'); void this.wait(420).then(ok => ok && this.right(true)); return; }
-    const was = this.fixing; this.fixing = r;
-    if (JSON.stringify(r) !== JSON.stringify(was)) { const better = r.extra.length + r.missing.length < was.extra.length + was.missing.length || !r.extra.length && was.extra.length; if (better) { this.pose('ask'); this.play('ink_step'); } this.clearCues(); setTimeout(() => { if (this.alive && this.fixing === r && this.phase === 'shop') this.showProblem(r); }, better ? 700 : 200); }
-  }
+  // ------------------------------------------------------------------ what she made up for them is right
+  async ring() { if (this.bench) await this.ringBench(); }
   async right(fixed = false) {
-    this.setPhase('right'); this.fixing = null; this.clearCues(); this.tick(true); this.pose('happy'); this.hop(this.guestEl); this.score(); if (!fixed) this.play('shop_bell'); this.say(fixed ? 'shop_fixed' : 'mkt_thanks');
-    await this.wait(1250); if (this.alive) await this.mark();
+    this.setPhase('right'); this.pose('happy'); this.hop(this.guestEl); this.score(); if (!fixed) this.play('shop_bell'); this.say(fixed ? 'shop_fixed' : 'mkt_thanks');
+    await this.wait(1100); if (this.alive) await this.checkout();
   }
 
   // ------------------------------------------------------------------ make it theirs
-  async mark() {
-    if (this.order.mark === 'word' && this.wordReady) { if (await this.tag()) { await this.pay(); return; } if (!this.alive) return; }
+  async markStep() {
+    if (this.order.mark === 'word' && this.wordReady) { if (await this.tag()) { await this.marked(); return; } if (!this.alive) return; }
     this.setPhase('mark'); this.keep('mark'); this.pose('happy');
     const sheet = el('mk-sheet'), big = el('mk-big'), face = el('mk-face', 'canvas'), pots = el('mk-pots'), who = this.order.who; big.append(pic(shopArt('bag')), face);
     let paper; const inks = INKS.map(c => { const b = press('mk-pot', 'color', () => { paper.color = c; for (const o of inks) o.classList.toggle('is-on', o === b); this.play('tap'); }); b.style.setProperty('--c', c); return b; }); pots.append(...inks);
@@ -502,8 +406,9 @@ class Shop {
     await new Promise(done => { const go = () => { this.stops.delete(done); done(); }; this.stops.add(done); this.giving = go; });
     if (!this.alive) return;
     this.marks = paper.marks; paper.destroy(); this.paper = null; this.bigPlace = null; this.play('market_stamp'); sheet.classList.add('is-going'); this.arrange(); await this.wait(430); sheet.remove(); this.sheet = null;
-    if (this.alive) await this.pay();
+    if (this.alive) await this.marked();
   }
+  async marked() { this.bagDone(); this.arrange(); await this.wait(120); if (this.alive) await this.handOver(); }
   /** Their whole short name on the bag's tag. Resolves false when writing is not available. */
   async tag() {
     let WordStrip; try { ({ WordStrip } = await import('../word-strip.js')); } catch { return false; }
@@ -517,28 +422,8 @@ class Shop {
     sheet.classList.add('is-going'); this.arrange(); await this.wait(430); this.strip?.destroy?.(); this.strip = null; sheet.remove(); this.sheet = null; return ok;
   }
 
-  // ------------------------------------------------------------------ coins: exactly what it costs
-  async pay() {
-    this.endBench(); if (!this.price) { const n = this.nums; this.price = planPrice(n.skills.price.at, { total: this.order.job ? 0 : wantedTotal(this.order), avoid: n.log.filter(e => e.skill === 'price').at(-1)?.want }); this.missed = this.shown = this.peeks = 0; this.coinsIn = []; }
-    this.setPhase('pay'); this.keep('pay'); this.pose('ask'); this.till.classList.add('is-open'); this.play('shop_slot'); this.slip.classList.remove('is-folded'); this.drawSlip(this.price); this.slip.classList.add('is-open');
-    const done = new Promise(ok => { const go = () => { this.stops.delete(go); ok(); }; this.stops.add(go); this.benchDone = go; }); this.openBench(this.price, [this.coinsIn || []]); void this.sayJob(this.price); await done; if (!this.alive) return;
-    // Paid once and only once, even if she leaves while the coins are still in the air.
-    const want = this.price.want, from = mid(this.bench.G.trays[0]), fixed = this.missed > 0; this.sell();
-    this.pose('happy'); this.hop(this.guestEl); if (fixed) this.play('market_fix'); if (this.lastNumber !== want) void this.number(want); await this.wait(650); if (!this.alive) return;
-    this.endBench(); this.root.dataset.bench = 'bank'; this.slip.classList.remove('is-open'); this.bank.draw(this.nums.bank - want); this.root.append(this.bank.el); this.bank.el.className = 'mk-bank is-counter'; await this.wait(260); if (!this.alive) return;
-    await this.bank.drop(want, from); if (!this.alive) return; const balance = Math.min(this.nums.bank, this.bank.cost); if (balance !== want) void this.number(balance); this.till.classList.remove('is-open'); this.play('market_pay'); this.hop(this.till, 'pulse'); await this.wait(1000); this.bank.el.remove(); delete this.root.dataset.bench; if (this.alive) await this.joke();
-  }
-
-  /** Paid. From here on it counts, whatever she does next: the customer, the bag, the coins,
-   * and the bag somebody at a party is waiting for. Only ever once for one customer. */
-  sell() {
-    if (this.sold || !this.price) return; const s = this.save, want = this.price.want, { who, star } = this.order, marks = this.marks || [];
-    this.score('price', want); this.sold = true; s.coins += want; this.nums.bank += want; s.level = Math.min(3, this.nums.skills.list.at);
-    closeSale(s, { who, star, marks, word: this.wrote || '' }); this.wrote = ''; void saveShop(s); void saveNumbers(this.nums); void bring('bag', { who, good: star, marks }, { after: 1500 });
-  }
-
   // ------------------------------------------------------------------ what they do with it
-  async joke() {
+  async jokeStep() {
     this.setPhase('joke'); const lane = el('mk-lane'), who = this.order.who, actor = el('mk-actor'), body = pic('', 'mk-actor-pic'), bag = el('mk-actor-bag'), ink = el('mk-bag-ink', 'canvas');
     lane.append(pic(shopArt(this.L.tall ? 'lane-tall' : 'lane'), 'mk-lane-art'), actor); lane.firstChild.addEventListener('error', () => { lane.firstChild.src = shopArt(this.L.tall ? 'room-tall' : 'room'); lane.classList.add('is-room'); }, { once: true });
     const things = el('mk-actor-things'); this.bag.filter(i => i.good && i.good !== this.order.star).slice(0, 3).forEach((i, k) => { const p = pic(goodArt(i.good)); p.style.left = 26 + k * 20 + '%'; things.append(p); });
@@ -548,13 +433,13 @@ class Shop {
     let go = null; lane.addEventListener('pointerdown', () => { if (go) { const f = go; go = null; f(); } else if (!lane.dataset.busy) { this.hop(actor); } });
     await this.wait(300);
     // The first time it is their own joke. After that, now and then, her amount is the joke.
-    const been = this.save.bags.filter(b => b.who === who).length - 1, much = this.order.job ? this.order.job.want || this.order.job.n : this.order.lines[0].count, mine = been % 2 === 1 ? amountJoke(who, this.order.star, much) : null;
+    const been = this.save.bags.filter(b => b.who === who).length - 1, much = this.order.job ? this.order.job.want || this.order.job.n : this.order.lines.find(l => l.good === this.order.star).count, mine = been % 2 === 1 ? amountJoke(who, this.order.star, much) : null;
     for (const beat of mine || jokeFor(this.order)) {
       if (!this.alive) return; await this.show(body, beat); if (!this.alive) return; actor.dataset.move = beat.move || ''; actor.classList.toggle('is-wait', !!beat.wait); if (beat.sound) this.play(beat.sound); if (beat.spray) this.spray(lane, actor, beat.spray); if (beat.juggle) this.juggle(actor, beat.juggle, beat.hold || beat.wait, beat.count || 3); if (beat.stack) await this.pileUp(actor, body, bag, beat.stack); if (beat.topple) this.topple(lane);
       if (beat.wait) await Promise.race([new Promise(r => { go = r; }), this.wait(beat.wait)]); else await this.wait(beat.hold); go = null; actor.classList.remove('is-wait');
       if (beat.leave) { actor.dataset.move = 'leave'; this.play('patter'); await this.wait(1500); }
     }
-    if (this.alive) await this.finish();
+    if (this.alive) setTimeout(() => this.alive && void this.finish(), 0);
   }
   async show(img, beat) { const src = beat.art(); if (img.dataset.src === src) return; img.dataset.src = src; this.size(img, src); await new Promise(done => { const t = setTimeout(done, 900); img.onload = () => { clearTimeout(t); done(); }; img.onerror = () => { if (beat.alt && img.src.indexOf(beat.alt()) < 0) img.src = beat.alt(); else { clearTimeout(t); done(); } }; img.src = src; }); }
   spray(lane, actor, good) { if (calm()) return; const r = this.centre(actor); for (let i = 0; i < 9; i++) { const p = pic(goodArt(good), 'mk-bit'); lane.append(p); const a = -2.7 + i * .28, d = this.W * (.2 + (i % 3) * .07); p.animate([{ transform: `translate(${r.x}px,${r.y - 60}px) scale(.5)` }, { transform: `translate(${r.x + Math.cos(a) * d}px,${r.y - 60 + Math.sin(a) * d * .7}px) rotate(${i * 70}deg)`, offset: .45 }, { transform: `translate(${r.x + Math.cos(a) * d * 1.4}px,${this.H + 80}px) rotate(${i * 160}deg)` }], { duration: 1400, easing: 'cubic-bezier(.2,.7,.5,1)' }).finished.finally(() => p.remove()); } }
@@ -568,42 +453,21 @@ class Shop {
   topple(lane) { const stack = lane.querySelector('.mk-pile'); if (!stack) return; const all = [...stack.querySelectorAll('img')]; stack.querySelector('.mk-pile-num')?.remove(); stack.classList.remove('is-wobbly'); all.forEach((p, i) => { const d = (i % 2 ? 1 : -1) * (60 + (i * 53) % 240); if (calm() || !p.animate) { p.remove(); return; } p.animate([{ transform: 'none' }, { transform: `translate(${d * .5}px, ${-70 - (i * 31) % 90}px) rotate(${d}deg)`, offset: .3 }, { transform: `translate(${d}px, ${this.H * .75}px) rotate(${d * 3}deg)` }], { duration: 900, delay: (all.length - i) * 25, easing: 'cubic-bezier(.3,.2,.7,1)', fill: 'forwards' }).finished.catch(() => {}).finally(() => p.remove()); }); }
   juggle(actor, good, ms, count = 3) { if (calm()) return; for (let i = 0; i < count; i++) { const p = pic(goodArt(good), 'mk-juggle'); actor.append(p); const k = Array.from({ length: 13 }, (_, j) => { const t = j / 12 * Math.PI * 2; return { transform: `translate(${Math.cos(t) * (95 + count * 6) - 24}px,${Math.sin(t) * (70 + count * 5) - 60 - count * 6}px) rotate(${j * 40}deg)` }; }); p.animate(k, { duration: 850 + (count - 3) * 90, iterations: Math.ceil(ms / 850), delay: -i * (850 + (count - 3) * 90) / count }).finished.catch(() => {}).finally(() => p.remove()); } }
   async finish() {
-    this.lane?.remove(); this.lane = null; this.guestEl.classList.remove('is-here'); this.guestEl.classList.add('is-gone'); this.slip.classList.remove('is-open'); this.bag = []; this.marks = []; this.bagIn.replaceChildren(); this.drawEmpty(); await this.choose();
+    this.lane?.remove(); this.lane = null; this.guestEl.classList.remove('is-here'); this.guestEl.classList.add('is-gone'); this.slip.classList.remove('is-open'); this.checking = false; this.bag = []; this.marks = []; this.bagIn.replaceChildren(); this.drawEmpty(); await this.choose();
   }
-  drawEmpty() { this.paid = 0; this.snatched = false; this.price = this.coinsIn = this.trays = null; this.pending = null; this.lights.replaceChildren(); this.bell.classList.remove('is-ready'); this.arrange(); }
+  drawEmpty() { this.snatched = false; this.price = this.coinsIn = this.trays = null; this.pending = null; this.beltN = 0; this.belt = []; this.beltEl.replaceChildren(); this.receipt.classList.remove('is-out'); this.receiptKey = ''; this.receiptIn.replaceChildren(); this.lights.dataset.sum = ''; this.lights.replaceChildren(); this.deskBell.classList.remove('is-ready'); this.till.classList.remove('is-ready'); delete this.root.dataset.by; this.arrange(); }
 
   // ------------------------------------------------------------------ who next, or close?
   async choose() {
-    this.endBench(); if (this.nums.bank >= this.bank.cost) { await this.treat(); if (!this.alive) return; }
-    else if (doorwayDue({ served: this.save.served, last: this.nums.gag, lastGuest: this.save.line.at(-1), today: dayOf(Date.now()), gagDay: dayOf(this.nums.gagAt), doorDay: this.doorDay })) { this.nums.gag = this.save.served; this.nums.gagAt = Date.now(); void saveNumbers(this.nums); this.setPhase('gag'); this.guestEl.classList.remove('is-here'); await doorway(this); if (!this.alive) return; }
-    this.setPhase('choose'); this.shelf.replaceChildren(); this.slip.classList.remove('is-open'); this.guestEl.classList.remove('is-here');
+    this.endBench(); this.jar.draw(); this.guestEl.classList.remove('is-here'); let bought = false; while (this.jar.full) { bought = true; await this.spend(); if (!this.alive) return; }
+    if (this.nums.sales && !this.nums.goal) { await this.pickGoal(); if (!this.alive) return; }
+    else if (!bought && doorwayDue({ served: this.save.served, last: this.nums.gag, lastGuest: this.save.line.at(-1), today: dayOf(Date.now()), gagDay: dayOf(this.nums.gagAt), doorDay: this.doorDay })) { this.nums.gag = this.save.served; this.nums.gagAt = Date.now(); void saveNumbers(this.nums); this.setPhase('gag'); this.guestEl.classList.remove('is-here'); await doorway(this); if (!this.alive) return; }
+    this.setPhase('choose'); this.slip.classList.remove('is-open'); this.guestEl.classList.remove('is-here');
     const two = nextGuests(this.save.line), row = el('mk-choose'), n = this.nums, plans = [visitFor(this.save, n, two[0])]; plans.push(visitFor(this.save, n, two[1], { not: plans[0].skill })); this.say('mkt_again_or_close');
     this.save.waiting = two[0]; void saveShop(this.save); // whoever is first in the queue is the one outside, if she goes home now
-    this.bank.draw(n.bank); this.bank.el.className = 'mk-bank is-low'; row.append(this.bank.el);
     const picked = await new Promise(done => { this.stops.add(() => done(null)); two.forEach((id, i) => { const b = press('mk-waiting', 'Serve ' + id, () => done(id)); b.dataset.i = i; b.classList.toggle('is-small', !!GUESTS[id].small); const peek = el('mk-peek', 'span'); peek.append(pic(GUESTS[id].art(GUESTS[id].ask))); b.append(peek); const star = el('mk-wish'); star.append(pic(goodArt(plans[i].star))); b.append(star); row.append(b); });
       const shut = press('mk-close', 'Close the shop', () => done('close')); shut.append(pic('assets/art/final/ice-cream-shop/sign-closed.webp')); row.append(shut); this.root.append(row); });
     row.remove(); if (!this.alive || !picked) return; if (picked === 'close') { await this.shut(); return; } this.play('tap'); await this.welcome(picked, plans[two.indexOf(picked)].skill);
-  }
-  /** These coins, for this one or for that one: a coin goes over to each of the two and comes back. */
-  async askTreat(row, cost) {
-    const run = this.treatRun = (this.treatRun || 0) + 1, ok = () => this.alive && this.treatRun === run && row.isConnected, words = treatWords(cost); this.askingTreat = () => this.askTreat(row, cost);
-    if ((this.told.job || 0) < 2) { this.told.job = (this.told.job || 0) + 1; const own = words.own && await hasOwnLine(words.own); if (!ok()) return; void this.say(own ? words.own : words.spare[0]); }
-    const from = this.centre(this.bank.el);
-    for (const b of row.querySelectorAll('.mk-treat')) {
-      const coin = pic(shopArt('coin1'), 'mk-bank-fly'), to = this.centre(b); this.air.append(coin); this.play('market_pick'); await this.fly(coin, from, to, { ms: 460, arc: 70, spin: 200 });
-      if (ok()) { this.hop(b.firstChild, 'pulse'); this.play('tap'); await this.wait(420); } if (ok()) await this.fly(coin, to, from, { ms: 360, arc: 50, spin: -200 }); coin.remove(); if (!ok()) return;
-    }
-  }
-  /** A full tray of ten. She picks one of two things and it moves in for good. */
-  async treat() {
-    const n = this.nums, cost = this.bank.cost, two = treatsOffered(n.things); this.setPhase('treat'); this.shelf.replaceChildren(); this.slip.classList.remove('is-open'); this.guestEl.classList.remove('is-here');
-    if (!two.length) { n.bank -= cost; void saveNumbers(n); for (const [i, id] of n.things.entries()) setTimeout(() => this.alive && this.things.act(id), i * 260); await this.wait(4200); return; }
-    const row = el('mk-treats'); this.bank.draw(n.bank); this.bank.el.className = 'mk-bank is-counter'; row.append(this.bank.el); this.root.append(row); this.play('shop_jar'); this.bank.wells().forEach((w, i) => setTimeout(() => this.alive && this.hop(w, 'pulse'), i * 60)); await this.wait(900); if (!this.alive) return; this.told = {};
-    const id = await new Promise(done => { this.stops.add(() => done(null)); two.forEach((t, i) => { const b = press('mk-treat', t, () => done(t)); b.dataset.i = i; b.append(pic(shopArt('thing-' + t))); row.append(b); }); void this.askTreat(row, cost); }); this.treatRun = (this.treatRun || 0) + 1; if (!this.alive || !id) return;
-    const b = row.querySelector(`.mk-treat[data-i="${two.indexOf(id)}"]`), from = this.centre(b), img = b.firstChild.cloneNode(); img.className = 'mk-treat-fly'; row.querySelectorAll('.mk-treat').forEach(x => { x.style.visibility = 'hidden'; });
-    n.things.push(id); n.bank -= cost; void saveNumbers(n); this.play('market_pay'); this.bank.wells().forEach((w, i) => { const c = w.firstChild; if (c) c.animate?.([{ transform: 'none', opacity: 1 }, { transform: `translate(${-this.W * .3}px, -60px) rotate(-300deg)`, opacity: 0 }], { duration: 420, delay: i * 35, fill: 'forwards' }); });
-    this.things.place(this.L.room, this.L.tall); const home = this.things.items.get(id); home.style.opacity = '0'; this.air.append(img); const to = this.centre(home); await this.fly(img, from, to, { ms: 900, arc: 160, spin: 360, scale: Math.max(.4, home.clientWidth / Math.max(1, img.clientWidth)) }); img.remove(); home.style.opacity = ''; if (!this.alive) return;
-    this.play('market_stamp'); row.remove(); this.things.act(id); this.say('mkt_shop_grew'); await this.wait(2200);
   }
   /** Closing: the shutter comes down with today's bags in front of it, and room for her own sign. */
   async shut() {
@@ -619,12 +483,12 @@ class Shop {
   // ------------------------------------------------------------------ help when she stops
   touched(byHand = false) { if (byHand) this.patience?.touch(); this.lastTouch = performance.now(); if (!this.hand.hidden) this.stopHand(); }
   /** Where she has got to: when it changes, help starts again from its first small sign. */
-  progress() { const b = this.bench; return [this.phase, this.save.served, this.bag.filter(i => i.good).map(i => i.good), !!this.fixing, b && [b.state(), b.pile.length, !!b.lined, !!b.fixing], this.marks?.length || 0].map(v => JSON.stringify(v)).join('|'); }
+  progress() { const b = this.bench; return [this.phase, this.save.served, this.bag.filter(i => i.good).map(i => i.good), this.belt.length, b && [b.state(), b.pile.length, !!b.lined, !!b.fixing], this.marks?.length || 0].map(v => JSON.stringify(v)).join('|'); }
   idle() {
     this.patience = new Patience(6500, 8000); let was = performance.now();
     this.idleTimer = setInterval(() => {
       const now = performance.now(), dt = Math.min(1500, now - was); was = now; if (!this.alive) return;
-      const b = this.bench, busy = document.hidden || !!this.held || !!b?.held || !!b?.busy || !!b?.asking || !!this.landing || !this.hand.hidden || speech.isSpeaking();
+      const b = this.bench, busy = document.hidden || !!this.held || !!b?.held || !!b?.busy || !!b?.asking || !!this.landing || !!this.cardHeld || !this.hand.hidden || speech.isSpeaking();
       if (this.patience.tick(dt, this.progress(), busy)) this.help();
     }, 500); this.touched(); }
   help() {
@@ -633,20 +497,18 @@ class Shop {
     if (this.bench && this.benchOpen()) {
       const path = this.bench.helpPath(); if (!path) { this.lastTouch = performance.now(); return; }
       if (path === 'bell') { this.bell.classList.add('is-ready'); this.showHand(at(this.bell), at(this.bell)); return; }
+      if (this.bench.job.skill === 'price') { if (this.patience.shown < 2 && !this.bench.fixing) { void this.say('mkt_coins_in'); if (this.nums.sales > 2) return; } if (this.nums.sales) this.shown++; this.showHand(...path); return; }
       // Sliding the two trays together is how a join is asked, not its answer: the hand shows it at once, and it is not counted as help.
       if (this.bench.baskets && this.bench.job?.skill === 'join') { this.showHand(...path); return; }
       // First they only ask again. The hand is help, and help is remembered.
       if (this.patience.shown < 2) { this.hop(this.guestEl, 'nod'); this.hop(this.slip, 'nod'); void this.sayJob(); this.lastTouch = performance.now(); return; }
       this.shown++; this.slip.classList.remove('is-folded'); this.showHand(...path); return;
     }
-    if (this.phase === 'treat') { if (this.patience.shown < 2) { void this.askingTreat?.(); this.lastTouch = performance.now(); return; } const two = [...this.root.querySelectorAll('.mk-treat')]; if (two.length) this.showHand(...two.map(at)); return; }
-    if (this.phase === 'shop') {
-      const r = checkBag(this.order, this.bag.map(i => i.good)), again = this.fixing || !this.level.ticks || this.save.served > 0;
-      if (r.ok) { const p = at(this.bell); this.bell.classList.add('is-ready'); this.showHand(p, p); return; }
-      if (r.extra[0] && this.fixing) { const bad = this.bag.filter(i => i.good === r.extra[0].good).at(-1), crate = [...this.shelf.children].find(c => c.dataset.good === bad.good); this.shown++; this.showHand(at(bad.el), at(crate || this.shelf)); return; }
-      const want = r.missing[0]; if (!want) { this.showHand(at(this.bell), at(this.bell)); return; }
-      const crate = [...this.shelf.children].find(c => c.dataset.good === want.good); if (again) this.shown++; this.slip.classList.remove('is-folded'); this.showHand(at(crate), mid(this.L.scanner), mid(this.L.bag)); return;
-    }
+    if (this.phase === 'goal') { if (this.patience.shown < 2) { this.say('mkt_jar_goal'); return; } const two = [...this.root.querySelectorAll('.mk-treat')]; if (two.length) this.showHand(...two.map(at)); return; }
+    // The way the thing goes, from their side to hers: over the scanner and into the bag.
+    if (this.phase === 'shop') { const i = this.belt.find(x => !x.flying); if (!i) return; if (this.patience.shown < 2) { this.hop(i.el.firstChild, 'pulse'); if (!this.patience.hushed) this.say('mkt_scan'); } if (this.patience.shown > 1 || this.nums.sales < 2) this.showHand(this.beltSpot(i), mid(this.L.scanner), mid(this.L.bag)); return; }
+    if (this.phase === 'ring') { if (this.patience.shown < 3) this.say('mkt_ring_up'); this.showHand(at(this.till), at(this.till)); return; }
+    if (this.phase === 'pay' && this.cardReady) { if (this.patience.shown < 3) this.say('mkt_tap_card'); this.showHand(at(this.card), at(this.reader)); return; }
     if (this.phase === 'mark' && this.paper) { const b = this.L.big; if (!this.marks?.length) this.showHand({ x: b.x + b.w * .35, y: b.y + b.h * .65 }, { x: b.x + b.w * .75, y: b.y + b.h * .72 }); else { const g = this.sheet.querySelector('.mk-give'); this.showHand(at(g), at(g)); } return; }
     if (this.phase === 'choose') { const w = this.root.querySelector('.mk-waiting'); if (w) this.showHand(at(w), at(w)); }
     this.lastTouch = performance.now();
@@ -666,6 +528,8 @@ class Shop {
     if (this.held?.raf) cancelAnimationFrame(this.held.raf); clearTimeout(this.dancing); this.bench?.destroy(); this.things?.destroy(); this.handMove?.cancel(); this.resize?.disconnect(); this.paper?.destroy(); this.signPaper?.destroy(); this.strip?.destroy?.(); this.home?.destroy?.(); this.mute?.destroy?.(); sfx.stopScratch?.(); this.root?.remove();
   }
 }
+Object.assign(Shop.prototype, Sale);
+
 let strips;
 function wordStripReady() { return strips ||= import('../word-strip.js').then(m => typeof m.WordStrip === 'function').catch(() => false); }
 /** A written word becomes printed marks on the bag: her own letters, across its middle. */
@@ -683,7 +547,7 @@ export const cornerShop = {
   unmount() { game?.destroy(); game = null; },
   async beforeLeave() { await game?.leave(); return true; },
   async beforeBreak() { await game?.leave(); return true; },
-  busy() { return !!game?.held || !!game?.bench?.held || !!game?.paper?.live; },
+  busy() { return !!game?.held || !!game?.cardHeld || !!game?.bench?.held || !!game?.paper?.live; },
   get _shop() { return game; },
 };
 export default cornerShop;

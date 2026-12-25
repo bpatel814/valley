@@ -255,6 +255,7 @@ const ICONS = {
   sound: '<path d="M10 25h12l13-12v38L22 39H10Z"/><path d="M43 22q12 10 0 20M51 14q21 18 0 36"/>',
   muted: '<path d="M10 25h12l13-12v38L22 39H10Z"/><path d="m44 24 13 16m0-16L44 40"/>',
   next: '<path d="M12 32h37M35 15l17 17-17 17"/>',
+  check: '<path d="m11 34 15 15 27-32"/>',
   leaf: '<path d="M12 51C-1 20 28 8 54 9c1 26-10 51-37 43Z" fill="#d5e5b8"/><path d="M12 55 44 21M24 43v-17M25 42h17"/>',
   star: '<path d="m32 6 8 17 19 3-14 13 4 19-17-9-17 9 4-19L5 26l19-3Z" fill="#ffe3a0"/>',
   play: '<path d="M23 13 51 32 23 51Z" fill="currentColor"/>',

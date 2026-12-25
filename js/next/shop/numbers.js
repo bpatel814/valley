@@ -3,7 +3,7 @@
 //
 // Counting to five was the whole game until Dec 24. She counts to 20 easily, so counting is
 // now the way in and these are the point. Every one is done with things before any numeral.
-//   list     remember a mixed order: this many of this, that many of that
+//   list     a plain sale: scan what they chose and see what it comes to
 //   count    count out a bigger amount and know it as five-and-some, ten-and-some
 //   join     two groups slide together in front of her: which box fits them all
 //   more     one more, two more, one less, the same as somebody else has
@@ -12,8 +12,9 @@
 //   ten      how many more fill it up (make five, make ten)
 //   take     some went away: how many are left under the cloth
 //   share    deal them out so everybody has the same, and spot the one left over
-//   price    take exactly the coins it costs, with a five-coin that is worth five
+//   price    put in exactly the coins it costs, with a five-coin that is worth five
 import { GUESTS, GOODS, planOrder } from './plan.js';
+import { tagsFor, totalOf, paysBy } from './price.js';
 
 export const SKILLS = Object.freeze(['list', 'count', 'join', 'more', 'compare', 'ways', 'ten', 'take', 'share', 'price']);
 
@@ -71,12 +72,14 @@ export const RUNGS = Object.freeze({
     { plates: 2, sizes: [5, 7, 9] },
     { plates: 3, sizes: [9, 10, 7] },
   ],
+  // `top`: the dearest thing in the shop. `extra`: coins they put down that are not needed, so
+  // that stopping is hers. On the first rung it is exactly right and the drawer shuts itself.
   price: [
-    { price: [2, 3], extra: 2, fives: 0 },
-    { price: [3, 5], extra: 2, fives: 0 },
-    { price: [5, 7], extra: 1, fives: 1 },
-    { price: [6, 9], extra: 2, fives: 1 },
-    { price: [8, 10], extra: 1, fives: 2 },
+    { top: 1, extra: 0, fives: 0 },
+    { top: 2, extra: 2, fives: 0 },
+    { top: 2, extra: 1, fives: 1 },
+    { top: 3, extra: 2, fives: 1 },
+    { top: 3, extra: 1, fives: 2 },
   ],
 });
 
@@ -134,27 +137,29 @@ export function planJob(skill, rung, { who = 'ba', star = 'mango', rnd = Math.ra
   if (skill === 'ten') { const gap = fresh(R.gap); return { ...base, cells: R.cells, want: R.cells, base: R.cells - gap, stock: [1, 2, 3, 4, 5] }; }
   if (skill === 'take') { const start = fresh(R.start), gone = Math.min(start - 1, between(R.gone, rnd)); return { ...base, start, gone, want: start - gone, cells: Math.min(10, start), stock: [1], thief: who === 'daddy' || who === 'chellar' || who === 'bear' ? who : 'daddy' }; }
   if (skill === 'share') { const n = pick(R.sizes, rnd), plates = (R.plates === 3 ? THREE : BOTH); return { ...base, n, plates: [...plates], each: Math.floor(n / plates.length), left: n % plates.length, cells: Math.min(6, Math.floor(n / plates.length) + 2) }; }
-  if (skill === 'price') return pricePlan(R, { ...base, good: null }, fresh, avoid);
   return null;
 }
-function pricePlan(R, base, fresh) {
-  const want = fresh(R.price), ones = Math.max(want % 5, want - R.fives * 5, R.fives ? 3 : 0) + R.extra;
-  // Every purse can pay, and can also pay too much: stopping is hers.
-  return { ...base, want, cells: 10, purse: [...Array(R.fives).fill(5), ...Array(Math.min(9, ones)).fill(1)] };
-}
-/** A plain order costs one coin for each thing. Later the board just says what it costs. */
-export function planPrice(rung, { total = 0, rnd = Math.random, avoid = null } = {}) {
-  const job = planJob('price', rung, { rnd, avoid });
-  return total >= 2 && total <= 10 && rung < 2 ? { ...job, want: total, purse: Array(Math.min(9, total + 2)).fill(1) } : job;
+/** What they put on the counter to pay `total` with. It can always pay exactly. */
+export function planPrice(rung, total) {
+  const step = Math.max(0, Math.min(RUNGS.price.length - 1, rung | 0)), R = RUNGS.price[step], useful = Math.min(R.fives, Math.floor(total / 5));
+  const fives = Math.max(useful, R.fives && step > 2 ? 1 : 0), ones = Math.max(0, total - useful * 5) + R.extra;
+  return { skill: 'price', step, good: null, want: total, cells: R.extra || fives ? 10 : total, purse: [...Array(fives).fill(5), ...Array(Math.min(12 - fives, ones)).fill(1)] };
 }
 
-/** One customer's whole visit: a remembered order, or one of the plays above. */
-export function planVisit({ who, skill = 'list', skills = {}, first = false, rnd = Math.random, lastStar = null, mark = 'draw', ways = {}, avoid = null } = {}) {
-  if (first || skill === 'list') return { ...planOrder({ who, level: cleanSkill(skills.list).at, first, rnd, lastStar, mark }), skill: 'list', job: null };
+/** One customer's whole visit: a plain sale, or one of the plays above and then its sale. */
+export function planVisit({ who, skill = 'list', skills = {}, first = false, sales = 9, rnd = Math.random, lastStar = null, mark = 'draw', ways = {}, avoid = null } = {}) {
+  const roll = rnd(), rung = sales === 0 ? 0 : cleanSkill(skills.price).at, done = order => ({ ...order, by: paysBy(totalOf(order), sales, roll) });
+  if (first || skill === 'list') { const order = planOrder({ who, level: rung, first, rnd, lastStar, mark, sneaks: sales > 0 }); return done({ ...order, cost: tagsFor(order.lines, first ? 1 : RUNGS.price[rung].top), skill: 'list', job: null }); }
   const guest = GUESTS[who], stars = guest.stars.length > 1 && lastStar ? guest.stars.filter(s => s !== lastStar) : guest.stars, star = pick(stars, rnd);
   const job = planJob(skill, cleanSkill(skills[skill]).at, { who, star, rnd, ways, avoid });
-  return { who, star, lines: [{ good: star, count: Math.max(1, Math.min(20, job.want || job.n || 1)) }], shelf: [star, ...GOODS.filter(g => g !== star).slice(0, 2)], sneak: null, mark, level: 0, short: false, skill, job };
+  return done({ who, star, lines: [{ good: star, count: Math.max(1, Math.min(20, job.want || job.n || 1)) }], sneak: null, mark, level: 0, cost: { [star]: 1 }, skill, job });
 }
+/** A newcomer sees a few plain sales first. After that every other customer is a plain one. */
+export function nextPlay(who, nums, { not = null, rnd = Math.random } = {}) {
+  if ((nums.sales || 0) < PLAIN || nums.last !== 'list' && not !== 'list') return 'list';
+  return nextSkill(who, nums.skills, { last: 'list', not, rnd });
+}
+export const PLAIN = 3;
 
 // ------------------------------------------------------------------ is it right, and if not, why
 /** `trays`: how much is in each of her trays (or on each plate); `pile`: still to deal out. */
