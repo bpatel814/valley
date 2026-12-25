@@ -34,7 +34,7 @@ const HAND = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M24 58c-7-8-1
 
 class Shop {
   constructor(host, params) { this.host = host; this.params = params || {}; this.alive = true; this.timers = new Set(); this.offs = []; this.phase = 'shut'; this.bag = []; this.held = null; this.stops = new Set(); }
-  wait(ms) { return new Promise(resolve => { const t = setTimeout(() => { this.timers.delete(t); resolve(this.alive); }, calm() ? Math.min(ms, 500) : ms); this.timers.add(t); }); }
+  wait(ms, voice = false) { return new Promise(resolve => { const t = setTimeout(() => { this.timers.delete(t); resolve(this.alive); }, !voice && calm() ? Math.min(ms, 500) : ms); this.timers.add(t); }); }
   say(key) {
     if (!this.alive) return Promise.resolve();
     const line = this.latestLine = speech.say(key);
@@ -169,7 +169,7 @@ class Shop {
     const hello = this.shutterAsked ? Promise.resolve() : this.say('mkt_' + this.order.who + '_hello');
     this.shutterAsked = false;
     this.play('knock');
-    await Promise.all([this.wait(760), Promise.race([hello, this.wait(1450)])]);
+    await Promise.all([this.wait(760), Promise.race([hello, this.wait(3200, true)])]);
   }
   /** The order, one thing at a time, each named as it lands. It stays in reach on the slip. */
   async ask(short = false) {
@@ -186,11 +186,11 @@ class Shop {
       c.classList.remove('is-off'); this.play('place');
       const count = cells.filter(x => x.dataset.good === last).length;
       if (n === 1 && count > 1 && !short && !this.held && !this.bag.length && !this.pending) {
-        await Promise.race([this.say('mkt_want_' + last), this.wait(1400)]);
+        await Promise.race([this.say('mkt_want_' + last), this.wait(3200, true)]);
         if (!this.alive || this.phase !== 'shop') break;
       }
       const line = count === 1 ? 'mkt_want_' + last : 'mkt_count_' + Math.min(5, n);
-      await Promise.all([this.wait(short ? 160 : 520), short || this.held || this.bag.length || this.pending ? null : Promise.race([this.say(line), this.wait(1250)])]);
+      await Promise.all([this.wait(short ? 160 : 520), short || this.held || this.bag.length || this.pending ? null : Promise.race([this.say(line), this.wait(3200, true)])]);
     }
     for (const c of cells) c.classList.remove('is-off');
     if (this.level.folds && !short) { await this.wait(2600); if (this.phase === 'shop') this.slip.classList.add('is-folded'); }
@@ -325,7 +325,7 @@ class Shop {
     item.el.firstChild.src = shopArt(s.caught); item.el.classList.remove('is-sneak'); item.el.classList.add('is-laughing');
     void (async () => {
       const c = mid(this.L.scanner); await this.fly(item.el, at, { x: c.x, y: c.y - this.L.scanner.h * .8 }, { ms: 260, arc: 60 }); if (!this.alive) return;
-      this.play('giggle'); if (s.good === 'mango') this.say('mkt_sneak'); this.hop(this.guestEl, 'nod'); await this.wait(1500); if (!this.alive) return;
+      this.play('cat_laugh'); this.hop(this.guestEl, 'nod'); await this.wait(1500); if (!this.alive) return;
       if (!this.save.toys.includes(s.toy)) this.save.toys.push(s.toy);
       item.el.remove(); this.showSneak(); this.keep('shop'); this.setToys(s.toy, { x: c.x, y: c.y - this.L.scanner.h * .8 });
     })();
@@ -496,9 +496,9 @@ class Shop {
     const done = new Promise(ok => { const go = () => { this.stops.delete(go); ok(); }; this.stops.add(go); this.benchDone = go; }); this.openBench(this.price, [this.coinsIn || []]); void this.sayJob(this.price); await done; if (!this.alive) return;
     // Paid once and only once, even if she leaves while the coins are still in the air.
     const want = this.price.want, from = mid(this.bench.G.trays[0]), fixed = this.missed > 0; this.score('price', want); this.save.coins += want; this.nums.bank += want; this.keep('joke'); void saveNumbers(this.nums);
-    this.pose('happy'); this.hop(this.guestEl); this.play(fixed ? 'market_fix' : 'cheer'); void this.number(want); await this.wait(650); if (!this.alive) return;
+    this.pose('happy'); this.hop(this.guestEl); if (fixed) this.play('market_fix'); if (this.lastNumber !== want) void this.number(want); await this.wait(650); if (!this.alive) return;
     this.endBench(); this.root.dataset.bench = 'bank'; this.slip.classList.remove('is-open'); this.bank.draw(this.nums.bank - want); this.root.append(this.bank.el); this.bank.el.className = 'mk-bank is-counter'; await this.wait(260); if (!this.alive) return;
-    await this.bank.drop(want, from); if (!this.alive) return; void this.number(Math.min(this.nums.bank, this.bank.cost)); this.till.classList.remove('is-open'); this.play('market_pay'); this.hop(this.till, 'pulse'); await this.wait(1000); this.bank.el.remove(); delete this.root.dataset.bench; if (this.alive) await this.joke();
+    await this.bank.drop(want, from); if (!this.alive) return; const balance = Math.min(this.nums.bank, this.bank.cost); if (balance !== want) void this.number(balance); this.till.classList.remove('is-open'); this.play('market_pay'); this.hop(this.till, 'pulse'); await this.wait(1000); this.bank.el.remove(); delete this.root.dataset.bench; if (this.alive) await this.joke();
   }
 
   // ------------------------------------------------------------------ what they do with it
@@ -580,6 +580,8 @@ class Shop {
     if (this.bench && this.benchOpen()) {
       const path = this.bench.helpPath(); if (!path) { this.lastTouch = performance.now(); return; }
       if (path === 'bell') { this.bell.classList.add('is-ready'); this.showHand(at(this.bell), at(this.bell)); return; }
+      // Sliding the two trays together is how a join is asked, not its answer: the hand shows it at once, and it is not counted as help.
+      if (this.bench.baskets && this.bench.job?.skill === 'join') { this.showHand(...path); return; }
       // First they only ask again. The hand is help, and help is remembered.
       if (!this.nudged) { this.nudged = true; this.hop(this.guestEl, 'nod'); this.hop(this.slip, 'nod'); if (!this.told?.job) this.sayJob(); this.lastTouch = performance.now(); return; }
       this.shown++; this.slip.classList.remove('is-folded'); this.showHand(...path); return;

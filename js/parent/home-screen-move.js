@@ -20,7 +20,7 @@ export function homeScreenMoveSteps({ world = savedWorld.id, standalone = launch
     steps: [
       "Check the top of this page says “Open now: Rayna’s saved world.” If not, open the row Rayna’s, Veer’s and shared play and tap Open Rayna’s saved world; the icon remembers it from then on.",
       "If her things are not here yet: tap load a backup above, then choose the backup file → Browse → Downloads → " + file + " (the file you saved in Safari). Wait for “Loaded the backup”.",
-      "Check her tree ornaments, Stories → her storybook, and her newest pictures at the top of this page.",
+      "Check her tree ornaments, Stories → her storybook, and the newest pictures at the top of this page.",
       "Close the app from the app switcher and open it from the icon again. Her things must still be there.",
       "Keep the .json file in Files. From now on she plays from the icon.",
     ],
@@ -40,7 +40,7 @@ export function homeScreenMoveSteps({ world = savedWorld.id, standalone = launch
       "In Safari tap Share (the square with an arrow) → Add to Home Screen. If you see “Open as Web App”, leave it on. Tap Add.",
       "Open the new icon, then open Grown-ups: hold the gear for a second, then tap the answer to the sum (3 + 4: tap 7). The top must say “Open now: Rayna’s saved world.” If it says Shared earlier play, open the row Rayna’s, Veer’s and shared play and tap Open Rayna’s saved world.",
       "Open the row Backups and starting over, tap load a backup, then choose the backup file → Browse → Downloads → " + file + ". Wait for “Loaded the backup”.",
-      "Check her tree ornaments, Stories → her storybook, and her newest pictures at the top of Grown-ups.",
+      "Check her tree ornaments, Stories → her storybook, and the newest pictures at the top of Grown-ups.",
       "Close the app from the app switcher and open it from the icon again. Her things must still be there.",
       "Keep the .json file in Files. From now on she plays from the icon; this Safari copy can be left alone.",
     ],

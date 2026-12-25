@@ -1,0 +1,25 @@
+.rg-host { overflow: hidden; background: #7d3f2f; }
+.rg { position: absolute; inset: 0; overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: none; }
+.rg img { -webkit-user-drag: none; pointer-events: none; }
+.rg-paint { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; } .rg-paint.is-tall, .rg.is-tall .rg-paint.is-wide { display: none; } .rg.is-tall .rg-paint.is-tall { display: block; }
+.rg canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; } .rg-pad { position: absolute; border-radius: 50%; touch-action: none; cursor: crosshair; }
+.rg-shade { transition: opacity .5s; }
+.rg-lamps { position: absolute; inset: 0; pointer-events: none; }
+.rg-diya { position: absolute; width: var(--lamp); height: calc(var(--lamp) * .92); transform: translate(-50%, -55%); } .rg-diya img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; } .rg-diya .b { opacity: 0; transition: opacity .25s; } .rg-diya.is-lit .b { opacity: 1; } .rg-diya.is-lit .a { opacity: 0; }
+.rg-ba, .rg-bowl, .rg-lamp, .rg-cat { appearance: none; border: 0; background: none; padding: 0; touch-action: none; cursor: pointer; }
+.rg-ba, .rg-bowl, .rg-lamp { position: absolute; z-index: 4; } .rg-ba img { width: 100%; height: 100%; object-fit: contain; object-position: 0 100%; filter: drop-shadow(0 8px 5px rgba(40, 14, 8, .35)); }
+.rg-bowl { transition: scale .16s ease-out, opacity .4s, translate .4s; } .rg-bowl img { width: 94%; height: 94%; object-fit: contain; filter: drop-shadow(0 7px 4px rgba(40, 14, 8, .4)); }
+.rg-bowl.is-on { scale: 1.12; } .rg-bowl.is-on img { filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 12px #ffe07a) drop-shadow(0 7px 4px rgba(40, 14, 8, .4)); }
+.rg-broom.is-held { z-index: 20; scale: 1.5; transition: none; } .rg-lamp img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 7px 4px rgba(40, 14, 8, .45)); } .rg-lamp { animation: rg-glow 1.5s ease-in-out infinite; } .rg-lamp.is-held { z-index: 20; animation: none; }
+@keyframes rg-glow { 50% { filter: drop-shadow(0 0 14px #ffd257); } }
+.rg.is-evening .rg-bowl { opacity: 0; pointer-events: none; }
+.rg-hand { position: absolute; left: 0; top: 0; width: 84px; height: 84px; margin: -14px 0 0 -26px; z-index: 30; transform-origin: 30% 15%; filter: drop-shadow(0 5px 4px rgba(40, 14, 8, .4)); }
+.rg-crowd { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
+.rg-person { position: absolute; width: 0; height: 0; } .rg-person img { position: absolute; bottom: 0; left: 0; height: calc(var(--ph) * var(--size, 1)); width: auto; max-width: none; transform: translateX(-50%); filter: drop-shadow(0 6px 4px rgba(20, 8, 30, .4)); }
+.rg-passer { width: auto; height: auto; transform: translate(-50%, -100%); } .rg-passer img { position: static; display: block; transform: none; height: calc(var(--ph) * 1.02); } .rg-passer.is-flipped img { transform: scaleX(-1); }
+.rg .rg-cat { position: absolute; height: calc(var(--ph) * .5); width: calc(var(--ph) * .66); transform: translate(-50%, -92%); pointer-events: auto; z-index: 8; } .rg-cat img { width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; filter: drop-shadow(0 0 1.5px #fff6e0) drop-shadow(0 6px 4px rgba(20, 8, 30, .45)); } .rg-cat.is-left img { transform: scaleX(-1); } .rg-cat.is-walking img { animation: rg-trot .3s ease-in-out infinite; }
+@keyframes rg-trot { 50% { translate: 0 -5px; rotate: 1.5deg; } }
+@media (prefers-reduced-motion: reduce) { .rg-lamp, .rg-cat.is-walking img { animation: none; } }
+.rg-pot { position: absolute; z-index: 3; appearance: none; border: 0; background: none; padding: 0; border-radius: 50%; touch-action: none; cursor: pointer; }
+.rg-bloom { position: absolute; z-index: 25; width: calc(var(--bloom) * 1.15); transform: translate(-50%, -55%); filter: drop-shadow(0 5px 3px rgba(40, 14, 8, .4)); } .rg-bloom.is-held { scale: 1.25; }
+.rg-pile { position: absolute; width: 0; height: 0; z-index: 3; pointer-events: none; } .rg-pile img { position: absolute; width: var(--f); left: calc(var(--x) * var(--f) * .62 - var(--f) / 2); top: calc(var(--y) * var(--f) * -.42 - var(--f) * .72); filter: drop-shadow(0 2px 2px rgba(40, 14, 8, .35)); }

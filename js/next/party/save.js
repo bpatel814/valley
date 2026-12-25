@@ -31,7 +31,7 @@ export function restoredParty(raw) {
   const s = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}, n = s.now, made = {};
   if (PARTIES[n?.id]) for (const { kind } of PARTIES[n.id].needs) { const m = cleanMade(kind, n.made?.[kind]); if (m) made[kind] = m; }
   return { v: 1,
-    now: PARTIES[n?.id] ? { id: n.id, made, visits: whole(n.visits), day: DAY.test(n.day) ? n.day : '', held: DAY.test(n.held) ? n.held : '', times: whole(n.times) } : null,
+    now: PARTIES[n?.id] ? { id: n.id, made, visits: whole(n.visits), day: DAY.test(n.day) ? n.day : '', held: DAY.test(n.held) ? n.held : '', ...(DAY.test(n.held) && Number.isFinite(n.heldAt) ? { heldAt: n.heldAt } : {}), times: whole(n.times) } : null,
     past: (Array.isArray(s.past) ? s.past : []).filter(p => PARTIES[p?.id] && DAY.test(p.day)).slice(-12).map(p => ({ id: p.id, day: p.day })),
     // Her New Year drawings go on bursting over the valley at night.
     sky: (Array.isArray(s.sky) ? s.sky : []).map(cleanLines).filter(l => l.length).slice(-3) };

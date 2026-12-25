@@ -18,10 +18,10 @@ export class BalloonAct extends Act {
   faces() { return { eyes: { sx: 1, sy: this.blink() }, string: { rot: Math.sin(this.s.t / 420) * 0.12 } }; }
   async part(name) {
     const s = this.s;
-    if (name === 'balloon') { s.play('stretch'); s.pose(this.bear, this.img.wow); await s.wait(700); s.pose(this.bear, this.img.reach); }
+    if (name === 'balloon') { s.play('hose_swell'); s.pose(this.bear, this.img.wow); await s.wait(700); s.pose(this.bear, this.img.reach); }
     else if (name === 'string') { s.play('spring'); await s.to(this.bear, { x: 0.3 }, 300); s.pose(this.bear, this.img.laugh); this.held = true; }
     else if (name === 'smile') { s.play('giggle'); await s.to(this.me, { sx: 1, sy: 1 }, 320, 'back', { sx: 1.12, sy: 0.9 }); }
-    else s.play('pop');
+    else s.play('pond_lip');
   }
   touch(kind) { if (kind !== 'down') return; this.taps++; if (this.phase === 'after') void this.s.script(() => this.again()); }
 
@@ -47,8 +47,8 @@ export class BalloonAct extends Act {
     this.on = true; const cx = this.cat.x, cy = this.cat.y; let t = 0; this.on = false; await s._hold(dt => { t += dt; const u = Math.min(1, t / 380); this.cat.x = cx + (this.px + 5 / s.wide - cx) * u; this.cat.y = cy + (this.py - 38 - cy) * u + 20 * u * (1 - u); return u >= 1; });
     this.on = true; this.cat.z = 5; s.pose(this.cat, this.img.cathug, false); s.pose(this.bear, this.img.laugh, false); s.play('giggle'); await s.to(this, { py: 62 }, 300); await s.to(this, { py: 66 }, 500); await s.wait(500);
     // Cats have claws.
-    this.on = false; this.cat.h = 19; const bx = this.px; s.pose(this.cat, this.img.catcrouch, false); await s.hop(this.cat, { x: bx, y: this.py + size * 0.42 }, { ms: 420, high: 9 }); s.play('squeak'); await s.wait(520);
-    s.play('pop'); s.stars(bx, this.py + size * 0.4, 12); s.shake = 0.7; this.free = true; s.pose(this.cat, this.img.catwow, false); s.pose(this.bear, this.img.wow, false);
+    this.on = false; this.cat.h = 19; const bx = this.px; s.pose(this.cat, this.img.catcrouch, false); await s.hop(this.cat, { x: bx, y: this.py + size * 0.42 }, { ms: 420, high: 9 }); s.play('paw_squeeze'); await s.wait(520);
+    s.play('pond_lip'); s.stars(bx, this.py + size * 0.4, 12); s.shake = 0.7; this.free = true; s.pose(this.cat, this.img.catwow, false); s.pose(this.bear, this.img.wow, false);
     await s.wait(240); void s.script(() => this.whizz(me)); this.bunch.slice(1).forEach((b, i) => void s.script(async () => { await s.wait(120 + i * 150); await s.to(b, { y: 150, x: b.x + (i % 2 ? 0.12 : -0.12) }, 2600, 'in'); s.drop(b); }));
     s.play('fall_whistle');
     void s.script(async () => { await s.to(this.cat, { y: 0, x: bx + 0.13, rot: 6.283 }, 760, 'in'); this.cat.rot = 0; s.pose(this.cat, this.img.catland, false); this.cat.h = 17; s.snow(this.cat.x, 2, 1.4); s.play('shop_plop'); await s.to(this.cat, { sy: 1 }, 320, 'back', { sy: 0.6 }); });
@@ -63,6 +63,6 @@ export class BalloonAct extends Act {
     await s.to(me, { x: this.bear.x, y: 27, rot: 0.25, sx: 1.25, sy: 0.7 }, 700, 'both'); s.play('shop_plop'); this.empty = true;
   }
   /** Blow it up again and let it go, as often as she likes. */
-  async again() { if (this.blowing) return; this.blowing = true; const s = this.s, me = this.me, size = me.size; s.play('stretch'); await s.to(me, { size: size * 2.1, y: 44, sx: 1, sy: 1, rot: 0 }, 520, 'back'); await s.wait(120); this.empty = false; await this.whizz(me); me.size = size; this.blowing = false; }
+  async again() { if (this.blowing) return; this.blowing = true; const s = this.s, me = this.me, size = me.size; s.play('hose_swell'); await s.to(me, { size: size * 2.1, y: 44, sx: 1, sy: 1, rot: 0 }, 520, 'back'); await s.wait(120); this.empty = false; await this.whizz(me); me.size = size; this.blowing = false; }
 }
 export default BalloonAct;

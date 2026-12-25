@@ -96,6 +96,10 @@ canvas.next-shop-sign { border-radius:50%; }
 .next-home .next-body, .next-home .valley-keepsake-tree { transition:filter 1.4s ease; }
 .next-stars { transition:opacity 1.6s ease .3s; }
 .is-night .next-stars { opacity:1; }
+.next-daybook { position:absolute; border:0; padding:0; background:none; } .next-daybook .next-body { position:absolute; left:50%; bottom:0; height:66%; aspect-ratio:713/1000; translate:-50% 0; filter:drop-shadow(0 0 14px #ffd98aaa) drop-shadow(0 5px 4px #14102e80); animation:next-daybook 3.4s ease-in-out infinite; }
+.next-daybook img { width:100%; height:100%; display:block; } .next-daybook-cover { position:absolute; display:grid; place-items:center; } .next-daybook-cover svg { width:80%; height:62%; } @keyframes next-daybook { 50% { filter:drop-shadow(0 0 22px #ffe6a8) drop-shadow(0 5px 4px #14102e80); } }
+.next-rangoli { position:absolute; left:34%; bottom:-9%; width:62%; aspect-ratio:1; transform:perspective(420px) rotateX(62deg); transform-origin:50% 100%; }
+.next-sky { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
 .is-night .next-scene--home .next-body, .is-night .valley-keepsake-tree { filter:brightness(.62) saturate(.92); }
 .is-night .next-scene--home .next-place--shop .next-body, .is-night .next-scene--home .next-place--ba .next-body { filter:brightness(.9) saturate(1.04) drop-shadow(0 0 16px #ffca6a99); }
 .is-night .next-moon { filter:drop-shadow(0 0 16px #fff6cf) drop-shadow(0 0 44px #ffe08ccc); }
@@ -310,4 +314,7 @@ html.reduced-motion .next-music-toot::before, html.reduced-motion .next-music-to
 .pt--bag { display:grid; place-items:center; } .pt-bag { position:relative; display:block; height:100%; aspect-ratio:326/358; } .pt-bag img { width:100%; height:100%; } .pt-bag canvas { position:absolute; }
 .next-flying { position:absolute; z-index:160; pointer-events:none; filter:drop-shadow(0 0 3px #fff) drop-shadow(0 6px 8px #4a2f4a55); }
 .next-home[data-page=phone]:has(.next-party-door) .next-visitor { display:none; }
-.is-night .next-party-door .next-body { filter:brightness(.72) saturate(.95); }
+/* At night her own lanterns stay lit. */
+.is-night .next-party-door .next-body { filter:none; }
+.is-night .npm > :not(.npm-spot--tune) { filter:brightness(.68) saturate(.95); }
+.is-night .npm-lantern.is-lit { filter:brightness(1.12) drop-shadow(0 0 5px var(--who)); }

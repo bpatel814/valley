@@ -39,12 +39,13 @@ function stockSize(option) {
   if (!option.length) return { w: 0, h: 0 };
   return { w: Math.max(...option.map(r => r.reduce((a, p) => a + p.w, 0) + GAP * (r.length - 1))), h: option.reduce((a, r) => a + Math.max(...r.map(p => p.h)), 0) + GAP * .5 * (option.length - 1) };
 }
-function placeStock(option, x, bottom, c, W, left) {
+function placeStock(option, x, bottom, c, W, left, centred = false) {
   const out = [], put = (p, px, py) => out.push(round({ ...p, x: px, y: py, w: p.w * c, h: p.h * c })), size = stockSize(option);
-  const x0 = left ? x + W - size.w * c : x;
+  // The answer boxes of a join stand in the middle, under the tray they are an answer to.
+  const x0 = centred ? x + (W - size.w * c) / 2 : left ? x + W - size.w * c : x;
   if (option.side) { put(option.side, x0, bottom - option.side.h * c); let y = bottom - size.h * c; for (const p of option.col) { put(p, x0 + (option.side.w + GAP) * c, y); y += (p.h + GAP * .5) * c; } return out; }
   let y = bottom - size.h * c;
-  for (const row of option) { const h = Math.max(...row.map(p => p.h)); let px = x0; for (const p of row) { put(p, px, y + (h - p.h) * c); px += (p.w + GAP) * c; } y += (h + GAP * .5) * c; }
+  for (const row of option) { const h = Math.max(...row.map(p => p.h)); let px = x0 + (centred ? (size.w - row.reduce((a, p) => a + p.w, 0) - GAP * (row.length - 1)) * c / 2 : 0); for (const p of row) { put(p, px, y + (h - p.h) * c); px += (p.w + GAP) * c; } y += (h + GAP * .5) * c; }
   return out;
 }
 
@@ -77,7 +78,7 @@ export function benchLayout(L, W, H, job, { lined = false, left = false } = {}) 
   }
   const c = best.c, option = best.option, s = best.s || { w: 0, h: 0 }, space = bottom - area.y - best.h - s.h * c, top = area.y + Math.max(0, Math.min(space * (s.h ? .42 : .5), L.tall ? 60 : 30));
   if (!best.lone) Object.assign(area, room(best.h + 30));
-  const out = { cell: c, trays: [], chips: [], stock: best.lone ? [best.lone] : placeStock(option, front.x, bottom, c, front.w, left) };
+  const out = { cell: c, trays: [], chips: [], stock: best.lone ? [best.lone] : placeStock(option, front.x, bottom, c, front.w, left, job.skill === 'join') };
   let x = area.x + (area.w - best.w) / 2, y = top;
   for (const t of trays) {
     const w = trayW(t, c), h = trayH(t, c);

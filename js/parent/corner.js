@@ -920,7 +920,7 @@ function gallerySection(refreshers) {
     empty.textContent = "Pictures and kept story scenes will show up here.";
     empty.style.display = rows.length ? "none" : "";
     more.hidden = rows.length <= shown;
-    more.textContent = "Show more pictures (" + (rows.length - shown) + ")";
+    more.textContent = "Show more pictures (" + Math.max(0, rows.length - shown) + ")";
     for (const row of rows.slice(0, shown)) {
       const label = rowLabel(row);
       const thumb = h("button", {
@@ -933,7 +933,7 @@ function gallerySection(refreshers) {
   cleanups.push(() => { disposed = true; read++; close(); });
   refreshers.push(paint);
   paint();
-  return card("Her newest pictures", [empty, grid, more, note("Tap one to see it big, save it to the tablet or delete it.")]);
+  return card("Newest pictures", [empty, grid, more, note("Tap one to see it big, save it to the tablet or delete it.")]);
 }
 
 function sessionSection() {
@@ -1902,11 +1902,11 @@ function build() {
 
   const group = (title, rows) => h("section", { class: "rv-fold-group" }, [h("h2", { class: "rv-h2", text: title }), ...rows]);
   const folds = h("div", { class: "rv-folds" }, [
-    group("Her", [
+    group("Learning and voices", [
       fold("letters", "Letters and words", "How much help each one still gets", progressSection(refreshers)),
       fold("voices", "Family voices", "Record Ba, Dada, Mama, Daddy or Veer", [voicesSection(refreshers), narrationReviewSection()]),
       fold("endings", "Funny endings", "Watch them all and mark the good ones", endingsSection()),
-      fold("toys", "Add a toy photo", "Her own toys in the toy games", toyPhotoSection(refreshers)),
+      fold("toys", "Add a toy photo", "Your own toys in the toy games", toyPhotoSection(refreshers)),
     ]),
     group("Play", [
       fold("time", "Play time and full screen", time.value, time.box),

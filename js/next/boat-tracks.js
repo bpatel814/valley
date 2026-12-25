@@ -3,6 +3,7 @@
 // times there is one trail. Later Bear has walked across the sand too, and later still
 // Chellar changes his mind half way. The prints are the whole answer; nobody explains.
 import db from '../state/db.js';
+import { note, cleanNotes } from './notes.js';
 
 export const BOAT_SAVE = 'next:boat:v1';
 export const PLACES = Object.freeze(['sail', 'basket', 'reeds']);
@@ -14,7 +15,8 @@ function cleanHunt(h) {
   return { place: h.place, bear: via ? null : bear, via };
 }
 /** `now` is the hiding she is in the middle of, so she comes back to the same one. */
-export const cleanBoat = raw => ({ v: 1, finds: whole(raw?.finds, 1e6), run: whole(raw?.run, 9), level: whole(raw?.level, LEVELS.length - 1), last: PLACES.includes(raw?.last) ? raw.last : null, now: cleanHunt(raw?.now) });
+export const cleanBoat = raw => ({ v: 1, finds: whole(raw?.finds, 1e6), run: whole(raw?.run, 9), level: whole(raw?.level, LEVELS.length - 1), last: PLACES.includes(raw?.last) ? raw.last : null, now: cleanHunt(raw?.now),
+  found: cleanNotes(raw?.found, n => PLACES.includes(n.place) ? { place: n.place } : null) });
 export async function loadBoat(io = db) { try { return cleanBoat(await io.get('kv', BOAT_SAVE)); } catch { return cleanBoat(null); } }
 let tail = Promise.resolve();
 export function saveBoat(state) { const copy = cleanBoat(state); tail = tail.then(() => db.put('kv', BOAT_SAVE, copy)).catch(e => console.info('[boat] save skipped', e?.name)); return tail; }
@@ -27,7 +29,7 @@ export function planHide(state, rnd = Math.random) {
 }
 /** Two clean finds in a row bring the next puzzle; a hard one steps back by itself. */
 export function afterFind(state, misses) {
-  const s = { ...state, finds: state.finds + 1, now: null };
+  const s = { ...state, finds: state.finds + 1, now: null, found: PLACES.includes(state.last) ? note(state.found, { place: state.last }) : state.found || [] };
   if (misses === 0) { s.run++; if (s.run >= 2 && s.level < LEVELS.length - 1) { s.level++; s.run = 0; } }
   else { s.run = 0; if (misses > 2) s.level = Math.max(0, s.level - 1); }
   return s;

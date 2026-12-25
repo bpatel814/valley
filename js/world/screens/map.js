@@ -20,7 +20,6 @@ import { loadMapVisit } from '../../state/valley-home.js';
 import { wordInfo } from '../../data/words.js';
 import { halloweenActive, seasonHero } from '../../data/season.js';
 import { savedWorld } from '../../state/saved-world.js';
-import db from '../../state/db.js';
 import { mountNextSign } from '../../next/entry.js';
 import { VALLEY_DOORS, VALLEY_THINGS, valleyLayout, BIG_ROUTES, placeInMeadow, hintPerch, pianoAddress } from '../valley-places.js';
 
@@ -156,15 +155,7 @@ function reducedMotion() {
     || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 }
 
-async function latestCreations() {
-  try {
-    const rows = await db.entries('gallery');
-    return (rows || []).map(([, row]) => row).filter(row => {
-      const png = row?.png;
-      return Number.isFinite(row?.at) && ((typeof png === 'string' && png.startsWith('data:image/')) || (typeof Blob !== 'undefined' && png instanceof Blob));
-    }).sort((a,b) => b.at-a.at).slice(0,3);
-  } catch (_) { return []; }
-}
+async function latestCreations() { try { return await (await import('../../state/gallery-newest.js')).newestPictures(3); } catch (_) { return []; } }
 
 const writtenTricks = {
   DOG:['hop','woof'], CAT:['wave','meow'], PIG:['nibble','oink'], COW:['wave','moo'], BUS:['puff','beep'], BEE:['loop','buzz'],

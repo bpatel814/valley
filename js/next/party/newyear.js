@@ -10,12 +10,12 @@ import { ROPE, lanterns, Tune } from './band.js';
 
 const CAT = { sit: 'stories/black-cat', crouch: 'gags/chellar-crouch', pounce: 'gags/chellar-pounce', roll: 'gags/chellar-roll', asleep: 'hide/resting-cat' };
 const PLAY = { ba: 'dhol', dada: 'dandiya-clack', mama: 'trumpet', veer: 'xylo' }, HAPPY = { ba: 'garba', dada: 'laughing', mama: 'sing', veer: 'jumprope', daddy: 'tada' };
-// x, foot, height: on its side, upright.
+// x, foot, height: on its side, upright, on an upright phone.
 const AT = {
-  daddy: [[12, 94, 45], [17, 79, 26]], table: [[40, 85, 18], [56, 76, 12.4]], stand: [[40, 70.5, 17], [56, 66, 11.5]], rocket: [[75, 95.5, 50], [77, 97, 33]], cat: [[56.5, 86, 16], [36, 95, 11]],
-  ba: [[34, 92, 42], [40, 80, 25]], dada: [[45, 95, 43], [30, 89, 26]], mama: [[56, 92, 43], [59, 82, 26]], veer: [[64.5, 97, 34], [53, 95, 20]], button: [[89, 98, 15], [17, 99, 9.5]],
-  held: [[22.6, 62.5, 15], [33.5, 61, 9.5]], creep: [[31, 99, 15], [34, 99, 9]],
-  wall: { ba: [[31, 63, 33], [24, 64, 20]], dada: [[43, 63, 33], [42, 64, 20]], mama: [[56, 63, 33], [59, 64, 20]], veer: [[67, 60, 36], [76, 61.5, 22]] },
+  daddy: [[12, 94, 45], [18, 77, 36], [17, 79, 26]], table: [[40, 85, 18], [54, 69, 14.5], [56, 76, 12.4]], stand: [[40, 70.5, 17], [54, 57.3, 14], [56, 66, 11.5]], rocket: [[75, 95.5, 50], [77, 97.5, 42], [77, 97, 33]], cat: [[56.5, 86, 16], [37, 95, 14], [36, 95, 11]],
+  ba: [[34, 92, 42], [56, 66, 34], [40, 80, 25]], dada: [[45, 95, 43], [37, 92, 36], [30, 89, 26]], mama: [[56, 92, 43], [81, 66, 34], [59, 82, 26]], veer: [[64.5, 97, 45], [57, 97, 36], [53, 95, 27]], button: [[89, 98, 15], [13, 99, 12.5], [17, 99, 9.5]],
+  held: [[22.6, 62.5, 15], [40.8, 52.2, 13], [33.5, 61, 9.5]], creep: [[31, 99, 15], [37, 99, 12.5], [34, 99, 9]],
+  wall: { ba: [[31, 63, 33], [23, 46, 25], [24, 64, 20]], dada: [[43, 63, 33], [41, 46, 25], [42, 64, 20]], mama: [[56, 63, 33], [59, 46, 25], [59, 64, 20]], veer: [[67, 60, 36], [77, 43, 27], [76, 61.5, 22]] },
 };
 // What Daddy gets up to while he waits, a new one each time she comes.
 const WAITING = [['looking', 'shop_hmm'], ['duck', 'quack'], ['horn', 'whinny'], ['wings', 'wool_flap'], ['cow', 'moo'], ['twohead', 'giggles']];
@@ -71,7 +71,7 @@ async function flight(p, { wild = true } = {}) {
 }
 /** What she drew, as big as the sky. */
 async function boom(p) {
-  const W = p.root.clientWidth, H = p.root.clientHeight, lines = p.now.made.picture.lines, size = Math.min(W * .8, H * (p.tall ? .36 : .42)), y = H * (p.tall ? .23 : .24);
+  const W = p.root.clientWidth, H = p.root.clientHeight, lines = p.now.made.picture.lines, size = Math.min(W * .86, H * [.42, .35, .36][p.shape]), y = H * [.24, .2, .23][p.shape];
   p.play('blast'); const flash = make('div', 'np-flash'); p.root.append(flash); void p.glide(flash, [{ opacity: .85 }, { opacity: 0 }], { duration: 520 }); p.later(() => flash.remove(), 520); if (p.calm) flash.remove();
   p.sparks.burst(lines, { x: W / 2, y, size, hang: 3200 }); await p.wait(450); p.play('cheer'); for (const id of Object.keys(HAPPY)) { p.pose(id, 'cheer'); p.later(() => p.hop(id, 1.4), Math.random() * 300); }
   await p.held();
@@ -164,8 +164,10 @@ export default {
     p.pressed = (most, least) => new Promise(done => { const from = performance.now(); let over = false; const end = () => { if (over || !p.alive) return; over = true; p.wake = null; done(); }; p.wake = () => { const left = least - (performance.now() - from); if (left > 0) p.later(end, left); else end(); }; p.later(end, most); });
     p.button.addEventListener('pointerdown', () => { p.hop(p.button, .3); if (p.phase === 'show') p.wake?.(); else if (['ready', 'after'].includes(p.phase)) p.begin(() => show(p)); });
     p.button.addEventListener('click', e => { if (e.detail === 0 && p.phase !== 'show') p.begin(() => show(p)); });
-    p.everybody(id => p.hop(id, .8), 90);
+    p.everybody(id => p.hop(id, .8), 90); void this.nudge(p);
   },
+  /** Nobody waits for her to guess. The button jumps, Daddy looks at it, and a hand shows how. */
+  async nudge(p) { await p.wait(900); for (let n = 0; p.phase !== 'show' && p.phase !== 'after'; n++) { if (!p.busy) { p.play('boing'); p.move(p.button, [{ transform: 'none' }, { transform: 'scale(1.12,.84)', offset: .2 }, { transform: 'translateY(-34%) scale(.95,1.1)', offset: .5 }, { transform: 'none', offset: .8 }, { transform: 'scale(1.05,.94)', offset: .9 }, { transform: 'none' }], { duration: 620, easing: 'ease-out' }); if (n < 4) p.point(p.button); } await p.wait(n < 3 ? 4600 : 9000); } },
   /** She came back on the same evening: they are all still here. */
   async after(p) { p.root.classList.add('is-late'); await this.ready(p); p.phase = 'after'; dance(p, 1); sky(p); },
   stop(p) { p.tune?.destroy(); },

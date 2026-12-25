@@ -1,4 +1,5 @@
 import { feet } from './river-anchors.js';
+import { speck } from './canvas-care.js';
 import { flavors } from '../state/voyage.js';
 import { patterns } from './sail-lines.js';
 const A='assets/art/final/';
@@ -38,8 +39,7 @@ export function paintKit(ctx,images) {
     if(flip)ctx.scale(-1,1);ctx.globalAlpha*=alpha;
     // WebKit rounds drawImage destination dimensions below a pixel to zero
     // before applying the boat's world transform. Paint in source pixels.
-    ctx.scale(w/img.width,h/img.height);
-    ctx.drawImage(img,-u*img.width,-v*img.height);ctx.restore();
+    if(!speck(ctx,w/img.width,h/img.height)){ctx.scale(w/img.width,h/img.height);ctx.drawImage(img,-u*img.width,-v*img.height);}ctx.restore();
   }
   function toy(name,pose,x,y,size,left=false,angle=0){
     const k=name+'-'+pose, img=images[k];

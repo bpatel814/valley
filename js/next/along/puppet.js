@@ -4,6 +4,7 @@
 // closed takes a pale wash of the crayon she used, and a thin paper edge runs round it, as
 // if somebody had cut it out with scissors. Parts that do a job (a tail, a door, a wheel)
 // are cut out on their own, so they turn on their own.
+import { speck } from '../../world/canvas-care.js';
 import { targetStrokes } from '../../engine/scorer.js';
 import { paintInk, paintPlain } from '../ink-paint.js';
 
@@ -144,12 +145,12 @@ export class Puppet {
   /** Draw it standing at (x, y), `size` px for a full 100-unit page. pose: { tail: radians,
    * door: { sx }, ... } moves single layers. from: which spot of the drawing is at (x, y). */
   draw(ctx, x, y, size, { rot = 0, sx = 1, sy = 1, alpha = 1, pose = {}, from = 'base', mirror = false, only = null } = {}) {
-    const k = size / 100, { x: ox, y: cy } = this.spot(from);
+    const k = size / 100, { x: ox, y: cy } = this.spot(from); if (speck(ctx, k * sx, k * sy)) return;
     ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x, y); ctx.rotate(rot); ctx.scale(k * sx * (mirror !== this.flip ? -1 : 1), k * sy); ctx.translate(-ox, -cy);
     for (const layer of this.layers) {
       if (only && !only.includes(layer.name)) continue;
       const p = pose[layer.name], move = typeof p === 'number' ? { rot: p } : p;
-      if (move?.hide) continue;
+      if (move?.hide || (move && speck(ctx, move.sx ?? 1, move.sy ?? 1))) continue;
       ctx.save();
       if (move) { const a = move.at || layer.at; ctx.translate(a.x + (move.x || 0), a.y + (move.y || 0)); ctx.rotate(move.rot || 0); if (move.skew) ctx.transform(1, move.skew, 0, 1, 0, 0); ctx.scale(move.sx ?? 1, move.sy ?? 1); ctx.translate(-a.x, -a.y); if (move.alpha != null) ctx.globalAlpha *= move.alpha; }
       ctx.drawImage(layer.canvas, -PAD, -PAD, SIDE, SIDE);

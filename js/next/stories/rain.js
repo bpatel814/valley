@@ -23,6 +23,13 @@ export function oneDrop(marks) {
   return marks.map(m => ({ c: m.c, p: m.p.map(([x, y]) => [(x - (x0 + x1) / 2) * k, (y - (y0 + y1) / 2) * k]) }));
 }
 
+/** That one thing, painted small, ready to fall by the dozen. */
+export function dropOf(marks) {
+  const one = oneDrop(marks); if (!one) return null; const n = 192, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'); g.lineCap = g.lineJoin = 'round';
+  for (const [edge, extra] of [[true, 11], [false, 0]]) for (const m of one) { g.beginPath(); m.p.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](n / 2 + x * n * .8, n / 2 + y * n * .8)); if (m.p.length === 1) g.lineTo(n / 2 + m.p[0][0] * n * .8 + .1, n / 2 + m.p[0][1] * n * .8); g.strokeStyle = edge ? '#4b2c25' : m.c; g.lineWidth = 17 + extra; g.stroke(); }
+  return c;
+}
+
 export default class Rain {
   constructor({ now = null, visits = 0, done = () => {}, changed = () => {}, tools = () => {} } = {}) {
     Object.assign(this, { visits, done, changed, tools }); this.files = FILES; this.cast = castFor(visits); this.flipped = visits % 2 === 1;
@@ -56,9 +63,7 @@ export default class Rain {
   get belly() { const tall = this.s.tall; return { x: this.w / 2, y: this.h * (tall ? .33 : .285), r: tall ? .30 : .235 }; }
   /** It has eaten her drawing. From now on that is the weather. */
   swallow() {
-    const one = oneDrop(this.wish); if (!one) return; const n = 192, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'); g.lineCap = g.lineJoin = 'round';
-    for (const [edge, extra] of [[true, 11], [false, 0]]) for (const m of one) { g.beginPath(); m.p.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](n / 2 + x * n * .8, n / 2 + y * n * .8)); if (m.p.length === 1) g.lineTo(n / 2 + m.p[0][0] * n * .8 + .1, n / 2 + m.p[0][1] * n * .8); g.strokeStyle = edge ? '#4b2c25' : m.c; g.lineWidth = 17 + extra; g.stroke(); }
-    this.sprite = c;
+    this.sprite = dropOf(this.wish);
   }
   feed() {
     const s = this.s; if (this.phase !== 'ask' || !this.wish.length) return; this.phase = 'gulp'; this.tools(); this.gulpAt = s.clock; s.play('gulp'); s.cue(420, () => { this.swallow(); s.play('cookie_burp'); this.cross = s.clock; }); s.cue(900, () => s.play('giggle')); s.cue(1300, () => { this.phase = 'rain'; this.homeAt = s.clock; this.folk[0].jump = s.clock; s.play('pop'); this.changed(); this.tools(); });

@@ -529,7 +529,8 @@ export const studio = {
         const reduced = settings.get().reducedMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         const motion = !reduced && picture.animate?.([{translate:'-8px 0'},{translate:'8px 0'},{translate:'0 0'}], {duration:1200,iterations:1,easing:'ease-in-out'});
         this._idleMotion = motion || null; motion?.finished?.catch?.(() => {});
-        let voiceOwned = !settings.get().muted && speech.isUnlocked() && this._idleVoiceTurn();
+        let voiceOwned = !settings.get().muted && speech.isUnlocked() && !this._namedTools.has(this._mode) && this._idleVoiceTurn();
+        if (voiceOwned) this._namedTools.add(this._mode);
         if (voiceOwned) Promise.resolve(speech.say(this._mode === 'stamp' ? 'studio_stamp' : 'studio_brush')).then(() => { voiceOwned = false; }, () => { voiceOwned = false; });
         let visualDone = false;
         const clearVisual = () => { if (visualDone) return; visualDone = true; motion?.cancel?.(); if (this._idleMotion === motion) this._idleMotion = null; cue.classList.remove('is-guided'); };
@@ -1070,6 +1071,9 @@ export const studio = {
     // One look at where the paper sits per line; nothing moves it while she draws.
     this._lineFrame = studioPaperFrame(page.aspect, rect.width, rect.height);
     this._lineType = this.pen?.activeType || '';
+    // A line is finished in the frame it began in, whatever the page does meanwhile, and is
+    // kept in paper units; a stamp she is carrying goes where her finger is.
+    if (this.pen) this.pen.whenPaperMoves = this._mode === "stamp" ? "follow" : "hold";
     const lean = this._lineType === 'pen' ? studioLean(point.altitudeAngle) : 0;
     if (lean > .02) mapped.s = Math.round(lean * 1000) / 1000;
     if (this._mode === "stamp") {

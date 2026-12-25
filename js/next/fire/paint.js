@@ -4,6 +4,7 @@ import { SOURCES, STUCK, TOWERS, GUESTS, SITTERS } from './plan.js';
 import { ENGINE_ART } from './scene.js';
 import { clamp, ease, lerp } from '../../world/river-paint.js';
 import { feet } from '../../world/river-anchors.js';
+import { speck } from '../../world/canvas-care.js';
 
 const TAU = Math.PI * 2;
 const HOSE_IN = '#c0473f', HOSE_WET = '#e9534a', EDGE = '#4b2320';
@@ -20,7 +21,9 @@ function stand(r, key, [x, y], { w = 0, h = 0, flip = false, angle = 0, sx = 1, 
   const S = r.L.S, W = (w || h * img.width / img.height) * S, H = (h || w * img.height / img.width) * S;
   const { ctx } = r; ctx.save(); ctx.translate(x * S, y * S);
   if (shade) { ctx.save(); ctx.scale(1, .2); ctx.fillStyle = 'rgba(38,58,30,.24)'; ctx.beginPath(); ctx.arc(0, 0, W * shade, 0, TAU); ctx.fill(); ctx.restore(); }
-  if (angle) ctx.rotate(angle); ctx.scale((flip ? -1 : 1) * sx * W / img.width, sy * H / img.height); ctx.globalAlpha *= alpha; ctx.drawImage(img, -u * img.width, -v * img.height); ctx.restore();
+  const kx = (flip ? -1 : 1) * sx * W / img.width, ky = sy * H / img.height;
+  if (!speck(ctx, kx, ky)) { if (angle) ctx.rotate(angle); ctx.scale(kx, ky); ctx.globalAlpha *= alpha; ctx.drawImage(img, -u * img.width, -v * img.height); }
+  ctx.restore();
 }
 const tints = new WeakMap();
 function tinted(r, key, color) {

@@ -5,7 +5,7 @@
 :where(.next-party) button { border:0; padding:0; margin:0; background:none; color:inherit; cursor:pointer; touch-action:none; -webkit-tap-highlight-color:transparent; }
 .next-party button:focus-visible { outline:4px solid #7656a8; outline-offset:3px; border-radius:14px; }
 .next-party .next-hand { position:absolute; z-index:400; pointer-events:none; }
-.np-yard { position:absolute; inset:0; width:100%; height:100%; object-fit:fill; } .np-yard.is-tall { display:none; }
+.np-yard { position:absolute; inset:0; width:100%; height:100%; object-fit:fill; } .np-yard:is(.is-tall,.is-phone) { display:none; }
 .np-dusk { position:absolute; inset:0; opacity:0; pointer-events:none; background:linear-gradient(#0d1445f2,#1b1f61eb 34%,#3a2f74cc 52%,#2f2a72a3 64%,#2a225c8f); transition:opacity 1.8s ease; }
 .np-dusk i { position:absolute; width:var(--big); height:var(--big); border-radius:50%; background:#fff8d8; box-shadow:0 0 6px 2px #fff3bf88; animation:np-star 3.4s ease-in-out var(--late) infinite; } @keyframes np-star { 50% { opacity:.35; } }
 .is-night .np-dusk { opacity:1; } .next-party.is-late .np-dusk { transition:none; }
@@ -16,7 +16,7 @@
 
 /* People: the painting's own shape gives the width. */
 .np-person { aspect-ratio:.46; } .np-body { position:absolute; inset:0; display:block; transform-origin:50% 100%; transition:transform .28s ease-out; }
-.np-body img { position:absolute; left:50%; bottom:0; height:calc(100% * var(--size, 1)); width:auto; max-width:none; transform:translateX(-50%); filter:drop-shadow(0 5px 3px #5a2f1038); }
+.np-body img { position:absolute; left:50%; bottom:var(--lift, 0); height:calc(100% * var(--size, 1)); width:auto; max-width:none; transform:translateX(calc(-50% + var(--shift, 0%))); filter:drop-shadow(0 5px 3px #5a2f1038); }
 .np-person[hidden] { display:none; }
 
 /* The rope between the two hooks, and what hangs on it. */
@@ -46,8 +46,8 @@
 .next-party .np-idea { width:clamp(84px,12vmin,124px); aspect-ratio:1; border-radius:18px; background:#fff; border:3px solid #e6cfae; padding:8px; box-sizing:border-box; } .np-idea svg { width:100%; height:100%; display:block; } .np-idea .np-pencil { padding:14%; box-sizing:border-box; }
 
 @media (orientation:portrait) {
-  .np-yard.is-wide { display:none; } .np-yard.is-tall { display:block; } .np-at { left:var(--tx); bottom:var(--tf); height:var(--th); } .np-behind { clip-path:inset(0 0 44.4% 0); }
-  .np-rope { left:17.8%; width:64.4%; top:38.4%; height:10%; } .np-lantern { width:max(7.4%,26px); } .np-rope .np-inner { width:clamp(50px,16%,96px); top:78%; } .np-num { top:21%; }
+  .np-yard.is-wide { display:none; } .np-yard.is-tall { display:block; } .np-at { left:var(--tx); bottom:var(--tf); height:var(--th); } .np-behind { clip-path:inset(0 0 67.3% 0); }
+  .np-rope { left:17.2%; width:65.4%; top:15.3%; height:10%; } .np-lantern { width:max(7.4%,26px); } .np-rope .np-inner { width:clamp(50px,16%,96px); top:78%; } .np-num { top:21%; }
 }
 html.reduced-motion .next-party * { animation:none !important; } @media (prefers-reduced-motion:reduce) { .next-party * { animation:none !important; } }
 /* Bear's surprise, js/next/party/bear.js. */
@@ -55,6 +55,10 @@ html.reduced-motion .next-party * { animation:none !important; } @media (prefers
 .np-banner.is-torn .pt--word > img { clip-path:polygon(0 0,40% 0,46% 40%,40% 72%,46% 100%,0 100%); } .np-letter { filter:drop-shadow(0 0 3px #fff) drop-shadow(0 3px 4px #4a2f1a55); pointer-events:auto; } .np-letter svg { width:100%; height:100%; display:block; }
 .np-cake, .np-present { aspect-ratio:1; } .np-cake .np-inner, .np-present .np-inner { width:100%; height:100%; } .np-present.is-loose { filter:drop-shadow(0 0 4px #fff) drop-shadow(0 0 14px #ffd95e); }
 .np-bear { aspect-ratio:342/499; } .np-bear > img:first-child { position:absolute; left:50%; bottom:0; height:100%; width:auto; transform:translateX(-50%); filter:drop-shadow(0 5px 3px #5a2f1038); } .np-hat { position:absolute; left:31%; top:-14%; width:34%; rotate:-9deg; } .np-spider { position:absolute; left:38%; top:-30%; width:30%; }
-.np-person.is-ducked .np-body { transform:scale(1.06,.4); } .np-behind .np-person.is-ducked .np-body { transform:translateY(40%); } .is-frozen .np-inner { animation-play-state:paused; } .np-shadow { position:absolute; aspect-ratio:3.4; border-radius:50%; background:#3a1d10; opacity:.5; } .np-crumb { display:block; }
-@media (orientation:portrait) { .np-rope .np-banner { left:14%; width:72%; top:18%; } }
+/* Hiding badly: down behind the table or the wall, and only their eyes are out. */
+.np-person.is-low { clip-path:inset(-60% -80% 3% -80%); } .np-person.is-ducked .np-body { transform:translateY(28%); } .np-behind .np-person { clip-path:none; } .np-behind .np-person.is-ducked .np-body { transform:translateY(20%); }
+.np-bear.is-asked { animation:np-asked 1.5s ease-in-out infinite; } @keyframes np-asked { 50% { filter:drop-shadow(0 0 7px #fff) drop-shadow(0 0 22px #ffe07a); } } .is-frozen .np-inner { animation-play-state:paused; } .np-shadow { position:absolute; aspect-ratio:3.4; border-radius:50%; background:#3a1d10; opacity:.5; } .np-crumb { display:block; }
+@media (orientation:portrait) { .np-rope .np-banner { left:10%; width:80%; top:18%; } }
+/* An upright phone is much narrower: smaller people, and the yard seen from further off. */
+@media (max-aspect-ratio:3/5) { .np-yard.is-tall { display:none; } .np-yard.is-phone { display:block; } .np-at { left:var(--px); bottom:var(--pf); height:var(--ph); } .np-behind { clip-path:inset(0 0 44.4% 0); } .np-rope { left:17.8%; width:64.4%; top:38.4%; height:10%; } .np-rope .np-banner { left:14%; width:72%; } }
 @media (max-height:480px) and (orientation:landscape) { .np-rope .np-banner { left:27%; width:46%; } }

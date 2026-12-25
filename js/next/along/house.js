@@ -1,6 +1,7 @@
 // house.js - it is pouring on Bear. Each part of her house keeps something off him, and
 // then everybody else in the rain sees that there is a house.
 import { Act } from './act.js';
+import { umbrellaRain } from '../../audio/umbrella.js';
 
 const GUESTS = [['penguin', 21], ['rabbit', 25], ['squirrel', 22], ['chick', 23], ['cat', 22], ['kitty', 23], ['spider', 17], ['pig', 27], ['moon', 24]];
 export class HouseAct extends Act {
@@ -11,7 +12,15 @@ export class HouseAct extends Act {
 
   // The ground of her page is the ground here, so a roof on its own waits up where it belongs.
   seat() { return { x: 0.5, y: -1, size: 78, z: 4, from: { x: 50, y: 92 } }; }
+  hushRain() { this.weather?.stop(); this.weather = null; }
+  drawn(puppet, matched, fresh) {
+    super.drawn(puppet, matched, fresh);
+    // Also follows a roof restored from a save or taken away with undo.
+    this.weather?.shelter(this.has('roof') ? .94 : .35);
+  }
   begin() {
+    this.weather = umbrellaRain();
+    this.weather.shelter(.35);
     const s = this.s; this.drops = Array.from({ length: 70 }, () => ({ x: Math.random(), y: Math.random() * 130, v: 95 + Math.random() * 60 })); this.count = 0; this.inside = []; this.pour = 1;
     this.bear = s.add({ img: this.img.wet, x: 0.5, y: 0, h: 27, z: 6, shadow: 10 });
     // The lit doorway lies on her house and under whoever is just going in.
@@ -41,10 +50,10 @@ export class HouseAct extends Act {
 
   async part(name) {
     const s = this.s, me = this.me;
-    if (name === 'roof') { s.play('shop_thunk'); s.shake = 0.5; await s.to(me, { sy: 1 }, 260, 'back', { sy: 0.8 }); s.pose(this.bear, this.img.wow); await s.wait(500); s.pose(this.bear, this.img.sit); }
-    else if (name === 'walls') { s.play('shop_thunk'); s.shake = 0.4; await s.to(me, { sx: 1, sy: 1 }, 260, 'back', { sx: 1.06, sy: 0.92 }); s.pose(this.bear, this.img.laugh); }
+    if (name === 'roof') { s.play('stamp_press'); s.shake = 0.5; await s.to(me, { sy: 1 }, 260, 'back', { sy: 0.8 }); s.pose(this.bear, this.img.wow); await s.wait(500); s.pose(this.bear, this.img.sit); }
+    else if (name === 'walls') { s.play('wall_step'); s.shake = 0.4; await s.to(me, { sx: 1, sy: 1 }, 260, 'back', { sx: 1.06, sy: 0.92 }); s.pose(this.bear, this.img.laugh); }
     else if (name === 'door') { s.play('door'); await this.goIn(this.bear); this.home = true; }
-    else if (name === 'window') { s.play('sparkle'); this.window = true; }
+    else if (name === 'window') { s.play('pond_drop'); this.window = true; }
     if (this.home && this.parts.size === 4 && !this.window) this.window = true;
   }
 
@@ -56,7 +65,7 @@ export class HouseAct extends Act {
   away() { const w = this.me.puppet.layer('window') ? this.spot('window').x : 1, d = this.spot('door').x; return w >= d ? -1 : 1; }
   async goIn(friend) {
     const s = this.s, d = this.spot('door'); await s.walk(friend, d.x, { ms: Math.max(260, Math.abs(friend.x - d.x) * 1900) });
-    await this.door(true); const h = friend.h; await s.to(friend, { h: Math.min(h, d.h * 0.9 || h), y: d.y }, 190); s.play('tap'); await s.to(friend, { alpha: 0 }, 260); await this.door(false); s.play('door'); s.drop(friend); this.inside.push(friend);
+    await this.door(true); const h = friend.h; await s.to(friend, { h: Math.min(h, d.h * 0.9 || h), y: d.y }, 190); await s.to(friend, { alpha: 0 }, 260); await this.door(false); s.play('door'); s.drop(friend); this.inside.push(friend);
   }
   /** Warm light where the door has swung away. */
   paintDoorway(g) {
@@ -87,9 +96,9 @@ export class HouseAct extends Act {
       const [who, h] = GUESTS[i], d = this.spot('door'), left = this.away() < 0;
       const friend = s.add({ img: this.img[who], x: left ? -0.12 : 1.12, h, z: 6, shadow: h * 0.35 });
       await s.walk(friend, d.x + this.away() * (d.w / 2 + h * 0.42 + 3) / s.wide, { ms: Math.max(620, 1050 - i * 60), bob: 3 });
-      // Knock knock. She lets them in; a friend left standing knocks again, and then the door gives.
-      s.play('knock'); this.room.hint(d.x, d.y + d.h / 2);
-      if (!(await this.forTouch(i ? 3600 : 5200))) { s.play('knock'); void s.hop(friend, {}, { high: 5, ms: 300 }); await this.forTouch(2600); }
+      // Knock knock. She lets them in; the first friend knocks again, the others hop.
+      s.play(i < 2 ? 'knock' : i % 2 ? 'wall_toe' : 'wall_step'); this.room.hint(d.x, d.y + d.h / 2);
+      if (!(await this.forTouch(i ? 3600 : 5200))) { if (!i) s.play('knock'); void s.hop(friend, {}, { high: 5, ms: 300 }); await this.forTouch(2600); }
       this.room.hint(null);
       await this.goIn(friend); this.room.count(i + 2);
       // One more inside: it bulges a little more each time.
@@ -103,11 +112,11 @@ export class HouseAct extends Act {
     const d = this.spot('door'), dada = s.add({ img: this.img.dadarun, x: this.away() < 0 ? -0.16 : 1.16, h: 46, z: 6, shadow: 13 });
     await s.walk(dada, d.x + this.away() * 9 / s.wide, { ms: 1100, bob: 2 }); await this.door(true); dada.z = 6; s.pose(dada, this.img.dadapush); s.play('squeak');
     this.room.hint(d.x, d.y + d.h / 2);
-    for (let push = 0; push < 3; push++) { await this.forTouch(1500); s.play(push < 2 ? 'stretch' : 'shop_wobble'); void s.to(dada, { x: dada.x - this.away() * 1.6 / s.wide }, 150); await s.to(me, { sx: me.sx + 0.06, rot: push % 2 ? 0.03 : -0.03 }, 120); await s.to(me, { rot: 0 }, 160); }
+    for (let push = 0; push < 3; push++) { await this.forTouch(1500); s.play(push < 2 ? 'way_tug' : 'shop_wobble'); void s.to(dada, { x: dada.x - this.away() * 1.6 / s.wide }, 150); await s.to(me, { sx: me.sx + 0.06, rot: push % 2 ? 0.03 : -0.03 }, 120); await s.to(me, { rot: 0 }, 160); }
     this.room.hint(null);
     for (let i = 0; i < 7; i++) { s.shake = 0.6; await s.to(me, { sx: me.sx + (i % 2 ? -0.05 : 0.07), sy: 1 + (i % 2 ? 0.05 : -0.04) }, 70, 'line'); }
     // POP.
-    this.phase = 'pop'; this.window = false; s.play('boing'); s.shake = 1; s.stars(me.x, 40, 14); this.pour = 0; s.drop(dada);
+    this.phase = 'pop'; this.window = false; s.play('boing'); s.shake = 1; s.stars(me.x, 40, 14); this.pour = 0; this.hushRain(); s.drop(dada);
     const everyone = [...this.inside]; this.inside = [];
     const land = [['penguin', 'penguinfall'], ['rabbit', 'rabbitfall'], ['squirrel', 'squirrelfall'], ['chick', 'chickfall']];
     void s.hop(me, { y: 0 }, { ms: 1250, high: 74 }); void s.to(me, { rot: 6.283, sx: 1, sy: 1 }, 1200, 'line');

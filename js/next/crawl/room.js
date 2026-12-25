@@ -15,7 +15,8 @@ import router, { homeButton, muteButton } from '../../world/router.js';
 import { PenInput } from '../../engine/pen.js';
 import settings from '../../state/settings.js';
 import bus from '../../world/bus.js';
-import sfx, { context as soundContext, effectsInput, isMuted } from '../../audio/sfx.js';
+import sfx from '../../audio/sfx.js';
+import { warmTine, playTine } from '../../audio/tine.js';
 import speech from '../../audio/speech.js';
 import { PHRASES } from '../../data/phrases.js';
 import { picture } from '../along/stage.js';
@@ -46,33 +47,9 @@ function dress() {
   if (link) return link.sheet ? Promise.resolve() : new Promise(done => { link.addEventListener('load', done, { once: true }); link.addEventListener('error', done, { once: true }); });
   link = Object.assign(el('', 'link'), { rel: 'stylesheet', href: './css/next/crawl.css' }); const ready = new Promise(done => { link.onload = link.onerror = done; }); document.head.append(link); return ready;
 }
-/** A Sound recording of one thumb piano tine. Her stroke supplies all the pitches. */
-let tine, warming;
-function warmTine() {
-  const c = soundContext();
-  if (tine || warming || !c?.decodeAudioData || isMuted()) return;
-  warming = fetch('assets/audio/sprout.mp3')
-    .then(r => { if (!r.ok) throw Error(); return r.arrayBuffer(); })
-    .then(bytes => c.decodeAudioData(bytes))
-    .then(buffer => { tine = buffer; })
-    .catch(() => {}).finally(() => { warming = null; });
-}
-
 function pluck(high, loud = 0.13) {
-  const c = soundContext(), out = effectsInput();
-  if (!c || !out || isMuted() || document.hidden || c.state !== 'running') return;
-  if (!tine) { warmTine(); return; }
   const pitch = 330 * 2 ** (SCALE[Math.round(clamp(high, 0, 1) * (SCALE.length - 1))] / 12);
-  const src = c.createBufferSource(), amp = c.createGain(), t = c.currentTime + .005;
-  src.buffer = tine;
-  src.playbackRate.value = pitch / 261;
-  amp.gain.setValueAtTime(loud * 1.4, t);
-  amp.gain.setTargetAtTime(0, t + .038, .079);
-  src.connect(amp).connect(out);
-  src.onended = () => { src.disconnect(); amp.disconnect(); };
-  src.start(t, tine.duration > 1.81 ? 1105 / 48000 : 0);
-  src.stop(t + .4);
-  bus.emit('sfx:cheer', { end: t + .27 });
+  playTine(pitch, loud);
 }
 
 class Garden {
@@ -88,12 +65,12 @@ class Garden {
     this.fitNow(); await Promise.all([s.place(), cat.load(), ...Object.entries(ART).map(async ([k, f]) => { this.img[k] = await picture(f); })]); if (!this.alive) return;
     s.behind = g => this.under(g); s.before = g => this.over(g); s.tick = dt => this.tick(dt);
     s.add({ z: 5, draw: () => cat.draw(s.ctx), x: 0 }).raw = true;
-    this.pen = new PenInput(this.canvas, { allowFinger: !settings.get()?.penOnly, onStrokeStart: p => this.down(p), onStrokeMove: p => this.move(p), onStrokeEnd: () => this.lift() });
+    this.pen = new PenInput(this.canvas, { allowFinger: !settings.get()?.penOnly, whenPaperMoves: 'hold', laidOut: () => [this.s.W, this.s.H], onStrokeStart: p => this.down(p), onStrokeMove: p => this.move(p), onStrokeEnd: () => this.lift() });
     this.watch = new ResizeObserver(() => { cancelAnimationFrame(this.fit); this.fit = requestAnimationFrame(() => this.fitNow()); }); this.watch.observe(root);
     this.flock = save.flock.map((b, i) => this.flyer(b, i));
     this.begin(true); this.prior = performance.now(); this.beat = t => { if (!this.alive) return; s.frame(t - this.prior); this.prior = t; this.raf = requestAnimationFrame(this.beat); }; this.raf = requestAnimationFrame(this.beat); root.dataset.ready = 'true';
   }
-  fitNow() { const W = this.root?.clientWidth, H = this.root?.clientHeight; if (!W || !H) return; if (this.pen?.activeId != null && (W !== this.s.W || H !== this.s.H)) this.lift(); this.s.layout(W, H, { x: 0, y: 0, w: W, h: H }); }
+  fitNow() { const W = this.root?.clientWidth, H = this.root?.clientHeight; if (!W || !H) return; this.turned = !!this.line; if (this.turned) return; /* never under her line */ this.s.layout(W, H, { x: 0, y: 0, w: W, h: H }); }
 
   // --------------------------------------------------------------- one stretch
   begin(first = false) {
@@ -138,7 +115,7 @@ class Garden {
     if (this.crawl.done) this.arrived();
   }
   lift() {
-    this.touched = false; bus.emit('stroke:end', {}); if (!this.line || this.phase !== 'draw') { this.line = null; return; } this.settleLine();
+    this.touched = false; bus.emit('stroke:end', {}); if (!this.line || this.phase !== 'draw') this.line = null; else this.settleLine(); if (this.turned) this.fitNow();
   }
   settleLine() {
     const { save } = this, leg = this.leg, line = this.line; this.follow(); if (this.phase !== 'draw') return; const r = this.crawl.up(); this.line = null; this.quiet = 0; if (!r) return;

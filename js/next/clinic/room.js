@@ -11,6 +11,7 @@ import sfx from '../../audio/sfx.js';
 import speech from '../../audio/speech.js';
 import { pictureOf } from '../entry.js';
 import { carry } from '../carry.js';
+import { note } from '../notes.js';
 import { CAUSES, FRIENDS, LOOK_TOOLS, HELP_TOOLS, PER_VISIT, BUSY, toolArt, cardArt, planVisit, tryHelp, restoredClinic } from './plan.js';
 import { openClaws, paintedPaw } from './claws.js';
 
@@ -66,7 +67,7 @@ class Clinic {
   next() {
     const c = this.case; this.token++; this.shine(null); this.pose('welcome'); this.bench.replaceChildren(); this.root.classList.remove('is-done');
     this.drawQueue(); if (!c) { this.finish(); return; }
-    const f = FRIENDS[c.id], why = CAUSES[c.cause]; this.friend = f; this.why = why; this.cause = c.cause; this.found = false; this.solved = false; this.rubbed = 0; this.wrong = 0; this.looked = new Set();
+    const f = FRIENDS[c.id], why = CAUSES[c.cause]; this.friend = f; this.why = why; this.cause = c.cause; this.root.classList.toggle('is-paw-turn', c.cause === 'claws'); this.found = false; this.solved = false; this.rubbed = 0; this.wrong = 0; this.looked = new Set();
     const p = this.patient = make('div', 'cl-patient' + (f.tall ? ' is-tall' : '')); p.dataset.id = c.id; p.dataset.sign = why.sign;
     this.body = make('div', 'cl-body'); this.pic = pictureOf(f.signs[why.sign], 'cl-pic'); this.pic.addEventListener('load', () => p.style.setProperty('--ratio', this.pic.naturalWidth / this.pic.naturalHeight), { once: false }); this.body.append(this.pic); p.append(this.body); this.bench.append(p);
     if (why.hides) {
@@ -140,6 +141,7 @@ class Clinic {
 
   // --------------------------------------------------------------------- helping
   help(id, spot) {
+    this.used = id;
     const result = tryHelp(this.cause, id);
     if (id === 'bandage') {
       // A bandage goes exactly where she puts it, on anybody. On the owie it is the right one.
@@ -207,7 +209,8 @@ class Clinic {
   // ----------------------------------------------------------------- all better
   better(how = '') {
     if (this.solved) return; this.solved = true; const mine = ++this.token, c = this.case;
-    this.save.cured++; if (!this.wrong) this.save.first++; this.save.last[this.why.sign] = this.cause; this.save.recent = [...this.save.recent, c.id].slice(-12); this.save.now.done++; void this.keep();
+    this.save.cured++; if (!this.wrong) this.save.first++; this.save.last[this.why.sign] = this.cause; this.save.recent = [...this.save.recent, c.id].slice(-12); this.save.now.done++;
+    this.save.done = note(this.save.done, { who: c.id, cause: this.cause, tool: how ? '' : this.used || '', ...(c.id === 'kitten' ? { marks: this.save.claws } : {}) }); void this.keep();
     this.shine(null); this.body.querySelectorAll('.cl-lens, .cl-therm').forEach(e => e.remove()); this.busyBox?.remove(); this.busyBox = null;
     this.patient.dataset.sign = 'well'; this.pic.src = this.friend.well; this.pose('joy'); sfx.play(this.friend.sound); this.hop(this.body, 1.5); this.hop(this.rayna);
     if (how === 'hug' && this.thing) { this.at(this.thing, [98, 74]); this.move(this.thing, [{ transform: 'none' }, { transform: 'translateY(-40%) rotate(-12deg)' }, { transform: 'none' }], { duration: 480, iterations: 3 }); this.later(() => { if (this.token === mine) { const h = pictureOf(ART + 'ui/heart.webp', 'cl-heart'); this.at(h, [86, 46]); this.body.append(h); sfx.play('kiss'); } }, 900); }
@@ -229,6 +232,8 @@ class Clinic {
   // -------------------------------------------- she has stopped: a hand shows, twice
   watch() {
     let shown = 0, on = 0;
+    // Arriving counts as her last touch, so a hand comes for someone who has not touched anything yet.
+    this.touched ||= performance.now() - 2000;
     const look = () => {
       const quiet = performance.now() - (this.touched || performance.now() - 2000) > 6500 && !this.solved && this.case && !document.hidden && !document.querySelector('.play-entry-cover, [role="dialog"], dialog[open]') && !router.isMoving();
       if (this.token !== on) { on = this.token; shown = 0; }

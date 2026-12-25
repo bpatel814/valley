@@ -3,6 +3,8 @@
 // Everything stands in the view's own terms (x 0..1 across it, y and h in units above the
 // ground, 100 units to its shorter side), so turning the iPad or growing from the strip
 // beside her page to the whole screen moves nothing out of place.
+import { CanvasCare, speck } from '../../world/canvas-care.js';
+
 const STOP = Symbol('stopped');
 const E = { out: u => 1 - (1 - u) ** 3, in: u => u ** 3, both: u => (u < 0.5 ? 4 * u ** 3 : 1 - (-2 * u + 2) ** 3 / 2), line: u => u, back: u => 1 + 2.7 * (u - 1) ** 3 + 1.7 * (u - 1) ** 2, bounce: u => { const n = 7.5625, d = 2.75; return u < 1 / d ? n * u * u : u < 2 / d ? n * (u -= 1.5 / d) * u + 0.75 : u < 2.5 / d ? n * (u -= 2.25 / d) * u + 0.9375 : n * (u -= 2.625 / d) * u + 0.984375; } };
 const ART = 'assets/art/final/';
@@ -116,6 +118,7 @@ export class Stage {
   }
   paint() {
     const g = this.ctx; if (!g || !this.set) return;
+    (this.care ||= new CanvasCare(this.canvas)).check(this.t);
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); g.globalAlpha = 1;
     if (this.shake && !this.calm) g.translate(Math.sin(this.t / 21) * this.shake * 7, Math.cos(this.t / 17) * this.shake * 5);
     this.paintPlace(g);
@@ -139,6 +142,7 @@ export class Stage {
     if (a.alpha <= 0) return; if (a.raw) { a.draw(g); return; }
     const x = this.X(a.x), y = this.Y(a.y);
     if (a.shadow && a.y < 40) { g.save(); g.globalAlpha = 0.16 * a.alpha * (1 - a.y / 40); g.fillStyle = '#4b3560'; g.beginPath(); g.ellipse(x, this.Y(0) + 1, a.shadow * this.u * (1 - a.y / 120), a.shadow * this.u * 0.2, 0, 0, 7); g.fill(); g.restore(); }
+    if (!a.puppet && speck(g, a.sx, a.sy)) return;
     if (a.puppet) { a.puppet.draw(g, x, y, a.size * this.u, { rot: a.rot, sx: a.sx, sy: a.sy, alpha: a.alpha, pose: a.pose || {}, from: a.from || 'base', mirror: !!a.mirror, only: a.only }); return; }
     g.save(); g.globalAlpha = a.alpha; g.translate(x, y); g.rotate(a.rot); g.scale(a.sx * (a.mirror ? -1 : 1), a.sy);
     if (a.draw) a.draw(g, this.u, a);

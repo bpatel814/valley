@@ -49,7 +49,7 @@ export class FishAct extends Act {
   /** Out of the water, over in an arc, and back in: nose first both ways. */
   async leap(to, high = 46, then = null) {
     if (this.flying) return; const s = this.s, me = this.me; this.flying = true; this.turn(to - me.x || 1); const right = to > me.x ? 1 : -1, x0 = me.x;
-    s.splash(me.x, 0, 0.8); s.play('whoosh'); let last = { x: me.x, y: me.y }; const ms = 760; let t = 0;
+    s.splash(me.x, 0, 0.8, 'pond_dip'); let last = { x: me.x, y: me.y }; const ms = 760; let t = 0;
     await s._hold(dt => { t += dt; const u = Math.min(1, t / ms); me.x = x0 + (to - x0) * u; me.y = -9 + (high + 9) * 4 * u * (1 - u) * (s.calm ? 0.5 : 1); const dx = (me.x - last.x) * s.wide, dy = me.y - last.y; if (Math.hypot(dx, dy) > 0.2) me.rot = -Math.atan2(dy, Math.abs(dx)) * right * 0.8; last = { x: me.x, y: me.y }; then?.(u); return u >= 1; });
     me.rot = 0; this.flying = false; this.goal = to; s.splash(to, 0, 1.5);
   }
@@ -71,11 +71,11 @@ export class FishAct extends Act {
     s.burst(cat.x, 26, { n: 22, colors: ['#ffffff', '#9fdff0'], size: 1.6, up: 8, out: 12, fall: 90, life: 700 }); s.play('meow'); await s.wait(700);
     // Two: he jumps too, and is not a fish.
     s.pose(cat, this.img.crouch); this.goal = 0.6; this.room.hint(0.6, 26); await s.wait(300); await this.forTouch(4600); this.room.hint(null);
-    void this.leap(0.8, 44); await s.wait(170); s.pose(cat, this.img.leap, false); cat.z = 6; await s.hop(cat, { x: 0.55, y: -16 }, { ms: 760, high: 40 }); s.splash(0.55, 0, 2.3); s.shake = 0.5; cat.alpha = 0; s.play('splash');
-    for (let i = 0; i < 4; i++) { s.play('bubble'); s.burst(0.55, -3, { n: 3, colors: ['#eafcff'], size: 1.1, up: 14, out: 3, fall: -6, life: 700 }); await s.wait(230); }
+    void this.leap(0.8, 44); await s.wait(170); s.pose(cat, this.img.leap, false); cat.z = 6; await s.hop(cat, { x: 0.55, y: -16 }, { ms: 760, high: 40 }); s.splash(0.55, 0, 2.3); s.shake = 0.5; cat.alpha = 0;
+    for (let i = 0; i < 4; i++) { if (i % 2) s.play(i === 1 ? 'pond_drop' : 'pond_lip'); s.burst(0.55, -3, { n: 3, colors: ['#eafcff'], size: 1.1, up: 14, out: 3, fall: -6, life: 700 }); await s.wait(230); }
     // Three: her fish brings him up, on its back.
     const me = this.me; this.riding = true; me.x = 0.55; me.y = -26; me.rot = 0; cat.x = 0.55; cat.h = 24; cat.z = 1.9; s.pose(cat, this.img.laugh, false); cat.alpha = 1;
-    void s.to(me, { size: 74 }, 500); s.play('slide_up'); s.splash(0.55, 0, 2); const seat = () => { cat.x = me.x; cat.y = me.y + me.size * 0.17; cat.rot = me.rot; };
+    void s.to(me, { size: 74 }, 500); s.splash(0.55, 0, 2, 'pond_dip'); const seat = () => { cat.x = me.x; cat.y = me.y + me.size * 0.17; cat.rot = me.rot; };
     const was = s.tick; s.tick = dt => { was(dt); if (this.riding) seat(); };
     await s.to(me, { y: 0 }, 620, 'back'); s.play('giggle');
     const ride = async to => { this.turn(to - me.x); const x0 = me.x, right = to > x0 ? 1 : -1; let t = 0; await s._hold(dt => { t += dt; const u = Math.min(1, t / 1500); me.x = x0 + (to - x0) * u; me.y = 1 + Math.abs(Math.sin(u * Math.PI * 2.5)) * 15 * (s.calm ? 0.4 : 1); me.rot = -Math.cos(u * Math.PI * 5) * 0.16 * right; if (Math.random() < 0.2) s.burst(me.x, 0, { n: 3, colors: ['#ffffff', '#bfe9f5'], size: 1.3, up: 18, out: 12, life: 420 }); return u >= 1; }); };

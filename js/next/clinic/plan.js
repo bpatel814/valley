@@ -3,6 +3,7 @@
 // truth, and the wrong help is funny and gives something away. Pure data and choosing.
 import { PATIENTS as OLD } from '../../data/doctor.js';
 import { cleanMarks } from '../shop/save.js';
+import { cleanNotes } from '../notes.js';
 
 const ART = 'assets/art/final/', DOC = ART + 'doctor/';
 /** `sign` is what she sees at once. The rest is what the tools find. */
@@ -81,5 +82,6 @@ export function restoredClinic(raw) {
     last: Object.fromEntries(Object.entries(s.last || {}).filter(([sign, c]) => PAIRS[sign]?.includes(c))),
     recent: (Array.isArray(s.recent) ? s.recent : []).filter(id => FRIENDS[id]).slice(-12),
     claws: cleanMarks(s.claws, 4000), // the claws as she last painted them
+    done: cleanNotes(s.done, c => okCase({ id: c.who, cause: c.cause }) ? { who: c.who, cause: c.cause, tool: typeof c.tool === 'string' ? c.tool.slice(0, 16) : '', ...(c.who === 'kitten' && Array.isArray(c.marks) ? { marks: cleanMarks(c.marks, 900) } : {}) } : null),
     now: line.length ? { line, done: Math.min(n(s.now.done), line.length) } : null };
 }

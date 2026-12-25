@@ -35,6 +35,12 @@ const STUCK_PEN_MS = 2500;       // a pen that is really down keeps reporting
 const PALM_TAP_MS = 350;         // a tool pressed this soon after the pen is the hand, not a tap
 const REST_PRESS_MS = 900;       // and a hand that lies on a tool this long is resting
 
+// Dec 24: a turned iPad or a page that lays itself out again must never cost her a line.
+const PAPER_LOOK_MS = 120;       // how often a line asks whether its paper is still there
+const PAPER_STILL_PX = 1.5;
+const PAPER_DRIFT_PX = 40;       // sliding this far between two looks is still the same place
+const TURN_LEAP_PX = 90;         // after a turn, a finger this far off has not moved: the page has
+
 // Exponential moving average over roughly the last 4 samples: alpha = 2 / (N + 1).
 const EMA_ALPHA = 0.4;
 
@@ -109,6 +115,19 @@ export function normalizeTilt(e) {
   if (!sphere || (tiltLeans && !sphereLeans)) return { ...tilt, ...sphereFromTilt(tilt.tiltX, tilt.tiltY) };
   if (!tilt || (sphereLeans && !tiltLeans)) return { ...tiltFromSphere(sphere.altitudeAngle, sphere.azimuthAngle), ...sphere };
   return { ...tilt, ...sphere };
+}
+
+/** Every sample the digitiser caught between two frames, or the event itself. */
+function samplesOf(e) {
+  const raw = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : null;
+  return raw && raw.length ? raw : [e];
+}
+const sampleOf = ev => ({ clientX: ev.clientX, clientY: ev.clientY, pressure: ev.pressure, timeStamp: ev.timeStamp });
+
+/** How far the paper has gone, and how much its size has changed, in px. */
+function paperShift(was, now) {
+  const d = (a, b) => Math.abs(a - b) || 0;
+  return { by: Math.hypot(d(was.rect.left, now.rect.left), d(was.rect.top, now.rect.top)), sized: Math.max(d(was.w, now.w), d(was.h, now.h)) };
 }
 
 const wideAsAHand = e => (Number(e?.width) >= PALM_SIZE_PX || Number(e?.height) >= PALM_SIZE_PX);
@@ -186,7 +205,7 @@ function newTrack() {
 }
 
 export class PenInput {
-  constructor(canvasEl, { onStrokeStart, onStrokeMove, onStrokeEnd, onHover, onPredict, allowFinger = true, restingTouch = false } = {}) {
+  constructor(canvasEl, { onStrokeStart, onStrokeMove, onStrokeEnd, onHover, onPredict, allowFinger = true, restingTouch = false, whenPaperMoves = "split", laidOut } = {}) {
     this.el = canvasEl;
     this.onStrokeStart = onStrokeStart || (() => {});
     this.onStrokeMove = onStrokeMove || (() => {});
@@ -196,7 +215,16 @@ export class PenInput {
     this.onPredict = typeof onPredict === "function" ? onPredict : null;
     this.allowFinger = allowFinger;
     this.restingTouch = restingTouch;
+    // The page changed size under a line. "hold": this room lays nothing out again until she
+    // lifts, so the line is finished in the frame it began in. "follow": it keeps every point
+    // in paper units and may lay itself out at any time. "split": two lines, one either side.
+    this.whenPaperMoves = whenPaperMoves;
+    // Optional: `() => [width, height]` the room last laid itself out at. For a frame or two
+    // after a turn the picture she sees is still the old one, stretched to the new paper; her
+    // finger is read against what she sees. The same goes for paper that is popping up.
+    this.laidOut = typeof laidOut === "function" ? laidOut : null;
     this._waitingTouch = null;
+    this._cut = null;             // her finger, still down, whose line something else ended
     this._unproven = new Map();   // touches that have not shown they are drawing yet
     this._stuckPen = null;        // a silent pen a finger has taken over from
 
@@ -237,17 +265,18 @@ export class PenInput {
     this._interrupt = event => {
       this._unproven.clear();
       this._memory.penDown = false;
-      if (this.activeId !== null) this._finish({ pointerId: this.activeId, type: event?.type || "interruption" }, true);
+      this._breakOff(event?.type || "interruption");
     };
     // The iPad turned over, or the window split, under a line: every later sample would
-    // land somewhere else on the paper. Keep what she drew and end the line there.
+    // land somewhere else on the paper. What she drew stays, and her finger is still down.
     this._moved = event => {
-      const was = this._strokeRect;
-      if (this.activeId === null || !was) return;
-      const now = this.el.getBoundingClientRect();
-      if (["left", "top", "width", "height"].some(side => Math.abs(now[side] - was[side]) > 1.5)) this._interrupt(event);
+      if (this.activeId === null || !this._strokeRect) return;
+      const lying = this._lying();
+      this._jolted ||= lying !== null && lying !== this._lineLying;
+      if (!this._followPaper(true)) this._breakOff(event?.type || "resize");
     };
-    this._visibility = event => { if (this._document?.hidden) this._interrupt(event); };
+    // Out of sight there may never be a lift, so nothing carries on across it.
+    this._visibility = event => { if (this._document?.hidden) { this._interrupt(event); this._cut = null; } };
     this._document?.addEventListener?.("visibilitychange", this._visibility);
     this._window?.addEventListener?.("blur", this._interrupt);
     this._window?.addEventListener?.("resize", this._moved);
@@ -276,8 +305,9 @@ export class PenInput {
     // One layout read per stroke, not one per digitiser sample (A9, Dec 9). The paper
     // cannot move under a stroke: it captures the pointer and blocks scrolling.
     const r = (track === this._draw && this._strokeRect) || this.el.getBoundingClientRect();
-    const x = e.clientX - r.left;
-    const y = e.clientY - r.top;
+    const k = track === this._draw && this._stretch;
+    const x = k ? (e.clientX - r.left) * k[0] : e.clientX - r.left;
+    const y = k ? (e.clientY - r.top) * k[1] : e.clientY - r.top;
     if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
     const t = typeof e.timeStamp === "number" && e.timeStamp > 0 ? e.timeStamp : this._now();
 
@@ -308,6 +338,94 @@ export class PenInput {
   _notePen() {
     this.lastPenAt = this._now();
     this._memory.penAt = this.lastPenAt;
+  }
+
+  // ---------------------------------------------------------- a line is never lost
+
+  /** Paper on screen to the size the room laid it out at, or null when they are the same. */
+  _stretchOf({ rect }) {
+    const size = this.laidOut?.();
+    if (!size || !(size[0] > 0 && size[1] > 0 && rect.width > 0 && rect.height > 0)) return null;
+    const k = [size[0] / rect.width, size[1] / rect.height];
+    return k.some(v => Math.abs(v - 1) > 0.005) ? k : null;
+  }
+
+  /** Is the window wider than tall? Null when nobody can say. */
+  _lying() {
+    const w = this._window?.innerWidth, h = this._window?.innerHeight;
+    return w > 0 && h > 0 ? w > h : null;
+  }
+
+  /** Where the paper is, and how big it is laid out: a tilt or a pop is not a new size. */
+  _paper() {
+    const rect = this.el.getBoundingClientRect(), { offsetWidth: w, offsetHeight: h } = this.el;
+    return { rect, w: w > 0 ? w : rect.width, h: h > 0 ? h : rect.height };
+  }
+
+  /**
+   * End the line but not her drawing. The finger is still on the glass, and when it moves
+   * again it goes on in a new line. Until December 24 it was ignored until she lifted, so a
+   * turned iPad could swallow nearly the whole of a first line.
+   */
+  _breakOff(type, paper = null) {
+    if (this.activeId === null) return;
+    const cut = { id: this.activeId, type: this.activeType, samples: [], paper: paper || this._linePaper };
+    this._finish({ pointerId: cut.id, type }, true, false, cut.id, true);
+    this._cut = cut;
+  }
+
+  /**
+   * Her finger went on after its line was ended for her. `e` is its latest move, or its lift.
+   * Nothing is drawn until two looks at the paper agree; what she did meanwhile is kept.
+   */
+  _carryOn(e, lifting = false) {
+    const cut = this._cut, paper = this._paper(), off = paperShift(cut.paper, paper);
+    if (!lifting && Math.max(off.by, off.sized) > PAPER_STILL_PX) { cut.paper = paper; return; }
+    this._cut = null;
+    const first = cut.samples[0];
+    if (!first || !this._accepts(e)) return;
+    if (cut.type === "touch" && touchNeedsProof({ penAt: this._memory.penAt, fingerAt: this._memory.fingerAt, now: this._now() })) {
+      // Beside a pen it has to show again that it is a finger, not the hand that holds it.
+      this._waitForProof(e);
+      const touch = this._unproven.get(e.pointerId);
+      touch.down = { ...sampleOf(first), pointerId: e.pointerId, pointerType: cut.type, preventDefault() {} };
+      touch.samples = cut.samples.slice(1).map(sampleOf);
+      return;
+    }
+    this._begin(e, false, first);
+    if (this.activeId === null) return;
+    for (const ev of cut.samples.slice(1)) this._add(ev);
+  }
+
+  /**
+   * Is the paper still where it was? Rooms move theirs without telling the window: a sheet
+   * sliding in, a scene laid out again a few frames after a turn. Looked at on the first
+   * move, while it keeps moving, and then about eight times a second. False when the line
+   * cannot go on where it is.
+   */
+  _followPaper(now = false) {
+    const t = this._now();
+    if (!this._strokeRect || (!now && t < this._lookAt)) return true;
+    const paper = this._paper(), off = paperShift(this._linePaper, paper);
+    if (Math.max(off.by, off.sized) <= PAPER_STILL_PX) { this._lookAt = t + PAPER_LOOK_MS; return true; }
+    const how = this.whenPaperMoves, sized = off.sized > PAPER_STILL_PX;
+    if (sized && how === "hold") { this._lookAt = Infinity; return true; }
+    if (how === "split" && (sized || off.by > PAPER_DRIFT_PX)) { this._newPaper = paper; return false; }
+    // It is only sliding, or this room follows it: her line goes on, on the paper as it lies now.
+    this._lookAt = t;
+    this._draw.x += this._strokeRect.left - paper.rect.left;   // the paper jumped, not her finger
+    this._draw.y += this._strokeRect.top - paper.rect.top;
+    this._linePaper = paper;
+    this._strokeRect = paper.rect;
+    this._stretch = this._stretchOf(paper);
+    return true;
+  }
+
+  /** The iPad was turned with her finger down: the same spot on the glass has a new address. */
+  _leapt(e) {
+    const jolted = this._jolted, tip = this._tip;
+    this._jolted = false;
+    return !!jolted && !!tip && Math.hypot(e.clientX - tip[0], e.clientY - tip[1]) > TURN_LEAP_PX;
   }
 
   /** How long the pointer that owns the paper has said nothing. */
@@ -356,8 +474,12 @@ export class PenInput {
     this._begin(e);
   }
 
-  _begin(e, guarded = false) {
+  _begin(e, guarded = false, first = e) {
     this._guarded = guarded;
+    this._cut = null;
+    this._jolted = false;
+    this._lineLying = this._lying();
+    this._lookAt = 0;
     this._heardAt = this._now();
     this.activeId = e.pointerId;
     this.activeType = e.pointerType || "mouse";
@@ -366,8 +488,10 @@ export class PenInput {
     e.preventDefault();
 
     this._draw = newTrack();
-    this._strokeRect = this.el.getBoundingClientRect();
-    const pt = this._point(e, this._draw);
+    this._linePaper = this._paper();
+    this._strokeRect = this._linePaper.rect;
+    this._stretch = this._stretchOf(this._linePaper);
+    const pt = this._point(first, this._draw);
     if (!pt) {
       this._strokeRect = null;
       this.activeId = null;
@@ -376,6 +500,7 @@ export class PenInput {
       return;
     }
     this.points = [pt];
+    this._tip = [first.clientX, first.clientY];
     this.onStrokeStart(pt, e);
   }
 
@@ -393,10 +518,7 @@ export class PenInput {
     if (!touch) return false;
     e.preventDefault();
     touch.wide ||= wideAsAHand(e);
-    const raw = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : null;
-    for (const ev of raw && raw.length ? raw : [e]) {
-      touch.samples.push({ clientX: ev.clientX, clientY: ev.clientY, pressure: ev.pressure, timeStamp: ev.timeStamp, pointerId: e.pointerId, pointerType: "touch" });
-    }
+    for (const ev of samplesOf(e)) touch.samples.push({ ...sampleOf(ev), pointerId: e.pointerId, pointerType: "touch" });
     if (touch.samples.length > 600) touch.samples.splice(1, touch.samples.length - 600);
     const travel = Math.hypot(e.clientX - touch.down.clientX, e.clientY - touch.down.clientY);
     if (!touchProven({ travel, ms: this._now() - touch.at, wide: touch.wide })) return true;
@@ -425,6 +547,7 @@ export class PenInput {
     const pt = this._point(ev, this._draw);
     if (!pt) return;
     this.points.push(pt);
+    this._tip = [ev.clientX, ev.clientY];
     this.onStrokeMove(pt, ev);
   }
 
@@ -457,6 +580,15 @@ export class PenInput {
       this._begin(e);
       return;
     }
+    if (this._cut?.id === e.pointerId) {
+      if (this.activeId === null && e.pointerType === this._cut.type && e.buttons & 1) {
+        e.preventDefault();
+        this._cut.samples.push(...samplesOf(e));
+        this._carryOn(e);
+        return;
+      }
+      this._cut = null; // only hovering now, or somebody else has the paper
+    }
     if (e.pointerId !== this.activeId) {
       // S Pen hover: the tip is above the glass, no button down. Friends look toward it.
       if (e.pointerType === "pen" && this.activeId === null && (e.buttons === 0 || e.buttons === undefined)) {
@@ -471,8 +603,13 @@ export class PenInput {
 
     // Coalesced events give every sample the digitiser captured between frames, which is
     // the difference between a smooth curve and a polygon on a fast flick.
-    const raw = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : null;
-    const events = raw && raw.length ? raw : [e];
+    const events = samplesOf(e);
+    const leapt = this._leapt(events[0]);
+    if (leapt || !this._followPaper()) {
+      this._breakOff("paper-moved", leapt ? null : this._newPaper);
+      if (this._cut) { this._cut.samples.push(...events); if (leapt) this._carryOn(e); }
+      return;
+    }
     for (const ev of events) this._add(ev);
     if (this.onPredict && this.activeId !== null && typeof e.getPredictedEvents === "function") this._foresee(e);
   }
@@ -481,7 +618,7 @@ export class PenInput {
     const rect = this._strokeRect;
     const next = e.getPredictedEvents()[0];
     if (!rect || !next) return;
-    const x = next.clientX - rect.left, y = next.clientY - rect.top;
+    const k = this._stretch || [1, 1], x = (next.clientX - rect.left) * k[0], y = (next.clientY - rect.top) * k[1];
     if (Number.isFinite(x) && Number.isFinite(y)) this.onPredict({ x, y, p: this._draw.p });
   }
 
@@ -491,6 +628,10 @@ export class PenInput {
       this._waitingTouch = null;
     }
     if (e.pointerId === this._stuckPen) this._stuckPen = null;
+    if (e.pointerId === this._cut?.id) {
+      if (this.activeId === null && this._cut.samples.length) this._carryOn(e, true);
+      this._cut = null;
+    }
     const touch = this._unproven.get(e.pointerId);
     if (touch) {
       this._weigh(e);                          // a fast line may have no move event at all
@@ -503,6 +644,8 @@ export class PenInput {
       }
     }
     if (e.pointerId !== this.activeId) return;
+    // On paper that has gone from under it, the lift itself is no longer a place on her line.
+    if (this._leapt(e) || !this._followPaper()) { this._finish({ pointerId: e.pointerId, type: "paper-moved" }, true); return; }
     this._finish(e, false);
   }
 
@@ -525,14 +668,17 @@ export class PenInput {
   _onCancel(e, takenBack = false) {
     if (this._waitingTouch?.pointerId === e.pointerId) this._waitingTouch = null;
     this._unproven.delete(e.pointerId);
+    if (takenBack && e.pointerId === this._cut?.id) this._cut = null;
     if (e.pointerId !== this.activeId) return;
+    // Capture lost with the finger still down: the line is kept, and she may go on.
+    if (!takenBack) { this._breakOff(e.type || "lost-capture"); return; }
     // The OS took the pointer away (palm gesture, system edge swipe). Keep the ink that
     // exists rather than losing the child's work; just end the stroke. The one exception:
     // while a pen is in use, a touch the system takes back is the hand it recognised.
-    this._finish(e, true, this.activeType === "touch" && this._guarded && takenBack);
+    this._finish(e, true, this.activeType === "touch" && this._guarded);
   }
 
-  _finish(e, cancelled, discarded = false, pointerId = e.pointerId) {
+  _finish(e, cancelled, discarded = false, pointerId = e.pointerId, stillDown = false) {
     // A quick line may have only down/up events. The lift position is still
     // real ink, and can be the last section missing from a completed letter.
     // Cancellation and pen pre-emption have no reliable final touch position.
@@ -557,18 +703,23 @@ export class PenInput {
     const pts = this.points;
     this.points = [];
     this._hover = newTrack();
-    try { this.el.releasePointerCapture(pointerId); } catch { /* already released */ }
-    this.onStrokeEnd(pts, { cancelled, discarded, event: e });
+    // A finger that may go on keeps the paper: its next move must arrive here.
+    if (!stillDown) try { this.el.releasePointerCapture(pointerId); } catch { /* already released */ }
+    this.onStrokeEnd(pts, { cancelled, discarded, stillDown, event: e });
   }
 
   /** Is this touch down but not inking, because it has not moved like a finger yet? */
   weighing(pointerId) { return this._unproven.has(pointerId); }
+
+  /** After an end that said `stillDown`: is that finger still there, and may it go on? */
+  get holding() { return this._cut !== null; }
 
   /** True while a stroke is in progress (used by the exit guard). */
   get drawing() { return this.activeId !== null; }
 
   destroy() {
     this._waitingTouch = null;
+    this._cut = null;
     this._unproven.clear();
     this.el.removeEventListener("pointerdown", this._down);
     this.el.removeEventListener("pointermove", this._move);

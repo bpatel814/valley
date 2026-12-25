@@ -58,6 +58,8 @@
 .is-tall.is-left .wr-friend { left: 35%; }
 .is-tall.is-finale.is-choosing .wr-others { top: auto; bottom: 3%; left: 0; right: 0; flex-direction: row; justify-content: center; translate: none; gap: 34px; }
 .is-tall.is-choosing .wr-other { width: 168px; }
+/* An upright phone: the whole tag stays on the page, and nobody stands behind the friend. */
+@media (max-width: 500px) { .is-tall .wr-friend { left: 47%; height: 28%; } .is-tall .wr-tag { left: 66%; width: 60%; height: 28%; } .is-tall .wr-other { width: 92px; } .is-tall.is-left .wr-friend { left: 38%; } .is-tall.is-choosing .wr-other { width: 124px; } }
 
 @media (max-height: 520px) {
   .wr-sheet { top: 4%; height: 62%; width: 78%; }

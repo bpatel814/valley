@@ -65,6 +65,7 @@ class Along {
     tapify(this.go, () => void this.send()); tapify(this.wish, () => this.peek());
     for (const [type, kind] of [['pointerdown', 'down'], ['pointermove', 'move'], ['pointerup', 'up'], ['pointercancel', 'up']]) this.canvas.addEventListener(type, e => this.touch(kind, e));
     this.watch = new ResizeObserver(() => { cancelAnimationFrame(this.fit); this.fit = requestAnimationFrame(() => this.arrange()); }); this.watch.observe(root);
+    this.off = bus.on('stroke:end', () => { if (this.turned) this.arrange(); });
     this.prior = performance.now(); this.tick = t => { if (!this.alive) return; this.stage.frame(t - this.prior); this.prior = t; this.raf = requestAnimationFrame(this.tick); };
     const now = this.save.now, asked = pictureById(this.params.id), back = Array.isArray(this.params.strokes);
     const resume = now && (!asked || back || asked.id === now.id) ? now : null;
@@ -75,7 +76,7 @@ class Along {
   // --------------------------------------------------------------- a picture is asked for
   async open(pic, resume = null) {
     const turn = this.turn = (this.turn || 0) + 1;
-    this.onward?.destroy(); this.onward = null; this.act = null; this.cut = null; cancelAnimationFrame(this.cutting); this.stage.clear(); this.strip?.destroy(); this.strip = null;
+    this.onward?.destroy(); this.onward = null; this.act?.hushRain?.(); this.act = null; this.cut = null; cancelAnimationFrame(this.cutting); this.stage.clear(); this.strip?.destroy(); this.strip = null;
     this.pic = pic; this.phase = 'draw'; this.peeks = 0; this.told = false; this.root.dataset.picture = pic.id;
     this.next.hidden = true; this.go.hidden = true; this.hint(null); this.tally.textContent = '';
     const made = this.save.made[pic.id] || [];
@@ -161,7 +162,7 @@ class Along {
     this.phase = 'play'; const turn = this.turn, { lines, flip } = linesFrom(this.strip.coach), own = this.pic.id === 'own', result = own ? { how: 'alone' } : this.strip.coach.result(0);
     const helped = result.how === 'helped' || this.peeks > 1, puppet = this.act.puppet;
     this.finished({ lines, flip, how: helped ? 'helped' : result.how, helped, puppet, own });
-    this.go.hidden = true; this.hush(); sfx.play('whoosh'); this.sheet.classList.add('is-given'); this.wish.hidden = true; this.root.classList.add('is-play');
+    this.go.hidden = true; this.hush(); sfx.play('sheet_swish'); this.sheet.classList.add('is-given'); this.wish.hidden = true; this.root.classList.add('is-play');
     this.strip.destroy(); this.strip = null;
     // The little scene grows to the whole screen with everybody still in it.
     this.grow = 0; const from = this.views(false), to = this.views(true); let t = 0;
@@ -229,6 +230,8 @@ class Along {
   }
   arrange() {
     if (!this.root?.clientWidth || this.grow != null) return;
+    // Her page stays where it is until she lifts.
+    this.turned = !!this.strip?._live; if (this.turned) return;
     const v = this.views(this.phase === 'play' || this.phase === 'after'); this.lay(v);
     this.root.classList.toggle('is-tall', v.tall); this.root.classList.toggle('is-left', settings.get().handedness === 'left');
     if (v.sheet) for (const [k, p] of [['left', 'x'], ['top', 'y'], ['width', 'w'], ['height', 'h']]) this.sheet.style[k] = v.sheet[p] + 'px';
@@ -238,8 +241,8 @@ class Along {
 
   async leave() { if (this.strip?._live) return false; await this.keep(); await this.saving; return true; }
   destroy() {
-    this.alive = false; for (const id of this.timers) clearTimeout(id); cancelAnimationFrame(this.raf); cancelAnimationFrame(this.fit); cancelAnimationFrame(this.cutting);
-    this.onward?.destroy(); this.watch?.disconnect(); this.stage?.clear(); this.strip?.destroy(); this.home?.destroy?.(); this.mute?.destroy?.(); this.root?.remove();
+    this.alive = false; this.off?.(); for (const id of this.timers) clearTimeout(id); cancelAnimationFrame(this.raf); cancelAnimationFrame(this.fit); cancelAnimationFrame(this.cutting);
+    this.onward?.destroy(); this.watch?.disconnect(); this.act?.hushRain?.(); this.stage?.clear(); this.strip?.destroy(); this.home?.destroy?.(); this.mute?.destroy?.(); this.root?.remove();
   }
 }
 

@@ -32,14 +32,23 @@ class StoryRoom {
     this.home = homeButton(); this.mute = muteButton(); root.append(this.shelf, this.scene, this.undo, this.book, this.again, this.home, this.mute); this.host.append(root);
     root.classList.toggle('is-left', settings.get().handedness === 'left');
     this.fill(); this.watch = new ResizeObserver(() => { root.classList.toggle('is-upright', root.clientWidth / Math.max(1, root.clientHeight) < .92); if (!this.shelf.hidden) this.paintCovers(); }); this.watch.observe(root);
+    void this.standDay();
     if (TALES.includes(params?.story)) await this.open(params.story); root.dataset.ready = 'true';
   }
   // ------------------------------------------------------------------ the shelf
   fill() {
     this.covers = TALES.map(id => { const b = press('sr-cover', LABELS[id], () => { sfx.play('chime'); void this.open(id); }); b.dataset.story = id; const c = el('', 'canvas'); b.append(c); if (this.save.now[id]) b.append(el('sr-ribbon', 'span')); return { id, b, c }; });
-    this.grid.replaceChildren(...this.covers.map(x => x.b), this.old); this.paintCovers();
+    this.grid.replaceChildren(...(this.day ? [this.day.b] : []), ...this.covers.map(x => x.b), this.old); this.paintCovers();
+  }
+  /** The book of her own day stands first, once there is anything in it. It comes when it is ready and holds nothing up. */
+  async standDay() {
+    try {
+      const [{ tonight }, { paintShut }, art] = await Promise.all([import('../day/save.js'), import('../day/book.js'), pictures({ shut: 'next/day/shut' })]), book = await tonight(); if (!this.alive || !book || !art.shut) return;
+      const b = press('sr-day-book', 'The book of my day', () => { sfx.play('chime'); void router.go('day-book'); }), c = el('', 'canvas'); b.append(c); this.day = { b, c, book, art, paintShut }; this.root.classList.add('has-day'); this.grid.prepend(b); this.paintCovers();
+    } catch (error) { console.info('[story-room] no day book', error?.name); }
   }
   paintCovers() {
+    if (this.day) { const { b, c, book, art, paintShut } = this.day, w = b.clientWidth, h = b.clientHeight; if (w && h) { const k = Math.min(2, devicePixelRatio || 1); c.width = w * k; c.height = h * k; const g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0); const high = Math.min(.96, w / h / .72); paintShut(new Brush(g, art, h), book, w / h / 2, .5 + high / 2, high); } }
     for (const { id, b, c } of this.covers || []) {
       const w = b.clientWidth, h = b.clientHeight; if (!w || !h) continue; const k = Math.min(2, devicePixelRatio || 1); c.width = w * k; c.height = h * k; const g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0);
       paintCover(id, new Brush(g, this.images, h), w / h, this.save.pages[id].at(-1) || null, w, h);

@@ -97,7 +97,7 @@ export class WordStrip {
     this._build(tools, paper);
     this.look = strokeLook.attach(this.page, { toPage: p => this.toPage(p), hand: this._hand(), bus: false, trail: lights });
     this.pen = new PenInput(this.liveCanvas, {
-      allowFinger: !settings.get()?.penOnly, restingTouch: true,
+      allowFinger: !settings.get()?.penOnly, restingTouch: true, whenPaperMoves: 'hold', laidOut: () => [this.W, this.H],
       onStrokeStart: (pt, e) => this._start(pt, e), onStrokeMove: pt => this._move(pt), onStrokeEnd: (_pts, info) => this._end(info),
     });
     this._ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { cancelAnimationFrame(this._fit); this._fit = requestAnimationFrame(() => this.relayout()); }) : null;

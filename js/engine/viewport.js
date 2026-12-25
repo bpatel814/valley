@@ -31,7 +31,7 @@ export function installViewport({ win = globalThis.window, doc = globalThis.docu
   const properties = ['--app-width', '--app-height'];
   const previous = properties.map(name => [style.getPropertyValue(name), style.getPropertyPriority(name)]);
   const listeners = [];
-  const pointers = new Set();
+  const pointers = new Map(); // on a canvas right now: id and type
   let size = null;
   let frame = null;
   let orientationTimer = null;
@@ -83,7 +83,10 @@ export function installViewport({ win = globalThis.window, doc = globalThis.docu
     blurTimer = win.setTimeout(() => { blurTimer = null; keyboardHeld = false; schedule(); }, 250);
   });
   listen(doc, 'pointerdown', event => {
-    if (event.target?.tagName === 'CANVAS') pointers.add(event.pointerId);
+    // The first finger on the glass means no other finger is. A canvas taken away under one
+    // may never have reported its lift, and the page would keep the shape it had for good.
+    if (event.isPrimary) for (const [id, type] of pointers) if (type === event.pointerType && id !== event.pointerId) { pointers.delete(id); schedule(); }
+    if (event.target?.tagName === 'CANVAS') pointers.set(event.pointerId, event.pointerType);
   }, true);
   const release = event => { if (pointers.delete(event.pointerId)) schedule(); };
   listen(win, 'pointerup', release, true);

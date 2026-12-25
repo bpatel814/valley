@@ -1,6 +1,7 @@
 // What the home shows because of what she did: who just went home with her bag, her
 // shop's sign, her newest pictures, and when it is time for the moon.
 // (Who is next at the counter belongs to the shop: js/next/shop/save.js.)
+import { newestPictures as newestInGallery } from '../state/gallery-newest.js';
 import db from '../state/db.js';
 import session from '../state/session.js';
 import { GUESTS, shopArt } from './shop/plan.js';
@@ -31,18 +32,14 @@ export function fitRound(marks, shape = 2.1) {
   return marks.map(stroke => ({ c: stroke.c, w: Math.max(30, Math.min(90, Math.round(stroke.w * shape * k))), p: stroke.p.map(place) }));
 }
 
-const isPicture = row => Number.isFinite(row?.at) && ((typeof row.png === 'string' && row.png.startsWith('data:image/')) || (typeof Blob !== 'undefined' && row.png instanceof Blob));
-/** Her newest kept pictures, newest first. */
-export async function newestPictures(count = 3, io = db) {
-  try { return ((await io.entries('gallery')) || []).map(([, row]) => row).filter(isPicture).sort((a, b) => b.at - a.at).slice(0, count); }
-  catch (_) { return []; }
-}
+/** Her newest kept pictures, newest first. A bad read hangs none. */
+export async function newestPictures(count = 3, io = db) { try { return await newestInGallery(count, io); } catch (_) { return []; } }
 /** Her own name in her own hand: her latest here, or else one kept in the old Valley. */
 async function ownName(name) { try { return (await growth(name))?.latest?.marks || null; } catch (_) { return null; } }
 export async function readHome(name = 'RAYNA') {
   const [shop, pictures, written, party] = await Promise.all([loadShop(), newestPictures(), ownName(name), loadParty()]);
   // Nobody gives a party on her very first day here: first there is one obvious thing to do.
-  const begun = shop.served > 0 || pictures.length > 0 || !!written || Object.keys(party.now.made).length > 0;
+  const begun = shop.served > 0 || pictures.length > 0 || !!written || Object.keys(party.now.made).length > 0 || party.past.length > 0;
   return { shop, pictures, written, wentHome: whoWentHome(shop), party: begun ? party : null };
 }
 

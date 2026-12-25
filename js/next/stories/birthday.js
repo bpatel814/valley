@@ -134,7 +134,7 @@ export default class Birthday {
     if (this.marks.length && this.phase !== 'blow') return;
     this.phase = 'party'; this.tools(); s.cue(250, () => { this.breath = s.clock; s.play('mandir_sniff'); }); s.cue(1250, () => { s.play('whoosh'); this.darkTo = 1; }); s.cue(1750, () => s.play('squeak')); s.cue(2300, () => s.play('shop_plop'));
     s.cue(3000, () => { this.darkTo = 0; this.guestAt = s.clock; this.age = this.stays || 'self'; this.changeAt = s.clock; s.play('market_joke'); if (this.free) this.stunt(); }); s.cue(3700, () => s.play('giggle'));
-    s.cue(5600, () => { this.guestAgain = s.clock; s.play('munch'); }); s.cue(this.stays === 'dino' ? 8600 : 6900, () => { this.phase = 'end'; this.done({ who: this.who, want: this.want, marks: this.state().marks }); });
+    s.cue(5600, () => { this.guestAgain = s.clock; s.play('munch'); }); s.cue(this.stays === 'dino' ? 8600 : 6900, () => { this.phase = 'end'; this.done({ who: this.who, want: this.want, ...(this.stays ? { stays: this.stays } : {}), marks: this.state().marks }); });
   }
 
   /** What somebody that old does at a party. */

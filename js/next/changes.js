@@ -4,9 +4,19 @@
 // BUILT_AT is stamped by `node tools/stamp-build.mjs` just before the release build
 // (then run tools/build_precache.py as always). To add a line, put a new entry on top:
 //   { at: '2026-12-25T09:30:00-05:00', title: 'Short name', play: 'One sentence a parent can act on.' }
-export const BUILT_AT = '2026-12-24T21:40:00-05:00';
+export const BUILT_AT = '2026-12-24T22:12:00-05:00';
 
 export const CHANGES = [
+  { at: '2026-12-24T22:12:00-05:00', title: 'The book of her day',
+    play: 'At night, touch the moon and the valley goes to sleep. A red book waits by the shop. Inside is what she really did today, in her own lines. Good at bedtime with Mama.' },
+  { at: '2026-12-24T22:12:00-05:00', title: 'Rangoli on Ba’s step',
+    play: 'The door inside Ba’s house. She pours one petal and it goes round the circle. Touch inside a petal to fill it. Her rangoli then lies in front of the mandir.' },
+  { at: '2026-12-24T22:12:00-05:00', title: 'Bear’s age is up to her',
+    play: 'In the birthday story the card is empty and she says how old he is. In the rain story she draws what falls from the cloud.' },
+  { at: '2026-12-24T22:12:00-05:00', title: 'A shorter Grown-ups page',
+    play: 'What she did today, her marks then and now, what’s new, a voice, a backup. Everything else is under All settings.' },
+  { at: '2026-12-24T22:12:00-05:00', title: 'Turning the iPad',
+    play: 'A line she is drawing stays whole when the screen turns.' },
   { at: '2026-12-24T21:40:00-05:00', title: 'A surprise party for Bear',
     play: 'On the path by her shop, once she has made something. He is asleep. She writes his name for the banner, draws the cake and gets a present from her shop, in any order, over as many days as she likes. Then she wakes him up.' },
   { at: '2026-12-24T21:40:00-05:00', title: 'New Year with Daddy’s rocket',

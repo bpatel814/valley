@@ -24,13 +24,15 @@ export class Paper {
     this.canvas = canvas; this.marks = marks.map(m => ({ ...m, p: m.p.map(q => [...q]) })); this.color = color; this.width = width; this.brush = brush; this.onChange = onChange;
     this.live = null; this.last = null;
     this.pen = new PenInput(canvas, {
-      onStrokeStart: pt => this.start(pt), onStrokeMove: pt => this.move(pt), onStrokeEnd: (_p, info) => this.end(info), restingTouch: true,
+      onStrokeStart: pt => this.start(pt), onStrokeMove: pt => this.move(pt), onStrokeEnd: (_p, info) => this.end(info), restingTouch: true, whenPaperMoves: 'hold',
     });
     this.observer = new ResizeObserver(() => { if (!this.live) this.paint(); }); this.observer.observe(canvas);
     this.paint();
   }
-  at(pt) { const w = this.canvas.clientWidth || 1, h = this.canvas.clientHeight || 1; return [Math.round(pt.x / w * 1000), Math.round(pt.y / h * 1000)]; }
+  /** One size for the whole of a line, even if the paper changes under it. */
+  at(pt) { const [w, h] = this.size; return [Math.round(pt.x / w * 1000), Math.round(pt.y / h * 1000)]; }
   start(pt) {
+    this.size = [this.canvas.clientWidth || 1, this.canvas.clientHeight || 1];
     this.live = { c: this.color, w: this.width, p: [this.at(pt)] }; this.marks.push(this.live); this.last = null;
     sfx.play(this.brush ? 'brush_dab' : 'ink_touch'); this.ink();
   }
@@ -43,7 +45,7 @@ export class Paper {
   // Her line lands in the same event as her finger: only the newest piece is painted.
   ink() {
     const g = this.canvas.getContext('2d'); if (!g || !this.live) return;
-    const p = this.live.p.slice(-4), w = this.canvas.clientWidth, h = this.canvas.clientHeight, r = this.canvas.width / Math.max(1, w);
+    const p = this.live.p.slice(-4), [w, h] = this.size, r = this.canvas.width / w;
     g.setTransform(r * w / 1000, 0, 0, r * h / 1000, 0, 0);
     line(g, { ...this.live, p }, h ? w / h : 1);
   }

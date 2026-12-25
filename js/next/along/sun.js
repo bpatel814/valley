@@ -56,11 +56,11 @@ export class SunAct extends Act {
     for (let day = 0; day < 3; day++) {
       // Down she goes...
       this.room.hint(me.x, this.rim - 14); let wait = 0; await s.until(() => { wait += 16; if (!this.held && (wait > 4600 || this.tapped < this.rim)) me.y -= 0.9; return me.y < this.rim - 18; }, 16000); this.room.hint(null);
-      if (!asleep) { asleep = true; s.play('snore'); s.pose(this.bear, this.img.sleep); s.pose(this.cat, this.img.catsleep); }
+      if (!asleep) { asleep = true; s.play('wall_snore'); s.pose(this.bear, this.img.sleep); s.pose(this.cat, this.img.catsleep); }
       await s.wait(900); this.room.hint(me.x, this.rim + 30); wait = 0; this.tapped = null;
       // ...and up again, and everything that was waiting grows.
       await s.until(() => { wait += 16; if (!this.held && (wait > 4200 || this.tapped > this.rim + 8)) me.y += 0.95; return me.y > this.rim + 20; }, 16000); this.tapped = null; this.room.hint(null); asleep = false;
-      s.play(day < 2 ? 'chomp' : 'cheer'); s.play('sparkle'); s.pose(this.bear, day ? this.img.wow : this.img.sit); s.pose(this.cat, day ? this.img.catwow : this.img.cat); this.room.count(day + 1);
+      s.play(day < 2 ? 'leaf_bite' : 'pond_drop'); s.pose(this.bear, day ? this.img.wow : this.img.sit); s.pose(this.cat, day ? this.img.catwow : this.img.cat); this.room.count(day + 1);
       await Promise.all(this.plants.map((p, i) => s.script(async () => { await s.wait(i * 90); await s.to(p, { h: [9, 21, 25][day] }, 620, 'back'); })));
     }
     // The third morning is enough.

@@ -1140,6 +1140,7 @@ const cuts = {
   dip: [28.246,.756], gulp: [29.082,.428], ripples: [29.590,1.09],
   wet: [30.760,.572], dab: [31.412,.41], file: [31.902,.474], fine: [32.456,.326],
   press: [32.862,.25], heel: [33.192,.33], pillow: [33.602,1.835], leaf: [35.517,.254],
+  powder: [35.851,.335], pour: [36.266,.84], clay: [37.186,.371], sweep: [37.637,.501],
 };
 let hands, fetchingHands, nextAttempt = 0, contactIndex = 0;
 const contacts = ['bead','pit','snap'];
@@ -1160,7 +1161,9 @@ function warmHands() {
     .then(r => { if (!r.ok) throw Error(); return r.arrayBuffer(); })
     .then(bytes => ac.decodeAudioData(bytes))
     .then(buffer => {
-      if (buffer.duration < 35.84 || buffer.duration > 35.93) throw Error();
+      // The bank ends one spacer after the last cut. Reject stale or partial files.
+      const expected = Math.max(...Object.values(cuts).map(([a, d]) => a + d)) + .08;
+      if (buffer.duration < expected - .012 || buffer.duration > expected + .08) throw Error();
       // Some decoders retain the MP3 priming frames. Locate the first knock.
       const pcm = buffer.getChannelData(0);
       const onset = pcm.findIndex(v => Math.abs(v) > .15) / buffer.sampleRate;
@@ -1201,6 +1204,11 @@ const gestures = {
   wall_step: ['step', 135, ['heel',.42,0,1.24]],
   wall_toe: ['step', 135, ['leaf',.68]],
   wall_snore: ['pillow_snore', 2900, ['pillow',.65]],
+  colour_trail: ['draw', 270, ['powder',.18]],
+  colour_pour: ['snow', 380, ['pour',.24]],
+  diya_set: ['tap', 170, ['clay',.41]],
+  diya_low: ['tap', 170, ['clay',.45,0,.86]],
+  broom: ['sheet_swish', 430, ['sweep',.23]],
   cat_hold: ['squeak', 430, ['held',.66]],
   cat_laugh: ['giggle', 720, ['giggle',.72,0,.94]],
   cat_chuckle: ['chuckle', 1760, ['chuckle',.69]],

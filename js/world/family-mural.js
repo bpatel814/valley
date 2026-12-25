@@ -392,7 +392,7 @@ export class FamilyMural {
     if(this.pen||this.disposed)return;
     const paperPoint=(p)=>{const r=canvas.getBoundingClientRect();return displayPointToNormal(p,r.width,r.height);};
     this.pen=new PenInput(canvas,{
-      allowFinger:!settings.get().penOnly,
+      allowFinger:!settings.get().penOnly,whenPaperMoves:"follow",
       onStrokeStart:(p)=>{
         if(this.disposed||this.saving||this.draft?.phase!=="drawing")return;
         if(turn.strokes.length>=MURAL_INPUT_CAPACITY.strokes){this.updateDrawingTools();return;}

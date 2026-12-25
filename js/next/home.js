@@ -16,6 +16,7 @@ import { PHRASES } from '../data/phrases.js';
 import { loadMapVisit } from '../state/valley-home.js';
 import settings from '../state/settings.js';
 import progress from '../state/progress.js';
+import db from '../state/db.js';
 import session from '../state/session.js';
 import art from '../world/art.js';
 import bus from '../world/bus.js';
@@ -38,12 +39,14 @@ import { saveParty } from './party/save.js';
 import { shopPicture, pictureOf, oldValleyButton, versionChip, closeNews } from './entry.js';
 
 const ART = 'assets/art/final/';
+const STANDS_FOR = { bear: 'visitor', daybook: 'customer' }; // at night, where somebody stood by day
 const FIRST_HINT_MS = 4500, HINT_EVERY_MS = 9000, REVEAL_WAIT_MS = 1500;
 const PENCIL = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M12 52 17 36 44 9q4-4 8 0l3 3q4 4 0 8L28 47Z" fill="#ffd34d" stroke="#5a3a2c" stroke-width="4" stroke-linejoin="round"/><path d="m12 52 5-16 11 11Z" fill="#fff3dc" stroke="#5a3a2c" stroke-width="4" stroke-linejoin="round"/><path d="m38 15 11 11" stroke="#5a3a2c" stroke-width="4"/></svg>';
 const node = (tag, cls) => { const n = document.createElement(tag); n.className = cls; return n; };
 let visits = 0; // how often she has come home since the game was opened
-let fromTheMoon = false; // she has just walked Bear home: the valley is still asleep
-bus.on('screen:leave', ({ id } = {}) => { fromTheMoon = id === 'moonpath'; });
+let fromTheMoon = false; // she has just walked Bear home, or read her book by the moon: the valley is still asleep
+bus.on('screen:leave', ({ id } = {}) => { fromTheMoon = id === 'moonpath' || id === 'day-book' && asleep; if (id !== 'next-home') asleep = false; });
+let asleep = false; // it was night when she went out of the door
 const settledWithin = (promise, ms) => Promise.race([promise, new Promise(done => setTimeout(done, ms))]);
 
 // Somebody is always waiting at her counter, with a picture of what they came for.
@@ -134,7 +137,7 @@ export const home = {
     this.watchSwipes();
     this.watchIdle();
     if (fromTheMoon) { this._moon.hidden = false; this.night(true, { quiet: true }); }
-    this._timers.push(setTimeout(() => void this.bringIn(), 900));
+    this._timers.push(setTimeout(() => void this.bringIn(), 900), setTimeout(() => void this.stepRangoli(), 1200));
     await settledWithin(paintingsDecoded(this._scenes[this._page].el), REVEAL_WAIT_MS);
   },
 
@@ -316,6 +319,14 @@ export const home = {
     }
     if (this._alive && isReady(party.now) && !party.now.held) { sfx.play('jingle'); this.hint(this._party); }
   },
+  /** The newest rangoli she finished lies in front of Ba's door here too. */
+  async stepRangoli() {
+    try {
+      if (!(await db.get('kv', 'next:rangoli:v1')) || !this._alive) return;
+      const { latestRangoli, paintRangoli } = await import('./rangoli/keep.js'), r = await latestRangoli(), body = this.root?.querySelector('.next-place--ba .next-body'); if (!r || !body || !this._alive) return;
+      const mat = node('canvas', 'next-rangoli'); mat.setAttribute('aria-hidden', 'true'); paintRangoli(mat, r, { size: 180 }); body.prepend(mat);
+    } catch (e) { console.info('[home] no rangoli', e?.name); }
+  },
   // The Christmas tree, or January's kite roof with Dada, stands in sight on the home
   // page for its season. The rest of the year her flower bed is over the bridge.
   addTree(scene) {
@@ -381,6 +392,8 @@ export const home = {
     this.root.classList.toggle('is-night', on);
     this._moon.setAttribute('aria-label', on ? 'Good morning, valley' : 'Good night, valley');
     this._endDusk?.();
+    this._endNight?.(); this._endNight = null;
+    if (on) void import('./home-night.js').then(m => { if (this._alive && !this._endNight && this.root?.classList.contains('is-night')) this._endNight = m.openNight(this); }).catch(() => {});
     if (!quiet) {
       speech.cancel();
       sfx.play(on ? 'ink_touch' : 'tiny_peep');
@@ -423,7 +436,7 @@ export const home = {
     root.dataset.page = pageName;
     for (const spot of this._spots) {
       const sheet = page[spot.scene] || null;
-      const wanted = sheet ? sheet[spot.id === 'bear' ? 'visitor' : spot.id] : gridSpot(page, spot.index);
+      const wanted = sheet ? sheet[STANDS_FOR[spot.id] || spot.id] : gridSpot(page, spot.index);
       if (!wanted) { spot.el.hidden = true; continue; }
       const { x, y, w, h } = placeOn(page, wanted, width, height);
       Object.assign(spot.el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px', zIndex: String(2 + Math.round(wanted.foot / page.h * 100)) });
@@ -542,7 +555,9 @@ export const home = {
   unmount() {
     this._endDusk?.();
     this._endDusk = null;
+    asleep = !!this.root?.classList.contains('is-night');
     this._alive = false;
+    this._endNight?.(); this._endNight = null;
     clearTimeout(this._hintTimer);
     document.getElementById('parent-entry')?.classList.remove('is-set-aside');
     this._resize?.disconnect();

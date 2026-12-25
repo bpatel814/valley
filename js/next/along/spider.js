@@ -60,12 +60,12 @@ export class SpiderAct extends Act {
   /** One of their three pictures, at the right size for its page. */
   put(a, pose) { const img = this.img[a.c.key + pose]; if (a.img !== img && img) { a.img = img; a.h = a.c.h * (pose === 'run' ? a.c.tall : 1); } }
   /** The first time it gets close he jumps clean over it. */
-  async over(q) { const s = this.s; q.air = true; s.play('boing'); await s.hop(q, { x: Math.max(0.09, Math.min(0.91, q.x + q.dir * 0.26)) }, { ms: 620, high: 44 }); s.play('tap'); q.air = false; q.t = 0; }
+  async over(q) { const s = this.s; q.air = true; s.play('wall_toe'); await s.hop(q, { x: Math.max(0.09, Math.min(0.91, q.x + q.dir * 0.26)) }, { ms: 620, high: 44 }); s.play('wall_step'); q.air = false; q.t = 0; }
 
   async part(name) {
     const s = this.s, me = this.me;
     if (name === 'body') { me.y = 110; s.play('fall_whistle'); await s.to(me, { y: this.low }, 700, 'bounce'); s.pose(this.cat, this.img.reach); return; }
-    s.play(/^leg/.test(name) ? 'tap' : 'pop'); this.kick = 700;
+    s.play(/^leg/.test(name) ? (this.parts.size % 2 ? 'wall_toe' : 'wall_step') : 'pond_lip'); this.kick = 700;
     // Every other leg he nearly sees it.
     const n = this.parts.size; if (name.startsWith('leg') && n % 3 === 2 && !this.look) {
       this.look = true; await s.wait(260); this.held = true; s.play('cat_zip'); await s.to(me, { y: 125 }, 260, 'in'); s.pose(this.daddy, this.img[this.cast[0].key + 'look']); await s.wait(900); s.pose(this.daddy, this.idle()); await s.wait(250); s.play('fall_whistle'); await s.to(me, { y: this.low }, 480, 'back'); this.held = false; this.look = false;
@@ -80,7 +80,7 @@ export class SpiderAct extends Act {
   /** Up onto the head, eight legs going, and down again. */
   async tickle(a, count = 0) {
     const s = this.s, me = this.me; if (this.held) return; this.held = true; a.busy = true; a.rot = 0; a.y = 0; this.put(a, 'laugh');
-    s.play('boing'); await s.hop(me, { x: a.x, y: a.h * 0.8 }, { ms: 420, high: 18 }); s.play('giggle'); if (count) this.room.count(count); s.stars(a.x, a.h + 12, 7);
+    s.play('cat_zip'); await s.hop(me, { x: a.x, y: a.h * 0.8 }, { ms: 420, high: 18 }); if (count) this.room.count(count); else s.play('cat_laugh'); s.stars(a.x, a.h + 12, 7);
     for (let i = 0; i < 6; i++) { me.rot = i % 2 ? 0.16 : -0.16; await Promise.all([s.to(a, { rot: i % 2 ? 0.1 : -0.1, sy: i % 2 ? 0.95 : 1.03 }, 130), s.wait(130)]); }
     void s.to(a, { rot: 0, sy: 1 }, 160); me.rot = 0; await s.hop(me, { x: Math.max(0.08, Math.min(0.92, a.x + (this.way || 1) * 0.16)), y: 0 }, { ms: 420, high: 14 }); s.play('tap'); this.goal = me.x; this.held = false; a.busy = false;
   }
@@ -109,7 +109,7 @@ export class SpiderAct extends Act {
     s.play('slide_up'); this.held = true; me.x = 1.35; const back = run(1.25, -0.3, 0); await s.wait(pack.length * 130 + 260); this.held = false; this.goal = -0.35; await back; await s.until(() => me.x < -0.2, 1500);
     // A heap in the middle, and who is on top?
     this.held = true; const mid = (pack.length - 1) / 2, gap = Math.min(0.2, 0.74 / pack.length); await Promise.all(pack.map(({ a, i }) => s.script(async () => { a.x = i % 2 ? 1.2 : -0.2; await s.wait(i * 120); await s.walk(a, 0.5 + (i - mid) * gap, { ms: 760, bob: 4 }); this.put(a, 'laugh'); s.play('shop_plop'); await s.to(a, { sy: 1 }, 260, 'back', { sy: 0.88 }); })));
-    const top = this.team[0]; me.x = top.x; me.y = 120; this.thread = true; s.play('fall_whistle'); await s.to(me, { y: top.h * 0.82 }, 620, 'bounce'); s.play('giggle'); s.stars(top.x, top.h + 24, 12); for (let i = 0; i < 6; i++) { s.play(i % 2 ? 'tap' : 'heel_tap'); await Promise.all(this.team.map((a, k) => s.to(a, { rot: (i + k) % 2 ? 0.09 : -0.09 }, 190))); }
+    const top = this.team[0]; me.x = top.x; me.y = 120; this.thread = true; s.play('fall_whistle'); await s.to(me, { y: top.h * 0.82 }, 620, 'bounce'); s.play('giggle'); s.stars(top.x, top.h + 24, 12); for (let i = 0; i < 6; i++) { if (i > 1) s.play(i % 2 ? 'wall_toe' : 'wall_step'); await Promise.all(this.team.map((a, k) => s.to(a, { rot: (i + k) % 2 ? 0.09 : -0.09 }, 190))); }
     for (const a of this.team) { void s.to(a, { rot: 0 }, 160); a.busy = false; } this.thread = false; await s.hop(me, { x: Math.min(0.92, top.x + 0.2), y: 0 }, { ms: 420, high: 10 }); this.goal = me.x; this.dash = 0.7; this.held = false; this.phase = 'after'; await s.wait(300);
   }
   async chase(a, i) {

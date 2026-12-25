@@ -7,6 +7,7 @@
 // then his head comes in at all the wrong heights. That joke is hers and his. It is told here
 // and nowhere else.
 import { WayScene, near, clamp, ease, lerp } from './scene.js';
+import { speck } from '../../world/canvas-care.js';
 
 const ART = { wide: { w: 1536, h: 1024, step: .798, door: [.635, .833, .298], board: [.084, .55, .238, .562] }, tall: { w: 1024, h: 1536, step: .786, door: [.603, .888, .425], board: [.122, .87, .192, .366] } };
 /** Whose door it is. Short names first; the longer ones once she has opened a few. */
@@ -106,7 +107,7 @@ export class DoorAct extends WayScene {
 
   /** The doorway itself, as a shape to look through. */
   arch(ctx) { const { L } = this, w = L.width / 2, h = L.high * L.width, r = w; ctx.beginPath(); ctx.moveTo(L.left - w, L.grass); ctx.lineTo(L.left - w, L.grass - h + r); ctx.arc(L.left, L.grass - h + r, r, Math.PI, 0); ctx.lineTo(L.left + w, L.grass); ctx.closePath(); }
-  person(id, x, y, tall, { spin = 1, turn = 0, up = 1 } = {}) { const img = this.images[id]; if (!img) return; const { ctx } = this, h = tall, w = h * img.width / img.height; ctx.save(); ctx.translate(x, y); ctx.rotate(turn); ctx.scale(spin, up); ctx.drawImage(img, -w / 2, -h, w, h); ctx.restore(); }
+  person(id, x, y, tall, { spin = 1, turn = 0, up = 1 } = {}) { const img = this.images[id]; if (!img) return; const { ctx } = this, h = tall, w = h * img.width / img.height; if (speck(ctx, spin, up)) return; ctx.save(); ctx.translate(x, y); ctx.rotate(turn); ctx.scale(spin, up); ctx.drawImage(img, -w / 2, -h, w, h); ctx.restore(); }
 
   paintInside() {
     const { ctx, L } = this, h = L.high * L.width, x = L.left, g = L.grass, t = this.show || 0, w = L.width; ctx.save(); this.arch(ctx); ctx.clip();

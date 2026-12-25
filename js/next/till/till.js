@@ -16,6 +16,13 @@ import { tillLayout } from './layout.js';
 
 const ART = 'assets/art/final/next/till/', COIN = 'assets/art/final/next/shop/coin';
 const el = (cls, tag = 'div') => Object.assign(document.createElement(tag), { className: cls });
+/** Her toy fills its card: her drawing's own box grown to the card, in a line thick enough to see on the belt. */
+export function fitted(marks) {
+  const pts = (marks || []).flatMap(m => m.p || []); if (!pts.length) return marks || [];
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const k = Math.min(3, 700 / Math.max(x1 - x0, y1 - y0, 60)), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  return marks.map(m => ({ ...m, w: Math.max(m.w * k, 48), p: m.p.map(([x, y]) => [500 + (x - cx) * k, 500 + (y - cy) * k]) }));
+}
 function pic(src, cls = '') { const i = el(cls, 'img'); i.src = src; i.alt = ''; i.draggable = false; i.decoding = 'async'; return i; }
 const put = (n, r) => Object.assign(n.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
 const calm = () => settings.get().reducedMotion || document.documentElement.classList.contains('reduced-motion') || !!matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -100,7 +107,7 @@ class Till {
   fly(n, a, b, { ms = 380, arc = 80, spin = 0, scale = 1, delay = 0 } = {}) { const f = t => `translate(${a.x + (b.x - a.x) * t}px,${a.y + (b.y - a.y) * t - Math.sin(Math.PI * t) * arc}px) translate(-50%,-50%) rotate(${spin * t}deg) scale(${1 + (scale - 1) * t})`; n.style.transform = f(1); if (calm() || !n.animate) return Promise.resolve(); return n.animate(Array.from({ length: 11 }, (_, i) => ({ transform: f(i / 10) })), { duration: ms, delay, fill: 'backwards' }).finished.catch(() => {}); }
 
   // ------------------------------------------------------------------ the belt
-  toyPic(id) { const mine = this.s.drawn.find(d => d.id === id); if (!mine) return pic(toyArt(id)); const c = el('tl-mine', 'canvas'); requestAnimationFrame(() => printMarks(c, mine.marks, { width: c.clientWidth || 110, height: c.clientHeight || 110 })); return c; }
+  toyPic(id) { const mine = this.s.drawn.find(d => d.id === id); if (!mine) return pic(toyArt(id)); const c = el('tl-mine', 'canvas'); requestAnimationFrame(() => printMarks(c, fitted(mine.marks), { width: c.clientWidth || 110, height: c.clientHeight || 110 })); return c; }
   fillBelt(from = 0) { this.toys.forEach(t => t?.el.remove()); this.toys = this.s.belt.map((id, i) => { if (!id) return null; const n = el('tl-toy'); n.append(this.toyPic(id)); const t = { id, el: n, i }; n.toy = t; this.root.insertBefore(n, this.air); return t; }); while (this.toys.length < BELT) this.toys.push(null); this.placeToys(); if (from) for (const t of this.toys) t && !calm() && t.el.animate?.([{ translate: -this.W + 'px 0' }, { translate: '0 0' }], { duration: 700, easing: 'cubic-bezier(.2,.7,.3,1)' }); }
   spot(i) { const b = this.L.belt, w = b.w * (this.L.tall ? .8 : .86); return { x: b.x + w * (i + .5) / BELT + b.w * .02, y: b.y + b.h * .42 }; }
   placeToys() { if (!this.L) return; const size = Math.min(this.L.belt.h * .74, this.L.belt.w / BELT * .8); this.root.style.setProperty('--toy', size + 'px'); for (const t of this.toys) if (t && this.held?.toy !== t) { const p = this.spot(t.i); t.el.style.transform = `translate(${p.x}px,${p.y}px) translate(-50%,-50%)`; } }

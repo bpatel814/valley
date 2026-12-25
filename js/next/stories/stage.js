@@ -3,6 +3,7 @@
 // Space: 1 = the short side of the screen, y down. The same story fits both ways round.
 import sfx from '../../audio/sfx.js';
 import speech, { hasLocalLine } from '../../audio/speech.js';
+import { CanvasCare, speck } from '../../world/canvas-care.js';
 import { PenInput } from '../../engine/pen.js';
 import settings from '../../state/settings.js';
 import { countKey } from './counting.js';
@@ -32,6 +33,7 @@ async function englishTens() { const set = new Set(); await Promise.all(Array.fr
 const el = (cls, tag = 'div') => Object.assign(document.createElement(tag), { className: cls });
 
 /** Painting helpers over one 2d context, in story units. */
+const FLECKS = [[.27, .1, .13, [0, .8, 0, 2.3, 0, .35, 0, 1.6]], [-.1, .28, .1, [0, 1.1, 0, .3, 0, 2.7, 0, .7]], [-.28, -.11, .14, [0, 3.1, 0, .5, 0, 1.4]], [.12, -.27, .09, [0, .45, 0, 1.9, 0, .6, 0, 2.6]], [0, 0, .11, [0, 1.7, 0, 3.3, 0, .9]]];
 export class Brush {
   constructor(ctx, images, S = 1) { Object.assign(this, { ctx, images, S }); }
   cover(key, W, H, foot = .5) { const img = this.images[key]; if (!img) return; const k = Math.max(W / img.width, H / img.height); this.ctx.drawImage(img, (W - img.width * k) / 2, (H - img.height * k) * foot, img.width * k, img.height * k); }
@@ -41,7 +43,9 @@ export class Brush {
     const { ctx, S } = this, W = (w || h * img.width / img.height) * S, H = (h || w * img.height / img.width) * S;
     ctx.save(); ctx.translate(x * S, y * S);
     if (shade) { ctx.save(); ctx.scale(1, .18); ctx.fillStyle = 'rgba(52,32,26,.26)'; ctx.beginPath(); ctx.arc(0, 0, W * shade, 0, TAU); ctx.fill(); ctx.restore(); }
-    if (angle) ctx.rotate(angle); ctx.globalAlpha *= alpha; ctx.scale((flip ? -1 : 1) * sx * W / img.width, sy * H / img.height); ctx.drawImage(img, -u * img.width, -v * img.height); ctx.restore();
+    const kx = (flip ? -1 : 1) * sx * W / img.width, ky = sy * H / img.height;
+    if (!speck(ctx, kx, ky)) { if (angle) ctx.rotate(angle); ctx.globalAlpha *= alpha; ctx.scale(kx, ky); ctx.drawImage(img, -u * img.width, -v * img.height); }
+    ctx.restore();
     return { w: W / S, h: H / S };
   }
   trace(pts, map = p => p) {
@@ -50,11 +54,14 @@ export class Brush {
     for (let i = 1; i < q.length - 1; i++) ctx.quadraticCurveTo(q[i][0], q[i][1], (q[i][0] + q[i + 1][0]) / 2, (q[i][1] + q[i + 1][1]) / 2);
     if (q.length > 1) ctx.lineTo(...q.at(-1));
   }
-  /** Her line, exactly as she drew it: wax, a brown edge, a little shine. */
+  /** Her line, exactly as she drew it: wax, a brown edge, pale flecks. */
   ink(pts, color, width = .02, { map, alpha = 1, edge = true } = {}) {
     if (!pts?.length) return; const { ctx, S } = this; ctx.save(); ctx.globalAlpha *= alpha; ctx.lineCap = ctx.lineJoin = 'round'; this.trace(pts, map);
     if (edge) { ctx.strokeStyle = '#4b2c25'; ctx.lineWidth = (width + .009) * S; ctx.stroke(); }
-    ctx.strokeStyle = color; ctx.lineWidth = width * S; ctx.stroke(); ctx.strokeStyle = 'rgba(255,248,228,.42)'; ctx.lineWidth = width * .22 * S; ctx.setLineDash([width * S * 1.1, width * S * .8]); ctx.stroke(); ctx.restore();
+    ctx.strokeStyle = color; ctx.lineWidth = width * S; ctx.stroke(); ctx.strokeStyle = 'rgba(255,248,228,.55)';
+    // Wax flecks where the paper shows through: round dots, uneven, never in a row, so they do not look sewn.
+    const u = width * S; for (const [x, y, dot, gaps] of FLECKS) { ctx.lineWidth = Math.max(.8, u * dot); ctx.setLineDash(gaps.map(d => d * u + .01)); ctx.translate(x * u, y * u); ctx.stroke(); ctx.translate(-x * u, -y * u); }
+    ctx.restore();
   }
   puff(x, y, r, k, color = '255,255,255') { const { ctx, S } = this; ctx.save(); for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; ctx.beginPath(); ctx.arc((x + Math.cos(a) * r * (.35 + k)) * S, (y + Math.sin(a) * r * (.3 + .8 * k)) * S, r * S * (.42 - .3 * k), 0, TAU); ctx.fillStyle = `rgba(${color},${.95 * (1 - k)})`; ctx.fill(); } ctx.restore(); }
   dot(x, y, r, color) { const { ctx, S } = this; ctx.beginPath(); ctx.arc(x * S, y * S, r * S, 0, TAU); ctx.fillStyle = color; ctx.fill(); }
@@ -66,7 +73,7 @@ export class Stage {
     this.host = host; this.alive = true; this.changed = changed; this.cues = []; this.clock = 0; this.calm = calm(); this.images = {};
     this.back = el('sr-back', 'canvas'); this.top = el('sr-stage', 'canvas'); host.append(this.back, this.top);
     this.ctx = this.top.getContext('2d'); this.brush = new Brush(this.ctx, this.images);
-    this.pen = new PenInput(this.top, { allowFinger: !settings.get().penOnly, restingTouch: true, onStrokeStart: p => this.down(p), onStrokeMove: p => this.move(p), onStrokeEnd: (_a, info) => this.up(info) });
+    this.pen = new PenInput(this.top, { allowFinger: !settings.get().penOnly, restingTouch: true, whenPaperMoves: 'hold', laidOut: () => [this.W, this.H], onStrokeStart: p => this.down(p), onStrokeMove: p => this.move(p), onStrokeEnd: (_a, info) => this.up(info) });
     this.taps = quickTaps(this.top, this.pen, p => { if (this.alive && !this.hand) { this.down(p); this.up({}); } });
     this.off = bus.on('settings:changed', () => this.pen?.setAllowFinger(!settings.get().penOnly));
     this.watch = new ResizeObserver(() => { if (this.hand) this.turned = true; else this.arrange(); }); this.watch.observe(host);
@@ -99,6 +106,7 @@ export class Stage {
     if (!this.story || document.hidden || session.isBreakLocked?.()) return;
     this.clock += dt; const due = this.cues.filter(c => c.at <= this.clock).sort((a, b) => a.at - b.at); if (due.length) { this.cues = this.cues.filter(c => c.at > this.clock); for (const c of due) if (this.story) c.fn(); }
     if (!this.story) return; this.story.update?.(dt, this.clock);
+    (this.care ||= new CanvasCare(this.top, { back: this.back, repaint: () => this.repaint() })).check(now, !!this.hand);
     const g = this.ctx; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.top.width, this.top.height); g.setTransform(this.ratio, 0, 0, this.ratio, 0, 0); this.story.paint(this.brush, this.clock); this.paintHand(now);
   }
   /** The showing hand: along a road, or tapping. The same one everywhere. */

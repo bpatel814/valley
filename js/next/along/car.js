@@ -31,7 +31,7 @@ export class CarAct extends Act {
     const s = this.s, me = this.me;
     if (name === 'body') { s.play('shop_thunk'); await s.to(me, { sy: 1 }, 300, 'back', { sy: 0.8 }); }
     else if (name === 'top') { s.play('pop'); s.pose(this.mama, this.img.cheer); await s.to(me, { sx: 1 }, 300, 'back', { sx: 1.07 }); }
-    else { s.play('boing'); await s.to(me, { sy: 1 }, 380, 'back', { sy: 0.86 }); if (this.has('wheel') && this.has('other wheel')) { this.speed = 5; await s.to(me, { x: 0.6 }, 500); this.speed = -5; await s.to(me, { x: 0.52 }, 500); this.speed = 0; s.play('beep'); } }
+    else { s.play('market_fix'); await s.to(me, { sy: 1 }, 380, 'back', { sy: 0.86 }); if (this.has('wheel') && this.has('other wheel')) { this.speed = 5; await s.to(me, { x: 0.6 }, 500); this.speed = -5; await s.to(me, { x: 0.52 }, 500); this.speed = 0; s.play('market_roll'); } }
   }
   touch(kind, at) { if (kind === 'down') { this.taps++; if (this.phase === 'after') { this.s.play('beep'); void this.s.script(async () => { await this.s.to(this, { jump: 7 }, 140, 'out'); await this.s.to(this, { jump: 0 }, 240, 'bounce'); }); } } if (this.phase === 'drive') if (kind !== 'up') this.pull = Math.max(this.pull ?? 0, at.x + 0.1); }
 
@@ -42,7 +42,7 @@ export class CarAct extends Act {
       idle += dt; const free = idle > 4200, to = this.pull != null ? Math.max(me.x, Math.min(x + 0.05, this.pull)) : free ? x : me.x, far = to - me.x;
       if (this.pull != null) { idle = Math.min(idle, 3000); }
       const v = Math.min(0.42, Math.max(0, far) * 3.2) * (far > 0.004 ? 1 : 0), dx = v * dt / 1000; me.x += dx; this.speed = v * s.wide / (11 * me.size / 100) ;
-      humming += dt; if (v > 0.05 && humming > 330) { humming = 0; s.play('patter'); if (Math.abs(this.bump) > 0.7) s.burst(me.x - 0.14, 1, { n: 2, colors: ['#e9d3b4'], size: 1.4, up: 9, out: 7, life: 420 }); }
+      humming += dt; if (v > 0.05 && humming > 1050) { humming = 0; s.play('market_roll'); if (Math.abs(this.bump) > 0.7) s.burst(me.x - 0.14, 1, { n: 2, colors: ['#e9d3b4'], size: 1.4, up: 9, out: 7, life: 420 }); }
       return me.x >= x - 0.006 || (ms -= dt) <= 0;
     });
     this.room.hint(null); this.speed = 0; this.phase = 'play';
@@ -67,7 +67,7 @@ export class CarAct extends Act {
     }
     // Off the last little hill, a stop, and the whole tower keeps going.
     await this.driveTo(0.72); s.play('squeak'); s.shake = 0.6; this.tip = 0; void s.to(this, { tip: 0.16 }, 160); const n2 = this.stack.length;
-    this.stack.forEach((r, k) => { r.loose = true; r.z = 7 + k * 0.1; void s.script(async () => { await s.wait(k * 60); const land = 0.94 - (n2 - 1 - k) * (0.72 / Math.max(1, n2 - 1)); await s.hop(r, { x: Math.max(0.06, land), y: 0 }, { ms: 700 + k * 70, high: 22 + k * 6 }); const fall = this.img[r.who + 'fall']; if (fall) s.pose(r, fall, false); r.rot = 0; r.shadow = r.h * 0.35; s.play(k % 2 ? 'pop' : 'shop_plop'); s.burst(r.x, 1, { n: 7, colors: ['#ffe2a6', '#ffffff'], size: 1.7, up: 16, out: 16, life: 520 }); await s.to(r, { sy: 1 }, 300, 'back', { sy: 0.65 }); }); });
+    this.stack.forEach((r, k) => { r.loose = true; r.z = 7 + k * 0.1; void s.script(async () => { await s.wait(k * 60); const land = 0.94 - (n2 - 1 - k) * (0.72 / Math.max(1, n2 - 1)); await s.hop(r, { x: Math.max(0.06, land), y: 0 }, { ms: 700 + k * 70, high: 22 + k * 6 }); const fall = this.img[r.who + 'fall']; if (fall) s.pose(r, fall, false); r.rot = 0; r.shadow = r.h * 0.35; s.play(k % 2 ? 'wall_toe' : 'wall_step'); s.burst(r.x, 1, { n: 7, colors: ['#ffe2a6', '#ffffff'], size: 1.7, up: 16, out: 16, life: 520 }); await s.to(r, { sy: 1 }, 300, 'back', { sy: 0.65 }); }); });
     await s.wait(420); await s.to(this, { tip: 0 }, 260, 'back'); this.stack = [];
     // And the wheels go home by themselves.
     await s.wait(700); for (const [layer, to] of [['front', 1.2], ['back', -0.2]]) {

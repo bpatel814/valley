@@ -22,6 +22,7 @@ import { Sparks } from './sparks.js';
 
 export const ART = 'assets/art/final/';
 const SCRIPT = { newyear: () => import('./newyear.js'), bear: () => import('./bear.js') };
+const CHILD = { veer: .75, ishan: .57 }; // the children are painted as tall as the grown-ups
 const HINT_FIRST = 6500, HINT_AGAIN = 13000;
 export const make = (tag, cls = '', html = '') => { const el = document.createElement(tag); if (cls) el.className = cls; if (html) el.innerHTML = html; return el; };
 export const press = (cls, label) => { const b = make('button', cls); b.type = 'button'; b.setAttribute('aria-label', label); return b; };
@@ -42,6 +43,8 @@ export class Place {
   wait(ms) { return new Promise(done => this.later(done, ms)); }
   get calm() { return prefersReducedMotion(); }
   get tall() { return this.root.clientHeight > this.root.clientWidth; }
+  /** Which of the three pages this is: on its side, upright, or a phone held upright. */
+  get shape() { const k = this.root.clientWidth / this.root.clientHeight; return k > 1 ? 0 : k > .6 ? 1 : 2; }
   move(el, frames, opts) { return this.calm ? null : el?.animate?.(frames, opts) || null; }
   async glide(el, frames, opts) { const m = this.move(el, frames, opts); if (m) await m.finished.catch(() => {}); if (!this.alive) await new Promise(() => {}); }
   play(name, scene) { try { sfx.play(name, scene); } catch { /* quiet is fine */ } }
@@ -54,7 +57,7 @@ export class Place {
     this.save = save; this.now = save.now; this.spec = PARTIES[this.now.id];
     this.script = (await SCRIPT[this.now.id]()).default; if (!this.alive) return;
     const root = this.root = make('main', 'next-party'); root.dataset.party = this.now.id; this.host.setAttribute('aria-label', this.spec.label);
-    root.append(pictureOf(ART + 'next/party/yard.webp', 'np-yard is-wide'), pictureOf(ART + 'next/party/yard-tall.webp', 'np-yard is-tall'));
+    root.append(pictureOf(ART + 'next/party/yard.webp', 'np-yard is-wide'), pictureOf(ART + 'next/party/yard-near.webp', 'np-yard is-tall'), pictureOf(ART + 'next/party/yard-tall.webp', 'np-yard is-phone'));
     this.dusk = make('div', 'np-dusk'); for (let i = 0; i < 34; i++) { const s = make('i'); s.style.cssText = `left:${(i * 37 + 9) % 98}%;top:${(i * i * 5 + i * 11) % 44}%;--late:${(i * 83 % 40) / 10}s;--big:${3 + i * 5 % 4}px`; this.dusk.append(s); }
     this.sky = make('canvas', 'np-sky'); this.behind = make('div', 'np-behind'); this.rope = make('div', 'np-rope'); this.floor = make('div', 'np-floor'); this.air = make('div', 'np-air');
     this.hand = pictureOf(ART + 'ui/hand.webp', 'next-hand'); this.hand.hidden = true; this.home = homeButton(); this.mute = muteButton();
@@ -71,8 +74,8 @@ export class Place {
   }
 
   // ------------------------------------------------------------------ where things stand
-  /** `spots`: [x, foot, height] in hundredths of the yard, on its side and upright. */
-  at(el, [wide, tall]) { el.classList.add('np-at'); for (const [k, s] of [['w', wide], ['t', tall]]) { el.style.setProperty(`--${k}x`, s[0] + '%'); el.style.setProperty(`--${k}f`, 100 - s[1] + '%'); el.style.setProperty(`--${k}h`, s[2] + '%'); } el.style.zIndex = Math.round((this.tall ? tall : wide)[1]); return el; }
+  /** `spots`: [x, foot, height] in hundredths of the yard: on its side, upright, on an upright phone. */
+  at(el, [wide, tall, phone = tall]) { el.classList.add('np-at'); for (const [k, s] of [['w', wide], ['t', tall], ['p', phone]]) { el.style.setProperty(`--${k}x`, s[0] + '%'); el.style.setProperty(`--${k}f`, 100 - s[1] + '%'); el.style.setProperty(`--${k}h`, s[2] + '%'); } el.style.zIndex = Math.round([wide, tall, phone][this.shape][1]); return el; }
   prop(src, spots, cls = '', on = this.floor) { const el = this.at(make('span', 'np-prop ' + cls), spots); el.append(pictureOf(ART + src)); on.append(el); return el; }
   /** An empty place she can fill. The script says where; what stands in it is hers. */
   need(kind, spots, cls = '', on = this.floor) { const b = press('np-need np-need--' + kind + ' ' + cls, needsOf(this.now.id).find(n => n.kind === kind).label); if (spots) this.at(b, spots); const inner = make('span', 'np-inner'); b.append(inner); on.append(b); b.addEventListener('click', () => this.tapNeed(kind)); this.needs.set(kind, { b, inner }); return b; }
@@ -82,13 +85,13 @@ export class Place {
     if (made) inner.append(thing(need.kind, made)); this.script.dress?.(this, need.kind, made, inner);
   }
 
-  person(id, spots, { pose = 'standing', on = this.floor, size, art, label = id, tap } = {}) {
+  person(id, spots, { pose = 'standing', on = this.floor, size, art, extra = {}, label = id, tap } = {}) {
     const b = press('np-person', label); b.dataset.who = id; this.at(b, spots); const body = make('span', 'np-body'), img = make('img'); img.alt = ''; img.draggable = false; body.append(img); b.append(body); on.append(b);
-    const p = { id, b, body, img, base: pose, own: !!art, art: art || (name => personPose(id, name)), size: size || (name => POSE_SIZE[id + '/' + name] || 1) }; this.people.set(id, p); this.wear(p, pose);
-    b.addEventListener('click', () => { if (this.busy) return; if (tap) tap(p); else { this.play(sfx.familyCue?.(id) || 'pop'); this.hop(id); } });
+    const p = { id, b, body, img, base: pose, extra, own: !!art, art: art || (name => personPose(id, name)), size: size || (name => POSE_SIZE[id + '/' + name] || CHILD[id] || 1) }; this.people.set(id, p); this.wear(p, pose);
+    b.addEventListener('click', () => { if (this.phase === 'show') return; if (tap && !this.busy) tap(p); else { this.play(sfx.familyCue?.(id) || 'pop'); this.hop(id); } });
     return p;
   }
-  wear(p, pose) { const name = p.own ? pose : poseFor(p.id, pose); p.img.src = p.art(name); p.b.style.setProperty('--size', p.size(name)); p.now = pose; }
+  wear(p, pose) { const own = p.extra[pose], name = p.own ? pose : poseFor(p.id, pose); p.img.src = own ? own[0] : p.art(name); p.b.style.setProperty('--size', own ? own[1] : p.size(name)); p.b.style.setProperty('--shift', (own?.[2] || 0) + '%'); p.b.style.setProperty('--lift', (own?.[3] || 0) + '%'); p.now = pose; }
   /** A pose for a moment, or (no `ms`) from now on. */
   pose(id, name, ms = 0) { const p = this.people.get(id); if (!p) return; this.drop(p.back); this.wear(p, name); if (ms) p.back = this.later(() => this.wear(p, p.base), ms); else p.base = name; }
   hop(id, k = 1) { const el = typeof id === 'string' ? this.people.get(id)?.body : id; return this.move(el, [{ transform: 'none' }, { transform: 'scale(1.07,.9)', offset: .2 }, { transform: `translateY(${-8 * k}%) scale(.96,1.06)`, offset: .5 }, { transform: 'none' }], { duration: 430, easing: 'ease-out' }); }
@@ -103,14 +106,19 @@ export class Place {
 
   // ------------------------------------------------------------------ what is missing
   async tapNeed(kind) {
-    if (this.busy || this.leaving) return;
+    if (this.leaving) return;
     const need = needsOf(this.now.id).find(n => n.kind === kind), { b, inner } = this.needs.get(kind);
-    if (this.now.made[kind]) { this.play('pop'); this.hop(inner, 1.2); await this.once(() => this.script.again?.[kind]?.(this)); return; }
+    // An empty place answers at once, whatever joke is still running. What she made can wait its turn.
+    if (this.now.made[kind]) { if (this.busy) return; this.play('pop'); this.hop(inner, 1.2); await this.once(() => this.script.again?.[kind]?.(this)); return; }
     this.play('pop'); this.hop(inner, 1); this.pose(this.spec.host, 'cheer', 900);
     if (need.pick) { await this.choose(need, b); return; }
     await this.go(need, need.word ? { word: need.word } : need.id ? { id: need.id } : {});
   }
-  async go(need, params) { if (this.leaving) return; this.leaving = true; await this.wait(this.calm ? 40 : 320); if (!await sendFor(need.route, params)) { this.leaving = false; this.play('shop_hmm'); this.hop(this.needs.get(need.kind).inner, .6); } }
+  async go(need, params) {
+    if (this.leaving) return; this.leaving = true;
+    if (this.arriving) { Object.assign(this.arriving, { seen: true, home: true }); await saveParty(this.save); }
+    await this.wait(this.calm ? 40 : 320); if (!await sendFor(need.route, params)) { this.leaving = false; this.play('shop_hmm'); this.hop(this.needs.get(need.kind).inner, .6); }
+  }
   /** The rocket could carry anything: two ideas and a clean sheet. */
   async choose(need, b) {
     if (this.bubble) { this.bubble.remove(); this.bubble = null; return; }
@@ -129,7 +137,7 @@ export class Place {
   async arrivals() {
     const fresh = needsOf(this.now.id).filter(n => this.now.made[n.kind] && !this.now.made[n.kind].seen).sort((a, b) => this.now.made[a.kind].at - this.now.made[b.kind].at);
     if (fresh.length) await this.once(async () => {
-      for (const need of fresh) { const { b } = this.needs.get(need.kind); await this.script.arrive[need.kind](this, b); b.classList.remove('is-coming'); Object.assign(this.now.made[need.kind], { seen: true, home: true }); void saveParty(this.save); await this.wait(350); }
+      for (const need of fresh) { const { b } = this.needs.get(need.kind); this.arriving = this.now.made[need.kind]; await this.script.arrive[need.kind](this, b); b.classList.remove('is-coming'); Object.assign(this.now.made[need.kind], { seen: true, home: true }); this.arriving = null; void saveParty(this.save); await this.wait(350); }
     });
     if (this.now.held) { this.phase = 'after'; await this.once(() => this.script.after(this)); return; }
     if (isReady(this.now)) { await this.once(() => this.evening()); return; }
@@ -137,7 +145,7 @@ export class Place {
   }
   async evening() { this.phase = 'ready'; await this.script.ready(this); }
   /** It has really happened. From here on it is hers to do again, today. */
-  async held() { this.now.held = this.now.held || todayKey(); this.now.times++; this.phase = 'after'; if (this.now.id === 'newyear' && this.now.made.picture) this.save.sky = [...this.save.sky.filter(l => JSON.stringify(l) !== JSON.stringify(this.now.made.picture.lines)), this.now.made.picture.lines].slice(-3); await saveParty(this.save); }
+  async held() { if (!this.now.held) this.now.heldAt = Date.now(); this.now.held = this.now.held || todayKey(); this.now.times++; this.phase = 'after'; if (this.now.id === 'newyear' && this.now.made.picture) this.save.sky = [...this.save.sky.filter(l => JSON.stringify(l) !== JSON.stringify(this.now.made.picture.lines)), this.now.made.picture.lines].slice(-3); await saveParty(this.save); }
 
   // ------------------------------------------------------------------ she has stopped
   watch() {
@@ -145,7 +153,7 @@ export class Place {
     const look = () => {
       if (phase !== this.phase) { phase = this.phase; shown = 0; }
       const still = performance.now() - this.touched > (shown ? HINT_AGAIN : HINT_FIRST) && !this.busy && !this.leaving && !document.hidden && !document.querySelector('.play-entry-cover, [role="dialog"], dialog[open]') && !router.isMoving();
-      if (still && shown < 2 && ['build', 'ready'].includes(this.phase)) { shown++; this.touched = performance.now(); const el = this.bubble?.firstChild || this.target?.() || (this.phase === 'build' && this.needs.get(missing(this.now)[shown % Math.max(1, missing(this.now).length)]?.kind)?.b); if (el) this.point(el); }
+      if (still && shown < 2 && (['build', 'ready'].includes(this.phase) || this.phase === 'after' && this.target?.())) { shown++; this.touched = performance.now(); const el = this.bubble?.firstChild || this.target?.() || (this.phase === 'build' && this.needs.get(missing(this.now)[shown % Math.max(1, missing(this.now).length)]?.kind)?.b); if (el) this.point(el); }
       this.later(look, 1200);
     };
     this.later(look, 2500);

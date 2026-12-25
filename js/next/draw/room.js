@@ -8,6 +8,7 @@ import bus from '../../world/bus.js';
 import sfx from '../../audio/sfx.js';
 import speech, { say } from '../../audio/speech.js';
 import { PHRASES } from '../../data/phrases.js';
+import { CanvasCare } from '../../world/canvas-care.js';
 import { PenInput } from '../../engine/pen.js';
 import { attach as attachLook } from '../stroke-look.js';
 import { createNightSound } from '../../world/night-sound.js';
@@ -87,12 +88,12 @@ class DrawRoom {
     this.ctx = this.stage.getContext('2d');
     this.look = attachLook(this.lookHost, { toPage: p => { const [x, y] = this.act.L.toPage([p[0] ?? p.x, p[1] ?? p.y]); return { x, y }; }, bus: false, trail: false, surface: 'scene' });
     this.pen = new PenInput(this.stage, {
-      allowFinger: !settings.get().penOnly, restingTouch: true,
+      allowFinger: !settings.get().penOnly, restingTouch: true, whenPaperMoves: 'hold', laidOut: () => [this.W, this.H],
       onStrokeStart: pt => this.down(pt), onStrokeMove: pt => this.move(pt), onStrokeEnd: (_pts, info) => this.up(info),
     });
     this.offs = [bus.on('coach:miss', () => this.act?.miss?.()), bus.on('settings:changed', () => this.pen?.setAllowFinger(!settings.get().penOnly))];
     this.newAct(first, save.now);
-    this.resize = new ResizeObserver(() => { if (!this.pen?.drawing) this.arrange(); }); this.resize.observe(root);
+    this.resize = new ResizeObserver(() => { if (!this.pen?.drawing) this.arrange(); else this.moved = true; }); this.resize.observe(root);
     this.arrange(); this.act.greet(); this.mark(); root.dataset.ready = 'true'; this.cover?.remove(); this.cover = null;
     this.prior = performance.now(); this.tick = this.tick.bind(this); this.raf = requestAnimationFrame(this.tick);
   }
@@ -138,8 +139,7 @@ class DrawRoom {
   }
   move(pt) { if (this.idle) return; this.act.extend(this.act.L.toGap(pt.x, pt.y)); sfx.scratch?.(pt.v); }
   up(info) {
-    if (this.idle) { this.idle = false; return; }
-    sfx.stopScratch?.(); this.act.lift(info.discarded); bus.emit('stroke:end', { screen: 'draw-room' }); this.mark();
+    if (this.idle) this.idle = false; else { sfx.stopScratch?.(); this.act.lift(info.discarded); bus.emit('stroke:end', { screen: 'draw-room' }); this.mark(); }
     if (this.moved) this.arrange();
   }
 
@@ -239,6 +239,7 @@ class DrawRoom {
     const dt = Math.min(48, now - this.prior); this.prior = now;
     if (document.hidden || this.sleep || session.isBreakLocked?.()) return;
     this.act.update(dt);
+    (this.care ||= new CanvasCare(this.stage, { back: this.back, repaint: () => this.paintBack() })).check(now, !!this.pen?.drawing);
     const g = this.ctx; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.stage.width, this.stage.height); g.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
     this.act.paint();
   }

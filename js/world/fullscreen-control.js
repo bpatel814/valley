@@ -32,12 +32,15 @@ export function placeBeside(mute, viewportWidth, others = [], gap = GAP) {
   if (!blocker(left, top)) return { left, top, size };
   const under = { left: Math.round(mute.left + (mute.width - size) / 2), top: Math.round(mute.top + mute.height + gap), size };
   if (!blocker(under.left, under.top)) return under;
-  for (let tries = 0; tries < 4; tries++) {
+  // A card may reach a few pixels under the sound button: hug the edge of the screen instead.
+  const edge = { ...under, left: onRight ? Math.max(under.left, viewportWidth - size - 6) : Math.min(under.left, 6) };
+  if (!blocker(edge.left, edge.top)) return edge;
+  for (let tries = 0; tries < 12; tries++) {
     const hit = blocker(left, top);
-    if (!hit) break;
+    if (!hit) return left >= 0 && left + size <= viewportWidth ? { left, top, size } : null;
     left = Math.round(onRight ? hit.left - gap - size : hit.left + hit.width + gap);
   }
-  return { left, top, size };
+  return null; // no room for it: better away than on top of her way home
 }
 
 export function mountFullscreenControl({ doc = globalThis.document, win = globalThis.window, nav = globalThis.navigator } = {}) {
@@ -68,8 +71,8 @@ export function mountFullscreenControl({ doc = globalThis.document, win = global
     const others = mute ? [...app.querySelectorAll('.screen:not(.is-leaving) :is(button, [role="button"], canvas)')]
       .filter(el => el !== muteEl && !el.hidden && win.getComputedStyle(el).pointerEvents !== 'none')
       .map(el => el.getBoundingClientRect()) : [];
-    const spot = placeBeside(mute, win.innerWidth, others) ||
-      (blocked ? null : { left: win.innerWidth - 18 - 64, top: 18, size: 64 });
+    const spot = mute ? placeBeside(mute, win.innerWidth, others)
+      : blocked ? null : { left: win.innerWidth - 18 - 64, top: 18, size: 64 };
     button.hidden = !spot;
     if (!spot) return;
     button.style.left = spot.left + 'px';

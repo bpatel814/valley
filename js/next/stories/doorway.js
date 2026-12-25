@@ -104,8 +104,17 @@ export default class Doorway {
     const s = this.s; if (this.phase !== 'hers' || this.ride || this.rides.length >= RIDES) return; const q = { c: INKS[this.rides.length % INKS.length], line: points.map(([x, y]) => [x / s.w, y / s.h]) }; q.walk = this.walk(q.line);
     if (q.walk.total < .14) { this.jumpAt = s.clock; s.play('boing'); return; }              // too short to go anywhere: he hops where he is
     const from = this.now ? this.headAt(this.now) : this.step(); this.now = null; this.rides.push(q); const at = s.clock + 480, w = q.walk, hole = nearestHole(w.end, this.holes), d = this.holes.door, id = hole !== 'door' ? hole : w.end[1] < d[1] + this.dh * .3 ? 'high' : w.end[1] > d[3] - this.dh * .3 ? 'low' : 'mid';
-    this.ride = { q, walk: w, from, at, end: at + w.ms, id }; s.play('ink_step'); s.cue(60, () => s.play('boing')); s.cue(480, () => s.play(w.loops || w.upside ? 'cat_spin' : Math.cos(w.at(.1).angle) && w.at(.1).flip ? 'cat_back' : 'cat_steps')); if (w.loops || w.upside) s.cue(480 + w.ms * .55, () => s.play('giggle')); if (w.end[1] - w.start[1] > .35) s.cue(480 + w.ms * .6, () => s.play('fall_whistle'));
-    s.cue(480 + w.ms, () => s.play('whoosh')); s.cue(480 + w.ms + 420, () => { this.ride = null; this.now = { id, art: { high: 'flip', port: 'cheeks', window: 'tongue', flap: 'eyes' }[id] || 'lean', at: s.clock + 60, hold: this.rides.length < RIDES ? 1e9 : 3200 }; s.play('cat_peek'); s.cue(420, () => s.play('giggle')); this.waitAt = s.clock + 400; this.changed(); });
+    this.ride = { q, walk: w, from, at, end: at + w.ms, id }; s.play('ink_step');
+    // The wall takes the weight of his steps. A tumble replaces a footfall.
+    const feet = Math.max(3, Math.min(7, Math.round(w.ms / 310)));
+    const trick = w.loops || w.upside ? 'cat_spin' : w.end[1] - w.start[1] > .35 ? 'fall_whistle' : null;
+    for (let i = 0; i < feet; i++) {
+      const u = (i + .25) / feet, middle = Math.floor(feet / 2);
+      if (trick && i === middle + 1) continue;
+      const foot = (i % 2 === 0) !== !!w.at(u).flip ? 'wall_step' : 'wall_toe';
+      s.cue(480 + w.ms * u, () => { if (this.ride?.q === q) s.play(trick && i === middle ? trick : foot); });
+    }
+    s.cue(480 + w.ms + 420, () => { this.ride = null; this.now = { id, art: { high: 'flip', port: 'cheeks', window: 'tongue', flap: 'eyes' }[id] || 'lean', at: s.clock + 60, hold: this.rides.length < RIDES ? 1e9 : 3200 }; s.play('cat_peek'); s.cue(490, () => { if (!this.ride && !s.hand) s.play('cat_laugh'); }); this.waitAt = s.clock + 400; this.changed(); });
     this.changed();
   }
   step() { const d = this.holes.door; return [(d[0] + d[2]) / 2, d[3] - .02]; }

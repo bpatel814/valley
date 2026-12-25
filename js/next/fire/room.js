@@ -6,6 +6,7 @@ import session from '../../state/session.js';
 import bus from '../../world/bus.js';
 import sfx from '../../audio/sfx.js';
 import speech from '../../audio/speech.js';
+import { CanvasCare } from '../../world/canvas-care.js';
 import { PenInput } from '../../engine/pen.js';
 import { attach as attachLook } from '../stroke-look.js';
 import { soundFor } from '../stand-in.js';
@@ -60,9 +61,9 @@ class FireRoom {
     tapify(this.again, () => { sfx.play('pop'); void this.next(); });
     this.home = homeButton(); this.mute = muteButton();
     root.append(this.back, this.stage, this.lookHost, this.undo, this.again, this.home, this.mute); this.host.append(root);
-    this.ctx = this.stage.getContext('2d');
+    this.ctx = this.stage.getContext('2d'); this.care = new CanvasCare(this.stage, { back: this.back, repaint: () => this.paintBack?.() });
     this.look = attachLook(this.lookHost, { toPage: p => { const S = this.act.L.S; return { x: (p[0] ?? p.x) * S, y: (p[1] ?? p.y) * S }; }, bus: false, trail: false, surface: 'scene' });
-    this.pen = new PenInput(this.stage, { allowFinger: !settings.get().penOnly, restingTouch: true, onStrokeStart: pt => this.down(pt), onStrokeMove: pt => this.move(pt), onStrokeEnd: (_p, info) => this.up(info) });
+    this.pen = new PenInput(this.stage, { allowFinger: !settings.get().penOnly, restingTouch: true, whenPaperMoves: 'hold', laidOut: () => [this.W, this.H], onStrokeStart: pt => this.down(pt), onStrokeMove: pt => this.move(pt), onStrokeEnd: (_p, info) => this.up(info) });
     this.offs = [quickTaps(this.stage, this.pen, p => { if (this.alive && !this.pen.drawing) { this.down(p); this.up({}); } }), bus.on('settings:changed', () => this.pen?.setAllowFinger(!settings.get().penOnly))];
     this.newAct(plan, save.now);
     this.resize = new ResizeObserver(() => { if (!this.pen?.drawing) this.arrange(); else this.moved = true; }); this.resize.observe(root);
@@ -123,7 +124,7 @@ class FireRoom {
     const ratio = Math.min(devicePixelRatio || 1, 2, Math.sqrt(3900000 / (W * H)));
     for (const c of [this.back, this.stage]) { c.width = Math.round(W * ratio); c.height = Math.round(H * ratio); }
     this.ratio = ratio; const tall = W / H < .92, key = tall ? 'yard-tall' : 'yard'; this.root.classList.toggle('is-tall', tall); this.root.classList.toggle('is-left', settings.get().handedness === 'left');
-    const paintIt = () => { const g = this.back.getContext('2d'); g.setTransform(ratio, 0, 0, ratio, 0, 0); paintBack(this.act, g, W, H); };
+    const paintIt = this.paintBack = () => { const g = this.back.getContext('2d'); g.setTransform(ratio, 0, 0, ratio, 0, 0); paintBack(this.act, g, W, H); };
     paintIt(); if (!this.images[key]) void picture(F(key)).then(img => { this.images[key] = img; if (this.alive && this.W === W) paintIt(); });
     this.look?.resize?.();
   }
@@ -132,6 +133,7 @@ class FireRoom {
     const dt = Math.min(48, now - this.prior); this.prior = now;
     if (document.hidden || session.isBreakLocked?.()) return;
     this.act.update(dt); const phase = this.act.phase; if (phase !== this.shown) { this.shown = phase; this.mark(); }
+    this.care.check(now, this.busy());
     const g = this.ctx; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.stage.width, this.stage.height); g.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
     paint(this.act); this.showHand(now);
   }
