@@ -8,6 +8,7 @@
 import { GUESTS, COIN_IN_HAND, goodArt, shopArt, beltOf } from './plan.js';
 import { planPrice, treatsOffered } from './numbers.js';
 import { costOf, totalOf } from './price.js';
+import { tongueFor } from './ask.js';
 import { closeSale } from './save.js';
 import { saveNumbers } from './save-numbers.js';
 import { bring } from '../asks.js';
@@ -136,8 +137,9 @@ export const Sale = {
     this.play('shop_bell'); this.root.insertBefore(box, this.air); await this.wait(260); const beat = Math.min(170, 1100 / n);
     for (let k = 1; k <= n; k++) { if (!this.alive) return; this.hop(dots[k - 1], 'pulse'); num.textContent = k; const c = mine[k - 1] || mine[0]; c.classList.remove('is-open'); this.hop(c, 'pulse'); this.play('tap'); await this.wait(beat); }
     if (!this.alive) return; this.hop(num, 'pulse'); box.classList.add('is-said'); this.play('market_stamp');
-    const key = 'mkt_total_' + n, own = n <= 10 && await hasOwnLine(key); if (!this.alive) return;
-    await Promise.all([this.wait(1300), this.heard(this.say(own || n > 20 ? key : 'mkt_count_' + n))]); if (!this.alive) return;
+    // The three grandparents hear the bare number in Gujarati: the same count as at the scanner and in the drawer.
+    const gu = tongueFor(this.order.who) === 'gu', key = 'mkt_total_' + n, own = !gu && n <= 10 && await hasOwnLine(key); if (!this.alive) return;
+    await Promise.all([this.wait(1300), this.heard(this.say(gu ? 'gu_count_' + n : own || n > 20 ? key : 'mkt_count_' + n))]); if (!this.alive) return;
     this.hop(this.guestEl, 'nod'); await this.wait(300); box.classList.add('is-going'); await this.wait(260); box.remove(); this.totalEl = null; this.stand(null);
   },
 

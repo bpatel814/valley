@@ -69,7 +69,7 @@ class Shop {
   async count(n) {
     const line = this.latestLine, run = this.countRun = (this.countRun || 0) + 1;
     if (this.naming || this.counting) await this.heard(line);
-    if (this.alive && run === this.countRun && this.latestLine === line) this.say('mkt_count_' + n);
+    if (this.alive && run === this.countRun && this.latestLine === line) this.say(numberKeys(n, tongueFor(this.order?.who))[0]);
   }
   /** A number out loud: Ba and Dada count in Gujarati. A line nobody has recorded yet is passed over. */
   async number(n, asking = false) {
@@ -317,8 +317,8 @@ class Shop {
   calm() { return calm(); }
   benchOpen() { return this.phase === 'shop' || this.phase === 'pay'; }
   openBench(job, saved = null) {
-    this.bench?.destroy(); this.bench = null; this.told = {}; this.tongue = job.skill === 'price' ? 'en' : tongueFor(this.order.who); // the money is one count from the scanner to the drawer
-     this.root.dataset.bench = job.skill; this.arrange();
+    this.bench?.destroy(); this.bench = null; this.told = {}; this.tongue = tongueFor(this.order.who); // one count in one language, from the scanner to the drawer: Ba, Dada and Hiral Ba in Gujarati (Balk, Dec 25)
+    this.root.dataset.bench = job.skill; this.arrange();
     this.bench = new Bench(this, job, { saved, onChange: trays => { if (job.skill === 'price') { this.coinsIn = trays[0]; this.keep('pay'); if (this.bench?.auto && this.bench.check().ok) void this.ringBench(); } else { this.trays = trays; this.keep('shop'); } } });
   }
   endBench() { const was = this.root?.dataset.bench; this.bench?.destroy(); this.bench = null; if (was) { delete this.root.dataset.bench; this.arrange(); } }
