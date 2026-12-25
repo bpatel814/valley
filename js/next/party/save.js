@@ -3,7 +3,7 @@
 import db from '../../state/db.js';
 import { seasonNow } from '../../data/season.js';
 import { cleanMarks } from '../shop/save.js';
-import { PARTIES, partyFor, wants, dayOf } from './plan.js';
+import { PARTIES, arrange, wants, dayOf } from './plan.js';
 
 export const PARTY_SAVE = 'next:party:v1';
 const COLOR = /^#[0-9a-f]{6}$/i, DAY = /^\d{4}-\d{2}-\d{2}$/, WHO = ['ba', 'dada', 'mama', 'veer'];
@@ -33,29 +33,33 @@ function cleanParty(n) {
   return { id: n.id, made, visits: whole(n.visits), day: DAY.test(n.day) ? n.day : '', held: DAY.test(n.held) ? n.held : '', ...(DAY.test(n.held) && Number.isFinite(n.heldAt) ? { heldAt: n.heldAt } : {}), times: whole(n.times) };
 }
 export function restoredParty(raw) {
-  const s = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}, now = cleanParty(s.now);
+  const s = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}, now = cleanParty(s.now), second = cleanParty(s.also), also = now && second && second.id !== now.id ? second : null;
   return { v: 1, now,
-    // Half made when a season's party came. It comes back after, with everything she had put in it.
-    waiting: (Array.isArray(s.waiting) ? s.waiting : []).map(cleanParty).filter((p, i, all) => p && !p.held && Object.keys(p.made).length && p.id !== now?.id && all.findIndex(q => q?.id === p.id) === i),
+    // The other one, while two are up (plan.js). `now` is the one she is at.
+    ...(also ? { also } : {}),
+    // Half made, and both stages taken. It comes back with everything she had put in it.
+    waiting: (Array.isArray(s.waiting) ? s.waiting : []).map(cleanParty).filter((p, i, all) => p && !p.held && Object.keys(p.made).length && p.id !== now?.id && p.id !== also?.id && all.findIndex(q => q?.id === p.id) === i),
     past: (Array.isArray(s.past) ? s.past : []).filter(p => PARTIES[p?.id] && DAY.test(p.day)).slice(-12).map(p => ({ id: p.id, day: p.day })),
     // Her New Year drawings go on bursting over the valley at night.
     sky: (Array.isArray(s.sky) ? s.sky : []).map(cleanLines).filter(l => l.length).slice(-3) };
 }
-/** The save, with today's party already standing in it. */
+/** The save, with today's party already standing in it, and the season's beside it if there are two. */
 export function today(save, date = seasonNow()) {
-  const id = partyFor(save, date);
-  if (save.now?.id !== id || (save.now.held && save.now.held !== dayOf(date))) {
-    if (save.now?.held) save.past = [...save.past, { id: save.now.id, day: save.now.held }].slice(-12);
-    const was = save.now, waiting = (save.waiting || []).filter(p => p.id !== was?.id); if (was && !was.held && Object.keys(was.made).length) waiting.push(was);
-    save.now = waiting.find(p => p.id === id) || { id, made: {}, visits: 0, day: '', held: '', times: 0 }; save.waiting = waiting.filter(p => p.id !== id);
-  }
+  const { up, waiting, past } = arrange(save, date), now = up.find(p => p.id === save.now?.id) || up[0], also = up.find(p => p !== now);
+  Object.assign(save, { now, waiting, past }); if (also) save.also = also; else delete save.also;
   return save;
 }
-/** Put what she made into the party that is waiting for it. */
+/** Both, as they stand on the home page: the everyday one first. */
+export const stages = (save, date = seasonNow()) => arrange(save, date).up;
+/** She goes to the other one: from now on that is the one she is at. */
+export function goTo(save, id) { if (save.also?.id === id) [save.now, save.also] = [save.also, save.now]; return save; }
+/** Who has a place for this: the party she is at, or else the other one. */
+export const wantedBy = (save, kind, made) => [save?.now, save?.also].find(p => p && wants(p, kind, made)) || null;
+/** Put what she made into the party that is waiting for it. Returns that party. */
 export function take(save, kind, made, at = Date.now()) {
-  if (!save?.now || !wants(save.now, kind, made)) return false;
-  const m = cleanMade(kind, { ...made, at, seen: false, home: false }); if (!m) return false;
-  save.now.made[kind] = m; return true;
+  const party = wantedBy(save, kind, made); if (!party) return null;
+  const m = cleanMade(kind, { ...made, at, seen: false, home: false }); if (!m) return null;
+  party.made[kind] = m; return party;
 }
 // Something she has just made is on its way in: whoever looks at the party next waits for it, so
 // that it is there however quickly she comes home.

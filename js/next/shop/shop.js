@@ -19,7 +19,7 @@ import { loadShop, saveShop, waitingAt } from './save.js';
 import { visitFor } from './next-visit.js';
 import { Patience } from '../patience.js';
 import { tongueFor, numberKeys } from './ask.js';
-import { shopLayout, saleLayout, BAG_FACE, TILL_SCREEN } from './layout.js';
+import { shopLayout, saleLayout, openingOf, BAG_FACE, TILL_SCREEN } from './layout.js';
 import { jokeFor, amountJoke } from './jokes.js';
 import { Paper, printMarks } from './paper.js';
 import { figure } from './figures.js';
@@ -90,7 +90,7 @@ class Shop {
     this.ledge = el('mk-ledge'); this.buildSale();
     this.deskBell = press('mk-bell', 'All done', () => this.ring()); this.deskBell.append(pic('assets/art/final/ice-cream-shop/bell.webp'));
     this.air = el('mk-air'); this.hand = el('mk-hand'); this.hand.innerHTML = HAND; this.hand.hidden = true;
-    root.append(this.room, this.things.layer, this.street, this.slip, this.receipt, this.till, this.reader, this.drawer, this.purse, this.ledge, this.scanner, this.beltEl, this.bagEl, this.jar.el, this.jar.goal, this.card, this.deskBell, this.air, this.hand);
+    root.append(this.room, this.things.layer, this.street, this.slip, this.receipt, this.till, this.reader, this.drawer, this.basket, this.ledge, this.scanner, this.beltEl, this.bagEl, this.jar.el, this.jar.goal, this.keeper, this.card, this.deskBell, this.air, this.hand);
     this.home = homeButton(); this.mute = muteButton(); root.append(this.home, this.mute);
     this.host.append(root);
     this.shutter = el('mk-shutter'); this.shutterSign = el('mk-sign', 'canvas'); this.pull = press('mk-pull', 'Pull the shop open'); this.emblem = el('mk-emblem'); this.emblem.append(pic(goodArt('mango')), pic('assets/art/final/people/rayna/kite-cheer.webp'), pic(goodArt('apple'))); this.shutter.append(this.emblem, this.shutterSign, this.pull); root.append(this.shutter);
@@ -103,14 +103,14 @@ class Shop {
     this.warm(); this.root.dataset.ready = 'true';
     if (this.save.now) await this.resumeOrder();
   }
-  warm() { for (const n of ['tray', 'well', 'coin1', 'coin5', 'cloth', 'drawer', 'purse', 'reader', 'card', 'scanner-lit', 'till-open', 'spider-sneak', 'spider-caught', 'bag', 'lane']) { const i = new Image(); i.src = shopArt(n); } }
+  warm() { for (const n of ['tray', 'well', 'coin1', 'coin5', 'cloth', 'drawer', 'basket', 'reader', 'card', 'keeper-hello', 'keeper-says', 'keeper-glad', 'scanner-lit', 'till-open', 'spider-sneak', 'spider-caught', 'bag', 'lane']) { const i = new Image(); i.src = shopArt(n); } }
 
   arrange() {
     const W = this.root.clientWidth, H = this.root.clientHeight; if (!W || !H) return;
-    this.left = settings.get().handedness === 'left'; const bench = this.root.dataset.bench, L = this.L = bench && bench !== 'price' ? shopLayout(W, H, { left: this.left }) : saleLayout(W, H, { n: this.beltN || 3, left: this.left }); this.root.dataset.stage = L.sale ? 'sale' : 'bench';
+    this.left = settings.get().handedness === 'left'; const bench = this.root.dataset.bench, L = this.L = bench && bench !== 'price' ? shopLayout(W, H, { left: this.left }) : saleLayout(W, H, { n: this.beltN || 3, left: this.left }); this.root.dataset.stage = L.sale ? 'sale' : 'bench'; this.root.classList.toggle('is-left', this.left);
     this.W = W; this.H = H; this.root.classList.toggle('is-tall', L.tall);
     const src = shopArt(L.tall ? 'room-tall' : 'room'); if (!this.room.src.endsWith(src)) this.room.src = src;
-    this.root.style.setProperty('--counter', L.counter + 'px'); put(this.room, L.room); this.street.style.height = L.counter + 'px';
+    this.root.style.setProperty('--counter', L.counter + 'px'); put(this.room, L.room); this.street.style.height = L.counter + 'px'; const [ol, or] = openingOf(L.room, L.tall); this.street.style.clipPath = `inset(0 ${Math.max(0, W - or)}px 0 ${Math.max(0, ol)}px)`;
     const g = GUESTS[this.order?.who], h = g?.small ? L.counter * .66 : L.guest.h;
     Object.assign(this.guestEl.style, { left: L.guest.x + 'px', height: h + 'px', top: (g?.small ? L.counter - h * .99 : L.guest.top) + 'px' });
     put(this.till, L.till); put(this.scanner, L.scanner); put(this.bagEl, L.bag); if (!L.sale) { put(this.slip, L.slip); put(this.deskBell, L.bell); }
@@ -142,7 +142,7 @@ class Shop {
   // A tap leaves it a little way up, with the shop showing underneath: it wants to be pulled.
   // A second tap lifts it further, and a third is as good as a pull.
   nudge() { this.play('shop_rattle'); this.taps = (this.taps || 0) + 1; this.ajar = this.taps === 1 ? .17 : .3; this.shutter.style.transition = ''; this.shutter.style.transform = `translateY(${-this.ajar * 100}%)`; if (this.taps >= 3) { this.taps = 0; this.phase = 'opening'; this.liftShutter(); this.play('market_open'); void this.open(); } }
-  async open() { await this.wait(420); if (this.alive) await this.welcome(waitingAt(this.save).who); }
+  async open() { await this.wait(420); if (!this.alive) return; if (!this.save.now) { await this.wishes(); if (!this.alive) return; } await this.welcome(waitingAt(this.save).who); }
 
   // ------------------------------------------------------------------ a customer
   async welcome(who, skill = null) {
@@ -160,7 +160,7 @@ class Shop {
   dress() {
     this.bagIn.replaceChildren(); for (const item of this.bag) this.bagIn.append(item.el);
     this.endBench(); this.lights.dataset.sum = ''; this.lights.replaceChildren(); if (this.order.job) { this.belt = []; this.beltN = 0; this.beltEl.replaceChildren(); this.drawSlip(); } else this.layBelt();
-    this.pose('ask'); this.arrange(); if (this.order.job && (this.resumed || this.phaseSaved) === 'shop') this.openBench(this.order.job, this.trays);
+    this.dressGuest(); this.pose(this.order.job ? 'ask' : 'happy'); this.arrange(); if (this.order.job && (this.resumed || this.phaseSaved) === 'shop') this.openBench(this.order.job, this.trays);
   }
   async resumeOrder() {
     const now = this.save.now; this.order = now.order; this.wordReady = await wordStripReady(); if (!this.alive) return;
@@ -178,12 +178,14 @@ class Shop {
   }
   store() { return saveShop(this.save); }
   setPhase(p) { this.phase = p; this.root.dataset.phase = p; this.touched(); }
-  pose(kind) { const g = GUESTS[this.order.who]; const src = g.art(g[kind] || g.ask); if (!this.guestPic.src.endsWith(src)) this.guestPic.src = src; this.size(this.guestPic, src); this.guestEl.classList.toggle('is-small', !!g.small); }
+  pose(kind) {
+    if (kind === 'ask' && this.phase === 'pay' && this.order.by === 'coins') kind = 'gave'; // their coins are down, and their purse is still in their hand
+    const g = GUESTS[this.order.who], purse = kind === 'pay' || kind === 'gave', src = purse ? shopArt(this.order.who + '-' + kind) : g.art(g[kind] || g.ask); this.guestPic.classList.toggle('is-paying', purse); if (!this.guestPic.src.endsWith(src)) this.guestPic.src = src; this.size(this.guestPic, src); this.guestEl.classList.toggle('is-small', !!g.small); }
   // Every pose of one person stands equally tall, whatever empty edge its painting has.
   size(img, src) { const [tall, under] = figure(src); img.style.height = 100 / tall + '%'; if (img.classList.contains('mk-guest-pic')) img.style.marginTop = ''; img.style.setProperty('--under', under / tall * 100 + '%'); }
   hop(node, name = 'hop') { if (!node) return; node.classList.remove('do-hop', 'do-shake', 'do-nod', 'do-pulse', 'do-big', 'do-small'); void node.offsetWidth; node.classList.add('do-' + name); }
   async enter() {
-    this.guestEl.classList.remove('is-here', 'is-gone'); void this.guestEl.offsetWidth; this.guestEl.classList.add('is-here');
+    this.guestEl.classList.remove('is-here', 'is-gone'); if (!this.order.job) { this.stand('hello', true); await this.wait(this.nums.sales < 3 ? 650 : 200); if (!this.alive) return; } void this.guestEl.offsetWidth; this.guestEl.classList.add('is-here'); if (this.belt.length) void this.wait(460).then(ok => ok && this.basket.classList.add('is-out'));
     const hello = this.shutterAsked ? Promise.resolve() : this.say('mkt_' + this.order.who + '_hello');
     this.shutterAsked = false;
     this.play('knock');
@@ -459,9 +461,8 @@ class Shop {
 
   // ------------------------------------------------------------------ who next, or close?
   async choose() {
-    this.endBench(); this.jar.draw(); this.guestEl.classList.remove('is-here'); let bought = false; while (this.jar.full) { bought = true; await this.spend(); if (!this.alive) return; }
-    if (this.nums.sales && !this.nums.goal) { await this.pickGoal(); if (!this.alive) return; }
-    else if (!bought && doorwayDue({ served: this.save.served, last: this.nums.gag, lastGuest: this.save.line.at(-1), today: dayOf(Date.now()), gagDay: dayOf(this.nums.gagAt), doorDay: this.doorDay })) { this.nums.gag = this.save.served; this.nums.gagAt = Date.now(); void saveNumbers(this.nums); this.setPhase('gag'); this.guestEl.classList.remove('is-here'); await doorway(this); if (!this.alive) return; }
+    this.endBench(); this.jar.draw(); this.guestEl.classList.remove('is-here'); const bought = await this.wishes(); if (!this.alive) return;
+    if (!bought && doorwayDue({ served: this.save.served, last: this.nums.gag, lastGuest: this.save.line.at(-1), today: dayOf(Date.now()), gagDay: dayOf(this.nums.gagAt), doorDay: this.doorDay })) { this.nums.gag = this.save.served; this.nums.gagAt = Date.now(); void saveNumbers(this.nums); this.setPhase('gag'); this.guestEl.classList.remove('is-here'); await doorway(this); if (!this.alive) return; }
     this.setPhase('choose'); this.slip.classList.remove('is-open'); this.guestEl.classList.remove('is-here');
     const two = nextGuests(this.save.line), row = el('mk-choose'), n = this.nums, plans = [visitFor(this.save, n, two[0])]; plans.push(visitFor(this.save, n, two[1], { not: plans[0].skill })); this.say('mkt_again_or_close');
     this.save.waiting = two[0]; void saveShop(this.save); // whoever is first in the queue is the one outside, if she goes home now
@@ -489,7 +490,7 @@ class Shop {
     this.idleTimer = setInterval(() => {
       const now = performance.now(), dt = Math.min(1500, now - was); was = now; if (!this.alive) return;
       const b = this.bench, busy = document.hidden || !!this.held || !!b?.held || !!b?.busy || !!b?.asking || !!this.landing || !!this.cardHeld || !this.hand.hidden || speech.isSpeaking();
-      if (this.patience.tick(dt, this.progress(), busy)) this.help();
+      this.patience.first = this.nums.sales < 2 ? 3600 : 6500; if (this.patience.tick(dt, this.progress(), busy)) this.help();
     }, 500); this.touched(); }
   help() {
     const at = n => this.centre(n);

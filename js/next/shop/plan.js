@@ -31,6 +31,8 @@ export const GUESTS = Object.freeze({
   bear: { word: 'BEAR', art: pose => ART + 'ice-cream-shop/bear-' + pose + '.webp', stars: ['honey'], also: ['apple', 'fish', 'bread'], ask: 'ordering', look: 'ordering', happy: 'tasting', puzzled: 'ordering', small: true },
   chellar: { word: 'CAT', art: pose => ART + 'ice-cream-shop/chellar-' + pose + '.webp', stars: ['fish'], also: ['milk'], ask: 'ordering', look: 'ordering', happy: 'tasting', puzzled: 'ordering', small: true },
 });
+/** Where the coin is in the picture of each of them paying, as shares of that picture. */
+export const COIN_IN_HAND = Object.freeze({ ba: [.164, .658], dada: [.164, .653], daddy: [.163, .655], mama: [.163, .618], veer: [.163, .609], hiralba: [.159, .616], ishan: [.162, .795], bear: [.139, .706], chellar: [.129, .726] });
 export const GUEST_IDS = Object.freeze(Object.keys(GUESTS));
 
 /** What somebody carries to her counter: how many kinds, how many things. It grows with her

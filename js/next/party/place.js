@@ -17,7 +17,7 @@ import { pictureOf } from '../entry.js';
 import { POSE_SIZE, poseFor } from '../ba/plan.js';
 import { sendFor, backHome } from '../asks.js';
 import { PARTIES, needsOf, missing, isReady, picksFor, askFor } from './plan.js';
-import { loadParty, saveParty, todayKey } from './save.js';
+import { loadParty, saveParty, todayKey, goTo } from './save.js';
 import { thing } from './things.js';
 import { Sparks } from './sparks.js';
 import { Patience } from '../patience.js';
@@ -67,10 +67,11 @@ export class Place {
     }, { capture: true });
   }
 
-  async start() {
+  /** `id`: the stage she touched, when two are up. */
+  async start({ id = '' } = {}) {
     backHome();
     const [save] = await Promise.all([loadParty(), dress()]); if (!this.alive) return;
-    this.save = save; this.now = save.now; this.spec = PARTIES[this.now.id];
+    this.save = goTo(save, id); this.now = save.now; this.spec = PARTIES[this.now.id];
     this.script = (await SCRIPT[this.now.id]()).default; if (!this.alive) return;
     const root = this.root = make('main', 'next-party'); root.dataset.party = this.now.id; this.host.setAttribute('aria-label', this.spec.label);
     const [wide, tall, phone = tall] = this.script.yard || YARD; root.append(pictureOf(ART + wide + '.webp', 'np-yard is-wide'), pictureOf(ART + tall + '.webp', 'np-yard is-tall'), pictureOf(ART + phone + '.webp', 'np-yard is-phone'));
@@ -225,7 +226,7 @@ export class Place {
 let place = null;
 export const screen = {
   id: 'party',
-  async mount(host) { place = new Place(host); await place.start(); },
+  async mount(host, params) { place = new Place(host); await place.start(params || {}); },
   unmount() { place?.stop(); place = null; },
   busy: () => false,
   onBack() { if (place?.bubble) { place.bubble.remove(); place.bubble = null; return; } void router.go('map', {}, { dir: 'right' }); },

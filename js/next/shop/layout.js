@@ -1,5 +1,9 @@
 // Where everything stands on the counter, for any screen. Pure: rectangles in CSS pixels.
 const ROOM = { wide: { w: 1536, h: 1024, counter: .604 }, tall: { w: 1024, h: 1536, counter: .55 } };
+// The open side of the shop, between the shelves and the post, as shares of the room picture:
+// whoever comes is outside it, and is never seen in front of her shelves.
+const OPENING = { wide: [.195, .768], tall: [.112, .848] };
+export const openingOf = (room, tall) => OPENING[tall ? 'tall' : 'wide'].map(k => room.x + room.w * k);
 const box = (x, y, w, h) => ({ x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) });
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 
@@ -44,7 +48,7 @@ export function saleLayout(W, H, { n = 3, left = false } = {}) {
   const tall = H > W * 1.05, room = tall ? ROOM.tall : ROOM.wide, s = Math.max(W / room.w, H / room.h), rw = room.w * s, rh = room.h * s, u = Math.min(W, H);
   const top = clamp(H * (tall ? .5 : .56) - room.counter * rh, H - rh, 0), C = top + room.counter * rh, deep = H - C, out = { sale: true, tall, counter: Math.round(C), room: box((W - rw) / 2, top, rw, rh) };
   const L = tall ? {
-    till: Math.min(W * .33, deep * .5), sink: .46, scan: Math.min(W * .33, deep * .5), bagH: Math.min(W * .36, deep * .5),
+    till: Math.min(W * .33, deep * .5), sink: .46, scan: Math.min(W * .3, deep * .46), bagH: Math.min(W * .36, deep * .5),
   } : { till: Math.min(W * .25, deep * .8), sink: .42, scan: Math.min(W * .22, deep * .62), bagH: Math.min(W * .25, deep * .92) };
   const edge = W * .015 + 4, foot = H - H * .012 - 4;
   const dw = L.till * 1.2, dh = dw * .675; out.till = box(edge * .7 + (dw - L.till) / 2, C - L.till * 1.017 * (1 - L.sink), L.till, L.till * 1.017);
@@ -57,18 +61,21 @@ export function saleLayout(W, H, { n = 3, left = false } = {}) {
   // What they brought lies along their edge, between the till and the end of the counter.
   const jarH = tall ? Math.min(foot - out.drawer.y - out.drawer.h - deep * .02, W * .29, deep * .39) : Math.min(deep * .56, u * .25), jarW = jarH * .833;
   out.jar = tall ? box(edge + (L.till - jarW) * .3, foot - jarH, jarW, jarH) : box(out.drawer.x + out.drawer.w + W * .012, foot - jarH, jarW, jarH);
-  const bx = tall || n > 4 ? out.till.x + out.till.w + W * .02 : out.jar.x + jarW * .5, bw = (tall ? W - edge : out.bag.x - W * .005) - bx, slot = Math.min(bw / Math.max(n, 3), u * .185, deep * .4);
+  const bx = tall || n > 4 ? out.till.x + out.till.w + W * .02 : out.jar.x + jarW * 1.1, bw = (tall ? W - edge : out.bag.x - W * .005) - bx, slot = Math.min(bw / Math.max(n, 3), u * .185, deep * .4);
   out.belt = { x: Math.round(bx + (bw - slot * n) / 2), y: Math.round(C + deep * .015), slot: Math.round(slot), n };
   const beltFoot = out.belt.y + slot * 1.32, sh = L.scan * .5;
-  out.goal = box(out.jar.x + jarW * (tall ? .78 : .92), out.jar.y - jarH * (tall ? .3 : .12), jarH * .52, jarH * .52);
-  const free = out.goal.x + out.goal.w * .8; out.scanner = tall ? box((out.drawer.x + out.drawer.w * .8 + out.bag.x) / 2 - L.scan / 2 + W * .01, Math.min(beltFoot + (foot - beltFoot - sh) * .42, foot - sh), L.scan, sh) : box(free + (out.bag.x - free - L.scan) / 2, Math.min(beltFoot + (foot - beltFoot - sh) * .4, foot - sh), L.scan, sh);
+  out.goal = box(out.jar.x + jarW * (tall ? 1.05 : 1), out.jar.y + jarH * (tall ? -.3 : .28), jarH * .52, jarH * .52);
+  const free = out.goal.x + out.goal.w * .8; if (!tall) L.scan = Math.min(L.scan, out.bag.x - free); out.scanner = tall ? box((out.drawer.x + out.drawer.w * .8 + out.bag.x) / 2 - L.scan / 2 + W * .01, Math.min(beltFoot + (foot - beltFoot - sh) * .42, foot - sh), L.scan, sh) : box(free + (out.bag.x - free - L.scan) / 2, Math.min(beltFoot + (foot - beltFoot - sh) * .4, foot - sh), L.scan, sh);
   const px = tall ? out.drawer.x + out.drawer.w + W * .02 : out.jar.x + jarW + out.goal.w * .9, pr = tall ? W - edge : out.bag.x - W * .01, purse = Math.min(u * .2, deep * .42);
   out.purse = box((px + pr) / 2 - purse / 2, C - purse * .42, purse, purse * .826);
   const cy = out.purse.y + out.purse.h + deep * .02; out.coins = box(px, cy, pr - px, Math.min((tall ? out.bag.y - deep * .02 : foot) - cy, u * .27));
   const cw = Math.min(u * .34, pr - px); out.card = box((px + pr) / 2 - cw / 2, C - cw * .18, cw, cw * .66);
-  const rd = Math.min(dw * .72, L.till * .9); out.reader = box(out.drawer.x + (dw - rd) / 2, tall ? Math.min(under - rd * .1, out.jar.y - rd * 1.01) : Math.min(under - rd * .1, foot - rd), rd, rd * 1.01);
-  out.guest = { x: bx + bw * .5, h: C * (tall ? 1.12 : 1.46), top: H * .085 };
-  out.total = box((px + pr) / 2 - Math.min(u * .46, pr - px) / 2, C + deep * .08, Math.min(u * .46, pr - px), Math.min(u * .27, deep * .5));
+  const rd = Math.min(dw * .72, L.till * .9); out.reader = box(out.drawer.x + (dw - rd) / 2, tall ? Math.min(under - rd * .1, out.goal.y + 6 - rd * 1.01) : Math.min(under - rd * .1, foot - rd), rd, rd * 1.01);
+  const gh = C * (tall ? 1.12 : 1.46), [ol, or] = openingOf(out.room, tall).map((v, i) => i ? Math.min(v, W) : Math.max(v, 0)); out.guest = { x: Math.max(ol + gh * .2, Math.min(or - gh * .23, bx + bw * .5)), h: gh, top: H * .085 };
+  // The price stands between them, and the shopkeeper who says it looks up from under it.
+  const tw = Math.min(u * .46, pr - px), th = Math.min(tw * .5, deep * .4), kh = Math.min(foot - (C + deep * (tall ? .02 : -.09) + th), u * .34); out.total = box((px + pr) / 2 - tw / 2, tall ? Math.max(C + deep * .04, H - kh - th - deep * .1) : C - deep * .13, tw, th);
+  out.keeper = box((px + pr) / 2 - kh * .5, H - kh, kh, kh);
+  const bk = Math.min(u * .3, bw * .5); out.basket = box(bx + bw * .5 - bk / 2, C - bk * .5, bk, bk * .644);
   out.ledge = tall ? { x: out.scanner.x + W * .02, y: foot - W * .055, gap: W * .1, size: W * .11 } : { x: out.bag.x + W * .035, y: foot - u * .05, gap: W * .06, size: u * .105 };
   if (left) { for (const r of Object.values(out)) if (r?.w && r !== out.room && 'x' in r) r.x = Math.round(W - r.x - r.w); out.belt.x = Math.round(W - out.belt.x - slot * n); out.guest.x = W - out.guest.x; out.ledge.x = W - out.ledge.x - out.ledge.gap * 3; }
   const face = tall ? Math.min(W * .74, H * .5) : Math.min(H * .74, W * .52);

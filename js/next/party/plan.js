@@ -52,28 +52,35 @@ export const wants = (now, kind, made) => {
   return !!need && (!now.made[kind] || now.made[kind].theirs || !now.made[kind].home && !now.made[kind].seen) && !now.held && (!need.word || made?.word === need.word) && (!need.id || made?.id === need.id);
 };
 
+/** Two stages at most: more than that is a fair, not a party. */
+export const STAGES = 2;
+const begun = p => !p.held && Object.keys(p.made).length > 0;
 /**
- * Which party stands on the home page today, or null.
- *  - one she has put anything into stays until it has been held, however long that takes;
- *  - the day it is held it stays up, to do again; the next day there is a new one;
- *  - a season's party comes in its own days, once. Any other makes room for it, unless there is
- *    nothing left to do but hold it. What she had already made waits, and comes back after.
+ * Pure. Which parties are up on the home page today.
+ *  - one she has put anything into stays until it has been held, however long that takes, and
+ *    whatever else comes: nothing she has started is ever taken away;
+ *  - the day it is held it stays up, to do again; the next day it is over;
+ *  - a season's party comes in its own days, once. If one of hers is still being made, the two
+ *    stand side by side;
+ *  - with neither, there is one of the others, the one she has not had for longest.
+ * `up` is in the order of the stages: the everyday one, then the season's.
  */
-export function partyFor(save, date) {
-  const today = dayOf(date), now = save.now, past = save.past || [];
-  if (now?.held && now.held === today) return now.id;
-  const lately = id => [...past].reverse().find(p => p.id === id)?.day || '';
-  const season = SEASONAL.find(id => inSeason(id, date) && (!lately(id) || daysBetween(lately(id), today) > 60) && !(now?.held && now.id === id));
-  const begun = now && !now.held && Object.keys(now.made).length > 0;
-  if (begun && (!season || isReady(now) || inSeason(now.id, date))) return now.id;
-  if (season) return season;
-  if (save.waiting?.length) return save.waiting.at(-1).id;
-  if (now && !now.held && !PARTIES[now.id]?.from) return now.id;
-  const last = now?.held ? now.id : past.at(-1)?.id;
-  const free = ANY_DAY.filter(id => id !== last);
-  return (free.length ? free : ANY_DAY).reduce((a, b) => (when(b) < when(a) ? b : a));
-  function when(id) { return now?.held && now.id === id ? now.held : lately(id); }
+export function arrange(save, date) {
+  const today = dayOf(date), all = [save.now, save.also, ...[...(save.waiting || [])].reverse()].filter((p, i, list) => p && list.findIndex(q => q?.id === p.id) === i);
+  const over = all.filter(p => p.held && p.held !== today), past = [...(save.past || []), ...over.map(p => ({ id: p.id, day: p.held }))].slice(-12), here = all.filter(p => !over.includes(p));
+  const lately = id => [...past].reverse().find(p => p.id === id)?.day || '', fresh = id => here.find(p => p.id === id) || { id, made: {}, visits: 0, day: '', held: '', times: 0 };
+  const stays = here.filter(p => p.held || begun(p)), up = stays.slice(0, STAGES), waiting = stays.slice(STAGES).filter(begun).reverse();
+  const season = SEASONAL.find(id => inSeason(id, date) && (!lately(id) || daysBetween(lately(id), today) > 60));
+  if (season && up.length < STAGES && !stays.some(p => p.id === season)) up.push(fresh(season));
+  if (!up.length) {
+    const last = past.at(-1)?.id, free = ANY_DAY.filter(id => id !== last), idle = here.find(p => !PARTIES[p.id]?.from);
+    up.push(idle || fresh((free.length ? free : ANY_DAY).reduce((a, b) => (lately(b) < lately(a) ? b : a))));
+  }
+  const rank = p => !PARTIES[p.id]?.from ? 0 : inSeason(p.id, date) ? 2 : 1;
+  return { up: up.sort((a, b) => rank(a) - rank(b)), waiting, past };
 }
+/** The one on the big stage. */
+export const partyFor = (save, date) => arrange(save, date).up[0].id;
 
 /** Three pictures for the rocket: what she has drawn least lately comes first. */
 export function picksFor(need, recent = []) {

@@ -1375,8 +1375,8 @@ function voicesSection(refreshers) {
   const gujarati = voiceList("ગુજરાતી · Ba and Dada",
     "Choose a reader or take turns. Hold to record, release to save on this device, then tap Next. Say it the way you do at home.",
     GUJARATI_VOICES, true);
-  const english = voiceList("Nobody says these yet",
-    "About five minutes. Anyone can read these. Ba can use Gujarati if she likes. Hold to record, release to save here on this device, then tap Next.",
+  const english = voiceList("Better in a voice she knows",
+    "The game already says these. Anyone in the family can say them instead, and she hears that voice from then on. Hold to record, release to save here on this device, then tap Next.",
     FIRST_VOICES);
   const shortLists = [gujarati, english];
   const status = h("p", { class: "rv-note" });

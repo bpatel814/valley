@@ -321,7 +321,10 @@ async function boot() {
     music.layer('map');
   });
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) { session.tick(); queueSessionCheck(); }
+    if (document.hidden) return;
+    // Left open overnight, a break and all: in the morning she may play.
+    if (session.newDay() && router.current() === 'mama-break') void router.go('map');
+    session.tick(); queueSessionCheck();
   });
   bus.on('stroke:start', () => { session.setBusy(true); queueSessionCheck(); });
   // Her first line anywhere ends the title page at every opening. The old rooms' guide does

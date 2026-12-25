@@ -30,7 +30,7 @@ export const countsTo = job => Math.max(0, ...[job.want, job.start, job.n, job.b
  * nobody else changes language half way, even where an English number has no recording yet. */
 export const tongueFor = who => (GUJARATI.has(who) ? 'gu' : 'en');
 /** Only quote a complete price. A bare count is a different action. */
-export const totalKey = n => Number.isInteger(n) && n >= 1 && n <= 5 ? 'mkt_total_' + n : null;
+export const totalKey = n => Number.isInteger(n) && n >= 1 && n <= 10 ? 'mkt_total_' + n : null;
 /** The recordings to try for one number, best first. None of them: the numeral says it. */
 export function numberKeys(n, tongue, asking = false) {
   if (tongue === 'gu') return n <= 10 || !asking ? ['gu_count_' + n] : [];

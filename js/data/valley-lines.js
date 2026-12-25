@@ -56,35 +56,9 @@ export const GUIDE_REUSE = Object.freeze({
   mandir_hanuman: 'mandir_say_hanuman',
   mandir_done: 'mandir_say_jai_you',
   mandir_jai_dada: 'mandir_say_jai_you',
-  mkt_want_strawberry: 'shop_name_strawberry',
-  mkt_job_push: 'shop_slide',
-  mkt_job_same_dada: 'mandir_say_bell_same',
-  mkt_fits: 'ink_match',
-  mkt_fair: 'discovery_share_success',
-  mkt_not_fair: 'shop_again',
-  mkt_old_way: 'discovery_replay',
-  mkt_not_enough: 'retry_1',
-  mkt_chellar_took: 'mandir_say_chellar_got',
-  cat_lights_out: 'kite_pull',
-  cat_shine: 'hide_family',
-  cat_lights_on: 'kite_pull',
-  cat_try: 'story_winter_santas_cookies_prompt_1',
-  cat_nope: 'doctor_not_that',
-  cat_you: 'word_RAYNA',
-  cat_again: 'shop_next',
-  fire_start: 'ink_start',
-  fire_drink: 'ink_start',
-  fire_slide: 'way_draw',
-  story_party_who: 'christmas_give',
-  rg_dots: 'ui_dot_to_dot',
-  rg_own: 'ui_now_you_draw',
-  rg_light: 'mandir_say_diya',
   rg_cat: 'word_CHELLAR',
 });
 
-export function guideInstead(key, scene) {
-  if (key === 'mkt_job_share') return scene?.plates === 2 ? 'discovery_share_intro' : null;
-  // One back is one: with two coins too many it would leave her wrong again.
-  if (key === 'mkt_too_much') return scene?.extra === 1 ? 'play_stage_capacity_swap' : null;
+export function guideInstead(key) {
   return Object.hasOwn(GUIDE_REUSE, key) ? GUIDE_REUSE[key] : null;
 }

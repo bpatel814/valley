@@ -15,7 +15,7 @@ export function traysFor(job, lined = false) {
       return { way: 'side', trays: job.cells > 10 ? [frame(10), frame(job.cells - 10)] : [frame(job.cells)] };
     case 'join': return { way: 'side', trays: lined ? [{ cells: job.want > 10 ? 15 : 10, cols: 5, rows: job.want > 10 ? 3 : 2, scattered: true, basket: true }] : job.pair.map(who => ({ cells: 6, cols: 3, rows: 2, scattered: true, basket: true, who })) };
     case 'ways': return { way: 'side', trays: [job.cells <= 5 ? row(job.cells) : { cells: job.cells, cols: Math.ceil(job.cells / 2), rows: 2 }] };
-    case 'more': return { way: 'stack', trays: [job.loose && !lined ? { cells: 10, cols: 5, rows: 2, who: job.other, scattered: true } : row(job.cells, { who: job.other }), row(job.cells, { mine: true })] };
+    case 'more': return { way: 'stack', trays: [job.loose && !lined ? { cells: 10, cols: 5, rows: 2, who: job.other, scattered: true } : row(job.cells, { who: job.other }), row(job.cells, { mine: true, who: job.who })] };
     case 'take': return { way: 'stack', trays: [row(job.cells, { covered: true }), row(job.cells, { mine: true })] };
     case 'share': return { way: 'stack', trays: job.plates.map(who => row(job.cells, { who, mine: true })) };
     case 'compare': return lined ? { way: 'stack', trays: job.piles.map(() => row(Math.max(...job.piles))) } : { way: 'side', trays: job.piles.map(() => ({ cells: 12, cols: 4, rows: 3, scattered: true, basket: true })) };
@@ -34,12 +34,14 @@ function stocksFor(job) {
   return s.includes(10) ? [[parts], { side: crate, col: [bar(5), box] }] : [[parts]];
 }
 const GAP = .3;
+// A box wears its number on its top right corner: the next box stands clear of it.
+const gapOf = row => (row.some(p => p.box) ? .66 : GAP);
 // Boxes carry their number on the top edge, so a second row of them stands further down.
 const between2 = option => option.length > 1 && option.some(r => r.some(p => p.box)) ? .46 : GAP * .5;
 function stockSize(option) {
   if (option.side) return { w: option.side.w + GAP + Math.max(...option.col.map(p => p.w)), h: option.col.reduce((a, p) => a + p.h, 0) + GAP * .5 };
   if (!option.length) return { w: 0, h: 0 };
-  return { w: Math.max(...option.map(r => r.reduce((a, p) => a + p.w, 0) + GAP * (r.length - 1))), h: option.reduce((a, r) => a + Math.max(...r.map(p => p.h)), 0) + between2(option) * (option.length - 1) };
+  return { w: Math.max(...option.map(r => r.reduce((a, p) => a + p.w, 0) + gapOf(r) * (r.length - 1))), h: option.reduce((a, r) => a + Math.max(...r.map(p => p.h)), 0) + between2(option) * (option.length - 1) };
 }
 function placeStock(option, x, bottom, c, W, left, centred = false) {
   const out = [], put = (p, px, py) => out.push(round({ ...p, x: px, y: py, w: p.w * c, h: p.h * c })), size = stockSize(option);
@@ -47,7 +49,7 @@ function placeStock(option, x, bottom, c, W, left, centred = false) {
   const x0 = centred ? x + (W - size.w * c) / 2 : left ? x + W - size.w * c : x;
   if (option.side) { put(option.side, x0, bottom - option.side.h * c); let y = bottom - size.h * c; for (const p of option.col) { put(p, x0 + (option.side.w + GAP) * c, y); y += (p.h + GAP * .5) * c; } return out; }
   let y = bottom - size.h * c;
-  for (const row of option) { const h = Math.max(...row.map(p => p.h)); let px = x0 + (centred ? (size.w - row.reduce((a, p) => a + p.w, 0) - GAP * (row.length - 1)) * c / 2 : 0); for (const p of row) { put(p, px, y + (h - p.h) * c); px += (p.w + GAP) * c; } y += (h + between2(option)) * c; }
+  for (const row of option) { const h = Math.max(...row.map(p => p.h)); let px = x0 + (centred ? (size.w - row.reduce((a, p) => a + p.w, 0) - gapOf(row) * (row.length - 1)) * c / 2 : 0); for (const p of row) { put(p, px, y + (h - p.h) * c); px += (p.w + gapOf(row)) * c; } y += (h + between2(option)) * c; }
   return out;
 }
 

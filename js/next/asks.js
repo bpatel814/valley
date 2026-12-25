@@ -21,7 +21,7 @@ import router, { setHomeRoute } from '../world/router.js';
 import { prefersReducedMotion } from '../world/scene.js';
 import sfx from '../audio/sfx.js';
 import { nextHomeOn } from './pref.js';
-import { loadParty, saveParty, take, onItsWay } from './party/save.js';
+import { loadParty, saveParty, take, wantedBy, onItsWay } from './party/save.js';
 
 export const KINDS = Object.freeze(['word', 'picture', 'tune', 'cone', 'bag', 'kite']);
 let line = Promise.resolve();
@@ -37,11 +37,11 @@ export function bring(kind, made, { after = 700, quiet = false, still = () => tr
   const room = globalThis.document?.querySelector?.('.screen:not(.is-leaving)');
   line = onItsWay(line.then(async () => {
     if (!nextHomeOn()) return false; // the old Valley has no party on its map
-    const party = await loadParty(undefined, { carrying: true }), again = !!party.now?.made[kind]; if (!take(party, kind, made)) return false;
+    const party = await loadParty(undefined, { carrying: true }), again = !!wantedBy(party, kind, made)?.made[kind], theirs = take(party, kind, made); if (!theirs) return false;
     await saveParty(party);
     // A better one she makes in the same visit takes its place without a second parade.
     // It is theirs from now on; the parade is only the telling of it, and waits for a scene that is still playing.
-    const kept = party.now.made[kind]; if (quiet) { if (!again) unseen.add(kind); return true; }
+    const kept = theirs.made[kind]; if (quiet) { if (!again) unseen.add(kind); return true; }
     if (unseen.delete(kind) || !again) setTimeout(() => { if (still() && (!room || room.isConnected && !room.classList.contains('is-leaving'))) void flyHome(kind, kept).catch(() => {}); }, after); // and only if she is still there to see it
     return true;
   }).catch(error => { console.info('[asks]', kind, error?.name); return false; }));

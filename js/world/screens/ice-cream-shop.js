@@ -6,6 +6,7 @@ import db from '../../state/db.js';
 import speech from '../../audio/speech.js';
 import sfx from '../../audio/sfx.js';
 import { Patience } from '../../next/patience.js';
+import { openPlace, withScoop, nextFix, takeOffFrom } from '../../next/icecream/stack.js';
 import { ShowingHand } from '../../next/hand.js';
 import { shareMilk } from '../family-christmas.js';
 import { christmasActive, christmasArt, snowySeason } from '../../data/season.js';
@@ -292,6 +293,8 @@ function persist(game) {
   return writes;
 }
 /** She has served this order once and is putting it right. */
+/** Who has a picture of looking hard at something. The others tilt their heads. */
+const LOOKING = new Set(['ba', 'dada', 'daddy', 'mama', 'veer', 'hiralba', 'ishan']);
 const fixing = (game) => game.memory?.current?.served === game.state.served && game.memory.current.wrong > 0;
 /** A small arc for something flying across the counter (a coin, a scoop going home). */
 function flight(el, from, to, { ms = 620, lift = 90, spin = 0 } = {}) {
@@ -466,9 +469,10 @@ function nextStep(game) {
 function wobbleWrong(game) {
   const miss = mismatch(game.state.dish, orderNow(game));
   const stack = workStack(game);
+  const wrong = miss.base || !orderNow(game).scoops.length ? -1 : nextFix(game.state.dish.scoops, orderNow(game).scoops, game.gap).wrong;
   const parts = [
     miss.base && stack?.querySelector('.scoop-base'),
-    ...miss.scoops.map((i) => stack?.querySelector(`.scoop-ball[data-index="${i}"]`)),
+    wrong >= 0 && stack?.querySelector(`.scoop-ball[data-index="${wrong}"]`),
     miss.swirl && stack?.querySelector('.scoop-swirl'),
     miss.topping && stack?.querySelector('.scoop-top'),
   ].filter(Boolean);
@@ -491,12 +495,17 @@ function realMove(game) {
   if (game.reopened || game.state.last) return [q('.scoop-bell')];
   const dish = game.state.dish, order = orderNow(game), miss = mismatch(dish, order), pot = (id) => q(`.scoop-pot[data-ingredient="${id}"]`), plate = q('.scoop-plate');
   // Only once she has served it and it came back is a part called wrong.
-  if (fixing(game) && !canSwap(game) && order.kind !== 'invent' && (miss.base || miss.scoops.length || miss.swirl || miss.topping)) return [q('.scoop-undo')];
+  const fix = nextFix(dish.scoops, order.scoops, game.gap);
+  if (fixing(game) && !canSwap(game) && order.kind !== 'invent') {
+    // A tap on the wrong part itself takes it off, so that is where the hand goes.
+    if (!miss.base && !miss.swirl && fix.wrong >= 0) return [q(`.scoop-plate .scoop-ball[data-index="${fix.wrong}"]`) || q('.scoop-undo')];
+    if (miss.base || miss.swirl || miss.topping && !order.topping) return [q('.scoop-undo')];
+  }
   if (!dish.base || (miss.base && fixing(game))) return [pot(order.base), plate];
   const [step, selector] = nextStep(game);
   if (step === 'lever') return [q('.scoop-machine-lever')];
   if (selector === '.scoop-swirls') return [q(`.scoop-soft[data-soft="${order.swirl.flavor}"]`)];
-  if (step === 'scoop') return order.kind === 'invent' || order.scoops[dish.scoops.length] ? [pot(order.scoops[dish.scoops.length]) || q('.scoop-options .scoop-pot'), plate] : [q('.scoop-bell')];
+  if (step === 'scoop') return order.kind === 'invent' || fix.need ? [pot(fix.need) || q('.scoop-options .scoop-pot'), plate] : [q('.scoop-bell')];
   if (step === 'topping') return [pot(order.topping), plate];
   return [q('.scoop-bell')];
 }
@@ -529,7 +538,7 @@ function idleInvitation(game) {
       if (game.fixHints >= 2) game.scene.querySelector('.scoop-undo')?.classList.add('scoop-hint');
       setTimeout(() => fixing(game) && !game.busy && tell('again'), 430);
     } else tell(nextStep(game)[0]);
-    if (shown > 1) showMove(game);
+    showMove(game); // she has already tried: the hand comes with the first word
     return () => game.scene.querySelectorAll('.scoop-hint').forEach((el) => el.classList.remove('scoop-hint'));
   }
   const [key, selector] = nextStep(game);
@@ -632,16 +641,11 @@ function select(game, id, { quiet = false } = {}) {
   const swapped = BASES.includes(id) && dish.base !== id && canSwap(game);
   let next = swapped ? { ...dish, base: id } : changeDish(dish, id, order, served, game.winter);
   if (JSON.stringify(next) === JSON.stringify(dish)) return;
-  // A scoop tapped off her dish leaves its place: the next scoop goes back into
-  // that place (the ones above lift to make room), so a wrong bottom scoop can
-  // be swapped without taking the whole dish apart.
-  const gap = game.gap;
+  // A scoop taken out from under another leaves its place: the next one goes back into it (the
+  // ones above lift to make room), unless what is left is already right from the bottom up.
+  const placed = openPlace(dish.scoops, order.scoops, game.gap) ?? dish.scoops.length;
+  if (next.scoops.length > dish.scoops.length) next = { ...next, scoops: withScoop(dish.scoops, next.scoops.at(-1), order.scoops, game.gap) };
   game.gap = null;
-  if (next.scoops.length > dish.scoops.length && gap != null && gap < dish.scoops.length) {
-    const scoops = [...dish.scoops];
-    scoops.splice(gap, 0, next.scoops.at(-1));
-    next = { ...next, scoops };
-  }
   game.state.dish = next;
   void persist(game).catch(() => retrySave(game, () => persist(game)));
   if (next.topping !== 'sprinkles') game.sprinkles = null;
@@ -649,7 +653,6 @@ function select(game, id, { quiet = false } = {}) {
   // Every act has its own sound: a cone set down, a scoop's plop, a cherry's tock, a cookie, a shake.
   if (!quiet) sfx.play(id === 'undo' ? 'tap' : next.base !== dish.base ? 'place' : next.scoops.length > dish.scoops.length ? 'shop_plop'
     : id === 'cherry' ? 'shop_cherry' : id === 'sprinkles' ? 'shop_rattle' : 'shop_cookie');
-  const placed = gap != null && gap < dish.scoops.length ? gap : next.scoops.length - 1;
   game.landed = id === 'undo' ? null
     : next.base !== dish.base ? '.scoop-base'
     : next.scoops.length > dish.scoops.length ? `.scoop-ball[data-index="${placed}"]`
@@ -667,7 +670,7 @@ function select(game, id, { quiet = false } = {}) {
  * down), the topping, or the cone or cup once nothing is on it. While she is
  * putting a dish right, a wrong cone or cup takes everything off with it.
  */
-function takeOff(game, part, all = false) {
+function takeOff(game, part, all = false, above = false) {
   if (current !== game || game.busy || game.presenting || game.state.last || game.phase) return;
   const dish = game.state.dish;
   let next = null;
@@ -675,8 +678,8 @@ function takeOff(game, part, all = false) {
   if (part.classList.contains('scoop-top')) next = { ...dish, topping: '' };
   else if (part.classList.contains('scoop-ball')) {
     const index = Number(part.dataset.index);
-    const scoops = all ? [] : dish.scoops.filter((_, i) => i !== index);
-    game.gap = all ? null : index;
+    const scoops = all ? [] : dish.scoops.filter((_, i) => above ? i < index : i !== index);
+    game.gap = all || above ? null : index;
     // A topping never floats on an empty cone: it comes off with the last scoop.
     next = { ...dish, scoops, topping: scoops.length ? dish.topping : '' };
   } else if (part.classList.contains('scoop-swirl')) {
@@ -896,11 +899,12 @@ function showDifference(game) {
     else if (again) setTimeout(() => { if (current === game && !game.busy && !game.pour && fixing(game) && parts[0].isConnected) { takeOff(game, parts[0], true); show(); } }, calmMotion() ? 300 : 1300);
     return;
   }
-  const wrong = miss.scoops[0] ?? (miss.needsScoop ? dish.scoops.length : -1);
+  // The lowest scoop that is not right, or else the one that is missing: a scoop that is right is never called wrong.
+  const fix = nextFix(dish.scoops, order.scoops, game.gap), wrong = fix.wrong >= 0 ? fix.wrong : miss.scoops.length || miss.needsScoop ? fix.at : -1;
   if (wrong >= 0) {
-    const part = stack?.querySelector(`.scoop-ball[data-index="${wrong}"]`), want = order.scoops[wrong];
+    const part = fix.wrong >= 0 ? stack?.querySelector(`.scoop-ball[data-index="${wrong}"]`) : null, want = order.scoops[wrong];
     wobble(part); glow(`.scoop-ball[data-index="${wrong}"]`); if (want) void say('name_' + want);
-    if (again && part && wrong < dish.scoops.length) setTimeout(() => { if (current === game && !game.busy && fixing(game) && part.isConnected) { takeOff(game, part); if (want) scene.querySelector(`.scoop-pot[data-ingredient="${want}"]`)?.classList.add('scoop-hint'); } }, calmMotion() ? 300 : 1300);
+    if (again && part && wrong < dish.scoops.length) setTimeout(() => { if (current === game && !game.busy && fixing(game) && part.isConnected) { takeOff(game, part, false, takeOffFrom(dish.scoops, order.scoops)?.above); const left = game.state.dish.scoops, need = nextFix(left, order.scoops, game.gap); if (need.wrong < 0 && need.need) lit(need.need); } }, calmMotion() ? 300 : 1300);
     else if (!part && want) lit(want);
     return;
   }
@@ -1351,7 +1355,9 @@ function render(game, editing = false, coinIncoming = false) {
     if (!arriving) character.classList.add('is-staying');
     // Dada's laughing picture is a full-length drawing: draw it at the same size as his others.
     character.dataset.tall = String(customer === 'dada' && !!last);
-    character.append(image(guestArt(customer, last ? 'tasting' : 'ordering')));
+    // Not what they asked for yet: they look puzzled until it is, instead of beaming at a wrong ice cream.
+    const puzzled = !last && fixing(game) && !exactDish(state.dish, order); character.classList.toggle('is-puzzled', puzzled);
+    character.append(image(guestArt(customer, last ? 'tasting' : puzzled && LOOKING.has(customer) ? 'looking' : 'ordering')));
     scene.append(character);
     // His milk is a side treat. The cocoa order, bell and memory score stay his.
     if (offerMilk && !milk) {
@@ -1943,7 +1949,7 @@ function landingPoint(game, kind) {
     if (swirl) return { x: swirl.left + swirl.width / 2, y: swirl.top + swirl.height * 0.15 };
   }
   const first = { cup: 0.21, cocoa: 0.36, kulfi: 0.5 }[dish.base] ?? 0.33;
-  const gap = game.gap != null && game.gap < dish.scoops.length ? game.gap : dish.scoops.length;
+  const gap = openPlace(dish.scoops, orderNow(game).scoops, game.gap) ?? dish.scoops.length;
   const up = kind === 'scoop' ? first + gap * 0.13 + 0.12 : first + dish.scoops.length * 0.13 + 0.14;
   return { x: r.left + r.width / 2, y: r.bottom - up * r.height };
 }
@@ -2369,6 +2375,8 @@ export async function mount(host, params = {}) {
   const beat = setInterval(() => {
     const now = performance.now(), dt = Math.min(1500, now - was); was = now;
     if (current !== game || game.phase || !game.state) return;
+    const mending = !!game.state && !game.state.last && !game.reopened && fixing(game) && !exactDish(game.state.dish, orderNow(game));
+    game.patience.first = mending ? 3000 : 8000; game.patience.again = mending ? 6000 : 11000;
     if (game.patience.tick(dt, where(), busy())) { calmDown(); stop = idleInvitation(game) || null; if (stop) setTimeout(calmDownOf(stop), 6000); }
   }, 500);
   const calmDownOf = (mine) => () => { if (stop === mine) { stop(); stop = null; } };

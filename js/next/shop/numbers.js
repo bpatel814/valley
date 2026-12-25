@@ -83,7 +83,8 @@ export const RUNGS = Object.freeze({
   ],
 });
 
-/** Who brings which kind of play. Their number habit is part of who they are. */
+/** Whose habit is which kind. Anybody can bring any of them while it is new to her; later each
+ * brings back what is part of who they are. */
 export const HABITS = Object.freeze({
   ba: ['count', 'join', 'ten', 'list'],  // counts in Gujarati, always for the whole family
   dada: ['join', 'count', 'list'],       // brings some, and then some more
@@ -98,7 +99,7 @@ export const HABITS = Object.freeze({
 });
 export const GUJARATI = new Set(['ba', 'dada', 'hiralba']);
 /** The person each "more, less, the same" is measured against. */
-export const BESIDE = Object.freeze({ veer: 'dada', ishan: 'veer' });
+export const BESIDE = Object.freeze({ veer: 'dada', ishan: 'veer', dada: 'veer' });
 /** Who the second little group comes from when two groups are put together. */
 export const WITH = Object.freeze({ dada: 'ba', ba: 'dada', mama: 'daddy', daddy: 'mama', bear: 'chellar' });
 const BOTH = ['veer', 'ishan'], THREE = ['veer', 'ishan', 'bear'];
@@ -121,7 +122,7 @@ export function planJob(skill, rung, { who = 'ba', star = 'mango', rnd = Math.ra
   }
   if (skill === 'more') {
     const other = BESIDE[who] || 'dada', n = fresh(R.base), d = pick(R.d, rnd), want = Math.max(1, n + d);
-    return { ...base, other, base: n, d: want - n, want, cells: Math.min(10, Math.max(n, want) + 1), stock: [1], loose: R.loose };
+    return { ...base, who, other, base: n, d: want - n, want, cells: Math.min(10, Math.max(n, want) + 1), stock: [1], loose: R.loose };
   }
   if (skill === 'compare') {
     const fewest = R.fewest && who !== 'bear' && rnd() < .6, top = R.max - Math.floor(rnd() * 2), piles = [top];
@@ -157,7 +158,7 @@ export function planVisit({ who, skill = 'list', skills = {}, first = false, sal
 /** A newcomer sees a few plain sales first. After that every other customer is a plain one. */
 export function nextPlay(who, nums, { not = null, rnd = Math.random } = {}) {
   if ((nums.sales || 0) < PLAIN || nums.last !== 'list' && not !== 'list') return 'list';
-  return nextSkill(who, nums.skills, { last: 'list', not, rnd });
+  return nextSkill(who, nums.skills, { log: nums.log, not, rnd });
 }
 export const PLAIN = 3;
 
@@ -198,10 +199,22 @@ export function afterJob(skill, state, { missed = 0, shown = 0, peeks = 0, visit
   if (next.clean >= (s.at === 0 ? 1 : skill === 'price' ? 3 : 2) && s.at < top) { next.at = s.at + 1; next.clean = 0; }
   return next;
 }
-/** Which of a person's plays comes next: what she met longest ago, never the last one again. */
-export function nextSkill(who, skills = {}, { last = null, not = null, rnd = Math.random } = {}) {
-  const mine = HABITS[who] || ['list'], open = mine.filter(s => s !== last && s !== not), from = open.length ? open : mine.filter(s => s !== last).length ? mine.filter(s => s !== last) : mine;
-  return from.map(s => ({ s, when: cleanSkill(skills[s]).last + rnd() * .5 })).sort((a, b) => a.when - b.when)[0].s;
+/** The kinds of number play, in the order she meets them. */
+export const LADDER = Object.freeze(['more', 'join', 'count', 'share', 'take', 'ten', 'compare', 'ways']);
+/** She knows a kind once she has done it three times all by herself, or has met it often enough. */
+export const knows = s => { const k = cleanSkill(s); return k.alone >= 3 || k.tries >= 6; };
+/**
+ * One new kind at a time. It comes back with the next number customers until she knows it, with
+ * one she is good at in between, and only then somebody brings the next kind. When all of
+ * them are known, the one she met longest ago comes, sooner from somebody whose habit it is.
+ * `log`: what she did, oldest first. `not`: what the other one in the queue already brings.
+ */
+export function nextSkill(who, skills = {}, { log = [], not = null, rnd = Math.random } = {}) {
+  const done = log.map(e => e.skill).filter(k => LADDER.includes(k)), last = done.at(-1), fresh = LADDER.find(k => !knows(skills[k])), old = LADDER.filter(k => k !== fresh && k !== not && knows(skills[k]));
+  const back = old.filter(k => k !== last || old.length === 1).map(k => ({ k, when: done.lastIndexOf(k) - (HABITS[who]?.includes(k) ? 1.5 : 0) + rnd() * .5 })).sort((a, b) => a.when - b.when)[0]?.k;
+  // Twice running, one she is good at, and then again: soon enough to feel it getting easier.
+  if (fresh && (!back || fresh !== not && !(last === fresh && done.at(-2) === fresh))) return fresh;
+  return back || 'list';
 }
 
 // ------------------------------------------------------------------ ten coins, and what they buy
@@ -218,6 +231,7 @@ export function cleanJob(job, order) {
   if (j.skill === 'share') return int(j.n, 2, 12) && Array.isArray(j.plates) && j.plates.length >= 2 && j.plates.length <= 3 && j.plates.every(p => GUESTS[p]) ? { ...j, each: Math.floor(j.n / j.plates.length), left: j.n % j.plates.length, cells: Math.min(6, Math.floor(j.n / j.plates.length) + 2) } : null;
   if (!int(j.cells, 1, 20)) return null;
   if (j.skill === 'join') return int(j.a, 1, 6) && int(j.b, 1, 6) && j.a + j.b === j.want && Array.isArray(j.boxes) && j.boxes.length === 3 && j.boxes.every(n => int(n, 1, 14)) && j.boxes.includes(j.want) && Array.isArray(j.pair) && j.pair.length === 2 && j.pair.every(p => GUESTS[p]) ? { ...j, seed: int(j.seed, 1, 99999) ? j.seed : 1 } : null;
+  if (j.skill === 'more' && !GUESTS[j.who]) j.who = order?.who;
   if (j.skill === 'more' && !(GUESTS[j.other] && int(j.base, 1, 10) && j.want <= j.cells)) return null;
   if (j.skill === 'ways' && !(Array.isArray(j.goods) && j.goods.length === 2 && j.goods.every(g => GOODS.includes(g)) && j.want === j.cells && j.want <= 10)) return null;
   if (j.skill === 'ways') j.found = (Array.isArray(j.found) ? j.found : []).filter(n => int(n, 1, 9));

@@ -32,7 +32,7 @@ export function newToday(rows = {}, today = localDay(Date.now())) {
   const tales = Object.entries(row('next:stories:v1').pages || {}).filter(([id, p]) => TALES[id] && list(p).some(now)).map(([id]) => TALES[id]); if (tales.length) lines.push(`Told a story: ${listed(tales)}.`);
   const home = list(row('next:caterpillar:v1').flock).filter(now).length; if (home) lines.push(`Walked the caterpillar all the way home${times(home)}.`);
   const rangoli = list(row('next:rangoli:v1').kept).filter(now).length; if (rangoli) lines.push(`Made ${some(rangoli, 'rangoli', 'rangolis')} on Ba’s step.`);
-  const party = row('next:party:v1'); if ([party.now?.held, ...list(party.past).map(p => p?.day)].includes(today)) lines.push('Gave the party she had made things for.');
+  const party = row('next:party:v1'); if ([party.now?.held, party.also?.held, ...list(party.past).map(p => p?.day)].includes(today)) lines.push('Gave the party she had made things for.');
   return { words, lines };
 }
 

@@ -7,11 +7,13 @@ export function tillLayout(W, H, { aside = 0 } = {}) {
     const beltH = H * .165; out.belt = box(0, H - beltH, W, beltH);
     out.panel = box(W * .015, H * .2, W * .97, H - beltH - H * .2 - 4);
     out.screen = box(W * .16, H * .105, W * .68, H * .185);
-    const eye = Math.min(W * .5, H * .3); out.eye = box(W * .065, H * .315, eye, eye);
-    out.receipt = box(W * .62, H * .315, W * .3, H * .3);
-    const k = Math.min(W * .135, H * .1); out.keys = Array.from({ length: 6 }, (_, i) => box(W * .06 + i * (W * .88 - k) / 5, H * .645, k, k));
-    out.heart = box(W * .5 - k * .74, H * .738, k * 1.48, k * 1.33); out.pencil = box(W * .1, H * .745, k * 1.1, k * 1.1); out.hook = box(W * .9 - k * .95, H * .74, k * .92, k * .98);
-    out.drawer = box(W * .04, H * .52, W * .92, W * .92 * .551); out.purse = box(W * .06, H * .84, W * .88, H * .14);
+    const eye = Math.min(W * .5, H * .27); out.eye = box(W * .065, H * .31, eye, eye);
+    out.receipt = box(W * .62, H * .31, W * .3, H * .275);
+    const k = Math.min(W * .135, H * .1); out.keys = Array.from({ length: 6 }, (_, i) => box(W * .06 + i * (W * .88 - k) / 5, H * .597, k, k));
+    // Heart, pencil and hook share one row, and all of it (old receipts hanging too) is on the till, clear of the belt.
+    const y = H * .597 + k + H * .01, room = H - beltH - 4 - H * .025 - y, hk = Math.min(k, room / 1.34), pen = Math.min(k * 1.1, room), hh = Math.min(k * 1.33, room), top = y + (room - hh) / 2;
+    out.heart = box(W * .5 - hh * .555, top, hh * 1.11, hh); out.pencil = box(W * .1, y + (room - pen) / 2, pen, pen); out.hook = box(W * .9 - hk, y + (room - hk * 1.34) / 2, hk * .94, hk);
+    out.drawer = box(W * .04, H * .52, W * .92, W * .92 * .551); const ph = Math.min(H * .14, W * .235); out.purse = box(W * .06, H * .91 - ph / 2, W * .88, ph);
   } else {
     const beltH = H * .235; out.belt = box(0, H - beltH, W, beltH);
     out.panel = box(W * .012, H * .155, W * .976, H - beltH - H * .155 - 2);

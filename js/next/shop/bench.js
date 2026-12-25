@@ -220,6 +220,15 @@ export class Bench {
   /** All of them stir, and each box opens in turn: which one? */
   async ask_box(ok) {
     const s = this.shop; this.heap.forEach((p, k) => setTimeout(() => ok() && s.hop(p.el.firstChild, 'pulse'), k * 45)); await s.wait(620); if (!ok()) return;
+    // Would they go in here? Or here? Or here? Pale ones hover over each box and settle in none.
+    if (!this.covered) {
+      const c = this.G.cell, all = this.heap.map(p => this.pale(this.job.good, p.at)), n = all.length, per = n > 6 ? 5 : 3; for (const q of all) { q.style.transition = 'transform .3s cubic-bezier(.3, 1.2, .5, 1), opacity .24s'; void q.offsetWidth; }
+      for (const b of this.stockEls) {
+        if (!ok()) return; const m = mid(b.stock); all.forEach((q, k) => { const row = Math.floor(k / per), wide = Math.min(per, n - row * per); q.style.transform = `translate(${m.x + (k % per - (wide - 1) / 2) * c * .42}px,${b.stock.y - c * .28 - row * c * .36}px) translate(-50%,-50%) scale(.56)`; });
+        s.play('tap'); await s.wait(320); if (!ok()) return; s.hop(b, 'pulse'); s.hop(s.guestEl, 'nod'); await s.wait(430);
+      }
+      this.heap.forEach((p, k) => { all[k].style.transform = `translate(${p.at.x}px,${p.at.y}px) translate(-50%,-50%)`; }); await s.wait(320); return;
+    }
     const heap = mid(this.G.trays[0]); s.showHand(heap, ...this.stockEls.map(n => mid(n.stock)), heap); // back again: it points at none of them
     for (const n of this.stockEls) { if (!ok()) return; s.hop(n, 'pulse'); await s.wait(430); }
   }

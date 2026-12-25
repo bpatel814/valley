@@ -53,7 +53,22 @@ function beginTicker(opts) {
   }
 }
 
-/** Recover a saved clock, including an elapsed or already-entered break. */
+// Her day turns over while she sleeps, not at midnight: a break that began late one evening is
+// still a break a few minutes later, and in the morning it is over.
+const DAY_TURNS_MS = 4 * 60 * 60 * 1000;
+const playDay = (at) => today(at - DAY_TURNS_MS);
+
+/** Has a new day begun since this clock was started? Then neither its minutes nor its break count. */
+export function isStale(at = startedAt) { return at > 0 && playDay(at) !== playDay(nowFn()); }
+
+/** The game was left open overnight: a clean clock for the new day. True when it did that. */
+export function newDay(opts) {
+  if (!isStale()) return false;
+  start(opts);
+  return true;
+}
+
+/** Recover today's saved clock, including an elapsed or already-entered break. */
 export function restore(opts) {
   stopTicker();
   startedAt = 0;
@@ -68,6 +83,7 @@ export function restore(opts) {
   const current = nowFn();
   if (!saved || !Number.isSafeInteger(saved.startedAt) || saved.startedAt <= 0 ||
       saved.startedAt > current || typeof saved.breakLocked !== "boolean") return false;
+  if (isStale(saved.startedAt)) return false; // yesterday's: today starts from nothing
   startedAt = saved.startedAt;
   breakLocked = saved.breakLocked || (minutes() > 0 && endDue());
   if (breakLocked) {
@@ -159,6 +175,7 @@ export function isEndPending() { return endPending && !endFired && !breakLocked 
 /** One second of wall time. Exported so tests can step a fake clock by hand. */
 export function tick() {
   if (!startedAt || breakLocked) return;
+  if (!busy && newDay()) return;
   if (!calmFired && calmDue()) {
     calmFired = true;
     emit("session:calm", { elapsedMs: elapsedMs() });
@@ -205,7 +222,7 @@ export const session = {
   start, reset, startNewSession, restore, lockForBreak, isBreakLocked,
   stopTicker, elapsedMs, calmDue, endDue, today, TIMER_STORAGE_KEY,
   setBusy, isIdle, isEndPending, tick,
-  setNow, now, remainingMs, sessionMinutes, startedAtMs,
+  setNow, now, remainingMs, sessionMinutes, startedAtMs, isStale, newDay,
 };
 Object.defineProperty(session, "idle", { get: () => !busy, enumerable: true });
 export default session;

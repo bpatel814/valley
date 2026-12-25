@@ -1,7 +1,6 @@
 // The same guide reads the order and gives short, local pen prompts.
-// Above five the old digit clips are a different speaker. Only a complete
-// family count can extend the English run.
-export const ENGLISH_COUNT_MAX = 5;
+// One guide says every English number from one to twenty.
+export const ENGLISH_COUNT_MAX = 20;
 export const COUNTER_LINES = {
   "mkt_open": "Pull up the shutter!",
   "mkt_want_mango": "Mango, please!",

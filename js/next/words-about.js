@@ -23,7 +23,7 @@ let lastWalk = { at: 0, sign: 0 };
 /** Does he come past now? Always with a new word, and else not more than now and then. */
 export const comesPast = (sign, last = lastWalk, now = Date.now()) => !!sign && (sign.at !== last.sign || now - last.at > AGAIN_MS);
 /** Is he anywhere else already? The customer, her guest with the bag, whoever's party it is, the kite, a present. */
-export const isFree = (who, { customer, guest, host, roof, giver, window } = {}) => ![customer, guest, host, roof, giver, window].includes(who);
+export const isFree = (who, { customer, guest, host, host2, roof, giver, window } = {}) => ![customer, guest, host, host2, roof, giver, window].includes(who);
 
 const SOMEBODY = { BA: 'ba', DADA: 'dada', MAMA: 'mama', MOM: 'mama', DADDY: 'daddy', DAD: 'daddy', VEER: 'veer', ISHAN: 'ishan', HIRALBA: 'hiralba', BEAR: 'bear', CHELLAR: 'chellar', RAYNA: 'rayna' };
 /** Is the one this word names standing about on the first page already? Rayna is in her shop, and Bear
@@ -91,10 +91,10 @@ export const onStage = (places, party) => (places.stage && places.stage.word !==
 export async function wordsAbout(home) {
   const [places, ba] = await Promise.all([loadPlaces(), loadBa()]); if (!home._alive || !home.root) return;
   const door = home.root.querySelector('.next-place--boat .next-body'); if (door && places.boat) { const box = node('span', 'next-boat-box'); door.append(box); hang(box, places.boat.marks, { x: 45, y: 79.5, w: 42, h: 15, shape: 470 / 479, tilt: -2 }); }
-  const cast = { ...home._here, host: HOSTS[home._here?.party], ...home._cast }, worn = ba.worn.dada, did = worn && whatHappens(worn.word, 'dada'), pane = home.root.querySelector('.next-window img');
+  const cast = { ...home._here, host: HOSTS[home._here?.party], host2: HOSTS[home._here?.also], ...home._cast }, worn = ba.worn.dada, did = worn && whatHappens(worn.word, 'dada'), pane = home.root.querySelector('.next-window img');
   // Out of Ba's window looks the one who is a cat now, if he is at home.
   if (did?.kind === 'become' && pane && (cast.window === 'dada' || isFree('dada', cast))) { pane.src = did.art; pane.closest('.next-window').classList.add('is-changed'); home._cast.window = cast.window = 'dada'; }
-  const stage = home._mini && onStage(places, home._now?.party); if (stage) { const who = standsAbout(stage.word, cast) ? null : thingOf(stage.word, 'next-stage-who'); if (who) home._mini.append(who); hang(home._mini, stage.marks, { ...(home._here?.party === 'chellar' ? { x: 73, y: 91, w: 46 } : { x: 49, y: 91, w: 54 }), h: 20, shape: home._mini.clientHeight / Math.max(1, home._mini.clientWidth) || .9, tilt: -2 }); }
+  const stage = home._mini && onStage(places, home._now?.party && { now: home._stages[0] }); if (stage) { const who = standsAbout(stage.word, cast) ? null : thingOf(stage.word, 'next-stage-who'); if (who) home._mini.append(who); hang(home._mini, stage.marks, { ...(home._here?.party === 'chellar' ? { x: 73, y: 91, w: 46 } : { x: 49, y: 91, w: 54 }), h: 20, shape: home._mini.clientHeight / Math.max(1, home._mini.clientWidth) || .9, tilt: -2 }); }
   const bend = home._scenes.findIndex(s => s.name === 'bend'), about = isFree('daddy', cast);
   // One promise on the way there: the elephant looks round the corner of the lane (home.js). Only when
   // the fire engine is switched off does the lane's arrow carry a small copy of her newest word instead.
