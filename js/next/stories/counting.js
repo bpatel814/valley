@@ -1,7 +1,6 @@
 // counting.js - one count, one language, from its first number to its last.
-// English is only whole where every number has an English take: one to nine come with the
-// game, ten and up only when somebody at home has recorded them. Gujarati is whole to twenty.
-export const BUNDLED = 9;
+import { ENGLISH_COUNT_MAX } from '../../data/counter-lines.js';
+export const BUNDLED = ENGLISH_COUNT_MAX;
 /** 'en' on its turn, and only if every number up to `top` can be said in English. */
 export function tongueFor(top, turn, recorded = new Set()) {
   for (let n = BUNDLED + 1; n <= top; n++) if (!recorded.has(n)) return 'gu';
@@ -11,5 +10,5 @@ export function tongueFor(top, turn, recorded = new Set()) {
 export function countKey(n, tongue, recorded = new Set()) {
   if (n < 1 || n > 20) return null; if (tongue !== 'en') return 'gu_count_' + n;
   if (n > BUNDLED) return recorded.has(n) ? 'mkt_count_' + n : null;
-  return (n <= 5 ? 'mkt_count_' : 'digit_') + n;
+  return 'mkt_count_' + n;
 }

@@ -4,6 +4,7 @@
 // `spare` are recordings that already exist and are true at that very moment of the acting.
 // A question with nothing true to say is only acted out. Never add a line here that is only close.
 import { GUJARATI } from './numbers.js';
+import { ENGLISH_COUNT_MAX } from '../../data/counter-lines.js';
 
 const BESIDE = { 2: 'two_more', 1: 'more', 0: 'same', '-1': 'less' };
 /** `lined`: the two piles of a join are already one, and now she looks for its box. */
@@ -30,9 +31,11 @@ export const treatWords = cost => ({ own: cost === 10 ? 'mkt_ten_coins' : '', sp
 export const countsTo = job => Math.max(0, ...[job.want, job.start, job.n, job.base, job.skill === 'ten' ? job.cells : 0, ...(job.piles || [])].filter(Number.isFinite));
 /** One count is in one language from its first number to its last. `english`: the highest number
  * there is an English recording of. She knows Gujarati to ten and only listens above that. */
-export const tongueFor = (who, top, english = 9) => (GUJARATI.has(who) || top > english ? 'gu' : 'en');
+export const tongueFor = (who, top, english = ENGLISH_COUNT_MAX) => (GUJARATI.has(who) || top > english ? 'gu' : 'en');
+/** Only quote a complete price. A bare count is a different action. */
+export const totalKey = n => Number.isInteger(n) && n >= 1 && n <= 5 ? 'mkt_total_' + n : null;
 /** The recordings to try for one number, best first. None of them: the numeral says it. */
 export function numberKeys(n, tongue, asking = false) {
   if (tongue === 'gu') return n <= 10 || !asking ? ['gu_count_' + n] : [];
-  return ['mkt_count_' + n, ...(n < 10 ? ['digit_' + n] : [])];
+  return ['mkt_count_' + n];
 }

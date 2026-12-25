@@ -14,10 +14,11 @@ import { wishPicture, wishFold } from './wish.js';
 import { doorway, doorwayDue, doorDay, dayOf } from './doorway.js';
 import { onPress } from './press.js';
 import { PHRASES } from '../../data/phrases.js';
+import { ENGLISH_COUNT_MAX } from '../../data/counter-lines.js';
 import { loadShop, saveShop, waitingAt, closeSale } from './save.js';
 import { visitFor } from './next-visit.js';
 import { Patience } from '../patience.js';
-import { askWords, treatWords, countsTo, tongueFor, numberKeys } from './ask.js';
+import { askWords, treatWords, countsTo, tongueFor, numberKeys, totalKey } from './ask.js';
 import { bring } from '../asks.js';
 import { shopLayout, BAG_FACE, TILL_SCREEN } from './layout.js';
 import { jokeFor, amountJoke } from './jokes.js';
@@ -41,6 +42,7 @@ class Shop {
     if (!this.alive) return Promise.resolve();
     const line = this.latestLine = speech.say(key, context);
     this.naming = key.startsWith('mkt_want_');
+    this.counting = /^(mkt_count|mkt_total|gu_count)_/.test(key) || key === 'mkt_pay';
     return line;
   }
   /** One calm voice: a hint is one short line, at most twice for any one task, and never
@@ -53,12 +55,14 @@ class Shop {
   // little more than a second long). Of two quick beeps only the newest number is said.
   async count(n) {
     const line = this.latestLine, run = this.countRun = (this.countRun || 0) + 1;
-    if (this.naming) await Promise.race([line, this.wait(1500, true)]);
-    if (this.alive && run === this.countRun && this.latestLine === line) this.say(n <= 5 ? 'mkt_count_' + n : 'digit_' + n);
+    if (this.naming || this.counting) await this.heard(line);
+    if (this.alive && run === this.countRun && this.latestLine === line) this.say('mkt_count_' + n);
   }
   /** One count, one language: settled when somebody asks, by who they are and how far it can go. */
   async speaks(job) {
-    const who = this.order.who, top = countsTo(job); let english = 9;
+    // The cashier quotes the total and counts those same coins with her.
+    if (job.skill === 'price' && totalKey(job.want)) return 'en';
+    const who = this.order.who, top = countsTo(job); let english = ENGLISH_COUNT_MAX;
     if (tongueFor(who, top) === 'gu' && !GUJARATI.has(who)) while (english < top && await hasOwnLine('mkt_count_' + (english + 1))) english++;
     return tongueFor(who, top, english);
   }
@@ -69,7 +73,14 @@ class Shop {
     const silent = this.silentNumbers ||= new Set();
     // She knows ek to das. Eleven to twenty she only hears while things are counted: never asked that way.
     const run = this.numberRun = (this.numberRun || 0) + 1, tongue = await this.tongue || (GUJARATI.has(this.order?.who) ? 'gu' : 'en'); if (run !== this.numberRun) return false;
-    const keys = numberKeys(n, tongue, asking).filter(k => PHRASES[k] && !silent.has(k));
+    const prior = this.latestLine;
+    if (this.counting) await prior;
+    if (!this.alive || run !== this.numberRun || prior !== this.latestLine) return false;
+    const price = asking && this.bench?.job?.skill === 'price';
+    const quote = price && totalKey(n);
+    const candidates = quote ? [quote] : numberKeys(n, tongue, asking);
+    if (price && !candidates.length) candidates.push('mkt_pay');
+    const keys = candidates.filter(k => PHRASES[k] && !silent.has(k));
     for (const key of keys) { if (!this.alive || run !== this.numberRun) return false; const line = this.say(key); await line; if (this.latestLine !== line) return false; const got = speech.lastResolution?.(); if (got?.key !== key) return false; if (got.path !== 'silent') return key; silent.add(key); }
     return false;
   }

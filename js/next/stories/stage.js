@@ -6,7 +6,7 @@ import speech, { hasLocalLine } from '../../audio/speech.js';
 import { CanvasCare, speck } from '../../world/canvas-care.js';
 import { PenInput } from '../../engine/pen.js';
 import settings from '../../state/settings.js';
-import { countKey } from './counting.js';
+import { BUNDLED, countKey } from './counting.js';
 import { soundFor } from '../stand-in.js';
 import session from '../../state/session.js';
 import bus from '../../world/bus.js';
@@ -28,7 +28,14 @@ export const forget = () => box.clear();
 export async function pictures(files) { const out = {}; await Promise.all(Object.entries(files).map(async ([key, file]) => { out[key] = await picture(file); })); return out; }
 
 /** Which of ten to twenty the family has recorded in English. */
-async function englishTens() { const set = new Set(); await Promise.all(Array.from({ length: 11 }, async (_, i) => { try { if (await hasLocalLine('mkt_count_' + (i + 10))) set.add(i + 10); } catch { /* none here */ } })); return set; }
+async function englishTens() {
+  const set = new Set();
+  await Promise.all(Array.from({ length: 20 - BUNDLED }, async (_, i) => {
+    const n = BUNDLED + i + 1;
+    if (await hasLocalLine('mkt_count_' + n)) set.add(n);
+  }));
+  return set;
+}
 const el = (cls, tag = 'div') => Object.assign(document.createElement(tag), { className: cls });
 
 /** Painting helpers over one 2d context, in story units. */

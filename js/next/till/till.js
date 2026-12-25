@@ -13,7 +13,7 @@ import { onPress } from '../shop/press.js';
 import { Paper, printMarks } from '../shop/paper.js';
 import { PRICES, COINS, BELT, MAX_RECEIPTS, MAX_DRAWN, loadTill, saveTill, ringUp, payIn, changeCoins, totalOf, nextToys, toyArt } from './book.js';
 import { tillLayout } from './layout.js';
-import { numberKeys } from '../shop/ask.js';
+import { numberKeys, totalKey } from '../shop/ask.js';
 import { Patience } from '../patience.js';
 import { ShowingHand } from '../hand.js';
 import { IPAD_CORNER_DROP } from '../../engine/immersive.js';
@@ -41,14 +41,22 @@ class Till {
   wait(ms) { return new Promise(ok => { const t = setTimeout(() => { this.timers.delete(t); ok(this.alive); }, calm() ? Math.min(ms, 350) : ms); this.timers.add(t); }); }
   play(n) { if (this.alive) { try { sfx.play(n); } catch { /* sound is never needed */ } } }
   // Only numbers are spoken here, and only the newest one.
-  async number(n) {
+  async number(n, checkout = false) {
     if (!this.alive || n < 1) return;
     // Her own till counts in English from the first number to the last. Where nobody has recorded
     // one yet the voice stays out of it, and a bell and the big numeral say it. Never the other
     // language in the middle of a sum.
     const run = this.amount = (this.amount || 0) + 1;
-    for (const key of n > 20 ? [] : numberKeys(n, 'en')) {
-      await speech.say(key); const heard = speech.lastResolution();
+    // Key taps and coins respond immediately. Finish the price before
+    // speaking a balance, dropping any changes she has already paid past.
+    if (this.speaking) await this.speaking;
+    if (!this.alive || this.amount !== run) return;
+    const quote = checkout && totalKey(n);
+    for (const key of quote ? [quote] : n > 20 ? [] : numberKeys(n, 'en')) {
+      const line = this.speaking = speech.say(key);
+      await line;
+      if (line === this.speaking) this.speaking = null;
+      const heard = speech.lastResolution();
       if (!this.alive || this.amount !== run || heard.key !== key || heard.path !== 'silent') return;
     }
     this.play('ding'); this.hop(this.num);
@@ -164,7 +172,9 @@ class Till {
   // ------------------------------------------------------------------ paying
   ringItUp() { if (this.card || this.s.phase !== 'ring') return; if (!this.s.items.length) { this.hop(this.eye, 'shake'); this.play('shop_thunk'); return; } this.s.phase = 'pay'; this.s.paid = 0; this.save(); this.openDrawer(); }
   openDrawer(quick = false) {
-    this.mark(); this.show(); this.drawer.classList.add('is-open'); if (!quick) { this.play('market_drawer'); this.hop(this.screen); this.hop(this.panel, 'pulse'); } this.number(totalOf(this.s.items)); this.inDrawer.replaceChildren(); let left = this.s.paid; for (const c of changeCoins(left)) this.lay(c); void left;
+    this.mark(); this.show(); this.drawer.classList.add('is-open'); if (!quick) { this.play('market_drawer'); this.hop(this.screen); this.hop(this.panel, 'pulse'); }
+    this.number(totalOf(this.s.items) - this.s.paid, !this.s.paid);
+    this.inDrawer.replaceChildren(); for (const c of changeCoins(this.s.paid)) this.lay(c);
     this.purse.replaceChildren(...COINS.map(c => { const b = el('tl-coin'); b.coin = c; b.dataset.c = c; b.append(pic(coinArt(c), 'a'), pic(coinArt(c), 'b'), pic(coinArt(c))); const tag = el('tl-coin-num'); tag.textContent = c; b.append(tag); return b; })); this.purse.classList.add('is-open');
   }
   closeDrawer() { this.drawer.classList.remove('is-open'); this.purse.classList.remove('is-open'); this.play('shop_slot'); }
@@ -172,7 +182,7 @@ class Till {
   async dropCoin(n, coin, from) {
     if (this.s.phase !== 'pay') { n.remove(); return; } const due = totalOf(this.s.items), r = payIn(due, this.s.paid, coin); this.s.paid = r.paid; if (r.done) this.owed ||= [...this.s.receipts, { items: [...this.s.items], at: Date.now() }].slice(-MAX_RECEIPTS); this.save(); const k = COINS.indexOf(coin), d = this.L.drawer, to = { x: d.x + d.w * (.2 + k * .3), y: d.y + d.h * .42 };
     await this.fly(n, from, to, { ms: 260, arc: 60 }); n.remove(); if (!this.alive) return; this.lay(coin); this.play('shop_coin'); this.show(); this.hop(this.num); if (!r.done) { this.number(due - r.paid); return; }
-    if (this.finishing) return; this.finishing = true; await this.wait(260); if (!this.alive) return; await this.paid(r.change);
+    if (this.finishing) return; this.finishing = true; this.amount++; await this.wait(260); if (!this.alive) return; await this.paid(r.change);
   }
   /** Paid. Too much comes back as change, the toys dance once for each thing she rang. */
   async paid(change) {
