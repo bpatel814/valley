@@ -152,6 +152,7 @@ class Room {
 
   open(word) {
     this.named = false;
+    this.lastNameAt = -Infinity;
     this.stage = 'write'; this.word = word; this.seen.add(word); this.shelf.word = word;
     this.ending?.destroy(); this.ending = null; this.finale.hidden = true; this.finale.replaceChildren();
     this.root.classList.remove('is-finale', 'is-writing', 'is-choosing');
@@ -175,7 +176,7 @@ class Room {
     // The word is said once she can see who is asking. It never holds up her first stroke.
     const strip = this.strip;
     void this.wait(450).then(() => {
-      if (this.alive && this.strip === strip && this.stage === 'write' && !strip.busy && !strip.done && !strip.coach.strokes.length) void speech.word(word);
+      if (this.alive && this.strip === strip && this.stage === 'write' && !strip.busy && !strip.done && !strip.coach.strokes.length) this.sayName();
     });
     void this.keep();
   }
@@ -186,7 +187,14 @@ class Room {
   }
 
   hop(cls = 'is-hopping') { this.friend.classList.remove(cls); void this.friend.offsetWidth; this.friend.classList.add(cls); }
-  greet() { if (this.stage !== 'write') return; sfx.play('pop'); this.hop(); void speech.word(this.word); }
+  // A run of taps can bounce the friend without restarting the name mid-syllable.
+  sayName() {
+    const now = performance.now();
+    if (this.strip?.busy || this.strip?.done || speech.isSpeaking() || now - this.lastNameAt < 1600) return;
+    this.lastNameAt = now;
+    void speech.word(this.word);
+  }
+  greet() { if (this.stage !== 'write') return; this.hop(); this.sayName(); }
 
   /** The small tag the friend is holding: whole letters only, in her ink, as she makes them. */
   printTag(fresh = false) {
@@ -195,7 +203,7 @@ class Room {
     const w = c.clientWidth, h = c.clientHeight, dpr = Math.min(2, devicePixelRatio || 1), g = c.getContext('2d');
     if (!w || !h || !g) return;
     c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const coach = this.strip.coach, strokes = coach.strokes.filter(s => coach.letters[s.letter].done);
+    const coach = this.strip.coach, strokes = coach.printed().filter(s => coach.letters[s.letter].done);
     const sheet = strokes.length ? marksFrom(this.word, strokes, {}) : null;
     if (sheet) drawMarks(g, sheet, { x: w * 0.06, y: h * 0.1, w: w * 0.88, h: h * 0.8 }, { width: 1.35 });
     if (fresh) { this.tag.classList.remove('is-new'); void this.tag.offsetWidth; this.tag.classList.add('is-new'); }
@@ -208,8 +216,8 @@ class Room {
   }
   changed(state) {
     if (!this.strip.done) this.named = false;
-    this.root.classList.toggle('is-writing', state.strokes.length > 0);
-    if (state.strokes.length) this.shelf.drafts[this.word] = state; else delete this.shelf.drafts[this.word];
+    this.root.classList.toggle('is-writing', state.strokes.length + (state.pool?.length || 0) > 0);
+    if (state.strokes.length || state.pool?.length) this.shelf.drafts[this.word] = state; else delete this.shelf.drafts[this.word];
     this.printTag();
     void this.keep();
   }
@@ -242,9 +250,9 @@ class Room {
   async finish(result) {
     const word = this.word, letters = [...word];
     this.stage = 'finale';
-    const coach = this.strip.coach;
+    const coach = this.strip.coach, hers = coach.printed();
     const snapshots = letters.map((glyph, i) => ({ version: 1, coordinateSpace: 'glyph', glyph,
-      strokes: coach.strokes.filter(s => s.letter === i).map(s => s.pts.map(p => ({ x: Math.round(p.x * 100) / 100, y: Math.round(p.y * 100) / 100, p: p.p ?? 0.5 }))) }));
+      strokes: hers.filter(s => s.letter === i).map(s => s.pts.map(p => ({ x: Math.round(p.x * 100) / 100, y: Math.round(p.y * 100) / 100, p: p.p ?? 0.5 }))) }));
     const inkColors = letters.map((_c, i) => LETTER_INKS[i % LETTER_INKS.length]);
     const before = this.label(word), times = (progress.get()?.words?.[word]?.plays || 0);
     delete this.shelf.drafts[word];

@@ -8,7 +8,6 @@ import { PenInput } from '../../engine/pen.js';
 import settings from '../../state/settings.js';
 import { countKey } from './counting.js';
 import { soundFor } from '../stand-in.js';
-import { quickTaps } from '../quick-tap.js';
 import session from '../../state/session.js';
 import bus from '../../world/bus.js';
 
@@ -73,8 +72,7 @@ export class Stage {
     this.host = host; this.alive = true; this.changed = changed; this.cues = []; this.clock = 0; this.calm = calm(); this.images = {};
     this.back = el('sr-back', 'canvas'); this.top = el('sr-stage', 'canvas'); host.append(this.back, this.top);
     this.ctx = this.top.getContext('2d'); this.brush = new Brush(this.ctx, this.images);
-    this.pen = new PenInput(this.top, { allowFinger: !settings.get().penOnly, restingTouch: true, whenPaperMoves: 'hold', laidOut: () => [this.W, this.H], onStrokeStart: p => this.down(p), onStrokeMove: p => this.move(p), onStrokeEnd: (_a, info) => this.up(info) });
-    this.taps = quickTaps(this.top, this.pen, p => { if (this.alive && !this.hand) { this.down(p); this.up({}); } });
+    this.pen = new PenInput(this.top, { allowFinger: !settings.get().penOnly, restingTouch: true, taps: true, whenPaperMoves: 'hold', laidOut: () => [this.W, this.H], onStrokeStart: p => this.down(p), onStrokeMove: p => this.move(p), onStrokeEnd: (_a, info) => this.up(info) });
     this.off = bus.on('settings:changed', () => this.pen?.setAllowFinger(!settings.get().penOnly));
     this.watch = new ResizeObserver(() => { if (this.hand) this.turned = true; else this.arrange(); }); this.watch.observe(host);
     this.prior = performance.now(); this.tick = this.tick.bind(this); this.raf = requestAnimationFrame(this.tick);
@@ -119,7 +117,7 @@ export class Stage {
     const w = S * .125 * (press ? .92 : 1); g.drawImage(img, x * S - w * .3, y * S - w * .08, w, w * img.height / img.width); g.restore();
   }
   busy() { return !!this.hand; }
-  destroy() { this.alive = false; this.close(); cancelAnimationFrame(this.raf); this.watch.disconnect(); this.taps(); this.pen.destroy(); this.off?.(); }
+  destroy() { this.alive = false; this.close(); cancelAnimationFrame(this.raf); this.watch.disconnect(); this.pen.destroy(); this.off?.(); }
 }
 /** Stalls, not the clock: called every frame, true twice at most until `key` changes. */
 export class Patience {

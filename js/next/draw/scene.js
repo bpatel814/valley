@@ -9,6 +9,7 @@ export { clamp, ease, lerp };
 export const STAND = -.15;                 // where Bear waits, left of the problem
 export const PERCH = 1.17;                 // where Chellar waits, past it
 export const WOOL = 6;                     // threads to a ball, and a ball to a cap
+const CUT_WAIT = 4000;                     // a line something else ended: how long she has to go on with it
 export const near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 export const soles = [[.419, .992], [.351, .992], [.343, .992], [.364, .992], [.425, .992], [.343, .992], [.343, .992], [.367, .992]];
 /** The top of each head between the ears, as a share of its picture, and how it is held. */
@@ -70,15 +71,19 @@ export class WayScene {
     if (!line || near(line.p.at(-1), p) < .0045) return;
     line.p.push(p);
   }
-  /** Lifted: the line becomes a thing. Bear gives her a breath to go on before he tries. */
-  lift(discarded = false) {
+  /**
+   * Lifted: the line becomes a thing. Bear gives her a breath to go on before he tries. When
+   * something else ended it for her (a notice, a grown-up's swipe, the iPad put down) it may be
+   * half a line, so he waits longer: she can go on from where it stopped.
+   */
+  lift(discarded = false, cut = false) {
     const line = this.live; this.live = null;
     if (!line || discarded) return;
     const kind = readWay([line.p]).kinds[0];
     if (kind === 'tap') { this.poke(line.p[0]); return; }
     line.fresh = true;                 // hers exactly as drawn until Bear tries it
     this.lines.push(line);
-    this.since = this.clock; this.wantAt = this.clock + (this.calm ? 250 : 420);
+    this.since = this.clock; this.wantAt = this.clock + (cut ? CUT_WAIT : this.calm ? 250 : 420);
     this.changed();
   }
   undo() {

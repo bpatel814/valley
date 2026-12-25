@@ -366,6 +366,14 @@ export function say(key, vars, owner) {
   });
 }
 
+/** A returning pen can dismiss a long clue. Let its last syllable land, and
+ * leave a newer line (a letter, count or name) alone. */
+export function hushHint(key) {
+  if (active && lastResolutionInfo.key !== key) return;
+  if (active?.key === "clip" && audioEl && audioEl.duration - audioEl.currentTime <= 0.45) return;
+  cancel();
+}
+
 /** Stop everything and empty the queue. */
 export function cancel() {
   token++;
@@ -449,7 +457,7 @@ export function object(id) {
 export function isSpeaking() { return sayingDepth > 0 || queue.length > 0; }
 
 export const speech = {
-  say, praise, retry, letter, word, object, cancel,
+  say, praise, retry, letter, word, object, cancel, hushHint,
   unlock, isUnlocked, isSpeaking, lastResolution, voiceName,
 };
 export default speech;

@@ -160,7 +160,6 @@ export class Bench {
   part(target) { for (let n = target; n && n !== this.layer; n = n.parentNode) { if (n.piece) return { piece: n.piece }; if (n.stock && !n.stock.pile) return { stock: n }; if (this.trayEls.includes(n)) return { tray: this.trayEls.indexOf(n) }; } return null; }
   down(e) {
     const s = this.shop; if (this.held || this.busy || !this.alive || !s.benchOpen() || (e.button || 0) > 0) return;
-    if (e.pointerType === 'pen') s.penAt = performance.now(); else if (performance.now() - (s.penAt || -1e9) < 900) return;
     const hit = this.part(e.target); if (!hit) return; e.preventDefault();
     const p = s.point(e), h = { id: e.pointerId, p, at: { ...p }, start: { ...p }, moved: 0, v: 0, ...hit };
     if (this.baskets) { const b = hit.piece ? hit.piece.basket : hit.tray; if (b === undefined) return; h.basket = b; }

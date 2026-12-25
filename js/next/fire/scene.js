@@ -108,13 +108,13 @@ export class Rescue {
     // The things her trunk goes over notice as it happens.
     for (const s of this.L.spots) if (!this.used.includes(s.id) && !line['on' + s.id] && Math.hypot((p[0] - s.x) / s.rx, (p[1] - s.y) / s.ry) < HOSE.through) { line['on' + s.id] = true; this.wobble[s.id] = this.clock; this.play(SOURCES[s.id].call); }
   }
-  lift(discarded = false) {
+  lift(discarded = false, cut = false) {
     const line = this.live; this.live = null; if (!line) return;
     if (discarded) { if (line.on && this.lines.length) this.cue(200, () => this.turnOn()); return; }
     if (!line.on) { this.poke(line.from); return; }
     this.tries++;
     this.lines.push(line.points); this.look(); this.changed();
-    this.wantAt = this.clock + (this.calm ? 200 : 380);
+    this.wantAt = this.clock + (cut ? 4000 : this.calm ? 200 : 380);   // cut short by something else: she may go on
   }
   look() { this.read = readHose(this.lines, this.L.out); this.path = measure(this.read.path); }
   undo() {

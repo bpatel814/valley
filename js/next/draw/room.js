@@ -89,7 +89,7 @@ class DrawRoom {
     this.ctx = this.stage.getContext('2d');
     this.look = attachLook(this.lookHost, { toPage: p => { const [x, y] = this.act.L.toPage([p[0] ?? p.x, p[1] ?? p.y]); return { x, y }; }, bus: false, trail: false, surface: 'scene' });
     this.pen = new PenInput(this.stage, {
-      allowFinger: !settings.get().penOnly, restingTouch: true, whenPaperMoves: 'hold', laidOut: () => [this.W, this.H],
+      allowFinger: !settings.get().penOnly, restingTouch: true, taps: true, whenPaperMoves: 'hold', laidOut: () => [this.W, this.H],
       onStrokeStart: pt => this.down(pt), onStrokeMove: pt => this.move(pt), onStrokeEnd: (_pts, info) => this.up(info),
     });
     this.offs = [bus.on('coach:miss', () => this.act?.miss?.()), bus.on('settings:changed', () => this.pen?.setAllowFinger(!settings.get().penOnly))];
@@ -140,7 +140,7 @@ class DrawRoom {
   }
   move(pt) { if (this.idle) return; this.act.extend(this.act.L.toGap(pt.x, pt.y)); sfx.scratch?.(pt.v); }
   up(info) {
-    if (this.idle) this.idle = false; else { sfx.stopScratch?.(); this.act.lift(info.discarded); bus.emit('stroke:end', { screen: 'draw-room' }); this.mark(); }
+    if (this.idle) this.idle = false; else { sfx.stopScratch?.(); this.act.lift(info.discarded, info.cancelled); bus.emit('stroke:end', { screen: 'draw-room' }); this.mark(); }
     if (this.moved) this.arrange();
   }
 

@@ -27,11 +27,16 @@ const CLEAN = {
 const cleanMade = (kind, m) => { if (!m || typeof m !== 'object') return null; const c = CLEAN[kind]?.(m); return c ? { ...c, at: Number(m.at) || 0, seen: m.seen === true, home: m.home === true } : null; };
 const whole = v => Math.max(0, Math.min(1e6, Number(v) | 0));
 
+function cleanParty(n) {
+  if (!PARTIES[n?.id]) return null; const made = {};
+  for (const { kind } of PARTIES[n.id].needs) { const m = cleanMade(kind, n.made?.[kind]); if (m) made[kind] = m; }
+  return { id: n.id, made, visits: whole(n.visits), day: DAY.test(n.day) ? n.day : '', held: DAY.test(n.held) ? n.held : '', ...(DAY.test(n.held) && Number.isFinite(n.heldAt) ? { heldAt: n.heldAt } : {}), times: whole(n.times) };
+}
 export function restoredParty(raw) {
-  const s = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}, n = s.now, made = {};
-  if (PARTIES[n?.id]) for (const { kind } of PARTIES[n.id].needs) { const m = cleanMade(kind, n.made?.[kind]); if (m) made[kind] = m; }
-  return { v: 1,
-    now: PARTIES[n?.id] ? { id: n.id, made, visits: whole(n.visits), day: DAY.test(n.day) ? n.day : '', held: DAY.test(n.held) ? n.held : '', ...(DAY.test(n.held) && Number.isFinite(n.heldAt) ? { heldAt: n.heldAt } : {}), times: whole(n.times) } : null,
+  const s = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}, now = cleanParty(s.now);
+  return { v: 1, now,
+    // Half made when a season's party came. It comes back after, with everything she had put in it.
+    waiting: (Array.isArray(s.waiting) ? s.waiting : []).map(cleanParty).filter((p, i, all) => p && !p.held && Object.keys(p.made).length && p.id !== now?.id && all.findIndex(q => q?.id === p.id) === i),
     past: (Array.isArray(s.past) ? s.past : []).filter(p => PARTIES[p?.id] && DAY.test(p.day)).slice(-12).map(p => ({ id: p.id, day: p.day })),
     // Her New Year drawings go on bursting over the valley at night.
     sky: (Array.isArray(s.sky) ? s.sky : []).map(cleanLines).filter(l => l.length).slice(-3) };
@@ -41,7 +46,8 @@ export function today(save, date = seasonNow()) {
   const id = partyFor(save, date);
   if (save.now?.id !== id || (save.now.held && save.now.held !== dayOf(date))) {
     if (save.now?.held) save.past = [...save.past, { id: save.now.id, day: save.now.held }].slice(-12);
-    save.now = { id, made: {}, visits: 0, day: '', held: '', times: 0 };
+    const was = save.now, waiting = (save.waiting || []).filter(p => p.id !== was?.id); if (was && !was.held && Object.keys(was.made).length) waiting.push(was);
+    save.now = waiting.find(p => p.id === id) || { id, made: {}, visits: 0, day: '', held: '', times: 0 }; save.waiting = waiting.filter(p => p.id !== id);
   }
   return save;
 }

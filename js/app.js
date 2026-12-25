@@ -356,6 +356,9 @@ async function boot() {
   void pwa.init({ initialScreen: router.current() });
   watchIpadCorner();
   mountFullscreenControl();
+  // The hand that holds the Crayon must not press things, in any room. Rooms with paper bring
+  // this along; it is not needed to start, so it does not make her wait.
+  void import('./engine/hands.js').then(({ guardHands }) => guardHands()).catch(() => {});
   // Fetch the open activities' code quietly once the first scene is up, so the
   // first tap from home does not wait (work order item 10).
   setTimeout(() => {

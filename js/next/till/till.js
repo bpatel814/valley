@@ -118,7 +118,7 @@ class Till {
   }
   point(e) { const r = this.root.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
   down(e) {
-    if (this.held || this.card || (e.button || 0) > 0) return; if (e.pointerType === 'pen') this.penAt = performance.now(); else if (performance.now() - (this.penAt || -1e9) < 700) return;
+    if (this.held || this.card || (e.button || 0) > 0) return;
     const node = e.target.closest?.('.tl-toy, .tl-coin, .tl-paper.is-out'); if (!node || !this.root.contains(node)) return; e.preventDefault(); const p = this.point(e), h = { id: e.pointerId, p, start: { ...p }, at: { ...p }, moved: 0 };
     if (node.toy) { if (this.s.phase !== 'ring') { this.hop(node.firstChild, 'hop'); this.play('giggle'); return; } h.toy = node.toy; h.el = node; node.classList.add('is-up'); }
     else if (node.coin) { const c = pic(coinArt(node.coin), 'tl-money'); c.dataset.c = node.coin; this.air.append(c); h.coin = node.coin; h.el = c; this.hop(node); }

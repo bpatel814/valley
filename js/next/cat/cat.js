@@ -235,7 +235,7 @@ class Mystery {
   clearFig(f) { f.think?.remove(); f.el.classList.add('is-clear'); }
   point(e) { const r = this.root.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
   grab(e, f) {
-    if (this.held || (e.button || 0) > 0) return; if (e.pointerType === 'pen') this.penAt = performance.now(); else if (performance.now() - (this.penAt || -1e9) < 900) return;
+    if (this.held || (e.button || 0) > 0) return;
     if (this.phase === 'ready') { this.hop(f.el.firstChild); void this.showFoot(f); return; }
     if (this.phase !== 'look' || f.away) { this.hop(f.el.firstChild, 'nod'); return; }
     e.preventDefault(); const p = this.point(e); this.held = { f, id: e.pointerId, p, start: p, at: { x: f.x, y: f.y }, moved: 0, v: 0, off: { x: 0, y: 0 } }; try { this.root.setPointerCapture(e.pointerId); } catch { /* synthetic pointer */ }

@@ -15,6 +15,7 @@
 // letters through zoom, rotation and return, and plays the one sound each decision earns.
 
 import { PenInput } from '../engine/pen.js';
+import { PALM_TAP_MS } from '../engine/hands.js';
 import { targetStrokes } from '../engine/scorer.js';
 import { bounds } from '../engine/geom.js';
 import { STAGE_PAPER } from '../state/writing-stages.js';
@@ -30,9 +31,10 @@ import { paintInk, paintPlain, letterColor, marksFrom } from './ink-paint.js';
 import strokeLook from './stroke-look.js';
 import memory from './writing-memory.js';
 
-const SAY_MOST = 2, LETTER_SAY_MS = 260;
+// SAY_QUIET_MS: a word about a line waits until her hand has rested this long.
+const SAY_MOST = 2, SAY_QUIET_MS = 1300, LETTER_SAY_MS = 260;
 const ZOOM_MS = 420, LOOSE_MS = 900, SETTLE_MS = 850, HELP_AFTER_MISS_MS = 750;
-const PALM_MS = 1500, TOOL_HOLD_MS = 1200, TOOL_REST_MS = 260;
+const TOOL_HOLD_MS = 1200, TOOL_REST_MS = 260;
 const MIN_STEP = 1.25;
 const TOOLS = { undo: ['Undo', './assets/art/final/ui/undo.webp'], clear: ['Rub out this letter', './assets/art/final/ui/clear.webp'] };
 /** One sound per decision. Names the bank does not have yet are simply silent. */
@@ -165,7 +167,8 @@ export class WordStrip {
     let down = null;
     b.addEventListener('pointerdown', e => {
       e.stopPropagation();
-      const palm = e.pointerType === 'touch' && clock() - this._lastPenAt < PALM_MS;
+      // The hand that holds the Crayon is turned away before it gets here (engine/hands.js).
+      const palm = e.pointerType === 'touch' && clock() - this._lastPenAt < PALM_TAP_MS;
       if (palm || this.pen?.drawing || clock() - this._liftedAt < TOOL_REST_MS || Math.max(e.width || 0, e.height || 0) > 90) { down = null; return; }
       down = { id: e.pointerId, x: e.clientX, y: e.clientY, t: clock() };
       b.classList.add('is-down');
@@ -257,7 +260,8 @@ export class WordStrip {
     clearTimeout(this._doneTimer); this._doneTimer = 0;
     this._cancelHelp(); this._hush();
     this.coach.touch(clock());
-    const letter = this.coach.track([pt], this._live.frames)?.letter ?? this._nearestLetter(pt);
+    const tracked = this.coach.track([pt], this._live.frames)?.letter, own = this.coach.hand || this.coach.pool.some(s => !s.pale);
+    const letter = own ? this.coach.active : tracked ?? this._nearestLetter(pt);
     this._live.letter = letter;
     play(SOUND.touch);
     bus.emit('stroke:start', { x: pt.x, y: pt.y, v: 0, pointerType: event?.pointerType });
@@ -305,7 +309,8 @@ export class WordStrip {
   _decide(d, live) {
     const t = clock();
     if (d.type === 'tap') { this._ask(d.letter); return; }
-    if (d.type === 'free') { this._paintTools(); this.onChange(this.state(), d); return; }
+    // Nothing yet, and nothing wrong: her line stays, and nobody says a word.
+    if (d.type === 'free' || d.type === 'wait') { this._inkDirty = true; this._paintTools(); this.onChange(this.state(), d); return; }
     if (d.type === 'step' || d.type === 'keep') {
       const fresh = this.coach.strokes.filter(s => s.group === this.coach.strokes.at(-1)?.group);
       if (d.type === 'step') this._sets.push({ ids: fresh.map(s => s.id), t0: t });
@@ -314,7 +319,7 @@ export class WordStrip {
         ? SOUND.step : d.fixed ? SOUND.fix : d.letterDone.length ? SOUND.done : SOUND.step);
       for (const index of d.letterDone) this._letterDone(index);
       // A repair is worth a word, once. When it finished the letter, the letter is what is said.
-      if (d.fixed && !d.letterDone.length && !this._fixes++) this._later(120, () => this._say(LINES.found, 'found'));
+      if (d.fixed && !d.letterDone.length && !this._fixes++) this._later(550, () => this._say(LINES.found, 'found'));
       // Drawn from the other end it still counts; the usual way runs along it once.
       if (d.turned && !this.coach.done && !d.fixed) this._later(620, () => { if (!this._live) this.look.event('coach:way', { part: this.coach.partId(d.turned.letter, d.turned.parts[0]) }); });
       this._focus();
@@ -329,7 +334,7 @@ export class WordStrip {
 
   _missed(d) {
     play(SOUND.hint);
-    if (d.index != null && d.counted !== false || d.left) this._later(260, () => this._say(clueLine(d), d.letter + ':' + (d.part ?? d.index)));
+    if (d.index != null && d.counted !== false || d.left) this._later(Math.max(260, SAY_QUIET_MS - (clock() - this._liftedAt)), () => this._say(clueLine(d), d.letter + ':' + (d.part ?? d.index)));
     if (d.help) this._later(HELP_AFTER_MISS_MS, () => this._help(d.help));
     this._paintTools(); this.onChange(this.state());
   }
@@ -355,16 +360,26 @@ export class WordStrip {
     this._timers.add(id);
   }
 
-  /** One calm line at a time, at most twice about any one part, and never while her hand is
-   * moving. After that the light on the page is enough. */
+  /** Changing parts never restarts the same advice. A second steer is useful if
+   * she is still stuck on that very spot much later. Then just show the way. */
   _say(key, about = null) {
     const t = clock(), heard = this._heard ||= new Map(), n = heard.get(about) || 0;
     if (!this.voice || this._live || t - (this._saidAt || -Infinity) < 1400 || (about != null && n >= SAY_MOST)) return;
-    this._saidAt = t; heard.set(about, n + 1); this._talking = true;
+    if (about !== 'asked' && about !== 'found') {
+      const repeat = this._lastPrompt?.key === key;
+      if (repeat && this._lastPrompt.about !== about) return;
+      if (this._promptCount >= SAY_MOST || t - (this._promptAt ?? -Infinity) < (repeat ? 15000 : 7000) || speech.isSpeaking()) return;
+      this._lastPrompt = { key, about };
+      this._promptCount = (this._promptCount || 0) + 1;
+      this._promptAt = t;
+    }
+    this._saidAt = t; heard.set(about, n + 1);
+    // Let the brief repair acknowledgement finish. A new stroke still hushes a prompt.
+    this._talking = about === 'found' ? null : key;
     try { speech.cancel?.(); void speech.say(key); } catch { /* quiet is fine */ }
   }
   /** She has started: whatever was being said has done its work. */
-  _hush() { if (!this._talking) return; this._talking = false; try { speech.cancel?.(); } catch { /* quiet */ } }
+  _hush() { if (!this._talking) return; speech.hushHint(this._talking); this._talking = null; }
 
   _letterDone(index) {
     const l = this.coach.letters[index], result = this.coach.result(index);
@@ -468,6 +483,8 @@ export class WordStrip {
   }
 
   _quiet(d) {
+    // On a second, kinder look it was a letter after all.
+    if (d.type === 'step') { this._decide(d, { pts: [] }); this._inkDirty = true; return; }
     if (d.type === 'miss') {
       const now = clock();
       for (const pts of d.loose || []) this._loose.push({ letter: d.letter, pts, t0: now });
@@ -487,7 +504,7 @@ export class WordStrip {
     if (seen > live.tracked) {
       live.tracked = seen;
       const tracked = this.coach.track(live.pts, live.frames);
-      if (tracked) { live.letter = tracked.letter; live.good = tracked.on; if (!tracked.on) live.on[seen - 1] = 0; }
+      if (tracked) { if (!this.coach.hand) live.letter = tracked.letter; live.good = tracked.on; if (!tracked.on) live.on[seen - 1] = 0; }
       scratch(live.v || 0.2);
       const tip = live.pts.at(-1);
       bus.emit('stroke:move', { x: tip.x, y: tip.y, v: tip.v || 0, pointerType: live.pen });
@@ -511,6 +528,12 @@ export class WordStrip {
     ctx.clearRect(0, 0, this.W, this.H);
     this._sets = this._sets.filter(s => now - s.t0 < 520);
     const glow = new Map(this._sets.flatMap(s => s.ids.map(id => [id, 1 - (now - s.t0) / 520])));
+    // Lines that are nothing yet stay where she put them; the ones she has gone on from are pale.
+    for (const s of this.coach.pool) {
+      const color = s.c || this.color(s.as ?? s.letter); ctx.globalAlpha = s.pale ? 0.55 : 1;
+      if (s.pale) paintPlain(ctx, this._strokePx(s.letter, s.pts), { color: chalk(color), width: this.widthAt(this.frames[s.letter]) }); else paintInk(ctx, this._strokePx(s.letter, s.pts), { color, width: this.widthAt(this.frames[s.letter]), kind: this.kind, seed: s.id });
+      ctx.globalAlpha = 1;
+    }
     for (const s of this.coach.strokes) {
       const f = this.frames[s.letter], width = this.widthAt(f), pts = this._strokePx(s.letter, s.pts);
       const g = glow.get(s.id);
@@ -567,7 +590,7 @@ export class WordStrip {
   /** The same strokes with the size of the paper they fit: { word, w, h, line, complete,
    * strokes }. This is what drawMarks and marksSVG take. */
   getSheet() {
-    return { ...marksFrom(this.word, this.coach.strokes, { color: this.ink.color, colors: this.ink.colors, width: this.ink.width }), complete: this.coach.done };
+    return { ...marksFrom(this.word, this.coach.printed(), { color: this.ink.color, colors: this.ink.colors, width: this.ink.width }), complete: this.coach.done };
   }
 
   state() { return this.coach.state(); }

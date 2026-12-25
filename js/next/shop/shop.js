@@ -29,7 +29,7 @@ const calm = () => settings.get().reducedMotion || document.documentElement.clas
 const mid = r => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
 const INKS = ['#e2463f', '#fffaf0', '#2f9e62', '#2f7fd0', '#8a4fd0', '#3a2b28'];   // each shows on brown paper
 const IDLE_MS = 6500;
-const silent = new Set();   // number lines with no clip yet
+
 const HAND = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M24 58c-7-8-13-16-14-21-1-4 4-6 7-2l5 6V11c0-6 9-6 9 0v17c1-5 9-5 9 1 1-5 9-4 9 2 1-4 8-3 8 3 0 12-3 18-6 24Z" fill="#fffaf0" stroke="#4b3730" stroke-width="4" stroke-linejoin="round"/></svg>';
 
 class Shop {
@@ -54,6 +54,8 @@ class Shop {
   /** A number out loud: Ba and Dada count in Gujarati. A line nobody has recorded yet is passed over. */
   async number(n, asking = false) {
     if (!this.alive || !(n > 0)) return false; this.lastNumber = n;
+    // A parent can record a missing request between two visits in the same tab.
+    const silent = this.silentNumbers ||= new Set();
     // She knows ek to das. Eleven to twenty she only hears while things are counted: never asked that way.
     const keys = [...(GUJARATI.has(this.order?.who) && (n <= 10 || !asking) ? ['gu_count_' + n] : []), 'mkt_count_' + n, ...(n < 10 ? ['digit_' + n] : (!GUJARATI.has(this.order?.who) && (n === 10 || !asking)) ? ['gu_count_' + n] : [])].filter(k => PHRASES[k] && !silent.has(k)), run = this.numberRun = (this.numberRun || 0) + 1;
     for (const key of keys) { if (!this.alive || run !== this.numberRun) return false; const line = this.say(key); await line; if (this.latestLine !== line) return false; const got = speech.lastResolution?.(); if (got?.key !== key) return false; if (got.path !== 'silent') return key; silent.add(key); }
@@ -233,7 +235,6 @@ class Shop {
   grab(e, crate, from = null) {
     if (this.held || !this.phase.startsWith('shop') || (e.button || 0) > 0) return;
     e.preventDefault(); e.stopPropagation();
-    if (e.pointerType === 'pen') this.penAt = performance.now(); else if (performance.now() - (this.penAt || -1e9) < 900) return;
     const p = this.point(e); let item = from;
     if (crate) { const good = crate.dataset.good, sneak = this.sneakNext(good); item = sneak ? this.item(null, this.order.sneak.art) : this.item(good); item.sneak = sneak ? this.order.sneak : null; item.crate = crate; this.hop(crate); }
     else if (item.toyHome) { this.play('giggle'); }

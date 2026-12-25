@@ -10,7 +10,6 @@ import { CanvasCare } from '../../world/canvas-care.js';
 import { PenInput } from '../../engine/pen.js';
 import { attach as attachLook } from '../stroke-look.js';
 import { soundFor } from '../stand-in.js';
-import { quickTaps } from '../quick-tap.js';
 import { Rescue } from './scene.js';
 import { paint, paintBack } from './paint.js';
 import { SOURCES, STUCK, GUESTS, SITTERS } from './plan.js';
@@ -63,8 +62,8 @@ class FireRoom {
     root.append(this.back, this.stage, this.lookHost, this.undo, this.again, this.home, this.mute); this.host.append(root);
     this.ctx = this.stage.getContext('2d'); this.care = new CanvasCare(this.stage, { back: this.back, repaint: () => this.paintBack?.() });
     this.look = attachLook(this.lookHost, { toPage: p => { const S = this.act.L.S; return { x: (p[0] ?? p.x) * S, y: (p[1] ?? p.y) * S }; }, bus: false, trail: false, surface: 'scene' });
-    this.pen = new PenInput(this.stage, { allowFinger: !settings.get().penOnly, restingTouch: true, whenPaperMoves: 'hold', laidOut: () => [this.W, this.H], onStrokeStart: pt => this.down(pt), onStrokeMove: pt => this.move(pt), onStrokeEnd: (_p, info) => this.up(info) });
-    this.offs = [quickTaps(this.stage, this.pen, p => { if (this.alive && !this.pen.drawing) { this.down(p); this.up({}); } }), bus.on('settings:changed', () => this.pen?.setAllowFinger(!settings.get().penOnly))];
+    this.pen = new PenInput(this.stage, { allowFinger: !settings.get().penOnly, restingTouch: true, taps: true, whenPaperMoves: 'hold', laidOut: () => [this.W, this.H], onStrokeStart: pt => this.down(pt), onStrokeMove: pt => this.move(pt), onStrokeEnd: (_p, info) => this.up(info) });
+    this.offs = [bus.on('settings:changed', () => this.pen?.setAllowFinger(!settings.get().penOnly))];
     this.newAct(plan, save.now);
     this.resize = new ResizeObserver(() => { if (!this.pen?.drawing) this.arrange(); else this.moved = true; }); this.resize.observe(root);
     this.arrange(); this.mark(); root.dataset.ready = 'true';
@@ -90,7 +89,7 @@ class FireRoom {
   }
   move(pt) { if (this.idle) return; this.act.extend(this.unit(pt)); sfx.scratch?.(pt.v); }
   up(info) {
-    if (this.idle) this.idle = false; else { sfx.stopScratch?.(); this.act.lift(info.discarded); bus.emit('stroke:end', { screen: 'fire-rescue' }); this.mark(); }
+    if (this.idle) this.idle = false; else { sfx.stopScratch?.(); this.act.lift(info.discarded, info.cancelled); bus.emit('stroke:end', { screen: 'fire-rescue' }); this.mark(); }
     if (this.moved) this.arrange();
   }
   /** The same amber road as everywhere else in the new Valley. */

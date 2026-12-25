@@ -92,7 +92,14 @@ function doReload(returnToMap = false) {
   }
   try { pendingWorker.postMessage({ type: "SKIP_WAITING" }); } catch (_) {}
   // controllerchange fires once the new worker takes over; reload then, not before.
-  setTimeout(() => { if (reloading) window.location.reload(); }, 1200);
+  setTimeout(() => { if (reloading) reloadNow(); }, 1200);
+}
+
+/* A second can pass between the decision and the swap. If she has gone through a door
+ * by then, she comes back to the room she chose, not to Home. */
+function reloadNow() {
+  if (currentScreen && !isHome(currentScreen)) { try { sessionStorage.removeItem("rv:update-return"); } catch (_) {} }
+  window.location.reload();
 }
 
 function markPending(worker) {
@@ -180,7 +187,7 @@ async function registerSW() {
         watchWorker(navigator.serviceWorker.controller);
         publishCapability();
         if (!reloading) return;
-        window.location.reload();
+        reloadNow();
       });
     }
     // updatefound can precede resolution of register(), including on first use.

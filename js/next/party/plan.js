@@ -53,14 +53,18 @@ export const wants = (now, kind, made) => {
  * Which party stands on the home page today, or null.
  *  - one she has put anything into stays until it has been held, however long that takes;
  *  - the day it is held it stays up, to do again; the next day there is a new one;
- *  - a season's party comes in its own days, once; an untouched one makes room for it.
+ *  - a season's party comes in its own days, once. Any other makes room for it, unless there is
+ *    nothing left to do but hold it. What she had already made waits, and comes back after.
  */
 export function partyFor(save, date) {
   const today = dayOf(date), now = save.now, past = save.past || [];
-  if (now?.held) { if (now.held === today) return now.id; } else if (now && Object.keys(now.made).length) return now.id;
+  if (now?.held && now.held === today) return now.id;
   const lately = id => [...past].reverse().find(p => p.id === id)?.day || '';
   const season = SEASONAL.find(id => inSeason(id, date) && (!lately(id) || daysBetween(lately(id), today) > 60) && !(now?.held && now.id === id));
+  const begun = now && !now.held && Object.keys(now.made).length > 0;
+  if (begun && (!season || isReady(now) || inSeason(now.id, date))) return now.id;
   if (season) return season;
+  if (save.waiting?.length) return save.waiting.at(-1).id;
   if (now && !now.held && !PARTIES[now.id]?.from) return now.id;
   const last = now?.held ? now.id : past.at(-1)?.id;
   const free = ANY_DAY.filter(id => id !== last);

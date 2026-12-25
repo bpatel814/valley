@@ -99,7 +99,7 @@ class Along {
     if (this.level === MEMORY && !resume) this.later(LOOK_MS, () => { if (turn === this.turn) this.wish.classList.add('is-hidden'); }); else if (this.level === MEMORY) this.wish.classList.add('is-hidden');
     this.seen = new Set(); this.redraw(true);
     requestAnimationFrame(() => this.sheet.classList.add('is-here')); this.setGo();
-    if (!resume) this.later(520, () => { const key = 'object_' + pic.id; if (turn === this.turn && this.phase === 'draw' && !this.strip?._live && Object.hasOwn(PHRASES, key)) void speech.say(key); });
+    if (!resume) this.later(520, () => { const key = 'object_' + pic.id; if (turn === this.turn && this.phase === 'draw' && !this.strip?._live && !this.strip?.coach.strokes.length && Object.hasOwn(PHRASES, key)) void speech.say(key); });
   }
 
   dressTools() {
@@ -206,7 +206,20 @@ class Along {
   }
   hint(x, y) { if (x == null) { this.ring.hidden = true; return; } this.ringAt = { x, y }; this.ring.hidden = false; this.placeRing(); }
   placeRing() { if (this.ring.hidden || !this.ringAt) return; this.ring.style.transform = `translate(${this.stage.X(this.ringAt.x)}px, ${this.stage.Y(this.ringAt.y)}px)`; }
-  count(n) { this.tally.textContent = String(n); this.tally.classList.remove('is-new'); void this.tally.offsetWidth; this.tally.classList.add('is-new'); const key = 'digit_' + n; if (n < 10 && Object.hasOwn(PHRASES, key)) void speech.say(key); }
+  count(n) {
+    this.tally.textContent = String(n); this.tally.classList.remove('is-new'); void this.tally.offsetWidth; this.tally.classList.add('is-new');
+    // Each new ray gets its light immediately. If she draws a burst, say only the
+    // standing total when she pauses, never a queue of out-of-date numbers.
+    const turn = this.turn, phase = this.phase, key = 'digit_' + n;
+    const cue = this.countCue = (this.countCue || 0) + 1;
+    if (n >= 10 || !Object.hasOwn(PHRASES, key)) return;
+    const speak = () => {
+      if (cue !== this.countCue || turn !== this.turn || phase !== this.phase || this.strip?._live || speech.isSpeaking()) return;
+      void speech.say(key);
+    };
+    if (phase === 'draw') this.later(720, speak);
+    else speak();
+  }
 
   touch(kind, e) {
     if (!this.act || this.phase === 'draw' || this.phase === 'open') return;

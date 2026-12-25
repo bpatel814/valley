@@ -65,7 +65,7 @@ class Garden {
     this.fitNow(); await Promise.all([s.place(), cat.load(), ...Object.entries(ART).map(async ([k, f]) => { this.img[k] = await picture(f); })]); if (!this.alive) return;
     s.behind = g => this.under(g); s.before = g => this.over(g); s.tick = dt => this.tick(dt);
     s.add({ z: 5, draw: () => cat.draw(s.ctx), x: 0 }).raw = true;
-    this.pen = new PenInput(this.canvas, { allowFinger: !settings.get()?.penOnly, whenPaperMoves: 'hold', laidOut: () => [this.s.W, this.s.H], onStrokeStart: p => this.down(p), onStrokeMove: p => this.move(p), onStrokeEnd: () => this.lift() });
+    this.pen = new PenInput(this.canvas, { allowFinger: !settings.get()?.penOnly, taps: true, whenPaperMoves: 'hold', laidOut: () => [this.s.W, this.s.H], onStrokeStart: p => this.down(p), onStrokeMove: p => this.move(p), onStrokeEnd: (_pts, info) => this.lift(info) });
     this.watch = new ResizeObserver(() => { cancelAnimationFrame(this.fit); this.fit = requestAnimationFrame(() => this.fitNow()); }); this.watch.observe(root);
     this.flock = save.flock.map((b, i) => this.flyer(b, i));
     this.begin(true); this.prior = performance.now(); this.beat = t => { if (!this.alive) return; s.frame(t - this.prior); this.prior = t; this.raf = requestAnimationFrame(this.beat); }; this.raf = requestAnimationFrame(this.beat); root.dataset.ready = 'true';
@@ -114,7 +114,9 @@ class Garden {
     while (line.done < l.good) { const q = l.pts[line.done++]; this.cat.push(x0 + q.x, q.y, this.crawl.at, this.leg); }
     if (this.crawl.done) this.arrived();
   }
-  lift() {
+  lift(info = {}) {
+    // The hand that holds the Crayon landed first and slid: that was no line of hers.
+    if (info.discarded && this.line?.kind !== 'on') { this.line = null; if (this.crawl) this.crawl.live = null; }
     this.touched = false; bus.emit('stroke:end', {}); if (!this.line || this.phase !== 'draw') this.line = null; else this.settleLine(); if (this.turned) this.fitNow();
   }
   settleLine() {

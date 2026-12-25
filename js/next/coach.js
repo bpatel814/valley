@@ -8,6 +8,9 @@
 //   * Every stroke is judged on its own before it may help a letter. A line that only
 //     crosses a letter never turns part of it "done" (a slash through R used to finish
 //     its leg), and it never stays behind to spoil the next good stroke.
+//   * The guide is one place to write, not the only one. A letter a stranger would read
+//     counts at her size and where she put it (own-hand.js), and so does a whole word.
+//   * A calm line that is nothing yet stays on the page and waits. Only a scribble leaves.
 //   * A miss names one part and one reason, and points at the letter it was meant for.
 //   * Help climbs one rung at a time and only when she misses or stalls, then backs off.
 //
@@ -30,6 +33,7 @@ import { targetStrokes, toGlyphSpace, recognitionGlyphs } from '../engine/scorer
 import { traceParts, tracePlacement, leanPlacements, fitPicture } from '../engine/tracer.js';
 import { resample, resampleCount, pathLength, bounds, pointToPolylineDistance, smoothPolyline } from '../engine/geom.js';
 import { stageLevel, STAGE_ROAD, STAGE_DOTS, STAGE_POINTS, STAGE_PAPER } from '../state/writing-stages.js';
+import { readsAs } from './own-hand.js';
 import bus from '../world/bus.js';
 
 const STEP = 1.5;
@@ -58,9 +62,13 @@ export const COACH = Object.freeze({
   startClueMs: 6000, startShowMs: 13500,
   showsPerPart: 2,         // quiet showings of one part, however often she stalls on it
   leftMs: 1500,            // she went on and left a part behind: say so this soon after a lift
+  waitMs: 1500,            // a line that is no part of anything yet: this long before a word about it
+  waitMost: 14,            // how many such lines the page keeps
   blankTryMs: 1700,        // blank paper: a pause this long after a whole letter's ink is a try
 });
 
+/** How much of the smaller of two boxes lies in the other. */
+const shared = (a, b) => { const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y); return w > 0 && h > 0 ? w * h / Math.max(1, Math.min(Math.max(a.w, 4) * Math.max(a.h, 4), Math.max(b.w, 4) * Math.max(b.h, 4))) : 0; };
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 /** Is this point inside a closed line? */
 const inside = (p, path) => { let hit = false; for (let i = 0, j = path.length - 1; i < path.length; j = i++) { const a = path[i], b = path[j]; if ((a.y > p.y) !== (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) hit = !hit; } return hit; };
@@ -211,6 +219,19 @@ export function turning(stroke) {
     total += Math.abs(d) / 2;
   }
   return total;
+}
+
+/** How often a line bends the other way: 1 for a bowl or a ring, 2 for an S, 3 for a W drawn
+ * in one go, many for a zigzag. Tremor does not count. */
+export function lobes(stroke) {
+  const p = smoothPolyline(smoothPolyline(resample(stroke, 2), 5), 4); let n = 0, sum = 0, sign = 0;
+  for (let i = 3; i < p.length - 3; i += 3) {
+    let d = Math.atan2(p[i + 3].y - p[i].y, p[i + 3].x - p[i].x) - Math.atan2(p[i].y - p[i - 3].y, p[i].x - p[i - 3].x);
+    while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
+    if (Math.sign(d) !== sign && Math.abs(d) > .12) { if (Math.abs(sum) > 1.1) n++; sum = 0; sign = Math.sign(d); }
+    sum += d;
+  }
+  return n + (Math.abs(sum) > 1.1 ? 1 : 0);
 }
 
 /** How a line swings from side to side of the part it follows: { n, w, per } is how many
@@ -370,6 +391,10 @@ export class Coach {
     // Where a letter opened on a guess at what she can do, one stumble is enough to ease it.
     this.letters.forEach((l, i) => { l.unsure = !!unsure[i]; });
     this.strokes = [];       // kept ink, oldest first: { id, group, letter, pts }
+    this.pool = [];          // her other lines, still on the page: { id, letter, pts, c, pale }
+    this.hand = null;        // the last letter she wrote her own way, beside the guide or below it
+    this._due = null;        // a line that is waiting to be made sense of
+    this._frames = null;
     this.history = [];       // what Undo goes back through
     this._nextId = 1;
     this.active = 0;
@@ -404,6 +429,20 @@ export class Coach {
     if (other.count <= seen.count || !other.frame) return seen;
     const f = other.frame;
     return { ...other, frame: { x: 2 * x - f.x, y: f.y, w: -f.w, h: f.h } };
+  }
+  /**
+   * Her strokes the way a tag, a sign or a banner needs them: a letter she wrote small, or
+   * down in a corner of the page, is made as big as its neighbours and set on the line. Her
+   * own shape is not touched, and a letter that is about in its place stays as it is.
+   */
+  printed() {
+    const seat = this.letters.map(l => {
+      const ink = l.own && l.done ? this.inkOf(l.index) : []; if (!ink.length) return null;
+      const b = bounds(ink.flat()), m = glyphInk(l.glyph), k = Math.min(1.8 * m.h / Math.max(b.h, 1), Math.min(m.h * 1.02 / Math.max(b.h, 1), m.w * 1.25 / Math.max(b.w, 1)));
+      const off = Math.hypot(b.x + b.w / 2 - m.x - m.w / 2, b.y + b.h / 2 - m.y - m.h / 2); if (off < 10 && k < 1.2 && k > .85) return null;
+      return p => ({ ...p, x: m.x + m.w / 2 + (p.x - b.x - b.w / 2) * k, y: m.y + m.h + (p.y - b.y - b.h) * k });
+    });
+    return this.strokes.map(s => (seat[s.letter] && !s.free ? { ...s, pts: s.pts.map(seat[s.letter]) } : s));
   }
   /** A letter's ink in the frame it is read in (blank paper: her own size and place). */
   _read(letter) { return this.inFrame(letter, this.inkOf(letter)); }
@@ -499,13 +538,17 @@ export class Coach {
       live = this._live = { letter: at[0], part: null, u: 0, on: true, off: 0, seen: 0 };
     }
     const l = this.letters[live.letter];
-    if (!l?.glyph || stageLevel(l.stage) >= 3) return null;       // nothing on blank paper to be "on"
+    // Nothing on blank paper to be "on", and nobody writing her own way is "off".
+    if (!l?.glyph || stageLevel(l.stage) >= 3 || this.hand) return null;
     const box = frames[live.letter];
     const g = p => ({ x: (p.x - box.x) * 100 / box.w, y: (p.y - box.y) * 100 / box.h });
     const recent = this.inFrame(live.letter, [ptsPx.slice(-14).map(g)])[0], p = recent.at(-1);
     const targets = targetStrokes(l.glyph);
     let closest = Infinity;
     for (const path of formPaths(l.glyph)) closest = Math.min(closest, pointToPolylineDistance(p, path));
+    // Begun well away from the guide, a line was never on it: it does not turn pale.
+    if (!live.last && closest > this.T.trackOff * 1.3) live.own = true;
+    if (live.own) return null;
     const step = live.last ? dist(p, live.last) : 0;
     live.last = p;
     const was = live.on;
@@ -535,7 +578,7 @@ export class Coach {
    *   { type: 'step' | 'keep' | 'miss' | 'slip' | 'tap', letter, ... , loose: [ink that did not count] }
    */
   lift(ptsPx, frames, t = 0, color = null) {
-    this._color = color || undefined;
+    this._color = color || undefined; this._frames = frames;
     this.penDown = false;
     this.quietSince = t;
     this._live = null;
@@ -550,6 +593,12 @@ export class Coach {
     if (this.drawing && this.done) return this._free(main, raw(ptsPx, main));
     if (length < this.T.tap) return ms <= this.T.tapMs ? { type: 'tap', letter: main } : { type: 'slip', letter: main, loose: [] };
 
+    // She is writing her own way, or there is ink on the page that was nothing by itself:
+    // perhaps this line makes it a letter.
+    const mine = !this.drawing && this._byHand(ptsPx, { all: this.pool.length > 0 || !!this.hand || this.letters[main].stage === STAGE_PAPER });
+    if (mine) return mine;
+    if (!this.drawing && this._besideHers(ptsPx)) return this._wait(main, raw(ptsPx, main), null);
+
     // One line across several letters is each letter's own ink, if every piece is one.
     const across = share.filter(s => s > 0.14).length;
     if (across > 1) {
@@ -563,13 +612,172 @@ export class Coach {
     let first = null;
     for (const { i } of order) {
       const view = this._judge(i, toLetter(ptsPx, i));
+      // Her house may stand anywhere. When her lines together make more of it in their own
+      // place than they do on the guide, that is where it stands.
+      if (this.drawing && view.ok && !view.blank) { const own = this._ownPicture(i, raw(ptsPx, i), Math.max(1, this.letters[i].matched.size + view.gained.length)); if (own) return own; }
       // Colouring in runs over everything inside the shape. It is lovely, and it draws none of it.
       if (view.ok && view.gained.length && this.drawing && this._justColour(i, toLetter(ptsPx, i), view.gained)) return this._free(i, raw(ptsPx, i));
       if (view.ok) return this._keep([{ letter: i, pts: raw(ptsPx, i), view }], t);
       first ||= { letter: i, view };
     }
     if (this.drawing && this._coloursIn(main, whole)) return this._free(main, raw(ptsPx, main));
+    const args = [first?.letter ?? main, whole, raw(ptsPx, first?.letter ?? main), first?.view, { across: across > 2, frames, ptsPx }];
+    if (this._isCalm(args[0], whole, first?.view, across > 2)) return (this.drawing ? this._ownPicture(main, raw(ptsPx, main)) : this._byHand(ptsPx, { all: true })) || this._wait(args[0], args[2], args);
     return this._miss(first?.letter ?? main, whole, raw(ptsPx, first?.letter ?? main), first?.view, t, { across: across > 2, frames, ptsPx });
+  }
+
+  // ---------------------------------------------------------------- her own hand
+
+  /** Not a scribble, a knot or a loop: a line somebody meant. */
+  _isCalm(letter, stroke, view, across) {
+    const l = this.letters[letter], b = bounds(stroke), length = strokeLength(stroke), twist = turning(stroke), size = Math.max(8, b.w, b.h), a = stroke[0], z = stroke.at(-1);
+    // Back and forth across its own way, however narrow, is a zigzag.
+    if (dist(a, z) > size * .6 && zigzags(sway(stroke, resampleCount([a, z], 40)))) return false;
+    // One plain line, a bowl, a ring or an S is calm however badly it fits what was asked for.
+    if (length >= this.T.tick && twist < 9 && lobes(stroke) <= 3 && length / size < 3.3) return true;
+    if (length < this.T.tick || view?.heavy || view?.busy || (across && twist > 5) || this._isScribble(view, stroke, twist, l)) return false;
+    return twist < 9 && length / size < 3.6;
+  }
+  _px(s) { const f = this._frames[s.letter]; return s.pts.map(p => ({ ...p, x: f.x + p.x * f.w / 100, y: f.y + p.y * f.h / 100 })); }
+  _onLetter(px, letter) { const f = this._frames[letter]; return px.map(p => ({ ...p, x: (p.x - f.x) * 100 / f.w, y: (p.y - f.y) * 100 / f.h })); }
+
+  /** Everything on the page that is not a finished letter, in the order she drew it. */
+  _looseInk() {
+    return [...this.pool.map(s => ({ s, px: this._px(s), pale: !!s.pale })), ...this.strokes.filter(s => !s.free && !this.letters[s.letter].done).map(s => ({ s, px: this._px(s), kept: true }))].sort((a, b) => a.s.id - b.s.id);
+  }
+
+  /**
+   * Read her last few lines, this one included, as a letter of the word that is still open:
+   * the one she is on, or a later one written beside what could not be read. `now`: the new
+   * line in px, or null to look again at what is there, a little more kindly.
+   */
+  _byHand(now, { all = true, kind = 0 } = {}) {
+    if (!all || !this._frames) return null;
+    const ink = this._looseInk(), items = now ? [...ink, { px: now, now: true }] : ink; if (!items.length) return null;
+    const high = this._frames[0].h, after = this.hand ? this.letters.find(l => !l.done && l.index > this.hand.letter) : null, from = (after || this.letters[this.active]).index, open = [...this.letters.filter(l => !l.done && l.index >= from), ...this.letters.filter(l => !l.done && l.index < from)];
+    const ends = now ? [items.length] : items.map((_i, i) => i + 1).reverse();
+    const midOf = l => { const own = l?.done && this.strokes.filter(s => s.letter === l.index); return own?.length ? centre(own.flatMap(s => this._px(s))).x : null; };
+    for (const l of open.slice(0, kind ? 7 : 4)) {
+      // Between letters anybody can read, the one that is left is read more kindly too, and
+      // when it is the only one left the word itself says what it is.
+      const before = midOf(this.letters[l.index - 1]), next = midOf(this.letters[l.index + 1]), last = kind && this.word.length > 2 && this.hand && this.letters.every(x => x === l || x.done), kinder = last ? 4 : kind && (before != null || next != null) ? kind + 1.1 : kind; let best = null;
+      for (const end of ends) for (let n = 1; n <= Math.min(l.parts + 2, end); n++) {
+        const run = items.slice(end - n, end), box = bounds(run.flatMap(i => i.px));
+        if (box.w > high * 1.35 || box.h > high * 1.5) break;
+        if (Math.max(box.w, box.h) < high * .17) continue;
+        const rest = items.slice(0, end - n), prior = rest.at(-1);
+        // Ink in the very same place belongs to it too, unless that was an earlier try.
+        if (prior && !prior.pale && shared(bounds(prior.px), box) > .55) continue;
+        // So does what this letter already has, if she is still writing on the same spot.
+        if (items.some(i => i.kept && i.s.letter === l.index && !run.includes(i) && (b => b.x + b.w / 2 > box.x - box.w * .4 && b.x + b.w / 2 < box.x + box.w * 1.4 && Math.min(b.y + b.h, box.y + box.h) - Math.max(b.y, box.y) > .3 * Math.min(b.h, box.h))(bounds(i.px)))) continue;
+        const x = box.x + box.w / 2; if ((before != null && x < before) || (next != null && x > next)) continue;
+        // A later letter counts when the ones before it are there too, on its left, unread.
+        const skip = l.index - from, left = skip > 0 ? rest.filter(i => !i.pale || kind) : null;
+        if (skip < 0 && !kind) continue;
+        if (left && (left.length < skip * 1.5 || !left.every(i => centre(i.px).x < box.x + box.w * .3) || bounds(left.flatMap(i => i.px)).w < skip * .42 * box.h)) continue;
+        const read = readsAs(run.map(i => i.px), l.char, { kind: kinder - .35 * Math.max(0, skip) });
+        if (read.ok && (!best || read.score < best.read.score)) best = { run, read };
+      }
+      if (best) return this._takeOwn(l, best.run, best.read);
+    }
+    return null;
+  }
+
+  /** It is that letter. Her ink stays exactly where she put it and the guide lets go of it. */
+  _takeOwn(l, run, read) {
+    const before = this._memo(), was = { pool: this.pool, strokes: this.strokes, hand: this.hand }, ids = new Set(run.map(i => i.s?.id)), group = this._nextId;
+    // Lines the guide had taken for something else come back to where they belong.
+    const stray = this.strokes.filter(s => s.letter === l.index && !s.free && !ids.has(s.id)), hurt = new Set(run.filter(i => i.kept).map(i => i.s.letter));
+    this.pool = [...this.pool.filter(s => !ids.has(s.id)), ...stray.map(s => ({ id: s.id, letter: s.letter, as: s.letter, pts: s.pts, c: s.c, pale: true }))];
+    this.strokes = this.strokes.filter(s => !ids.has(s.id) && !stray.includes(s));
+    let last = null;
+    for (const i of run) { const c = i.s ? i.s.c : this._color; last = i.s?.id ?? this._nextId++; this.strokes.push({ id: last, group: i.s ? i.s.group ?? last : group, letter: l.index, pts: this._onLetter(i.px, l.index), ...(c ? { c } : {}) }); }
+    this.strokes.sort((a, b) => a.id - b.id);
+    for (const i of hurt) if (i !== l.index) this._rebuild(this.letters[i]);
+    const parts = this.missing(l.index), fixed = l.tries > 0; l.matched = new Set(l.glyph.strokes.map((_s, i) => i)); l.done = true; l.tries = 0; l.missed.clear(); l.own = true; l.frame = this._frameOfInk(l);
+    if (read.kind === 'turned') l.turned.add(0);
+    // Beside a guide she was not following it: that is a letter written from memory.
+    if (l.stage < STAGE_POINTS) l.opened = l.stage = STAGE_POINTS;
+    this.history.push({ type: 'ink', ids: [last], before, was, own: true });
+    this.touched = l.index; this.hand = { letter: l.index }; this._due = this.pool.some(x => !x.pale) ? { args: null } : null; this._clue = null; this.zoom = null; this._pickActive();
+    if (hurt.size || this._shape !== this._shapeNow()) this._again();
+    for (const index of parts) this._say(fixed ? 'fix' : 'step', { letter: l.index, index });
+    this._say('letter', { letter: l.index, ...this.result(l.index) });
+    if (this.done) this._say('done', { letter: l.index, independent: this.letters.every(x => this.result(x.index).independent) }); else this._tell();
+    const turned = read.kind === 'turned' ? { letter: l.index, parts: [0], done: true } : null;
+    return { type: 'step', letter: l.index, steps: [{ letter: l.index, parts, fixed, turned: !!turned, done: true }], fixed, turned, letterDone: [l.index], wordDone: this.done, own: true, loose: [] };
+  }
+
+  /** The next line of a word she is writing her own way: beside her last letter, at its size. */
+  _besideHers(px) {
+    const l = this.hand && this.letters[this.hand.letter]; if (!l?.done || !l.own) return false;
+    const hers = bounds(this.strokes.filter(s => s.letter === l.index).flatMap(s => this._px(s))), b = bounds(px), f = this._frames[Math.min(this.letters.length - 1, l.index + 1)];
+    // A letter as big as the guide and standing on it is simply on the guide.
+    if (hers.h > f.h * .62 && Math.abs(hers.y + hers.h - (f.y + f.h * .88)) < f.h * .12) return false;
+    return b.x + b.w / 2 > hers.x + hers.w * .7 && b.x < hers.x + hers.w * 3.2 && b.h < hers.h * 1.7 && Math.abs(b.y + b.h / 2 - hers.y - hers.h / 2) < hers.h;
+  }
+
+  /** Nothing yet, and nothing wrong. It stays. */
+  _wait(letter, pts, args) {
+    const id = this._nextId++; this.history.push({ type: 'wait', ids: [id], before: this._memo() });
+    if (this.drawing) this.strokes.push({ id, group: id, letter, pts, free: true, ...(this._color ? { c: this._color } : {}) });
+    else { this.pool.push({ id, letter, as: this.active, pts, ...(this._color ? { c: this._color } : {}) }); if (this.pool.length > this.T.waitMost) this.pool.shift(); }
+    this._due = args ? { args, id } : this._due || { args: null, id }; this.touched ??= letter;
+    this._say('lift', { letter });
+    return { type: 'wait', letter, loose: [] };
+  }
+
+  /** She has stopped, and there are lines nobody has made sense of. Read them once more, more
+   * kindly; then as the beginning of a letter, in her place; and only then say what is missing. */
+  _makeSense() {
+    const due = this._due; this._due = null; if (!due) return null;
+    if (!this.drawing) {
+      const read = this._byHand(null, { kind: 1.3 }); if (read) return read;
+      const begun = this._begun(); if (begun) return begun;
+    }
+    for (const s of this.pool) s.pale = true;
+    if (!due.args) return this._quietHelp(this.letters[this.active], 1);
+    const [letter, stroke, raw, view, more] = due.args, miss = this._miss(letter, stroke, raw, view, this.quietSince, more);
+    if (miss.type === 'miss') return { ...miss, loose: [] };
+    // Tried again and again, and this one is that shape: it has been taken after all.
+    if (miss.granted) { this.pool = this.pool.filter(s => s.id !== due.id); this.strokes = this.strokes.filter(s => s.id !== due.id); return miss; }
+    return null;
+  }
+
+  /** Part of a letter, drawn her size and in her place: the guide comes to her. */
+  _begun() {
+    const l = this.letters[this.active]; if (!l || l.done || l.frame) return null;
+    const mine = this._looseInk().filter(i => !i.pale && (!i.kept || i.s.letter === l.index)); if (!mine.length || mine.every(i => i.kept)) return null;
+    const targets = targetStrokes(l.glyph), strokes = mine.map(i => this._onLetter(i.px, l.index)); let frame = null;
+    if (strokes.length > 1) { const seen = this._seen(strokes, l.glyph); if (seen.count > Math.max(1, l.matched.size) && seen.frame) frame = seen.frame; }
+    // One line alone is only taken for the first part: that is where a letter is begun.
+    if (!frame && !l.matched.size) for (const i of [0]) {
+      const like = strokes.map(s => ({ s, like: looksLike(s, targets[i], 1.25) })).find(x => x.like); if (!like) continue;
+      const a = bounds(like.s), b = bounds(targets[i]), k = Math.max(a.w, a.h) / Math.max(b.w, b.h, 1); if (k < .3 || k > 1.5) continue;
+      const c = centre(like.s), m = centre(targets[i]); frame = { x: c.x - m.x * k, y: c.y - m.y * k, w: 100 * k, h: 100 * k };
+    }
+    if (!frame) return null;
+    const was = { frame: l.frame, matched: l.matched }; l.frame = { x: frame.x, y: frame.y, w: frame.w, h: frame.h };
+    const read = strokes.map(s => this.inFrame(l.index, [s])[0]), matched = guidedParts(read, l.glyph);
+    if (!matched.size || matched.size >= l.parts) { Object.assign(l, was); return null; }
+    const ids = new Set(mine.map(i => i.s.id)); this.pool = this.pool.filter(s => !ids.has(s.id));
+    for (const i of mine) if (!i.kept) this.strokes.push({ id: i.s.id, group: i.s.id, letter: l.index, pts: this._onLetter(i.px, l.index), ...(i.s.c ? { c: i.s.c } : {}) });
+    this.strokes.sort((a, b) => a.id - b.id); for (const e of this.history) if (e.type === 'wait' && ids.has(e.ids[0])) e.type = 'ink';
+    l.matched = matched; l.own = true; if (l.stage === STAGE_PAPER) l.stage = STAGE_POINTS; this.touched = this.active = l.index; this._again();
+    return this._notice(l.index);
+  }
+
+  /** A picture she draws beside the guide, bigger or smaller: the guide comes to her. */
+  _ownPicture(letter, pts, had = this.letters[letter].matched.size) {
+    const l = this.letters[letter]; if (stageLevel(l.stage) >= 3) return null;
+    const mine = this.strokes.filter(s => s.letter === letter && (!s.free || this._due)), strokes = [...mine.map(s => s.pts), pts], seen = this._seen(strokes, l.glyph);
+    if (!seen.frame || seen.count <= had) return null;
+    const f = seen.frame, k = Math.abs(f.w) / 100; if (k < .28 || k > 1.6) return null;
+    const was = l.frame; l.frame = { ...f }; const matched = guidedParts(strokes.map(s => this.inFrame(letter, [s])[0]), l.glyph);
+    if (matched.size <= had) { l.frame = was; return null; }
+    const gained = [...matched].filter(i => !l.matched.has(i)); for (const s of mine) delete s.free; l.own = true; this._due = null;
+    const kept = this._keep([{ letter, pts, view: { ok: true, gained } }], 0); l.frame = { ...f }; for (const i of [...l.matched]) if (!matched.has(i)) l.matched.delete(i); l.done = l.matched.size >= l.parts; this._again();
+    return { ...kept, own: true };
   }
 
   /** Hers to add: kept as it is, judged by nobody, and never a part of the picture. */
@@ -758,7 +966,7 @@ export class Coach {
   }
 
   /** On blank paper she is remembering: nothing points at the page until she needs it. */
-  get recalling() { const l = this.letters[this.active]; return !!l && !l.done && l.stage === STAGE_PAPER && !this._clue; }
+  get recalling() { const l = this.letters[this.active]; return !!l && !l.done && (l.stage === STAGE_PAPER || !!this.hand) && !this._clue; }
 
   /** Alone, mended by herself after a clue, or helped. Alone and mended are both hers. */
   result(letter) {
@@ -987,6 +1195,7 @@ export class Coach {
   tick(t) {
     if (this.penDown || this.done || !this.letters.length) return null;
     const quiet = t - this.quietSince;
+    if (this._due && quiet > this.T.waitMs) return this._makeSense();
     // She went on to another letter and left a part behind.
     if (quiet > this.T.leftMs && this.rung === 0) {
       const left = this.letters.find(l => !l.done && l.index !== this.touched && this.touched != null && !l.said &&
@@ -1152,12 +1361,17 @@ export class Coach {
   undo(t = 0) {
     const last = this.history.pop();
     if (!last) return null;
-    this.quietSince = t; this.rung = 0; this._clue = null;
+    this.quietSince = t; this.rung = 0; this._clue = null; this._due = null;
     if (last.type === 'clear') {
       this.strokes = [...this.strokes, ...last.strokes].sort((a, b) => a.id - b.id);
-      this._recall(last.before, new Set([last.letter]));
+      this._recall(last.before, new Set([last.letter])); if (last.pool) this.pool = last.pool;
       this.touched = last.letter;
+    } else if (last.own) {
+      // Only the last line goes. The others are what they were before it made them a letter.
+      this.pool = last.was.pool; this.strokes = last.was.strokes; this.hand = last.was.hand;
+      this.letters.forEach((l, i) => { const m = last.before[i]; l.matched = new Set(m.matched); l.granted = new Set(m.granted); l.done = m.done; l.frame = m.frame; l.stage = m.stage; if (!l.done) l.own = false; });
     } else {
+      this.pool = this.pool.filter(s => !last.ids.includes(s.id));
       const gone = this.strokes.filter(s => last.ids.includes(s.id));
       this.strokes = this.strokes.filter(s => !last.ids.includes(s.id));
       this._recall(last.before, new Set(gone.map(s => s.letter)));
@@ -1171,6 +1385,7 @@ export class Coach {
 
   /** The letter the rubber takes: the one she is on, or the last one that has ink. */
   clearTarget() {
+    if (this._due && this.pool.length) return this.active;
     const has = i => i != null && this.strokes.some(s => s.letter === i);
     return has(this.touched) ? this.touched : has(this.active) ? this.active : this.strokes.at(-1)?.letter ?? null;
   }
@@ -1179,10 +1394,15 @@ export class Coach {
     const letter = this.clearTarget();
     if (letter == null) return null;
     const l = this.letters[letter];
+    // The broom takes what is lying about first, if that is what she was just doing.
+    if (this._due && this.pool.length) {
+      const gone = this.pool; this.history.push({ type: 'clear', letter, before: this._memo(), strokes: [], pool: gone }); this.pool = []; this._due = null; this.quietSince = t; this.rung = 0;
+      return { type: 'clear', letter, strokes: gone };
+    }
     this.history.push({ type: 'clear', letter, before: this._memo(), strokes: this.strokes.filter(s => s.letter === letter) });
     const gone = this.strokes.filter(s => s.letter === letter);
     this.strokes = this.strokes.filter(s => s.letter !== letter);
-    l.matched = new Set(); l.granted = new Set(); l.turned = new Set(); l.done = !l.parts; l.frame = null; l.triedInk = undefined;
+    l.matched = new Set(); l.granted = new Set(); l.turned = new Set(); l.done = !l.parts; l.frame = null; l.own = false; l.triedInk = undefined; if (this.hand?.letter === letter) this.hand = null;
     this.touched = letter; this.active = letter; this._clue = null;
     this.quietSince = t; this.rung = 0;
     this._again();
@@ -1196,8 +1416,9 @@ export class Coach {
     const point = p => [Math.round(p.x * 100) / 100, Math.round(p.y * 100) / 100, Math.round((p.p ?? 0.5) * 100) / 100, Math.round(p.t || 0)];
     return { v: 1, word: this.word, active: this.active, touched: this.touched,
       strokes: this.strokes.map(s => ({ id: s.id, g: s.group, l: s.letter, p: s.pts.map(point), ...(s.c ? { c: s.c } : {}), ...(s.free ? { f: 1 } : {}) })),
+      ...(this.pool.length ? { pool: this.pool.map(s => ({ id: s.id, l: s.letter, a: s.as, p: s.pts.map(point), ...(s.c ? { c: s.c } : {}) })) } : {}),
       letters: this.letters.map(l => ({ c: l.char, opened: l.opened, stage: l.stage, matched: [...l.matched].sort(), granted: [...l.granted], missed: [...l.missed], mended: [...l.mended], turned: [...l.turned],
-        tries: l.tries, misses: l.misses, help: l.help, done: l.done, frame: l.frame })) };
+        tries: l.tries, misses: l.misses, help: l.help, done: l.done, frame: l.frame, ...(l.own ? { own: 1 } : {}) })) };
   }
 
   /** false when the saved word is not this one or is damaged; nothing changes then. */
@@ -1214,11 +1435,13 @@ export class Coach {
       const l = this.letters[i], fit = v => Array.isArray(v) ? v.filter(x => Number.isInteger(x) && x >= 0 && x < l.parts) : [];
       Object.assign(l, { matched: new Set(fit(m.matched)), granted: new Set(fit(m.granted)), missed: new Set(fit(m.missed)), mended: new Set(fit(m.mended)), turned: new Set(fit(m.turned)),
         tries: Math.max(0, m.tries | 0), misses: Math.max(0, m.misses | 0), help: Math.max(0, m.help | 0), done: !!m.done,
-        opened: Math.max(0, Math.min(STAGE_PAPER, m.opened | 0)), stage: Math.max(0, Math.min(STAGE_PAPER, m.stage | 0)),
+        own: !!m.own, opened: Math.max(0, Math.min(STAGE_PAPER, m.opened | 0)), stage: Math.max(0, Math.min(STAGE_PAPER, m.stage | 0)),
         frame: m.frame && ['x', 'y', 'w', 'h'].every(k => Number.isFinite(m.frame[k])) ? { x: m.frame.x, y: m.frame.y, w: m.frame.w, h: m.frame.h } : null });
     });
     this.strokes = strokes;
-    this._nextId = Math.max(0, ...strokes.map(s => s.id)) + 1;
+    const fine = s => Number.isInteger(s?.l) && this.letters[s.l] && Array.isArray(s.p) && s.p.length > 1 && s.p.every(p => Number.isFinite(p?.[0]) && Number.isFinite(p?.[1]));
+    this.pool = (Array.isArray(raw.pool) ? raw.pool : []).filter(fine).slice(-this.T.waitMost).map((s, i) => ({ id: Number(s.id) || 9000 + i, letter: s.l, as: this.letters[s.a] ? s.a : s.l, pts: s.p.map(p => ({ x: p[0], y: p[1], p: p[2] ?? 0.5, t: p[3] ?? 0 })), ...(/^#[0-9a-f]{6}$/i.test(s.c || '') ? { c: s.c } : {}), pale: true }));
+    this._nextId = Math.max(0, ...strokes.map(s => s.id), ...this.pool.map(s => s.id)) + 1;
     // One line written across two letters was one stroke of hers: Undo takes it as one.
     this.history = [];
     for (const s of strokes) {

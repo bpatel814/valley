@@ -50,6 +50,8 @@
 @media (orientation:portrait) {
   .np-yard.is-wide { display:none; } .np-yard.is-tall { display:block; } .np-at { left:var(--tx); bottom:var(--tf); height:var(--th); } .np-behind { clip-path:inset(0 0 67.3% 0); }
   .np-rope { left:17.2%; width:65.4%; top:15.3%; height:10%; } .np-lantern { width:max(7.4%,26px); } .np-rope .np-inner { width:clamp(50px,16%,96px); top:78%; } .np-num { top:21%; }
+  /* The count stands in the open sky above the lantern rope; at 21% it sat on the lanterns. */
+  .next-party[data-party=newyear] .np-num { top:7.6%; font-size:clamp(104px,19vmin,160px); }
 }
 html.reduced-motion .next-party * { animation:none !important; } @media (prefers-reduced-motion:reduce) { .next-party * { animation:none !important; } }
 /* Chellar's birthday, js/next/party/chellar.js. */

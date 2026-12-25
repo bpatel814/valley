@@ -56,7 +56,7 @@ export const musicRoom = {
     this._alive = true; this._beats = []; this._asked = null; this._timers = new Set(); this._leaving = false; this._rounds = 0;
     host.setAttribute('aria-label', 'Music treehouse');
     const el = (tag, cls) => { const n = document.createElement(tag); n.className = cls; return n; };
-    const root = this.root = el('div', 'next-music');
+    const root = this.root = el('div', 'next-music'); root.dataset.hands = 'free';   // a drum may be hit with a whole hand
     const room = el('div', 'next-music-painting');
     for (const [src, cls] of [[PAINTED_ROOM, 'is-wide'], [PAINTED_TALL, 'is-tall']]) room.append(pictureOf(ART + src, 'next-music-room ' + cls));
     this._piano = tapify(el('button', 'next-music-piano'), () => this.toPiano()); this._piano.type = 'button'; this._piano.setAttribute('aria-label', 'Play the Birthday Piano');

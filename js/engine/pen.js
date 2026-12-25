@@ -15,6 +15,9 @@
 // Logitech Crayon has tilt but no pressure sensor, and this is the record a later
 // shading brush can read. A finger or a mouse reads as an upright pen.
 
+import { pageMemory, restingPress, PALM_GUARD_MS, PALM_TAP_MS } from "./hands.js";
+export { restingPress, PALM_GUARD_MS };
+
 export const PEN_MEMORY_MS = 1500;
 
 // Dec 24: the 1.5 s above is not long enough on its own. She pauses longer than that
@@ -23,17 +26,16 @@ export const PEN_MEMORY_MS = 1500;
 // a finger that is drawing, and then its whole path appears at once. A hand that rests,
 // settles, creeps or is taken away by the system (pointercancel) leaves nothing. The first
 // real finger line ends the waiting, so a Crayon that has run flat costs her one line's
-// first few millimetres of delay and no ink at all.
-export const PALM_GUARD_MS = 30000;
+// first few millimetres of delay and no ink at all. (How long that is, how wide a hand is and
+// what a hand may press live in hands.js: one answer for paper, buttons and things.)
 const PROOF_PX = 26;             // travel from touchdown that shows a finger is drawing
+const SOON_PROOF_PX = 48;        // the same within PEN_MEMORY_MS of the pen, when a hand is on the move
 const PALM_PROOF_PX = 72;        // the same for a contact as wide as a hand
-const PALM_SIZE_PX = 44;         // CSS px; a fingertip is well under this
 const PROOF_PX_PER_MS = 0.05;    // a creeping wrist is slower than any drawing finger
 const TAP_MS = 600;              // a quick finger dot, allowed once the pen has been quiet
 const TAP_AFTER_PEN_MS = 6000;
 const STUCK_PEN_MS = 2500;       // a pen that is really down keeps reporting
-const PALM_TAP_MS = 350;         // a tool pressed this soon after the pen is the hand, not a tap
-const REST_PRESS_MS = 900;       // and a hand that lies on a tool this long is resting
+const PAUSE_MS = 1500;           // a page that lost the front waits this long for the finger still on it
 
 // Dec 24: a turned iPad or a page that lays itself out again must never cost her a line.
 const PAPER_LOOK_MS = 120;       // how often a line asks whether its paper is still there
@@ -130,8 +132,6 @@ function paperShift(was, now) {
   return { by: Math.hypot(d(was.rect.left, now.rect.left), d(was.rect.top, now.rect.top)), sized: Math.max(d(was.w, now.w), d(was.h, now.h)) };
 }
 
-const wideAsAHand = e => (Number(e?.width) >= PALM_SIZE_PX || Number(e?.height) >= PALM_SIZE_PX);
-
 /**
  * Must this touch prove itself before it inks? `penAt` and `fingerAt` are the last pen
  * contact and the last real finger line, on any paper of this page.
@@ -141,62 +141,9 @@ export function touchNeedsProof({ penAt = -Infinity, fingerAt = -Infinity, now =
 }
 
 /** Has a waiting touch shown that it is drawing? Pure, so the numbers can be pinned. */
-export function touchProven({ travel = 0, ms = 0, wide = false } = {}) {
-  if (travel < (wide ? PALM_PROOF_PX : PROOF_PX)) return false;
+export function touchProven({ travel = 0, ms = 0, wide = false, soon = false } = {}) {
+  if (travel < (wide ? PALM_PROOF_PX : soon ? SOON_PROOF_PX : PROOF_PX)) return false;
   return !(ms > 0) || travel / ms >= PROOF_PX_PER_MS;
-}
-
-// One memory per page, not per paper: turning to a new sheet does not turn a hand into a
-// finger. Without a document (tests, workers) each PenInput keeps its own.
-const pages = new WeakMap();
-function pageMemory(doc) {
-  if (!doc || typeof doc.addEventListener !== "function") return { penAt: -Infinity, fingerAt: -Infinity, penDown: false };
-  let memory = pages.get(doc);
-  if (!memory) {
-    memory = { penAt: -Infinity, fingerAt: -Infinity, penDown: false, presses: new Map(), last: null };
-    pages.set(doc, memory);
-    guardTools(doc, memory);
-  }
-  return memory;
-}
-
-/**
- * Was this press on a control the hand that holds the pen, rather than a tap? Only asked
- * of touches, and only while a pen is in use; the pen itself can always tap.
- */
-export function restingPress({ pointerType, at = 0, upAt = at, penAt = -Infinity, penDown = false, wide = false } = {}) {
-  if (pointerType !== "touch") return false;
-  if (penDown || at - penAt < PALM_TAP_MS) return true;
-  if (!(at - penAt < PALM_GUARD_MS)) return false;
-  return wide || upAt - at > REST_PRESS_MS;
-}
-
-// Undo, the broom and Done sit where a writing hand rests. The hand must not press them.
-function guardTools(doc, memory) {
-  const time = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
-  const down = e => {
-    if (e.pointerType === "pen") { memory.penAt = time(); memory.penDown = true; }
-    memory.presses.set(e.pointerId, { pointerType: e.pointerType, at: time(), penAt: memory.penAt, penDown: memory.penDown && e.pointerType !== "pen", wide: wideAsAHand(e) });
-    if (memory.presses.size > 12) memory.presses.delete(memory.presses.keys().next().value);
-  };
-  const up = e => {
-    if (e.pointerType === "pen") { memory.penAt = time(); memory.penDown = false; }
-    const press = memory.presses.get(e.pointerId);
-    memory.presses.delete(e.pointerId);
-    if (press) memory.last = { ...press, upAt: time() };
-  };
-  const click = e => {
-    const press = memory.last;
-    memory.last = null;
-    // No fresh press behind it: a keyboard, a script or assistive tech. Always let it through.
-    if (!press || time() - press.upAt > 700 || e.detail === 0 || !restingPress(press)) return;
-    e.preventDefault();
-    e.stopImmediatePropagation();
-  };
-  doc.addEventListener("pointerdown", down, true);
-  doc.addEventListener("pointerup", up, true);
-  doc.addEventListener("pointercancel", up, true);
-  doc.addEventListener("click", click, true);
 }
 
 /** A running EMA of position-derived speed and pressure for one pointer. */
@@ -205,7 +152,7 @@ function newTrack() {
 }
 
 export class PenInput {
-  constructor(canvasEl, { onStrokeStart, onStrokeMove, onStrokeEnd, onHover, onPredict, allowFinger = true, restingTouch = false, whenPaperMoves = "split", laidOut } = {}) {
+  constructor(canvasEl, { onStrokeStart, onStrokeMove, onStrokeEnd, onHover, onPredict, allowFinger = true, restingTouch = false, whenPaperMoves = "split", laidOut, taps = false } = {}) {
     this.el = canvasEl;
     this.onStrokeStart = onStrokeStart || (() => {});
     this.onStrokeMove = onStrokeMove || (() => {});
@@ -215,6 +162,10 @@ export class PenInput {
     this.onPredict = typeof onPredict === "function" ? onPredict : null;
     this.allowFinger = allowFinger;
     this.restingTouch = restingTouch;
+    // This canvas is a scene with things in it to tap, not only paper. A quick, still touch is
+    // her finger on one of them, straight after a Crayon line and even when only the Crayon
+    // may draw. It arrives like any other tap: a line that begins and ends in one place.
+    this.taps = taps;
     // The page changed size under a line. "hold": this room lays nothing out again until she
     // lifts, so the line is finished in the frame it began in. "follow": it keeps every point
     // in paper units and may lay itself out at any time. "split": two lines, one either side.
@@ -262,10 +213,11 @@ export class PenInput {
     this._document = this.el.ownerDocument || (typeof document !== "undefined" ? document : null);
     this._window = this._document?.defaultView || (typeof window !== "undefined" ? window : null);
     this._memory = pageMemory(this._document);
+    this._memory.papers.add(this.el);
     this._interrupt = event => {
       this._unproven.clear();
       this._memory.penDown = false;
-      this._breakOff(event?.type || "interruption");
+      this._lostSight(event?.type || "interruption");
     };
     // The iPad turned over, or the window split, under a line: every later sample would
     // land somewhere else on the paper. What she drew stays, and her finger is still down.
@@ -337,7 +289,13 @@ export class PenInput {
 
   _notePen() {
     this.lastPenAt = this._now();
-    this._memory.penAt = this.lastPenAt;
+    this._memory.penAt = this._memory.lineAt = this.lastPenAt;
+  }
+
+  /** Too soon after the pen to draw at a touch, or not allowed to draw. It may still be her other hand. */
+  _mayWait(e) {
+    if (e.pointerType !== "touch" || e.button > 0 || this._memory.penDown) return false;
+    return (this.allowFinger || this.taps) && this._now() - this._memory.lineAt >= PALM_TAP_MS;
   }
 
   // ---------------------------------------------------------- a line is never lost
@@ -373,6 +331,20 @@ export class PenInput {
     this._finish({ pointerId: cut.id, type }, true, false, cut.id, true);
     this._cut = cut;
   }
+
+  /**
+   * The page is no longer in front (a notice slid in), or somebody else took the pointer. In
+   * most rooms that ends the line. A room that holds its paper still keeps it open a moment:
+   * her finger has not lifted, and a scene must not act on half a line. If nothing more is
+   * heard from the finger, the line ends then.
+   */
+  _lostSight(type) {
+    if (this.activeId === null || this.whenPaperMoves !== "hold" || this._document?.hidden) { this._breakOff(type); return; }
+    clearTimeout(this._pause);
+    this._pause = setTimeout(() => { this._pause = 0; this._breakOff(type); }, PAUSE_MS);
+    this._pause?.unref?.();
+  }
+  _here() { if (this._pause) { clearTimeout(this._pause); this._pause = 0; } }
 
   /**
    * Her finger went on after its line was ended for her. `e` is its latest move, or its lift.
@@ -465,7 +437,7 @@ export class PenInput {
       }
       return;
     }
-    if (!this._accepts(e)) return;
+    if (!this._accepts(e)) { if (this._mayWait(e)) this._waitForProof(e); return; }
     if (e.button !== undefined && e.button > 0) return; // right/middle mouse does not draw
     if (e.pointerType === "touch" && touchNeedsProof({ penAt: this._memory.penAt, fingerAt: this._memory.fingerAt, now: this._now() })) {
       this._waitForProof(e);
@@ -509,7 +481,8 @@ export class PenInput {
   _waitForProof(e) {
     try { this.el.setPointerCapture(e.pointerId); } catch { /* not fatal */ }
     e.preventDefault();
-    this._unproven.set(e.pointerId, { down: e, at: this._now(), samples: [], wide: wideAsAHand(e) });
+    const at = this._now();
+    this._unproven.set(e.pointerId, { down: e, at, samples: [], wide: this._memory.wide(e), soon: at - this.lastPenAt < PEN_MEMORY_MS });
   }
 
   /** A waiting touch moved. True when it was one of ours, inked or not. */
@@ -517,11 +490,11 @@ export class PenInput {
     const touch = this._unproven.get(e.pointerId);
     if (!touch) return false;
     e.preventDefault();
-    touch.wide ||= wideAsAHand(e);
+    touch.wide ||= this._memory.wide(e);
     for (const ev of samplesOf(e)) touch.samples.push({ ...sampleOf(ev), pointerId: e.pointerId, pointerType: "touch" });
     if (touch.samples.length > 600) touch.samples.splice(1, touch.samples.length - 600);
     const travel = Math.hypot(e.clientX - touch.down.clientX, e.clientY - touch.down.clientY);
-    if (!touchProven({ travel, ms: this._now() - touch.at, wide: touch.wide })) return true;
+    if (!this.allowFinger || !touchProven({ travel, ms: this._now() - touch.at, wide: touch.wide, soon: touch.soon })) return true;
     if (this.activeId !== null) {
       if (this.activeType !== "pen" || this._silence() <= STUCK_PEN_MS) return true;
       // The pen went dead on the glass. Its line stays; the finger carries on.
@@ -598,7 +571,12 @@ export class PenInput {
       return;
     }
     this._heardAt = this._now();
-    if (e.pointerType === "pen") this._notePen();
+    if (this._pause) {
+      this._here();
+      if (e.buttons === 0) { this._finish({ pointerId: e.pointerId, type: "lost-lift" }, true); return; }
+      if (!this._holdsCapture(e.pointerId)) try { this.el.setPointerCapture(e.pointerId); } catch { /* not fatal */ }
+    }
+    if (e.pointerType === "pen") { this._notePen(); this._memory.penDown = true; }
     e.preventDefault();
 
     // Coalesced events give every sample the digitiser captured between frames, which is
@@ -637,7 +615,7 @@ export class PenInput {
       this._weigh(e);                          // a fast line may have no move event at all
       if (this.activeId !== e.pointerId) {
         const now = this._now();
-        const tap = !touch.wide && now - touch.at < TAP_MS && now - this._memory.penAt >= TAP_AFTER_PEN_MS &&
+        const tap = !touch.wide && now - touch.at < TAP_MS && (this.taps || now - this._memory.penAt >= TAP_AFTER_PEN_MS) &&
           Math.hypot(e.clientX - touch.down.clientX, e.clientY - touch.down.clientY) < PROOF_PX;
         if (!tap || this.activeId !== null) { this._unproven.delete(e.pointerId); return; }
         if (!this._ink(e.pointerId)) return;
@@ -671,7 +649,7 @@ export class PenInput {
     if (takenBack && e.pointerId === this._cut?.id) this._cut = null;
     if (e.pointerId !== this.activeId) return;
     // Capture lost with the finger still down: the line is kept, and she may go on.
-    if (!takenBack) { this._breakOff(e.type || "lost-capture"); return; }
+    if (!takenBack) { this._lostSight(e.type || "lost-capture"); return; }
     // The OS took the pointer away (palm gesture, system edge swipe). Keep the ink that
     // exists rather than losing the child's work; just end the stroke. The one exception:
     // while a pen is in use, a touch the system takes back is the hand it recognised.
@@ -679,6 +657,8 @@ export class PenInput {
   }
 
   _finish(e, cancelled, discarded = false, pointerId = e.pointerId, stillDown = false) {
+    this._here();
+    if (this.activeType === "pen") this._memory.penDown = false;
     // A quick line may have only down/up events. The lift position is still
     // real ink, and can be the last section missing from a completed letter.
     // Cancellation and pen pre-emption have no reliable final touch position.
@@ -718,6 +698,8 @@ export class PenInput {
   get drawing() { return this.activeId !== null; }
 
   destroy() {
+    this._here();
+    this._memory.papers.delete(this.el);
     this._waitingTouch = null;
     this._cut = null;
     this._unproven.clear();

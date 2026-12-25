@@ -117,7 +117,9 @@
 .mk-pot.is-on { transform: translateX(14px) scale(1.12); box-shadow: 0 0 0 6px #fffdf4, 0 5px 0 6px rgba(91, 64, 51, .4); }
 /* Upright, the colours stand above the bag: along the bottom they were under the heel of her drawing hand (Fable, Dec 24). */
 .is-tall .mk-pots { left: 50%; top: 11.5%; bottom: auto; transform: translateX(-50%); grid-auto-flow: column; } .is-tall .mk-pot.is-on { transform: translateY(12px) scale(1.12); }
-.mk .mk-undo { position: absolute; right: 26px; top: 21%; width: 78px; height: 78px; border-radius: 50%; border: 4px solid #5b4033; background: #cfe7f7; color: #5b4033; display: grid; place-items: center; } .mk-undo svg { width: 46px; } .mk-undo:disabled { opacity: .35; }
+.mk .mk-undo { position: absolute; right: 26px; top: 21%; width: 78px; height: 78px; border-radius: 50%; border: 4px solid #5b4033; background: #cfe7f7; color: #5b4033; display: grid; place-items: center; } .mk-undo svg { display: none; } .mk-undo:disabled { opacity: .35; }
+/* Undo is one thing in the whole valley: the painted arrow on its cream tile, as in the drawing room, the fire lawn and the stories. */
+.mk .mk-undo { border: 0; border-radius: 22px; background: #fff6df url(../../assets/art/final/ui/undo.webp) 50% / 76% no-repeat; box-shadow: 0 4px 0 #cfa86a, 0 7px 12px rgb(50 30 20 / .3); }
 .mk .mk-give { position: absolute; right: 22px; bottom: 5%; width: clamp(128px, 20vmin, 176px); height: clamp(128px, 20vmin, 176px); border-radius: 50%; border: 6px solid #5b4033; background: #fff1cc; overflow: visible; box-shadow: 0 7px 0 rgba(91, 64, 51, .45); }
 .mk-give > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; border-radius: 50%; }
 .mk-give-arrow { position: absolute; left: -26px; bottom: -4px; width: 64px; height: 64px; border-radius: 50%; border: 4px solid #5b4033; background: #6cc788; color: #fff; display: grid; place-items: center; } .mk-give-arrow svg { width: 38px; }
