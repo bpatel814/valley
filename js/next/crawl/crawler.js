@@ -65,7 +65,7 @@ export class Crawler {
       const p = this.spot(this.h), nx = Math.sin(p.a), ny = -Math.cos(p.a), bob = Math.sin(t / 95) * R * 0.1, hr = R * 1.75 * (this.big || 1), x = land.X(p.x) + nx * R * 1.15, y = land.PY(p.y) + ny * R * 1.15 + bob;
       // He keeps his face up, except that he leans with the line and goes right over in a loop.
       const lean = Math.atan2(Math.sin(p.a), Math.abs(Math.cos(p.a))) * 0.28 * Math.sign(this.side || 1), over = ny > 0.35 ? Math.PI * Math.min(1, (ny - 0.35) / 0.4) : 0;
-      this.tip = (this.tip || 0) + (over - (this.tip || 0)) * 0.18; g.save(); g.translate(x, y); g.rotate(lean + this.tip + dizzy + (this.nod || 0)); g.scale(Math.abs(this.side) < 0.25 ? 0.25 * (this.side < 0 ? -1 : 1) : this.side, 1); const k = hr / art.rx; g.drawImage(art.canvas, -art.cx * k, -art.cy * k, art.canvas.width * k, art.canvas.height * k); g.restore();
+      this.tip = (this.tip || 0) + (over - (this.tip || 0)) * 0.18; g.save(); g.translate(x, y); g.rotate(lean + this.tip + dizzy + (this.nod || 0)); g.scale(Math.abs(this.side) < 0.6 ? 0.6 * (this.side < 0 ? -1 : 1) : this.side, 1); const k = hr / art.rx; g.drawImage(art.canvas, -art.cx * k, -art.cy * k, art.canvas.width * k, art.canvas.height * k); g.restore();
     }
     g.restore();
   }

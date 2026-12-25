@@ -31,12 +31,13 @@ export function newToday(rows = {}, today = localDay(Date.now())) {
   const thieves = list(row('next:cat-mystery:v1').caught).filter(now).length; if (thieves) lines.push(`Caught the cookie thief${times(thieves)}.`);
   const tales = Object.entries(row('next:stories:v1').pages || {}).filter(([id, p]) => TALES[id] && list(p).some(now)).map(([id]) => TALES[id]); if (tales.length) lines.push(`Told a story: ${listed(tales)}.`);
   const home = list(row('next:caterpillar:v1').flock).filter(now).length; if (home) lines.push(`Walked the caterpillar all the way home${times(home)}.`);
+  const rides = row('next:paint-stars:v1').log; if (rides?.day === today && rides.rides) lines.push(`Drew ${some(rides.rides, 'ride')} to the stars in Paint${rides.best > 1 ? `, up to ${rides.best} stars with one line` : ''}.`);
   const rangoli = list(row('next:rangoli:v1').kept).filter(now).length; if (rangoli) lines.push(`Made ${some(rangoli, 'rangoli', 'rangolis')} on Ba’s step.`);
   const party = row('next:party:v1'); if ([party.now?.held, party.also?.held, ...list(party.past).map(p => p?.day)].includes(today)) lines.push('Gave the party she had made things for.');
   return { words, lines };
 }
 
-const KEYS = ['next:writing:v1', 'next:draw-along:v1', 'next:draw:v1', 'next:shop', 'next:shop-numbers:v1', 'next:till:v1', 'next:fire:v1', 'next:cat-mystery:v1', 'next:stories:v1', 'next:caterpillar:v1', 'next:rangoli:v1', 'next:party:v1'];
+const KEYS = ['next:writing:v1', 'next:draw-along:v1', 'next:draw:v1', 'next:shop', 'next:shop-numbers:v1', 'next:till:v1', 'next:fire:v1', 'next:cat-mystery:v1', 'next:stories:v1', 'next:caterpillar:v1', 'next:rangoli:v1', 'next:party:v1', 'next:paint-stars:v1'];
 export async function gatherToday({ io = db, today } = {}) {
   const rows = {}; await Promise.all(KEYS.map(async key => { try { rows[key] = await io.get('kv', key); } catch { /* one unreadable row hides only itself */ } }));
   return newToday(rows, today);

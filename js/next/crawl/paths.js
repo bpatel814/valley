@@ -38,6 +38,15 @@ const spiral = (() => {
 })();
 const stairs = line([3, 52], [27, 52], [27, 33], [53, 33], [53, 14], [82, 14]);
 
+/** Where the dots go when only dots are shown: one in every corner, and even steps between them, so
+ * that they still look like one line. */
+export function dotsOf(points, apart = 5.6) {
+  const turn = i => { const a = points[Math.max(0, i - 3)], b = points[i], c = points[Math.min(points.length - 1, i + 3)], x = Math.hypot(b.x - a.x, b.y - a.y), y = Math.hypot(c.x - b.x, c.y - b.y); return x && y ? 1 - ((b.x - a.x) * (c.x - b.x) + (b.y - a.y) * (c.y - b.y)) / x / y : 0; };
+  const at = [0]; for (let i = 3; i < points.length - 3; i++) { const t = turn(i); if (t > 0.6 && i - at.at(-1) > 5 && t >= turn(i - 1) && t >= turn(i + 1)) at.push(i); } at.push(points.length - 1);
+  const out = []; for (let k = 0; k + 1 < at.length; k++) { const n = Math.max(1, Math.round((at[k + 1] - at[k]) / apart)); for (let j = 0; j < n; j++) out.push(Math.round(at[k] + (at[k + 1] - at[k]) * j / n)); }
+  out.push(points.length - 1); return out;
+}
+
 /** In the order he meets them. `reach` narrows what counts where the line lies close to itself
  * or a straight slope would do instead of the corners. */
 export const LEGS = Object.freeze([
@@ -47,7 +56,7 @@ export const LEGS = Object.freeze([
   { id: 'loops', line: loops, leaves: [0.21, 0.5, 0.79] },
   { id: 'spiral', line: spiral, leaves: [0.32, 0.6, 0.85], reach: 0.62 },
   { id: 'stairs', line: stairs, leaves: [0.2, 0.52, 0.84], reach: 0.7, food: 'apple' },
-].map(({ line: way, ...l }) => { const points = evenly(way.map(p => ({ x: START + (p.x - 3) * WIDE, y: p.y }))); return Object.freeze({ ...l, points: Object.freeze(points), food: l.food || 'leaf', spots: Object.freeze(l.leaves.map(u => { const w = Math.round(u * (points.length - 1)); return Object.freeze({ w, x: points[w].x, y: points[w].y }); })) }); }));
+].map(({ line: way, ...l }) => { const points = evenly(way.map(p => ({ x: START + (p.x - 3) * WIDE, y: p.y }))); return Object.freeze({ ...l, points: Object.freeze(points), food: l.food || 'leaf', dots: Object.freeze(dotsOf(points)), spots: Object.freeze(l.leaves.map(u => { const w = Math.round(u * (points.length - 1)); return Object.freeze({ w, x: points[w].x, y: points[w].y }); })) }); }));
 
 /** Her own way: no line to follow at all. He is here, the flower is there, and three leaves
  * hang where nobody has to go. From her third day one stretch is hers: over the pond, or

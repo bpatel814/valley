@@ -378,7 +378,9 @@ export const studio = {
     this._renderFrame = 0;
     this._resizePending = false;
     this._remixOf = "";
-    this._document = blankStudioDocument(this._winter ? { paper: 'winter-tree' } : {});
+    // In the new Valley December opens on plain paper too: a tree says "decorate me", and what
+    // is going on here is a ride. The tree is one tap away.
+    this._document = blankStudioDocument(this._winter ? { paper: nextHomeOn() ? 'plain' : 'winter-tree' } : {});
     this._kept = this._inkLayer = this._pass = this._swept = this._sweptFace = null;
 
     const root = document.createElement("div");
@@ -469,7 +471,7 @@ export const studio = {
     try {
       const initial = await this._loadInitialDocument(params);
       if (!this._alive || visit !== this._visit) return;
-      if (initial && (studioHasContent(initial) || initial.paper)) {
+      if (initial && (studioHasContent(initial) || (initial.paper && !nextHomeOn()))) {
         this._document = initial;
         this._loadPictureArt(initial);
         this._remixOf = initial.remixOf || "";
@@ -487,7 +489,7 @@ export const studio = {
       });
       this._updateActions();
       // Coming back to a half-done picture is not a fresh, empty paper.
-      if (!this._capacityKind) speech.say(studioHasContent(this._document) ? "studio_remix" : this._document.paper === 'winter-tree' ? "christmas_paint" : "studio_intro");
+      if (!this._capacityKind && !(studioIdlePaperEmpty(this._document) && this._led())) speech.say(studioHasContent(this._document) ? "studio_remix" : this._document.paper === 'winter-tree' ? "christmas_paint" : "studio_intro");
     } catch {
       if (!this._alive || visit !== this._visit) return;
       this._initialLoadFailed = true;
@@ -523,7 +525,7 @@ export const studio = {
     this._namedTools = new Set();
     this._offIdleSettings = bus.on('settings:changed', () => { if (settings.get().reducedMotion) { this._idleMotion?.cancel?.(); this._idleMotion = null; } });
     this._idleHelp = installIdleHelp(root, {
-      active: () => this._alive && this._visit === visit && router.current() === 'studio' && !router.isMoving() && !session.isBreakLocked() && !this._inputBlocked() && !this._capacityKind && !this._saveProblem && !this.pen?.drawing && !speech.isSpeaking() && studioIdlePaperEmpty(this._document),
+      active: () => this._alive && this._visit === visit && router.current() === 'studio' && !router.isMoving() && !session.isBreakLocked() && !this._inputBlocked() && !this._capacityKind && !this._saveProblem && !this.pen?.drawing && !speech.isSpeaking() && !this._led() && studioIdlePaperEmpty(this._document),
       demonstrate: () => {
         this._updateStartCue(); const cue = this.startCue, picture = cue?.querySelector('.studio-start-picture'); if (!cue || !picture) return null;
         cue.classList.add('is-guided');
@@ -540,6 +542,9 @@ export const studio = {
       }, ...clock,
     });
   },
+
+  /** In the new Valley somebody on the paper shows her what a line does (js/next/paint/stars.js). */
+  _led() { return nextHomeOn() && this._mode !== 'stamp' && this._document?.paper !== 'winter-tree' && (this._friends ? this._friends.leads : !this._friendsFailed); },
 
   _idleVoiceTurn() {
     if ((this._idleSpoken || 0) >= STUDIO_IDLE_VOICE_LIMIT) return false;
@@ -716,7 +721,7 @@ export const studio = {
     void import("../../next/paint/friends.js").then(({ Friends }) => {
       if (!this._alive || visit !== this._visit || this._friends) return;
       this._friends = new Friends(this, { crew: this._crew, calm: reducedPaintMotion });
-    }).catch(error => console.info('[paint] nobody came', error?.name, error?.message));
+    }).catch(error => { this._friendsFailed = true; this._updateStartCue(); console.info('[paint] nobody came', error?.name, error?.message); });
   },
 
   /** Her picture is kept and the paper is clean: someone may come by for her. Never while she draws. */
@@ -1150,7 +1155,7 @@ export const studio = {
       const line = this._liveStroke;
       sfx.stopScratch();
       // A touch the system took back before it went anywhere was not a mark she made.
-      const nothing = detail.cancelled && this._lineType === 'touch' && this._liveTravel() < 10;
+      const nothing = this._friends?.tapped?.(this._liveTravel()) || (detail.cancelled && this._lineType === 'touch' && this._liveTravel() < 10);
       if (!detail.discarded && !nothing) {
         this._document.strokes.push(this._liveStroke);
         this._document.actions.push({ kind: "stroke", id: this._liveStroke.id });
@@ -1353,6 +1358,14 @@ export const studio = {
     // Persist an empty draft through the same ordered, failure-tracked path as
     // drawing. A failed reset must not become an unhandled rejected deletion.
     this._autosave();
+  },
+
+  /** A line she drew to the stars goes up as stars, some rides later (js/next/paint/friends.js). */
+  _letLineGo(id) {
+    const page = this._document; if (this.pen?.drawing || this._liveStroke || !page.strokes.some(item => item.id === id)) return false;
+    page.strokes = page.strokes.filter(item => item.id !== id); page.actions = page.actions.filter(action => action.id !== id);
+    for (const edit of this._edits || []) { edit.actions--; if (edit.actionIndex > 0) edit.actionIndex--; }
+    page.updatedAt = Date.now(); this._autosave(); this._scheduleRender(); this._updateActions(); return true;
   },
 
   _undo() {
@@ -1807,8 +1820,8 @@ export const studio = {
     if (!this.startCue) return;
     const show = !this._loading && !this._saving && !this._overlay && !this._showAndTell &&
       !this.pen?.drawing && !this._liveStroke && !this._liveStamp && !this._drag && !this._trayDrag?.moved && !studioPageMarked(this._document);
-    this.startCue.hidden = !show || this._document.paper === 'winter-tree';
-    if (!show) return;
+    this.startCue.hidden = !show || this._document.paper === 'winter-tree' || this._led();
+    if (this.startCue.hidden) return;
     const stamp = this._mode === 'stamp';
     const image = this.startCue.querySelector('.studio-start-picture');
     image.replaceChildren();

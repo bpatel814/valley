@@ -19,13 +19,15 @@ export function restoredCrawl(raw) {
   return { v: 1, level: whole(s.level ?? LINE, LEAVES), cleans: (Array.isArray(s.cleans) ? s.cleans : []).filter(d => DAY.test(d)).slice(-4), helped: whole(s.helped, 1),
     // A stretch counts as walked only with her line on it.
     leg, at: spot ? at : 0, spot, ink, own: LEGS.map((_l, i) => cleanLines(s.own?.[i])),
+    // Stretches she drew in one go, without a lift. Those lines are rainbows, on his wings too, and their flower is a big one.
+    whole: LEGS.map((_l, i) => (i < leg && s.whole?.[i] ? 1 : 0)),
     // Lines on this stretch that he has not come to yet.
     wait: cleanLines(s.wait).slice(0, 12),
     // How many leaves he ate on each finished stretch. On her own way that is up to her.
     // His wings are on the shelf from the last stretch on; `hatched` says which until he has flown.
     hatched: Number(s.hatched) || 0,
     ate: LEGS.map((_l, i) => whole(s.ate?.[i] ?? 3, 3)), count: whole(s.count, 1e6), at0: Number(s.at0) || 0,
-    flock: (Array.isArray(s.flock) ? s.flock : []).map(b => ({ at: Number(b?.at) || 0, c: whole(b?.c, 5), level: whole(b?.level, LEAVES), ink: cleanLines(b?.ink) })).filter(b => b.ink.length).slice(-FLOCK) };
+    flock: (Array.isArray(s.flock) ? s.flock : []).map(b => ({ at: Number(b?.at) || 0, c: whole(b?.c, 5), level: whole(b?.level, LEAVES), bow: whole(b?.bow, 1), ink: cleanLines(b?.ink) })).filter(b => b.ink.length).slice(-FLOCK) };
 }
 /** One stretch walked. Same rule as every other page of hers: two on her own to climb. */
 export function walked(save, { helped, at = Date.now(), day }) {
@@ -38,11 +40,11 @@ export function walked(save, { helped, at = Date.now(), day }) {
 export function hatches(save, at = Date.now()) { save.hatched = at; return wings(save, at, null); }
 function wings(save, at, pick) {
   const i = pick ?? LEGS.findIndex(l => l.id === 'loops');
-  save.flock = [...save.flock.filter(b => b.at !== at), { at, c: save.count % 6, level: save.level, ink: save.ink[i].length ? save.ink[i] : save.ink.flat().slice(0, 4) }].filter(b => b.ink.length).slice(-FLOCK); return save;
+  save.flock = [...save.flock.filter(b => b.at !== at), { at, c: save.count % 6, level: save.level, bow: save.whole[i] ? 1 : 0, ink: save.ink[i].length ? save.ink[i] : save.ink.flat().slice(0, 4) }].filter(b => b.ink.length).slice(-FLOCK); return save;
 }
 export function flown(save, at = Date.now(), pick = null) {
   wings(save, save.hatched || at, pick); save.hatched = 0;
-  save.count++; save.leg = 0; save.at = 0; save.spot = null; save.wait = []; save.ink = LEGS.map(() => []); save.own = LEGS.map(() => []); save.ate = LEGS.map(() => 3); return save;
+  save.count++; save.leg = 0; save.at = 0; save.spot = null; save.wait = []; save.ink = LEGS.map(() => []); save.own = LEGS.map(() => []); save.whole = LEGS.map(() => 0); save.ate = LEGS.map(() => 3); return save;
 }
 export async function loadCrawl({ io = db } = {}) { try { return restoredCrawl(await io.get('kv', CRAWL_SAVE)); } catch { return restoredCrawl(null); } }
 let tail = Promise.resolve();

@@ -27,5 +27,6 @@ export const NEXT_SAVE_KEYS = Object.freeze([
   'next:icecream:errand:v1',
   'next:party:v1',
   'next:rangoli:v1',
+  'next:paint-stars:v1',
   'next:word-places:v1',
 ]);

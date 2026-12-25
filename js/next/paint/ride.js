@@ -1,7 +1,7 @@
 // ride.js - her lines are ground. Pure: no page, no clock, no saves.
 //
 // A friend on a little rolling board. While she draws, the crayon tows him along the line.
-// When she lifts, he is let go: he rolls back down a hill, swings in a dip, goes round a
+// When she lifts, he runs on to the end of it and is let go: he rolls back down a hill, swings in a dip, goes round a
 // loop, flies off the end, and lands on whatever else she drew, or on the bottom of the paper.
 // A dot is something to bounce on, and so is anything she stamped. Nothing here knows what a good line is.
 //
@@ -14,7 +14,7 @@
 export const RIDE = Object.freeze({
   step: 1 / 120, grid: 6, gravity: 1300, along: .82, tall: 100, base: 18,
   gap: 76,            // how far behind her crayon he stays, so he is never under the tip
-  tow: 1500, hop: .3, letGo: 220, hurry: 640, top: 1500,
+  tow: 1500, hop: .3, run: 520, hurry: 640, top: 1500,
   push: 9,            // seconds the rainbow goes on carrying him after her hand last had to do with it
   dot: 34,            // ink shorter than this is a dot
   slip: Object.freeze({ plain: .55, rainbow: .02, sparkle: .3, snow: .05 }),
@@ -87,7 +87,8 @@ export class Rides {
   fall(r) { if (r.mode === 'held') return; this.leave(r); if (r.mode !== 'air') { r.mode = 'air'; r.flew = 0; } }
 
   // ---- the crayon
-  /** The line in her hand, as far as it goes. Once it is a line and not a dot, the nearest friend gets on. */
+  /** The line in her hand, as far as it goes. Once it is a line and not a dot, the nearest friend
+   * gets on where it begins and comes after her crayon, so he rides all of it. */
   draw(track) {
     this.live = track; if (!track || track.dot) return;
     const r = this.riders.find(one => one.tow); if (r) { r.track = track; return; }
@@ -112,7 +113,7 @@ export class Rides {
     for (const r of this.riders) if (r.tow) {
       r.tow = false; r.age = 0; if (!track || track.dot) { this.fall(r); continue; }
       if (live?.length) r.s = r.s / live.length * track.length;
-      r.track = track; r.v = this.calm ? 0 : clamp(r.v, RIDE.letGo * this.k, RIDE.hurry * this.k);
+      r.track = track; r.run = !this.calm; r.v = this.calm ? 0 : Math.max(0, r.v);
     }
     if (track?.dot && !this.calm) this.bounceTo(track);
   }
@@ -125,7 +126,7 @@ export class Rides {
 
   /** His middle, from where his wheels are. */
   middle(r, x, y) { const h = RIDE.tall * this.k / 2; return [x + Math.sin(r.rot) * h, y - Math.cos(r.rot) * h]; }
-  leave(r) { r.goal = null; r.track = null; r.tow = false; r.on = null; r.to = null; }
+  leave(r) { r.goal = null; r.track = null; r.tow = r.run = false; r.on = null; r.to = null; }
   say(what, r, more) { this.news.push({ what, who: r.who, rider: r, ...more }); }
   /** Move him without a jump: what is left of the step fades away. */
   ease(r, x, y) { r.ox += r.x - x; r.oy += r.y - y; r.x = x; r.y = y; }
@@ -158,7 +159,7 @@ export class Rides {
   }
   target(r) { return Math.max(0, r.track.length - RIDE.gap * this.k); }
   hop(r, dt) {
-    r.t += dt / RIDE.hop; const u = Math.min(1, r.t), dot = r.to; if (!dot) r.s = r.goal ? r.goal.s : this.target(r); else r.rot += wrap(-r.rot) * Math.min(1, dt * 12);
+    r.t += dt / RIDE.hop; const u = Math.min(1, r.t), dot = r.to; if (!dot) r.s = r.goal ? r.goal.s : Math.min(r.s, this.target(r)); else r.rot += wrap(-r.rot) * Math.min(1, dt * 12);
     const [x, y] = dot ? [dot.x, dot.y - dot.r - RIDE.tall * this.k / 2] : this.stand(r, true), e = u * u * (3 - 2 * u), up = Math.sin(u * Math.PI) * 54 * this.k;
     r.x = r.from[0] + (x - r.from[0]) * e; r.y = r.from[1] + (y - r.from[1]) * e - up;
     if (u >= 1 && dot) { this.leave(r); r.mode = 'air'; r.vx = clamp((dot.x - r.from[0]) * .5, -130 * this.k, 130 * this.k); r.vy = 260 * this.k; this.dot(r, dot, 0, -1); }
@@ -174,6 +175,9 @@ export class Rides {
     const { k } = this, track = r.track, kind = track.kind, t = runsOn(track, r.s, RIDE.base * k), pull = RIDE.gravity * k * RIDE.along * t[1];
     if (r.tow) {
       const want = clamp((this.target(r) - r.s) * 8, 0, (this.calm ? 520 : RIDE.tow) * k); r.v += (want - r.v) * Math.min(1, dt * 14); r.still = 0;
+    } else if (r.run) {
+      // All of her line is his: on to the very end. Uphill he tips over there and rolls back down it.
+      r.v += (RIDE.run * k - r.v) * Math.min(1, dt * 12); r.still = 0; if (r.s >= track.length - 14 * k) { r.run = false; r.v = t[1] < -.14 ? 0 : Math.min(r.v, RIDE.hurry * k); r.age = 0; }
     } else if (this.calm) { r.v = 0; }
     else {
       const stick = (RIDE.stick[kind] ?? 60) * k; r.v += pull * dt; r.v *= Math.exp(-(kind === 'rainbow' && r.age > RIDE.push ? .7 : RIDE.slip[kind] ?? .55) * dt);

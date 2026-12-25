@@ -10,6 +10,41 @@
 .paint-rider.is-going { opacity: .45; }
 .paint-rider.is-leaving { opacity: 0; }
 
+/* Somewhere to ride to (stars.js). Over her picture and never in it. */
+.paint-friends .paint-star { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.paint-friends .paint-star img, .paint-friends .paint-crown img { position: absolute; border: 0; background: none; box-shadow: none; }
+.paint-friends .paint-star img { width: calc(var(--k) * 60px); height: calc(var(--k) * 60px); margin: calc(var(--k) * -30px); object-fit: contain; filter: drop-shadow(0 0 6px rgba(255, 196, 40, .75)); animation: paint-star-in .5s calc(var(--i) * 110ms) cubic-bezier(.3, 1.6, .5, 1) both, paint-star-bob 2.4s calc(var(--i) * 110ms + .5s) ease-in-out infinite; }
+.paint-star.is-asking img { animation: paint-star-ask .62s calc(var(--i) * 170ms) ease-in-out 2; }
+.paint-star.is-lit img { animation: none; scale: 1.24; filter: drop-shadow(0 0 13px #ffb400) brightness(1.08); transition: scale .16s cubic-bezier(.3, 1.8, .5, 1); }
+.paint-star.is-got img { animation: paint-star-got .4s ease-out both; }
+.paint-star.is-away img { animation: paint-star-away .66s ease-in both; }
+@keyframes paint-star-in { from { scale: 0; rotate: -90deg; } to { scale: 1; rotate: 0deg; } }
+@keyframes paint-star-bob { 50% { translate: 0 calc(var(--k) * -6px); rotate: 7deg; } }
+@keyframes paint-star-ask { 50% { scale: 1.42; rotate: 16deg; } }
+@keyframes paint-star-got { to { scale: 2.1; opacity: 0; rotate: 70deg; } }
+@keyframes paint-star-away { to { translate: calc(var(--k) * 30px) calc(var(--k) * -190px); opacity: 0; scale: .5; } }
+/* The ones he has: over his head, for as long as the shape lasts. */
+.paint-crown { position: absolute; left: 50%; bottom: calc(var(--k) * 92px * var(--big, 1)); width: 0; height: 0; }
+.paint-friends .paint-crown img { width: calc(var(--k) * 27px); height: calc(var(--k) * 27px); left: calc(var(--k) * (var(--at) * 23px - 13px)); bottom: calc(var(--k) * var(--at) * var(--at) * -3px); object-fit: contain; animation: paint-star-in .34s cubic-bezier(.3, 1.6, .5, 1) both; }
+.paint-crown.is-off img { animation: paint-crown-off .85s ease-out both; }
+@keyframes paint-crown-off { to { translate: calc(var(--k) * var(--at) * 58px) calc(var(--k) * -170px); scale: 1.9; rotate: 220deg; opacity: 0; } }
+.paint-glint { position: absolute; width: calc(var(--k) * 30px); height: calc(var(--k) * 30px); margin: calc(var(--k) * -15px); background: url('../../assets/art/final/riverlight/star.webp') center / contain no-repeat; opacity: 0; animation: paint-glint .8s ease-out both; }
+@keyframes paint-glint { 0% { opacity: 0; scale: .2; } 30% { opacity: 1; scale: 1.15; } 100% { opacity: 0; scale: .5; translate: 0 calc(var(--k) * -34px); } }
+.paint-glint.is-up { width: calc(var(--k) * 40px); height: calc(var(--k) * 40px); margin: calc(var(--k) * -20px); animation: paint-glint-up 1.2s ease-in both; }
+@keyframes paint-glint-up { 0% { opacity: 0; scale: .3; } 18% { opacity: 1; scale: 1.1; } 100% { opacity: 0; scale: .7; rotate: 160deg; translate: 0 calc(var(--k) * -330px); } }
+/* The hand draws one way through them, in dots. */
+.paint-way { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; transition: opacity .24s; }
+.paint-way path { fill: none; stroke-linecap: round; opacity: .75; }
+.paint-friends .paint-hand { position: absolute; left: calc(var(--k) * -34px); top: calc(var(--k) * -15px); width: calc(var(--k) * 86px); height: calc(var(--k) * 86px); border: 0; background: none; box-shadow: none; object-fit: contain; transition: opacity .24s; }
+.paint-way.is-gone, .paint-hand.is-gone { opacity: 0; }
+
+/* The first two rides of a visit: nothing else to look at. Then the rest comes in. */
+.studio :is(.paint-wait, .paint-basket, .studio-actions, .studio-paper-choice, [data-tool="stamp"]) { transition: opacity .5s, visibility .5s; }
+.studio.is-first :is(.paint-wait, .paint-basket, .studio-actions, .studio-paper-choice, [data-tool="stamp"]) { opacity: 0; visibility: hidden; }
+
+/* The tree paper waits in the top corner: down where they roll, a line begun at somebody would press it. */
+.studio:has(.paint-friends) .studio-paper-choice { top: 12px; bottom: auto; left: 3.5%; }
+
 /* Beside the paper, never on it. */
 .paint-wait { position: absolute; z-index: 4; right: 8px; bottom: 12px; width: 112px; height: 118px; padding: 0; border: 0; background: none; }
 .paint-wait[hidden] { display: none; }
@@ -33,8 +68,8 @@
 @media (max-width: 599px) { .paint-basket { left: 4px; right: auto; bottom: 8px; width: 80px; height: 78px; } .paint-basket.is-full { left: auto; right: 4px; bottom: 8px; } }
 @media (orientation: landscape) and (max-height: 520px) { .paint-wait, .paint-wait[hidden] { display: none; } .paint-basket, .paint-basket.is-full { right: 12px; bottom: 6px; width: 76px; height: 62px; } }
 @media (max-height: 520px), (max-width: 599px) { .paint-wait { width: 84px; height: 88px; right: 4px; bottom: 6px; } }
-@media (prefers-reduced-motion: reduce) { .paint-wait.is-new img { animation: none; } }
-.reduced-motion .paint-wait.is-new img { animation: none; }
+@media (prefers-reduced-motion: reduce) { .paint-wait.is-new img, .paint-friends .paint-star:not(.is-got, .is-away) img { animation: none; } }
+.reduced-motion .paint-wait.is-new img, .reduced-motion .paint-friends .paint-star:not(.is-got, .is-away) img { animation: none; }
 /* Someone who came to fetch her stands there instead. */
 .studio:has(.onward.is-left) :is(.paint-wait, .paint-basket) { visibility: hidden; }
 .paint-friends.is-on-picture { overflow: visible; border-radius: 0; z-index: 1; }

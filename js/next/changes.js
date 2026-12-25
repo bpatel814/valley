@@ -4,9 +4,15 @@
 // BUILT_AT is stamped by `node tools/stamp-build.mjs` just before the release build
 // (then run tools/build_precache.py as always). To add a line, put a new entry on top:
 //   { at: '2026-12-25T09:30:00-05:00', title: 'Short name', play: 'One sentence a parent can act on.' }
-export const BUILT_AT = '2026-12-25T15:47:00-05:00';
+export const BUILT_AT = '2026-12-25T16:09:00-05:00';
 
 export const CHANGES = [
+  { at: '2026-12-25T16:09:00-05:00', title: 'Mama is grown up, and the old pictures are painted',
+    play: 'Mama no longer looks like a toddler with one tooth. The flower, heart, house, sun, Pip, the caterpillar, the unicorn, Unicorn Kitty, Bear at the doctor and many more are newly painted.' },
+  { at: '2026-12-25T16:09:00-05:00', title: 'Bear rides her line to the stars',
+    play: 'In Paint a star hangs up, and whoever is there rides the line she draws to it. Then come hills, zigzags and loops. Lines she paints for herself stay hers.' },
+  { at: '2026-12-25T16:09:00-05:00', title: 'A caterpillar who counts his leaves',
+    play: 'He counts as he eats, and everything in the garden answers a tap. A stretch she draws in one go turns into a rainbow, and that butterfly wears it.' },
   { at: '2026-12-25T15:47:00-05:00', title: 'The toy machine, for her real toys',
     play: 'Round the bend past the bridge, on the toy stall. Somebody wants a toy: “Find something red!” She presses one of her own toys on the glass and it beeps. She says what it is like, draws its face, and a copy comes out alive. They pay, she gets a receipt, and hers goes on the shelf. Four of them make a parade. It takes the place of the big till.' },
   { at: '2026-12-25T15:34:00-05:00', title: 'One wish at a time in Ba’s living room',

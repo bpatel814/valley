@@ -67,9 +67,9 @@ export default class Rain {
   paintBack(b, s) { b.cover(s.tall ? 'rain-tall' : 'rain', s.W, s.H, s.tall && s.h < 1.3 ? .1 : .6); }   // Ba’s house stays clear of the way out
   start() {
     const s = this.s; if (this.phase === 'ask') { this.puff = s.clock; s.play('cloud_puff'); s.cue(700, () => { s.play('shop_hmm'); tell(s, 'story_rain_ask'); }); s.cue(2400, () => { if (this.phase === 'ask' && !this.wish.length && !s.hand) this.help(); }); this.tools(); return; } if (this.asks && this.sprite) { this.tools(); return; }
-    this.rain = umbrellaRain(); s.play('drip'); if (this.fresh) s.cue(700, () => { s.play('shop_hmm'); this.folk[0].jump = s.clock; }); if (this.act === 2) { s.cue(900, () => this.bid()); this.first(2600); } if (this.act === 0) { s.cue(1100, () => tell(s, 'story_rain_' + this.cast.one)); this.first(2600); } this.tools(); }
+    this.rain = umbrellaRain(); s.play('drip'); if (this.fresh) s.cue(700, () => { s.play('shop_hmm'); this.folk[0].jump = s.clock; }); if (this.act === 2) { s.cue(900, () => this.bid()); this.first(1300); } if (this.act === 0) { s.cue(1100, () => tell(s, 'story_rain_' + this.cast.one)); this.first(1600); } this.tools(); }
   /** Soon, and without waiting for her to be stuck, the hand draws it once. */
-  first(ms) { const s = this.s, act = this.act; if (this.visits < 3 || (act === 2 && this.newJob)) s.cue(this.visits < 3 ? ms : ms + 1200, () => { if (this.phase === 'rain' && this.act === act && !this.roofs.length && !s.hand) this.help(true); }); }
+  first(ms) { const s = this.s, act = this.act; if (this.visits < 3 || (act === 2 && this.newJob)) s.cue(ms, () => { if (this.phase === 'rain' && this.act === act && !this.roofs.length && !s.hand) this.help(true); }); }
   stop() { this.rain?.stop(); this.rain = null; }
 
   // ------------------------------------------------------------------- her hand
@@ -166,7 +166,7 @@ export default class Rain {
 
   /** One line that does it: from the far side of the rain down to the tub, or a hill with a tub at each foot. */
   good2() {
-    const top = this.cloudY + .17, foot = (q, dir) => [q.x - dir * .03, q.y - q.w * .55]; if (this.job.both) { const [a, b] = [...this.tubs].sort((p, q) => p.x - q.x); return [foot(a, -1), [lerp(a.x, this.cloudX, .5), lerp(a.y - a.w * .55, top, .62)], [this.cloudX, top], [lerp(b.x, this.cloudX, .5), lerp(b.y - b.w * .55, top, .62)], foot(b, 1)]; }
+    const top = this.cloudY + .17, foot = (q, dir) => [q.x - dir * .03, q.y - q.w * .55]; if (this.job.both) { const [a, b] = [...this.tubs].sort((p, q) => p.x - q.x); const l = a.x + .08, z = b.x - .08; return Array.from({ length: 17 }, (_, i) => { const u = i / 8 - 1, end = u < 0 ? l : z; return [lerp(this.cloudX, end, Math.abs(u)), lerp(top, a.y - a.w * .62, Math.abs(u) ** 1.5)]; }); }
     const t = this.tub, dir = Math.sign(t.x - this.cloudX), a = [this.cloudX - dir * .18, top - .01], z = foot(t, dir); return this.nap ? [a, [lerp(a[0], z[0], .55), lerp(a[1], z[1], .38)], z] : [a, [lerp(a[0], z[0], .5), lerp(a[1], z[1], .5)], z];
   }
 
@@ -243,7 +243,7 @@ export default class Rain {
   pooled(b, r) { const { ctx } = b, S = this.s.S; for (const [i, n] of r.pools) { if (!n) continue; const [x, y] = r.p[i], k = n / 16; if (this.sprite) { for (let j = 0; j < n / 2.2; j++) this.own(ctx, S, x + Math.sin(j * 2.4) * .018 * (1 + j * .28), y - .024 - (j % 4) * .017, .058, j * 1.3); continue; } ctx.save(); ctx.fillStyle = 'rgba(120,196,240,.85)'; ctx.beginPath(); ctx.ellipse(x * S, (y - .012 - .02 * k) * S, (.02 + .06 * k) * S, (.008 + .024 * k) * S, 0, 0, TAU); ctx.fill(); ctx.restore(); } }
   cloud(b, t) {
     const s = this.s, x = this.cloudX, y = this.cloudY, half = this.cloudHome().half, cross = this.cross ? clamp((t - this.cross) / 700) : 1, k = this.sunAt ? 1 - ease((t - this.sunAt) / 900) : 1, sway = s.calm ? 0 : Math.sin(t / 900) * .01; if (k <= 0) return; const w = lerp(this.cloudW ?? half * 2.5, half * 2.5, .1); this.cloudW = w;
-    b.put('cloud', x + sway + (cross < 1 && !s.calm ? Math.sin(t / 28) * .008 * (1 - cross) : 0), y + .05, { w: w * (.6 + .4 * k), alpha: k, h: 0, sy: Math.min(1, .62 / w) }); this.face(b, x + sway, y - .005, .06 * k, t, false);
+    b.put('cloud', x + sway + (cross < 1 && !s.calm ? Math.sin(t / 28) * .008 * (1 - cross) : 0), y + .05, { w: w * (.6 + .4 * k), alpha: k, h: 0, sy: Math.min(1, .62 / w) }); this.face(b, x + sway, y - .005, .06 * k, t, this.act === 2 && this.fill >= .97);   // everybody has their water: he is pleased with himself
   }
   /** It is only cross. */
   face(b, x, y, r, t, happy) { const { ctx } = b, S = this.s.S; ctx.save(); ctx.translate(x * S, y * S); ctx.strokeStyle = ctx.fillStyle = '#4a3a63'; ctx.lineWidth = r * .14 * S; ctx.lineCap = 'round'; const wink = (t % 3400) < 130 ? .15 : 1; for (const q of [-1, 1]) { ctx.beginPath(); ctx.ellipse(q * r * .75 * S, 0, r * .15 * S, r * .22 * wink * S, 0, 0, TAU); ctx.fill(); if (!happy) { ctx.beginPath(); ctx.moveTo(q * r * 1.1 * S, -r * .62 * S); ctx.lineTo(q * r * .5 * S, -r * .36 * S); ctx.stroke(); } } ctx.beginPath(); if (happy) ctx.arc(0, r * .25 * S, r * .36 * S, .15 * Math.PI, .85 * Math.PI); else ctx.arc(0, r * .85 * S, r * .3 * S, 1.18 * Math.PI, 1.82 * Math.PI); ctx.stroke(); ctx.restore(); }
@@ -252,8 +252,16 @@ export default class Rain {
     b.put('tub', q.x, q.y + (1 - k) * -.4, { w: q.w, shade: .5 });
     const level = q.y - q.w * lerp(.30, .46, fill); if (fill > .02) { ctx.save(); ctx.fillStyle = 'rgba(96,180,232,.92)'; ctx.beginPath(); ctx.ellipse(q.x * S, (q.y - q.w * .52) * S, q.w * (.2 + .22 * Math.sqrt(fill)) * S, q.w * (.05 + .10 * Math.sqrt(fill)) * S, 0, 0, TAU); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = S * .004; ctx.stroke(); ctx.restore(); if (this.sprite) for (let i = 0; i < Math.round(fill * 11); i++) this.own(ctx, S, q.x + Math.cos(i * 2.4) * q.w * .34 * Math.sqrt((i + 1) / 12), q.y - q.w * .52 + Math.sin(i * 2.4) * q.w * .10 * Math.sqrt((i + 1) / 12) + (s.calm ? 0 : Math.sin(t / 400 + i) * .004), .058, i * 1.1); }
     const x = q.x + dir * sail * this.w * 1.1, y = (sail ? Math.min(this.ground + .06, level + .02 + sail * 2) - Math.abs(Math.sin(sail * 9)) * .05 : level) + wave - (1 - k) * .4 - (jump < 1 ? .03 * Math.sin(Math.PI * jump) : 0), key = q.i ? 'duck' : this.cast.sail; if (sail > 1.4) return;
-    if (q.i) { if (fill > .25) b.put('duck', q.x + (s.calm ? 0 : Math.sin(t / 900) * .03), level + wave - .02, { h: .085, flip: Math.sin(t / 900) > 0 }); return; }
+    const out = this.job.both ? Math.sign(q.x - this.w / 2) : -dir; if (k >= 1 && !this.sunAt && fill < .6) this.thirst(b, t, q.x + out * .05, q.y - q.w * .52 - (q.i ? .10 : .20), out, clamp((.6 - fill) * 4)); if (q.i) { b.put('duck', q.x + out * .05 + (s.calm || fill < .2 ? 0 : Math.sin(t / 900) * .025), level + wave - .02 - (jump < 1 ? .03 * Math.sin(Math.PI * jump) : 0), { h: .10, flip: fill < .2 ? out > 0 : Math.sin(t / 900) > 0 }); return; }
     b.put(fill > .5 ? key + '-play' : key, x, y - .055, { h: .15, flip: key.startsWith('duck') ? dir < 0 : dir > 0, angle: wave * 3 }); b.put('boat', x, y + .02, { w: .21, flip: dir > 0, angle: wave * 3 }); void h;
+  }
+  /** What whoever sits in a dry tub is thinking of: water, coming down into it. */
+  thirst(b, t, x, y, out, alpha) {
+    const { ctx } = b, S = this.s.S, r = .062 * pop((t - this.tubAt - 500) / 380), calm = this.s.calm; if (r < .004) return; const cx = x + out * .045, cy = y - .075; ctx.save(); ctx.globalAlpha = alpha; ctx.fillStyle = '#fffdf6'; ctx.strokeStyle = '#4b2c25'; ctx.lineWidth = S * .005;
+    for (const [dx, dy, q] of [[0, -.002, .009], [out * .014, -.022, .013]]) { ctx.beginPath(); ctx.arc((x + dx) * S, (y + dy) * S, q * S, 0, TAU); ctx.fill(); ctx.stroke(); }
+    ctx.beginPath(); ctx.arc(cx * S, cy * S, r * S, 0, TAU); ctx.fill(); ctx.stroke(); ctx.clip();
+    ctx.fillStyle = '#60b4e8'; ctx.beginPath(); ctx.moveTo((cx - r) * S, (cy + r) * S); for (let i = 0; i <= 12; i++) ctx.lineTo((cx - r + r * i / 6) * S, (cy + r * .3 + (calm ? 0 : Math.sin(i * 1.1 + t / 260) * .004)) * S); ctx.lineTo((cx + r) * S, (cy + r) * S); ctx.fill();
+    for (let i = 0; i < 3; i++) { const v = calm ? .4 : (t / 1100 + i / 3) % 1, px = (cx + (i - 1) * r * .5) * S, py = (cy - r * .8 + v * r * 1.05) * S, d = r * .17 * S; ctx.beginPath(); ctx.moveTo(px, py - d * 1.7); ctx.quadraticCurveTo(px + d * 1.5, py + d * .7, px, py + d); ctx.quadraticCurveTo(px - d * 1.5, py + d * .7, px, py - d * 1.7); ctx.fill(); } ctx.restore();
   }
   /** One small wet cloud was left over, and here comes Daddy. */
   last(b, t) {
