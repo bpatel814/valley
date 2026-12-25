@@ -10,12 +10,16 @@ import { umbrellaRain } from '../../audio/umbrella.js';
 
 const F = 'next/stories/', P = 'people/';
 export const FILES = { rain: F + 'rain', 'rain-tall': F + 'rain-tall', yard: 'next/fire/yard', 'yard-tall': 'next/fire/yard-tall', cloud: F + 'cloud', boat: F + 'paper-boat', tub: 'next/fire/tub-empty', splash: 'riverlight/splash', hand: 'ui/hand', girl: F + 'rayna-rain', daddy: P + 'daddy/looking', 'daddy-wet': 'next/fire/daddy-wet',
-  'ba-wet': F + 'ba-wet', ba: P + 'ba/clapping', 'ba-play': P + 'ba/garba', 'dada-wet': F + 'dada-wet', dada: P + 'dada/laughing', 'dada-play': P + 'dada/slippers', 'bear-wet': F + 'bear-wet', bear: 'riverlight/bear-sit', 'bear-play': 'riverlight/bear-laugh', 'cat-wet': F + 'cat-wet', cat: 'riverlight/cat-sit', 'cat-play': 'riverlight/cat-laugh', duck: 'next/fire/duck', 'duck-play': 'next/fire/duck' };
+  'ba-wet': F + 'ba-wet', ba: P + 'ba/clapping', 'ba-play': P + 'ba/garba', 'dada-wet': F + 'dada-wet', dada: P + 'dada/laughing', 'dada-play': P + 'dada/slippers', 'bear-wet': F + 'bear-wet', bear: 'riverlight/bear-sit', 'bear-play': 'riverlight/bear-laugh', 'cat-wet': F + 'cat-wet', cat: 'riverlight/cat-sit', 'cat-play': 'riverlight/cat-laugh', 'bear-nap': 'riverlight/bear-sleep4', 'cat-nap': 'riverlight/cat-sleep4', duck: 'next/fire/duck', 'duck-play': 'next/fire/duck' };
 const SIZE = { ba: .40, dada: .42, bear: .25, cat: .23 }, HALF = { ba: .075, dada: .08, bear: .095, cat: .085 };
 /** Who is out in it. Somebody else each time, and the boat waits on the other side. Whoever
  *  sails is never one of those on the grass: there is only one of everybody. */
 export const castFor = visits => [{ one: 'ba', two: ['dada', 'bear'], sail: 'cat' }, { one: 'bear', two: ['ba', 'cat'], sail: 'duck' }, { one: 'dada', two: ['cat', 'ba'], sail: 'bear' }][visits % 3];
 
+/** What she can get better at: a line that takes water where she wants it. One tub; a small one, further off; two at once;
+ *  one with somebody asleep under the way; then both, over his head. The fewer goes it took, the sooner it asks more. */
+export const JOBS = Object.freeze([{}, { small: true }, { both: true }, { nap: true }, { both: true, nap: true }]);
+export const levelAfter = (last, visits) => !visits ? 0 : !Number.isFinite(last?.level) ? 1 : clamp(last.level + ((last.slips || 0) <= 2 ? 1 : last.slips > 6 ? -1 : 0), 0, JOBS.length - 1);
 /** Does the cloud ask her what to rain today? */
 export const asksOn = visits => visits >= 2 && visits % 2 === 0;
 /** Her drawing as one small thing: centred, its longer side 1. Null if there is nothing there. */
@@ -32,9 +36,9 @@ export function dropOf(marks) {
 }
 
 export default class Rain {
-  constructor({ now = null, visits = 0, done = () => {}, earned = () => {}, changed = () => {}, tools = () => {} } = {}) {
-    Object.assign(this, { visits, done, earned, changed, tools }); this.files = FILES; this.cast = castFor(visits); this.flipped = visits % 2 === 1;
-    this.act = clamp(now?.act || 0, 0, 2); this.kept = (now?.marks || []).map(m => ({ c: m.c, p: m.p.map(([x, y]) => [x / 1000, y / 1000]) })); this.roofs = []; this.drops = []; this.bits = []; this.fill = 0; this.sun = 0; this.phase = 'rain'; this.falling = []; if (this.act === 2) this.tubAt = -9999; this.patience = new Patience(5200, 9000); this.fresh = !now;
+  constructor({ now = null, visits = 0, last = null, done = () => {}, earned = () => {}, changed = () => {}, tools = () => {} } = {}) {
+    Object.assign(this, { visits, done, earned, changed, tools }); this.files = FILES; this.cast = castFor(visits); this.level = levelAfter(last, visits); this.job = JOBS[this.level]; this.newJob = !!last && last.level !== this.level; this.goes = clamp(now?.goes || 0, 0, 99); this.flipped = visits % 2 === 1;
+    this.act = clamp(now?.act || 0, 0, 2); this.kept = (now?.marks || []).map(m => ({ c: m.c, p: m.p.map(([x, y]) => [x / 1000, y / 1000]) })); this.roofs = []; this.drops = []; this.bits = []; this.tubs = []; this.sun = 0; this.phase = 'rain'; this.falling = []; if (this.act === 2) this.tubAt = -9999; this.patience = new Patience(5200, 9000); this.fresh = !now;
     // What it rains, when she says: kept round the cloud's middle, as the first `own` marks of the page.
     this.asks = asksOn(visits); const own = this.asks ? clamp(now?.own || 0, 0, this.kept.length) : 0; this.wish = this.kept.splice(0, own); if (this.asks && !now?.told) this.phase = 'ask'; else if (this.asks) this.swallow();
   }
@@ -48,17 +52,23 @@ export default class Rain {
     const { cast, w } = this, tall = this.s.tall, was = this.folk || [];
     const add = (who, x) => { const o = was.find(q => q.who === who) || { who, dry: false, since: 0, soaked: 0 }; o.x = this.side(x * w); o.h = SIZE[who] * (tall ? 1.05 : 1); o.half = HALF[who]; o.head = this.ground - o.h * (o.who === 'bear' || o.who === 'cat' ? .98 : .97); return o; };
     this.folk = [add(cast.one, tall ? .5 : .42)]; if (this.act > 0) this.folk.push(add(cast.two[0], tall ? .20 : .20), add(cast.two[1], tall ? .82 : .66));
-    this.tub = { x: this.side(w * (tall ? .74 : .82)), y: this.ground + (tall ? .16 : .085), w: tall ? .36 : .34 };
+    const { job } = this, size = job.both ? (tall ? .28 : .30) : job.small ? (tall ? .25 : .23) : tall ? .36 : .34, y = this.ground + (tall ? .16 : .085), at = job.both ? (tall ? [.80, .20] : [.85, .15]) : [job.small ? (tall ? .84 : .88) : tall ? .74 : .82];
+    this.tubs = at.map((x, i) => ({ x: this.side(w * x), y, w: size, fill: this.tubs[i]?.fill || 0, i })); this.tub = this.tubs[0];
+    if (job.nap) { const who = [cast.one, ...cast.two].includes('bear') ? 'bear' : 'cat', was = this.nap || { who }, x = job.both ? w * .5 : this.side(w * (tall ? .27 : .26) + .11); this.nap = Object.assign(was, { x, y: this.ground + .03, half: .12, head: this.ground - (tall ? .16 : .15) }); }
   }
+  /** As full as the emptier one. */
+  get fill() { return Math.min(...this.tubs.map(q => q.fill)); }
+  /** Asleep under the way, and dry. */
+  get asleep() { return !this.nap || this.s.clock - (this.nap.hitAt ?? -9999) > 1500; }
   /** Where the cloud sits, and how much of the sky it has. */
-  cloudHome() { const { w } = this, tall = this.s.tall; if (this.act === 0) return { x: this.folk[0].x, half: .20 }; if (this.act === 1) return { x: w * .5, half: w * (tall ? .44 : .36) }; return { x: this.side(w * (tall ? .27 : .26)), half: .17 }; }
+  cloudHome() { const { w } = this, tall = this.s.tall; if (this.act === 0) return { x: this.folk[0].x, half: .20 }; if (this.act === 1) return { x: w * .5, half: w * (tall ? .44 : .36) }; if (this.job.both) return { x: w * .5, half: .19 }; return { x: this.side(w * (tall ? .27 : .26)), half: .17 }; }
   get cloudY() { return this.s.tall ? clamp(this.h * .24, .26, .34) : .17; }
   paintBack(b, s) { b.cover(s.tall ? 'rain-tall' : 'rain', s.W, s.H, s.tall && s.h < 1.3 ? .1 : .6); }   // Ba’s house stays clear of the way out
   start() {
     const s = this.s; if (this.phase === 'ask') { this.puff = s.clock; s.play('cloud_puff'); s.cue(700, () => { s.play('shop_hmm'); tell(s, 'story_rain_ask'); }); s.cue(2400, () => { if (this.phase === 'ask' && !this.wish.length && !s.hand) this.help(); }); this.tools(); return; } if (this.asks && this.sprite) { this.tools(); return; }
-    this.rain = umbrellaRain(); s.play('drip'); if (this.fresh) s.cue(700, () => { s.play('shop_hmm'); this.folk[0].jump = s.clock; }); if (this.act === 0) { s.cue(1100, () => tell(s, 'story_rain_' + this.cast.one)); this.first(2600); } this.tools(); }
+    this.rain = umbrellaRain(); s.play('drip'); if (this.fresh) s.cue(700, () => { s.play('shop_hmm'); this.folk[0].jump = s.clock; }); if (this.act === 2) { s.cue(900, () => this.bid()); this.first(2600); } if (this.act === 0) { s.cue(1100, () => tell(s, 'story_rain_' + this.cast.one)); this.first(2600); } this.tools(); }
   /** Soon, and without waiting for her to be stuck, the hand draws it once. */
-  first(ms) { const s = this.s, act = this.act; if (this.visits < 3) s.cue(ms, () => { if (this.phase === 'rain' && this.act === act && !this.roofs.length && !s.hand) this.help(true); }); }
+  first(ms) { const s = this.s, act = this.act; if (this.visits < 3 || (act === 2 && this.newJob)) s.cue(this.visits < 3 ? ms : ms + 1200, () => { if (this.phase === 'rain' && this.act === act && !this.roofs.length && !s.hand) this.help(true); }); }
   stop() { this.rain?.stop(); this.rain = null; }
 
   // ------------------------------------------------------------------- her hand
@@ -73,7 +83,7 @@ export default class Rain {
   }
   begin(p, hand) { if (this.phase === 'ask') { hand.inking = this.wish.length < 12; if (hand.inking) this.s.play('ink_touch'); return true; } hand.inking = this.phase === 'rain'; if (hand.inking) this.s.play('ink_touch'); return hand.inking; }
   extend() {}
-  lift(_p, hand) { if (this.phase === 'ask') { if (hand.inking) { this.wish.push({ c: INKS[this.wish.length % INKS.length], p: hand.points.map(([x, y]) => [x - this.belly.x, y - this.belly.y]) }); this.s.play('ink_step'); this.jiggle = this.s.clock; this.changed(); this.tools(); } return; } if (!hand.inking || this.phase !== 'rain') return; const r = roof(hand.points, INKS[this.roofs.length % INKS.length]); r.at = this.s.clock; this.roofs.push(r); if (this.roofs.length > 14) this.roofs.shift(); this.s.play('ink_step'); this.changed(); this.tools(); }
+  lift(_p, hand) { if (this.phase === 'ask') { if (hand.inking) { this.wish.push({ c: INKS[this.wish.length % INKS.length], p: hand.points.map(([x, y]) => [x - this.belly.x, y - this.belly.y]) }); this.s.play('ink_step'); this.jiggle = this.s.clock; this.changed(); this.tools(); } return; } if (!hand.inking || this.phase !== 'rain') return; const r = roof(hand.points, INKS[this.roofs.length % INKS.length]); r.at = this.s.clock; if (this.act === 2) { this.goes++; this.helpAt = 0; } this.roofs.push(r); if (this.roofs.length > 14) this.roofs.shift(); this.s.play('ink_step'); this.changed(); this.tools(); }
   undo() { if (this.phase === 'ask' && this.wish.length) { this.wish.pop(); this.s.play('ink_undo'); this.changed(); return true; } if (this.phase !== 'rain' || !this.roofs.length) return false; const r = this.roofs.pop(); this.falling.push({ r, at: this.s.clock }); for (const d of this.drops) if (d.on === r) { d.on = null; d.v = .2; } this.s.play('ink_undo'); this.changed(); return true; }
   canUndo() { return this.phase === 'ask' ? !!this.wish.length : this.phase === 'rain' && !!this.roofs.length; }
   /** Who is standing out in it. For the slide they have all gone to watch, and rain falls straight past. */
@@ -88,9 +98,10 @@ export default class Rain {
     for (const d of this.drops) {
       const what = step(d, this.roofs, dt); if (d.gone && what !== 'tip') continue;
       if (what === 'tip') { this.tip(d); continue; } if (d.on) continue;
-      const t = this.tub; if (this.act === 2 && this.tubAt && Math.abs(d.x - t.x) < t.w * .40 && d.y > t.y - t.w * .34) { d.gone = true; this.fill = Math.min(1, this.fill + (this.sprite ? .019 : .0042)); if (Math.random() < .25) this.splash(d.x, t.y - t.w * .34, .05); if (!this.heard || s.clock - this.heard > 260) { this.heard = s.clock; s.play('drip'); } continue; }
+      const n = this.act === 2 && this.tubAt && this.nap; if (n && Math.abs(d.x - n.x) < n.half && d.y > n.head) { d.gone = true; if (this.asleep) { s.play(n.who === 'cat' ? 'meow' : 'shop_hmm'); n.jump = s.clock; } n.hitAt = s.clock; if (Math.random() < .5) this.splash(d.x, n.head + .02, .045); continue; }
+      const t = this.act === 2 && this.tubAt && this.tubs.find(q => Math.abs(d.x - q.x) < q.w * .40 && d.y > q.y - q.w * .34); if (t) { d.gone = true; t.fill = Math.min(1, t.fill + (this.sprite ? .019 : .0042)); if (Math.random() < .25) this.splash(d.x, t.y - t.w * .34, .05); if (!this.heard || s.clock - this.heard > 260) { this.heard = s.clock; s.play('drip'); } continue; }
       const o = this.out.find(f => Math.abs(d.x - f.x) < f.half && d.y > f.head && d.y < f.head + .12); if (o) { d.gone = true; o.hits = (o.hits || 0) + 1; o.hitAt = s.clock; if (this.sprite) { this.bounce(d.x, f_head(o)); if (!this.bonk || s.clock - this.bonk > 420) { this.bonk = s.clock; o.jump = s.clock; s.play(o.who === 'cat' ? 'cat_mew' : 'boing'); } } else if (Math.random() < .5) this.splash(d.x, f_head(o), .045); continue; }
-      if (d.y > this.ground + .04 + ((d.x * 97) % 1) * .06) { d.gone = true; if (this.sprite) this.heap(d); else if (Math.random() < .6) this.splash(d.x, d.y, .04); }
+      if (d.y > this.ground + .04 + ((d.x * 97) % 1) * .06 && !(this.act === 2 && this.tubAt && this.tubs.some(q => Math.abs(d.x - q.x) < q.w * .40))) { d.gone = true; if (this.sprite) this.heap(d); else if (Math.random() < .6) this.splash(d.x, d.y, .04); }
     }
     this.drops = this.drops.filter(d => !d.gone);
   }
@@ -100,7 +111,7 @@ export default class Rain {
   /** The dip tips: everything it was holding, all at once, on whoever is under it. */
   tip(d) {
     const s = this.s; this.dump = { x: d.x, y: d.y, at: s.clock }; s.play('pour'); const under = meets(this.roofs.filter(r => r !== d.on), d.x, d.y + .02, 9), o = !under && this.out.find(f => Math.abs(d.x - f.x) < f.half + .05);
-    s.cue(300, () => { s.play('splash'); if (this.act === 2 && Math.abs(d.x - this.tub.x) < this.tub.w * .45) this.fill = Math.min(1, this.fill + .2); if (o) { o.hits = (o.hits || 0) + 12; o.hitAt = s.clock; o.jump = s.clock; o.dry = false; s.play('giggle'); } if (this.sprite) for (let i = 0; i < 9; i++) this.bounce(d.x + (Math.random() - .5) * .12, (o ? o.head : this.ground) + Math.random() * .03); else this.splash(d.x, o ? o.head : this.ground, .3); });
+    s.cue(300, () => { s.play('splash'); const q = this.act === 2 && this.tubs.find(k => Math.abs(d.x - k.x) < k.w * .45); if (q) q.fill = Math.min(1, q.fill + .2); if (this.act === 2 && this.nap && Math.abs(d.x - this.nap.x) < this.nap.half) { this.nap.hitAt = s.clock; this.nap.jump = s.clock; s.play('giggle'); } if (o) { o.hits = (o.hits || 0) + 12; o.hitAt = s.clock; o.jump = s.clock; o.dry = false; s.play('giggle'); } if (this.sprite) for (let i = 0; i < 9; i++) this.bounce(d.x + (Math.random() - .5) * .12, (o ? o.head : this.ground) + Math.random() * .03); else this.splash(d.x, o ? o.head : this.ground, .3); });
   }
   look() {
     const s = this.s; let all = true; if (this.sprite && s.clock - (this.homeAt ?? -9999) < 2600) return false; // long enough to see what falls
@@ -118,8 +129,10 @@ export default class Rain {
   next() {
     const s = this.s; this.phase = 'between'; this.tools(); this.cross = s.clock; s.play('ink_done');
     if (this.act === 0) { s.cue(1300, () => { s.play('shop_hmm'); this.act = 1; this.places(); this.moveCloud(); for (const f of this.folk.slice(1)) { f.enter = s.clock; } s.play('patter'); }); s.cue(2400, () => { this.phase = 'rain'; tell(s, 'story_rain_more'); this.changed(); this.tools(); }); }
-    else { s.cue(1300, () => { this.act = 2; this.leaving = s.clock; this.moveCloud(); s.play('whoosh'); }); s.cue(2300, () => { this.falling.push(...this.roofs.map(r => ({ r, at: s.clock, keep: true }))); this.gifts = this.roofs.map(r => ({ c: r.c, p: r.p })); this.roofs = []; this.drops = []; this.fill = 0; this.tubAt = s.clock; s.play('shop_thunk'); s.play({ cat: 'meow', duck: 'quack' }[this.cast.sail] || 'giggle'); this.phase = 'rain'; s.cue(700, () => tell(s, 'story_rain_tub')); this.first(2200); this.changed(); this.tools(); }); }
+    else { s.cue(1300, () => { this.act = 2; this.leaving = s.clock; this.moveCloud(); s.play('whoosh'); }); s.cue(2300, () => { this.falling.push(...this.roofs.map(r => ({ r, at: s.clock, keep: true }))); this.gifts = this.roofs.map(r => ({ c: r.c, p: r.p })); this.roofs = []; this.drops = []; for (const q of this.tubs) q.fill = 0; this.goes = 0; this.tubAt = s.clock; s.play('shop_thunk'); s.play({ cat: 'meow', duck: 'quack' }[this.cast.sail] || 'giggle'); this.phase = 'rain'; s.cue(700, () => this.bid()); this.first(2200); this.changed(); this.tools(); }); }
   }
+  /** What today's water is wanted for. */
+  bid() { const s = this.s; tell(s, this.job.nap ? 'story_rain_nap_' + this.nap.who : this.job.both ? 'story_rain_both' : 'story_rain_tub'); if (this.nap) { this.nap.jump = s.clock; s.play('shh'); } }
   moveCloud() { this.cloudFrom = this.cloudX; this.cloudAt = this.s.clock; }
   float() {
     this.stop();
@@ -128,11 +141,11 @@ export default class Rain {
     s.cue(6000, () => { this.guest = s.clock; s.play('step'); }); s.cue(7400, () => { this.lastCloud = s.clock; s.play('squeak'); }); s.cue(8300, () => { this.guestWet = s.clock; s.play('pour'); }); s.cue(9000, () => s.play('giggle'));
     s.cue(10200, () => { this.phase = 'end'; this.done(this.told()); });
   }
-  told() { return { who: this.cast.one, ...(this.sprite ? { own: this.wish.length } : {}), marks: [...(this.sprite ? this.wish.map(m => ({ c: m.c, p: m.p.map(([x, y]) => [Math.round(x * 1000), Math.round(y * 1000)]) })) : []), ...this.picture()] }; }
+  told() { return { who: this.cast.one, level: this.level, slips: Math.max(0, this.goes - 1), ...(this.sprite ? { own: this.wish.length } : {}), marks: [...(this.sprite ? this.wish.map(m => ({ c: m.c, p: m.p.map(([x, y]) => [Math.round(x * 1000), Math.round(y * 1000)]) })) : []), ...this.picture()] }; }
   picture() { const all = [...(this.gifts || []), ...this.roofs]; return all.map(r => ({ c: r.c, p: r.p.map(([x, y]) => [Math.round(x / this.w * 1000), Math.round(y / this.h * 1000)]) })); }
   state() {
     if (this.phase === 'end' || this.phase === 'float') return null; const whole = list => list.map(r => ({ c: r.c, p: r.p.map(([x, y]) => [Math.round(x * 1000), Math.round(y * 1000)]) }));
-    return { act: this.act, ...(this.asks ? { own: this.wish.length, told: this.phase !== 'ask' && this.phase !== 'gulp' } : {}), marks: [...whole(this.wish), ...this.roofs.map(r => ({ c: r.c, p: r.p.map(([x, y]) => [Math.round(x / this.w * 1000), Math.round(y / this.h * 1000)]) }))] };
+    return { act: this.act, goes: this.goes, ...(this.asks ? { own: this.wish.length, told: this.phase !== 'ask' && this.phase !== 'gulp' } : {}), marks: [...whole(this.wish), ...this.roofs.map(r => ({ c: r.c, p: r.p.map(([x, y]) => [Math.round(x / this.w * 1000), Math.round(y / this.h * 1000)]) }))] };
   }
 
   update(dt) {
@@ -141,13 +154,19 @@ export default class Rain {
     if (this.phase === 'ask') { if (this.patience.tick(dt, 'ask' + this.wish.length, !!s.hand)) this.help(); if (this.wish.length && this.patience.shown > 1 && this.patience.quiet > 5000 && !s.hand) this.feed(); }
     if (this.phase === 'rain') {
       if (this.act < 2) { const good = this.look() && !s.hand && !s.cues.length; this.good = good ? (this.good || 0) + dt : 0; if (this.good > 900) { this.good = 0; this.next(); } }
-      else if (this.fill >= 1) this.float();
-      if (this.patience.tick(dt, this.act + ':' + this.roofs.length + ':' + Math.floor(this.fill * 4), !!s.hand)) this.help();
+      else if (this.fill >= 1 && this.asleep) this.float();
+      if (this.patience.tick(dt, this.act + ':' + this.roofs.length + ':' + Math.floor(this.fill * 4) + (this.asleep ? '' : 'wet'), !!s.hand)) this.help();
     }
   }
   help(now = false, who = null) {
     const s = this.s; if (this.phase === 'ask') { const c = this.belly, r = .10; this.jiggle = s.clock; if (this.wish.length) s.point({ tap: [c.x, c.y] }); else s.point({ road: Array.from({ length: 20 }, (_, i) => [c.x + Math.sin(i / 19 * TAU) * r, c.y + c.r * .34 - Math.cos(i / 19 * TAU) * r * .8]) }); return; } if (this.act < 2) { const f = who || this.folk.find(q => !q.dry) || this.folk[0], y = f.head - .10; f.jump = s.clock; if (now || this.patience.shown > 1 || !this.roofs.length) s.point({ road: [[f.x - f.half - .07, y + .03], [f.x, y - .03], [f.x + f.half + .07, y + .03]] }); return; }
-    const t = this.tub, dir = Math.sign(t.x - this.cloudX); this.sailJump = s.clock; if (now || this.patience.shown > 1 || !this.roofs.length) s.point({ road: [[this.cloudX - dir * .16, this.cloudY + .16], [(this.cloudX + t.x) / 2, (this.cloudY + this.ground) / 2 - .03], [t.x - dir * .03, t.y - t.w * .5]] });
+    this.sailJump = this.helpAt = s.clock; if (now || this.patience.shown > 1 || !this.roofs.length) s.point({ road: this.good2() });
+  }
+
+  /** One line that does it: from the far side of the rain down to the tub, or a hill with a tub at each foot. */
+  good2() {
+    const top = this.cloudY + .17, foot = (q, dir) => [q.x - dir * .03, q.y - q.w * .55]; if (this.job.both) { const [a, b] = [...this.tubs].sort((p, q) => p.x - q.x); return [foot(a, -1), [lerp(a.x, this.cloudX, .5), lerp(a.y - a.w * .55, top, .62)], [this.cloudX, top], [lerp(b.x, this.cloudX, .5), lerp(b.y - b.w * .55, top, .62)], foot(b, 1)]; }
+    const t = this.tub, dir = Math.sign(t.x - this.cloudX), a = [this.cloudX - dir * .18, top - .01], z = foot(t, dir); return this.nap ? [a, [lerp(a[0], z[0], .55), lerp(a[1], z[1], .38)], z] : [a, [lerp(a[0], z[0], .5), lerp(a[1], z[1], .5)], z];
   }
 
   // -------------------------------------------------------------------- painting
@@ -170,10 +189,17 @@ export default class Rain {
     ctx.restore();
   }
   person(b, f, t) {
+    if (this.nap?.who === f.who && this.act === 2 && !this.playAt) { this.sleeper(b, f, t); return; }
     const s = this.s, j = f.jump ? clamp((t - f.jump) / 420) : 1, playing = this.playAt && this.phase !== 'rain', wet = !f.dry && !this.sunAt && this.act < 2 && !['ask', 'gulp'].includes(this.phase) && !(this.sprite && !f.hits), off = this.act === 2 && !this.playAt ? ease((t - (this.leaving ?? -9999)) / 700) : 0, enter = f.enter ? ease((t - f.enter) / 800) : 1, dir = f.x < this.w / 2 ? -1 : 1;
     let x = f.x + dir * (1 - enter) * .8, y = this.ground - (j < 1 ? .05 * Math.sin(Math.PI * j) : 0); if (this.act === 2 && !this.playAt) { x += dir * off * (this.tubSide(f) ? 1.6 : .9) * (Math.abs(f.x - this.w / 2) < .2 ? 1.6 : 1); if (off >= 1) return; }
     if (playing) { x = this.w * [.42, .2, .62][this.folk.indexOf(f)] ; if (this.flipped) x = this.w - x; y -= Math.abs(Math.sin(t / 210 + f.half * 40)) * .07; const k = ease((t - this.playAt) / 500); y += (1 - k) * .0; }
     const key = playing ? f.who + '-play' : wet ? f.who + '-wet' : f.who, shiver = wet && !s.calm ? Math.sin(t / 34) * .003 : 0; b.put(key, x + shiver, y, { h: f.h * (key.endsWith('-wet') && f.h < .3 ? 1 : 1), shade: .34, sy: 1 + (s.calm ? 0 : Math.sin(t / 420 + x * 9) * .008) });
+  }
+  /** He lay down for a moment, just there. A drop wakes him; then he turns over and is off again. */
+  sleeper(b, f, t) {
+    const s = this.s, n = this.nap, k = ease((t - (this.leaving ?? -9999)) / 700), x = lerp(f.x, n.x, k), j = n.jump ? clamp((t - n.jump) / 420) : 1, wet = !this.asleep, y = n.y - (wet && j < 1 ? .05 * Math.sin(Math.PI * j) : 0), h = f.h * .8;
+    b.put(k < 1 ? f.who : wet ? f.who + '-wet' : f.who + '-nap', x + (wet && !s.calm ? Math.sin(t / 34) * .003 : 0), y, k < 1 || wet ? { h: k < 1 ? f.h : h, shade: .34 } : { w: .25, shade: .4, sy: 1 + (s.calm ? 0 : Math.sin(t / 620) * .025) });
+    if (k >= 1 && !wet) { const { ctx } = b, S = s.S; for (let i = 0; i < 2; i++) { const q = s.calm ? .4 + i * .3 : ((t / 2600 + i / 2) % 1), a = x + .08 + q * .07, c = y - .13 - q * .10, z = .010 + .012 * q; ctx.save(); ctx.globalAlpha = Math.min(1, q * 5, (1 - q) * 3); ctx.lineJoin = ctx.lineCap = 'round'; for (const [w, col] of [[.012, '#4b2c25'], [.006, '#fff6cf']]) { ctx.strokeStyle = col; ctx.lineWidth = w * S; ctx.beginPath(); ctx.moveTo((a - z) * S, (c - z) * S); ctx.lineTo((a + z) * S, (c - z) * S); ctx.lineTo((a - z) * S, (c + z) * S); ctx.lineTo((a + z) * S, (c + z) * S); ctx.stroke(); } ctx.restore(); } }
   }
   tubSide(f) { return Math.sign(f.x - this.w / 2) === Math.sign(this.tub.x - this.w / 2); }
   /** One of hers, wherever it is. */
@@ -192,9 +218,9 @@ export default class Rain {
     if (this.lying && !this.sunAt) for (const q of this.lying) this.own(ctx, S, q.x, q.y, .055, q.a, .95);
     if (this.sunAt) { const k = ease((t - this.sunAt) / 1400); ctx.save(); ctx.globalAlpha = k; b.cover(tall ? 'yard-tall' : 'yard', s.W, s.H, .6); ctx.restore(); this.rainbow(b, t); }
     // The boat, waiting for water.
-    if (this.act === 2 && this.tubAt) this.boat(b, t);
+    if (this.act === 2 && this.tubAt) for (const q of this.tubs) this.boat(b, t, q);
     for (const f of this.folk) this.person(b, f, t);
-    b.put('girl', this.side(this.w * (tall ? .10 : .07)), this.ground + (tall ? .15 : .06) - (this.playAt && !s.calm ? Math.abs(Math.sin(t / 190)) * .07 : 0), { h: tall ? .30 : .27, flip: this.flipped, shade: .32, alpha: this.act === 2 ? 1 : 0 });
+    b.put('girl', this.job.both ? this.w * .5 : this.side(this.w * (tall ? .10 : .07)), this.ground + (tall ? .15 : .06) - (this.playAt && !s.calm ? Math.abs(Math.sin(t / 190)) * .07 : 0), { h: tall ? .30 : .27, flip: this.flipped, shade: .32, alpha: this.act === 2 && !(this.job.both && this.nap) ? 1 : 0 });
     // Her lines: umbrellas over somebody, slides over nobody.
     if (this.act < 2) for (const f of this.folk) { const over = this.roofs.filter(r => shelter([r], f.x, f.half, f.head) > .3); if (over.length) this.umbrella(b, over[0], f, t); }
     if (!this.sunAt) for (const r of this.roofs) { b.ink(r.p, r.c, .02); this.pooled(b, r); }
@@ -209,9 +235,9 @@ export default class Rain {
   }
   /** Where a line would help, dotted, in the crayon she has: over whoever is wet, then from the cloud to the tub. */
   wanted(b, t) {
-    if (this.visits > 1 || this.phase !== 'rain' || this.s.hand?.inking || (this.roofs.length && this.act !== 1)) return; const { ctx } = b, S = this.s.S, dash = pts => { for (const [c, w] of [['rgba(255,250,232,.95)', .024], [INKS[this.roofs.length % INKS.length], .013]]) { ctx.strokeStyle = c; ctx.lineWidth = S * w; ctx.setLineDash([S * .022, S * .028]); ctx.lineDashOffset = this.s.calm ? 0 : -t / 1000 * S * .03; ctx.beginPath(); pts.forEach(([x, y], i) => ctx[i ? 'lineTo' : 'moveTo'](x * S, y * S)); ctx.stroke(); } };
+    const lately = this.act === 2 && this.helpAt && t - this.helpAt < 6000; if ((this.visits > 1 && !lately) || this.phase !== 'rain' || this.s.hand?.inking || (this.roofs.length && this.act !== 1 && !lately)) return; const { ctx } = b, S = this.s.S, dash = pts => { for (const [c, w] of [['rgba(255,250,232,.95)', .024], [INKS[this.roofs.length % INKS.length], .013]]) { ctx.strokeStyle = c; ctx.lineWidth = S * w; ctx.setLineDash([S * .022, S * .028]); ctx.lineDashOffset = this.s.calm ? 0 : -t / 1000 * S * .03; ctx.beginPath(); pts.forEach(([x, y], i) => ctx[i ? 'lineTo' : 'moveTo'](x * S, y * S)); ctx.stroke(); } };
     ctx.save(); ctx.lineCap = 'round'; ctx.globalAlpha = .9; if (this.act < 2) { for (const f of this.folk) { if (f.dry || (f.enter && t - f.enter < 900) || shelter(this.roofs, f.x, f.half, f.head) > .8) continue; const r = f.half + .08; dash(Array.from({ length: 15 }, (_, i) => { const k = i / 14 * 2 - 1; return [f.x + k * r, f.head - .13 + k * k * .06]; })); } }
-    else { const q = this.tub, dir = Math.sign(q.x - this.cloudX); dash([[this.cloudX - dir * .16, this.cloudY + .16], [q.x - dir * .03, q.y - q.w * .55]]); } ctx.restore();
+    else dash(this.good2()); ctx.restore();
   }
   pooled(b, r) { const { ctx } = b, S = this.s.S; for (const [i, n] of r.pools) { if (!n) continue; const [x, y] = r.p[i], k = n / 16; if (this.sprite) { for (let j = 0; j < n / 2.2; j++) this.own(ctx, S, x + Math.sin(j * 2.4) * .018 * (1 + j * .28), y - .024 - (j % 4) * .017, .058, j * 1.3); continue; } ctx.save(); ctx.fillStyle = 'rgba(120,196,240,.85)'; ctx.beginPath(); ctx.ellipse(x * S, (y - .012 - .02 * k) * S, (.02 + .06 * k) * S, (.008 + .024 * k) * S, 0, 0, TAU); ctx.fill(); ctx.restore(); } }
   cloud(b, t) {
@@ -220,12 +246,13 @@ export default class Rain {
   }
   /** It is only cross. */
   face(b, x, y, r, t, happy) { const { ctx } = b, S = this.s.S; ctx.save(); ctx.translate(x * S, y * S); ctx.strokeStyle = ctx.fillStyle = '#4a3a63'; ctx.lineWidth = r * .14 * S; ctx.lineCap = 'round'; const wink = (t % 3400) < 130 ? .15 : 1; for (const q of [-1, 1]) { ctx.beginPath(); ctx.ellipse(q * r * .75 * S, 0, r * .15 * S, r * .22 * wink * S, 0, 0, TAU); ctx.fill(); if (!happy) { ctx.beginPath(); ctx.moveTo(q * r * 1.1 * S, -r * .62 * S); ctx.lineTo(q * r * .5 * S, -r * .36 * S); ctx.stroke(); } } ctx.beginPath(); if (happy) ctx.arc(0, r * .25 * S, r * .36 * S, .15 * Math.PI, .85 * Math.PI); else ctx.arc(0, r * .85 * S, r * .3 * S, 1.18 * Math.PI, 1.82 * Math.PI); ctx.stroke(); ctx.restore(); }
-  boat(b, t) {
-    const s = this.s, q = this.tub, k = pop((t - this.tubAt) / 420), { ctx } = b, S = s.S, h = q.w * .8, sail = this.sailAt ? (t - this.sailAt) / 3000 : 0, wave = s.calm ? 0 : Math.sin(t / 330) * .008 * this.fill, jump = this.sailJump ? clamp((t - this.sailJump) / 480) : 1, dir = this.flipped ? 1 : -1;
+  boat(b, t, q) {
+    const s = this.s, fill = q.fill, k = pop((t - this.tubAt) / 420), { ctx } = b, S = s.S, h = q.w * .8, sail = this.sailAt && !q.i ? (t - this.sailAt) / 3000 : 0, wave = s.calm ? 0 : Math.sin(t / 330) * .008 * fill, jump = this.sailJump ? clamp((t - this.sailJump) / 480) : 1, dir = this.flipped ? 1 : -1;
     b.put('tub', q.x, q.y + (1 - k) * -.4, { w: q.w, shade: .5 });
-    const level = q.y - q.w * lerp(.30, .46, this.fill); if (this.fill > .02) { ctx.save(); ctx.fillStyle = 'rgba(96,180,232,.92)'; ctx.beginPath(); ctx.ellipse(q.x * S, (q.y - q.w * .52) * S, q.w * (.2 + .22 * Math.sqrt(this.fill)) * S, q.w * (.05 + .10 * Math.sqrt(this.fill)) * S, 0, 0, TAU); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = S * .004; ctx.stroke(); ctx.restore(); if (this.sprite) for (let i = 0; i < Math.round(this.fill * 11); i++) this.own(ctx, S, q.x + Math.cos(i * 2.4) * q.w * .34 * Math.sqrt((i + 1) / 12), q.y - q.w * .52 + Math.sin(i * 2.4) * q.w * .10 * Math.sqrt((i + 1) / 12) + (s.calm ? 0 : Math.sin(t / 400 + i) * .004), .058, i * 1.1); }
-    const x = q.x + dir * sail * this.w * 1.1, y = (sail ? Math.min(this.ground + .06, level + .02 + sail * 2) - Math.abs(Math.sin(sail * 9)) * .05 : level) + wave - (1 - k) * .4 - (jump < 1 ? .03 * Math.sin(Math.PI * jump) : 0), key = this.cast.sail; if (sail > 1.4) return;
-    b.put(this.fill > .5 ? key + '-play' : key, x, y - .055, { h: .15, flip: key.startsWith('duck') ? dir < 0 : dir > 0, angle: wave * 3 }); b.put('boat', x, y + .02, { w: .21, flip: dir > 0, angle: wave * 3 }); void h;
+    const level = q.y - q.w * lerp(.30, .46, fill); if (fill > .02) { ctx.save(); ctx.fillStyle = 'rgba(96,180,232,.92)'; ctx.beginPath(); ctx.ellipse(q.x * S, (q.y - q.w * .52) * S, q.w * (.2 + .22 * Math.sqrt(fill)) * S, q.w * (.05 + .10 * Math.sqrt(fill)) * S, 0, 0, TAU); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = S * .004; ctx.stroke(); ctx.restore(); if (this.sprite) for (let i = 0; i < Math.round(fill * 11); i++) this.own(ctx, S, q.x + Math.cos(i * 2.4) * q.w * .34 * Math.sqrt((i + 1) / 12), q.y - q.w * .52 + Math.sin(i * 2.4) * q.w * .10 * Math.sqrt((i + 1) / 12) + (s.calm ? 0 : Math.sin(t / 400 + i) * .004), .058, i * 1.1); }
+    const x = q.x + dir * sail * this.w * 1.1, y = (sail ? Math.min(this.ground + .06, level + .02 + sail * 2) - Math.abs(Math.sin(sail * 9)) * .05 : level) + wave - (1 - k) * .4 - (jump < 1 ? .03 * Math.sin(Math.PI * jump) : 0), key = q.i ? 'duck' : this.cast.sail; if (sail > 1.4) return;
+    if (q.i) { if (fill > .25) b.put('duck', q.x + (s.calm ? 0 : Math.sin(t / 900) * .03), level + wave - .02, { h: .085, flip: Math.sin(t / 900) > 0 }); return; }
+    b.put(fill > .5 ? key + '-play' : key, x, y - .055, { h: .15, flip: key.startsWith('duck') ? dir < 0 : dir > 0, angle: wave * 3 }); b.put('boat', x, y + .02, { w: .21, flip: dir > 0, angle: wave * 3 }); void h;
   }
   /** One small wet cloud was left over, and here comes Daddy. */
   last(b, t) {

@@ -15,6 +15,7 @@ export const NEXT_SAVE_KEYS = Object.freeze([
   'next:ba:v1',
   'next:kite:v1',
   'next:clinic:v1',
+  'next:music:v1',
   'next:boat:v1',
   'next:shop-numbers:v1',
   'next:till:v1',

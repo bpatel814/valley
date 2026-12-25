@@ -70,6 +70,7 @@ export default class Rocket {
     s.cue(60, () => {
       if (this.showing?.n === n) s.number(n, this.tongue ||= tongueFor(countFrom(), this.visits, s.recorded), { button: true });
     });
+    s.cue(2300, () => { if (this.phase === 'count' && this.count === n - 1 && !this.choices && !s.hand) s.point({ tap: [this.button[0], this.button[1] - this.bs * .66] }); });   // each press is one number
     this.count--; const list = offers(this.count, this.level); if (list) s.cue(650, () => { this.choices = { list, at: s.clock, no: {} }; if (!this.asked) this.ask(); });
     if (this.count === 0) { this.phase = 'go'; s.cue(1000, () => this.launch()); }
   }
@@ -197,7 +198,7 @@ export default class Rocket {
   trail(b, pts, alpha) { if (pts.length < 2) return; const { ctx } = b, S = this.s.S; ctx.save(); ctx.lineCap = ctx.lineJoin = 'round'; for (const [off, c] of [[-.013, '#ff8fc0'], [0, '#ffd45e'], [.013, '#6fdccb']]) { b.trace(pts, p => [p[0], p[1] + off]); ctx.globalAlpha = .82 * alpha; ctx.strokeStyle = c; ctx.lineWidth = S * .012; ctx.stroke(); } ctx.restore(); }
   pushButton(b, t) {
     const s = this.s, [x, y] = this.button, down = this.pressAt ? 1 - clamp((t - this.pressAt) / 220) : 0, call = this.nudge && t - this.nudge < 900 && !s.calm ? Math.abs(Math.sin((t - this.nudge) / 120)) * .06 : s.calm ? 0 : Math.max(0, Math.sin(t / 420)) * .02; if (this.phase === 'count' && !this.choices && this.count > 0 && t - this.pressAt > 500) { const { ctx } = b, S = s.S, q = s.calm ? .4 : (t / 900) % 1; ctx.save(); ctx.globalAlpha = 1 - q; ctx.strokeStyle = '#fff3b8'; ctx.lineWidth = S * .012; ctx.beginPath(); ctx.arc(x * S, (y - this.bs * .55) * S, this.bs * (.45 + .28 * q) * S, 0, TAU); ctx.stroke(); ctx.restore(); }   // still hers to press
-    b.put('button', x, y, { w: this.bs * (1 + call), sy: 1 - .14 * down, shade: .35 });
+    b.put('button', x, y, { w: this.bs * (1 + call), alpha: this.choices ? .4 : 1, sy: 1 - .14 * down, shade: .35 });
     // The number jumps in, then waits, a little smaller, until she presses again: that is where she is.
     const n = this.showing; if (!n) return; const k = (t - n.at) / 900, gone = this.goAt ? clamp((t - this.goAt) / 500) : 0; if (gone >= 1) return; const big = Math.max(.05, pop(k * 4)) * (1 - .24 * ease((k - .6) * 3)), { ctx } = b, S = s.S; ctx.save(); const small = this.choices ? ease((t - this.choices.at) / 260) : 0; ctx.translate(s.w * .5 * S, lerp(s.h * .34, s.h * (s.tall ? .25 : .17), small) * S); ctx.scale(big * (1 - .42 * small), big * (1 - .42 * small)); ctx.globalAlpha = 1 - gone; ctx.font = `800 ${S * .34}px ui-rounded, Nunito, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = S * .03; ctx.strokeStyle = '#4b2c25'; ctx.lineJoin = 'round'; ctx.strokeText(String(n.n), 0, 0); ctx.fillStyle = '#ffd45e'; ctx.fillText(String(n.n), 0, 0); ctx.restore();
   }

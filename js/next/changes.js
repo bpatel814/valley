@@ -4,9 +4,19 @@
 // BUILT_AT is stamped by `node tools/stamp-build.mjs` just before the release build
 // (then run tools/build_precache.py as always). To add a line, put a new entry on top:
 //   { at: '2026-12-25T09:30:00-05:00', title: 'Short name', play: 'One sentence a parent can act on.' }
-export const BUILT_AT = '2026-12-25T13:53:00-05:00';
+export const BUILT_AT = '2026-12-25T14:03:00-05:00';
 
 export const CHANGES = [
+  { at: '2026-12-25T14:03:00-05:00', title: 'Doctor Rayna, all new',
+    play: 'A friend comes in feeling unwell. She slides the looking glass over them to find out why, picks what might help, and sees it work.' },
+  { at: '2026-12-25T14:03:00-05:00', title: 'A music treehouse that takes turns',
+    play: 'The ear means listen and the hand means her turn. She copies the tune, picks who joins next, and it gets one beat longer until everybody dances.' },
+  { at: '2026-12-25T14:03:00-05:00', title: 'First a cookie goes missing',
+    play: 'In the cookie mystery she sees the cookie vanish before anybody’s feet are painted, so she knows what she is looking for.' },
+  { at: '2026-12-25T14:03:00-05:00', title: 'Where will Daddy pop out next?',
+    play: 'He pops out in an order she can work out. She guesses the next door, and the order gets trickier as she gets it.' },
+  { at: '2026-12-25T14:03:00-05:00', title: 'Rain with a job to do',
+    play: 'She draws lines that carry the rain into a tub, then into two, and later around somebody who is asleep.' },
   { at: '2026-12-25T13:53:00-05:00', title: 'Names and words, easier to start',
     play: 'The whole word is at the top and one letter is lit. A crayon waits where the first line begins, and the game says which part is missing. The dots go once she has written it alone.' },
   { at: '2026-12-25T13:53:00-05:00', title: 'Bigger orders in the shop',

@@ -1,43 +1,53 @@
-// Doctor Rayna, the new clinic. The same shiver can have two reasons, so looking at the
-// patient is not enough: she has to find out. Any tool, any order. Every tool tells the
-// truth, and the wrong help is funny and gives something away. Pure data and choosing.
+// Doctor Rayna's clinic, pure data and choosing. One idea: look inside first, then help.
+//
+// Somebody comes in and it shows on the outside: they shiver, they sneeze, they hold their tummy.
+// The same shiver can have two reasons, and the reason is INSIDE. Her round looking glass shows it.
+// Once she has found it, a few things to help with come out, and the reason stays in view while she
+// chooses. The right one can be seen working in there.
+//
+// What grows with her is `sharp`: the glow that says where to look goes away, more is offered, and
+// at last somebody comes in with two things wrong at once.
 import { PATIENTS as OLD } from '../../data/doctor.js';
 import { cleanMarks } from '../shop/save.js';
 import { cleanNotes } from '../notes.js';
 
-const ART = 'assets/art/final/', DOC = ART + 'doctor/';
+const ART = 'assets/art/final/', DOC = ART + 'doctor/', HERE = ART + 'next/clinic/';
 // Bear, Chellar, the caterpillar and Pip are painted for this room, in the same hand as the room and its doctor. The old doctor's room keeps its own.
-const HERE = ART + 'next/clinic/', painted = (id, signs, more) => who(id, Object.fromEntries(Object.entries(signs).map(([sign, look]) => [sign, HERE + id + '-' + look + '.webp'])), { well: HERE + id + '-well.webp', ...more });
-/** `sign` is what she sees at once. The rest is what the tools find. */
+const painted = (id, signs, more) => who(id, Object.fromEntries(Object.entries(signs).map(([sign, look]) => [sign, HERE + id + '-' + look + '.webp'])), { well: HERE + id + '-well.webp', ...more });
+/** `sign` is what she sees at once, `place` where the reason is, `inside` what the glass shows there. */
 export const CAUSES = Object.freeze({
-  cold: { sign: 'shiver', temp: 'cold', fix: 'blanket', line: 'doctor_rule_blanket' },
-  spider: { sign: 'shiver', temp: 'ok', hides: ART + 'hide/squishy_spider_idle.webp', fix: 'take' },
-  nose: { sign: 'sneeze', temp: 'warm', fix: 'tissue', line: 'doctor_rule_tissue' },
-  flower: { sign: 'sneeze', temp: 'ok', hides: ART + 'family-home/mandir-flower.webp', fix: 'take' },
-  hungry: { sign: 'tummy', temp: 'ok', tummy: 'empty', fix: 'snack' },
-  bell: { sign: 'tummy', temp: 'ok', tummy: 'bell', fix: 'rub' },
-  owie: { sign: 'owie', temp: 'ok', fix: 'bandage', line: 'doctor_rule_bandage' },
+  cold: { sign: 'shiver', place: 'chest', inside: HERE + 'in-cold.webp', after: HERE + 'in-warm.webp', fix: 'blanket', found: 'dr_cold', line: 'dr_warm' },
+  spider: { sign: 'shiver', place: 'ear', inside: ART + 'hide/squishy_spider_idle.webp', hides: ART + 'hide/squishy_spider_idle.webp', fix: 'hand', found: 'dr_spider', line: 'dr_out' },
+  nose: { sign: 'sneeze', place: 'nose', inside: HERE + 'in-nose.webp', fix: 'tissue', found: 'dr_nose', line: 'dr_blown' },
+  flower: { sign: 'sneeze', place: 'nose', inside: ART + 'family-home/mandir-flower.webp', hides: ART + 'family-home/mandir-flower.webp', fix: 'hand', found: 'dr_flower', line: 'dr_out' },
+  hungry: { sign: 'tummy', place: 'tummy', inside: HERE + 'in-empty.webp', after: HERE + 'in-full.webp', fix: 'snack', found: 'dr_empty', line: 'dr_full' },
+  bell: { sign: 'tummy', place: 'tummy', inside: HERE + 'in-bell.webp', fix: 'hand', found: 'dr_bell', line: 'dr_bell_out' },
+  owie: { sign: 'owie', place: 'spot', fix: 'bandage', found: 'dr_ouch', line: 'dr_better' },
   // A kitten who nibbles her claws: see claws.js.
-  claws: { sign: 'nibble', temp: 'ok', fix: 'claws' },
+  claws: { sign: 'nibble', place: 'paw', inside: HERE + 'kitten-paw.webp', fix: 'claws', found: 'dr_claws' },
 });
+/** What is said when they come in. It names what she can see, and what to do about it. */
+export const ASKS = Object.freeze({ shiver: 'dr_shiver', sneeze: 'dr_sneeze', tummy: 'dr_tummy', owie: 'dr_owie', nibble: 'dr_nibble' });
 export const PAIRS = Object.freeze({ shiver: ['cold', 'spider'], sneeze: ['nose', 'flower'], tummy: ['hungry', 'bell'], owie: ['owie'], nibble: ['claws'] });
-export const LOOK_TOOLS = Object.freeze(['stethoscope', 'thermometer', 'earlight']);
-export const HELP_TOOLS = Object.freeze(['blanket', 'tissue', 'snack', 'bandage']);
-export const toolArt = id => id === 'snack' ? ART + 'next/shop/mango.webp' : DOC + id + '.webp';
+export const HELP_TOOLS = Object.freeze(['blanket', 'tissue', 'snack', 'bandage', 'hand']);
+/** Her hand is shown doing it: lifting the spider off, pulling the flower out, or rubbing a tummy. */
+export const toolArt = (id, cause = '') => id === 'snack' ? ART + 'next/shop/mango.webp' : id === 'hand' ? HERE + (cause === 'spider' ? 'hand-spider' : cause === 'flower' ? 'hand-flower' : 'hand-rub') + '.webp' : DOC + id + '.webp';
+/** What anybody at all has inside, so the glass is worth moving about. */
+export const ALWAYS = Object.freeze({ chest: ART + 'ui/heart.webp', tummy: ART + 'next/shop/cookie.webp' });
 
 const old = Object.fromEntries(OLD.map(p => [p.id, p]));
 // How each friend looks for each sign. Points are hundredths of their own picture.
-const who = (id, signs, more = {}) => ({ id, signs, well: DOC + id + '-well.webp', chest: old[id].chest, arm: old[id].arm, ear: old[id].ear, sound: old[id].sound, tummy: [50, 74], ...more });
+const who = (id, signs, more = {}) => ({ id, signs, well: DOC + id + '-well.webp', chest: old[id].chest, arm: old[id].arm, ear: old[id].ear, sound: old[id].sound, tummy: [50, 74], nose: [50, 36], ...more });
 export const FRIENDS = Object.freeze({
-  bear: painted('bear', { shiver: 'chilly', sneeze: 'sneezy', tummy: 'poorly', owie: 'scrape' }, { spot: [64, 72] }),
-  kitty: who('kitty', { shiver: ART + 'next/clinic/kitty-chilly.webp', sneeze: DOC + 'kitty-sneezy.webp', owie: DOC + 'kitty-poorly.webp' }, { spot: [37, 16] }),
+  bear: painted('bear', { shiver: 'chilly', sneeze: 'sneezy', tummy: 'poorly', owie: 'scrape' }, { spot: [64, 72], nose: [54, 36] }),
+  kitty: who('kitty', { shiver: ART + 'next/clinic/kitty-chilly.webp', sneeze: DOC + 'kitty-sneezy.webp', owie: DOC + 'kitty-poorly.webp' }, { spot: [37, 16], nose: [43, 35] }),
   // Painted with her paw at her mouth. Her own painted claws go on top once she has them.
   kitten: { id: 'kitten', signs: { nibble: ART + 'next/clinic/kitten-nibble.webp' }, well: ART + 'next/clinic/kitten-well.webp', chest: [54, 64], arm: [84, 60], ear: [78, 17], tummy: [50, 78], paw: [27, 60], sound: 'meow' },
-  chellar: painted('chellar', { shiver: 'chilly', sneeze: 'sneezy', owie: 'poorly' }, { spot: [70, 51] }),
-  daddy: who('daddy', { sneeze: DOC + 'daddy-poorly.webp' }, { tall: true }),
-  dada: who('dada', { tummy: ART + 'people/dada/snowman.webp', owie: DOC + 'dada-poorly.webp' }, { tall: true, spot: [43, 12], tummy: [50, 48] }),
+  chellar: painted('chellar', { shiver: 'chilly', sneeze: 'sneezy', owie: 'poorly' }, { spot: [70, 51], nose: [44, 42] }),
+  daddy: who('daddy', { sneeze: DOC + 'daddy-poorly.webp' }, { tall: true, nose: [47, 27] }),
+  dada: who('dada', { tummy: HERE + 'dada-tummy.webp', owie: DOC + 'dada-poorly.webp' }, { tall: true, spot: [43, 12], tummy: [50, 48], mouth: [50, 22] }),
   mama: who('mama', { shiver: ART + 'next/clinic/mama-chilly.webp', owie: DOC + 'mama-cut.webp' }, { tall: true, spot: [80, 35] }),
-  caterpillar: painted('caterpillar', { sneeze: 'sneezy' }),
+  caterpillar: painted('caterpillar', { sneeze: 'sneezy' }, { nose: [61, 36] }),
   pip: painted('pip', { owie: 'scrape' }, { spot: [85, 75] }),
 });
 export const cardArt = id => DOC + 'card-' + id + '.webp';
@@ -59,23 +69,22 @@ export function planVisit(save = {}, rnd = Math.random) {
     const cause = last[sign] && rnd() < .3 ? last[sign] : other;
     if (can[0]) { line.push({ id: can[0].id, cause }); last[sign] = cause; }
   }
+  // Once she is good at it, one of them has something else as well.
+  if ((save.sharp || 0) >= 4) for (const c of [...line].reverse()) { const other = ['sneeze', 'tummy', 'owie', 'shiver'].find(s => s !== CAUSES[c.cause].sign && FRIENDS[c.id].signs[s]); if (c.id === 'kitten' || !other) continue; c.also = PAIRS[other][Math.floor(rnd() * PAIRS[other].length)]; break; }
   return line;
 }
 
-/** What happens when this help meets this reason. */
-export function tryHelp(cause, help) {
-  const c = CAUSES[cause]; if (!c) return null;
-  if (c.fix === help) return { better: true };
-  // What the wrong help gives away.
-  const clue = { blanket: { spider: 'legs', nose: 'blown', flower: 'blown' }, tissue: { flower: 'petals' }, snack: { bell: 'jingles', spider: 'shares' }, bandage: {} }[help]?.[cause] || 'nothing';
-  return { better: false, clue };
+export const helps = (cause, tool) => CAUSES[cause]?.fix === tool;
+/** How many things are offered. It grows as she gets sharper. */
+export const offers = (sharp = 0) => sharp < 2 ? 2 : sharp < 5 ? 3 : 4;
+// The wrong one that is offered first is always the one that would have been right last time, or looks it.
+const TEMPTS = { cold: ['snack', 'tissue'], spider: ['blanket', 'tissue'], nose: ['blanket', 'snack'], flower: ['bandage', 'snack', 'blanket'], hungry: ['hand', 'blanket'], bell: ['snack', 'bandage'], owie: ['tissue', 'blanket'] };
+export function choicesFor(cause, sharp = 0, rnd = Math.random) {
+  const fix = CAUSES[cause]?.fix; if (!HELP_TOOLS.includes(fix)) return []; const rest = HELP_TOOLS.filter(t => t !== fix && !TEMPTS[cause].includes(t)), out = [fix, ...[...TEMPTS[cause], ...rest].slice(0, offers(sharp) - 1)];
+  return out.map(t => [rnd(), t]).sort((a, b) => a[0] - b[0]).map(p => p[1]);
 }
-/** What to show somebody who has stopped: first how to find out, then what to do about it. */
-export function nextStep(cause, { found = false, looked = new Set() } = {}) {
-  const c = CAUSES[cause]; if (!c) return null;
-  if (!found) { const first = { shiver: 'thermometer', sneeze: 'earlight', tummy: 'stethoscope' }[c.sign]; if (first && !looked.has(first)) return { tool: first, finding: true }; if (c.hides) return { tool: 'earlight', finding: true }; }
-  return HELP_TOOLS.includes(c.fix) ? { tool: c.fix } : { hand: c.fix };
-}
+/** First time right makes her sharper; two wrong and it is made a little easier again. */
+export const sharpen = (sharp, { wrong = 0, shown = false } = {}) => Math.max(0, Math.min(9, sharp + (wrong > 1 ? -1 : !wrong && !shown ? 1 : 0)));
 /** Something better for busy paws when the wish to nibble comes back. All of them work. */
 export const BUSY = Object.freeze([
   { id: 'carrot', art: ART + 'next/shop/carrot.webp', sound: 'crunch', label: 'A crunchy carrot' },
@@ -85,8 +94,8 @@ export const BUSY = Object.freeze([
 export function restoredClinic(raw) {
   const s = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}, n = v => Math.max(0, Math.min(1e6, Number(v) | 0));
   const okCase = c => FRIENDS[c?.id] && CAUSES[c.cause] && FRIENDS[c.id].signs[CAUSES[c.cause].sign];
-  const line = (Array.isArray(s.now?.line) ? s.now.line : []).filter(okCase).slice(0, PER_VISIT).map(({ id, cause }) => ({ id, cause }));
-  return { v: 1, visits: n(s.visits), cured: n(s.cured), first: n(s.first),
+  const line = (Array.isArray(s.now?.line) ? s.now.line : []).filter(okCase).slice(0, PER_VISIT).map(({ id, cause, also }) => ({ id, cause, ...(also && also !== cause && okCase({ id, cause: also }) ? { also } : {}) }));
+  return { v: 1, visits: n(s.visits), cured: n(s.cured), first: n(s.first), sharp: Math.min(9, s.sharp === undefined ? Math.floor(n(s.first) / 3) : n(s.sharp)),
     last: Object.fromEntries(Object.entries(s.last || {}).filter(([sign, c]) => PAIRS[sign]?.includes(c))),
     recent: (Array.isArray(s.recent) ? s.recent : []).filter(id => FRIENDS[id]).slice(-12),
     claws: cleanMarks(s.claws, 4000), // the claws as she last painted them

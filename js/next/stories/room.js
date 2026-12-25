@@ -66,7 +66,7 @@ class StoryRoom {
     if (this.busyNow) return; this.busyNow = true;
     try {
       const [{ default: Tale }] = await Promise.all([LOAD[id](), new Promise(r => setTimeout(r, 60))]); if (!this.alive) return;
-      this.stage?.destroy(); if (this.id && this.id !== id) forget(); this.scene.replaceChildren(); this.scene.hidden = false; this.id = id; this.over = this.told = false; this.root.classList.remove('is-over'); this.again.hidden = true; this.again.style.cssText = '';
+      this.stage?.destroy(); if (this.id && this.id !== id) forget(); this.scene.replaceChildren(); this.scene.hidden = false; this.id = id; this.root.dataset.story = id; this.over = this.told = false; this.root.classList.remove('is-over'); this.again.hidden = true; this.again.style.cssText = '';
       const { save } = this, pages = save.pages[id], times = {}; for (const p of pages) if (p.who) times[p.who] = (times[p.who] || 0) + 1;
       this.stage = new Stage(this.scene); this.tale = new Tale({ now: fresh ? null : save.now[id] || null, times, visits: save.visits[id], last: pages.at(-1) || null, changed: () => { this.keep(); this.tools(); }, tools: () => this.tools(), earned: page => this.count(page), done: page => this.finished(page) });
       if (await this.stage.open(this.tale) && this.alive) { this.shelf.hidden = true; this.book.hidden = false; this.tools(); }

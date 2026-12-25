@@ -255,12 +255,12 @@ body:has(.next-home) #parent-entry .rv-parent-entry.is-compact, body:has(.next-h
 .next-music-piano { left:max(8.4%, calc(50% - 50vw + 10px)); bottom:47.4%; width:14.4%; aspect-ratio:1; filter:drop-shadow(0 6px 6px #3b210c66); }
 .next-music-piano img { width:100%; height:100%; object-fit:contain; border-radius:20%; }
 .next-music-piano.is-down { filter:brightness(1.06) drop-shadow(0 0 22px #ffe07a); }
-.next-music-cat { position:absolute; z-index:1; left:50%; bottom:53.4%; transform:translateX(-50%); width:13.5%; height:14%; object-fit:contain; object-position:50% 100%; filter:drop-shadow(0 4px 4px #3b210c55); }
+.next-music-cat { position:absolute; z-index:1; left:50%; bottom:54.2%; transform:translateX(-50%); width:13.5%; height:14%; object-fit:contain; object-position:50% 100%; filter:drop-shadow(0 4px 4px #3b210c55); }
 .next-music-band { position:absolute; inset:0; pointer-events:none; }
-.next-music-player { pointer-events:auto; bottom:4%; width:22%; height:45%; }
+.next-music-player { pointer-events:auto; bottom:2%; width:22%; height:39%; }
 .next-music-player::before { content:''; position:absolute; left:14%; right:14%; bottom:-2%; height:9%; border-radius:50%; background:radial-gradient(closest-side,#3b210c66,#3b210c00); }
 .next-music-player > img:first-child { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; object-position:50% 100%; }
-.next-music-player--ba { left:3%; } .next-music-player--dada { left:27%; } .next-music-player--mama { left:51%; } .next-music-player--veer { left:75%; height:38%; }
+.next-music-player--ba { left:3%; } .next-music-player--dada { left:27%; } .next-music-player--mama { left:51%; } .next-music-player--veer { left:75%; height:33%; }
 .next-music-prop { position:absolute; left:20%; bottom:-4%; width:60%; height:40%; object-fit:contain; transform-origin:50% 100%; filter:drop-shadow(0 4px 4px #3b210c55); }
 svg.next-music-prop { left:8%; width:84%; height:34%; }
 .next-music-prop--xylophone { left:2%; bottom:-7%; width:96%; height:44%; }
@@ -281,19 +281,27 @@ svg.next-music-prop { left:8%; width:84%; height:34%; }
 .next-music-player[data-pose="play"] > img:first-child { inset:auto auto calc(var(--play-drop,0) * -1%) calc((1 - var(--play-grow,1)) * 50%); width:calc(var(--play-grow,1) * 100%); height:calc(var(--play-grow,1) * 100%); }
 .next-music-player[data-pose="happy"] > img:first-child { inset:auto auto calc(var(--happy-drop,0) * -1%) calc((1 - var(--happy-grow,1)) * 50%); width:calc(var(--happy-grow,1) * 100%); height:calc(var(--happy-grow,1) * 100%); }
 .next-music-player--veer { --play-grow:1.38; --play-drop:8; --happy-grow:1.32; --happy-drop:0; }
-/* Her tune, one paper lantern per beat, hung from the beam in the colour of whoever played it. */
-.next-music-lights { position:absolute; z-index:3; top:0; left:50%; transform:translateX(-50%); display:flex; align-items:flex-start; gap:clamp(6px,1.1vmin,11px); pointer-events:none; }
-.next-music-light { position:relative; flex:none; box-sizing:border-box; width:clamp(32px,6vmin,54px); aspect-ratio:5/6; margin-top:calc(max(16px, env(safe-area-inset-top)) + clamp(8px,1.6vmin,16px));
-  border:3px solid #4a2f22; border-radius:46% 46% 50% 50% / 40% 40% 60% 60%;
-  background:radial-gradient(circle at 50% 44%, #fffdf2 0 9%, var(--who) 64%); filter:saturate(.9) brightness(.64); transition:filter .22s, box-shadow .22s; }
-.next-music-light:nth-child(even) { margin-top:calc(max(16px, env(safe-area-inset-top)) + clamp(15px,2.7vmin,26px)); }
-.next-music-light::before { content:''; position:absolute; left:50%; bottom:100%; width:2px; height:90px; margin-left:-1px; background:#4a2f22; }
-.next-music-light::after { content:''; position:absolute; left:24%; right:24%; top:-6px; height:7px; border-radius:2px; background:#4a2f22; }
-/* A glow, not a spread box-shadow: Safari squares off the spread on an egg shape. */
-.next-music-light.is-lit { box-shadow:none; filter:drop-shadow(0 0 3px #fff3c4) drop-shadow(0 0 9px var(--who)); }
-html:not(.reduced-motion) .next-music-lights.is-cheering .next-music-light { animation:next-music-sway .5s ease-in-out infinite alternate; }
-html:not(.reduced-motion) .next-music-lights.is-cheering .next-music-light:nth-child(even) { animation-delay:-.25s; }
-@keyframes next-music-sway { from { rotate:-9deg; } to { rotate:9deg; } }
+/* The board in the middle of the band: whose turn it is, and her tune as a row of their faces. */
+.next-music-board { position:absolute; z-index:3; left:25%; right:2.5%; top:45.5%; height:12.6%; display:flex; align-items:center; justify-content:center; gap:1.6%; pointer-events:none; } .next-music-board[hidden] { display:none; }
+.next-music-badge { position:relative; flex:none; height:118%; aspect-ratio:1; margin:0; padding:0; border-radius:50%; border:5px solid #4b2c1a; background:#bfe6ff; box-shadow:0 6px 0 #4b2c1a; box-sizing:border-box; pointer-events:auto; cursor:pointer; touch-action:none; transition:background .2s; -webkit-tap-highlight-color:transparent; }
+.next-music-badge img { position:absolute; inset:7%; width:86%; height:86%; object-fit:contain; transition:opacity .2s; } .next-music-badge img { opacity:0; } .next-music[data-phase=listen] .is-ear, .next-music:is([data-phase=did],[data-phase=picked],[data-phase=dance]) .is-star { opacity:1; }
+.next-music[data-phase=turn] .next-music-badge, .next-music[data-phase=pick] .next-music-badge { background:#ffd95e; animation:next-music-call .9s ease-in-out infinite; } .next-music[data-phase=turn] .is-hand, .next-music[data-phase=pick] .is-hand { opacity:1; }
+@keyframes next-music-call { 0%,100% { scale:1; } 50% { scale:1.1; } }
+.next-music-row { display:flex; align-items:center; gap:10px; height:100%; min-width:0; padding:0 14px; border-radius:999px; background:#fffaf0; border:5px solid #4b2c1a; box-shadow:0 6px 0 #c98a5a; box-sizing:border-box; } .next-music-row:empty { visibility:hidden; }
+.next-music-token { position:relative; flex:0 1 auto; height:82%; aspect-ratio:1; min-width:0; margin:0; padding:0; border-radius:50%; border:4px dashed #b48a68; background:#f3e6d2; box-sizing:border-box; pointer-events:auto; touch-action:none; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+.next-music-token img { width:100%; height:100%; object-fit:contain; opacity:.62; transition:opacity .15s; } .next-music-token svg { position:absolute; inset:16%; width:68%; height:68%; opacity:0; transition:opacity .15s; }
+.next-music-token.is-shut { background:#e6d2ee; } .next-music-token.is-shut img { opacity:0; } .next-music-token.is-shut svg { opacity:.75; }
+.next-music-token.is-right { background:var(--who); border:4px solid #4b2c1a; box-shadow:0 0 0 4px #ffd95e; } .next-music-token.is-right img, .next-music[data-phase=listen] .next-music-token img { opacity:1; } .next-music[data-phase=listen] .next-music-token.is-shut img { opacity:0; }
+.next-music-token.is-next { border:5px solid #ff9d1f; background:#fff; animation:next-music-next .7s ease-in-out infinite alternate; } .next-music-token.is-next img { opacity:1; } .next-music-token.is-next.is-shut img { opacity:0; } @keyframes next-music-next { from { scale:1; } to { scale:1.16; } }
+.next-music-token.is-plus { background:#ffd95e; border:4px dashed #4b2c1a; animation:next-music-next .6s ease-in-out infinite alternate; } .next-music-token.is-plus img { opacity:.9; }
+.next-music-flying { position:absolute; z-index:6; object-fit:contain; pointer-events:none; } .next-music-star { position:absolute; z-index:7; width:44px; height:44px; pointer-events:none; }
+.next-music-badge.is-again { height:88%; background:#bfe6ff !important; animation:none !important; } .next-music-badge.is-again[hidden] { display:none; } .next-music-badge.is-again .is-ear { opacity:1 !important; }
+.next-music.is-shown[data-phase=turn] .next-music-player:not(.is-wanted) .next-music-glow { opacity:.18; } .next-music.is-shown .next-music-player.is-wanted .next-music-glow { opacity:1; animation:next-music-call .8s ease-in-out infinite; }
+/* While the band plays the room is dim and only whoever plays is in the light. */
+.next-music-painting::after { content:''; position:absolute; inset:0; background:#2b1550; opacity:0; transition:opacity .35s; pointer-events:none; } .next-music[data-phase=listen] .next-music-painting::after { opacity:.42; }
+.next-music[data-phase=listen] .next-music-player { opacity:.55; transition:opacity .16s; } .next-music[data-phase=listen] .next-music-player.is-playing { opacity:1; }
+.next-music[data-phase=turn] .next-music-glow, .next-music[data-phase=pick] .next-music-glow { opacity:.8; }
+.next-music[data-phase=dance] .next-music-painting::after { inset:-60%; opacity:.5; background:repeating-conic-gradient(#ff5fa2 0 15deg,#ffe066 0 30deg,#5fd3ff 0 45deg,#b58cff 0 60deg); animation:next-music-disco 9s linear infinite; } .next-music[data-phase=dance] .next-music-glow { opacity:.95; } @keyframes next-music-disco { to { rotate:360deg; } } @media (prefers-reduced-motion:reduce) { .next-music-painting::after, .next-music-badge, .next-music-token { animation:none !important; } }
 @media (prefers-reduced-motion: reduce) { .next-music-player.is-playing .next-music-glow { animation:none; opacity:.95; } .next-music-toot::before, .next-music-toot::after { animation:none !important; } }
 html.reduced-motion .next-music-player.is-playing .next-music-glow { animation:none; opacity:.95; }
 html.reduced-motion .next-music-toot::before, html.reduced-motion .next-music-toot::after { animation:none !important; }
@@ -301,10 +309,11 @@ html.reduced-motion .next-music-toot::before, html.reduced-motion .next-music-to
   .next-music-painting { width:max(100vw,66.667vh); aspect-ratio:2/3; }
   .next-music-room.is-tall { display:block; } .next-music-room.is-wide { display:none; }
   .next-music-piano { left:max(7.5%, calc(50% - 50vw + 10px)); bottom:53.2%; width:21%; }
-  .next-music-cat { bottom:61.6%; width:24%; height:9%; }
-  .next-music-player { width:44%; height:27%; }
-  .next-music-player--ba { left:4%; bottom:30%; } .next-music-player--dada { left:52%; bottom:30%; }
-  .next-music-player--mama { left:4%; bottom:2%; } .next-music-player--veer { left:52%; bottom:2%; height:23%; }
+  .next-music-board { left:29%; right:2%; top:37%; height:8.4%; } .next-music-row { gap:6px; padding:0 9px; }
+  .next-music-cat { left:62%; bottom:63.2%; width:24%; height:9%; }
+  .next-music-player { width:44%; height:26%; }
+  .next-music-player--ba { left:4%; bottom:27%; } .next-music-player--dada { left:52%; bottom:27%; }
+  .next-music-player--mama { left:4%; bottom:.8%; height:25%; } .next-music-player--veer { left:52%; bottom:1.4%; height:22%; }
 }
 
 /* ---- The party she is putting together, small (js/next/party/mini.js) ----------------- */

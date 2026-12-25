@@ -86,7 +86,7 @@ class Mystery {
   setLine(ids) { this.line = ids; for (const [id, f] of this.figs) if (!ids.includes(id)) { f.el.remove(); this.figs.delete(id); } for (const id of ids) { const f = this.fig(id); f.away = false; if (!f.el.isConnected) this.people.append(f.el); this.pose(f, 'stand'); } this.stand(); }
   hop(node, name = 'hop') { if (!node) return; node.classList.remove('do-hop', 'do-shake', 'do-nod', 'do-pulse'); void node.offsetWidth; node.classList.add('do-' + name); }
   setCookies(eaten) {
-    this.eaten = eaten; const n = 5 - eaten, spot = [[50, 58], [27, 50], [73, 50], [39, 24], [62, 24]];
+    this.eaten = eaten; const n = Math.max(0, 5 - eaten), spot = [[50, 58], [27, 50], [73, 50], [39, 24], [62, 24]];
     this.plate.replaceChildren(pic(catArt('plate'), 'cm-plate-art'), ...spot.slice(0, n).map(([x, y], i) => { const c = pic(COOKIE, 'cm-cookie'); Object.assign(c.style, { left: x + '%', top: y + '%', zIndex: 5 - Math.floor(i / 3) * 2 }); return c; }));
   }
   countCookies() { if (!this.case) return; this.hop(this.plate, 'pulse'); this.play('tap'); this.say('mkt_count_' + Math.max(1, 5 - this.eaten)); }
@@ -95,7 +95,22 @@ class Mystery {
   async begin(invited = null) {
     const c = this.case = planCase(this.save, { invited }); this.painted = []; this.tested = []; this.found = []; this.hit = null; this.planSeen = false;
     for (const id of c.paint) delete this.save.feet[id];
-    this.dress(); this.setCookies(0); this.keep('paint'); await this.paint();
+    this.dress(); this.setCookies(0); this.keep('paint'); if (!this.told) await this.missing(); if (!this.alive) return; await this.paint();
+  }
+  /** Why there is paint at all: in the dark somebody takes a cookie, and nobody knows who. Once a visit; a tap moves it on. */
+  async missing() {
+    this.told = true; this.setPhase('missing'); let on = null; const tap = () => on?.(); this.root.addEventListener('pointerdown', tap);
+    const beat = ms => Promise.race([this.wait(ms), new Promise(done => { on = () => done(this.alive); })]);
+    await this.wait(700); if (!this.alive) return; this.hop(this.plate, 'pulse'); this.play('pop'); await beat(900); if (!this.alive) return;
+    this.play('cat_light'); this.setNight(true); await beat(650); if (!this.alive) return; this.play('cat_crunch'); await beat(750); if (!this.alive) return;
+    this.setCookies(1); const gap = el('cm-gap', 'i'); this.plate.append(gap); this.keep('paint'); this.play('cat_light'); this.setNight(false); this.crumbs(this.table, 9); this.hop(this.plate, 'pulse'); this.say('cat_missing'); for (const f of this.figs.values()) this.hop(f.el.firstChild, 'shake'); await beat(1500); if (!this.alive) return;
+    // Paint on a foot, prints on the floor, and they lead to whoever it was.
+    const card = this.reason('is-big'); this.root.append(card); this.play('pop'); this.say('cat_catch'); await beat(3200); this.root.removeEventListener('pointerdown', tap); card.remove(); gap.remove();
+  }
+  /** A painted foot, its prints, and the cookie that is gone. It stays in the corner while she paints. */
+  reason(cls = '') {
+    const id = this.case.paint.find(x => !this.painted.includes(x)) || this.case.cast[0], card = el('cm-reason ' + cls), foot = el('cm-reason-foot'), mask = `url("${new URL(catArt((['chellar', 'bear'].includes(id) ? 'print-' : 'mask-') + id), document.baseURI).href}")`, prints = [0, 1, 2].map(i => { const p = el('cm-reason-print', 'i'); p.style.webkitMaskImage = p.style.maskImage = mask; p.style.setProperty('--i', i); return p; });
+    const ink = el('cm-reason-ink', 'i'); ink.style.webkitMaskImage = ink.style.maskImage = mask; foot.append(pic(catArt('sole-' + id)), ink); card.append(foot, ...prints, pic(catArt('plate-eaten'), 'cm-reason-plate')); card.setAttribute('aria-hidden', 'true'); return card;
   }
   dress() {
     forget();
@@ -127,7 +142,7 @@ class Mystery {
     const { sheet, foot, ink, face } = this.footSheet(id, 'paint'), pots = el('cm-pots'), one = this.case.pots === 'one', colors = one ? [CHOCOLATE] : INKS; this.now = id;
     let paper; const mine = INKS.indexOf(this.save.feet[id]?.at(-1)?.c), used = this.case.cast.map(x => this.save.feet[x]?.[0]?.c), free = INKS.map((c, i) => i).filter(i => !used.includes(INKS[i])), start = one ? 0 : mine >= 0 ? mine : free[(this.save.solved + 1) % free.length] ?? 0;
     const inks = colors.map((c, i) => { const b = press('cm-pot', 'paint', () => { paper.color = c; for (const o of inks) o.classList.toggle('is-on', o === b); this.play('tap'); }); b.style.setProperty('--c', c); b.classList.toggle('is-on', i === start); return b; }); pots.append(...inks);
-    const undo = press('cm-undo', 'Undo', () => paper.undo()); undo.innerHTML = iconSVG('undo'); const go = press('cm-next', 'Done with this foot'); go.innerHTML = iconSVG('next'); sheet.append(pots, undo, go);
+    const undo = press('cm-undo', 'Undo', () => paper.undo()); undo.innerHTML = iconSVG('undo'); const go = press('cm-next', 'Done with this foot'); go.innerHTML = iconSVG('next'); sheet.append(this.reason(), pots, undo, go);
     const show = m => { go.classList.toggle('is-ready', m.length > 0); go.disabled = !m.length; undo.disabled = !m.length; };
     const giggle = on => { clearTimeout(this.giggleOff); if (on) { if (!face.classList.contains('is-laughing')) { face.classList.add('is-laughing'); this.play(this.laughOf(id)); } this.giggleOff = setTimeout(() => { if (this.alive) { face.classList.remove('is-laughing'); } }, 620); } };
     paper = this.paper = new Paper(ink, { marks: this.save.feet[id] || [], color: colors[start], width: 38, onChange: m => { this.save.feet[id] = m; if (!m.length) delete this.save.feet[id]; show(m); this.keep('paint'); if (this.sheet === sheet) this.hop(foot, 'wiggle'); } });
