@@ -1727,7 +1727,11 @@
     "call_icecream",
     "call_paint",
     "call_shop",
-    "call_toys"
+    "call_toys",
+    "story_door_knock",
+    "story_door_more",
+    "story_door_over",
+    "story_door_treat"
   ],
   "entries": {
     "beach_picnic_choose": {
@@ -29209,6 +29213,70 @@
       "engine": "Gemini TTS",
       "voice": "Sulafat",
       "source": "Generated guide, no personal recordings"
+    },
+    "story_door_knock": {
+      "file": "pack/story_door_knock.mp3",
+      "text": "Knock on the door!",
+      "textHash": "8e1b7ed5a37dc54aa49beb5c71bd897877685ef9801685dc3af7cd0904bb6ad2",
+      "synthesisText": "Knock on the door!",
+      "synthesisTextHash": "8e1b7ed5a37dc54aa49beb5c71bd897877685ef9801685dc3af7cd0904bb6ad2",
+      "audioHash": "eff95970d818615d0b5d3adb970d86fb42c55bc15cb0d36ce2c49cf144a6b10a",
+      "durationMs": 1047,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -11.7,
+      "rmsDbfs": -22.7,
+      "engine": "Gemini TTS",
+      "voice": "Sulafat",
+      "source": "Generated guide, no personal recordings"
+    },
+    "story_door_more": {
+      "file": "pack/story_door_more.mp3",
+      "text": "Higher! Knock some more!",
+      "textHash": "0b404725690105f4b35bcf68a878b2f86e7bb894570e188d5d013c8fee5c1ec2",
+      "synthesisText": "Higher! Knock some more!",
+      "synthesisTextHash": "0b404725690105f4b35bcf68a878b2f86e7bb894570e188d5d013c8fee5c1ec2",
+      "audioHash": "3f2f0abaa0a0d092d1be6435318f654bd81d91d63f6530df30de88a55129447e",
+      "durationMs": 2099,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -11.0,
+      "rmsDbfs": -23.3,
+      "engine": "Gemini TTS",
+      "voice": "Sulafat",
+      "source": "Generated guide, no personal recordings"
+    },
+    "story_door_over": {
+      "file": "pack/story_door_over.mp3",
+      "text": "Oops, too high!",
+      "textHash": "25f9f86fc2a67e693c65b934119b678c7c4bd35bcbcff964a140908fe3743477",
+      "synthesisText": "Oops, too high!",
+      "synthesisTextHash": "25f9f86fc2a67e693c65b934119b678c7c4bd35bcbcff964a140908fe3743477",
+      "audioHash": "b2fa14f67832729da476fb74840e9db90283667086a84ca0ce434cd4c0896b95",
+      "durationMs": 1495,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -9.3,
+      "rmsDbfs": -23.2,
+      "engine": "Gemini TTS",
+      "voice": "Sulafat",
+      "source": "Generated guide, no personal recordings"
+    },
+    "story_door_treat": {
+      "file": "pack/story_door_treat.mp3",
+      "text": "Daddy wants that!",
+      "textHash": "40c285f4935437a13a8d5719c65ca33bcc45115dd0a530f955ed1f375808b611",
+      "synthesisText": "Daddy wants that!",
+      "synthesisTextHash": "40c285f4935437a13a8d5719c65ca33bcc45115dd0a530f955ed1f375808b611",
+      "audioHash": "9d04865d3e6b20e9cdc5433f3d2d3190244a9314ada1bb59722d50f682f50bc6",
+      "durationMs": 1356,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -9.3,
+      "rmsDbfs": -23.6,
+      "engine": "Gemini TTS",
+      "voice": "Sulafat",
+      "source": "Generated guide, no personal recordings"
     }
   },
   "errors": {},
@@ -31664,6 +31732,16 @@
       ],
       "at": "2026-12-25",
       "reason": "Lines for the home page"
+    },
+    {
+      "keys": [
+        "story_door_knock",
+        "story_door_more",
+        "story_door_over",
+        "story_door_treat"
+      ],
+      "at": "2026-12-25",
+      "reason": "release 37: the doorway"
     }
   ]
 }

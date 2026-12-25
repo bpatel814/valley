@@ -103,7 +103,7 @@ export class Stage {
   /** A number out loud. The story settles the language once for the whole count (counting.js). */
   number(n, tongue, o) { this.say(countKey(n, tongue, this.recorded), o); }
   unit(p) { return [p.x / this.S, p.y / this.S]; }
-  down(p) { if (!this.story) return; const at = this.unit(p); this.hand = { from: at, at, moved: 0, held: false, points: [at] }; speech.cancel?.(); this.hand.taken = this.story.begin?.(at, this.hand) !== false; bus.emit('stroke:start', { screen: 'story-room' }); }
+  down(p) { if (!this.story) return; this.hint = null; const at = this.unit(p); this.hand = { from: at, at, moved: 0, held: false, points: [at] }; speech.cancel?.(); this.hand.taken = this.story.begin?.(at, this.hand) !== false; bus.emit('stroke:start', { screen: 'story-room' }); }
   move(p) { const h = this.hand; if (!h || !this.story) return; const at = this.unit(p), d = far(at, h.at); if (d < .003) return; h.moved += d; h.last = h.at; h.at = at; h.points.push(at); if (h.taken) { this.story.extend?.(at, h); if (h.inking) sfx.scratch?.(p.v); } }
   up(info) { const h = this.hand; this.hand = null; sfx.stopScratch?.(); bus.emit('stroke:end', { screen: 'story-room' }); if (h && this.story) { if (info.discarded) this.story.cancel?.(h); else if (h.moved < .03) this.story.tap?.(h.from, h); else if (h.taken) this.story.lift?.(h.at, h); } if (this.turned) this.arrange(); }
   tick(now) {
@@ -114,12 +114,12 @@ export class Stage {
     (this.care ||= new CanvasCare(this.top, { back: this.back, repaint: () => this.repaint() })).check(now, !!this.hand);
     const g = this.ctx; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.top.width, this.top.height); g.setTransform(this.ratio, 0, 0, this.ratio, 0, 0); this.story.paint(this.brush, this.clock); this.paintHand(now);
   }
-  /** The showing hand: along a road, or tapping. The same one everywhere. */
+  /** The showing hand: along a road, or tapping (`times` taps, one every so many ms, when it matters how many). The same one everywhere. */
   point(hint) { this.hint = hint ? { ...hint, at: performance.now() } : null; }
   paintHand(now) {
     const h = this.hint, img = this.images.hand; if (!h || !img || this.hand) { if (this.hand) this.hint = null; return; }
-    const t = now - h.at, life = h.tap ? 2300 : 2700; if (t > life) { this.hint = null; return; }
-    let x, y, press = true; if (h.tap) { [x, y] = h.tap; const b = (t % 1100) / 1100; press = b > .35 && b < .6; if (!press) y += .02; } else { const k = clamp((t - 350) / 1750), n = h.road.length - 1, i = Math.min(n - 1, Math.floor(k * n)), f = k * n - i; x = lerp(h.road[i][0], h.road[i + 1][0], f); y = lerp(h.road[i][1], h.road[i + 1][1], f); }
+    const t = now - h.at, every = h.every || 1100, life = h.times ? h.times * every + 420 : h.tap ? 2300 : 2700; if (t > life) { this.hint = null; return; }
+    let x, y, press = true; if (h.tap) { [x, y] = h.tap; const b = (t % every) / every; press = b > .35 && b < .6 && t < (h.times || 9) * every; if (!press) y += .02; } else { const k = clamp((t - 350) / 1750), n = h.road.length - 1, i = Math.min(n - 1, Math.floor(k * n)), f = k * n - i; x = lerp(h.road[i][0], h.road[i + 1][0], f); y = lerp(h.road[i][1], h.road[i + 1][1], f); }
     const g = this.ctx, S = this.S; g.save(); g.globalAlpha = Math.min(1, t / 220, (life - t) / 260); if (press) { g.strokeStyle = 'rgba(255,250,225,.95)'; g.lineWidth = S * .008; g.beginPath(); g.arc(x * S, y * S, S * .036, 0, TAU); g.stroke(); }
     const w = S * .125 * (press ? .92 : 1); g.drawImage(img, x * S - w * .3, y * S - w * .08, w, w * img.height / img.width); g.restore();
   }
