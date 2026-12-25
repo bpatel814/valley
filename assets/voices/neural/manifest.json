@@ -1712,7 +1712,14 @@
     "paint_star",
     "paint_two",
     "paint_waves",
-    "paint_zigzag"
+    "paint_zigzag",
+    "chase_again",
+    "chase_big",
+    "chase_loop",
+    "chase_run",
+    "chase_tickle",
+    "chase_wound",
+    "chase_get"
   ],
   "entries": {
     "beach_picnic_choose": {
@@ -28954,6 +28961,118 @@
       "engine": "Gemini TTS",
       "voice": "Sulafat",
       "source": "Generated guide, no personal recordings"
+    },
+    "chase_again": {
+      "file": "pack/chase_again.mp3",
+      "text": "Here he comes again!",
+      "textHash": "a4865c0fca49ba48d4cf0689fca8f36355131e559f0843206268bcecf0646350",
+      "synthesisText": "Here he comes again!",
+      "synthesisTextHash": "a4865c0fca49ba48d4cf0689fca8f36355131e559f0843206268bcecf0646350",
+      "audioHash": "4141eb56b1614fb99406c96c94e38dea2b6fdce83fe12e47d92dae4792d8ce13",
+      "durationMs": 1359,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -10.5,
+      "rmsDbfs": -23.5,
+      "engine": "Gemini TTS",
+      "voice": "Sulafat",
+      "source": "Generated guide, no personal recordings"
+    },
+    "chase_big": {
+      "file": "pack/chase_big.mp3",
+      "text": "Make a bigger loop!",
+      "textHash": "652e0a25175c8ffc72e6659ff6d5103f69bee2f22e9748ce1db42a81ebeaee14",
+      "synthesisText": "Make a bigger loop!",
+      "synthesisTextHash": "652e0a25175c8ffc72e6659ff6d5103f69bee2f22e9748ce1db42a81ebeaee14",
+      "audioHash": "5f3b18f532e76807512c3d1f6ba4f105a4592b6014ed41e1bd7ad55137b83222",
+      "durationMs": 1508,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -8.8,
+      "rmsDbfs": -23.2,
+      "engine": "Gemini TTS",
+      "voice": "Sulafat",
+      "source": "Generated guide, no personal recordings"
+    },
+    "chase_loop": {
+      "file": "pack/chase_loop.mp3",
+      "text": "Now make a loop!",
+      "textHash": "fb0d9cf1aaca115929287ba41680943c6a789a32dba59eace65c7db844693955",
+      "synthesisText": "Now make a loop!",
+      "synthesisTextHash": "fb0d9cf1aaca115929287ba41680943c6a789a32dba59eace65c7db844693955",
+      "audioHash": "f5c43e74601d6ee3a522c0e2fdd7e9df983fe7372447287fd6d04b02da986995",
+      "durationMs": 1651,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -9.2,
+      "rmsDbfs": -22.2,
+      "engine": "Gemini TTS",
+      "voice": "Sulafat",
+      "source": "Generated guide, no personal recordings"
+    },
+    "chase_run": {
+      "file": "pack/chase_run.mp3",
+      "text": "Quick! Roll the wool and run!",
+      "textHash": "95051ddb3eb0116ab530266ad02d59d0aeffd7056e7dece344f15fb72ac7a75a",
+      "synthesisText": "Quick! Roll the wool and run!",
+      "synthesisTextHash": "95051ddb3eb0116ab530266ad02d59d0aeffd7056e7dece344f15fb72ac7a75a",
+      "audioHash": "121d6a0060255d53a479882e616c0b30bc4a9923f53822deb3539ec791ff6ed3",
+      "durationMs": 2366,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -10.6,
+      "rmsDbfs": -23.2,
+      "engine": "Gemini TTS",
+      "voice": "Sulafat",
+      "source": "Generated guide, no personal recordings"
+    },
+    "chase_tickle": {
+      "file": "pack/chase_tickle.mp3",
+      "text": "Now you tickle Daddy!",
+      "textHash": "42403f4740caf675d3495ad85932b3a719f209cc7ce2f9b681b7258bed2c256b",
+      "synthesisText": "Now you tickle Daddy!",
+      "synthesisTextHash": "42403f4740caf675d3495ad85932b3a719f209cc7ce2f9b681b7258bed2c256b",
+      "audioHash": "e1a47e9b8ab59d65b07ff36f3653d2e0abf29272db3930de1e82eb7a48c366e8",
+      "durationMs": 1706,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -9.1,
+      "rmsDbfs": -22.7,
+      "engine": "Gemini TTS",
+      "voice": "Sulafat",
+      "source": "Generated guide, no personal recordings"
+    },
+    "chase_wound": {
+      "file": "pack/chase_wound.mp3",
+      "text": "He's all wound up!",
+      "textHash": "14dc8ae91929dfb3bc2bcd9a9188c2b9ea96ce30b0f172bce8b08392b3c9ee04",
+      "synthesisText": "He's all wound up!",
+      "synthesisTextHash": "14dc8ae91929dfb3bc2bcd9a9188c2b9ea96ce30b0f172bce8b08392b3c9ee04",
+      "audioHash": "684af9203ab7aa00b1e9b455121a55dd857e259efcf2bce2c493a9b13b28fda3",
+      "durationMs": 1733,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -10.1,
+      "rmsDbfs": -23.6,
+      "engine": "Gemini TTS",
+      "voice": "Sulafat",
+      "source": "Generated guide, no personal recordings"
+    },
+    "chase_get": {
+      "file": "pack/chase_get.mp3",
+      "text": "I'm going to get you!",
+      "textHash": "a49c184a5023d3f05b14ab3bc05c5d28d9667e13636b083ee63230149ac2aa3f",
+      "synthesisText": "I'm going to get you!",
+      "synthesisTextHash": "a49c184a5023d3f05b14ab3bc05c5d28d9667e13636b083ee63230149ac2aa3f",
+      "audioHash": "58d23f813c57fe6e49b5098d15cc853816901573737e66075779e000bcb1e7d7",
+      "durationMs": 2045,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -7.1,
+      "rmsDbfs": -23.2,
+      "engine": "Gemini TTS",
+      "voice": "Puck",
+      "source": "Generated guide, no personal recordings"
     }
   },
   "errors": {},
@@ -31376,6 +31495,25 @@
       ],
       "at": "2026-12-25",
       "reason": "Lines for the caterpillar garden and paint"
+    },
+    {
+      "keys": [
+        "chase_again",
+        "chase_big",
+        "chase_loop",
+        "chase_run",
+        "chase_tickle",
+        "chase_wound"
+      ],
+      "at": "2026-12-25",
+      "reason": "Lines for the chase"
+    },
+    {
+      "keys": [
+        "chase_get"
+      ],
+      "at": "2026-12-25",
+      "reason": "Daddy's line in the chase, until he records it himself"
     }
   ]
 }

@@ -9,7 +9,7 @@ const FACES = {
   idle: ['next/crawl/head-idle', 0.508, 0.555, 0.46, 0.378], happy: ['next/crawl/head-happy', 0.507, 0.554, 0.461, 0.378], nibble: ['next/crawl/head-nibble', 0.508, 0.554, 0.46, 0.378],
   cheer: ['next/crawl/head-cheer', 0.506, 0.554, 0.46, 0.377], sleepy: ['next/crawl/head-sleepy', 0.508, 0.554, 0.46, 0.379],
 };
-const LINE = '#6a4230', BORN = '#b9e19b';
+const LINE = '#5e2f18', BORN = '#c6d850';
 // Painted, not printed: light from the sky on every bit of him, and a thin warm line round it.
 const round = (g, x, y, r) => { const light = g.createRadialGradient(x - r * 0.34, y - r * 0.42, r * 0.05, x - r * 0.1, y - r * 0.1, r * 1.12); light.addColorStop(0, 'rgba(255,253,236,.62)'); light.addColorStop(0.42, 'rgba(255,253,236,0)'); light.addColorStop(0.7, 'rgba(84,52,30,0)'); light.addColorStop(1, 'rgba(84,52,30,.3)'); g.fillStyle = light; g.fill(); };
 

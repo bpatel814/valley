@@ -42,7 +42,9 @@ export function cleanLines(value, budget = OPEN_POINTS) {
 export const POOL = Object.freeze({ way: ['gap', 'wall'], sky: ['rain', 'wind'], end: ['dark', 'cart', 'door'] });
 export const SLOTS = Object.freeze(Object.keys(POOL));
 export const PROBLEMS = Object.freeze(Object.values(POOL).flat());
-export const ACTS = Object.freeze([...PROBLEMS, 'den']);
+/** Not a problem: Daddy is after her on the lawn (chase.js). Once on every trip, and whenever she wants him. */
+export const CHASE = 'chase';
+export const ACTS = Object.freeze([...PROBLEMS, CHASE, 'den']);
 export const slotOf = act => SLOTS.find(slot => POOL[slot].includes(act)) || '';
 
 /**
@@ -65,7 +67,12 @@ export function comeFor(state, want) {
 }
 /** Pure. The door of this room. `from`: somebody sent her for `act`. Without it, `act` is only
  * something she just drew that would like to be next, and what she had begun comes first. */
-export const comeInto = (state, { act = '', from = '' } = {}) => (from && slotOf(act) ? comeFor(state, act) : comeIn(state, act));
+export const comeInto = (state, { act = '', from = '' } = {}) => (act === CHASE || (from && slotOf(act)) ? comeFor(state, act) : comeIn(state, act));
+/** Pure. Where the trip goes on after `act`. Behind her first problem on every trip, Daddy is waiting on the lawn. */
+export function nextStop({ plan = [], made = {} } = {}, act) {
+  if (act === CHASE) return plan.find(id => id !== CHASE && !made[id]?.length) || 'den';
+  return plan.length > 1 && act === plan[0] ? CHASE : plan[plan.indexOf(act) + 1] || 'den';
+}
 /** Pure. That thing is made. The trip that was set aside last is on again, just as it was. */
 export function goBack(state) {
   const aside = [...(state.aside || [])], was = aside.pop(); if (!was) return null;
@@ -109,13 +116,16 @@ export function washedOut(lines, from = 350, to = 640) {
 }
 /** A half-written name on a door, as the word strip gave it. */
 function boardOf(b) { if (!b || typeof b.word !== 'string' || !/^[A-Z]{1,12}$/.test(b.word) || !b.state || typeof b.state !== 'object') return null; try { return JSON.stringify(b.state).length < 400000 ? { word: b.word, state: b.state } : null; } catch { return null; } }
+/** What came of the chases: how many she has won, how often he got her, and her balls of wool. */
+const ballsOf = list => (Array.isArray(list) ? list : []).filter(b => COLOR.test(b?.c) && Number.isFinite(b.r)).slice(-9).map(b => ({ c: b.c, r: Math.max(.5, Math.min(40, b.r)) }));
+export const chaseOf = raw => ({ won: whole(raw?.won), caught: whole(raw?.caught), balls: ballsOf(raw?.balls) });
 const planOf = plan => (Array.isArray(plan) ? plan : []).filter(act => PROBLEMS.includes(act)).slice(0, 3);
 /** The problem she is at, and everything she has drawn on it so far. */
 const nowOf = n => n && ACTS.includes(n.act) ? { act: n.act, lines: cleanLines(n.lines), ink: whole(n.ink) % INKS.length, tries: whole(n.tries), helped: n.helped === true, ...(boardOf(n.board) ? { board: boardOf(n.board) } : {}) } : null;
 export function restoredDraw(raw) {
   const s = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
   const aside = (Array.isArray(s.aside) ? s.aside : []).filter(t => t && typeof t === 'object').slice(-3).map(t => ({ plan: planOf(t.plan), made: madeOf(t.made), now: nowOf(t.now) }));
-  return { v: 1, trips: whole(s.trips), crossed: whole(s.crossed), made: madeOf(s.made), now: nowOf(s.now), ...(aside.length ? { aside } : {}),
+  return { v: 1, trips: whole(s.trips), crossed: whole(s.crossed), made: madeOf(s.made), now: nowOf(s.now), ...(aside.length ? { aside } : {}), ...(s.chase ? { chase: chaseOf(s.chase) } : {}),
     skill: numbers(s.skill, PROBLEMS), last: numbers(s.last, PROBLEMS), plan: planOf(s.plan),
     kept: (Array.isArray(s.kept) ? s.kept : []).filter(k => typeof k?.act === 'string').slice(-MAX_KEPT)
       .map(k => ({ act: k.act.slice(0, 16), lines: cleanLines(k.lines, KEPT_POINTS), tries: whole(k.tries), at: Number(k.at) || 0 })).filter(k => k.lines.length) };
@@ -126,7 +136,8 @@ export async function loadDraw() { try { return restoredDraw(await db.get('kv', 
 export function together(mine, stored) {
   const seen = new Set(), key = k => `${k.act}:${k.at}`;
   const kept = [...stored.kept, ...mine.kept].filter(k => !seen.has(key(k)) && seen.add(key(k))).sort((a, b) => a.at - b.at).slice(-MAX_KEPT);
-  return { ...mine, kept, trips: Math.max(mine.trips, stored.trips), crossed: Math.max(mine.crossed, stored.crossed) };
+  const run = (mine.chase?.won || 0) >= (stored.chase?.won || 0) ? mine.chase || stored.chase : stored.chase;
+  return { ...mine, kept, ...(run ? { chase: run } : {}), trips: Math.max(mine.trips, stored.trips), crossed: Math.max(mine.crossed, stored.crossed) };
 }
 let tail = Promise.resolve();
 export function saveDraw(state) {

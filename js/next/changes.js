@@ -4,9 +4,11 @@
 // BUILT_AT is stamped by `node tools/stamp-build.mjs` just before the release build
 // (then run tools/build_precache.py as always). To add a line, put a new entry on top:
 //   { at: '2026-12-25T09:30:00-05:00', title: 'Short name', play: 'One sentence a parent can act on.' }
-export const BUILT_AT = '2026-12-25T16:09:00-05:00';
+export const BUILT_AT = '2026-12-25T16:25:00-05:00';
 
 export const CHANGES = [
+  { at: '2026-12-25T16:25:00-05:00', title: 'Daddy is going to get her',
+    play: 'In “Draw a way for Bear”, Daddy comes over the hedge after her first problem. She pulls a ball of wool and runs, he runs after her along her own line, and every loop winds him up. If he catches her, he tickles her. Later his eyes peep up at the bottom of the other pictures: touch him and he is after her again. Record “I’m going to get you!” yourself: it is first on the list in Grown-ups, Family voices.' },
   { at: '2026-12-25T16:09:00-05:00', title: 'Mama is grown up, and the old pictures are painted',
     play: 'Mama no longer looks like a toddler with one tooth. The flower, heart, house, sun, Pip, the caterpillar, the unicorn, Unicorn Kitty, Bear at the doctor and many more are newly painted.' },
   { at: '2026-12-25T16:09:00-05:00', title: 'Bear rides her line to the stars',

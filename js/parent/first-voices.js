@@ -43,6 +43,7 @@ export function otherFamilyVoices(speaker) {
 
 // The person is a suggestion. Keep the original shared key whatever tab is selected.
 export const FIRST_VOICES = [
+  ["chase_get", "Daddy", "Say it the way you do just before a tickle."],
   ["cat_paint_chellar", "Ba", "Invite her to dab the little paw."],
   ["cat_try", "Daddy", "Ask like a detective. Leave the answer to her."],
   ["mkt_job_more_dada", "Veer", "Point out Dada’s pile as you say “more”."],
@@ -72,7 +73,6 @@ export const FIRST_VOICES = [
   ["mkt_want_creme", "Daddy", "Say both words of the cookie’s name."],
   ["mkt_want_orange", "Ba", "Ask as you would at the fruit stall."],
   ["mkt_want_grapes", "Mama", "Ask for a bunch of grapes."],
-  ["mkt_want_melon", "Daddy", "Say the whole fruit name clearly."],
 ].map(([id, who, hint]) => ({ key: () => id, label: textFor(id), first: { who, hint } }));
 
 export function firstUnrecorded(rows) {

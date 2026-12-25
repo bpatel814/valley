@@ -22,6 +22,7 @@ export function newToday(rows = {}, today = localDay(Date.now())) {
   if (only(made).length) lines.push(`Drew ${listed(only(made))}.`);
   const ways = only(list(row('next:draw:v1').kept).filter(now).map(k => WAYS[k.act]));
   if (ways.length) lines.push(`Drew what Bear needed: ${listed(ways)}.`);
+  if (list(row('next:draw:v1').kept).some(k => k.act === 'chase' && now(k))) lines.push('Ran away from Daddy along her own line, and wound him up in her loops.');
   const bags = list(row('next:shop').bags).filter(now), who = only(bags.map(b => PEOPLE[b.who]));
   if (bags.length) lines.push(`Packed ${some(bags.length, 'bag')} in her shop, for ${listed(who)}.`);
   const sums = list(row('next:shop-numbers:v1').log).filter(e => now(e) && e.skill !== 'list'), first = sums.filter(e => !e.missed && !e.shown).length;
