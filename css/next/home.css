@@ -312,3 +312,15 @@ html.reduced-motion .next-music-toot::before, html.reduced-motion .next-music-to
 .is-night .next-party-door .next-body { filter:none; }
 .is-night .npm > :not(.npm-spot--tune) { filter:brightness(.68) saturate(.95); }
 .is-night .npm-lantern.is-lit { filter:brightness(1.12) drop-shadow(0 0 5px var(--who)); }
+
+/* Her words, out in the valley (js/next/words-about.js): on the boat, and on Daddy's back. */
+.next-sign-on { position:absolute; height:auto; transform:translate(-50%,-50%); pointer-events:none; filter:drop-shadow(0 2px 2px #4a3a6640); }
+.next-boat-box { position:absolute; left:50%; bottom:0; height:100%; max-width:100%; aspect-ratio:479/470; transform:translateX(-50%); pointer-events:none; }
+.next-daddy { position:absolute; margin:0; padding:0; border:0; background:none; cursor:pointer; touch-action:none; -webkit-tap-highlight-color:transparent; }
+.next-daddy::before { content:''; position:absolute; left:10%; right:10%; bottom:-3%; height:11%; border-radius:50%; background:radial-gradient(closest-side,#4a3a6652,#4a3a6600); }
+.next-daddy .next-body { left:50%; right:auto; height:100%; aspect-ratio:460/640; translate:-50% 0; } .next-daddy-turn { position:absolute; inset:0; }
+.next-daddy-pic { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; object-position:50% 100%; } .next-daddy-pic[hidden], .next-sign-on[hidden] { display:none; }
+.next-window.is-changed img { left:2%; width:96%; top:auto; bottom:3%; height:92%; object-position:50% 100%; }
+.is-night .next-daddy { visibility:hidden; }
+html:not(.reduced-motion) .next-daddy.is-stepping .next-body { animation:next-step .62s ease-in-out infinite; transform-origin:50% 100%; }
+@keyframes next-step { 0%,100% { transform:rotate(-3deg); } 25%,75% { transform:translateY(-3.5%); } 50% { transform:rotate(3deg); } }

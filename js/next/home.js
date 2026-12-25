@@ -141,7 +141,7 @@ export const home = {
     this.watchSwipes();
     this.watchIdle();
     if (fromTheMoon) { this._moon.hidden = false; this.night(true, { quiet: true }); }
-    this._timers.push(setTimeout(() => void this.bringIn(), 900), setTimeout(() => void this.stepRangoli(), 1200));
+    this._timers.push(setTimeout(() => void this.bringIn(), 900), setTimeout(() => void this.stepRangoli(), 1200), setTimeout(() => void this.wordsAbout(), 1500));
     await settledWithin(paintingsDecoded(this._scenes[this._page].el), REVEAL_WAIT_MS);
   },
 
@@ -330,6 +330,10 @@ export const home = {
       await new Promise(done => this._timers.push(setTimeout(done, 520)));
     }
     if (this._alive && isReady(party.now) && !party.now.held) { sfx.play('jingle'); this.hint(this._party); }
+  },
+  /** Words she has put somewhere: on the boat, on Dada, on Daddy's back (words-about.js). */
+  async wordsAbout() {
+    try { if (!this._alive || !((await db.get('kv', 'next:word-places:v1')) || (await db.get('kv', 'next:ba:v1')))) return; const { wordsAbout } = await import('./words-about.js'); if (this._alive) await wordsAbout(this); } catch (e) { console.info('[home] no words about', e?.name, e?.message); }
   },
   /** The newest rangoli she finished lies in front of Ba's door here too. */
   async stepRangoli() {

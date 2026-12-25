@@ -143,7 +143,7 @@ class Room {
     const w = this.root.clientWidth, h = this.root.clientHeight;
     this.root.classList.toggle('is-tall', h > w);
     this.root.classList.toggle('is-left', settings.get().handedness === 'left');
-    this.printTag();
+    this.printTag(); this.where?.layout();
   }
 
   label(word) { return this.shelf.labels[word] || this.oldLabels[word] || null; }
@@ -154,8 +154,8 @@ class Room {
     this.named = false;
     this.lastNameAt = -Infinity;
     this.stage = 'write'; this.word = word; this.seen.add(word); this.shelf.word = word;
-    this.ending?.destroy(); this.ending = null; this.finale.hidden = true; this.finale.replaceChildren();
-    this.root.classList.remove('is-finale', 'is-writing', 'is-choosing');
+    this.ending?.destroy(); this.ending = null; this.where?.destroy(); this.where = null; this.finale.hidden = true; this.finale.replaceChildren();
+    this.root.classList.remove('is-finale', 'is-writing', 'is-choosing', 'is-where');
     this.friend.replaceChildren(subject(word, 'wr-friend-pic'), this.tag = make('span', 'wr-tag'));
     this.tag.append(this.tagInk = make('canvas'));
     this.friend.dataset.word = word; this.friend.setAttribute('aria-label', displayWord(word).toLowerCase());
@@ -270,7 +270,36 @@ class Room {
     this.sheet.classList.add('is-given');
     await this.wait(calm() ? 200 : 620);
     if (!this.alive) return;
-    // Her tag has reached them. What they do with it is the old Valley's own ending.
+    // Somebody sent her for it: it is theirs. Otherwise she says where it goes.
+    const show = () => this.show(word, { snapshots, inkColors, labels, plays, times });
+    if (this.params.from || !(await this.whereTo(word, result.sheet, show))) { if (this.alive && this.word === word) await show(); }
+  }
+
+  /** Four places want it. False when it cannot be asked here, and it has its own show as before. */
+  async whereTo(word, sheet, show) {
+    try {
+      const [{ WhereTo }, { loadPlaces, putWord }, { loadBa, saveBa }, { whatHappens }] = await Promise.all([import('./word-where.js'), import('./word-places.js'), import('./ba/save.js'), import('./ba/plan.js')]);
+      const [places, ba] = await Promise.all([loadPlaces(), loadBa()]), worn = ba.worn.dada?.word, dada = worn ? (await memory.growth(worn))?.latest?.marks : null, pic = subject(word, ''); await pic.decode?.().catch(() => {});
+      if (!this.alive || this.word !== word || !sheet?.strokes?.length) return false;
+      this.strip?.destroy(); this.strip = null; this.sheet.replaceChildren(); this.root.classList.add('is-where'); this.stage = 'where';
+      const active = () => this.alive && this.word === word && this.stage !== 'write';
+      this.where = new WhereTo(this.root, { word, marks: sheet, picture: pic, person: !!parcelPerson(word), there: { ...places, ...(dada ? { dada: { word: worn, marks: dada } } : {}) }, calm: calm(),
+        play: name => { if (active()) sfx.play(name); }, sayWord: () => { if (active() && !document.hidden) void speech.word(word); },
+        // It is there from the moment she lets go, before anything funny happens.
+        chosen: spot => {
+          if (spot === 'boat' || spot === 'back') void putWord(spot, { word, marks: sheet });
+          const did = spot === 'dada' && whatHappens(word, 'dada'); if (!did) return;
+          void loadBa().then(state => { if (did.kind === 'become') { for (const who of Object.keys(state.worn)) if (state.worn[who].word === word) delete state.worn[who]; state.worn.dada = { word, day: today() }; } else if (did.kind === 'comes') state.guest = { word, who: did.guest }; else return null; return saveBa(state); }).catch(() => {});
+        },
+        show: () => { this.where?.destroy(); this.where = null; this.root.classList.remove('is-where'); if (active()) void show(); },
+        done: () => { void this.wait(calm() ? 500 : 1500).then(() => { if (active()) this.nextWords(); }); } });
+      this.root.append(this.home, this.mute); await this.where.start(); return true;
+    } catch (error) { console.error('[words-room] where', word, error); this.where?.destroy(); this.where = null; this.root?.classList.remove('is-where'); return false; }
+  }
+
+  /** The word's own show: the old Valley's best endings, as they are. */
+  async show(word, { snapshots, inkColors, labels, plays, times }) {
+    this.stage = 'finale';
     const active = () => this.alive && this.word === word && this.stage !== 'write';
     const paint = (key, strokes, cls, colors) => inkLabel(key, strokes, cls, colors ?? (key === word ? inkColors : labels[key]?.inkColors));
     this.root.classList.add('is-finale'); this.finale.hidden = false;
@@ -286,9 +315,9 @@ class Room {
     // Leave the joke alone for a moment; then the next two are standing there.
     await this.wait(calm() ? 900 : 3200);
     if (!active()) return;
-    this.deal(); this.offer(true); this.stage = 'choose';
-    this.root.classList.add('is-choosing');
+    this.nextWords();
   }
+  nextWords() { this.deal(); this.offer(true); this.stage = 'choose'; this.root.classList.add('is-choosing'); }
 
   keep() {
     const copy = JSON.parse(JSON.stringify(this.shelf));
@@ -302,7 +331,7 @@ class Room {
     this.alive = false;
     for (const id of this.timers) clearTimeout(id);
     this.timers.clear(); this.observer?.disconnect(); cancelAnimationFrame(this.fit);
-    this.ending?.destroy(); this.strip?.destroy();
+    this.ending?.destroy(); this.where?.destroy(); this.strip?.destroy();
     this.mute?.destroy?.(); this.home?.destroy?.();
     this.root?.remove();
   }

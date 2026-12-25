@@ -29,7 +29,7 @@ function makeVisit(host,state,images,d,sideTrip,seek=null){
   const home=homeButton(),mute=muteButton();
   root.append(canvas,home,mute,back);host.append(root);
   const ctx=canvas.getContext('2d',{alpha:false});
-  const {draw,toy,shadow,stroke,cloth,water,boat}=paintKit(ctx,images);
+  const {draw,toy,shadow,stroke,cloth,water,boat,plate}=paintKit(ctx,images);
   const sound=createRiverSound(d.strokes.slice(-4).map(s=>pitch(s.points)));
   const voice=voyageVoice(root);
   const play=(...args)=>sound.play(...args);
@@ -211,7 +211,7 @@ function makeVisit(host,state,images,d,sideTrip,seek=null){
     }
     if(!portrait&&!isInvite){
       const boatW=Math.min(S*.97,H*.68);
-      draw('hull',x,H*.901,boatW,boatW*.24);
+      draw('hull',x,H*.901,boatW,boatW*.24);plate(x,H*.901,boatW);
       water(x,H*.96,boatW,time);
     }
     if(active?.kind==='crayon'&&active.moved)draw(['red','blue','green'][swatch],active.pos.x,active.pos.y,cw,null,-pi/2,.05,.05);
@@ -353,7 +353,7 @@ function makeVisit(host,state,images,d,sideTrip,seek=null){
       const catX=lerp(portrait?W*.2:(W-S)*.275,bx-.284*w,f);
       toy('cat',f<.11?'crouch':f<.84?'leap':'land',catX,lerp(H*(portrait?.9:.72),by-.144*w,f)-sin(f*pi)*H*.206,lerp(U*.302,w*.365,f),false,(f-.5)*.4);
       cloth(hx,hy,z,d.strokes,d.ink,-sin(f*pi)*.091);
-      draw('hull',x,y-.135*w*f,hullW,hullW*(.24+.09*f));water(x,y,hullW,time);
+      draw('hull',x,y-.135*w*f,hullW,hullW*(.24+.09*f));plate(x,y-.135*w*f,hullW);water(x,y,hullW,time);
     }else boat(d,bx,by,movingW,t,calm?0:sway*.19+boatSpeed+sin(pi*land)*.44,boatBob,d.bear&&loading>=815?(arriving?'land':'sit'):null,catPose,state.snack,rowing);
     if(d.bear&&loading>=245&&loading<815)jumpingBear();
     if(arriving&&loading>790)draw('splash',bx,by,w*.75,null,0,.5,.65,false,1-land);
@@ -776,6 +776,8 @@ export default {
     if(!d.strokes.length)d.stage='draw';
     if(!d.invite.length&&['hide','guess','serve'].includes(d.stage))d.stage='invite';
     const images=await loadArt(d.ink);
+    // The name she gave the boat, in her own ink.
+    if(nextHomeOn())await import('../../next/word-places.js').then(async m=>{const name=(await m.loadPlaces()).boat;if(name)images.name=m.signOf(name.marks);}).catch(()=>{});
     if(!images.lake||!images.bay||!images.sail||!images.door)throw Error('The picnic paintings could not open');
     this.visit=makeVisit(host,state,images,d,!!trip&&!!state.draft,nextHomeOn()?await loadBoat():null);
   },

@@ -103,6 +103,8 @@ export function paintKit(ctx,images) {
     }
     ctx.restore();
   }
+  /** The boat's name, when she has given it one (js/next/word-places.js). Centre and width of the hull. */
+  function plate(x,y,w){const n=images.name;if(!n)return;const pw=Math.min(w*.47,w*.155*n.width/n.height);draw('name',x-w*.03,y+w*.012,pw);}
   function boat(d,x,y,w,time,tilt,bob,bearPose,catPose,snack,row=0) {
     const a=tilt*.11;
     water(x,y,w,time);
@@ -112,7 +114,7 @@ export function paintKit(ctx,images) {
     if(catPose)toy('cat',catPose,-.284,-.144,.365,false,-a*.6);
     if(bearPose)toy('bear',bearPose,.17,-.157,.37,true,-a*.55);
     if(snack&&bearPose)draw(snack,.06,-.34,.113);
-    draw('hull',0,-.135,1,.33);
+    draw('hull',0,-.135,1,.33);plate(0,-.135,1);
     // The oar pivots at the gunwale. Solve for the reach from the near
     // shoulder to the grip each frame, then put the paw over the handle.
     function paddle(bear,phase){
@@ -130,6 +132,6 @@ export function paintKit(ctx,images) {
     ctx.save();ctx.scale(1,-.38);ctx.globalAlpha=.18;draw('hull',0,-.18,1,.33);ctx.restore();
     ctx.restore();
   }
-  return {draw,toy,shadow,stroke,cloth,water,boat};
+  return {draw,toy,shadow,stroke,cloth,water,boat,plate};
 }
 
