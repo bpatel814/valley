@@ -71,7 +71,7 @@ class DrawRoom {
     this.save = save;
     const root = this.root = el('dw'); root.dataset.ready = 'false';
     this.back = el('dw-back', 'canvas'); this.stage = el('dw-stage', 'canvas'); this.lookHost = el('dw-look');
-    this.stage.setAttribute('aria-label', 'Draw a way across for Bear');
+    this.stage.setAttribute('aria-label', 'Draw here');
     this.crayons = el('dw-crayons'); this.crayons.setAttribute('role', 'group'); this.crayons.setAttribute('aria-label', 'Choose a crayon');
     this.ink = save.now?.ink || 0;
     CRAYONS.forEach((name, i) => {

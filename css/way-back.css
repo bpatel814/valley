@@ -20,6 +20,8 @@
 @media (orientation: portrait) {
   #app :is(.meadow.learning-screen, .garden.learning-screen, .bridge.is-drawing, .studio) { --wb-w: 64px; }
 }
+/* A button its own sheet never positioned would let the painted door grow over the whole room. No weight at all: any other rule wins. */
+:where(.way-back) { position: relative; }
 :is(#app, .kite-rooftop) .way-back {
   --wb-left: var(--gutter, 12px);
   width: var(--wb-w);

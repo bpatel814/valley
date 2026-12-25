@@ -26,6 +26,8 @@ const CAT_FACE = 'face-chellar-hold';
 const WHOLE = new Set(['veer', 'bear', 'ishan', 'chellar', 'rayna']);   // small, or the joke is not up by the face
 const HANG = { chellar: 1.4, ishan: 1.4, bear: 1.22, rayna: 1.12 };   // those who stand sitting down hang longer
 
+/** Whoever stands where she let go, the nearest first. */
+export const nearestFig = (figs, p) => figs.map(o => ({ ...o, d: Math.hypot(o.at.x - p.x, o.at.y - p.y) })).filter(o => o.d < o.r).sort((a, b) => a.d - b.d)[0]?.f || null;
 class Mystery {
   constructor(host) { this.host = host; this.alive = true; this.timers = new Set(); this.stops = new Set(); this.phase = 'start'; this.held = null; this.figs = new Map(); this.trails = []; this.solo = 0; }
   wait(ms) { return new Promise(done => { const t = setTimeout(() => { this.timers.delete(t); done(this.alive); }, calm() ? Math.min(ms, 600) : ms); this.timers.add(t); }); }
@@ -224,7 +226,7 @@ class Mystery {
     const list = this.trails.length ? this.trails : this.trails = trailsOf(this.case);
     await Promise.all(list.map(async t => {
       t.print = await footprint(t.who, this.save.feet[t.who], .75); if (!this.alive) return; const main = t.to === 'cookies' || t.to === 'hide';
-      const mk = () => { const n = stamp(t.print); n.dataset.who = t.who; n.classList.toggle('is-on', shown); if (main) n.addEventListener('pointerdown', () => this.pokePrint(n)); else n.addEventListener('pointerdown', () => { this.hop(this.thing, 'pulse'); this.play('tap'); }); this.floor.append(n); return n; };
+      const mk = () => { const n = stamp(t.print); n.dataset.who = t.who; n.classList.toggle('is-on', shown); if (main) n.addEventListener('pointerdown', e => this.pokePrint(n, e)); else n.addEventListener('pointerdown', () => { this.hop(this.thing, 'pulse'); this.play('tap'); }); this.floor.append(n); return n; };
       t.spots = printSpots(this.pathOf(t), this.L.foot * (main ? 1 : .78), main ? 1.12 : 1); t.nodes = t.spots.map(mk);
       t.after = t.to === 'hide' ? printSpots(this.L.hideTrail, this.L.foot, 1.12) : []; t.afterNodes = t.after.map(mk);
     })); this.placeTrails();
@@ -235,7 +237,14 @@ class Mystery {
       t.spots = lay(t.nodes, this.pathOf(t), main ? 1.12 : 1); if (t.afterNodes?.length) t.after = lay(t.afterNodes, this.L.hideTrail, 1.12); }
     for (const n of this.floor.querySelectorAll('.cm-tested')) { const p = n.spot; n.style.height = this.L.foot + 'px'; n.style.transform = `translate(${p.x * this.L.W}px,${p.y * this.L.H}px) translate(-50%,-50%) scaleY(.86)`; }
   }
-  pokePrint(n) { this.play('pop'); this.hop(n, 'pulse'); if (this.phase === 'look') for (const f of this.figs.values()) this.hop(f.el.firstChild, 'nod'); }
+  pokePrint(n, e = null) { this.play('pop'); this.hop(n, 'pulse'); if (this.phase !== 'look') return; for (const f of this.figs.values()) this.hop(f.el.firstChild, 'nod'); if (e) this.carry(n, e); }
+  /** She may take the print to somebody instead of somebody to the print. It is the same question. */
+  carry(n, e) {
+    if (this.held || this.carried) return; const id = e.pointerId, from = this.point(e), ghost = stamp(n, n.className + ' cm-carried'); ghost.style.cssText = n.style.cssText; this.root.append(ghost); this.carried = ghost;
+    const move = q => { if (q.pointerId !== id) return; const p = this.point(q); ghost.style.translate = `${p.x - from.x}px ${p.y - from.y}px`; };
+    const over = q => { if (q.pointerId !== id) return; this.root.removeEventListener('pointermove', move); for (const t of ['pointerup', 'pointercancel']) this.root.removeEventListener(t, over); ghost.remove(); this.carried = null; const p = this.point(q); if (!this.alive || q.type === 'pointercancel' || this.phase !== 'look' || Math.hypot(p.x - from.x, p.y - from.y) < 24) return; const f = nearestFig([...this.figs.values()].filter(f => !f.away).map(f => ({ f, at: this.centre(f.img), r: this.height(f.id) * .55 })), p); if (f) void this.test(f); };
+    this.root.addEventListener('pointermove', move); for (const t of ['pointerup', 'pointercancel']) this.root.addEventListener(t, over);
+  }
 
   // ------------------------------------------------------------------ who was it?
   async look(back = false) {

@@ -25,8 +25,9 @@ export function newToday(rows = {}, today = localDay(Date.now())) {
   if (list(row('next:draw:v1').kept).some(k => k.act === 'chase' && now(k))) lines.push('Ran away from Daddy along her own line, and wound him up in her loops.');
   const bags = list(row('next:shop').bags).filter(now), who = only(bags.map(b => PEOPLE[b.who]));
   if (bags.length) lines.push(`Packed ${some(bags.length, 'bag')} in her shop, for ${listed(who)}.`);
-  const sums = list(row('next:shop-numbers:v1').log).filter(e => now(e) && e.skill !== 'list'), first = sums.filter(e => !e.missed && !e.shown).length;
+  const sums = list(row('next:shop-numbers:v1').log).filter(e => now(e) && e.skill !== 'list' && e.skill !== 'price'), first = sums.filter(e => !e.missed && !e.shown).length;
   if (sums.length) lines.push(`Worked out ${some(sums.length, 'number job')} in the shop, ${first === sums.length ? (first === 1 ? 'right first time' : 'all right first time') : `${first || 'none'} right first time`}.`);
+  const paid = list(row('next:shop-numbers:v1').log).filter(e => now(e) && e.skill === 'price').length; if (paid) lines.push(`Put the right coins in the drawer${times(paid)}.`);
   const toys = list(row('next:till:v1').toys).filter(now).length; if (toys) lines.push(`Brought ${some(toys, 'toy')} to life at the toy machine.`);
   const fires = list(row('next:fire:v1').kept).filter(now).length; if (fires) lines.push(`Put out ${some(fires, 'fire')} with the elephant engine.`);
   const thieves = list(row('next:cat-mystery:v1').caught).filter(now).length; if (thieves) lines.push(`Caught the cookie thief${times(thieves)}.`);

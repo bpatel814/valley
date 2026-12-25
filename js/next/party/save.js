@@ -58,7 +58,8 @@ export const wantedBy = (save, kind, made) => [save?.now, save?.also].find(p => 
 /** Put what she made into the party that is waiting for it. Returns that party. */
 export function take(save, kind, made, at = Date.now()) {
   const party = wantedBy(save, kind, made); if (!party) return null;
-  const m = cleanMade(kind, { ...made, at, seen: false, home: false }); if (!m) return null;
+  // A plain one that only holds the place is not carried in with a parade.
+  const m = cleanMade(kind, { ...made, at, seen: false, home: made?.theirs === true }); if (!m) return null;
   party.made[kind] = m; return party;
 }
 // Something she has just made is on its way in: whoever looks at the party next waits for it, so

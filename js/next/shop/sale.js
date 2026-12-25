@@ -208,7 +208,7 @@ export const Sale = {
     if (this.sold || !this.order) return; const s = this.save, n = this.nums, want = totalOf(this.order), { who, star } = this.order; if (this.price) this.score('price', want); this.sold = true;
     if (!this.order.job) { n.last = 'list'; n.skills.list = { ...n.skills.list, tries: n.skills.list.tries + 1, last: s.served + 1 }; }
     s.coins += want; n.bank = Math.min(99, n.bank + want); n.sales++; s.level = Math.min(3, n.skills.price.at);
-    closeSale(s, { who, star, marks: [], word: '' }); this.keep('mark'); void saveNumbers(n); void bring('bag', { who, good: star, marks: [] }, { quiet: true });
+    closeSale(s, { who, star, marks: [], word: '' }); this.keep('mark'); void saveNumbers(n); void bring('bag', { who, good: star, marks: [], theirs: true }, { quiet: true }); // plain until she gives it: hers always takes its place
   },
   /** Her finished bag is the one everybody sees from now on. */
   bagDone() {

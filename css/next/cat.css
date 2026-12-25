@@ -14,7 +14,7 @@
 
 /* prints: her drawing, pressed on the floor */
 .cm-print { position: absolute; left: 0; top: 0; width: auto; opacity: 0; pointer-events: auto; touch-action: none; }
-.cm-print.is-on { opacity: 1; } .cm-print.is-solved { opacity: .35; }
+.cm-print.cm-carried { z-index: 5200; opacity: .92; pointer-events: none; animation: none; } .cm-print.is-on { opacity: 1; } .cm-print.is-solved { opacity: .35; }
 .cm-print.is-want { animation: cm-want .8s ease-in-out infinite alternate; }
 @keyframes cm-want { to { filter: saturate(2.6) brightness(.9); } }
 

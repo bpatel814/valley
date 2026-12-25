@@ -145,7 +145,7 @@ export default class Glasses {
   }
 
   // ------------------------------------------------------------- a pair for everyone
-  makePairs() { const [x, y] = this.start0, n = this.friends.length; this.pairs = this.friends.map((id, i) => ({ x: x + (i - (n - 1) / 2) * (this.s.tall ? .22 : .25), y, home: [x + (i - (n - 1) / 2) * (this.s.tall ? .22 : .25), y], on: null })); }
+  makePairs() { const [x, y] = this.start0, n = this.friends.length; this.pairs = this.friends.map((id, i) => ({ x: x + (i - (n - 1) / 2) * (this.s.tall ? .22 : .25), y, home: [x + (i - (n - 1) / 2) * (this.s.tall ? .22 : .25), y], on: null })); this.s.cue(900, () => { if (this.phase === 'share' && !this.pairs?.some(q => q.on)) tell(this.s, 'story_glasses_share'); }); }
   loose(p) { return this.pairs?.filter(q => !q.on).find(q => far(p, [q.x, q.y]) < .12) || null; }
   dropPair(q) {
     const s = this.s; q.held = false; const free = this.spots.filter(o => !this.pairs.some(k => k.on === o.id)), o = free.find(f => Math.abs(q.x - f.x) < .15 && q.y > f.y - FRIENDS[f.id].h * 1.08 && q.y < f.y + .02); if (!o) { q.back = s.clock; q.from = [q.x, q.y]; s.play('place'); return; }

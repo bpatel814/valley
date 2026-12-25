@@ -50,7 +50,7 @@ export function read({ words = [], letters = {}, along = null, crawl = null, own
 
   // By herself: finished with no clue and no second go. What was on the page is said too.
   const by = rows.filter(w => w.alone > 0).sort((a, b) => (b.word === own) - (a.word === own) || b.alone - a.alone);
-  if (by.length) alone.push(`Wrote ${listed(by.slice(0, 4).map(w => w.word))} with no help${by[0].alone > 1 ? `, ${by.length > 1 ? by[0].word + ' ' : ''}${times(by[0].alone)}` : ''}.`);
+  if (by.length) alone.push(`Wrote ${listed(by.slice(0, 4).map(w => w.word))} without needing a hint${by[0].alone > 1 ? `, ${by.length > 1 ? by[0].word + ' ' : ''}${times(by[0].alone)}` : ''}.`);
   const known = Object.entries(letters).filter(([, l]) => l.alone > 0), blank = known.filter(([, l]) => l.stage >= 4).map(([c]) => c).sort(), dots = known.filter(([, l]) => l.stage === 3).map(([c]) => c).sort();
   if (blank.length) alone.push(`${listed(blank)} on blank paper.`); if (dots.length) alone.push(`${listed(dots)} from the starting ${dots.length > 1 ? 'dots' : 'dot'} only.`);
   const free = drawn.flatMap(d => d.list.filter(m => m.how === 'alone' && m.level >= 3).map(m => ({ label: pictureById(d.id).label, level: m.level }))).sort((a, b) => b.level - a.level);

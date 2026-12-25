@@ -1820,7 +1820,9 @@
     "shop_five",
     "shop_four",
     "shop_name_sauce",
-    "shop_squeeze"
+    "shop_squeeze",
+    "day_open",
+    "story_glasses_share"
   ],
   "entries": {
     "beach_picnic_choose": {
@@ -24897,16 +24899,16 @@
     },
     "story_blow": {
       "file": "pack/story_blow.mp3",
-      "text": "Blow them out!",
-      "textHash": "331626c97f5dc02344f6a58f405fe03b980b27090e3b9c42f231f9da5cc32d7e",
-      "synthesisText": "Blow them out!",
-      "synthesisTextHash": "331626c97f5dc02344f6a58f405fe03b980b27090e3b9c42f231f9da5cc32d7e",
-      "audioHash": "0863a52cffab9f1dac03bd0f16aadbdbedcb14ca0ee34577939c543a8d2c1fa5",
-      "durationMs": 1398,
+      "text": "Wave them out!",
+      "textHash": "6d916f21b14ac887e5a832bed28a03e93388d7d4a9b693d605e922b67435a2bd",
+      "synthesisText": "Wave them out!",
+      "synthesisTextHash": "6d916f21b14ac887e5a832bed28a03e93388d7d4a9b693d605e922b67435a2bd",
+      "audioHash": "54c19d54a0abdca5dd841b7b9a7212acefd6789251b2686f4131eb6ab48a56ab",
+      "durationMs": 1107,
       "sampleRate": 24000,
       "channels": 1,
-      "peakDbfs": -9.5,
-      "rmsDbfs": -22.9,
+      "peakDbfs": -9.2,
+      "rmsDbfs": -23.7,
       "engine": "Gemini TTS",
       "voice": "Sulafat",
       "source": "Generated guide, no personal recordings"
@@ -30350,6 +30352,38 @@
       "engine": "Gemini TTS",
       "voice": "Sulafat",
       "source": "Generated guide, no personal recordings"
+    },
+    "day_open": {
+      "file": "pack/day_open.mp3",
+      "text": "Let's look at your day!",
+      "textHash": "4bcd683b13bfb665e089025f115b910ecceb8611b558b9f18288d9c31e429c7c",
+      "synthesisText": "Let's look at your day!",
+      "synthesisTextHash": "4bcd683b13bfb665e089025f115b910ecceb8611b558b9f18288d9c31e429c7c",
+      "audioHash": "56017954c073343369b0731422dd46ebc4aa81170e8bf797d74bb558660298dd",
+      "durationMs": 1598,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -9.6,
+      "rmsDbfs": -23.5,
+      "engine": "Gemini TTS",
+      "voice": "Sulafat",
+      "source": "Generated guide, no personal recordings"
+    },
+    "story_glasses_share": {
+      "file": "pack/story_glasses_share.mp3",
+      "text": "Who else wants some?",
+      "textHash": "cb0387b93bb2da974ab319b20e8bfa462b6ddc7c336a2d675dc5d2625bed33e8",
+      "synthesisText": "Who else wants some?",
+      "synthesisTextHash": "cb0387b93bb2da974ab319b20e8bfa462b6ddc7c336a2d675dc5d2625bed33e8",
+      "audioHash": "b2453707d085b2bf83b180a936c68fd737ec10a9928d7dd4d5d8172ae87e4087",
+      "durationMs": 1508,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -10.2,
+      "rmsDbfs": -23.3,
+      "engine": "Gemini TTS",
+      "voice": "Sulafat",
+      "source": "Generated guide, no personal recordings"
     }
   },
   "errors": {},
@@ -33208,6 +33242,15 @@
       ],
       "at": "2026-12-25",
       "reason": "release 39: ice cream"
+    },
+    {
+      "keys": [
+        "day_open",
+        "story_blow",
+        "story_glasses_share"
+      ],
+      "at": "2026-12-25",
+      "reason": "release 40: small lines"
     }
   ]
 }

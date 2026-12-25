@@ -111,7 +111,7 @@ const pick = (list, rnd) => list[Math.floor(rnd() * list.length) % list.length];
 
 // ------------------------------------------------------------------ one visit's play
 /** The things on the counter for this visit. `ways`: splits already found, per amount. */
-export function planJob(skill, rung, { who = 'ba', star = 'mango', rnd = Math.random, ways = {}, avoid = null } = {}) {
+export function planJob(skill, rung, { who = 'ba', star = 'mango', rnd = Math.random, ways = {}, avoid = null, taste = false } = {}) {
   const R = at(RUNGS[skill] || RUNGS.count, rung), step = Math.max(0, Math.min(RUNGS[skill].length - 1, rung | 0));
   const base = { skill, step, good: star };
   // The same amount twice running is the same picture twice running.
@@ -120,7 +120,7 @@ export function planJob(skill, rung, { who = 'ba', star = 'mango', rnd = Math.ra
   if (skill === 'count' && step && GUJARATI.has(who)) return { ...base, want: fresh([6, 10]), cells: 10, stock: [1, 5], hide: R.hide };
   if (skill === 'count') { const want = fresh(R.want); return { ...base, want, cells: want > 10 || R.stock.includes(10) ? 20 : 10, stock: [...R.stock], hide: R.hide }; }
   if (skill === 'join') {
-    const want = fresh(R.sum), low = Math.max(1, want - 6), a = low + Math.floor(rnd() * (Math.min(6, want - 1) - low + 1)) % (Math.min(6, want - 1) - low + 1), at = Math.floor(rnd() * 3) % 3;
+    const want = taste ? 4 : fresh(R.sum), low = Math.max(1, want - 6), a = taste ? 2 : low + Math.floor(rnd() * (Math.min(6, want - 1) - low + 1)) % (Math.min(6, want - 1) - low + 1), at = Math.floor(rnd() * 3) % 3;
     return { ...base, a, b: want - a, want, boxes: [0, 1, 2].map(i => want - at + i), pair: [who, WITH[who] || 'dada'], cover: R.cover, cells: want, seed: 1 + Math.floor(rnd() * 9999) };
   }
   if (skill === 'more') {
@@ -155,15 +155,18 @@ export function planVisit({ who, skill = 'list', skills = {}, first = false, sal
   const roll = rnd(), rung = sales === 0 ? 0 : cleanSkill(skills.price).at, done = order => ({ ...order, by: paysBy(totalOf(order), sales, roll) });
   if (first || skill === 'list') { const order = planOrder({ who, level: rung, first, rnd, lastStar, mark, sneaks: sales > 0 }); return done({ ...order, cost: tagsFor(order.lines, first ? 1 : RUNGS.price[rung].top), skill: 'list', job: null }); }
   const guest = GUESTS[who], stars = guest.stars.length > 1 && lastStar ? guest.stars.filter(s => s !== lastStar) : guest.stars, star = pick(stars, rnd);
-  const job = planJob(skill, cleanSkill(skills[skill]).at, { who, star, rnd, ways, avoid });
+  const job = planJob(skill, cleanSkill(skills[skill]).at, { who, star, rnd, ways, avoid, taste: skill === 'join' && !cleanSkill(skills.join).tries && !cleanSkill(skills.join).at });
   return done({ who, star, lines: [{ good: star, count: Math.max(1, Math.min(20, job.want || job.n || 1)) }], sneak: null, mark, level: 0, cost: { [star]: 1 }, skill, job });
 }
 /** A newcomer sees a few plain sales first. After that every other customer is a plain one. */
 export function nextPlay(who, nums, { not = null, rnd = Math.random } = {}) {
+  // One small taste of a sum while the shop is still new: two and two, with the things themselves.
+  if (tasteDue(nums) && not !== 'join') return 'join';
   if ((nums.sales || 0) < PLAIN || nums.last !== 'list' && not !== 'list') return 'list';
   return nextSkill(who, nums.skills, { log: nums.log, not, rnd });
 }
 export const PLAIN = 3;
+export const tasteDue = nums => { const n = nums.sales || 0; return n >= 2 && n < 6 && !cleanSkill(nums.skills?.join).tries; };
 
 // ------------------------------------------------------------------ is it right, and if not, why
 /** `trays`: how much is in each of her trays (or on each plate); `pile`: still to deal out. */
@@ -215,6 +218,9 @@ export const knows = s => { const k = cleanSkill(s); return k.alone >= 3 || k.tr
 export function nextSkill(who, skills = {}, { log = [], not = null, rnd = Math.random } = {}) {
   const done = log.map(e => e.skill).filter(k => LADDER.includes(k)), last = done.at(-1), fresh = LADDER.find(k => !knows(skills[k])), old = LADDER.filter(k => k !== fresh && k !== not && knows(skills[k]));
   const back = old.filter(k => k !== last || old.length === 1).map(k => ({ k, when: done.lastIndexOf(k) - (HABITS[who]?.includes(k) ? 1.5 : 0) + rnd() * .5 })).sort((a, b) => a.when - b.when)[0]?.k;
+  // Ten and some more is asked for in English: once she has met counting out twice, a grandparent,
+  // who stops at ten, leaves the next one to somebody else.
+  if (fresh === 'count' && cleanSkill(skills.count).at && cleanSkill(skills.count).tries > 1 && GUJARATI.has(who)) return back || 'list';
   // Twice running, one she is good at, and then again: soon enough to feel it getting easier.
   if (fresh && (!back || fresh !== not && !(last === fresh && done.at(-2) === fresh))) return fresh;
   return back || 'list';

@@ -1,7 +1,7 @@
 .rolling-run{display:flex;flex-direction:column;gap:8px;padding:12px clamp(12px,2.5vw,30px);background:linear-gradient(#e6f1e3,#fff0d6);color:#604b3d;overflow:hidden;isolation:isolate}
 .rolling-header{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;flex:none}.rolling-header h1{font-size:clamp(20px,3vw,30px);margin:0}
 .rolling-navigation,.rolling-controls,.rolling-tools,.rolling-pages{display:flex;justify-content:center;align-items:center;gap:8px}
-.rolling-navigation .home,.rolling-navigation .mute{position:static!important;transform:none!important;width:48px;height:48px;min-width:44px;min-height:44px;flex:none}
+.rolling-navigation .home,.rolling-navigation .mute{position:relative!important;inset:auto!important;transform:none!important;width:48px;height:48px;min-width:44px;min-height:44px;flex:none}
 .rolling-button{display:flex;align-items:center;justify-content:center;gap:6px;min-width:44px;min-height:48px;padding:6px 12px;border:2px solid #b49a76;border-radius:16px;background:#fffcf1;color:#604b3d;font:inherit;font-weight:700;cursor:pointer;touch-action:manipulation}
 .rolling-button svg{width:32px;height:32px;flex:none;pointer-events:none}.rolling-button img{pointer-events:none}.rolling-button:disabled{opacity:.5;cursor:default}.rolling-button.is-down{background:#fff1b8}.rolling-button:focus-visible,.rolling-board:focus-visible{outline:4px solid #4a8376;outline-offset:2px}
 .rolling-body{display:flex;flex-direction:column;flex:1;min-height:0;gap:6px}.rolling-board{position:relative;flex:1;min-height:100px;overflow:hidden;border:3px solid #c8ae85;border-radius:25px;background:#e6f4ff url('../assets/art/final/bg/meadow/layer1.webp') center center/cover no-repeat;touch-action:none;isolation:isolate}

@@ -14,6 +14,8 @@ import { loadParty } from './party/save.js';
 export function whoWentHome(shop, now = Date.now()) {
   const bag = shop.bags.at(-1);
   if (!bag || session.today(bag.at) !== session.today(now)) return null;
+  // Paid, and the bag still on her counter with the crayon beside it: they are inside, waiting for it.
+  if (shop.now?.phase === 'mark' && shop.now.sold && shop.now.order?.who === bag.who) return null;
   const star = shop.stars[bag.who] || GUESTS[bag.who].stars[0];
   const beats = JOKES[bag.who + ':' + star] || [];
   const happy = GUESTS[bag.who].art(GUESTS[bag.who].happy);

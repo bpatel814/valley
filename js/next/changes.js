@@ -4,9 +4,15 @@
 // BUILT_AT is stamped by `node tools/stamp-build.mjs` just before the release build
 // (then run tools/build_precache.py as always). To add a line, put a new entry on top:
 //   { at: '2026-12-25T09:30:00-05:00', title: 'Short name', play: 'One sentence a parent can act on.' }
-export const BUILT_AT = '2026-12-25T17:54:00-05:00';
+export const BUILT_AT = '2026-12-25T18:33:00-05:00';
 
 export const CHANGES = [
+  { at: '2026-12-25T18:33:00-05:00', title: 'Her bag always reaches Bear',
+    play: 'If the game closed while she was still drawing on a bag, Bear’s present stayed blank. Now the bag waits on her counter with her lines on it, and what she gives is what Bear gets.' },
+  { at: '2026-12-25T18:33:00-05:00', title: 'Two and two, early',
+    play: 'Her third customer brings two and two: she slides them together and finds the box they fit. It used to come after ten customers or more. The number games after that grow as before.' },
+  { at: '2026-12-25T18:33:00-05:00', title: 'Small things two careful players found',
+    play: 'At Bear’s party the present really runs away until she catches it. In the cookie mystery she can carry a footprint to somebody, as well as somebody to the footprint. “Wave them out!” now goes with the candles, because the iPad cannot feel her blow. The glasses story asks who else wants some, and the bedtime book says hello.' },
   { at: '2026-12-25T17:54:00-05:00', title: 'A real ice cream counter',
     play: 'She scoops out of big tubs: rubbing in one rolls a giant scoop. There is a bottle of chocolate sauce, and the line she squeezes is the line they get. Orders grow faster, from one scoop up to five, and the tall ones have a pattern to remember. Whoever ordered eats it from the top, one coin a scoop, and the taller it was the sillier it ends: a dab on the nose, a scoop on the head, a brain freeze. At closing time she counts the coins herself: touch each one, or slide over them.' },
   { at: '2026-12-25T17:54:00-05:00', title: 'Ba and Dada ask to ten, Mama and Daddy ask for more',

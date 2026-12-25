@@ -2,7 +2,7 @@
 .workshop-header{display:flex;align-items:center;justify-content:space-between;gap:10px;flex:none;min-height:48px}
 .workshop-header h1{font-size:clamp(18px,3vw,30px);margin:0}
 .workshop-navigation,.workshop-controls,.workshop-pages{display:flex;align-items:center;justify-content:center;gap:8px}
-.workshop-navigation .home,.workshop-navigation .mute{position:static!important;transform:none!important;flex:none;width:48px;height:48px;min-width:44px;min-height:44px}
+.workshop-navigation .home,.workshop-navigation .mute{position:relative!important;inset:auto!important;transform:none!important;flex:none;width:48px;height:48px;min-width:44px;min-height:44px}
 .workshop-button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:48px;min-width:48px;padding:6px 12px;border:2px solid #b89d79;border-radius:16px;background:#fffdf5;color:#634c3b;font:inherit;font-weight:700;cursor:pointer;touch-action:manipulation}
 .workshop-button svg{width:32px;height:32px;flex:none;pointer-events:none}.workshop-button img{pointer-events:none}
 .workshop-navigation [data-help]{flex-direction:column;gap:0;width:48px;min-width:48px;padding:3px}.workshop-navigation [data-help] svg{width:24px;height:24px}.workshop-navigation [data-help]>span{display:block!important;font-size:11px;line-height:12px}.workshop-stage.is-guided{box-shadow:inset 0 0 0 4px #7aa88680}.workshop-stage.is-guided .workshop-attach{outline:3px solid #4f8c76;outline-offset:3px}
