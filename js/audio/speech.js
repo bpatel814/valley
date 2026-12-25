@@ -317,11 +317,24 @@ function pump() {
   })();
 }
 
+let foreground = null;
+// Claim speech before a map prompt can cancel the dialog's current line.
+export function dialogSpeaker(dialog) {
+  foreground = dialog;
+  cancel();
+  dialog.addEventListener('close', () => {
+    if (foreground === dialog) { foreground = null; cancel(); }
+  }, { once: true });
+  return (key, vars) => foreground === dialog && dialog.open
+    ? say(key, vars, dialog) : Promise.resolve();
+}
+
 /**
  * Speak a phrase key. Resolves when the audio ends (or immediately if it is cancelled).
  * vars interpolate {name} and friends: say('ui_hi_rayna', {name:'Rayna'}).
  */
-export function say(key, vars) {
+export function say(key, vars, owner) {
+  if (foreground?.open && foreground !== owner) return Promise.resolve();
   if (!PHRASES[key] || voiceGain() === 0 || (typeof document !== "undefined" && document.hidden)) return Promise.resolve();
   // New guidance replaces stale speech instead of building a queue of old prompts.
   cancel();

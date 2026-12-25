@@ -22,6 +22,7 @@ import bus from '../world/bus.js';
 import sfx from '../audio/sfx.js';
 import speech from '../audio/speech.js';
 import music from '../audio/music.js';
+import { lantern } from '../audio/night.js';
 import { HOME_PLACES, LANE_PLACES, EXTRA_ROUTES, EXTRAS_PER_PAGE, pageFor, placeOn, gridSpot } from './places.js';
 import { waitingAtShop } from './shop/save.js';
 import { GUESTS, goodArt } from './shop/plan.js';
@@ -213,7 +214,7 @@ export const home = {
     if (place.id === 'cat') { add('home/basket.webp', 'next-art next-basket'); add('stories/black-cat.webp', 'next-cat'); return null; }
     if (place.id === 'doctor') { add('doctor/door.webp', 'next-art'); add('doctor/rayna-welcome.webp', 'next-doctor'); return null; }
     if (place.id === 'boat') { add('riverlight/door.webp', 'next-art'); return null; }
-    const spec = VALLEY_THINGS[place.route] || place;
+    const spec = VALLEY_THINGS[place.looks || place.route] || place;
     if (spec.art) body.append(pictureOf(spec.art, 'next-art'));
     for (const layer of spec.layers || []) body.append(pictureOf(layer, 'next-art'));
     if (place.id === 'draw' && this._now.pictures[0]) { const paper = node('span', 'next-clip'); paper.append(this.pictureImage(this._now.pictures[0])); body.append(paper); }
@@ -334,10 +335,16 @@ export const home = {
     this.hint(null);
     this.root.classList.toggle('is-night', on);
     this._moon.setAttribute('aria-label', on ? 'Good morning, valley' : 'Good night, valley');
-    if (!quiet) sfx.play(on ? 'twinkle' : 'chime');
+    this._endDusk?.();
+    if (!quiet) {
+      speech.cancel();
+      sfx.play(on ? 'ink_touch' : 'tiny_peep');
+    }
     try { music.layer(on ? 'calm' : 'map'); } catch (_) { /* the quiet still comes */ }
-    if (on && !quiet && !settings.get().muted) this._timers.push(setTimeout(() => { if (this.root?.classList.contains('is-night')) void speech.say('grandma_goodnight'); }, 1100));
-    else if (!on) speech.cancel?.();
+    if (on && !quiet && !settings.get().muted) this._endDusk = lantern(() => {
+      if (this._alive && !this._leaving && this.root?.classList.contains('is-night') &&
+          !document.querySelector('dialog[open]') && !speech.isSpeaking()) void speech.say('grandma_goodnight');
+    });
     // Everyone settles: Chellar curls up, the unicorn nods, Rayna closes her eyes.
     for (const character of this._chars) character.set?.(on ? 'sleepy' : 'idle');
     const cat = this.root.querySelector('.next-scene--home .next-cat'), keeper = this.root.querySelector('.next-shop-keeper img');
@@ -416,7 +423,10 @@ export const home = {
 
   // ---- "Where do I touch?" ------------------------------------------------------
   watchIdle() {
-    let timer = 0, turn = 0, spoken = 0;
+    // One calm voice: two short lines at most (one when she has only just come back), then
+    // only a quiet hand, and that less and less often. She tries longest when left alone.
+    let timer = 0, turn = 0, spoken = 0, moved = 0;
+    const most = visits > 1 ? 1 : 2;
     const wait = ms => { clearTimeout(timer); timer = setTimeout(show, ms); };
     const blocked = () => this._leaving || this.root.classList.contains('is-night') || document.hidden || router.isMoving() || session.isBreakLocked() || document.querySelector('dialog[open], .kite-rooftop, .play-entry-cover, .rv-adult-gate');
     const show = () => {
@@ -434,11 +444,14 @@ export const home = {
         const place = [...HOME_PLACES, ...LANE_PLACES].find(p => p.route === shop.dataset.destination);
         // At the shop the voice greets whoever is standing there: "Kem cho, Ba?"
         const line = (place?.id === 'shop' ? [spoken ? '' : 'ui_map_invite', `mkt_${this._guest}_hello`, 'ui_map_invite'] : [place?.line]).find(key => PHRASES[key]);
-        if (line && spoken < 3 && !settings.get().muted && speech.isUnlocked?.() && !speech.isSpeaking()) { spoken++; void speech.say(line); }
+        if (line && spoken < most && !settings.get().muted && speech.isUnlocked?.() && !speech.isSpeaking()) { spoken++; void speech.say(line); }
       }
-      turn++; wait(HINT_EVERY_MS);
+      turn++; wait(HINT_EVERY_MS * Math.min(5, Math.max(1, turn - 1)));
     };
     const again = () => { this.hint(null); wait(HINT_EVERY_MS); };
+    // While her hand is moving nobody helps.
+    const moving = event => { if (!event.buttons || performance.now() - moved < 250) return; moved = performance.now(); again(); };
+    document.addEventListener('pointermove', moving, true); this._offs.push(() => document.removeEventListener('pointermove', moving, true));
     for (const type of ['pointerdown', 'keydown', 'visibilitychange']) document.addEventListener(type, again, true);
     this._offs.push(() => { clearTimeout(timer); for (const type of ['pointerdown', 'keydown', 'visibilitychange']) document.removeEventListener(type, again, true); });
     wait(FIRST_HINT_MS);
@@ -475,6 +488,8 @@ export const home = {
     if (this._page) this.turnTo(0);
   },
   unmount() {
+    this._endDusk?.();
+    this._endDusk = null;
     this._alive = false;
     clearTimeout(this._hintTimer);
     document.getElementById('parent-entry')?.classList.remove('is-set-aside');

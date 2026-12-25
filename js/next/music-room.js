@@ -10,6 +10,7 @@ import { valleyLandscape } from '../data/season.js';
 import settings from '../state/settings.js';
 import sfx from '../audio/sfx.js';
 import music from '../audio/music.js';
+import { treehouseKit } from '../audio/treehouse.js';
 import { pictureOf } from './entry.js';
 
 const ART = 'assets/art/final/';
@@ -24,10 +25,9 @@ export const PAUSE_MS = 1400, MAX_BEATS = 10;
 const PAINTED_ROOM = 'next/treehouse.webp', PAINTED_TALL = 'next/treehouse-tall.webp';
 const XYLOPHONE = '<svg class="next-music-prop" viewBox="0 0 200 90" aria-hidden="true"><g stroke="#4a2f22" stroke-width="5" stroke-linejoin="round"><path d="M8 74 28 22h146l18 52Z" fill="#c98a4f"/>' + ['#ef6f6c', '#f6a04d', '#f7d154', '#7cc576', '#5fa8e0', '#9a7fe0'].map((c, i) => `<rect x="${27 + i * 25}" y="${12 + i * 3}" width="20" height="${66 - i * 6}" rx="7" fill="${c}"/>`).join('') + '</g></svg>';
 
-/** Her tune as the family plays it: her own gaps, never slower than a small wait. */
+/** Preserve even a quick double tap and a pause to find the next player. */
 export function echo(beats) {
-  let at = 0;
-  return beats.map((beat, i) => { if (i) at += Math.min(900, Math.max(150, beat.at - beats[i - 1].at)); return { who: beat.who, at }; });
+  return beats.map(beat => ({ who: beat.who, at: Math.max(0, beat.at - beats[0].at) }));
 }
 /** One more beat on the end, by whoever has had least to do. */
 export function oneMore(order, ids = PLAYERS.map(p => p.id)) {
@@ -57,7 +57,7 @@ export const musicRoom = {
       if (player.id === 'veer') b.insertAdjacentHTML('beforeend', XYLOPHONE);
       for (const pose of [player.play, player.happy]) pictureOf(ART + pose);
       this._people.set(player.id, { player, b, img });
-      b.addEventListener('pointerdown', event => { if (event.button === 0) this.touch(player.id); });
+      b.addEventListener('pointerdown', event => { if (event.button === 0) this.touch(player.id, event.timeStamp); });
       b.addEventListener('click', event => { if (event.detail === 0) this.touch(player.id); });
     }
     this._hand = pictureOf(ART + 'ui/hand.webp', 'next-hand'); this._hand.hidden = true;
@@ -65,26 +65,33 @@ export const musicRoom = {
     room.append(this._piano, cat); root.append(room, band, this._hand, this._home, this._mute);
     host.append(root);
     this._bed = music.isPlaying?.(); music.stop?.(); // the band is the music here
+    this._kit = treehouseKit();
+    this._hide = () => {
+      if (!document.hidden) return;
+      this.hush(); this._beats = []; clearTimeout(this._pause);
+    };
+    document.addEventListener('visibilitychange', this._hide);
     this.later(() => { if (!this._beats.length) this.hit('veer', true); }, 900);
     this.later(() => { if (!this._beats.length) this.hit('ba', true); }, 1300);
     this.idle();
   },
   later(fn, ms) { const id = setTimeout(() => { this._timers.delete(id); if (this._alive) fn(); }, ms); this._timers.add(id); return id; },
   /** She touches somebody. Her tune always wins over the band's. */
-  touch(who) {
+  touch(who, stamp) {
     if (!this._alive || this._leaving) return;
     this.hush(); this._hand.hidden = true;
     this.hit(who);
-    const at = performance.now();
+    const now = performance.now();
+    const at = stamp > 0 && stamp <= now ? stamp : now;
     if (at - (this._beats.at(-1)?.at ?? at) > 6000) this._beats = []; // that one was long ago
     if (this._beats.length >= MAX_BEATS) this._beats.shift();
     this._beats.push({ who, at });
     clearTimeout(this._pause); this._pause = this.later(() => void this.answer(), PAUSE_MS);
     this.idle();
   },
-  hit(who, soft = false) {
+  hit(who, soft = false, scheduled = false) {
     const person = this._people.get(who); if (!person) return;
-    sfx.play(person.player.sound);
+    if (!scheduled) this._kit.tap(person.player, soft);
     this.pose(who, 'play', 260);
     if (!prefersReducedMotion()) {
       person.b.querySelector('.next-music-prop')?.animate?.([{ transform: 'none' }, { transform: 'scale(1.05,.9)', offset: .3 }, { transform: 'none' }], { duration: 240 });
@@ -98,24 +105,31 @@ export const musicRoom = {
     person.img.src = ART + person.player[name]; clearTimeout(person.back);
     if (ms) person.back = this.later(() => { person.img.src = ART + person.player.rest; }, ms);
   },
-  hush() { this._turn = (this._turn || 0) + 1; for (const id of this._playing || []) { clearTimeout(id); this._timers.delete(id); } this._playing = []; this._cat.src = ART + 'hide/resting-cat.webp'; },
-  play(tune, then) { this._playing = tune.map(({ who, at }) => this.later(() => this.hit(who, true), at)); this._playing.push(this.later(then, (tune.at(-1)?.at || 0) + 620)); },
+  hush() {
+    this._kit.interrupt();
+    for (const id of this._playing || []) { clearTimeout(id); this._timers.delete(id); }
+    this._playing = []; this._cat.src = ART + 'hide/resting-cat.webp';
+  },
+  play(tune, then) {
+    const scheduled = this._kit.answer(tune);
+    this._playing = tune.map(({ who, at }) => this.later(() => this.hit(who, true, scheduled), at));
+    this._playing.push(this.later(then, (tune.at(-1)?.at || 0) + 620));
+  },
   async answer() {
     const beats = this._beats;
     if (beats.length < 2) return; // one touch is the start of something: wait for the next
     this._beats = [];
     const order = beats.map(beat => beat.who);
-    if (sameTune(order, this._asked)) { this.cheer(order); return; }
+    if (sameTune(order, this._asked)) { this.cheer(beats); return; }
     const tune = echo(beats), asked = oneMore(order).slice(0, MAX_BEATS);
     // Her tune comes back, then one small wait, then the extra beat.
     const extra = { who: asked.at(-1), at: tune.at(-1).at + 520 };
     this._cat.src = ART + 'gags/chellar-crouch.webp';
-    this.play([...tune, extra], () => { this._asked = asked; this._rounds++; this.pose(extra.who, 'happy', 900); this._cat.src = ART + 'gags/chellar-roll.webp'; this.later(() => { if (!this._playing.length) this._cat.src = ART + 'hide/resting-cat.webp'; }, 1600); this._playing = []; this.idle(); });
+    this.play(beats.length === MAX_BEATS ? tune : [...tune, extra], () => { this._asked = asked; this._rounds++; this.pose(extra.who, 'happy', 900); this._cat.src = ART + 'gags/chellar-roll.webp'; this.later(() => { if (!this._playing.length) this._cat.src = ART + 'hide/resting-cat.webp'; }, 1600); this._playing = []; this.idle(); });
   },
   /** She played it with the extra beat: the whole room dances to her tune, then it grows. */
-  cheer(order) {
-    sfx.play('cheer');
-    const groove = [...order, ...order].map((who, i) => ({ who, at: 380 + i * 230 }));
+  cheer(beats) {
+    const groove = echo(beats).map(({who, at}) => ({who, at:380 + at}));
     this._cat.src = ART + 'gags/chellar-roll.webp';
     this.play(groove, () => { for (const id of this._people.keys()) this.pose(id, 'happy', 1500); sfx.play('giggle'); this._playing = []; this._asked = null; this.idle(); });
   },
@@ -124,6 +138,7 @@ export const musicRoom = {
     clearTimeout(this._idle);
     this._idle = this.later(() => {
       if (document.hidden || router.isMoving() || document.querySelector('.play-entry-cover')) { this.idle(); return; }
+      if ((this._shown = (this._shown || 0) + 1) > 4) return; // shown enough: the band waits for her
       const who = this._asked?.[0] || 'ba', person = this._people.get(who), box = person.b.getBoundingClientRect(), at = this.root.getBoundingClientRect();
       Object.assign(this._hand.style, { width: '84px', height: '84px', left: box.left - at.left + box.width * .5 + 'px', top: box.top - at.top + box.height * .5 + 'px' });
       this._hand.hidden = false;
@@ -144,6 +159,8 @@ export const musicRoom = {
   busy() { return false; },
   onBack() { void router.go('map', {}, { dir: 'right' }); },
   unmount() {
+    document.removeEventListener('visibilitychange', this._hide);
+    this._kit?.destroy();
     this._alive = false; for (const id of this._timers) clearTimeout(id); this._timers.clear();
     this._home?.destroy?.(); this._mute?.destroy?.();
     if (this._bed && !settings.get().muted) music.start?.();

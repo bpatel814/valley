@@ -52,10 +52,14 @@ export const DRAW_OBJECTS = [
 const P = (text, speaker, note) => ({ text, speaker: speaker || "guide", note: note || "" });
 
 import { MANDIR_LINES } from './mandir-phrases.js';
+import { BA_LINES } from './ba-phrases.js';
 import { DOCTOR_LINES } from './doctor.js';
 import { GAG_PHRASES } from './gag-phrases.js';
 import { COUNTER_LINES } from './counter-lines.js';
+import { VALLEY_LINES } from './valley-lines.js';
 export const PHRASES = {
+  ...Object.fromEntries(Object.entries(VALLEY_LINES).map(([key, text]) =>
+    [key, P(text, 'guide', 'Room narration')])),
   ...Object.fromEntries(Object.entries(COUNTER_LINES).map(([key, text]) =>
     [key, P(text, 'guide', key.startsWith('mkt_') ? 'Corner shop' : 'Pen guidance')])),
   beach_picnic_choose: P("Who wants a bite?", "guide", "Beach picnic opens"),
@@ -63,7 +67,7 @@ export const PHRASES = {
   beach_picnic_shell: P("A shell for sharing with your friends!", "guide", "All three toys had a snack"),
 
   ...Object.fromEntries(Object.entries(DOCTOR_LINES).map(([key, text]) => [key, P(text, 'guide', 'pretend clinic')])),
-  ...Object.fromEntries(Object.entries(MANDIR_LINES).map(([key,p])=>[key,{text:p.text,speaker:p.speaker,note:p.meaning}])) ,
+  ...Object.fromEntries(Object.entries({ ...MANDIR_LINES, ...BA_LINES }).map(([key,p])=>[key,{text:p.text,speaker:p.speaker,note:p.meaning}])) ,
   ...SHOW_AND_TELL_PHRASES,
   ...STUDIO_PHRASES,
   ...STORY_PHRASES,

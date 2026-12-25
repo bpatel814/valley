@@ -97,6 +97,18 @@ export function pathD(pts) {
   return pts.length === 1 ? d + 'l0.01 0' : d;
 }
 
+/** How far along `g` the place nearest to `p` is. */
+export function alongOf(g, p) {
+  let best = Infinity, at = 0;
+  for (let i = 1; i < g.pts.length; i++) {
+    const a = g.pts[i - 1], b = g.pts[i], vx = b.x - a.x, vy = b.y - a.y, len2 = vx * vx + vy * vy || 1;
+    const k = clamp(((p.x - a.x) * vx + (p.y - a.y) * vy) / len2, 0, 1);
+    const d = Math.hypot(p.x - (a.x + vx * k), p.y - (a.y + vy * k));
+    if (d < best) { best = d; at = g.cum[i - 1] + (g.cum[i] - g.cum[i - 1]) * k; }
+  }
+  return at;
+}
+
 /** Shortest distance from a point to a polyline. */
 export function distanceTo(p, pts) {
   let best = Infinity;
@@ -205,6 +217,10 @@ class StrokeLook {
     this.thread = this._s('path', 'sl-thread'); this.lines.append(this.thread);
     this.trail = html('stroke-look-trail');
     this._applyHand();
+    // A painted scene has no page: nothing is "to do" there, so only a hint ever shows,
+    // as a ghost of ink the painting shows through (see .is-scene in stroke.css).
+    this.scene = opts.surface === 'scene';
+    if (this.scene) { this.under.classList.add('is-scene'); this.over.classList.add('is-scene'); }
 
     const under = opts.under, over = opts.over;
     if (under?.before) under.before(this.under); else if (host.prepend) host.prepend(this.under); else host.append(this.under);
@@ -434,7 +450,15 @@ class StrokeLook {
     part.missed = true; part.tries = tries; part.on = true; part.at = null;
     // What is still to draw: the coach's own gap, or from where she got to, or all of it.
     let gap = null;
-    if (Array.isArray(d.gap) && d.gap.length) { part.gapRaw = d.gap; gap = geometry(d.gap.map(p => this.toPage(p))); }
+    if (Array.isArray(d.gap) && d.gap.length) {
+      part.gapRaw = d.gap; gap = geometry(d.gap.map(p => this.toPage(p)));
+      // The coach's gap begins where the part begins: it is the whole part again, so
+      // nothing she poured into it stays and the gate is the ordinary one, open one way.
+      // Otherwise what lies before the gap is hers: lit up to where the gap begins.
+      const head = gap.pts[0], first = part.g.pts[0];
+      if (head && first && Math.hypot(head.x - first.x, head.y - first.y) < this.w * 0.6) part.u = part.target = 0;
+      else if (head && part.g.len) part.u = part.target = clamp(alongOf(part.g, head) / part.g.len, 0, 1);
+    }
     else {
       part.gapRaw = null;
       const from = Number.isFinite(Number(d.from)) ? Number(d.from) : Number.isFinite(Number(d.u)) ? Number(d.u) : part.target;
@@ -865,6 +889,9 @@ class StrokeLook {
   _comet(part, { hold = false, crayon = false } = {}) {
     const g = part.missed && part.gap ? part.gap : part.u > 0.05 && part.u < 0.97 ? geometry(sliceOf(part.g, part.u * part.g.len, part.g.len)) : part.g;
     if (!g.len) return;
+    // On a page the shown line may stay to be drawn over. In a scene it would pass for a
+    // line of hers that nobody will walk on, so it always leaves.
+    if (this.scene) hold = false;
     const tail = this._s('path', 'sl-demo sl-temp', { d: pathD(g.pts) });
     tail.style.strokeDasharray = '0 ' + r1(g.len + this.w * 4);
     this.lines.append(tail);

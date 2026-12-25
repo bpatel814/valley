@@ -5,6 +5,7 @@ import db from '../../state/db.js';
 export const DRAW_SAVE = 'next:draw:v1';
 export const OPEN_POINTS = 9000, KEPT_POINTS = 900, MAX_KEPT = 24;
 export const INKS = Object.freeze(['#d7413b', '#265cc2', '#138257']);
+const whole = n => Math.max(0, Math.min(1e6, Number(n) | 0));
 const COLOR = /^#[0-9a-f]{6}$/i;
 const away = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
@@ -35,8 +36,48 @@ export function cleanLines(value, budget = OPEN_POINTS) {
 }
 
 /** What she made on this trip, by problem. */
-export const ACTS = Object.freeze(['gap', 'rain', 'dark', 'den']);
-const madeOf = raw => Object.fromEntries(['gap', 'rain', 'dark'].map(act => [act, cleanLines(raw?.[act], KEPT_POINTS)]).filter(([, lines]) => lines.length));
+// A trip is three problems and the den, and each problem gives the den one thing it needs:
+// something to hang the blanket on, a roof, and a light. `gap`, `rain` and `dark` are the
+// first trip; after that the pool takes turns.
+export const POOL = Object.freeze({ way: ['gap', 'wall'], sky: ['rain', 'wind'], end: ['dark'] }); // 'cart' joins when its painting is in
+export const SLOTS = Object.freeze(Object.keys(POOL));
+export const PROBLEMS = Object.freeze(Object.values(POOL).flat());
+export const ACTS = Object.freeze([...PROBLEMS, 'den']);
+export const slotOf = act => SLOTS.find(slot => POOL[slot].includes(act)) || '';
+
+/**
+ * Pure. Which problems this trip has. New ones first, then the one she has been away from
+ * longest. `want` is a problem she asked for by what she just drew; it goes first.
+ */
+export function planTrip({ last = {} } = {}, want = '') {
+  const plan = SLOTS.map(slot => slotOf(want) === slot ? want : POOL[slot].reduce((a, b) => (last[b] || 0) < (last[a] || 0) ? b : a));
+  return slotOf(want) ? [want, ...plan.filter(act => act !== want)] : plan;
+}
+/** Pure. Where she is when she comes in, given what she may have just drawn somewhere else. */
+export function comeIn(state, want = '') {
+  const now = state.now, done = Object.keys(state.made || {}), first = ['gap', 'rain', 'dark'];
+  const plan = state.plan?.length === 3 ? state.plan : now ? first : planTrip(state, want);
+  const asked = slotOf(want), busy = now?.lines?.length || now?.act === 'den' || done.some(act => slotOf(act) === asked);
+  if (!now) return { plan, act: plan[0], fresh: true };
+  // Never over something she is in the middle of.
+  if (!asked || busy || now.act === want) return { plan, act: now.act, fresh: false };
+  return { plan: [...done, want, ...plan.filter(act => !done.includes(act) && slotOf(act) !== asked)], act: want, fresh: true };
+}
+/** How much is asked of her at a problem: 0 at first, more once she has done it on her own. */
+export const askOf = (state, act) => Math.min(2, state?.skill?.[act] || 0);
+/** After a problem. A clean solve earns more next time; needing help takes a step back. */
+export function learned(skill, act, { tries = 0, helped = false } = {}) {
+  const now = skill?.[act] || 0;
+  return { ...skill, [act]: helped ? Math.max(0, now - 1) : tries <= 1 ? Math.min(4, now + 1) : now };
+}
+/** An old ladder as the weather left it: the rails stand, the middle rungs have gone. */
+export function brokenLadder(lines) {
+  if ((lines || []).length < 4) return [];
+  const kept = lines.filter(line => { const ys = line.p.map(p => p[1]), mid = (Math.min(...ys) + Math.max(...ys)) / 2; return Math.max(...ys) - Math.min(...ys) > 380 || mid > -330 || mid < -780; });
+  return kept.length < lines.length ? kept : [];
+}
+const numbers = (raw, keys) => Object.fromEntries(keys.map(key => [key, whole(raw?.[key])]).filter(([, n]) => n));
+const madeOf = raw => Object.fromEntries(PROBLEMS.map(act => [act, cleanLines(raw?.[act], KEPT_POINTS)]).filter(([, lines]) => lines.length));
 /** An old bridge as the river left it: both ends still hold, the middle has gone. */
 export function washedOut(lines, from = 350, to = 640) {
   const out = [];
@@ -47,11 +88,11 @@ export function washedOut(lines, from = 350, to = 640) {
   }
   return out;
 }
-const whole = n => Math.max(0, Math.min(1e6, Number(n) | 0));
 export function restoredDraw(raw) {
   const s = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
   const now = s.now && ACTS.includes(s.now.act) ? { act: s.now.act, lines: cleanLines(s.now.lines), ink: whole(s.now.ink) % INKS.length, tries: whole(s.now.tries), helped: s.now.helped === true } : null;
   return { v: 1, trips: whole(s.trips), crossed: whole(s.crossed), made: madeOf(s.made), now,
+    skill: numbers(s.skill, PROBLEMS), last: numbers(s.last, PROBLEMS), plan: (Array.isArray(s.plan) ? s.plan : []).filter(act => PROBLEMS.includes(act)).slice(0, 3),
     kept: (Array.isArray(s.kept) ? s.kept : []).filter(k => typeof k?.act === 'string').slice(-MAX_KEPT)
       .map(k => ({ act: k.act.slice(0, 16), lines: cleanLines(k.lines, KEPT_POINTS), tries: whole(k.tries), at: Number(k.at) || 0 })).filter(k => k.lines.length) };
 }

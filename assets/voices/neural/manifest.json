@@ -1330,7 +1330,10 @@
     "ink_start",
     "ink_join",
     "ink_keep",
-    "ink_spot"
+    "ink_spot",
+    "way_blanket",
+    "way_draw",
+    "way_stop"
   ],
   "entries": {
     "beach_picnic_choose": {
@@ -14909,17 +14912,15 @@
       "textHash": "b5fd471442d97f8f962d1db2ed959cb26d5f4514927c4bc61aad9a71ac718056",
       "synthesisText": "Ba.",
       "synthesisTextHash": "b5fd471442d97f8f962d1db2ed959cb26d5f4514927c4bc61aad9a71ac718056",
-      "pronunciationOverride": null,
-      "phonemeOverride": null,
-      "audioHash": "efc6266819093b769bb74a9ba3a8fbdb57288ad387fe041986f07958538d23ff",
-      "masterWavHash": "c98a506a5942084ba67b17e5ee8b642cb4dfc062cb7554b42e21bf4644bc505c",
-      "durationMs": 912,
+      "audioHash": "b997f4977e03597a178433514102a97c0cd919d1f6130325ba802ae160d05012",
+      "durationMs": 523,
       "sampleRate": 24000,
       "channels": 1,
-      "peakDbfs": -7.95,
-      "rmsDbfs": -24.85,
-      "tailSilenceMs": 80,
-      "masterCache": "reused"
+      "peakDbfs": -11.4,
+      "rmsDbfs": -24.6,
+      "engine": "Sound",
+      "voice": "Valley guide",
+      "source": "Edited game recording, no personal sources"
     },
     "word_DADA": {
       "file": "pack/word_DADA.mp3",
@@ -14927,17 +14928,15 @@
       "textHash": "dfed6860cc71f78e4da66611b43cf1496e3a81026b4a1eab25289708b4a96857",
       "synthesisText": "Dada.",
       "synthesisTextHash": "dfed6860cc71f78e4da66611b43cf1496e3a81026b4a1eab25289708b4a96857",
-      "pronunciationOverride": null,
-      "phonemeOverride": null,
-      "audioHash": "25d97e018feed3c67b65132edbf80c109ced81033224d5efa81a0dc04496d2f6",
-      "masterWavHash": "d44dd714fa71308db007120e21c9b2cbefbfe66e834aa0b944869ee3951f1e99",
-      "durationMs": 912,
+      "audioHash": "86dbece52c8a8b7930cc15d48b1731a1e62baa1d079510f6a13373a921bde918",
+      "durationMs": 799,
       "sampleRate": 24000,
       "channels": 1,
-      "peakDbfs": -8.09,
-      "rmsDbfs": -24.59,
-      "tailSilenceMs": 80,
-      "masterCache": "reused"
+      "peakDbfs": -10.8,
+      "rmsDbfs": -25.3,
+      "engine": "Sound",
+      "voice": "Valley guide",
+      "source": "Edited game recording, no personal sources"
     },
     "word_HIRALBA": {
       "file": "pack/word_HIRALBA.mp3",
@@ -24614,6 +24613,54 @@
       "engine": "Sound",
       "voice": "Shop guide",
       "source": "Generated guide, no personal recordings"
+    },
+    "way_blanket": {
+      "file": "pack/way_blanket.mp3",
+      "text": "He took my blanket!",
+      "textHash": "8fdbec599d48b5c66649e95d06fd878d469530e316196b11dc4f42fcd52483ac",
+      "synthesisText": "He took my blanket!",
+      "synthesisTextHash": "8fdbec599d48b5c66649e95d06fd878d469530e316196b11dc4f42fcd52483ac",
+      "audioHash": "1146b9077d4c3206ef57abda102453aee70a9aacc55ad40f670833470bc70a64",
+      "durationMs": 2164,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -10.0,
+      "rmsDbfs": -24.8,
+      "engine": "Sound",
+      "voice": "Valley guide",
+      "source": "Edited game recording, no personal sources"
+    },
+    "way_draw": {
+      "file": "pack/way_draw.mp3",
+      "text": "Can you draw me a way over?",
+      "textHash": "78f76ebb3eaf35e008f23597d45e49cff7dec49de73016374ab536cd552a6d43",
+      "synthesisText": "Can you draw me a way over?",
+      "synthesisTextHash": "78f76ebb3eaf35e008f23597d45e49cff7dec49de73016374ab536cd552a6d43",
+      "audioHash": "508c7eee9ff5026e90ca1b2b36d8889143e299deafd8f48f165b3c21e4ce343d",
+      "durationMs": 2808,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -11.5,
+      "rmsDbfs": -24.7,
+      "engine": "Sound",
+      "voice": "Valley guide",
+      "source": "Edited game recording, no personal sources"
+    },
+    "way_stop": {
+      "file": "pack/way_stop.mp3",
+      "text": "Oh! It stops here.",
+      "textHash": "cb08c308d035a952c67b66bb9016ee5df1d7fc16ca584eb578781586635df2d6",
+      "synthesisText": "Oh! It stops here.",
+      "synthesisTextHash": "cb08c308d035a952c67b66bb9016ee5df1d7fc16ca584eb578781586635df2d6",
+      "audioHash": "48cce14bf3da6e2c64eac99b8e97f0018a4598d9424d2670599ca783bab9f79a",
+      "durationMs": 2303,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -7.9,
+      "rmsDbfs": -25.4,
+      "engine": "Sound",
+      "voice": "Valley guide",
+      "source": "Edited game recording, no personal sources"
     }
   },
   "errors": {},
@@ -25169,6 +25216,23 @@
       ],
       "at": "2026-12-24",
       "reason": "Sound guide for orders, local coaching and clearer reactions"
+    },
+    {
+      "keys": [
+        "way_blanket",
+        "way_draw",
+        "way_stop"
+      ],
+      "at": "2026-12-24",
+      "reason": "Draw the Way"
+    },
+    {
+      "keys": [
+        "word_BA",
+        "word_DADA"
+      ],
+      "at": "2026-12-24",
+      "reason": "Names at the end of the strip"
     }
   ]
 }

@@ -9,7 +9,7 @@ export const HOME_PLACES = Object.freeze([
   { id: 'shop', route: 'corner-shop', label: 'Rayna’s shop', sound: 'chime' },
   { id: 'draw', route: 'bridge', label: 'Draw a picture', sound: 'pop', line: 'ui_lets_draw' },
   { id: 'names', route: 'words-room', label: 'Write a name with the unicorn', sound: 'sparkle', line: 'ui_write_your_name' },
-  { id: 'ba', route: 'grandma', label: 'Visit Ba', sound: 'door', line: 'halloween_ba_knock' },
+  { id: 'ba', route: 'ba-house', looks: 'grandma', label: 'Visit Ba', sound: 'door', line: 'halloween_ba_knock' },
   { id: 'cat', route: 'animal-friends', label: 'Chellar', sound: 'meow', line: 'object_cat' },
   { id: 'stories', route: 'stories', label: 'Stories', sound: 'chime', line: 'play_stage_invite' },
   { id: 'way', route: 'draw-room', label: 'Draw a way for Bear', sound: 'pop', art: 'assets/art/final/next/way-door.webp' },

@@ -5,6 +5,14 @@ import { WayScene, boxOf, clamp, ease, lerp } from './scene.js';
 
 const ART = { wide: { w: 1536, h: 1024, ground: .795, posts: [.267, .734], top: .461 }, tall: { w: 1024, h: 1536, ground: .745, posts: [.148, .852], top: .492 } };
 
+/** What this trip gave the den, whichever problems it had: a ridge, a roof, a light. */
+export function denParts(made = {}) {
+  const ladder = made.wall?.length ? made.wall : null;
+  // A ladder is carried down and laid across the stumps, rails along the ridge.
+  const laid = ladder && (() => { const b = boxOf(ladder), tall = Math.max(.2, b[3] - b[1]), mid = (b[0] + b[2]) / 2; return ladder.map(line => ({ ...line, p: line.p.map(([x, y]) => [(b[3] - y) / tall, clamp((x - mid) / tall, -.2, .2)]) })); })();
+  return { ridge: made.gap?.length ? made.gap : laid || [], roof: made.rain?.length ? made.rain : made.wind || [], light: ['dark', 'cart', 'door'].map(act => made[act]).find(lines => lines?.length) || [], kite: !made.rain?.length && !!made.wind?.length };
+}
+
 export function denLayout(W, H) {
   const tall = W / H < .92, art = tall ? ART.tall : ART.wide, k = Math.max(W / art.w, H / art.h), ox = (W - art.w * k) / 2, oy = Math.min(0, (H - art.h * k) / 2);
   const x0 = ox + art.posts[0] * art.w * k, x1 = ox + art.posts[1] * art.w * k, top = oy + art.top * art.h * k, ground = oy + art.ground * art.h * k;
@@ -15,7 +23,7 @@ export function denLayout(W, H) {
 
 export class DenAct extends WayScene {
   constructor(options) {
-    super(options); this.made = options.made || {}; this.beat = -1; this.phase = 'gone'; this.lampAt = 0;
+    super(options); this.made = denParts(options.made); this.beat = -1; this.phase = 'gone'; this.lampAt = 0;
     this.bear.at = [-.5, 0]; Object.assign(this.cat, { x: .74, y: 0, pose: 'sit', blanket: false });
   }
   place(W, H) { return denLayout(W, H); }
@@ -49,7 +57,7 @@ export class DenAct extends WayScene {
     const { ctx, L, kit, bear: b, cat, made } = this, wide = L.width, page = p => L.toPage(p);
     const x0 = L.left, x1 = L.left + wide, ridge = L.ridge, mid = (x0 + x1) / 2;
     // The ridge is her bridge again, from one stump to the other.
-    const bridge = made.gap?.length ? made.gap : [{ c: '#d7413b', p: [[0, 0], [.5, -.05], [1, 0]] }], a = ease(this.since_(0));
+    const bridge = made.ridge.length ? made.ridge : [{ c: '#d7413b', p: [[0, 0], [.5, -.05], [1, 0]] }], a = ease(this.since_(0));
     const over = p => [x0 + clamp(p[0], -.04, 1.04) * wide, ridge + p[1] * wide * .55 * 1 - (1 - a) * L.H * .5];
     const lineY = (() => { const pts = bridge.flatMap(line => line.p.map(over)); return x => { let best = null; for (const p of pts) if (!best || Math.abs(p[0] - x) < Math.abs(best[0] - x)) best = p; return best[1]; }; })();
     const c = ease(this.since_(1));
@@ -57,18 +65,18 @@ export class DenAct extends WayScene {
     if (this.beat >= 0) for (const line of bridge) this.ink(ctx, line, over, L.ink);
     // Her cover is the roof.
     const r = ease(this.since_(2));
-    if (this.beat >= 2 && made.rain?.length) { const f = this.fit(made.rain, { x: mid, y: lineY(mid) - L.ink * .4, w: wide * .62, h: L.tall ? L.H * .17 : L.H * .2 }); for (const line of made.rain) this.ink(ctx, line, p => { const q = f.map(p); return [q[0], q[1] - (1 - r) * L.H * .5]; }, L.ink * .9); }
+    if (this.beat >= 2 && made.roof.length) { const f = this.fit(made.roof, { x: mid, y: lineY(mid) - L.ink * .4, w: wide * .62, h: L.tall ? L.H * .17 : L.H * .2 }); for (const line of made.roof) this.ink(ctx, line, p => { const q = f.map(p); return [q[0], q[1] - (1 - r) * L.H * .5]; }, L.ink * .9); }
     // Bear and Chellar underneath, and her light over them.
     const lampOn = ease(this.since_(3)), glow = lampOn * (this.calm ? 1 : 1 + Math.sin(this.clock / 380) * .05), hang = lineY(mid) + L.ink, lampY = hang + (L.grass - hang) * .16;
     if (lampOn > 0) { const g = ctx.createRadialGradient(mid, lampY + L.size * .3, 0, mid, lampY + L.size * .3, wide * .5 * glow); g.addColorStop(0, 'rgba(255,214,120,.62)'); g.addColorStop(.5, 'rgba(255,190,96,.26)'); g.addColorStop(1, 'rgba(255,180,90,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, L.W, L.H); }
     this.paintCat(page);
     const [bx, by] = page(b.at), act = b.act && this.clock >= b.act.from && !b.moving ? b.act.pose : '';
     this.paintFigure(bx, by, b.moving ? { walking: true } : { pose: act || (this.beat >= 4 ? 'hug' : 'wow') });
-    if (lampOn > 0 && made.dark?.length) {
+    if (lampOn > 0 && made.light.length) {
       const swing = this.calm ? 0 : Math.sin(this.clock / 700) * .05 + Math.sin((this.clock - this.lampAt) / 90) * .25 * Math.exp(-(this.clock - this.lampAt) / 500) * (this.lampAt ? 1 : 0);
       ctx.save(); ctx.translate(mid, hang); ctx.rotate(swing); ctx.strokeStyle = '#6d4a34'; ctx.lineWidth = L.ink * .24; ctx.beginPath(); ctx.moveTo(0, -L.ink * .4); ctx.lineTo(0, L.size * .16); ctx.stroke();
-      const f = this.fit(made.dark, { x: 0, top: L.size * .16, w: L.size * 1.15, h: L.size * .5 }), w = Math.max(5, L.ink * .5);
-      for (const line of made.dark) { for (const [k, alpha, colour] of [[3, .16 * lampOn, '#ffd27a'], [1.25, 1, line.c], [.55, lampOn, '#fff3c4']]) { ctx.save(); ctx.globalAlpha = alpha; ctx.strokeStyle = colour; ctx.lineCap = ctx.lineJoin = 'round'; ctx.lineWidth = w * k; ctx.beginPath(); line.p.map(f.map).forEach((p, i) => i ? ctx.lineTo(...p) : ctx.moveTo(...p)); ctx.stroke(); ctx.restore(); } }
+      const f = this.fit(made.light, { x: 0, top: L.size * .16, w: L.size * 1.15, h: L.size * .5 }), w = Math.max(5, L.ink * .5);
+      for (const line of made.light) { for (const [k, alpha, colour] of [[3, .16 * lampOn, '#ffd27a'], [1.25, 1, line.c], [.55, lampOn, '#fff3c4']]) { ctx.save(); ctx.globalAlpha = alpha; ctx.strokeStyle = colour; ctx.lineCap = ctx.lineJoin = 'round'; ctx.lineWidth = w * k; ctx.beginPath(); line.p.map(f.map).forEach((p, i) => i ? ctx.lineTo(...p) : ctx.moveTo(...p)); ctx.stroke(); ctx.restore(); } }
       ctx.restore();
     }
   }
@@ -91,11 +99,11 @@ export class DenAct extends WayScene {
   }
 }
 
-/** Her drawings set out on the quilt they sleep under: the river's in a band, two beside it. */
+/** Her drawings set out on the quilt they sleep under: the way in a band, two beside it. */
 export function quiltMarks(made) {
-  const places = { gap: [.12, .14, .76, .2], rain: [.1, .42, .38, .3], dark: [.54, .42, .36, .32] }, out = [];
-  for (const [act, [x, y, w, h]] of Object.entries(places)) {
-    const lines = made?.[act]; if (!lines?.length) continue;
+  const { ridge, roof, light } = denParts(made || {}), places = [[ridge, [.12, .14, .76, .2]], [roof, [.1, .42, .38, .3]], [light, [.54, .42, .36, .32]]], out = [];
+  for (const [lines, [x, y, w, h]] of places) {
+    if (!lines.length) continue;
     const b = boxOf(lines), bw = Math.max(.02, b[2] - b[0]), bh = Math.max(.02, b[3] - b[1]), k = Math.min(w / bw, h / bh);
     for (const line of lines) out.push({ color: line.c, points: line.p.map(p => [clamp(x + w / 2 + (p[0] - (b[0] + b[2]) / 2) * k), clamp(y + h / 2 + (p[1] - (b[1] + b[3]) / 2) * k)]) });
   }

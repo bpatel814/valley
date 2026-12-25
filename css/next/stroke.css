@@ -96,9 +96,32 @@
 .sl-part.is-missed:not(.is-current) .sl-gap-core { animation: none; opacity: .6; }
 @keyframes sl-gap { 0% { stroke: #ffd39c; } 100% { stroke: #fff1df; } }
 @keyframes sl-gap-run { to { stroke-dashoffset: calc(var(--sl-w) * -1); } }
+
+/* ---- On a painted scene (attach({ surface: 'scene' })) ---------------------------- */
+/* There is no page and no letter to keep to, so no road waits there. A hint is a ghost
+   of ink: the painting shows through it, the amber dashes still say "this piece", and
+   the character in the scene does the pointing, so the star stays away. */
+.stroke-look-under.is-scene :is(.sl-road, .sl-road-core, .sl-flow, .sl-way) { opacity: 0 !important; animation: none !important; }
+/* The two bands swap jobs here: the wide one is a milky ribbon, the narrow one on top
+   carries the amber dashes, running the way to go. */
+.stroke-look-under.is-scene .sl-part.is-missed .sl-gap {
+  stroke: #fff6e6; stroke-dasharray: none; stroke-linecap: round !important;
+  stroke-width: calc(var(--sl-w) * .86); opacity: .5; animation: none;
+}
+.stroke-look-under.is-scene .sl-part.is-missed .sl-gap-core {
+  stroke: #ee9440; stroke-width: calc(var(--sl-w) * .3);
+  stroke-dasharray: calc(var(--sl-w) * .45) calc(var(--sl-w) * .75);
+  opacity: 1; animation: sl-gap-run-scene .9s linear infinite;
+}
+.stroke-look-under.is-scene .sl-part.is-missed[data-tries="3"] .sl-gap-core { stroke: #e17a22; stroke-width: calc(var(--sl-w) * .36); }
+@keyframes sl-gap-run-scene { to { stroke-dashoffset: calc(var(--sl-w) * -1.2); } }
+.stroke-look-over.is-scene { --sl-gate: calc(var(--sl-w) * 1.7 + 10px); }
+.stroke-look-over.is-scene .sl-beacon { display: none !important; }
 /* Ink that did not count: a soft wash behind it for a moment. Her ink is not touched. */
-.sl-stray { stroke: #c7d2e6; stroke-width: calc(var(--sl-w) * 1.05); opacity: 0; animation: sl-stray 2.5s ease-out forwards; }
-@keyframes sl-stray { 12% { opacity: .8; } 30% { opacity: .5; } 48% { opacity: .8; } 70% { opacity: .7; } 100% { opacity: 0; } }
+/* Thin and brief: the page may already be letting that ink go in its own way (the word
+   strip greys it and slides it off), and a scribble is many lines close together. */
+.sl-stray { stroke: #c7d2e6; stroke-width: calc(var(--sl-w) * .55); opacity: 0; animation: sl-stray 1.5s ease-out forwards; }
+@keyframes sl-stray { 15% { opacity: .6; } 55% { opacity: .5; } 100% { opacity: 0; } }
 
 /* Stepping stones (the most help): each lights as she reaches it. */
 .sl-stone {

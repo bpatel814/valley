@@ -65,9 +65,20 @@ export function layoutStrip(word, width, height, { focus = null, left = 0, right
   return { k, frames, line, tall: (FOOT - TOP) * k, zoomed: scales.some(s => s !== k) };
 }
 
+/** One big picture on its page: a square of 0..100 fitted under the lights. `near` is a
+ * place on it ({ x, y }) to bring closer; the page follows as far as its own edges. */
+export function layoutSheet(width, height, { clear = 0, near = null, closer = 1.55, pad = 3, foot = 0 } = {}) {
+  const room = Math.max(60, Math.min(width - 12, height - clear - foot - 12)), k = room / (100 + pad * 2), size = 100 * k;
+  const home = { x: (width - size) / 2, y: clear + (height - clear - foot - size) / 2, w: size, h: size };
+  if (!near) return { k, frames: [home], line: home.y + size, tall: size, zoomed: false };
+  const big = size * closer, keep = (low, high, v) => Math.min(Math.max(low, high), Math.max(Math.min(low, high), v));
+  const x = keep(8, width - 8 - big, width / 2 - near.x * big / 100), y = keep(clear + 4, height - foot - 8 - big, clear + (height - clear - foot) / 2 - near.y * big / 100);
+  return { k, frames: [{ x, y, w: big, h: big }], line: y + big, tall: size, zoomed: true };
+}
+
 export const mixFrames = (a, b, u) => b.map((to, i) => {
   const from = a[i] || to;
   return { x: from.x + (to.x - from.x) * u, y: from.y + (to.y - from.y) * u, w: from.w + (to.w - from.w) * u, h: from.h + (to.h - from.h) * u };
 });
 
-export default { layoutStrip, mixFrames, letterInk, MAX_SCALE };
+export default { layoutStrip, layoutSheet, mixFrames, letterInk, MAX_SCALE };

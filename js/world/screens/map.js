@@ -363,7 +363,7 @@ export const map = {
       if (!this._alive || document.hidden) return;
       timer = setTimeout(invite,8000);
     };
-    const blocked = () => this._leaving || router.isMoving() || session.isBreakLocked() || this.root.querySelector('dialog[open]') || document.querySelector('.play-entry-cover, .rv-adult-gate');
+    const blocked = () => this._leaving || router.isMoving() || session.isBreakLocked() || document.querySelector('dialog[open]') || document.querySelector('.play-entry-cover, .rv-adult-gate');
     const nextTarget = () => {
       const shown = el => { const box = el.getBoundingClientRect(); return box.left >= 0 && box.right <= innerWidth+1; };
       const order = this._hints.slice(cursor).concat(this._hints.slice(0,cursor));

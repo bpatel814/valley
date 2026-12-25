@@ -18,8 +18,10 @@ export class WayScene {
    * still to draw ({ gap, tries, level } or null) · changed(): worth saving · done(result):
    * Bear is through and has gone on after Chellar.
    */
-  constructor({ ctx, images, calm = false, lines = [], tries = 0, helped = false, play = () => {}, clue = () => {}, changed = () => {}, crossed = () => {}, done = () => {} }) {
-    Object.assign(this, { ctx, images, calm, play, clue, changed, crossed, done, tries, helped });
+  constructor({ ctx, images, calm = false, lines = [], tries = 0, helped = false, play = () => {}, clue = () => {}, changed = () => {}, crossed = () => {}, done = () => {}, count = () => {}, say = () => {}, level = 0, known = false }) {
+    // `hard`: how much more than the first time she is asked for here, 0 to 2. She earns it.
+    Object.assign(this, { ctx, images, calm, play, clue, changed, crossed, done, count, say, tries, helped, hard: level, known });
+    this.asks = []; this.spoken = []; this.hush = 0;
     this.kit = paintKit(ctx, images);
     this.lines = lines.map((line, i) => ({ ...line, id: i + 1, side: 0 }));   // {c, p: [[x, y]] in the act's own units}
     this.nextId = this.lines.length + 1;
@@ -34,6 +36,17 @@ export class WayScene {
   get intro() { return this.phase === 'intro'; }
   get over() { return this.phase === 'cross' || this.phase === 'gone'; }
   get busy() { return !!this.live || this.phase === 'gone'; }
+
+  /**
+   * Bear speaks at most twice at one problem: one short line each time, never the same one
+   * twice, never while her hand is moving. Then he is quiet and leaves her to it.
+   */
+  tell(key) { if (!key || this.live || this.spoken.length >= 2 || this.spoken.includes(key)) return; this.spoken.push(key); this.say(key); }
+  /** What he says about it when he first sees it, and if nothing happens, what he would like. */
+  speakUp(dt) {
+    if (this.known || this.live || this.phase !== 'ready' || this.tries || this.lines.length) return;
+    this.hush += dt; if (this.hush >= 180) this.tell(this.asks[0]); if (this.hush >= 3300) this.tell(this.asks[1]);
+  }
 
   // ---------------------------------------------------------------- her hand
 
@@ -97,6 +110,31 @@ export class WayScene {
     const mid = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
     this.falling.push({ line, mid, at: this.clock + 90, y: 0, v: 0, turn: (line.id % 2 ? 1 : -1) * .5, wet: 0, size: Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys), .08) });
   }
+  /** Loose ink on solid ground: it drops, flops over and fades. */
+  paintLoose(f) {
+    const down = f.wet ? this.clock - f.wet : 0, c = Math.cos(f.spin || 0), s = Math.sin(f.spin || 0);
+    this.ink(this.ctx, f.line, p => { const x = p[0] - f.mid[0], y = p[1] - f.mid[1], flat = f.wet ? lerp(1, .16, ease(down / 260)) : 1; return this.L.toPage([f.mid[0] + x * c - y * s, f.mid[1] + f.y + (x * s + y * c) * flat]); }, this.L.ink * .9, clamp(1.6 - down / 1500));
+  }
+
+  /**
+   * A tangle he stepped into: it winds up and sends him home wearing it. `k` is
+   * { line, from: clock, into: [x, y], home: [x, y] }. True once he has landed.
+   */
+  springHome(k) {
+    const b = this.bear, t = this.clock - k.from, walk = 620, wind = 1500, fly = 2250;
+    if (t < walk) { const u = ease(t / walk); k.start ||= b.at.slice(); b.moving = true; b.at = [lerp(k.start[0], k.into[0], u), lerp(k.start[1], k.into[1], u)]; const foot = Math.floor(t / 70); if (foot !== b.step) b.step = foot; }
+    else if (t < wind) { b.moving = false; b.at = k.into.slice(); this.react('wow', 100); if (!k.heard) { k.heard = 1; this.play('spring'); } }
+    else if (t < fly) {
+      const u = (t - wind) / (fly - wind); b.at = [lerp(k.into[0], k.home[0], u), lerp(k.into[1], k.home[1], u) - .45 * Math.sin(Math.PI * u)];
+      b.spin = -Math.PI * 2 * u; if (!b.wig) { b.wig = k.line; this.play('boing'); }
+    } else { b.spin = 0; b.moving = false; b.at = k.home.slice(); this.react('land', 700); this.setCat('laugh', 2200); this.play('giggle'); return true; }
+    return false;
+  }
+  paintTangle(k, page) {
+    const t = clamp((this.clock - k.from - 620) / 880), shake = t > 0 ? Math.sin(this.clock / 28) * .012 * (1 + t * 2) : 0, c = k.into;
+    this.ink(this.ctx, k.line, p => page([lerp(p[0], c[0] + (p[0] - c[0]) * .35, ease(t)) + shake, lerp(p[1], c[1] - .12 + (p[1] - c[1]) * .35, ease(t))]), this.L.ink * lerp(1, .6, t));
+  }
+
   /** Where falling things land, in the act's units. */
   surface() { return 0; }
   tickFalling(dt) {
@@ -105,7 +143,7 @@ export class WayScene {
       if (this.clock < f.at) continue;
       if (!f.wet) {
         f.v += 3.1 * dt / 1000; f.y += f.v * dt / 1000; f.spin = (f.spin || 0) + f.turn * dt / 1000;
-        if (f.mid[1] + f.y >= water || this.calm) { f.y = water - f.mid[1]; f.wet = this.clock; this.play('splash'); }
+        if (f.mid[1] + f.y >= water || this.calm) { f.y = water - f.mid[1]; f.wet = this.clock; this.play(this.lands || 'splash'); }
       }
     }
     this.falling = this.falling.filter(f => !f.wet || this.clock - f.wet < 3600);
@@ -121,7 +159,7 @@ export class WayScene {
     if (this.wantAt && this.clock >= this.wantAt && !this.live) { this.wantAt = 0; this.settle(); this.changed(); }
     this.step(dt);
     this.tickFalling(dt);
-    this.tickHelp(dt);
+    this.tickHelp(dt); this.speakUp(dt);
     const { cat, bear } = this;
     if (cat.act && this.clock > cat.act.to) cat.act = null;
     if (bear.act && this.clock > bear.act.to) bear.act = null;

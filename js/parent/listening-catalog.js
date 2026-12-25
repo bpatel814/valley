@@ -2,10 +2,12 @@ import { BREAK_REMINDERS } from '../data/break-reminders.js';
 import { PHRASES, textFor } from '../data/phrases.js';
 import { NAMES } from '../audio/sfx.js';
 import { MANDIR_LINES } from '../data/mandir-phrases.js';
+import { BA_LINES } from '../data/ba-phrases.js';
 
 // The groups cover both the current Valley and places a parent can restore.
 const groups = [
   ['Mandir', /^(mandir_)/],
+  ['Ba’s house', /^ba_/],
   ['Ice cream shop', /^shop_/],
   ['Doctor', /^doctor_/],
   ['Hide and seek', /^(hide_|beach_picnic_)/],
@@ -115,7 +117,7 @@ export function listeningCatalog(manifest, previews) {
         label,
         kind: 'Line',
         place: key.startsWith('garden_cafe_') ? 'Garden Café' : group(key),
-        detail: MANDIR_LINES[key]?.meaning || '',
+        detail: (MANDIR_LINES[key] || BA_LINES[key])?.meaning || '',
         file: verified ? 'assets/voices/neural/' + entry.file + '?v=' + entry.audioHash : '',
         ms: verified ? entry.durationMs : 0,
         gain: 0.8,

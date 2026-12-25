@@ -12,6 +12,7 @@ import router, { homeButton, muteButton, iconSVG } from '../world/router.js';
 import { addScenery, picture } from '../world/scene.js';
 import { mountArrival, loadWordAliveStyles } from '../world/word-alive.js';
 import { parcelPerson } from '../world/word-parcels.js';
+import { paintWayBack } from '../world/way-back.js';
 import art from '../world/art.js';
 import bus from '../world/bus.js';
 import sfx from '../audio/sfx.js';
@@ -107,6 +108,11 @@ class Room {
     const root = this.root = make('div', 'words-room');
     addScenery(root, 'meadow', { foreground: false });
     this.home = homeButton(); this.mute = muteButton();
+    // Sent here by the blank tag at Ba's house: the door goes back there with the new word.
+    if (this.params.from === 'ba-house') {
+      paintWayBack(this.home, 'ba-room');
+      this.home.addEventListener('click', event => { event.stopImmediatePropagation(); sfx.play('door'); this.leave(); }, { capture: true });
+    }
     this.friend = make('button', 'wr-friend'); this.friend.type = 'button';
     this.friend.addEventListener('click', () => this.greet());
     this.sheet = make('div', 'wr-sheet');
@@ -126,6 +132,9 @@ class Room {
     const plays = (progress.get()?.words?.RAYNA?.plays || 0) + (this.shelf.labels.RAYNA ? 3 : 0);
     const written = new Set(Object.values(this.shelf.labels).filter(l => today(l.updatedAt) === today()).map(l => l.word));
     this.deck = wordsForLevel(this.level, Math.random, settings.get().valleyProfile, plays, undefined, undefined, written).filter(w => w.art && w.word.length <= LONGEST);
+    // Ba's house asks for a word that will do something there, whatever today's order is.
+    const asked = this.params.from === 'ba-house' ? wordInfo(String(this.params.word || '').toUpperCase()) : null;
+    if (asked?.art && !this.deck.includes(asked) && asked.word.length <= LONGEST) this.deck = [asked, ...this.deck];
   }
 
   arrange() {
@@ -141,6 +150,7 @@ class Room {
   // ------------------------------------------------------------- someone comes up
 
   open(word) {
+    this.named = false;
     this.stage = 'write'; this.word = word; this.seen.add(word); this.shelf.word = word;
     this.ending?.destroy(); this.ending = null; this.finale.hidden = true; this.finale.replaceChildren();
     this.root.classList.remove('is-finale', 'is-writing', 'is-choosing');
@@ -152,13 +162,26 @@ class Room {
     this.strip?.destroy();
     const draft = this.shelf.drafts[word];
     this.strip = new WordStrip(this.sheet, { word, purpose: purposeOf(word), resume: draft && !draft.letters?.every(l => l.done) ? draft : null,
-      onLetter: () => { this.printTag(true); this.hop(); }, onChange: state => this.changed(state), onDone: result => { void this.finish(result); } });
+      readsWord: true,
+      onLetter: () => {
+        // The last accepted lift owns the name. Moving the paper can wait.
+        if (this.strip.done) this.nameFinishedWord();
+        this.printTag(true); this.hop();
+      }, onChange: state => this.changed(state), onDone: result => { void this.finish(result); } });
     requestAnimationFrame(() => this.sheet.classList.add('is-here'));
     this.root.classList.toggle('is-writing', this.strip.state().strokes.length > 0);
     this.printTag(); this.offer();
     // The word is said once she can see who is asking. It never holds up her first stroke.
-    void this.wait(450).then(() => { if (this.alive && this.word === word && this.stage === 'write') void speech.word(word); });
+    const strip = this.strip;
+    void this.wait(450).then(() => {
+      if (this.alive && this.strip === strip && this.stage === 'write' && !strip.busy && !strip.done && !strip.coach.strokes.length) void speech.word(word);
+    });
     void this.keep();
+  }
+
+  leave() {
+    const back = this.params.from === 'ba-house';
+    void router.go(back ? 'ba-house' : 'map', back && this.wrote ? { fresh: this.wrote } : {}, { dir: 'right' });
   }
 
   hop(cls = 'is-hopping') { this.friend.classList.remove(cls); void this.friend.offsetWidth; this.friend.classList.add(cls); }
@@ -177,7 +200,13 @@ class Room {
     if (fresh) { this.tag.classList.remove('is-new'); void this.tag.offsetWidth; this.tag.classList.add('is-new'); }
   }
 
+  nameFinishedWord() {
+    if (!this.alive || this.named) return;
+    this.named = true;
+    void speech.word(this.word);
+  }
   changed(state) {
+    if (!this.strip.done) this.named = false;
     this.root.classList.toggle('is-writing', state.strokes.length > 0);
     if (state.strokes.length) this.shelf.drafts[this.word] = state; else delete this.shelf.drafts[this.word];
     this.printTag();
@@ -219,7 +248,7 @@ class Room {
     const before = this.label(word), times = (progress.get()?.words?.[word]?.plays || 0);
     delete this.shelf.drafts[word];
     this.printTag(true); this.hop('is-happy');
-    void speech.word(word);
+    this.nameFinishedWord();
     this.sheet.classList.add('is-given');
     await this.wait(calm() ? 200 : 620);
     if (!this.alive) return;
@@ -238,7 +267,7 @@ class Room {
     this.strip?.destroy(); this.strip = null; this.sheet.replaceChildren();
     this.shelf.labels[word] = { word, snapshots, inkColors, updatedAt: Date.now(), giftEdition: times, ...(ending?.nameAct ? { nameAct: ending.nameAct } : before?.nameAct ? { nameAct: before.nameAct } : {}) };
     this.shelf.recent = [...this.shelf.recent.filter(w => w !== word), word].slice(-12); this.shelf.word = null;
-    void this.keep();
+    void this.keep(); this.wrote = word;
     // The old Valley's counters (stripes, today's play) go on counting through their own door.
     const tiers = result.letters.map(l => (l.how === 'alone' ? 3 : 2));
     void progress.recordWord(word, tiers).then(() => progress.recordPlay('word', word, 'words-room:' + word + ':' + Date.now().toString(36))).catch(() => {});
@@ -281,7 +310,7 @@ export const wordsRoom = {
   async beforeLeave() { if (room?.strip?._live) return false; await room?.keep(); return true; },
   async beforeBreak() { return this.beforeLeave(); },
   busy() { return !!room?.busy; },
-  onBack() { if (!room?.strip?._live) void router.go('map', {}, { dir: 'right' }); },
+  onBack() { if (!room?.strip?._live) room?.leave(); },
   get room() { return room; },
 };
 export default wordsRoom;

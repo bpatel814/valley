@@ -79,6 +79,7 @@ import {
 } from "../state/play-stage.js";
 
 import { MANDIR_LINES } from '../data/mandir-phrases.js';
+import { BA_LINES } from '../data/ba-phrases.js';
 import { MANDIR_KEY, mandirDays, flushMandirVisits, MANDIR_PUJA_KEY } from '../state/mandir.js';
 import { pujaRecord } from '../world/mandir-puja.js';
 import { DOCTOR_KEY, cleanDoctor, doctorProgressWords } from '../data/doctor.js';
@@ -1240,8 +1241,8 @@ function voicesSection(refreshers) {
     const mod = await recorder();
     if (disposed || visit !== paintSerial) return;
     rows.textContent = "";
-    const familyLines=Object.entries(MANDIR_LINES).filter(([,line])=>line.speaker===speaker)
-      .map(([id,line])=>({key:()=>id,label:`Mandir · ${line.text} (${line.reading}) · ${line.meaning}`}));
+    const familyLines=Object.entries({...BA_LINES,...MANDIR_LINES}).filter(([,line])=>line.speaker===speaker)
+      .map(([id,line])=>({key:()=>id,label:`${id.startsWith('ba_')?'Ba’s house':'Mandir'} · ${line.text} (${line.reading}) · ${line.meaning}`}));
     const records = speaker === 'guide' ? [] : speaker === 'grandpa'
       ? familyLines : [...familyLines, ...VOICE_KEYS];
     // Keep the shared prompts in one place. A new take uses the same

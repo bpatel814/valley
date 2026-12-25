@@ -36,7 +36,7 @@ export function normaliseWriting(raw) {
   if (!raw || typeof raw !== 'object' || raw.v !== 1) return out;
   for (const [char, l] of Object.entries(raw.letters || {})) {
     if (!/^[A-Z0-9]$/.test(char) || !l) continue;
-    out.letters[char] = { stage: stageOf(l.stage), cleans: cleanDays(l.cleans), alone: count(l.alone), mended: count(l.mended), helped: count(l.helped), seed: stageOf(l.seed) };
+    out.letters[char] = { stage: stageOf(l.stage), cleans: cleanDays(l.cleans), alone: count(l.alone), mended: count(l.mended), helped: count(l.helped), seed: stageOf(l.seed), ...(l.g ? { g: 1 } : {}) };
   }
   for (const [word, w] of Object.entries(raw.words || {})) {
     if (!/^[A-Z0-9]{1,16}$/.test(word) || !w) continue;
@@ -61,16 +61,27 @@ export function ready() {
 /** For tests and for a restored backup: read the shelf again. */
 export function forget() { loading = null; shelf = empty(); safe = false; }
 
+/** Where a letter she has never written here begins. She writes RAYNA with no help and knows
+ * most capitals (her dad, Dec 24), so nothing opens on the fat road; one stumble eases it. */
+const HERS = 'RAYNA';
+const firstStage = char => settings.get()?.valleyProfile !== 'rayna' ? STAGE_ROAD : HERS.includes(char) ? STAGE_POINTS : STAGE_DOTS;
+
 const oldLetter = char => progress.get()?.letters?.[char] || null;
 
 /** Where a letter stands now. Practice in the old Valley still counts: if it has climbed
  * there since, she keeps the better of the two. */
 function letterRow(char) {
   const seed = letterStage(oldLetter(char)), row = shelf.letters[char];
-  if (!row) return { stage: seed, cleans: cleanDays(oldLetter(char)?.writeCleans), alone: 0, mended: 0, helped: 0, seed };
+  // `g`: she has written this letter since that guess was made. Until then the guess stands,
+  // also for a letter first written in the earliest releases, which put everyone on the road.
+  if (row && !row.g && !row.helped && firstStage(char) > row.stage) return { ...row, stage: Math.max(firstStage(char), seed), guess: true, cleans: [], seed };
+  if (!row) return { stage: Math.max(seed, firstStage(char)), guess: true, cleans: cleanDays(oldLetter(char)?.writeCleans), alone: 0, mended: 0, helped: 0, seed };
   return seed > row.seed ? { ...row, stage: Math.max(row.stage, seed), seed, cleans: seed > row.stage ? [] : row.cleans } : row;
 }
 export function stageFor(char) { return letterRow(char).stage; }
+
+/** Which letters of a word open on that guess, not on anything she has done here. */
+export const unsureFor = word => [...String(word || '').toUpperCase()].map(char => !!letterRow(char).guess);
 
 /** The guide each letter of a word opens with. At most one letter a word is on blank
  * paper; it takes turns among the ones that are ready. */
@@ -113,8 +124,10 @@ export function finish({ word, letters, sheet: marks }, { day = today() } = {}) 
       // letter drawn from its other end counts as written without counting toward the next step.
       const seen = here.filter(l => l.how === 'alone' ? !l.turned : l.opened <= row.stage).map(l => ({ start: l.opened, end: Math.max(-1, l.opened - troubleOf(l)) }));
       const next = afterWord({ writeStage: row.stage, writeCleans: row.cleans }, seen, day);
+      // A first guess that was too hard is put right straight away, not a step at a time.
+      if (row.guess && here.some(l => l.how !== 'alone')) { next.writeStage = Math.min(next.writeStage, ...here.map(l => Number.isInteger(l.stage) ? l.stage : l.opened)); next.writeCleans = []; }
       const total = how => row[how] + here.filter(l => l.how === how).length;
-      shelf.letters[char] = { stage: next.writeStage, cleans: next.writeCleans, alone: total('alone'), mended: total('mended'), helped: total('helped'), seed: row.seed };
+      shelf.letters[char] = { stage: next.writeStage, cleans: next.writeCleans, alone: total('alone'), mended: total('mended'), helped: total('helped'), seed: row.seed, g: 1 };
     }
     const how = letters.every(l => l.how === 'alone') ? 'alone' : letters.some(l => l.how === 'helped') ? 'helped' : 'mended';
     const row = shelf.words[id] || { times: 0, alone: 0, mended: 0, helped: 0, first: null, recent: [] };
@@ -155,4 +168,4 @@ export async function growth(word) {
 /** Every word she has finished here, newest writing last. */
 export async function written() { await ready(); return Object.keys(shelf.words); }
 
-export default { ready, forget, stageFor, shownFor, finish, flush, growth, written, normaliseWriting, WRITING_KEY };
+export default { ready, forget, stageFor, shownFor, unsureFor, finish, flush, growth, written, normaliseWriting, WRITING_KEY };

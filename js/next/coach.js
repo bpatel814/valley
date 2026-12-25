@@ -51,17 +51,19 @@ export const COACH = Object.freeze({
   scribbleShare: 0.76, busyInk: 2.6, busyMean: 6.3,
   loopTurn: 5.2,           // radians of extra turning that make a loop
   trackOff: 11, trackBack: 8,
-  clueMs: 3400,            // mid letter, lifted and quiet: the missing piece lights
-  traceMs: 7600,           // ...a light runs along it
-  showMs: 13000,           // ...the hand shows it
-  growMs: 24000,           // ...and the letter comes closer
-  startClueMs: 5200, startShowMs: 11000,
-  againMs: 21000, againMax: 3,
+  // Left alone she tries for a good while; one or two calm steers help and more make her
+  // stop (her dad, Dec 24). So a stall gets a light, then one showing, and then peace.
+  clueMs: 4600,            // mid letter, lifted and quiet: the missing piece lights
+  showMs: 12500,           // ...the hand shows it, once
+  startClueMs: 6000, startShowMs: 13500,
+  showsPerPart: 2,         // quiet showings of one part, however often she stalls on it
   leftMs: 1500,            // she went on and left a part behind: say so this soon after a lift
   blankTryMs: 1700,        // blank paper: a pause this long after a whole letter's ink is a try
 });
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+/** Is this point inside a closed line? */
+const inside = (p, path) => { let hit = false; for (let i = 0, j = path.length - 1; i < path.length; j = i++) { const a = path[i], b = path[j]; if ((a.y > p.y) !== (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) hit = !hit; } return hit; };
 const isClosed = path => path.length > 2 && dist(path[0], path.at(-1)) < 1e-6;
 const letterLength = glyph => targetStrokes(glyph).reduce((sum, path) => sum + pathLength(path), 0);
 const strokeLength = path => pathLength(path);
@@ -211,6 +213,24 @@ export function turning(stroke) {
   return total;
 }
 
+/** How a line swings from side to side of the part it follows: { n, w, per } is how many
+ * swings, how wide, and how much sideways travel for each unit of the part. The shakiest
+ * hand in our samples swings 9 wide and stays under 0.8; a zigzag aimed down a stem does not. */
+export function sway(stroke, path, least = 5) {
+  let dir = 0, hi = -Infinity, lo = Infinity, sum = 0, n = 0, from = null;
+  for (const p of resample(stroke, STEP)) {
+    const { at } = nearestOn(p, path), q = path[at];
+    if ((at === 0 || at === path.length - 1) && dist(p, q) > 3) continue;       // past an end
+    const a = path[Math.max(0, at - 3)], b = path[Math.min(path.length - 1, at + 3)], size = dist(a, b) || 1;
+    const v = ((p.x - q.x) * (b.y - a.y) - (p.y - q.y) * (b.x - a.x)) / size;
+    hi = Math.max(hi, v); lo = Math.min(lo, v);
+    if (dir >= 0 && hi - v > least) { if (from != null) { sum += hi - from; n++; } from = hi; dir = -1; lo = v; }
+    else if (dir <= 0 && v - lo > least) { if (from != null) { sum += from - lo; n++; } from = lo; dir = 1; hi = v; }
+  }
+  return { n, w: n ? sum / n : 0, per: sum / Math.max(1, pathLength(path)) };
+}
+const zigzags = s => (s.n >= 4 && s.per > 0.8) || (s.n >= 3 && s.w >= 13 && s.per > 0.5);
+
 /** Is this line the same shape as that part, wherever it was drawn? Either direction. */
 export function looksLike(stroke, part, loose = 1) {
   const s = resampleCount(stroke, 24), p = resampleCount(part, 24);
@@ -338,11 +358,17 @@ export class Coach {
    * word: capital letters. stages: the guide each letter opens at (0 road, 1 thin line,
    * 2 dots, 3 points, 4 blank). emit: where decisions are announced (tests pass their own).
    */
-  constructor(word, { stages = [], emit = bus.emit, tuning = {} } = {}) {
-    this.word = String(word || '').toUpperCase();
+  constructor(word, { stages = [], unsure = [], emit = bus.emit, tuning = {}, glyphs = null, drawing = false } = {}) {
+    this.word = drawing ? String(word || '') : String(word || '').toUpperCase();
+    this.glyphs = glyphs;    // { char: glyph } for a picture or a path, which is one big "letter" here
+    // A picture: blank paper is read wherever she drew it, either way round is right,
+    // colouring inside what she has drawn is hers to do, and once it is whole all ink is free.
+    this.drawing = !!drawing;
     this.T = { ...COACH, ...tuning };
     this._emit = typeof emit === 'function' ? emit : () => {};
     this.letters = [...this.word].map((char, index) => this._letter(char, index, stages[index]));
+    // Where a letter opened on a guess at what she can do, one stumble is enough to ease it.
+    this.letters.forEach((l, i) => { l.unsure = !!unsure[i]; });
     this.strokes = [];       // kept ink, oldest first: { id, group, letter, pts }
     this.history = [];       // what Undo goes back through
     this._nextId = 1;
@@ -351,22 +377,34 @@ export class Coach {
     this.penDown = false;
     this.quietSince = 0;
     this.rung = 0;           // how far quiet help has climbed since her last touch
-    this.shows = 0;
+    this._showings = new Map();
     this.zoom = null;        // the letter that has come closer, or null
     this._live = null;
     this._clue = null;       // { letter, part, gap, why, reason, level }
   }
 
   _letter(char, index, stage) {
-    const glyph = letterGlyph(char);
+    const glyph = this.glyphs?.[char] || letterGlyph(char);
     const opened = Number.isInteger(stage) ? Math.max(STAGE_ROAD, Math.min(STAGE_PAPER, stage)) : STAGE_ROAD;
     return { char, index, glyph, parts: glyph ? targetStrokes(glyph).length : 0, opened, stage: opened,
       matched: new Set(), granted: new Set(), missed: new Set(), mended: new Set(), turned: new Set(), tries: 0, misses: 0, help: 0,
-      done: !glyph, frame: null, said: false };
+      done: !glyph || !glyph.strokes.length, frame: null, said: false };
   }
 
   get done() { return this.letters.every(l => l.done); }
-  inkOf(letter) { return this.strokes.filter(s => s.letter === letter).map(s => s.pts); }
+  /** Ink that may speak for a part. Free ink (colouring, her own additions) never does. */
+  inkOf(letter) { return this.strokes.filter(s => s.letter === letter && !s.free).map(s => s.pts); }
+  /** What blank paper shows, wherever she put it. */
+  _seen(strokes, glyph) {
+    if (!this.drawing) return traceParts(strokes, glyph, { copyModel: true });
+    const seen = traceParts(strokes, glyph, { free: true });
+    if (seen.count === glyph.strokes.length || !strokes.length) return seen;
+    // Her fish may swim the other way: the same picture, read in a mirror.
+    const x = centre(strokes.flat()).x, other = traceParts(mirror(strokes, x), glyph, { free: true });
+    if (other.count <= seen.count || !other.frame) return seen;
+    const f = other.frame;
+    return { ...other, frame: { x: 2 * x - f.x, y: f.y, w: -f.w, h: f.h } };
+  }
   /** A letter's ink in the frame it is read in (blank paper: her own size and place). */
   _read(letter) { return this.inFrame(letter, this.inkOf(letter)); }
   inFrame(letter, strokes) {
@@ -446,7 +484,7 @@ export class Coach {
   touch(t) {
     this.penDown = true;
     this.quietSince = t;
-    this.rung = 0; this.shows = 0;
+    this.rung = 0;
     this._live = null;
   }
 
@@ -496,7 +534,8 @@ export class Coach {
    * She lifted. Returns the one decision this stroke earned:
    *   { type: 'step' | 'keep' | 'miss' | 'slip' | 'tap', letter, ... , loose: [ink that did not count] }
    */
-  lift(ptsPx, frames, t = 0) {
+  lift(ptsPx, frames, t = 0, color = null) {
+    this._color = color || undefined;
     this.penDown = false;
     this.quietSince = t;
     this._live = null;
@@ -508,6 +547,7 @@ export class Coach {
     const whole = toLetter(ptsPx, main);
     const length = strokeLength(whole);
     const ms = (ptsPx.at(-1)?.t || 0) - (ptsPx[0]?.t || 0);
+    if (this.drawing && this.done) return this._free(main, raw(ptsPx, main));
     if (length < this.T.tap) return ms <= this.T.tapMs ? { type: 'tap', letter: main } : { type: 'slip', letter: main, loose: [] };
 
     // One line across several letters is each letter's own ink, if every piece is one.
@@ -526,7 +566,35 @@ export class Coach {
       if (view.ok) return this._keep([{ letter: i, pts: raw(ptsPx, i), view }], t);
       first ||= { letter: i, view };
     }
+    if (this.drawing && this._coloursIn(main, whole)) return this._free(main, raw(ptsPx, main));
     return this._miss(first?.letter ?? main, whole, raw(ptsPx, first?.letter ?? main), first?.view, t, { across: across > 2, frames, ptsPx });
+  }
+
+  /** Hers to add: kept as it is, judged by nobody, and never a part of the picture. */
+  _free(letter, pts) {
+    const id = this._nextId++;
+    this.history.push({ type: 'ink', ids: [id], before: this._memo() });
+    this.strokes.push({ id, group: id, letter, pts, free: true, ...(this._color ? { c: this._color } : {}) });
+    this.touched = letter;
+    if (!this.done) { this._pickActive(); this._tell(); }
+    return { type: 'free', letter, loose: [] };
+  }
+
+  /** Colouring in: a line that stays inside something round or closed she has already drawn.
+   * A small one right on a part still missing is a try at that part, so it is answered. */
+  _coloursIn(letter, stroke) {
+    const l = this.letters[letter], targets = targetStrokes(l.glyph), read = this.fromFrame(letter, stroke);
+    const shapes = [...l.matched].filter(i => isClosed(targets[i]) && pathLength(targets[i]) > 60).map(i => targets[i]);
+    if (!shapes.length || strokeLength(stroke) < this.T.tick) return false;
+    const line = resample(stroke, 3), within = line.filter(p => shapes.some(shape => inside(p, shape) || pointToPolylineDistance(p, shape) < 4)).length / line.length;
+    if (within < 0.86 || !read.length) return false;
+    // Running along a part still to draw, or a small mark right on one, is a try at it.
+    const b = bounds(stroke), c = centre(stroke), length = strokeLength(stroke);
+    return this.missing(letter).every(i => {
+      const on = line.filter(p => pointToPolylineDistance(p, targets[i]) <= 10).length / line.length;
+      if (length > pathLength(targets[i]) * 2.6 + 30) return true;
+      return on < 0.55 && (Math.max(b.w, b.h) >= 26 || pointToPolylineDistance(c, targets[i]) > 15);
+    });
   }
 
   _pieces(pts, at, frames) {
@@ -576,13 +644,16 @@ export class Coach {
     const heavy = (ink > this.T.busyInk && read.mean > this.T.busyMean) || (ink > this.T.scribbleInk && read.share < this.T.scribbleShare);
     // Round and round, or back and forth, inside one part's road: near it all the way, but
     // far more line than the part and never settling on it. Going over it again settles.
-    const over = gained.length ? read.own / gained.reduce((sum, i) => sum + pathLength(targets[i]), 0) : 0;
+    const over = gained.length ? read.own / Math.max(20, gained.reduce((sum, i) => sum + pathLength(targets[i]), 0)) : 0;
     // The same, whatever it finishes: a little knot of zigzags that travels nowhere.
     const reach = bounds(stroke), tight = gained.length ? this.T.knot : this.T.knot - 0.9;
     const knot = read.length > Math.max(reach.w, reach.h, 8) * tight ? read.length / Math.max(6, along(stroke, formPaths(l.glyph))) : 0;
     const busy = (gained.length === 1 && over > this.T.overMost) || (over > this.T.over && (read.mean > this.T.offLine || (read.mean > this.T.offLine - 1 && read.direct < 0.76))) ||
       (knot > tight && (gained.length ? read.mean > this.T.offLine || read.direct < 0.74 : read.mean > 3 || read.direct < 0.86) && turning(stroke) > 8);
-    const clean = !heavy && !busy && read.direct >= this.T.direct && read.share >= this.T.explained - 0.1 * kind &&
+    // A narrow zigzag aimed right down one part stays near it and covers it, but swings.
+    const aimed = !l.done && gained.length <= 1 ? gained[0] ?? this._mostlyOn(letter, stroke) : null;
+    const swings = aimed != null && pathLength(targets[aimed]) >= 28 && zigzags(sway(stroke, targets[aimed]));
+    const clean = !heavy && !busy && !swings && read.direct >= this.T.direct && read.share >= this.T.explained - 0.1 * kind &&
       read.far <= this.T.farShare + 0.12 * kind && read.detours <= Math.max(0, gained.length - 1);
     let ok = clean && gained.length > 0;
     if (clean && !ok) {
@@ -594,7 +665,18 @@ export class Coach {
       // A tick has to sit right on the letter to be a piece of it.
       ok = (more || again()) && (read.length >= this.T.tick || readStroke(stroke, l.glyph, { near: 5 }).share > 0.8);
     }
-    return { ok, gained: ok ? gained : [], read, heavy, busy, would: gained, ink };
+    return { ok, gained: ok ? gained : [], read, heavy, busy: busy || swings, would: gained, ink };
+  }
+
+  /** The open part most of this line lies on, if any. */
+  _mostlyOn(letter, stroke) {
+    const targets = targetStrokes(this.letters[letter].glyph), line = resample(stroke, 4);
+    let best = null;
+    for (const i of this.missing(letter)) {
+      const on = line.filter(p => pointToPolylineDistance(p, targets[i]) <= 12).length / line.length;
+      if (on > (best?.on ?? 0.7)) best = { i, on };
+    }
+    return best?.i ?? null;
   }
 
   _judgeBlank(letter, stroke) {
@@ -606,9 +688,9 @@ export class Coach {
     const twist = turning(stroke);
     const heavy = (length / size > 5.5 && twist > 12) || length > letterLength(l.glyph) * 3.2;
     if (heavy) return { ok: false, gained: [], would: [], heavy, ink: length / letterLength(l.glyph) };
-    let seen = traceParts(strokes, l.glyph, { copyModel: true });
+    let seen = this._seen(strokes, l.glyph);
     // All there but facing the wrong way: kept for now, and answered at her next pause.
-    if (seen.count === l.parts && isMirrored(strokes, l.char, l.glyph)) seen = { matched: new Set(l.matched), count: l.matched.size, mirrored: true };
+    if (!this.drawing && seen.count === l.parts && isMirrored(strokes, l.char, l.glyph)) seen = { matched: new Set(l.matched), count: l.matched.size, mirrored: true };
     const gained = [...seen.matched].filter(i => !l.matched.has(i));
     return { ok: true, gained, would: gained, seen, blank: true, ink: length / letterLength(l.glyph) };
   }
@@ -619,7 +701,7 @@ export class Coach {
     const steps = [];
     for (const { letter, pts, view } of list) {
       const id = this._nextId++;
-      this.strokes.push({ id, group, letter, pts });
+      this.strokes.push({ id, group, letter, pts, ...(this._color ? { c: this._color } : {}) });
       entry.ids.push(id);
       const l = this.letters[letter];
       if (l.done || !view.gained.length) continue;
@@ -637,7 +719,7 @@ export class Coach {
       if (turned) l.turned.add(view.gained[0]);
       l.tries = 0;
       l.done = l.matched.size >= l.parts;
-      if (view.blank && l.done) l.frame = this._frameOfInk(l);
+      if (view.blank && l.done) l.frame = this.drawing && view.seen.frame ? { ...view.seen.frame } : this._frameOfInk(l);
       steps.push({ letter, parts: view.gained, fixed, turned, done: l.done });
     }
     this.history.push(entry);
@@ -830,7 +912,7 @@ export class Coach {
   /** First miss: just the clue. Second: show that one part and give the guide back a
    * step. Third: bring the letter closer on the full road. After that, stepping stones. */
   _helpAfterMiss(l, { part }) {
-    if (l.tries < 2) { this._raise(l, 1); return null; }
+    if (l.tries < 2) { if (l.unsure && l.stage > STAGE_ROAD) this._easier(l); this._raise(l, 1); return null; }
     if (l.tries === 2 && l.stage > STAGE_ROAD) this._easier(l);
     if (l.tries >= 3) { l.stage = STAGE_ROAD; this.zoom = l.index; }
     const level = l.tries >= 4 ? 4 : 3;
@@ -906,27 +988,26 @@ export class Coach {
     const l = this.letters[this.active];
     if (!l || l.done) return null;
     const T = this.T, ladder = this.strokes.length
-      ? [[T.clueMs, 1], [T.traceMs, 2], [T.showMs, 3], [T.growMs, 4]]
-      : [[T.startClueMs, 1], [T.startShowMs, 3]];
+      ? [[T.clueMs, 1], [T.showMs, 3]] : [[T.startClueMs, 1], [T.startShowMs, 3]];
     let due = -1;
     for (let i = this.rung; i < ladder.length; i++) if (quiet >= ladder[i][0]) due = i;
     if (due >= 0) {
-      this.rung = due + 1; this._shownAt = quiet;
-      if (ladder[due][1] === 4) { if (l.stage > STAGE_ROAD) this._easier(l); this.zoom = l.index; }
+      this.rung = due + 1;
       return this._quietHelp(l, ladder[due][1]);
     }
-    // Still quiet: show it again now and then, a few times, and then simply wait for her.
-    if (this.rung === ladder.length && this.shows < T.againMax && quiet > this._shownAt + T.againMs) {
-      this.shows++; this._shownAt = quiet;
-      return this._quietHelp(l, 3);
-    }
-    return null;
+    return null;             // the light stays where it is and the page waits for her
   }
 
   _quietHelp(l, level) {
     const kept = this._clue?.letter === l.index && !l.matched.has(this._clue.part) ? this._clue : null;
     const lacks = kept ? { part: kept.part, reason: kept.reason, why: kept.why } : this._lacks(l.index);
     if (lacks.part == null) return null;
+    if (level >= 3) {
+      const id = this.partId(l.index, lacks.part), shown = this._showings.get(id) || 0;
+      if (shown >= this.T.showsPerPart) return null;
+      this._showings.set(id, shown + 1);
+      if (l.unsure && l.stage > STAGE_ROAD) this._easier(l);
+    }
     this._clue = { letter: l.index, ...lacks, gap: this.gapOf(l.index, lacks.part), level };
     this._raise(l, Math.min(3, level));
     const detail = { letter: l.index, index: lacks.part, level, gap: this._clue.gap, reason: lacks.reason, why: lacks.why, quiet: true };
@@ -964,9 +1045,9 @@ export class Coach {
   _blankMiss(l) {
     l.triedInk = this.inkOf(l.index).length;
     const strokes = this.inkOf(l.index), x = centre(strokes.flat()).x;
-    const flipped = traceParts(mirror(strokes, x), l.glyph, { copyModel: true });
-    const seen = traceParts(strokes, l.glyph, { copyModel: true });
-    const backwards = seen.count === l.parts || (flipped.count === l.parts && isMirrored(strokes, l.char, l.glyph));
+    const flipped = this.drawing ? { count: 0 } : traceParts(mirror(strokes, x), l.glyph, { copyModel: true });
+    const seen = this._seen(strokes, l.glyph);
+    const backwards = !this.drawing && (seen.count === l.parts || (flipped.count === l.parts && isMirrored(strokes, l.char, l.glyph)));
     if (seen.frame && !backwards) l.frame = { ...seen.frame };
     l.matched = backwards ? new Set() : new Set(seen.matched);
     const missing = this.missing(l.index);
@@ -1049,7 +1130,7 @@ export class Coach {
   _rebuild(l) {
     const all = this._read(l.index);
     let matched = new Set();
-    if (stageLevel(l.stage) >= 3) matched = all.length ? new Set(traceParts(all, l.glyph, { copyModel: true }).matched) : matched;
+    if (stageLevel(l.stage) >= 3) matched = all.length ? new Set(this._seen(all, l.glyph).matched) : matched;
     else for (let n = 1; n <= all.length; n++) matched = guidedParts(all.slice(0, n), l.glyph, matched);
     l.matched = matched; l.granted = new Set(); l.done = matched.size >= l.parts;
   }
@@ -1091,7 +1172,7 @@ export class Coach {
     this.history.push({ type: 'clear', letter, before: this._memo(), strokes: this.strokes.filter(s => s.letter === letter) });
     const gone = this.strokes.filter(s => s.letter === letter);
     this.strokes = this.strokes.filter(s => s.letter !== letter);
-    l.matched = new Set(); l.granted = new Set(); l.turned = new Set(); l.done = false; l.frame = null; l.triedInk = undefined;
+    l.matched = new Set(); l.granted = new Set(); l.turned = new Set(); l.done = !l.parts; l.frame = null; l.triedInk = undefined;
     this.touched = letter; this.active = letter; this._clue = null;
     this.quietSince = t; this.rung = 0;
     this._again();
@@ -1104,7 +1185,7 @@ export class Coach {
   state() {
     const point = p => [Math.round(p.x * 100) / 100, Math.round(p.y * 100) / 100, Math.round((p.p ?? 0.5) * 100) / 100, Math.round(p.t || 0)];
     return { v: 1, word: this.word, active: this.active, touched: this.touched,
-      strokes: this.strokes.map(s => ({ id: s.id, g: s.group, l: s.letter, p: s.pts.map(point) })),
+      strokes: this.strokes.map(s => ({ id: s.id, g: s.group, l: s.letter, p: s.pts.map(point), ...(s.c ? { c: s.c } : {}), ...(s.free ? { f: 1 } : {}) })),
       letters: this.letters.map(l => ({ c: l.char, opened: l.opened, stage: l.stage, matched: [...l.matched].sort(), granted: [...l.granted], missed: [...l.missed], mended: [...l.mended], turned: [...l.turned],
         tries: l.tries, misses: l.misses, help: l.help, done: l.done, frame: l.frame })) };
   }
@@ -1117,7 +1198,7 @@ export class Coach {
       if (!Number.isInteger(s?.l) || !this.letters[s.l] || !Array.isArray(s.p) || !s.p.length) return false;
       const pts = s.p.map(p => ({ x: p[0], y: p[1], p: p[2] ?? 0.5, t: p[3] ?? 0 }));
       if (pts.some(p => !Number.isFinite(p.x) || !Number.isFinite(p.y))) return false;
-      strokes.push({ id: Number(s.id) || strokes.length + 1, group: Number(s.g) || strokes.length + 1, letter: s.l, pts });
+      strokes.push({ id: Number(s.id) || strokes.length + 1, group: Number(s.g) || strokes.length + 1, letter: s.l, pts, ...(/^#[0-9a-f]{6}$/i.test(s.c || '') ? { c: s.c } : {}), ...(s.f ? { free: true } : {}) });
     }
     raw.letters.forEach((m, i) => {
       const l = this.letters[i], fit = v => Array.isArray(v) ? v.filter(x => Number.isInteger(x) && x >= 0 && x < l.parts) : [];

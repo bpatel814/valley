@@ -180,6 +180,7 @@ export function activityRegion(route) {
   if (route === "doctor") return "grandma";
   if (route === "words-room") return "meadow";
   if (route === "draw-room") return "bridge";
+  if (route === "ba-house") return "grandma";
   if (route === "boo-hollow") return "discovery";
   if (route === "toy-workshop") return "studio";
   if (["play-stage", "picnic", "picture-post", "music-band", "ice-cream-shop"].includes(route)) return "treehouse";

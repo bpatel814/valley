@@ -93,3 +93,23 @@
 }
 html.reduced-motion .kite-reel-guide,html.reduced-motion .kite-again,html.reduced-motion .kite-pick.is-nudged .kite-choice {animation:none}
 @keyframes kite-sail {to {transform:translate(12%,-8%) rotate(9deg)}}
+/* The patang she draws herself, js/next/my-kite.js. */
+.kite-paper.is-hers {position:relative}
+.kite-paper.is-hers>img {filter:grayscale(1) brightness(1.72) contrast(.9)}
+.kite-ink {position:absolute;left:2%;top:7%;width:96%;height:72%;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+.kite-paper.kite-distant.is-mine {width:clamp(40px,6vw,78px);height:clamp(48px,7.2vw,94px);opacity:1}
+.kite-choice--hers {position:relative}
+.kite-pencil {position:absolute;right:-6%;bottom:8%;width:44%;aspect-ratio:1;background:url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M12 52 17 36 44 9q4-4 8 0l3 3q4 4 0 8L28 47Z" fill="%23ffd34d" stroke="%235a3a2c" stroke-width="4" stroke-linejoin="round"/><path d="m12 52 5-16 11 11Z" fill="%23ffe9cf" stroke="%235a3a2c" stroke-width="4" stroke-linejoin="round"/></svg>') center/contain no-repeat}
+.kite-studio {position:absolute;inset:0;z-index:6;display:grid;place-items:center;pointer-events:none}
+.kite-studio>* {pointer-events:auto}
+.kite-studio-kite {position:absolute!important;left:50%;top:46%;transform:translate(-50%,-50%);height:min(74vh,86vw);width:auto!important;aspect-ratio:400/480;filter:drop-shadow(3px 12px 8px #3c4a5a44)}
+.kite-studio .kite-ink {touch-action:none;pointer-events:auto;cursor:crosshair}
+.kite-studio-tools {position:absolute;left:3%;top:46%;transform:translateY(-50%);display:flex;flex-direction:column;gap:12px;align-items:center}
+.kite-studio button {border:0;padding:0;background:none;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.kite-studio-crayon {width:64px;height:84px;transition:translate .15s}.kite-studio-crayon svg {width:100%;height:100%}.kite-studio-crayon.is-on {translate:16px 0;filter:drop-shadow(0 0 6px #fff)}
+.kite-studio-tool {width:68px;height:68px}
+.kite-studio-fly {position:absolute;right:4%;bottom:9%;width:clamp(110px,15vw,170px);opacity:.55}.kite-studio-fly img {width:100%;display:block}
+.kite-studio-fly.is-ready {opacity:1;animation:kite-ready 1.5s ease-in-out infinite}
+@keyframes kite-ready {50% {transform:scale(1.07) rotate(-4deg);filter:drop-shadow(0 0 14px #fff3a8)}}
+@media (orientation:portrait) {.kite-studio-kite {top:38%;height:min(62vh,104vw)} .kite-studio-tools {left:50%;top:auto;bottom:5%;transform:translateX(-68%);flex-direction:row} .kite-studio-crayon.is-on {translate:0 -14px} .kite-studio-fly {bottom:4%;right:3%} .kite-pick {gap:clamp(8px,3vw,28px)}}
+html.reduced-motion .kite-studio-fly.is-ready {animation:none}

@@ -4,9 +4,17 @@
 // BUILT_AT is stamped by `node tools/stamp-build.mjs` just before the release build
 // (then run tools/build_precache.py as always). To add a line, put a new entry on top:
 //   { at: '2026-12-25T09:30:00-05:00', title: 'Short name', play: 'One sentence a parent can act on.' }
-export const BUILT_AT = '2026-12-24T19:21:00-05:00';
+export const BUILT_AT = '2026-12-24T19:52:00-05:00';
 
 export const CHANGES = [
+  { at: '2026-12-24T19:52:00-05:00', title: 'Bear’s trip changes',
+    play: 'The second time she helps Bear, there is a wall that needs a ladder with rungs, or a windy valley that needs a kite with no gaps.' },
+  { at: '2026-12-24T19:52:00-05:00', title: 'Quieter help',
+    play: 'One calm voice, at most twice, then it lets her try. Letters she already writes start with almost no guide.' },
+  { at: '2026-12-24T19:52:00-05:00', title: 'Her words have power at Ba’s house',
+    play: 'Go and see Ba. Stick a tag she wrote on Dada and he becomes it: CAT, TREE, BUS. Write MAMA and Mama comes in. Leave him as a cat and he is still a cat next time.' },
+  { at: '2026-12-24T19:52:00-05:00', title: 'Twenty marigolds, counted with Ba',
+    play: 'Tap the marigolds to thread a toran and count them together to twenty. You can record Ba counting in Gujarati under Grown-ups, Voices. Her pictures hang on Ba’s wall too, as crooked as she likes.' },
   { at: '2026-12-24T19:21:00-05:00', title: 'Draw a way for Bear',
     play: 'Chellar ran off with Bear’s blanket. She draws a bridge, a roof for the rain and a light for the dark, and they work or fail like real ones. Play to the end to see what her drawings become.' },
   { at: '2026-12-24T19:04:00-05:00', title: 'Write a whole name, and that person comes alive',

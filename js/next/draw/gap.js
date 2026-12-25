@@ -18,7 +18,7 @@ export function gapLayout(W, H) {
 
 export class GapAct extends WayScene {
   constructor(options) {
-    super(options);
+    super(options); this.asks = ['way_blanket', 'way_draw'];
     this.bear.path = measure([[0, 0]]);
     this.sag = { left: 0, right: 0, mid: 0, vl: 0, vr: 0, vm: 0 };
     this.way = readWay([]);
@@ -31,6 +31,7 @@ export class GapAct extends WayScene {
   // ---------------------------------------------------------- what holds, what falls
 
   settle({ resumed = false, undone = false } = {}) {
+    this.explainGap = !resumed && !undone;
     const before = this.way, was = this.way.why;
     // She joined on to what she saw, bend and all. So what she saw is what gets read, and
     // the older pieces keep the bend they had when she did it.
@@ -182,6 +183,7 @@ export class GapAct extends WayScene {
     this.quiet = 0; this.pointAt = this.clock + 1500;
     // Hers starts over there: he stretches for it from his own edge.
     if (this.way.why === 'near') { this.react('reach', 1500, 100); this.setCat('laugh', 1300, 700); return; }
+    if (this.explainGap) this.tell('way_stop');
     this.sag.vl += .35;
     this.react('wow', 1300, 150); this.setCat('laugh', 1500, 900);
     const from = this.bear.at;

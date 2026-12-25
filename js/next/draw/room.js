@@ -6,26 +6,33 @@ import settings from '../../state/settings.js';
 import session from '../../state/session.js';
 import bus from '../../world/bus.js';
 import sfx from '../../audio/sfx.js';
-import speech from '../../audio/speech.js';
+import speech, { say } from '../../audio/speech.js';
+import { PHRASES } from '../../data/phrases.js';
 import { PenInput } from '../../engine/pen.js';
 import { attach as attachLook } from '../stroke-look.js';
 import { createNightSound } from '../../world/night-sound.js';
 import { voyageVoice } from '../../world/voyage-voice.js';
 import { GapAct } from './gap.js';
+import { WallAct } from './wall.js';
 import { RainAct } from './rain.js';
+import { WindAct } from './wind.js';
 import { DarkAct } from './dark.js';
+import { CartAct } from './cart.js';
 import { DenAct, quiltMarks } from './den.js';
-import { ACTS, INKS, cleanLines, loadDraw, saveDraw, washedOut } from './save.js';
+import { INKS, askOf, brokenLadder, cleanLines, comeIn, learned, loadDraw, planTrip, saveDraw, washedOut } from './save.js';
 
 const A = 'assets/art/final/', el = (cls, tag = 'div') => Object.assign(document.createElement(tag), { className: cls });
 const POSES = ['sit', 'crouch', 'leap', 'land', 'wow', 'laugh', 'reach', 'peek', 'hug'];
-const ACT = { gap: GapAct, rain: RainAct, dark: DarkAct, den: DenAct };
-const BACKDROP = { gap: 'gorge', rain: 'rain', dark: 'cave', den: 'den' };
+const ACT = { gap: GapAct, wall: WallAct, rain: RainAct, wind: WindAct, dark: DarkAct, cart: CartAct, den: DenAct };
+const BACKDROP = { gap: 'gorge', wall: 'wall', rain: 'rain', wind: 'wind', dark: 'cave', cart: 'road', den: 'den' };
+/** Counted out loud as Bear climbs what she made: Gujarati on every other trip once it is recorded. */
+const countKey = (n, gujarati) => [...(gujarati ? ['gu_count_'] : []), 'mkt_count_', 'digit_'].map(k => k + n).find(key => PHRASES[key]);
 const page = lines => (lines || []).map(line => ({ c: line.c, p: line.p.map(([x, y]) => [x / 1000, y / 1000]) }));
 const kept = lines => cleanLines((lines || []).map(line => ({ c: line.c, p: line.p.map(([x, y]) => [x * 1000, y * 1000]) })));
 const PICTURES = { ...Object.fromEntries(['bear', 'cat'].flatMap(who => POSES.map(pose => [`${who}-${pose}`, `riverlight/${who}-${pose}`]))),
   ...Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`walk${i}`, `riverlight/walk${i}`])),
-  spider: 'hide/squishy_spider_idle', kitty: 'hide/plush_unicorn_kitty_idle', fish: 'riverlight/fish', splash: 'riverlight/splash', bank: 'next/draw/bank', blanket: 'next/draw/blanket', 'den-cloth': 'next/draw/den-cloth' };
+  spider: 'hide/squishy_spider_idle', kitty: 'hide/plush_unicorn_kitty_idle', fish: 'riverlight/fish', splash: 'riverlight/splash', bank: 'next/draw/bank', pond: 'next/draw/pond', cart: 'next/draw/cart', wheel: 'next/draw/wheel',
+  ...Object.fromEntries(['chasing', 'looking', 'kite-cheer'].map(pose => ['veer-' + pose, 'people/veer/' + pose])), blanket: 'next/draw/blanket', 'den-cloth': 'next/draw/den-cloth' };
 const CRAYONS = ['red', 'blue', 'green'];
 const calm = () => settings.get().reducedMotion || document.documentElement.classList.contains('reduced-motion') || !!matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
@@ -44,9 +51,11 @@ async function picture(file) {
 class DrawRoom {
   constructor(host) { this.host = host; this.alive = true; this.images = {}; }
 
-  async start() {
-    const loading = loadDraw();
-    const [save] = await Promise.all([loading, dress(), loading.then(saved => this.backdrop(saved.now?.act || 'gap')),
+  /** `act`: the problem to go to first, when something she just drew asks for it. */
+  async start({ act: want = '' } = {}) {
+    const save = await loadDraw(), here = comeIn(save, want), first = here.act;
+    this.plan = save.plan = here.plan; if (here.fresh) save.now = null;
+    await Promise.all([dress(), this.backdrop(first),
       ...Object.entries(PICTURES).map(async ([key, file]) => { this.images[key] = await picture(file); })]);
     if (!this.alive) return;
     this.save = save;
@@ -70,13 +79,13 @@ class DrawRoom {
     root.append(this.back, this.stage, this.lookHost, this.crayons, this.undo, this.moon, this.curtain, this.home, this.mute);
     this.host.append(root);
     this.ctx = this.stage.getContext('2d');
-    this.look = attachLook(this.lookHost, { toPage: p => { const [x, y] = this.act.L.toPage([p[0] ?? p.x, p[1] ?? p.y]); return { x, y }; }, bus: false, trail: false });
+    this.look = attachLook(this.lookHost, { toPage: p => { const [x, y] = this.act.L.toPage([p[0] ?? p.x, p[1] ?? p.y]); return { x, y }; }, bus: false, trail: false, surface: 'scene' });
     this.pen = new PenInput(this.stage, {
       allowFinger: !settings.get().penOnly, restingTouch: true,
       onStrokeStart: pt => this.down(pt), onStrokeMove: pt => this.move(pt), onStrokeEnd: (_pts, info) => this.up(info),
     });
     this.offs = [bus.on('settings:changed', () => this.pen?.setAllowFinger(!settings.get().penOnly))];
-    this.newAct(save.now?.act || 'gap', save.now);
+    this.newAct(first, save.now);
     this.resize = new ResizeObserver(() => { if (!this.pen?.drawing) this.arrange(); }); this.resize.observe(root);
     this.arrange(); this.mark(); root.dataset.ready = 'true';
     this.prior = performance.now(); this.tick = this.tick.bind(this); this.raf = requestAnimationFrame(this.tick);
@@ -90,14 +99,17 @@ class DrawRoom {
   }
 
   newAct(id, now = null) {
-    // On a later trip the river still has last time's bridge, all but the middle.
-    const before = id === 'gap' && !now?.lines?.length && !now?.tries ? washedOut(this.save.kept.filter(k => k.act === 'gap').at(-1)?.lines) : [];
+    // On a later trip the river still has last time's bridge, all but the middle, and the wall
+    // her ladder with its middle rungs gone.
+    const old = { gap: washedOut, wall: brokenLadder }[id], before = old && !now?.lines?.length && !now?.tries ? old(this.save.kept.filter(k => k.act === id).at(-1)?.lines) : [];
     this.id = id; this.root.dataset.act = id; this.moon.hidden = true;
     this.act = new ACT[id]({
-      ctx: this.ctx, images: this.images, calm: calm(), tries: now?.tries || 0, helped: !!now?.helped, old: before.length > 0,
+      ctx: this.ctx, images: this.images, calm: calm(), tries: now?.tries || 0, helped: !!now?.helped, old: before.length > 0, level: askOf(this.save, id), known: !!this.save.last?.[id],
+      count: n => { const key = countKey(n, this.save.trips % 2 === 1); if (key && this.alive) void say(key).catch(() => {}); },
       made: Object.fromEntries(Object.entries(this.save.made).map(([act, lines]) => [act, page(lines)])),
       lines: page(now?.lines?.length ? now.lines : before),
       play: name => { if (this.alive) { try { sfx.play(name); } catch { /* a missing sound never stops play */ } } },
+      say: key => { if (this.alive && !this.pen?.drawing && !document.hidden && !settings.get().muted && PHRASES[key]) void say(key).catch(() => {}); },
       clue: detail => this.clue(detail), changed: () => { this.mark(); this.keep(); },
       crossed: () => { this.mark(); this.keep(); }, done: result => this.arrived(result),
     });
@@ -106,6 +118,7 @@ class DrawRoom {
   // ------------------------------------------------------------------ her hand
   down(pt) {
     if (!this.act.begin(this.act.L.toGap(pt.x, pt.y), INKS[this.ink])) { this.idle = true; return; }
+    speech.cancel();
     this.idle = false; bus.emit('stroke:start', { screen: 'draw-room' }); sfx.play('ink_touch');
   }
   move(pt) { if (this.idle) return; this.act.extend(this.act.L.toGap(pt.x, pt.y)); sfx.scratch?.(pt.v); }
@@ -145,14 +158,18 @@ class DrawRoom {
   arrived({ lines = [], tries, helped }) {
     if (!this.alive) return;
     if (this.id === 'den') { this.save.trips += 1; this.save.now = null; this.saving = saveDraw(this.save); this.moon.hidden = false; return; }
-    const mine = kept(lines), next = ACTS[ACTS.indexOf(this.id) + 1];
+    const mine = kept(lines), next = this.plan[this.plan.indexOf(this.id) + 1] || 'den';
     this.save.kept = [...this.save.kept, { act: this.id, lines: mine, tries, helped, at: Date.now() }];
-    this.save.made = { ...(this.id === 'gap' ? {} : this.save.made), [this.id]: mine };
+    this.save.made = { ...(this.id === this.plan[0] ? {} : this.save.made), [this.id]: mine };
+    this.save.skill = learned(this.save.skill, this.id, { tries, helped }); this.save.last = { ...this.save.last, [this.id]: this.save.trips + 1 };
     this.save.crossed += 1; this.save.now = { act: next, lines: [], ink: this.ink, tries: 0, helped: false };
     this.saving = saveDraw(this.save);
     bus.emit('draw:crossed', { act: this.id, tries, helped });
     void this.goOn(next);
   }
+
+  /** A new trip: which problems, in which order. */
+  setOut(want = '') { this.plan = this.save.plan = planTrip(this.save, want); this.save.made = {}; this.save.now = null; }
 
   /** The next place, after a soft blink. */
   async goOn(id, now = null) {
@@ -175,7 +192,7 @@ class DrawRoom {
   }
   wake() {
     this.sleep?.(); this.sleep = null; this.night?.dispose?.(); this.night = null; this.root.classList.remove('is-asleep');
-    this.root.querySelector('.goodnight')?.remove(); this.save.made = {}; void this.goOn('gap');
+    this.root.querySelector('.goodnight')?.remove(); this.setOut(); void this.goOn(this.plan[0]);
   }
 
   // ------------------------------------------------------------------ the picture
@@ -217,7 +234,7 @@ class DrawRoom {
 let room = null;
 export default {
   id: 'draw-room',
-  async mount(host) { room = new DrawRoom(host); await room.start(); },
+  async mount(host, params = {}) { room = new DrawRoom(host); await room.start(params || {}); },
   unmount() { room?.destroy(); room = null; },
   async beforeLeave() { return room ? room.leave() : true; },
   async beforeBreak() { return room ? room.leave() : true; },

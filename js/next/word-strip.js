@@ -21,12 +21,14 @@ import session from '../state/session.js';
 import bus from '../world/bus.js';
 import sfx, { scratch, stopScratch } from '../audio/sfx.js';
 import speech from '../audio/speech.js';
+import { PHRASES } from '../data/phrases.js';
 import { Coach } from './coach.js';
-import { layoutStrip, mixFrames } from './strip-layout.js';
+import { layoutStrip, layoutSheet, mixFrames } from './strip-layout.js';
 import { paintInk, paintPlain, letterColor, marksFrom } from './ink-paint.js';
 import strokeLook from './stroke-look.js';
 import memory from './writing-memory.js';
 
+const SAY_MOST = 2, LETTER_SAY_MS = 260;
 const ZOOM_MS = 420, LOOSE_MS = 900, SETTLE_MS = 850, HELP_AFTER_MISS_MS = 750;
 const PALM_MS = 1500, TOOL_HOLD_MS = 1200, TOOL_REST_MS = 260;
 const MIN_STEP = 1.25;
@@ -60,11 +62,14 @@ function clueLine(d) {
 
 export class WordStrip {
   constructor(host, opts = {}) {
-    const { word, purpose = 'plain', onLetter, onDone, onChange, resume = null, ink = null, stages = null,
-      tools = true, voice = true, paper = true, lights = true, settleMs = SETTLE_MS, record = true } = opts;
+    const { word, purpose = 'plain', onLetter, onDone, onChange, readsWord = false, resume = null, ink = null, stages = null,
+      tools = true, voice = true, paper = true, lights = true, settleMs = SETTLE_MS, record = true, glyphs = null, drawing = false, stay = false, tuning = {} } = opts;
     loadStyles();
     this.host = host;
-    this.word = String(word || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    // `drawing`: one whole picture on the page instead of a word (glyphs: { '*': glyph }).
+    // `stay`: once it is whole the page stays open and every line she adds is hers.
+    this.drawing = !!drawing; this.stay = !!stay;
+    this.word = drawing ? String(word || '*').slice(0, 1) : String(word || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     this.purpose = purpose;
     this.onLetter = onLetter || (() => {});
     this.onDone = onDone || (() => {});
@@ -72,7 +77,8 @@ export class WordStrip {
     this.ink = ink || {};
     this.kind = this.ink.kind || 'crayon';
     this.voice = !!voice;
-    this.record = !!record;
+    this.readsWord = readsWord;
+    this.record = !!record && !drawing;
     this.lights = !!lights;
     this.settleMs = settleMs;
     this.finished = false;           // onDone has been called
@@ -85,7 +91,7 @@ export class WordStrip {
     this._liftedAt = 0;
     this._fixes = 0;
 
-    this.coach = new Coach(this.word, { stages: stages || memory.shownFor(this.word), emit: (name, detail) => this._announce(name, detail) });
+    this.coach = new Coach(this.word, { stages: stages || memory.shownFor(this.word), unsure: stages ? [] : memory.unsureFor(this.word), glyphs, drawing, tuning, emit: (name, detail) => this._announce(name, detail) });
     this._build(tools, paper);
     this.look = strokeLook.attach(this.page, { toPage: p => this.toPage(p), hand: this._hand(), bus: false, trail: lights });
     this.pen = new PenInput(this.liveCanvas, {
@@ -101,21 +107,22 @@ export class WordStrip {
 
     if (resume) this.coach.restore(resume);
     if (new Set(this.word).size === 0) this.finished = true;
-    this.finished = this.finished || (!!resume && this.coach.done);
+    this.finished = this.finished || (!!resume && this.coach.done && !this.stay);
+    this._told = this.coach.done;
     this.relayout(true);
     this.coach.quietSince = clock();
     this.coach.announce();
     // What she has learned so far may still be on its way from the shelf.
-    if (!this._stagesGiven && !resume) void memory.ready().then(() => this._useStages(memory.shownFor(this.word)));
+    if (!this._stagesGiven && !resume) void memory.ready().then(() => this._useStages(memory.shownFor(this.word), memory.unsureFor(this.word)));
     this._tick = t => this._frame(t);
     this._raf = requestAnimationFrame(this._tick);
   }
 
   _hand() { return settings.get()?.handedness === 'left' ? 'left' : 'right'; }
 
-  _useStages(stages) {
+  _useStages(stages, unsure = []) {
     if (!this.el || this.coach.strokes.length || this.coach.penDown) return;
-    this.coach.letters.forEach((l, i) => { if (Number.isInteger(stages[i])) l.opened = l.stage = stages[i]; });
+    this.coach.letters.forEach((l, i) => { if (Number.isInteger(stages[i])) l.opened = l.stage = stages[i]; l.unsure = !!unsure[i]; });
     this.coach.announce();
   }
 
@@ -181,6 +188,11 @@ export class WordStrip {
   }
 
   _layoutFor(focus) {
+    if (this.drawing) {
+      const clue = focus != null && this.coach._clue, gap = clue && this.coach.gapOf(0, clue.part);
+      const near = gap?.length ? gap.reduce((m, p) => ({ x: m.x + p.x / gap.length, y: m.y + p.y / gap.length }), { x: 0, y: 0 }) : null;
+      return layoutSheet(this.W, this.H, { clear: this.lights ? 50 : 6, near });
+    }
     return layoutStrip(this.word, this.W, this.H, { focus, top: this.lights ? (this.H < 300 ? 22 : 38) : 0, clear: this.lights ? 62 : 0 });
   }
 
@@ -240,7 +252,7 @@ export class WordStrip {
     this._live = { pts: [pt], painted: 0, on: [1], held: this._move_, frames: this.frames.map(f => ({ ...f })), tracked: 0, pen: event?.pointerType };
     this._move_ = null;
     clearTimeout(this._doneTimer); this._doneTimer = 0;
-    this._cancelHelp();
+    this._cancelHelp(); this._hush();
     this.coach.touch(clock());
     const letter = this.coach.track([pt], this._live.frames)?.letter ?? this._nearestLetter(pt);
     this._live.letter = letter;
@@ -274,7 +286,7 @@ export class WordStrip {
     bus.emit('stroke:end', info.discarded ? { cancelled: true, discarded: true } : {});
     const wipe = () => this.liveCanvas.getContext('2d')?.clearRect(0, 0, this.W, this.H);
     if (info.discarded) { this.coach.penDown = false; this.coach.quietSince = clock(); wipe(); this._carryOn(live); return; }
-    const decision = this.coach.lift(live.pts, live.frames, clock());
+    const decision = this.coach.lift(live.pts, live.frames, clock(), this.ink.pen || null);
     this._decide(decision, live);
     this._paintInk(clock());
     wipe();
@@ -290,17 +302,21 @@ export class WordStrip {
   _decide(d, live) {
     const t = clock();
     if (d.type === 'tap') { this._ask(d.letter); return; }
+    if (d.type === 'free') { this._paintTools(); this.onChange(this.state(), d); return; }
     if (d.type === 'step' || d.type === 'keep') {
       const fresh = this.coach.strokes.filter(s => s.group === this.coach.strokes.at(-1)?.group);
       if (d.type === 'step') this._sets.push({ ids: fresh.map(s => s.id), t0: t });
-      if (d.type === 'step') play(d.fixed ? SOUND.fix : d.letterDone.length ? SOUND.done : SOUND.step);
-      for (const index of d.letterDone) this._letterDone(index, d.fixed);
-      if (d.fixed && !this.coach.done) this._say(this._fixes++ % 2 ? LINES.fits : LINES.found, true);
+      // Give the whole spoken name the foreground on the final stroke.
+      if (d.type === 'step') play(this.coach.done && this.readsWord
+        ? SOUND.step : d.fixed ? SOUND.fix : d.letterDone.length ? SOUND.done : SOUND.step);
+      for (const index of d.letterDone) this._letterDone(index);
+      // A repair is worth a word, once. When it finished the letter, the letter is what is said.
+      if (d.fixed && !d.letterDone.length && !this._fixes++) this._later(120, () => this._say(LINES.found, 'found'));
       // Drawn from the other end it still counts; the usual way runs along it once.
       if (d.turned && !this.coach.done && !d.fixed) this._later(620, () => { if (!this._live) this.look.event('coach:way', { part: this.coach.partId(d.turned.letter, d.turned.parts[0]) }); });
       this._focus();
       if (this.coach.done) this._settle();
-      this._paintTools(); this.onChange(this.state());
+      this._paintTools(); this.onChange(this.state(), d);
       return;
     }
     for (const pts of d.loose || []) this._loose.push({ letter: d.type === 'miss' && d.why === 'neighbour' ? this._nearestLetter(live.pts[0]) : d.letter, pts, px: live.pts.map(p => ({ ...p })), t0: t, quick: d.type === 'slip' });
@@ -310,7 +326,7 @@ export class WordStrip {
 
   _missed(d) {
     play(SOUND.hint);
-    if (d.index != null && d.counted !== false || d.left) this._later(260, () => this._say(clueLine(d), true));
+    if (d.index != null && d.counted !== false || d.left) this._later(260, () => this._say(clueLine(d), d.letter + ':' + (d.part ?? d.index)));
     if (d.help) this._later(HELP_AFTER_MISS_MS, () => this._help(d.help));
     this._paintTools(); this.onChange(this.state());
   }
@@ -327,7 +343,7 @@ export class WordStrip {
 
   _ask(letter) {
     if (!this.coach.askFor(letter)) return;
-    play(SOUND.hint); this._say('ui_show_me');
+    play(SOUND.hint); this._say('ui_show_me', 'asked');
   }
 
   _cancelHelp() { for (const id of this._timers) clearTimeout(id); this._timers.clear(); }
@@ -336,22 +352,31 @@ export class WordStrip {
     this._timers.add(id);
   }
 
-  /** One line at a time. An invitation waits its turn; a clue is said when it is needed. */
-  _say(key, now = false) {
-    const t = clock();
-    if (!this.voice || t - (this._saidAt || -Infinity) < (now ? 1400 : 9000)) return;
-    this._saidAt = t;
+  /** One calm line at a time, at most twice about any one part, and never while her hand is
+   * moving. After that the light on the page is enough. */
+  _say(key, about = null) {
+    const t = clock(), heard = this._heard ||= new Map(), n = heard.get(about) || 0;
+    if (!this.voice || this._live || t - (this._saidAt || -Infinity) < 1400 || (about != null && n >= SAY_MOST)) return;
+    this._saidAt = t; heard.set(about, n + 1); this._talking = true;
     try { speech.cancel?.(); void speech.say(key); } catch { /* quiet is fine */ }
   }
+  /** She has started: whatever was being said has done its work. */
+  _hush() { if (!this._talking) return; this._talking = false; try { speech.cancel?.(); } catch { /* quiet */ } }
 
-  _letterDone(index, fixed = false) {
+  _letterDone(index) {
     const l = this.coach.letters[index], result = this.coach.result(index);
     // The next same letter in this word may be tried with a little less help.
     if (result.how === 'alone') {
       const again = this.coach.letters.find(o => o.index > index && o.char === l.char && !o.done && !this.coach.inkOf(o.index).length && o.stage === o.opened);
       if (again && again.stage < STAGE_PAPER - 1 && again.stage <= l.opened) { again.stage = again.opened = l.opened + 1; this.coach.announce(); }
     }
-    if (this.voice && !fixed && !this.coach.done) { try { speech.cancel?.(); void speech.letter(l.char); } catch { /* quiet */ } }
+    // Its name and its sound, short, if she has not already gone on to the next one.
+    if (this.voice && !this.drawing && !this.coach.done) this._later(LETTER_SAY_MS, () => {
+      if (this._live) return;
+      const sound = 'ink_sound_' + l.char;
+      this._talking = false; this._saidAt = clock();
+      try { speech.cancel?.(); void (Object.hasOwn(PHRASES, sound) ? speech.say(sound) : speech.letter(l.char)); } catch { /* quiet */ }
+    });
     this.onLetter({ index, char: l.char, ...result });
   }
 
@@ -360,12 +385,13 @@ export class WordStrip {
     clearTimeout(this._doneTimer);
     this._doneTimer = setTimeout(() => {
       if (!this.el || this.finished) return;
-      if (this._live || !this.coach.done) return;
-      this.finished = true;
-      this.el.classList.add('is-done');
+      if (this._live || !this.coach.done || this._told) return;
+      this._told = true;
+      this.finished = !this.stay;
+      this.el.classList.toggle('is-done', this.finished);
       const letters = this.coach.letters.map(l => ({ index: l.index, char: l.char, ...this.coach.result(l.index) }));
-      const sheet = this.getSheet(), state = this.state();
-      const result = { word: this.word, purpose: this.purpose, marks: sheet.strokes, sheet, state, letters, independent: letters.every(l => l.independent) };
+      const sheet = this.drawing ? null : this.getSheet(), state = this.state();
+      const result = { word: this.word, purpose: this.purpose, marks: sheet?.strokes || [], sheet, state, letters, independent: letters.every(l => l.independent) };
       if (this.record) void memory.finish(result).catch(() => {});
       this._paintTools();
       this.onDone(result);
@@ -384,6 +410,7 @@ export class WordStrip {
     if (!d) return false;
     clearTimeout(this._doneTimer);
     play(SOUND.undo);
+    if (!this.coach.done) this._told = false;
     this._focus(); this._inkDirty = true; this._paintTools();
     this.onChange(this.state());
     return true;
@@ -398,7 +425,8 @@ export class WordStrip {
     clearTimeout(this._doneTimer);
     play(SOUND.undo);
     const t = clock();
-    for (const s of d.strokes) this._loose.push({ letter: s.letter, pts: s.pts, t0: t, swept: true, quick: true, color: this.color(s.letter) });
+    for (const s of d.strokes) this._loose.push({ letter: s.letter, pts: s.pts, t0: t, swept: true, quick: true, color: s.c || this.color(s.letter) });
+    if (!this.coach.done) this._told = false;
     this._focus(); this._inkDirty = true; this._paintTools();
     this.onChange(this.state());
     return true;
@@ -446,7 +474,7 @@ export class WordStrip {
     }
     if (d.zoom) this._focus();
     if (d.level >= 2) play(SOUND.hint);
-    if (d.level >= 2) this._say(this.coach.strokes.length ? clueLine(d) : LINES.start);
+    if (d.level >= 2) this._say(this.coach.strokes.length ? clueLine(d) : LINES.start, d.letter + ':' + (d.part ?? d.index));
   }
 
   _paintLive() {
@@ -462,7 +490,7 @@ export class WordStrip {
       bus.emit('stroke:move', { x: tip.x, y: tip.y, v: tip.v || 0, pointerType: live.pen });
     }
     if (live.painted >= seen) return;
-    const color = this.color(live.letter), pale = chalk(color);
+    const color = this.ink.pen || this.color(live.letter), pale = chalk(color);
     paintInk(ctx, live.pts, { color, width: this.widthAt(live.frames[live.letter]), kind: this.kind, seed: 1, from: live.painted, to: seen, tail: true,
       tint: i => (live.on[i] ? color : pale) });
     live.painted = seen;
@@ -484,7 +512,7 @@ export class WordStrip {
       const f = this.frames[s.letter], width = this.widthAt(f), pts = this._strokePx(s.letter, s.pts);
       const g = glow.get(s.id);
       if (g) { ctx.globalAlpha = 0.75 * g; paintPlain(ctx, pts, { color: '#ffd45c', width: width * (1.9 + 0.5 * (1 - g)) }); ctx.globalAlpha = 1; }
-      paintInk(ctx, pts, { color: this.color(s.letter), width, kind: this.kind, seed: s.id });
+      paintInk(ctx, pts, { color: s.c || this.color(s.letter), width, kind: this.kind, seed: s.id });
     }
     // Ink that did not count lets go of the paper: it goes chalky, slips and is gone.
     this._loose = this._loose.filter(l => now - l.t0 < (l.quick ? 320 : LOOSE_MS));
@@ -513,7 +541,7 @@ export class WordStrip {
   _placeModels() {
     if (!this.coach || !this.frames) return;
     this._models ||= new Map();
-    for (const l of this.coach.letters) {
+    if (!this.drawing) for (const l of this.coach.letters) {
       const need = l.stage === STAGE_PAPER && !l.done && !!l.glyph;
       let el = this._models.get(l.index);
       if (!need) { el?.remove(); this._models.delete(l.index); continue; }

@@ -15,8 +15,7 @@ import progress from '../state/progress.js';
 import db from '../state/db.js';
 import settings from '../state/settings.js';
 import sfx from '../audio/sfx.js';
-import { say as speak, cancel as hush } from '../audio/speech.js';
-import bus from './bus.js';
+import { dialogSpeaker, cancel as hush } from '../audio/speech.js';
 import { dayKey, seasonNow, seasonPreview } from '../data/season.js';
 import { kiteSound } from './kite-sounds.js';
 import { GUJARATI_COLOR, KITE_GUJARATI } from '../data/kite-phrases.js';
@@ -24,6 +23,9 @@ import {
   ROOF_KEY, LEVELS, LINE_GOAL, COLORS, FALLBACK_HUE, cleanRoof, levelFor, settleKite, markDay, keptOn,
   judgePull, sweep, roofCast, todaysChoices, rivalColor, bigDay,
 } from '../data/uttarayan.js';
+// Her own kite and its paper load when a roof or its sky opens, not when the game starts.
+let mineKit = null;
+const withMine = () => import('../next/my-kite.js').then(kit => (mineKit = kit)).catch(() => null);
 
 const art = 'assets/art/final/';
 export const patangArt = color => art + 'january/patang-' + color + '.webp';
@@ -125,6 +127,8 @@ export function paintJanuarySky(host, date = seasonNow()) {
     if (!sky.isConnected) return;
     const colors = roof.line.slice(-20).map(k => k.c).reverse();
     distantKites(sky, Math.min(20, colors.length + festival), colors);
+    // The one she drew flies among them, bigger than the rest.
+    void withMine().then(kit => kit?.loadKite() || []).then(marks => { if (!sky.isConnected || !marks.length) return; const mine = mineKit.herKite(marks, 'kite-distant is-mine'); place(mine, .3, .2); sky.append(mine); });
   });
   return sky;
 }
@@ -173,12 +177,15 @@ export function openKiteRoof(root, { onClose, showAlbum, date = seasonNow() }) {
   // Outside the map's own element, so the map's tap sparkles and pops stay on the map.
   (document.body || root).append(view);
   view.showModal();
+  const speak = dialogSpeaker(view);
 
   // ---------------------------------------------------------------- state
   let roof = cleanRoof(null);
   let level = LEVELS[1];
   let phase = 'loading';
   let color = 'red';
+  let herMarks = [];
+  let studio = null;
   let W = 1, H = 1;
   const mine = { x: .3, y: .45, vx: 0, vy: 0, tilt: 0, jerk: 0 };
   let finger = null, fingerId = null, lastTouch = performance.now();
@@ -190,6 +197,7 @@ export function openKiteRoof(root, { onClose, showAlbum, date = seasonNow() }) {
   let rivalSerial = 0;
   let firstWatch = true;
   let firstCatchCall = true;
+  let waits = 0; // "Wait for it" is said twice in a visit at most
   let reelState = null;
   let fed = new Set();
   let sweetsTouched = () => {};
@@ -439,25 +447,54 @@ export function openKiteRoof(root, { onClose, showAlbum, date = seasonNow() }) {
       b.style.setProperty('--i', i);
       choices.append(b);
     });
+    // A white one she draws on herself. Once drawn it is hers, and it waits for her here.
+    if (mineKit) {
+      const own = button(herMarks.length ? 'Fly the kite I drew' : 'Draw my own kite', 'kite-choice kite-choice--hers', () => drawOwn(own));
+      own.append(mineKit.herKite(herMarks), node('span', 'kite-pencil'));
+      own.style.setProperty('--i', picks.length);
+      choices.append(own);
+    }
     choices.hidden = false;
-    opener = first && festival ? 'kite_big_day' : first && !roof.days.length ? 'kite_first' : first && !roof.days.includes(today) ? 'kite_hello' : 'kite_pick';
-    void say(opener);
+    const opener = first && festival ? 'kite_big_day' : first && !roof.days.length ? 'kite_first' : first && !roof.days.includes(today) ? 'kite_hello' : 'kite_pick';
+    const visit = ++pickVisit;
+    const stillChoosing = () => view.open && phase === 'pick' && !studio && visit === pickVisit;
+    void say(opener).then(() => {
+      if (opener === 'kite_pick' || !stillChoosing()) return;
+      later(() => { if (stillChoosing()) void say('kite_pick'); }, 1100);
+    });
+    // The invitation is spoken once (above); after that the kites only sway.
+    let nudged = 0;
     later(function nudge() {
       if (phase !== 'pick') return;
+      if (studio) { later(nudge, 9000); return; } // she is drawing: nobody hurries her
       choices.classList.remove('is-nudged'); void choices.offsetWidth; choices.classList.add('is-nudged');
-      void say('kite_pick');
-      later(nudge, 9000);
-    }, 9000);
+      nudged += 1;
+      if (nudged < 5) later(nudge, 9000 * nudged);
+    }, 7600);
+  }
+
+  function drawOwn() {
+    if (phase !== 'pick' || studio) return;
+    choices.hidden = true;
+    hush();
+    sfx.play('sparkle');
+    studio = mineKit.openKitePaper(view, { marks: herMarks, onFly: (marks, sheet) => {
+      const from = { getBoundingClientRect: () => box };
+      const box = sheet.isConnected ? sheet.getBoundingClientRect() : { left: W * .42, top: H * .3, width: W * .16, height: H * .2 };
+      studio = null; herMarks = marks;
+      launch('mine', from);
+    } });
   }
 
   function launch(c, from) {
     if (phase !== 'pick') return;
+    hush();
     color = c;
     const fb = from.getBoundingClientRect(), box = view.getBoundingClientRect();
     mine.x = (fb.left - box.left + fb.width / 2) / W;
     mine.y = (fb.top - box.top + fb.height / 2) / H;
     mine.vx = 0; mine.vy = -300;
-    mineEl.replaceChildren(patang(c));
+    mineEl.replaceChildren(c === 'mine' ? mineKit.herKite(herMarks) : patang(c));
     mineEl.hidden = false;
     choices.hidden = true;
     phase = 'fly';
@@ -528,17 +565,27 @@ export function openKiteRoof(root, { onClose, showAlbum, date = seasonNow() }) {
     };
     if (p.aloud) {
       const beat = (level.beat || 750) * (p.early >= 3 ? 1.25 : 1);
-      const lead = p.first ? 950 : 450;
-      if (p.first) void say('kite_get_ready');
+      const first = p.first;
       p.first = false;
       const words = [['kite_gu_ek', 'digit_1'], ['kite_gu_be', 'digit_2'], ['kite_gu_tran', 'digit_3']];
-      words.forEach(([gu, en], i) => later(() => {
-        if (pech !== p) return;
-        kiteSound('tick');
-        ring.style.setProperty('--ring', String(1 - .22 * (i + 1)));
-        void sayFamily(gu, en);
-      }, lead + beat * i));
-      later(shine, lead + beat * 3);
+      // Each word is heard to its end before the next, and the ring closes with it. A slow
+      // clip only makes the count slower: the ring, the tick, the word and "Pull!" stay
+      // together. With the voice off the beat keeps the time. An early pull clears the
+      // timers, which leaves this round unfinished; count() then starts a new one.
+      const round = p.round = (p.round || 0) + 1;
+      const still = () => pech === p && p.round === round;
+      const pause = ms => new Promise(done => later(done, ms));
+      const heard = (said, least, most) => Promise.all([pause(least), Promise.race([said, pause(most)])]);
+      void (async () => {
+        await (first ? heard(say('kite_get_ready'), 950, 2400) : pause(450));
+        for (const [i, [gu, en]] of words.entries()) {
+          if (!still()) return;
+          kiteSound('tick');
+          ring.style.setProperty('--ring', String(1 - .22 * (i + 1)));
+          await heard(sayFamily(gu, en), beat, 1700);
+        }
+        if (still()) shine();
+      })();
     } else {
       if (p.first && firstWatch) { firstWatch = false; void say('kite_watch'); }
       const lead = p.first ? 2200 : 500;
@@ -567,7 +614,7 @@ export function openKiteRoof(root, { onClose, showAlbum, date = seasonNow() }) {
       kiteSound('rub');
       clearTimers();
       if (p.early >= 12) { p.dadaPulls = true; ring.hidden = true; void say('kite_dada_pull'); later(() => cut('dada'), 1400); return; }
-      if (p.early === 1 || p.early % 3 === 0) void say('kite_wait');
+      if ((p.early === 1 || p.early === 4) && waits < 2) { waits += 1; void say('kite_wait'); }
       if (p.early >= 3) p.aloud = true;
       later(count, 900);
     }
@@ -619,7 +666,7 @@ export function openKiteRoof(root, { onClose, showAlbum, date = seasonNow() }) {
     falling.replaceChildren(patang(r.color));
     falling.hidden = false;
     wake();
-    if (firstCatchCall) { firstCatchCall = false; later(() => say('kite_catch'), 1500); }
+    if (firstCatchCall) { firstCatchCall = false; later(() => { if (fall && !fall.done && phase === 'cut') void say('kite_catch'); }, 1500); }
   }
 
   function stepFall(dt, now) {
@@ -843,21 +890,22 @@ export function openKiteRoof(root, { onClose, showAlbum, date = seasonNow() }) {
     plate.hidden = true;
     const todays = [...hung.children].filter(el => el.dataset.day === today);
     const n = Math.min(10, todays.length);
-    void say('kite_count');
-    const step = 900;
-    for (let i = 0; i < n; i++) later(() => {
-      const el = todays[i];
-      el.classList.remove('is-counted'); void el.offsetWidth; el.classList.add('is-counted');
-      kiteSound('peg');
-      void say('digit_' + (i + 1));
-    }, 1900 + i * step);
-    const after = 1900 + n * step + 500;
+    const pause = ms => new Promise(done => later(done, ms));
+    const heard = (said, least, most) => Promise.all([pause(least), Promise.race([said, pause(most)])]);
     const full = roof.line.length >= LINE_GOAL && roof.line.length - keptOn(roof, today) < LINE_GOAL;
-    later(() => {
-      void say(full ? 'kite_line_full' : 'kite_bye');
+    void (async () => {
+      await heard(say('kite_count'), 1500, 3200);
+      for (let i = 0; i < n; i++) {
+        const el = todays[i];
+        el.classList.remove('is-counted'); void el.offsetWidth; el.classList.add('is-counted');
+        kiteSound('peg');
+        await heard(say('digit_' + (i + 1)), 820, 1700);
+      }
+      await pause(300);
       if (full) { sfx.play('cheer'); for (const id of cast) pose(id, CHEER[id] || 'looking', 2000); cheerHome(2000); }
-    }, after);
-    later(finish, after + 1800);
+      await heard(say(full ? 'kite_line_full' : 'kite_bye'), 1500, 3200);
+      finish();
+    })();
   }
 
   function finish() {
@@ -877,7 +925,7 @@ export function openKiteRoof(root, { onClose, showAlbum, date = seasonNow() }) {
   };
   view.addEventListener('pointerdown', event => {
     lastTouch = performance.now();
-    if (event.target.closest('.kite-home,.kite-album-open')) return;
+    if (event.target.closest('.kite-home,.kite-album-open,.kite-studio')) return;
     if (phase === 'pech') { press(performance.now()); return; }
     if (phase === 'cut' && fall && !fall.done) {
       const [x, y] = local(event);
@@ -906,19 +954,14 @@ export function openKiteRoof(root, { onClose, showAlbum, date = seasonNow() }) {
   });
   falling.addEventListener('click', catchFalling);
 
-  // The map behind the roof keeps its own timers; Pip must not talk over Dada.
-  let opener = null;
-  const offSay = bus.on?.('say:start', said => {
-    if (!view.open || !said?.key || !/^(ui_|discovery_welcome)/.test(said.key)) return;
-    hush();
-    if (opener && phase === 'pick') later(() => say(opener), 250);
-  });
+  let pickVisit = 0;
   // Taps on the roof are not taps on the valley map underneath it.
   for (const type of ['pointerdown', 'pointerup', 'pointermove', 'click', 'touchstart', 'touchend'])
     view.addEventListener(type, event => event.stopPropagation());
   view.addEventListener('close', () => {
-    offSay?.();
     clearTimers();
+    studio?.close(); studio = null;
+    hush(); // nobody on the roof goes on talking over the valley
     cancelAnimationFrame(raf);
     resize.disconnect();
     view.remove();
@@ -935,8 +978,9 @@ export function openKiteRoof(root, { onClose, showAlbum, date = seasonNow() }) {
     if (view.open) repaint(view);
   });
   const wait = ms => new Promise(ok => setTimeout(ok, ms));
-  Promise.all([loadRoof(), Promise.race([hasArt(patangArt('red')), wait(1500)])]).then(([saved, ok]) => {
+  Promise.all([loadRoof(), Promise.race([hasArt(patangArt('red')), wait(1500)]), withMine().then(kit => kit?.loadKite() || [])]).then(([saved, ok, drawn]) => {
     if (!view.open) return;
+    herMarks = drawn;
     if (ok === true && !painted) { painted = true; repaint(view); }
     roof = saved;
     measure();
