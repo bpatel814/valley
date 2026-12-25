@@ -20,6 +20,8 @@ import * as resume from "../state/resume.js";
 import * as perf from "../state/perf.js";
 import * as gallery from "./gallery.js";
 import { growthSection } from "../next/growth.js";
+import { growth, letterStages } from "../next/writing-memory.js";
+import { loadCrawl } from "../next/crawl/save.js";
 import { gatherToday } from "../next/today.js";
 import { openNews, whenText } from "../next/entry.js";
 import { BUILT_AT, CHANGES } from "../next/changes.js";
@@ -33,7 +35,7 @@ import { UPPER, LOWER, DIGITS } from "../data/letters.js";
 import { speakerFor } from "../data/phrases.js";
 import { COUNTER_LINES } from "../data/counter-lines.js";
 import { VALLEY_LINES } from "../data/valley-lines.js";
-import { FIRST_VOICES, firstUnrecorded } from "./first-voices.js";
+import { FIRST_VOICES, GUJARATI_VOICES, otherFamilyVoices, firstUnrecorded } from "./first-voices.js";
 import { createParentListeningPlayer, loadNarrationReview } from "./narration-review.js";
 import { valleyProfile } from "../data/valley-profiles.js";
 import { on as busOn, emit as busEmit } from "../world/bus.js";
@@ -85,8 +87,6 @@ import {
   requireStoredPlayStageScene,
 } from "../state/play-stage.js";
 
-import { MANDIR_LINES } from '../data/mandir-phrases.js';
-import { BA_LINES } from '../data/ba-phrases.js';
 import { MANDIR_KEY, mandirDays, flushMandirVisits, MANDIR_PUJA_KEY } from '../state/mandir.js';
 import { pujaRecord } from '../world/mandir-puja.js';
 import { DOCTOR_KEY, cleanDoctor, doctorProgressWords } from '../data/doctor.js';
@@ -678,29 +678,37 @@ function progressSection(refreshers) {
   const summary = h("p", { class: "rv-note" });
   let showAll = false;
 
+  // The new Valley's writing room keeps its own record of her letters. Both are hers, so both count here.
+  let written = null;
+  const childName = () => settings.get().valleyProfile === 'veer' ? 'VEER' : 'RAYNA';
+  const readNew = async () => { try { written = { name: await growth(childName()), letters: await letterStages(), flown: (await loadCrawl()).count }; paint(); } catch (_) { /* the older record still stands */ } };
   const paint = () => {
     const s = progress.get();
-    const name = settings.get().valleyProfile === 'veer' ? 'VEER' : 'RAYNA';
+    const name = childName();
     const record = s.words[name];
     // lastStages (Dec 10) has the points stage between the dots and blank paper.
     const stages = Array.isArray(record?.lastStages);
     const labels = stages ? ['full line', 'thin line', 'dots', 'points only', 'blank paper'] : ['full line', 'thin line', 'dots', 'copied a model'];
     const seen = stages ? record.lastStages : record?.lastGuides;
-    namePractice.textContent = seen
+    const mine = written?.name?.times ? written.name : null, now = Object.fromEntries((mine?.letters || []).map(l => [l.char, l.stage]));
+    const help = ['full line', 'thin line', 'dots', 'points only', 'blank paper'];
+    namePractice.textContent = mine
+      ? name + ' written ' + mine.times + (mine.times === 1 ? ' time' : ' times') + ' in the new Valley, ' + mine.alone + ' with no hint. Next time each letter gets: ' + [...name].map(ch => ch + ' (' + (help[now[ch]] || help[0]) + ')').join(' · ')
+      : seen
       ? 'Latest ' + name + ' · ' + seen.map((level, i) => name[i] + ' (' +
         (level === -1 ? 'shown how' : labels[level] || 'unrecorded') + ')').join(' · ')
       : 'Finish ' + name + ' with the unicorn to see the guide used for each letter.';
     const pool = showAll ? [...UPPER, ...LOWER, ...DIGITS] : UPPER;
     grid.textContent = "";
-    for (const ch of pool) grid.appendChild(letterChip(ch, s.letters[ch]));
+    for (const ch of pool) { const old = s.letters[ch], stage = written?.letters[ch]; grid.appendChild(letterChip(ch, stage > (old?.level || 0) ? { ...old, level: stage } : old)); }
     words.textContent = "";
     progress.WORDS.forEach((w, i) => words.appendChild(wordChip(w, s.words[w], i)));
-    const hatched = Object.keys(s.letters).filter((k) => s.letters[k].hatched).length;
+    const hatched = Object.keys(s.letters).filter((k) => s.letters[k].hatched).length + (written?.flown || 0);
     const today = todayNow().letters;
     summary.textContent = hatched + " butterflies hatched, " + s.unicorn.stripes +
       " of " + progress.WORDS.length + " unicorn stripes, " + s.stickers.length + " stickers. " + today + (today === 1 ? " letter" : " letters") + " written today.";
   };
-  refreshers.push(paint);
+  refreshers.push(() => { paint(); void readNew(); });
 
   const more = btn("show lowercase and numbers", () => {
     showAll = !showAll;
@@ -1092,20 +1100,23 @@ function playSection() {
   // One switch per activity inside a place (work order item 5, Nov 16 2026).
   const activityChoices = settings.activityChoices();
   const activityLabels = [
+    ["next-music", "Music treehouse"],
+    ["fire-rescue", "Elephant fire engine"],
+    ["toy-till", "Toy till"],
     ["discovery", "Puzzles"],
     ["treehouse", "Scrapbook"],
     ["town-tracks", "Town (trains and roads)"],
     ["water-garden", "Water garden"],
     ["play-stage", "Play stage"],
-    ["doctor", "Pretend clinic"],
-    ["animal-friends", "Cat friend"],
+    ["doctor", "Doctor Rayna"],
+    ["animal-friends", "Chellar the cat"],
     ["rolling-run", "Rolling hill"],
     ["river-run", "River"],
     ["toy-workshop", "Toy workshop"],
     ["build-lab", "Build a bridge"],
     ["picnic", "Café and picnic"],
     ["ice-cream-shop", "Ice cream shop"],
-    ["music-band", "Music"],
+    ["music-band", "Music band (the older room)"],
     ["picture-post", "Picture mail"],
     ["boo-hollow", "Ghost friends"],
   ];
@@ -1119,9 +1130,9 @@ function playSection() {
     row.querySelector(".rv-row-label").append(h("span", { class: "rv-row-hint", text: hint }));
     row.control.setAttribute("aria-label", row.control.getAttribute("aria-label") + ". " + hint);
   }
-  activities.push(toggle("Cat friend: the older full corner (move things, keep corners, garden visits) instead of hide and seek",
+  activities.push(toggle("Old Valley only, cat friend: the older full corner (move things, keep corners, garden visits) instead of hide and seek",
     s.catCornerFull === true, (v) => settings.set({ catCornerFull: v })));
-  activities.push(toggle("Family street outside Ba's house (folded away Dec 9): when on, Ba's window leads out to it",
+  activities.push(toggle("Family street outside Ba's house (old Valley only, folded away Dec 9): when on, Ba's window leads out to it",
     s.familyStreet === true, (v) => settings.set({ familyStreet: v })));
 
   const h3 = (text) => h("h3", { class: "rv-h3", text });
@@ -1292,6 +1303,63 @@ function narrationReviewSection() {
   return card("Narration review", [details], "rv-listening-card");
 }
 
+// The two short lists share the regular hold, preview, import and delete controls.
+// A reader filter only changes which cards are visible, never a recording ID.
+function voiceList(title, intro, items, gujarati = false) {
+  const list = h("div", { class: "rv-voice-rows rv-first-rows" });
+  const total = h("span", { class: "rv-fold-hint" });
+  const status = h("p", { class: "rv-note", attrs: { role: "status" } });
+  const position = h("span", { attrs: { "aria-live": "polite" } });
+  let current = 0, all = false, reader = "";
+  const selected = () => Array.from(list.children).filter(row => !reader || row.dataset.owner === reader);
+  const show = index => {
+    const cards = selected();
+    current = Math.max(0, Math.min(index, cards.length - 1));
+    for (const row of list.children) row.hidden = true;
+    cards.forEach((row, i) => { row.hidden = !all && i !== current; });
+    previous.disabled = all || !current;
+    next.disabled = all || current >= cards.length - 1;
+    position.textContent = all ? cards.length + " lines" : (current + 1) + " of " + cards.length;
+    expand.textContent = all ? "One at a time" : "Show all";
+    status.textContent = "";
+  };
+  const resume = () => show(firstUnrecorded(selected()));
+  const previous = btn("Back", () => show(current - 1), "rv-btn-soft");
+  const next = btn("Next", () => show(current + 1));
+  const expand = btn("Show all", () => { all = !all; show(current); }, "rv-btn-soft");
+  const filter = gujarati ? segmented([
+    { value: "", label: "Both" }, { value: "grandma", label: "Ba" }, { value: "grandpa", label: "Dada" },
+  ], reader, value => { reader = value; resume(); }) : null;
+  if (filter) {
+    filter.setAttribute("role", "group");
+    filter.setAttribute("aria-label", "Whose Gujarati lines to show");
+  }
+  const box = h("details", { class: "rv-fold rv-voice-group rv-first-voices " + (gujarati ? "rv-gujarati" : "rv-english") }, [
+    h("summary", {}, [h("span", { class: "rv-fold-title", text: title }), total]),
+    h("div", { class: "rv-fold-body" }, [
+      note(intro), filter,
+      h("div", { class: "rv-btn-row" }, [previous, position, next, expand]),
+      status, list,
+    ]),
+  ]);
+  box.open = gujarati;
+  const count = () => {
+    total.textContent = list.querySelectorAll(".is-saved").length + " of " + items.length + " recorded";
+  };
+  return { list, box, status, resume, count };
+}
+
+function familyScript(spec, state) {
+  const { speaker, reading, meaning, check } = spec.family;
+  return h("div", { class: "rv-voice-label rv-family-script" }, [
+    h("strong", { text: SPEAKER_LABELS[speaker] + " · " + spec.place }), state,
+    h("span", { class: "rv-voice-title", text: spec.label, attrs: { lang: /[\u0A80-\u0AFF]/.test(spec.label) ? "gu" : "hi" } }),
+    h("span", { class: "rv-reading", text: reading }),
+    h("span", { class: "rv-meaning", text: meaning }),
+    check ? h("strong", { class: "rv-check", text: check }) : null,
+  ]);
+}
+
 function voicesSection(refreshers) {
   let disposed = false, paintSerial = 0, rowHolds = [];
   const retireHolds = () => { rowHolds.forEach(hold => hold.destroy()); rowHolds = []; };
@@ -1304,39 +1372,13 @@ function voicesSection(refreshers) {
   const HELLO = "Hello, praise and her name";
   const openGroups = new Set([HELLO]);
   const firstKeys = new Set(FIRST_VOICES.map(line => line.key()));
-  const firstRows = h("div", { class: "rv-voice-rows rv-first-rows" });
-  const firstCount = h("span", { class: "rv-fold-hint" });
-  const firstStatus = h("p", { class: "rv-note", attrs: { role: "status" } });
-  const position = h("span", { attrs: { "aria-live": "polite" } });
-  let current = 0, all = false;
-  const show = (index) => {
-    const lines = Array.from(firstRows.children);
-    current = Math.max(0, Math.min(index, lines.length - 1));
-    lines.forEach((row, n) => { row.hidden = !all && n !== current; });
-    previous.disabled = all || !current;
-    next.disabled = all || current >= lines.length - 1;
-    position.textContent = all ? "All lines" : (current + 1) + " of " + lines.length;
-    expand.textContent = all ? "One at a time" : "Show all";
-    firstStatus.textContent = "";
-  };
-  const previous = btn("Back", () => show(current - 1), "rv-btn-soft");
-  const next = btn("Next", () => show(current + 1));
-  const expand = btn("Show all", () => { all = !all; show(current); }, "rv-btn-soft");
-  const first = h("details", { class: "rv-fold rv-voice-group rv-first-voices" }, [
-    h("summary", {}, [h("span", { class: "rv-fold-title", text: "Nobody says these yet" }), firstCount]),
-    h("div", { class: "rv-fold-body" }, [
-      note("About five minutes. Anyone can read these. Ba can use Gujarati if she likes. Hold to record, release to save here on this device, then tap Next."),
-      h("div", { class: "rv-btn-row" }, [previous, position, next, expand]),
-      firstStatus, firstRows,
-    ]),
-  ]);
-  first.open = true;
-  const firstGroup = {
-    list: firstRows,
-    count: () => {
-      firstCount.textContent = firstRows.querySelectorAll(".is-saved").length + " of " + FIRST_VOICES.length + " recorded";
-    },
-  };
+  const gujarati = voiceList("ગુજરાતી · Ba and Dada",
+    "Choose a reader or take turns. Hold to record, release to save on this device, then tap Next. Say it the way you do at home.",
+    GUJARATI_VOICES, true);
+  const english = voiceList("Nobody says these yet",
+    "About five minutes. Anyone can read these. Ba can use Gujarati if she likes. Hold to record, release to save here on this device, then tap Next.",
+    FIRST_VOICES);
+  const shortLists = [gujarati, english];
   const status = h("p", { class: "rv-note" });
 
   const paintRows = async () => {
@@ -1344,8 +1386,7 @@ function voicesSection(refreshers) {
     const mod = await recorder();
     if (disposed || visit !== paintSerial) return;
     rows.textContent = "";
-    const familyLines=Object.entries({...BA_LINES,...MANDIR_LINES}).filter(([,line])=>line.speaker===speaker)
-      .map(([id,line])=>({key:()=>id,label:`${id.startsWith('ba_')?'Ba’s house':'Mandir'} · ${line.text} (${line.reading}) · ${line.meaning}`}));
+    const familyLines = otherFamilyVoices(speaker);
     const records = speaker === 'guide' ? [] : speaker === 'grandpa'
       ? familyLines : [...familyLines, ...VOICE_KEYS];
     // Keep the shared prompts in one place. A new take uses the same
@@ -1372,15 +1413,16 @@ function voicesSection(refreshers) {
       return group;
     };
     const ready = [], mainStatus = status;
-    firstRows.textContent = "";
-    for (const spec of [...FIRST_VOICES, ...records]) {
-      const status = spec.first ? firstStatus : mainStatus;
+    for (const group of shortLists) group.list.textContent = "";
+    for (const spec of [...GUJARATI_VOICES, ...FIRST_VOICES, ...records]) {
       const key = spec.key(speaker);
       const who = storeSpeaker(key, speaker);
       const full = typeof spec.label === "function" ? spec.label(speaker) : spec.label;
       const placed = /^(Ba’s house|Mandir|Halloween|Shop|Writing)(?: ·|:) (.+)$/.exec(full);
       const label = placed ? placed[2] : full;
-      const group = spec.first ? firstGroup : groupOf(spec.place || (placed ? placed[1] : HELLO));
+      const group = spec.first ? english : GUJARATI_VOICES.includes(spec) ? gujarati
+        : groupOf(spec.place || (placed ? placed[1] : HELLO));
+      const status = group.status || mainStatus;
       const dot = h("span", { class: "rv-rec-dot" });
       const state = h("span", { class: "rv-voice-state", text: "" });
       const recBtn = h("button", {
@@ -1467,10 +1509,10 @@ function voicesSection(refreshers) {
         delBtn.disabled = !has;
         group.count();
       };
-      if (spec.first) ready.push(refreshRow()); else refreshRow();
+      if (group.resume) ready.push(refreshRow()); else refreshRow();
 
-      group.list.appendChild(h("div", { class: "rv-voice-row", attrs: { "data-voice-key": key } }, [
-        h("div", { class: "rv-voice-label" }, [
+      group.list.appendChild(h("div", { class: "rv-voice-row", attrs: { "data-voice-key": key, "data-owner": who } }, [
+        spec.family ? familyScript(spec, state) : h("div", { class: "rv-voice-label" }, [
           h("span", { class: "rv-voice-title", text: label }),
           state,
           spec.first ? h("span", { class: "rv-first-hint", text: spec.first.who + " · " + spec.first.hint })
@@ -1483,7 +1525,7 @@ function voicesSection(refreshers) {
     }
     await Promise.all(ready);
     if (disposed || visit !== paintSerial) return;
-    show(firstUnrecorded(Array.from(firstRows.children)));
+    for (const group of shortLists) group.resume();
     if (!mod) status.textContent = "Recording is not available on this device.";
     else if (micMessage) status.textContent = micMessage;
   };
@@ -1520,8 +1562,8 @@ function voicesSection(refreshers) {
   );
 
   return card("Voices", [
-    first,
-    note("Pick who is speaking, then hold to record or import a family-made audio file. Ten seconds each for recordings. Files must be WebM, MP3, M4A, OGG, or WAV and under 5 MB."),
+    gujarati.box, english.box,
+    note("More lines, including the kite roof, are under each speaker below. Hold to record for up to ten seconds or import family audio under 5 MB in WebM, MP3, M4A, OGG or WAV."),
     tabs, shared, rows, status,
     h("h3", { class: "rv-h3", text: "Whose voice does Rayna hear first" }),
     prefer,

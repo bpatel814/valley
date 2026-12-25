@@ -165,6 +165,9 @@ export async function growth(word) {
     letters: [...new Set(id)].map(char => ({ char, ...letterRow(char) })) };
 }
 
+/** For the parent view: how far each letter she has written here has come, by letter. */
+export async function letterStages() { await ready(); return Object.fromEntries(Object.entries(shelf.letters).filter(([, l]) => l.alone + l.mended + l.helped > 0).map(([char, l]) => [char, l.stage])); }
+
 /** Every word she has finished here, newest writing last. */
 export async function written() { await ready(); return Object.keys(shelf.words); }
 

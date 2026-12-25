@@ -45,12 +45,15 @@ class Shop {
   /** One calm voice: a hint is one short line, at most twice for any one task, and never
    * while her hand is moving. After that the picture does the talking (Balk, Dec 24). */
   steer(key, job = false) { const k = job ? 'job' : 'fix'; this.told ||= {}; if (this.held || this.bench?.held || (this.told[k] || 0) >= 2) return; this.told[k] = (this.told[k] || 0) + 1; return this.say(key); }
-  // Play the scanner immediately. Give a short item name room to finish
-  // before the number. A newer instruction always wins.
+  /** Until a line is over. One that never comes is not waited for; one that came late, on a slow
+   * first visit, still gets to finish instead of being cut by the next. */
+  heard(line) { return Promise.race([line, this.wait(3200, true).then(async () => { for (let i = 0; i < 16 && this.alive && speech.isSpeaking(); i++) await this.wait(150, true); })]); }
+  // Play the scanner immediately. The name of the thing is finished before the number (it is
+  // little more than a second long). Of two quick beeps only the newest number is said.
   async count(n) {
-    const line = this.latestLine;
-    if (this.naming) await Promise.race([line, this.wait(480)]);
-    if (this.alive && this.latestLine === line) this.say(n <= 5 ? 'mkt_count_' + n : 'digit_' + n);
+    const line = this.latestLine, run = this.countRun = (this.countRun || 0) + 1;
+    if (this.naming) await Promise.race([line, this.wait(1500, true)]);
+    if (this.alive && run === this.countRun && this.latestLine === line) this.say(n <= 5 ? 'mkt_count_' + n : 'digit_' + n);
   }
   /** A number out loud: Ba and Dada count in Gujarati. A line nobody has recorded yet is passed over. */
   async number(n, asking = false) {
@@ -112,24 +115,25 @@ class Shop {
   // ------------------------------------------------------------------ the shutter
   paintSign() { if (this.emblem) this.emblem.hidden = !!this.save?.sign?.length; const w = this.W * .6 * .92, h = this.H * .474 * .8; printMarks(this.shutterSign, this.save?.sign || [], { width: w, height: h }); }
   wireShutter() {
-    let from = null, up = 0, id = null;
-    const show = (y, quick) => { this.shutter.style.transition = quick ? 'none' : ''; this.shutter.style.transform = `translateY(${-y}px)`; };
+    let from = null, up = 0, id = null; this.ajar = 0; // how far a tap has left it open, as a share of its height
+    const show = (y, quick) => { this.shutter.style.transition = quick ? 'none' : ''; this.shutter.style.transform = `translateY(calc(${-this.ajar * 100}% - ${y}px))`; };
     const done = () => { if (this.phase !== 'shut') return; this.phase = 'opening'; this.liftShutter(); this.play('market_open'); this.shutter.classList.add('is-up'); void this.open(); };
     this.shutter.addEventListener('pointerdown', e => { if (this.phase !== 'shut' || this.signPaper) return; from = e.clientY; up = 0; id = e.pointerId; try { this.shutter.setPointerCapture(id); } catch { /* synthetic */ } this.play('market_pick'); });
     this.shutter.addEventListener('pointermove', e => {
       if (from === null || e.pointerId !== id) return;
       const was = up; up = Math.max(0, from - e.clientY); show(up, true);
       if (Math.floor(up / 46) !== Math.floor(was / 46)) this.play('tap');
-      if (up > this.H * .42) { from = null; done(); }
+      if (up > this.H * (.42 - this.ajar)) { from = null; done(); }
     });
-    const end = () => { if (from === null) return; from = null; if (up > this.H * .2) done(); else { show(0); if (up > 6) this.play('shop_thunk'); else this.nudge(); } };
+    const end = () => { if (from === null) return; from = null; if (up > this.H * .2) done(); else { if (up > 6) show(0); if (up > 6) this.play('shop_thunk'); else this.nudge(); } };
     this.shutter.addEventListener('pointerup', end); this.shutter.addEventListener('pointercancel', end);
     this.pull.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') done(); });
   }
   // Up is up at any size: a share of its own height, so turning the iPad never drops it back into view.
   liftShutter() { this.shutter.style.transition = ''; this.shutter.style.transform = 'translateY(-108%)'; }
-  // A tap lifts it a hand's width and lets it fall: it wants to be pulled.
-  nudge() { this.shutter.animate?.([{ transform: 'translateY(0)' }, { transform: `translateY(${-this.H * .16}px)`, offset: .45, easing: 'ease-in' }, { transform: 'translateY(0)' }], { duration: 760, easing: 'ease-out' }); this.play('shop_rattle'); this.taps = (this.taps || 0) + 1; if (this.taps >= 3) { this.taps = 0; this.phase = 'opening'; this.liftShutter(); this.play('market_open'); void this.open(); } }
+  // A tap leaves it a little way up, with the shop showing underneath: it wants to be pulled.
+  // A second tap lifts it further, and a third is as good as a pull.
+  nudge() { this.play('shop_rattle'); this.taps = (this.taps || 0) + 1; this.ajar = this.taps === 1 ? .17 : .3; this.shutter.style.transition = ''; this.shutter.style.transform = `translateY(${-this.ajar * 100}%)`; if (this.taps >= 3) { this.taps = 0; this.phase = 'opening'; this.liftShutter(); this.play('market_open'); void this.open(); } }
   async open() { await this.wait(420); if (this.alive) await this.welcome(waitingAt(this.save).who); }
 
   // ------------------------------------------------------------------ a customer
@@ -173,7 +177,7 @@ class Shop {
     const hello = this.shutterAsked ? Promise.resolve() : this.say('mkt_' + this.order.who + '_hello');
     this.shutterAsked = false;
     this.play('knock');
-    await Promise.all([this.wait(760), Promise.race([hello, this.wait(3200, true)])]);
+    await Promise.all([this.wait(760), this.heard(hello)]);
   }
   /** The order, one thing at a time, each named as it lands. It stays in reach on the slip. */
   async ask(short = false) {
@@ -190,7 +194,7 @@ class Shop {
       c.classList.remove('is-off'); this.play('place');
       const count = cells.filter(x => x.dataset.good === last).length;
       if (n === 1 && count > 1 && !short && !this.held && !this.bag.length && !this.pending) {
-        await Promise.race([this.say('mkt_want_' + last), this.wait(3200, true)]);
+        await this.heard(this.say('mkt_want_' + last));
         if (!this.alive || this.phase !== 'shop') break;
       }
       const line = count === 1 ? 'mkt_want_' + last : 'mkt_count_' + Math.min(5, n);
@@ -577,7 +581,7 @@ class Shop {
   }
   /** Closing: the shutter comes down with today's bags in front of it, and room for her own sign. */
   async shut() {
-    this.setPhase('shut'); this.play('market_close'); this.shutter.classList.remove('is-up'); this.shutter.style.transition = ''; this.shutter.style.transform = 'translateY(0)'; await this.wait(700); if (!this.alive) return;
+    this.setPhase('shut'); this.play('market_close'); this.shutter.classList.remove('is-up'); this.shutter.style.transition = ''; this.shutter.style.transform = 'translateY(0)'; this.ajar = this.taps = 0; await this.wait(700); if (!this.alive) return;
     const row = el('mk-today'); for (const b of this.save.bags.slice(-5)) { const one = el('mk-today-bag'), ink = el('mk-bag-ink', 'canvas'); one.append(pic(shopArt('bag')), ink); Object.assign(ink.style, { left: BAG_FACE.x * 100 + '%', top: BAG_FACE.y * 100 + '%', width: BAG_FACE.w * 100 + '%', height: BAG_FACE.h * 100 + '%' }); row.append(one); requestAnimationFrame(() => printMarks(ink, b.marks, { width: ink.clientWidth || 90, height: ink.clientHeight || 60 })); }
     this.root.append(row); this.today = row; this.play('market_stamp');
     // Her sign: she can draw right on the shutter. It is there the next time she comes.

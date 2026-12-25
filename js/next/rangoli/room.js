@@ -299,8 +299,8 @@ class Step {
   }
   /** One flame, and it runs both ways round. */
   light(l) {
-    if (l.lit) { l.n.animate?.([{ scale: '1' }, { scale: '1.18' }, { scale: '1' }], { duration: 300 }); this.play('twinkle'); return; } if (this.lighting) return; this.lighting = true; const same = this.lamps.filter(x => !x.lit), a0 = Math.atan2(l.y - MID, l.x - MID), away = x => Math.abs(Math.atan2(Math.sin(Math.atan2(x.y - MID, x.x - MID) - a0), Math.cos(Math.atan2(x.y - MID, x.x - MID) - a0)));
-    same.sort((a, b) => away(a) - away(b)); this.play('mandir_wick'); same.forEach((x, i) => this.later(() => { x.lit = true; x.n.classList.add('is-lit'); pluck(i % 8, .5); this.setNight(.3 + .4 * (i + 1) / same.length); this.drawShade(); if (i === same.length - 1) { this.lighting = false; this.now.lit = true; void this.evening(); } }, 260 + i * 150));
+    if (l.lit) { l.n.animate?.([{ scale: '1' }, { scale: '1.18' }, { scale: '1' }], { duration: 300 }); this.play('twinkle'); return; } if (this.lighting) return; this.lighting = true; const first = this.counts(), same = this.lamps.filter(x => !x.lit), a0 = Math.atan2(l.y - MID, l.x - MID), away = x => Math.abs(Math.atan2(Math.sin(Math.atan2(x.y - MID, x.x - MID) - a0), Math.cos(Math.atan2(x.y - MID, x.x - MID) - a0)));
+    same.sort((a, b) => away(a) - away(b)); this.play('mandir_wick'); same.forEach((x, i) => this.later(() => { x.lit = true; x.n.classList.add('is-lit'); pluck(i % 8, .5); this.setNight(.3 + .4 * (i + 1) / same.length); this.drawShade(); if (i === same.length - 1) { this.lighting = false; void this.evening(first); } }, 260 + i * 150));
   }
   setNight(v) { this.dark = v; const night = v > .5; this.root.classList.toggle('is-evening', night); const face = night ? poseArt('ba', 'clapping-barefoot') : HERE + 'ba-pour.webp'; if (!this.baPic.src.endsWith(face)) this.baPic.src = face; this.drawShade(); }
   drawShade(t = 0) {
@@ -311,8 +311,12 @@ class Step {
     g.globalCompositeOperation = 'source-over'; if (some) { const h = g.createRadialGradient(MID, MID, 40, MID, MID, 620); h.addColorStop(0, `rgba(255,176,70,${.1 * some})`); h.addColorStop(1, 'rgba(255,150,50,0)'); g.fillStyle = h; g.fillRect(-200, -200, 1400, 1400); }
     for (const [i, l] of this.lamps.entries()) if (l.lit) { const r = 120 + Math.sin(t / 110 + i) * 7, h = g.createRadialGradient(l.x, l.y - 12, 2, l.x, l.y - 12, r); h.addColorStop(0, 'rgba(255,196,84,.42)'); h.addColorStop(1, 'rgba(255,170,60,0)'); g.fillStyle = h; g.fillRect(l.x - r, l.y - r - 12, r * 2, r * 2); }
   }
-  async evening() {
-    const first = !this.now.done; this.now.done = true; if (first) { this.now.day = session.today(); void import('../asks.js').then(x => x.bring('rangoli', this.now)).catch(() => {}); this.s.made++; if ((this.joined || 0) >= 2) this.s.rung = Math.min(5, this.s.rung + 1); this.joined = 0; } this.save(); this.dots = []; this.lampReady(); this.busy = true; this.play('mandir_done');
+  /** One flame was her part; the rest of the lamps catch it by themselves. */
+  counts() {
+    const first = !this.now.done; this.now.done = this.now.lit = true; if (first) { this.now.day = session.today(); void import('../asks.js').then(x => x.bring('rangoli', this.now)).catch(() => {}); this.s.made++; if ((this.joined || 0) >= 2) this.s.rung = Math.min(5, this.s.rung + 1); this.joined = 0; } this.save(); return first;
+  }
+  async evening(first) {
+    this.dots = []; this.lampReady(); this.busy = true; this.play('mandir_done');
     const come = first ? ['dada', 'mama', 'veer', 'daddy', 'hiralba'].slice(0, 4) : ['dada', 'mama']; for (const [i, who] of come.entries()) { await this.wait(i ? 420 : 500); if (!this.alive) return; this.bring(who, i); }
     await this.wait(1700); if (!this.alive) return; for (const p of this.people) p.cheer(); this.play('cheer'); this.hopBa(); await this.wait(2100); if (!this.alive) return; this.busy = false; if (first) void this.chellar(catPlan(this.s.made, this.s.cat)); else this.later(() => this.sendAll(), 5000);
   }

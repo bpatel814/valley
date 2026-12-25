@@ -13,6 +13,7 @@ import { onPress } from '../shop/press.js';
 import { Paper, printMarks } from '../shop/paper.js';
 import { PRICES, COINS, BELT, MAX_RECEIPTS, MAX_DRAWN, loadTill, saveTill, ringUp, payIn, changeCoins, totalOf, nextToys, toyArt } from './book.js';
 import { tillLayout } from './layout.js';
+import { IPAD_CORNER_DROP } from '../../engine/immersive.js';
 
 const ART = 'assets/art/final/next/till/', COIN = 'assets/art/final/next/shop/coin';
 const el = (cls, tag = 'div') => Object.assign(document.createElement(tag), { className: cls });
@@ -65,17 +66,19 @@ class Till {
     this.toys = Array.from({ length: BELT }, () => null);
     this.eye.addEventListener('pointerdown', e => this.touchEye(e)); r.addEventListener('pointerdown', e => this.down(e)); r.addEventListener('pointermove', e => this.move(e)); for (const t of ['pointerup', 'pointercancel']) r.addEventListener(t, e => this.up(e, t !== 'pointerup'));
     r.addEventListener('contextmenu', e => e.preventDefault()); r.addEventListener('pointerdown', () => { this.quiet = performance.now(); this.stopHint(); }, true);
-    this.observer = new ResizeObserver(() => this.arrange()); this.observer.observe(r); this.arrange();
+    this.observer = new ResizeObserver(() => this.arrange()); this.observer.observe(r); this.chrome = new MutationObserver(() => this.arrange()); this.chrome.observe(document.documentElement, { attributes: true, attributeFilter: ['data-ipad-chrome'] }); this.arrange();
     if (!this.s.belt.length || this.s.belt.every(t => t === null)) this.s.belt = nextToys(this.s.drawn); this.fillBelt(); this.show(); this.drawReceipt(); this.drawHook();
     if (this.s.phase === 'pay') this.openDrawer(true); this.mark(); this.quiet = performance.now(); this.hints = 0; this.idle = setInterval(() => this.hint(), 700); r.dataset.ready = 'true';
   }
   btn(cls, label, act) { const b = el(cls, 'button'); b.type = 'button'; b.setAttribute('aria-label', label); onPress(b, act); this.root.append(b); return b; }
   arrange() {
-    const W = this.root.clientWidth, H = this.root.clientHeight; if (!W || !H) return; const L = this.L = tillLayout(W, H); this.W = W; this.H = H; this.root.classList.toggle('is-tall', L.tall);
+    const W = this.root.clientWidth, H = this.root.clientHeight; if (!W || !H) return; const L = this.L = tillLayout(W, H, { aside: document.documentElement.dataset.ipadChrome === 'fullscreen' ? IPAD_CORNER_DROP : 0 }); this.W = W; this.H = H; this.root.classList.toggle('is-tall', L.tall);
     for (const k of ['panel', 'screen', 'eye', 'heart', 'pencil', 'hook', 'belt', 'drawer', 'purse', 'crank', 'shop']) put(this[k], L[k]); L.keys.forEach((r, i) => put(this.keys[i], r)); put(this.slot, { ...L.receipt, x: L.receipt.x - 12, w: L.receipt.w + 24, y: L.receipt.y - 14, h: 28 }); put(this.paper, L.receipt);
     this.root.style.setProperty('--k', L.keys[0].w + 'px'); this.placeToys(); this.show(); this.fitCard?.();
   }
-  save() { void saveTill(this.s); }
+  /** Paid is paid: once the last coin is in, a page that closes finds the receipt torn off already. */
+  get kept() { return this.owed ? { ...this.s, receipts: this.owed, items: [], paid: 0, phase: 'ring' } : this.s; }
+  save() { void saveTill(this.kept); }
   mark() { this.root.dataset.phase = this.s.phase; this.keys.forEach((k, i) => k.classList.toggle('is-on', PRICES[i] === this.s.price)); this.heart.classList.toggle('is-ready', this.s.phase === 'ring' && this.s.items.length > 0); }
 
   // ------------------------------------------------------------------ how much
@@ -141,7 +144,7 @@ class Till {
   /** Off it comes, any time she likes. A torn receipt always starts a new customer. */
   async tear(at) {
     if (!this.s.items.length || this.tearing) return; this.tearing = true; const items = this.s.items, r = this.L.receipt, clone = this.paper.cloneNode(true); clone.classList.add('is-torn'); put(clone, r); this.air.append(clone); clone.querySelectorAll('canvas').forEach((c, i) => { const src = this.paper.querySelectorAll('canvas')[i]; c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0); });
-    this.play('market_stamp'); this.play('draw'); this.s.receipts = [...this.s.receipts, { items, at: Date.now() }].slice(-MAX_RECEIPTS); this.s.items = []; this.s.paid = 0; if (this.s.phase === 'pay') this.closeDrawer(); this.s.phase = 'ring'; this.save(); this.paper.style.transform = ''; this.drawReceipt(); this.show(); this.mark();
+    this.play('market_stamp'); this.play('draw'); this.s.receipts = this.owed || [...this.s.receipts, { items, at: Date.now() }].slice(-MAX_RECEIPTS); this.owed = null; this.s.items = []; this.s.paid = 0; if (this.s.phase === 'pay') this.closeDrawer(); this.s.phase = 'ring'; this.save(); this.paper.style.transform = ''; this.drawReceipt(); this.show(); this.mark();
     const to = mid(this.L.hook); if (!calm() && clone.animate) await clone.animate([{ transform: 'none' }, { transform: `translate(${(at.x - r.x - r.w / 2) * .4}px,60px) rotate(9deg)`, offset: .3 }, { transform: `translate(${to.x - r.x - r.w / 2}px,${to.y - r.y - r.h / 2}px) rotate(-14deg) scale(.18)` }], { duration: 760, easing: 'ease-in-out' }).finished.catch(() => {}); clone.remove(); if (!this.alive) return; this.drawHook(); this.hop(this.hook); this.play('place'); this.tearing = false;
   }
   drawHook() { this.hung.replaceChildren(...this.s.receipts.slice(-3).map((_, i) => { const p = el('tl-hung-one'); p.style.rotate = (i - 1) * 9 + 'deg'; return p; })); this.hook.classList.toggle('is-empty', !this.s.receipts.length); }
@@ -161,7 +164,7 @@ class Till {
   closeDrawer() { this.drawer.classList.remove('is-open'); this.purse.classList.remove('is-open'); this.play('shop_slot'); }
   lay(c) { const n = pic(coinArt(c), 'tl-lying'), k = COINS.indexOf(c), same = this.inDrawer.querySelectorAll(`[data-c="${c}"]`).length; n.dataset.c = c; Object.assign(n.style, { left: 19 + k * 30.5 + ((same * 37) % 13 - 6) + '%', top: 26 + ((same * 23) % 30) + '%' }); this.inDrawer.append(n); return n; }
   async dropCoin(n, coin, from) {
-    if (this.s.phase !== 'pay') { n.remove(); return; } const due = totalOf(this.s.items), r = payIn(due, this.s.paid, coin); this.s.paid = r.paid; if (!r.done) this.save(); const k = COINS.indexOf(coin), d = this.L.drawer, to = { x: d.x + d.w * (.2 + k * .3), y: d.y + d.h * .42 };
+    if (this.s.phase !== 'pay') { n.remove(); return; } const due = totalOf(this.s.items), r = payIn(due, this.s.paid, coin); this.s.paid = r.paid; if (r.done) this.owed ||= [...this.s.receipts, { items: [...this.s.items], at: Date.now() }].slice(-MAX_RECEIPTS); this.save(); const k = COINS.indexOf(coin), d = this.L.drawer, to = { x: d.x + d.w * (.2 + k * .3), y: d.y + d.h * .42 };
     await this.fly(n, from, to, { ms: 260, arc: 60 }); n.remove(); if (!this.alive) return; this.lay(coin); this.play('shop_coin'); this.show(); this.hop(this.num); if (!r.done) { this.number(due - r.paid); return; }
     if (this.finishing) return; this.finishing = true; await this.wait(260); if (!this.alive) return; await this.paid(r.change);
   }
@@ -185,8 +188,8 @@ class Till {
   // ------------------------------------------------------------------ if nothing happens
   hint() { if (!this.alive || document.hidden || this.held || this.card || this.finishing || this.hints >= 2 || performance.now() - this.quiet < 7500) return; this.hints++; this.quiet = performance.now(); const n = this.s.phase === 'pay' ? this.purse.firstChild : this.s.items.length >= 3 ? this.heart : this.eye; this.hinted = n; n?.classList.add('tl-look'); setTimeout(() => this.stopHint(), 3200); }
   stopHint() { this.hinted?.classList.remove('tl-look'); this.hinted = null; }
-  async leave() { if (this.s) { const keep = { ...this.s }; delete keep.half; await saveTill(keep); } }
-  destroy() { this.alive = false; clearInterval(this.idle); for (const t of this.timers) clearTimeout(t); if (this.held?.raf) cancelAnimationFrame(this.held.raf); this.observer?.disconnect(); this.sheetPaper?.destroy(); this.home?.destroy?.(); this.mute?.destroy?.(); speech.cancel?.(); this.root?.remove(); }
+  async leave() { if (this.s) { const keep = { ...this.kept }; delete keep.half; await saveTill(keep); } }
+  destroy() { this.alive = false; clearInterval(this.idle); for (const t of this.timers) clearTimeout(t); if (this.held?.raf) cancelAnimationFrame(this.held.raf); this.observer?.disconnect(); this.chrome?.disconnect(); this.sheetPaper?.destroy(); this.home?.destroy?.(); this.mute?.destroy?.(); speech.cancel?.(); this.root?.remove(); }
 }
 
 let game = null;

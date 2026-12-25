@@ -23,7 +23,7 @@ export function sharePrasad(room, turn, done) {
   if (!calm) plate.animate?.([{ translate: '0 -140px', opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 520, easing: 'ease-out' }); void room.say('share');
 
   /** Two short rows on the plate, the front one lower. */
-  function lay(b, i, n) { const back = Math.floor(n / 2), row = i < back ? 0 : 1, many = row ? n - back : back, k = row ? i - back : i; b.style.left = 50 - 8.5 + (k - (many - 1) / 2) * 16 + '%'; b.style.top = n === 1 ? '24%' : row ? '35%' : '10%'; }
+  function lay(b, i, n) { const back = Math.floor(n / 2), row = i < back ? 0 : 1, many = row ? n - back : back, k = row ? i - back : i; b.style.left = 50 - 9.5 + (k - (many - 1) / 2) * 18.4 + '%'; b.style.top = n === 1 ? '24%' : row ? '37%' : '7%'; }
   async function next() {
     if (over || !room.alive) return; at++; busy = true; if (at >= eat.length) return hers(); now = eat[at];
     if (!room.people.has(now)) { room.addPerson(now, { here: false }); sfx.play('patter'); await room.wait(700); } else if (now === guest) { const p = room.people.get(now); p.b.style.visibility = ''; }

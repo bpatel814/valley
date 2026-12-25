@@ -1,6 +1,7 @@
 // Where the big till's parts stand, on any screen. Pure: rectangles in CSS pixels.
 const box = (x, y, w, h) => ({ x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) });
-export function tillLayout(W, H) {
+/** `aside`: how far the shop button steps to the right in full screen (js/engine/immersive.js). */
+export function tillLayout(W, H, { aside = 0 } = {}) {
   const tall = H > W * 1.05, out = { tall };
   if (tall) {
     const beltH = H * .165; out.belt = box(0, H - beltH, W, beltH);
@@ -23,5 +24,7 @@ export function tillLayout(W, H) {
   }
   const b = out.belt, ch = b.h * .84, cw = Math.min(b.w * (tall ? .17 : .095), ch * .62); out.crank = box(b.w - cw - b.w * .012, b.y + b.h * .06, cw, ch);
   out.shop = tall ? box(W * .155, H * .018, W * .115, W * .115) : box(W * .108, H * .02, H * .118, H * .118);
+  // On its side the display stands beside that button, and gives way when it steps along.
+  if (aside && !tall) { const x = Math.max(out.screen.x, out.shop.x + out.shop.w + aside + 16); out.screen = box(x, out.screen.y, out.screen.x + out.screen.w - x, out.screen.h); }
   return out;
 }

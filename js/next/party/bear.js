@@ -7,13 +7,14 @@
 // only pretending, and it is everybody else who goes up.
 import { make, press, PENCIL, ART } from './place.js';
 import { thing, letterSVG } from './things.js';
-import { ROPE } from './band.js';
 
 const BEAR = pose => ART + 'next/party/bear-' + pose + '.webp', CAT = { sit: 'stories/black-cat', crouch: 'gags/chellar-crouch', pounce: 'gags/chellar-pounce', roll: 'gags/chellar-roll' };
 // x, foot, height: on its side, upright, on an upright phone.
 const AT = {
   hiralba: [[10, 93, 43], [15, 86, 36], [13, 83, 26]], table: [[48, 84, 18], [50, 72, 17], [50, 75, 12.4]], cake: [[48, 70.5, 18], [50, 58.3, 17.5], [50, 65, 13]], bag: [[27, 97, 23], [22, 98.5, 18], [22, 98, 13]], bear: [[78, 95.5, 37], [77, 97.5, 32], [77, 97, 23]], cat: [[64, 94, 15], [48, 96, 13], [57, 96, 9.5]],
-  ba: [[36, 81, 40], [27, 70, 34], [30, 73, 25]], dada: [[48, 81, 41], [50, 70, 35], [50, 73, 26]], mama: [[60, 81, 40], [73, 70, 34], [70, 73, 25]], onTable: [[48, 80, 30], [50, 69.5, 26], [50, 73, 19]],
+  ba: [[36, 81, 40], [27, 70, 34], [30, 73, 25]], dada: [[48, 81, 41], [50, 70, 35], [50, 73, 26]], mama: [[60, 81, 40], [73, 70, 34], [70, 73, 25]], onTable: [[53.5, 80, 30], [62, 69.5, 26], [62, 73, 19]],
+  // Once they have jumped up, the three at the table stand apart, so nobody's face is behind Bear.
+  apart: { ba: [[35, 81, 40], [16, 70, 34], [29, 73, 25]], dada: [[44, 81, 41], [39, 70, 35], [46, 73, 26]], mama: [[62, 81, 40], [84, 70, 34], [78, 73, 25]] },
   // These four hide behind the yard wall, with only their hair showing.
   behind: { hiralba: [[9, 73, 41], [12, 50, 31], [15, 69, 25]], veer: [[25, 63, 39], [37, 43, 32], [35, 64, 25]], ishan: [[72, 63, 47], [64, 42, 40], [66, 64, 32]], daddy: [[90, 73, 42], [88, 50, 32], [87, 69, 26]] },
 };
@@ -21,6 +22,9 @@ const ALL = ['ba', 'dada', 'mama', 'daddy', 'veer', 'ishan'], MESSY = ['veer', '
 // What Hiral Ba is up to, a new thing each time she looks in.
 const WAITING = [['look-up', 'shop_hmm'], ['sweep', 'sheet_swish'], ['fishface', 'bubble'], ['cocoa', 'gulp'], ['tutu', 'froufrou'], ['brush', 'velvet_scritch']];
 const SHH = { shh: [ART + 'next/party/hiralba-shh.webp', 1], point: [ART + 'next/party/hiralba-point.webp', 1, 11, 24] };
+// Two balloons hold his name up over everybody's head. The string to each post, on its side, upright
+// and on an upright phone, in hundredths of the rope's own box.
+const HUNG = [['is-wide', 24, -112], ['is-tall', 18, -52], ['is-phone', 18, -88]].map(([cls, x, y]) => { const d = `M0 6Q${x * .7} 0 ${x} ${y}M100 6Q${100 - x * .7} 0 ${100 - x} ${y}`; return `<svg class="np-cord ${cls}" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${d}" fill="none" stroke="#7a4a24" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="${d}" fill="none" stroke="#e0b277" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`; }).join('');
 const LAUGH = { ba: 'clapping', dada: 'laughing', mama: 'clapping', daddy: 'proud', veer: 'cheer', ishan: 'cheer', hiralba: 'cheer' };
 
 const asleep = (p, pose = 'asleep') => { p.bearPic.src = BEAR(pose); };
@@ -62,11 +66,23 @@ async function coax(p) {
   for (let n = 0; on(); n++) { await turns[n % turns.length](n < 2); await p.wait(n < 5 ? 1900 : 7000); }
 }
 
-/** Her drawing in six pieces, one for everybody. */
+/** A bite of cake: sponge, cream, and icing in the colour she drew it with. */
+function bite(p) {
+  const drawn = p.now.made.picture.lines.reduce((n, l) => n.set(l.c, (n.get(l.c) || 0) + l.p.length), new Map()), icing = [...drawn].sort((a, b) => b[1] - a[1])[0][0];
+  return `<svg viewBox="0 0 100 92" aria-hidden="true"><g stroke="#6a3a24" stroke-width="5" stroke-linejoin="round"><path d="M12 44 88 40 84 80Q50 94 17 82Z" fill="#f6cf86"/><path d="M13 57Q50 68 87 55L86 67Q50 79 15 69Z" fill="#fffaf0" stroke-width="3"/><path d="M8 44Q4 18 34 15 52-2 70 14 98 16 93 42 88 56 80 44 72 62 63 46 52 62 42 47 32 64 24 48 14 58 8 44Z" fill="${icing}"/></g><path d="M22 32Q26 22 38 23" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".7"/><g fill="#ffe07a"><circle cx="54" cy="24" r="4"/><circle cx="74" cy="30" r="4"/><circle cx="42" cy="37" r="4"/></g></svg>`;
+}
+/** Her cake goes up, and a bite of it comes down on everybody's head: never over a face. */
 function crumbs(p, from, to) {
-  const at = p.box(p.needs.get('picture').inner), size = at.w;
-  return to.map((who, i) => { const el = make('span', 'np-crumb'), col = i % 3, row = i > 2 ? 1 : 0, mid = { x: (col + .5) / 3, y: (row + .5) / 2 }; el.append(thing('picture', p.now.made.picture)); el.style.clipPath = `inset(${row * 50}% ${(2 - col) * 33.4}% ${(1 - row) * 50}% ${col * 33.4}%)`;
-    const b = p.box(p.people.get(who).b), end = { x: b.x + (.5 - mid.x) * size, y: b.top + b.h * (who === 'veer' || who === 'ishan' ? .6 : .3) + (.5 - mid.y) * size }; void p.throwTo(el, { x: from.x, y: from.y }, end, { ms: 520 + i * 60, arc: 130 + i * 20, spin: (i % 2 ? 1 : -1) * 24, size }).then(() => { if (!i) p.play('brush_dab'); p.hop(who, .7); }); return el; });
+  const size = Math.max(30, from.w * .34);
+  return to.map((who, i) => { const el = make('span', 'np-crumb', bite(p)), b = p.box(p.people.get(who).img), end = { x: b.x + (i % 2 ? 1 : -1) * size * .3, y: b.top + size * .1 }; void p.throwTo(el, { x: from.x, y: from.y }, end, { ms: 520 + i * 60, arc: 130 + i * 20, spin: (i % 2 ? 1 : -1) * 372, size }).then(() => { if (!i) p.play('brush_dab'); p.hop(who, .7); }); return { el, who, end, size }; });
+}
+/** And it is far too good to leave there. */
+async function lickUp(p) {
+  for (const [i, c] of (p.crumbs || []).entries()) p.later(() => {
+    const b = p.box(p.people.get(c.who).img), spin = (i % 2 ? 1 : -1) * 372, at = (x, y, k) => ({ transform: `translate(${x}px,${y}px) rotate(${spin}deg) scale(${k})` }); p.pose(c.who, 'tasting', 900); p.play(i % 3 ? 'munch' : 'gulp'); p.hop(c.who, .5);
+    void p.glide(c.el, [at(c.end.x, c.end.y, 1), at(b.x, b.top + b.h * .3, .25)], { duration: 260, easing: 'ease-in', fill: 'forwards' }).then(() => c.el.remove());
+  }, i * 150);
+  await p.wait((p.crumbs?.length || 0) * 150 + 950); p.crumbs = null;
 }
 /** Up he goes, through his own name. Whoever is nearest catches a letter. */
 async function through(p) {
@@ -93,7 +109,7 @@ async function pretending(p) {
   await p.wait(1100); p.play('giggle'); p.hop(p.bear, 1); await p.wait(700); asleep(p, 'peek'); await p.wait(500);
   for (const [i, who] of ['ishan', 'veer', 'hiralba', 'ba', 'mama', 'daddy'].entries()) { const b = p.people.get(who).b; if (!i) p.play('fall_whistle'); void p.glide(b, [{ transform: `translateY(${-H}px)` }, { transform: 'none', offset: .72 }, { transform: 'scale(1.12,.8)', offset: .82 }, { transform: 'none' }], { duration: 460, easing: 'ease-in' }).then(() => { b.getAnimations?.().forEach(a => a.cancel()); p.play(i % 2 ? 'wall_toe' : 'wall_step'); }); await p.wait(330); }
   // And Dada, last, into the cake.
-  await p.wait(800); p.play('fall_whistle'); await p.wait(500); const b = p.people.get('dada').b, cake = p.box(p.needs.get('picture').inner); b.getAnimations?.().forEach(a => a.cancel()); p.play('dunk_splash'); p.needs.get('picture').b.style.visibility = 'hidden'; p.pose('dada', 'puff', 1100); void p.glide(b, [{ transform: `translateY(${-H * .6}px)` }, { transform: 'scale(1.1,.8)', offset: .6 }, { transform: 'none' }], { duration: 330 }); p.crumbs = crumbs(p, cake, ['ba', 'dada', 'mama', 'daddy', 'veer', 'ishan']); await p.wait(700); asleep(p, 'fly'); p.play('baby_laugh');
+  await p.wait(800); p.play('fall_whistle'); await p.wait(500); const b = p.people.get('dada').b, cake = p.box(p.needs.get('picture').inner); b.getAnimations?.().forEach(a => a.cancel()); p.play('dunk_splash'); p.needs.get('picture').b.style.visibility = 'hidden'; p.pose('dada', 'puff', 1100); await p.glide(b, [{ transform: `translateY(${-H * .6}px)` }, { transform: 'scale(1.1,.8)', offset: .6 }, { transform: 'none' }], { duration: 330 }); p.crumbs = crumbs(p, cake, ['ba', 'dada', 'mama', 'daddy', 'veer', 'ishan']); await p.wait(700); asleep(p, 'fly'); p.play('baby_laugh');
 }
 /** Chellar has always loved a bag. In he goes, and off it runs. She has to catch it. */
 async function present(p) {
@@ -108,24 +124,26 @@ async function present(p) {
 }
 
 async function show(p) {
-  p.phase = 'show'; p.hand.hidden = true; p.bear.classList.remove('is-asked');
+  p.phase = 'show'; p.hand.hidden = true; p.bear.classList.remove('is-asked'); void p.given(); // she woke him: the rest is theirs
   if (p.now.times % 2) await pretending(p); else {
-    p.play('paw_ring'); asleep(p, 'peek'); await p.wait(420); for (const id of [...ALL, 'hiralba']) { duck(p, id, false); p.pose(id, 'cheer'); p.hop(id, 1.5); } await through(p);
-    for (const id of [...ALL, 'hiralba']) p.pose(id, id === 'hiralba' ? 'look-up' : 'looking'); await p.wait(1300); await splat(p);
+    p.play('paw_ring'); asleep(p, 'peek'); await p.wait(420); for (const id of [...ALL, 'hiralba']) { duck(p, id, false); p.pose(id, 'cheer'); p.hop(id, 1.5); }
+    for (const [who, spots] of Object.entries(AT.apart)) { const b = p.people.get(who).b, was = p.box(b).x; p.at(b, spots); void p.glide(b, [{ transform: `translateX(${was - p.box(b).x}px)` }, { transform: 'none' }], { duration: 300, easing: 'ease-out' }); } await through(p);
+    for (const id of [...ALL, 'hiralba']) p.pose(id, 'looking'); await p.wait(1300); await splat(p);
   }
-  await p.held(); for (const [id, pose] of Object.entries(LAUGH)) { p.pose(id, pose); p.later(() => p.hop(id, 1.1), Math.random() * 400); } await p.wait(1500); await present(p);
+  await lickUp(p); await p.held(); for (const [id, pose] of Object.entries(LAUGH)) { p.pose(id, pose); p.later(() => p.hop(id, 1.1), Math.random() * 400); } await p.wait(1500); await present(p);
 }
 /** Everything back where it was, for once more. */
 async function reset(p) {
-  p.crumbs?.forEach(c => c.remove()); p.loose?.forEach(l => { l.fly.remove(); l.el.style.visibility = ''; }); p.crumbs = p.loose = null; p.catOn?.remove(); p.catOn = null; p.catEl.style.visibility = ''; p.word.classList.remove('is-torn'); p.runaway = null; p.target = null;
+  p.crumbs?.forEach(c => c.el.remove()); p.loose?.forEach(l => { l.fly.remove(); l.el.style.visibility = ''; }); p.crumbs = p.loose = null; p.catOn?.remove(); p.catOn = null; p.catEl.style.visibility = ''; p.word.classList.remove('is-torn'); p.runaway = null; p.target = null;
   const cake = p.needs.get('picture').inner; p.needs.get('picture').b.style.visibility = ''; p.needs.get('bag').inner.style.transform = ''; p.needs.get('bag').b.classList.remove('is-loose'); p.at(p.needs.get('bag').b, AT.bag); p.at(p.bear, AT.bear); p.bear.getAnimations?.().forEach(a => a.cancel()); asleep(p); p.play('sleep_yawn'); p.hop(cake, .8);
+  for (const who of Object.keys(AT.apart)) p.at(p.people.get(who).b, AT[who]);
   for (const id of [...ALL, 'hiralba']) { p.pose(id, id === 'hiralba' ? 'shh' : 'standing'); duck(p, id); } await p.wait(600); p.play('wall_snore'); await p.wait(500);
 }
 
 export default {
   build(p) {
     const w = WAITING[(p.now.visits - 1) % WAITING.length]; p.mood = w[0];
-    p.rope.innerHTML = ROPE; const banner = p.need('word', null, 'np-banner', p.rope); p.word = banner;
+    p.rope.innerHTML = HUNG; const banner = p.need('word', null, 'np-banner', p.rope); p.word = banner; for (const side of ['left', 'right']) banner.prepend(Object.assign(new Image(), { src: ART + 'stickers/draw_balloon.webp', alt: '', className: 'np-balloon is-' + side }));
     p.table = p.prop('next/party/table.webp', AT.table, 'np-table'); p.need('picture', AT.cake, 'np-cake').style.zIndex = 86; p.need('bag', AT.bag, 'np-present');
     p.person('hiralba', AT.hiralba, { extra: SHH, pose: w[0], label: 'Hiral Ba', tap: () => { p.play(p.phase === 'build' ? w[1] : 'giggle'); p.hop('hiralba', 1); } });
     p.catEl = p.at(press('np-cat', 'Chellar'), AT.cat); p.catEl.append(Object.assign(new Image(), { alt: '' })); p.floor.append(p.catEl); p.cat = pose => { p.catEl.firstChild.src = ART + CAT[pose] + '.webp'; }; p.cat('sit'); p.catEl.addEventListener('click', () => { p.hop(p.catEl.firstChild, .8); if (!p.busy) p.play('shh'); });

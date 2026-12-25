@@ -46,6 +46,8 @@ export const ACTIVITY_SWITCHES = [
   "town-tracks", "water-garden", "play-stage",
   "animal-friends", "rolling-run", "river-run", "toy-workshop", "build-lab",
   "picnic", "music-band", "picture-post", "boo-hollow",
+  // Rooms only the new Valley has (Dec 25): on unless a grown-up says otherwise.
+  "next-music", "fire-rescue", "toy-till",
 ];
 // Nov 16 2026 pruning rule (Balk): Town and Water garden would need a rebuild to be
 // good, so they are off by default too; the code and saves stay for a parent's switch.
@@ -183,12 +185,12 @@ export function activityRegion(route) {
   if (route === "words-room") return "meadow";
   if (route === "caterpillar") return "garden";
   if (route === "draw-room" || route === "draw-along") return "bridge";
-  if (route === "ba-house" || route === "clinic") return "grandma";
+  if (["ba-house", "clinic", "rangoli"].includes(route)) return "grandma";
   if (route === "cat-mystery") return "discovery";
-  if (route === "story-room") return "stories";
+  if (route === "story-room" || route === "day-book") return "stories";
   if (route === "boo-hollow") return "discovery";
   if (route === "toy-workshop") return "studio";
-  if (["play-stage", "picnic", "picture-post", "music-band", "ice-cream-shop"].includes(route)) return "treehouse";
+  if (["play-stage", "picnic", "picture-post", "music-band", "next-music", "ice-cream-shop"].includes(route)) return "treehouse";
   if (["build-lab", "water-garden", "rolling-run", "town-tracks", "animal-friends", "river-run"].includes(route)) return "discovery";
   return route;
 }

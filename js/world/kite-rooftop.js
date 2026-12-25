@@ -578,7 +578,7 @@ export function openKiteRoof(root, { onClose, showAlbum, date = seasonNow() }) {
       const beat = (level.beat || 750) * (p.early >= 3 ? 1.25 : 1);
       const first = p.first;
       p.first = false;
-      const words = [['kite_gu_ek', 'digit_1'], ['kite_gu_be', 'digit_2'], ['kite_gu_tran', 'digit_3']];
+      const words = [['kite_gu_ek', 'gu_count_1'], ['kite_gu_be', 'gu_count_2'], ['kite_gu_tran', 'gu_count_3']];
       // Each word is heard to its end before the next, and the ring closes with it. A slow
       // clip only makes the count slower: the ring, the tick, the word and "Pull!" stay
       // together. With the voice off the beat keeps the time. An early pull clears the
@@ -669,7 +669,6 @@ export function openKiteRoof(root, { onClose, showAlbum, date = seasonNow() }) {
     for (const id of cast) pose(id, CHEER[id] || 'looking', 1800);
     cheerHome(1800);
     later(() => sfx.play('cheer'), 260);
-    later(() => sayFamily('kite_gu_kai_po_che', how === 'dada' || cutThisVisit ? null : 'kite_cut'), 200);
     // The kite tumbles toward whoever is nearest on the roof.
     const catcher = cast.filter(id => people.has(id)).sort((a, b) => Math.abs(people.get(a).x - r.x) - Math.abs(people.get(b).x - r.x))[0];
     const to = catcher ? [people.get(catcher).x, 1 - (TALL[catcher] || 26) / 100 * .78] : [.6, .8];
@@ -677,7 +676,20 @@ export function openKiteRoof(root, { onClose, showAlbum, date = seasonNow() }) {
     falling.replaceChildren(patang(r.color));
     falling.hidden = false;
     wake();
-    if (firstCatchCall && newHere()) { firstCatchCall = false; later(() => { if (fall && !fall.done && phase === 'cut') void say('kite_catch'); }, 1500); }
+    const thisKite = fall;
+    const offerCatch = firstCatchCall && newHere();
+    if (offerCatch) firstCatchCall = false;
+    // Give a family shout its whole breath. A long take can outlast the fall.
+    thisKite.shouting = true;
+    later(async () => {
+      await sayFamily('kite_gu_kai_po_che', how === 'dada' || cutThisVisit ? null : 'kite_cut');
+      thisKite.shouting = false;
+      if (!offerCatch || !view.open || fall !== thisKite || thisKite.done) return;
+      later(() => {
+        if (phase === 'cut' && fall === thisKite && !fall.done &&
+            performance.now() + 1100 < fall.start + fall.dur) void say('kite_catch');
+      }, Math.max(180, thisKite.start + 1000 - performance.now()));
+    }, 200);
   }
 
   function stepFall(dt, now) {
@@ -700,12 +712,12 @@ export function openKiteRoof(root, { onClose, showAlbum, date = seasonNow() }) {
     f.done = true;
     kiteSound('catch');
     if (byHer) {
-      if (cutThisVisit === 1) void say('kite_caught');
+      if (!f.shouting && cutThisVisit === 1) void say('kite_caught');
       sfx.play('sparkle');
       cheerHome(1600);
     } else if (f.catcher) {
       pose(f.catcher, CATCH[f.catcher] || 'looking', 1400);
-      if (cutThisVisit) void say('kite_caught_' + f.catcher);
+      if (!f.shouting && cutThisVisit) void say('kite_caught_' + f.catcher);
     }
     // Fly to the next peg on the line.
     const index = roof.line.length;
@@ -737,7 +749,7 @@ export function openKiteRoof(root, { onClose, showAlbum, date = seasonNow() }) {
     const visitKites = LEVELS[levelFor(roof, painted)].kites + (festival ? 1 : 0);
     level = LEVELS[levelFor(roof, painted)];
     let wait = 1300;
-    if (firstEver) { later(() => say('kite_line'), 500); wait += 1900; }
+    if (firstEver) { later(() => { if (!f.shouting) void say('kite_line'); }, 500); wait += 1900; }
     if (change === 1) { later(() => say('kite_faster'), wait); wait += 3200; }
     phase = 'fly';
     view.dataset.phase = 'fly';

@@ -317,22 +317,28 @@ class Mystery {
       const add = d => { sum += d; const now = performance.now(); if (now - last > 420) { last = now; this.play(sum > TICKLE * .45 ? this.laughOf(id) : 'squeak'); this.hop(foot, 'wiggle'); } meter(); if (sum >= TICKLE) done(); };
       sheet.addEventListener('pointerdown', e => { was = [e.clientX, e.clientY]; add(130); }); sheet.addEventListener('pointermove', e => { if (!was || !(e.buttons || e.pressure)) return; const d = Math.hypot(e.clientX - was[0], e.clientY - was[1]); was = [e.clientX, e.clientY]; add(Math.min(60, d)); }); for (const t of ['pointerup', 'pointercancel']) sheet.addEventListener(t, () => { was = null; });
     });
-    if (!this.alive) return; face.classList.add('is-laughing'); this.play('giggles'); await this.wait(650); if (!this.alive) return; void this.closeSheet(); await this.joke();
+    if (!this.alive) return; this.over = this.counts(id); face.classList.add('is-laughing'); this.play('giggles'); await this.wait(650); if (!this.alive) return; void this.closeSheet(); await this.joke();
   }
   async joke() {
-    this.setPhase('joke'); this.keep('joke'); const id = this.hit, stage = el('cm-stage'), actor = el('cm-actor'), body = pic(catArt('stand-' + id)); actor.append(body); stage.append(el('cm-glow'), actor); this.root.append(stage); this.stage = stage;
+    this.setPhase('joke'); const id = this.hit, over = this.over ?? this.counts(id); this.over = undefined; const stage = el('cm-stage'), actor = el('cm-actor'), body = pic(catArt('stand-' + id)); actor.append(body); stage.append(el('cm-glow'), actor); this.root.append(stage); this.stage = stage;
     this.placeStage = () => { const s = this.L.stage, h = s.h * (.5 + PEOPLE[id].size * .5); actor.style.transform = `translate(${s.x}px,${s.y}px)`; body.style.height = h + 'px'; }; this.placeStage();
-    const joke = jokeArt(id, this.save.caught.filter(x => x.who === id).length); await this.wait(450); if (!this.alive) return; this.hop(body, 'shake'); this.play('squeak'); await this.wait(620); if (!this.alive) return;
+    const joke = this.save.caught.at(-1).joke; await this.wait(450); if (!this.alive) return; this.hop(body, 'shake'); this.play('squeak'); await this.wait(620); if (!this.alive) return;
     const src = catArt(joke); await picture(src); if (!this.alive) return; body.src = src; this.hop(body, 'pop'); this.play(PEOPLE[id].joke.sound); this.crumbs(body, 12); let hops = 0;
     const more = () => { if (hops++ > 6) return; this.hop(body); this.play(PEOPLE[id].joke.sound); this.crumbs(body, 8); }; stage.addEventListener('pointerdown', more);
-    await this.wait(3600); if (!this.alive) return; stage.removeEventListener('pointerdown', more); await this.finish(stage, id);
+    await this.wait(3600); if (!this.alive) return; stage.removeEventListener('pointerdown', more); await this.finish(stage, over);
   }
-  async finish(stage, id) {
+  /** Found and tickled: that was her part. It is on the wall now, before the joke. True when nobody is left to find. */
+  counts(id) {
     const s = this.save, c = this.case, entry = { who: id, marks: s.feet[id] || [], at: Date.now(), joke: jokeArt(id, s.caught.filter(x => x.who === id).length) }; s.caught = [...s.caught, entry].slice(-12);
     if (!this.found.includes(id)) this.found.push(id);
-    if (thieves(c).some(x => !this.found.includes(x))) { this.keep('look'); await this.hang(stage); if (!this.alive) return; this.say('cat_more'); for (const f of this.figs.values()) { f.el.remove(); } this.figs.clear(); this.clearTrails(); await this.look(true); return; }
+    if (thieves(c).some(x => !this.found.includes(x))) { this.keep('look'); return false; }
     s.solved++; if (!this.tested.length) s.first++; s.casts = [...s.casts, c.cast].slice(-4); s.plans = [...s.plans, c.plan].slice(-4); s.kinds = [...s.kinds, c.kind].slice(-4);
-    const cat = c.thief !== 'chellar' && !thieves(c).includes('chellar') && !this.planSeen; for (const x of this.found) delete s.feet[x]; this.savedPhase = null; s.now = null; await saveCat(s); if (!this.alive) return;
+    for (const x of this.found) delete s.feet[x]; this.savedPhase = null; s.now = null; this.kept = saveCat(s); return true;
+  }
+  async finish(stage, over) {
+    const c = this.case;
+    if (!over) { await this.hang(stage); if (!this.alive) return; this.say('cat_more'); for (const f of this.figs.values()) { f.el.remove(); } this.figs.clear(); this.clearTrails(); await this.look(true); return; }
+    const cat = c.thief !== 'chellar' && !thieves(c).includes('chellar') && !this.planSeen;
     this.setLine(c.cast); for (const f of this.figs.values()) { f.think?.remove(); f.el.classList.remove('is-clear'); } await this.hang(stage); if (!this.alive) return;
     if (cat) { this.setPhase('after'); await this.showPlan(true); if (!this.alive) return; }
     await this.again();
@@ -387,7 +393,7 @@ class Mystery {
   }
   stopHand() { this.handMove?.cancel(); this.handMove = null; this.hand.hidden = true; this.lastTouch = performance.now(); }
 
-  async leave() { if (this.paper && this.now) { this.save.feet[this.now] = this.paper.marks; } if (this.case && this.savedPhase) await this.keep(); }
+  async leave() { if (this.paper && this.now) { this.save.feet[this.now] = this.paper.marks; } if (this.case && this.savedPhase) await this.keep(); await this.kept; }
   destroy() {
     this.alive = false; clearInterval(this.idleTimer); clearTimeout(this.giggleOff); for (const t of this.timers) clearTimeout(t); for (const stop of [...this.stops]) stop(); if (this.held?.raf) cancelAnimationFrame(this.held.raf); cancelAnimationFrame(this.raf);
     this.handMove?.cancel(); this.resize?.disconnect(); this.paper?.destroy(); this.home?.destroy?.(); this.mute?.destroy?.(); sfx.stopScratch?.(); this.root?.remove(); forget();

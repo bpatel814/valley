@@ -19,7 +19,8 @@ import { Stage, picture } from './stage.js';
 import { Act } from './act.js';
 import { Puppet, linesFrom, toKept } from './puppet.js';
 import { CRAYONS, DRAWING_TUNING, OWN, pictureById } from './pictures.js';
-import { bring } from '../asks.js';
+import { bring, delivered } from '../asks.js';
+import db from '../../state/db.js';
 import { BESIDE, MEMORY, climb, loadAlong, saveAlong, cleanInk, nextPictures, stageOf } from './save.js';
 
 const ACTS = {
@@ -79,7 +80,7 @@ class Along {
     this.onward?.destroy(); this.onward = null; this.act?.hushRain?.(); this.act = null; this.cut = null; cancelAnimationFrame(this.cutting); this.stage.clear(); this.strip?.destroy(); this.strip = null;
     this.pic = pic; this.phase = 'draw'; this.peeks = 0; this.told = false; this.root.dataset.picture = pic.id;
     this.next.hidden = true; this.go.hidden = true; this.hint(null); this.tally.textContent = '';
-    const made = this.save.made[pic.id] || [];
+    this.counted = resume?.counted || 0; this.hung = resume?.hung || ''; const made = (this.save.made[pic.id] || []).filter(m => m.at !== this.counted);
     // Nobody can draw from memory what they have never drawn: a new picture stays in sight.
     this.level = resume ? resume.level : pic.id === 'own' ? 0 : Math.min(this.save.level, made.length ? MEMORY : BESIDE);
     this.pen = resume ? resume.pen : pic.pen || 0;
@@ -145,6 +146,7 @@ class Along {
   get whole() { const c = this.strip?.coach; return !!c && (this.pic.id === 'own' ? c.strokes.length > 0 : c.done); }
   setGo() {
     const on = this.whole && this.phase === 'draw'; if (!this.go.hidden === on) return;
+    if (on) this.counts();
     this.go.hidden = !on; this.root.classList.toggle('is-ready', on); if (!on) return;
     const img = el('', 'img'); img.src = 'assets/art/final/' + (FACES[this.act?.constructor.who || this.pic.who] || FACES.bear) + '.webp'; img.alt = ''; img.draggable = false;
     this.go.replaceChildren(img, el('da-go-arrow', 'span')); this.go.lastChild.innerHTML = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M12 32H50M35 17L51 32L35 47" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -152,7 +154,7 @@ class Along {
   }
   keep() {
     if (!this.strip || this.phase !== 'draw') return this.saving;
-    const sheet = this.strip.state(); this.save.now = sheet.strokes.length ? { id: this.pic.id, level: this.level, pen: this.pen, sheet, drawn: this.whole } : null;
+    const sheet = this.strip.state(); this.save.now = sheet.strokes.length ? { id: this.pic.id, level: this.level, pen: this.pen, sheet, drawn: this.whole, ...(this.counted ? { counted: this.counted, ...(this.hung ? { hung: this.hung } : {}) } : {}) } : null;
     return (this.saving = saveAlong(this.save));
   }
 
@@ -161,7 +163,7 @@ class Along {
     if (this.phase !== 'draw' || !this.whole || this.strip._live) return; this.snip();
     this.phase = 'play'; const turn = this.turn, { lines, flip } = linesFrom(this.strip.coach), own = this.pic.id === 'own', result = own ? { how: 'alone' } : this.strip.coach.result(0);
     const helped = result.how === 'helped' || this.peeks > 1, puppet = this.act.puppet;
-    this.finished({ lines, flip, how: helped ? 'helped' : result.how, helped, puppet, own });
+    this.finished({ lines, flip, how: helped ? 'helped' : result.how, helped, puppet, own }); this.counted = 0;
     this.go.hidden = true; this.hush(); sfx.play('sheet_swish'); this.sheet.classList.add('is-given'); this.wish.hidden = true; this.root.classList.add('is-play');
     this.strip.destroy(); this.strip = null;
     // The little scene grows to the whole screen with everybody still in it.
@@ -174,15 +176,24 @@ class Along {
   }
   hush() { try { speech.cancel?.(); } catch { /* quiet */ } }
 
-  finished({ lines, flip, how, helped, puppet, own }) {
-    const s = this.save, at = Date.now(), id = this.pic.id;
-    if (!own) { const step = climb(s, { level: this.level, helped, at }); Object.assign(s, step.hand); this.climbed = step.climbed; }
-    s.made[id] = [...(s.made[id] || []), { at, level: this.level, how, ...(flip ? { flip: 1 } : {}), ...(this.second ? { e: 1 } : {}), ink: cleanInk(toKept(lines)) }]; if (s.made[id].length > 4) s.made[id].splice(1, s.made[id].length - 4);
-    s.recent = [...s.recent.filter(r => r !== id), id].slice(-8); s.count++; s.now = null; this.saving = saveAlong(s);
+  /** The picture is whole: that was her part, and it counts whether or not she stays to see it
+   * played. Pressing go, or a line added later, makes the same one again and never a second. */
+  counts(picture = false) {
+    if (!this.whole || this.pic.id === 'own' || this.phase !== 'draw') return;
+    if (picture) this.snip();
+    const { lines, flip } = linesFrom(this.strip.coach), result = this.strip.coach.result(0), helped = result.how === 'helped' || this.peeks > 1;
+    this.finished({ lines, flip, how: helped ? 'helped' : result.how, helped, puppet: picture ? this.act?.puppet : null, own: false, quiet: true });
+  }
+  finished({ lines, flip, how, helped, puppet, own, quiet = false }) {
+    const s = this.save, had = this.counted, at = had || Date.now(), id = this.pic.id; this.counted = at;
+    if (!own && !had) { const step = climb(s, { level: this.level, helped, at }); Object.assign(s, step.hand); this.climbed = step.climbed; }
+    s.made[id] = [...(s.made[id] || []).filter(m => m.at !== at), { at, level: this.level, how, ...(flip ? { flip: 1 } : {}), ...(this.second ? { e: 1 } : {}), ink: cleanInk(toKept(lines)) }]; if (s.made[id].length > 4) s.made[id].splice(1, s.made[id].length - 4);
+    s.recent = [...s.recent.filter(r => r !== id), id].slice(-8); if (!had) s.count++; if (quiet) this.keep(); else { s.now = null; this.saving = saveAlong(s); }
     const png = puppet?.png(560);
-    if (png) void saveBridgePicture({ id: drawingById(id) ? id : 'along-' + id, step: Math.min(2, this.level), png, strokes: lines.map(l => l.pts.map(p => ({ x: p.x, y: p.y }))), attemptId: 'along:' + id + ':' + at.toString(36), coordinateSpace: 'glyph', at }).catch(() => {});
-    bus.emit('draw-along:finished', { id, level: this.level, how });
-    void bring('picture', { id, lines: toKept(lines) }, { after: 5200 });
+    // One drawing, one picture on the wall: a finished one takes the place of the one kept as she left.
+    if (png) { const old = this.hung, turn = this.turn; this.hanging = saveBridgePicture({ id: drawingById(id) ? id : 'along-' + id, step: Math.min(2, this.level), png, strokes: lines.map(l => l.pts.map(p => ({ x: p.x, y: p.y }))), attemptId: 'along:' + id + ':' + at.toString(36), coordinateSpace: 'glyph', at }).then(async kept => { if (!kept?.key) return; if (old && old !== kept.key) await db.del('gallery', old); if (quiet && turn === this.turn) this.hung = kept.key; }).catch(() => {}); }
+    if (!quiet) bus.emit('draw-along:finished', { id, level: this.level, how });
+    void bring('picture', { id, lines: toKept(lines) }, { after: 5200, quiet });
   }
 
   // --------------------------------------------------------------- and then
@@ -252,7 +263,7 @@ class Along {
     this.placeRing();
   }
 
-  async leave() { if (this.strip?._live) return false; await this.keep(); await this.saving; return true; }
+  async leave() { if (this.strip?._live) return false; if (this.strip) { this.counts(true); await this.hanging; } await this.keep(); await this.saving; await delivered(); return true; }
   destroy() {
     this.alive = false; this.off?.(); for (const id of this.timers) clearTimeout(id); cancelAnimationFrame(this.raf); cancelAnimationFrame(this.fit); cancelAnimationFrame(this.cutting);
     this.onward?.destroy(); this.watch?.disconnect(); this.act?.hushRain?.(); this.stage?.clear(); this.strip?.destroy(); this.home?.destroy?.(); this.mute?.destroy?.(); this.root?.remove();

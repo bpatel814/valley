@@ -5,6 +5,7 @@ import sfx from '../audio/sfx.js';
 import speech from '../audio/speech.js';
 import pwa from '../pwa.js';
 import { paintClose } from '../world/way-back.js';
+import { onlyNewTouches } from '../parent/gate.js';
 import { enterFullscreen } from '../engine/immersive.js';
 import { snowySeason } from '../data/season.js';
 import { newValleyFirst, nextHomeAvailable, nextHomeOn, setNextHome } from './pref.js';
@@ -107,7 +108,7 @@ export function versionWords({ opened = null, site = null, reason = '' } = {}) {
 export function openNews(root) {
   if (root.querySelector('.next-news')) return;
   const view = el('dialog', 'next-news');
-  view.setAttribute('aria-label', 'What’s new in the Valley');
+  view.setAttribute('aria-label', 'What’s new in the Valley'); onlyNewTouches(view);
   const card = el('div', 'next-news-card');
   const close = () => { alive = false; if (view.open) view.close(); view.remove(); };
   let alive = true;

@@ -41,6 +41,8 @@
 .da-wish::after { content: ''; position: absolute; left: 6px; bottom: -20px; width: 22px; height: 18px; border: 4px solid #6b5647; border-radius: 50%; background: #fffdf6; }
 .da-wish img { position: absolute; inset: 16px 22px; width: calc(100% - 44px); height: calc(100% - 32px); object-fit: contain; transition: opacity .25s, transform .3s; }
 .is-beside .da-wish { width: 236px; height: 214px; left: calc(var(--view-x, 0px) + var(--view-w, 400px) - 262px); }
+/* Full screen on an iPad: the door and Sound step sideways past the X (js/engine/immersive.js), so the wish hangs under them. */
+html[data-ipad-chrome="fullscreen"] .da:not(.is-tall):not(.is-left) .da-wish { top: 98px; }
 .is-tall .da-wish { left: auto; right: 14px; top: 14px; }
 
 .is-left .da-wish { left: calc(var(--view-x, 0px) + 16px); }

@@ -70,7 +70,7 @@ export function restoredAlong(raw) {
     // The first one ever stays beside the newest few: that is how anyone sees her grow.
     if (rows.length) made[id] = rows.length > KEEP ? [rows[0], ...rows.slice(1 - KEEP)] : rows;
   }
-  const n = s.now, now = n && pictureById(n.id) && n.sheet && typeof n.sheet === 'object' ? { id: n.id, level: whole(n.level, MEMORY), pen: whole(n.pen, 5), sheet: n.sheet, drawn: n.drawn === true } : null;
+  const n = s.now, now = n && pictureById(n.id) && n.sheet && typeof n.sheet === 'object' ? { id: n.id, level: whole(n.level, MEMORY), pen: whole(n.pen, 5), sheet: n.sheet, drawn: n.drawn === true, ...(Number(n.counted) > 0 ? { counted: Number(n.counted), ...(typeof n.hung === 'string' ? { hung: n.hung.slice(0, 200) } : {}) } : {}) } : null;
   return { v: 1, level: whole(s.level, MEMORY), cleans: (Array.isArray(s.cleans) ? s.cleans : []).filter(d => DAY.test(d)).slice(-4), helped: whole(s.helped, 1), seeded: s.seeded === true,
     count: whole(s.count), recent: (Array.isArray(s.recent) ? s.recent : []).filter(pictureById).slice(-8), at: Number(s.at) || 0, made, now };
 }

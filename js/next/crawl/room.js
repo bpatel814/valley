@@ -28,7 +28,7 @@ import { Crawler } from './crawler.js';
 import { Crawl, Free, inTheWay, moments, thin, tune } from './crawl.js';
 import { LEGS, GROUND, PITCH, START, WIDE, dayOf } from './paths.js';
 const put = x => START + (x - 3) * WIDE;     // a spot of a path as it was drawn up in paths.js
-import { ROAD, LINE, DOTS, loadCrawl, saveCrawl, walked, flown } from './save.js';
+import { ROAD, LINE, DOTS, loadCrawl, saveCrawl, walked, hatches, flown } from './save.js';
 
 const ART = {
   leaf: 'ui/leaf_badge', apple: 'props/counting-apple', hand: 'ui/hand', pond: 'next/draw/pond', fish: 'riverlight/fish', tree: 'next/crawl/tree', flower: 'props/counting-flower', moon: 'riverlight/moon',
@@ -67,7 +67,7 @@ class Garden {
     s.add({ z: 5, draw: () => cat.draw(s.ctx), x: 0 }).raw = true;
     this.pen = new PenInput(this.canvas, { allowFinger: !settings.get()?.penOnly, taps: true, whenPaperMoves: 'hold', laidOut: () => [this.s.W, this.s.H], onStrokeStart: p => this.down(p), onStrokeMove: p => this.move(p), onStrokeEnd: (_pts, info) => this.lift(info) });
     this.watch = new ResizeObserver(() => { cancelAnimationFrame(this.fit); this.fit = requestAnimationFrame(() => this.fitNow()); }); this.watch.observe(root);
-    this.flock = save.flock.map((b, i) => this.flyer(b, i));
+    this.flock = save.flock.filter(b => b.at !== save.hatched).map((b, i) => this.flyer(b, i));
     this.begin(true); this.prior = performance.now(); this.beat = t => { if (!this.alive) return; s.frame(t - this.prior); this.prior = t; this.raf = requestAnimationFrame(this.beat); }; this.raf = requestAnimationFrame(this.beat); root.dataset.ready = 'true';
   }
   fitNow() { const W = this.root?.clientWidth, H = this.root?.clientHeight; if (!W || !H) return; this.turned = !!this.line; if (this.turned) return; /* never under her line */ this.s.layout(W, H, { x: 0, y: 0, w: W, h: H }); }
@@ -139,7 +139,7 @@ class Garden {
 
   arrived(done = null) {
     const { save } = this, leg = this.leg, r = done || this.crawl.up(); this.line = null; this.phase = 'walk'; if (r?.pts.length > 1) this.keepLine(leg, r.pts); const helped = this.helped || this.misses >= 4;
-    const next = JSON.parse(JSON.stringify(save)); if (!this.L.free) walked(next, { helped }); Object.assign(save, next, { leg: leg + 1, at: 0, spot: null }); void saveCrawl(save); bus.emit('crawl:walked', { leg, helped }); void this.s.script(() => this.payoff(leg));
+    const next = JSON.parse(JSON.stringify(save)); if (!this.L.free) walked(next, { helped }); Object.assign(save, next, { leg: leg + 1, at: 0, spot: null }); if (leg + 1 >= LEGS.length) hatches(save); void saveCrawl(save); bus.emit('crawl:walked', { leg, helped }); void this.s.script(() => this.payoff(leg));
   }
 
   // --------------------------------------------------------------- what her line does

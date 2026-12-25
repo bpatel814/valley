@@ -75,6 +75,8 @@ export const paintedPoses = {
     "water"
   ],
   "daddy": [
+    "back-look",
+    "back",
     "boothands",
     "broccoli",
     "brows",

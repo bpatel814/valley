@@ -77,8 +77,22 @@ export function dismissAdultChallenge(overlay) {
   else overlay?.remove();
 }
 
-// A stray tap on the dimmed scene right after the card opens is the same finger
-// that opened it; later ones mean "back to the game".
+/** The finger that opened it is still down, and its lifting is not a touch on the sheet. Only a
+ * touch that began on the sheet counts (a key press has no finger and always counts). Call it
+ * before the sheet's own listeners are added. */
+export function onlyNewTouches(sheet) {
+  let began = false;
+  sheet.addEventListener('pointerdown', () => { began = true; }, true);
+  sheet.addEventListener('click', event => {
+    if (began || !event.detail) return;
+    event.stopImmediatePropagation(); event.preventDefault();
+  }, true);
+  return sheet;
+}
+
+// The finger that opened the card does nothing to it, however long it stays down
+// (onlyNewTouches). A second tap right after is still the same hand; later ones on the
+// dimmed scene mean "back to the game".
 const OUTSIDE_GRACE_MS = 600;
 
 /**
@@ -94,6 +108,7 @@ export function showAdultChallenge(onPass) {
   const challenge = createChallenge();
   const overlay = document.createElement("div");
   overlay.className = "rv-adult-gate";
+  onlyNewTouches(overlay);
   overlay.setAttribute("role", "dialog");
   overlay.setAttribute("aria-modal", "true");
   overlay.setAttribute("aria-labelledby", "rv-adult-question");

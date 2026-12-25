@@ -1,4 +1,45 @@
 import { textFor } from '../data/phrases.js';
+import { BA_LINES } from '../data/ba-phrases.js';
+import { MANDIR_LINES } from '../data/mandir-phrases.js';
+import { KITE_GUJARATI } from '../data/kite-phrases.js';
+
+// Two possible greetings, then what she can carry into Ba's house and the
+// short puja she can do there. Keep the wording and owners from the rooms.
+const thisWeek = [
+  'ba_come', 'ba_brought', 'ba_oh', 'ba_dada_nice', 'ba_wah', 'ba_first', 'ba_share',
+  'mandir_come', 'mandir_diya', 'mandir_agarbatti', 'mandir_ganpati', 'mandir_hanuman',
+  'mandir_aarti', 'mandir_done', 'mandir_jai_dada',
+];
+const familyChecks = {
+  mandir_agarbatti: 'Ba, please check the wording for lighting the incense at home.',
+  kite_gu_kai_po_che: 'Dada, please check the spelling and use your own kite shout.',
+};
+
+function familyPrompt(id) {
+  const line = BA_LINES[id] || MANDIR_LINES[id] || KITE_GUJARATI[id];
+  const place = id.startsWith('ba_') ? 'Ba’s house' : id.startsWith('kite_') ? 'Kite roof' : 'Mandir';
+  return {
+    key: () => id, label: line.text, place,
+    family: { ...line, check: familyChecks[id] },
+  };
+}
+
+export const GUJARATI_VOICES = thisWeek.map(familyPrompt);
+
+// Keep existing saves intact, but don't ask for takes no room plays. The
+// current puja lets her ring the bell or offer flowers whenever she likes.
+const unused = new Set([
+  'ba_bye', 'mandir_bell', 'mandir_flower', 'mandir_namaste', 'mandir_share',
+  'mandir_aarti_give', 'mandir_aarti_you', 'kite_gu_lapet', 'kite_gu_shabash',
+]);
+// The January roof calls six colors by ID as well as the cut, pull and count.
+const later = Object.keys({ ...BA_LINES, ...MANDIR_LINES, ...KITE_GUJARATI })
+  .filter(id => !thisWeek.includes(id) && !unused.has(id))
+  .map(familyPrompt);
+
+export function otherFamilyVoices(speaker) {
+  return later.filter(({ family }) => family.speaker === speaker && speaker !== 'guide');
+}
 
 // The person is a suggestion. Keep the original shared key whatever tab is selected.
 export const FIRST_VOICES = [

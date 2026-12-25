@@ -380,6 +380,20 @@
 .rv-first-voices .rv-note:empty, .rv-first-rows [hidden] { display: none; }
 .rv-first-rows.rv-voice-rows { grid-template-columns: minmax(0, 1fr); margin-top: 10px; }
 .rv-first-hint { flex-basis: 100%; font-size: 16px; line-height: 1.35; }
+.rv-family-script { gap: 5px 12px; line-height: 1.35; }
+.rv-family-script .rv-voice-title, .rv-family-script .rv-reading,
+.rv-family-script .rv-meaning, .rv-family-script .rv-check { flex-basis: 100%; }
+.rv-family-script .rv-voice-title {
+  font-family: "Gujarati Sangam MN", "Nirmala UI", "Noto Sans Gujarati", sans-serif;
+  font-size: 25px;
+  line-height: 1.45;
+  margin-top: 4px;
+}
+.rv-gujarati .rv-voice-title { font-size: clamp(27px, 4vw, 34px); }
+.rv-reading { font-size: 19px; }
+.rv-meaning, .rv-check { font-size: 16px; }
+.rv-check { color: #794219; }
+.rv-gujarati .rv-seg-btn { min-height: 46px; padding: 0 14px; font-size: 17px; }
 
 .rv-rec-dot {
   width: 16px;

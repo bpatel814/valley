@@ -75,6 +75,7 @@
 .nb-food.is-away { visibility:hidden; }
 .nb-flowers { width:clamp(84px,9vw,112px); aspect-ratio:1.15; }
 .next-ba .nb-flowers img { position:absolute; width:62%; } .nb-flowers img:nth-child(1) { left:0; bottom:0; } .nb-flowers img:nth-child(2) { right:0; bottom:0; } .nb-flowers img:nth-child(3) { left:20%; top:-6%; }
+.nb-gap { flex:none; pointer-events:auto; } .nb-thing.is-landing { pointer-events:none; }
 .nb-thing.is-held, .nb-worn.is-held { z-index:30; scale:1.14; }
 .nb-flying { position:absolute; z-index:30; margin:0; pointer-events:none; }
 
@@ -129,8 +130,11 @@ html.reduced-motion .nb-body, html.reduced-motion .nb-toran { animation:none !im
 
 /* Prasad for everybody. */
 .nb-rug.is-put-away { visibility:hidden; }
-.nb-plate { position:absolute; z-index:9; left:50%; bottom:1.5%; width:clamp(230px,31vw,380px); aspect-ratio:1.62; translate:-50% 0; } .next-ba .nb-plate-dish { position:absolute; inset:0; width:100%; height:100%; object-fit:fill; filter:drop-shadow(0 8px 5px #4a2e1866); }
-.nb-ladoo { position:absolute; width:17%; aspect-ratio:1; padding:0; border:0; background:none; touch-action:none; cursor:pointer; } .next-ba .nb-ladoo img { width:100%; height:100%; object-fit:contain; filter:drop-shadow(0 4px 3px #4a2e1877); } .nb-ladoo.is-held { z-index:40; scale:1.2; }
+.nb-plate { position:absolute; z-index:9; left:50%; bottom:1.5%; width:clamp(250px,min(36vw,56vh),500px); aspect-ratio:1.62; translate:-50% 0; } .next-ba .nb-plate-dish { position:absolute; inset:0; width:100%; height:100%; object-fit:fill; filter:drop-shadow(0 8px 5px #4a2e1866); }
+.nb-ladoo { position:absolute; width:19%; aspect-ratio:1; padding:0; border:0; background:none; touch-action:none; cursor:pointer; } .next-ba .nb-ladoo img { width:100%; height:100%; object-fit:contain; filter:drop-shadow(0 4px 3px #4a2e1877); } .nb-ladoo.is-held { z-index:40; scale:1.2; }
+/* Easy to hit: the space round a ladoo is the ladoo's too. */
+.nb-ladoo::before { content:""; position:absolute; inset:-9% 2%; }
+@media (orientation:portrait) { .nb-plate { width:clamp(250px,44vw,460px); } }
 .nb-plate.is-hers .nb-ladoo { animation:nb-mine 1.1s ease-in-out infinite; } @keyframes nb-mine { 50% { transform:scale(1.16); filter:drop-shadow(0 0 12px #ffd257); } }
 .nb-person.is-asking .nb-body { animation:nb-ask 1s ease-in-out infinite; } @keyframes nb-ask { 50% { transform:translateY(-2.2%); } }
 .next-ba .nb-prasad-heart { position:absolute; z-index:41; bottom:16%; width:44px; }

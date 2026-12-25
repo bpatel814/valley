@@ -20,6 +20,8 @@ export function restoredCrawl(raw) {
     // A stretch counts as walked only with her line on it.
     leg, at: spot ? at : 0, spot, ink, own: LEGS.map((_l, i) => cleanLines(s.own?.[i])),
     // How many leaves he ate on each finished stretch. On her own way that is up to her.
+    // His wings are on the shelf from the last stretch on; `hatched` says which until he has flown.
+    hatched: Number(s.hatched) || 0,
     ate: LEGS.map((_l, i) => whole(s.ate?.[i] ?? 3, 3)), count: whole(s.count, 1e6), at0: Number(s.at0) || 0,
     flock: (Array.isArray(s.flock) ? s.flock : []).map(b => ({ at: Number(b?.at) || 0, c: whole(b?.c, 5), level: whole(b?.level, LEAVES), ink: cleanLines(b?.ink) })).filter(b => b.ink.length).slice(-FLOCK) };
 }
@@ -30,9 +32,14 @@ export function walked(save, { helped, at = Date.now(), day }) {
   Object.assign(save, step.hand, { level: Math.max(from, Math.min(LEAVES, step.hand.level)) }); return save;
 }
 /** He has flown. Her loops stay on his wings, or whichever of her lines she picked; a new one hatches. */
-export function flown(save, at = Date.now(), pick = null) {
+/** All six stretches are walked: that was her part. He is hers now, whatever she stays to see. */
+export function hatches(save, at = Date.now()) { save.hatched = at; return wings(save, at, null); }
+function wings(save, at, pick) {
   const i = pick ?? LEGS.findIndex(l => l.id === 'loops');
-  save.flock = [...save.flock, { at, c: save.count % 6, level: save.level, ink: save.ink[i].length ? save.ink[i] : save.ink.flat().slice(0, 4) }].filter(b => b.ink.length).slice(-FLOCK);
+  save.flock = [...save.flock.filter(b => b.at !== at), { at, c: save.count % 6, level: save.level, ink: save.ink[i].length ? save.ink[i] : save.ink.flat().slice(0, 4) }].filter(b => b.ink.length).slice(-FLOCK); return save;
+}
+export function flown(save, at = Date.now(), pick = null) {
+  wings(save, save.hatched || at, pick); save.hatched = 0;
   save.count++; save.leg = 0; save.at = 0; save.spot = null; save.ink = LEGS.map(() => []); save.own = LEGS.map(() => []); save.ate = LEGS.map(() => 3); return save;
 }
 export async function loadCrawl({ io = db } = {}) { try { return restoredCrawl(await io.get('kv', CRAWL_SAVE)); } catch { return restoredCrawl(null); } }

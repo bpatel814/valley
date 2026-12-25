@@ -3,4 +3,4 @@
 //   true   the new Valley is home, and the old one is one tap away on it.
 // Flip this one word, stamp, publish. Nobody is asked anything and no save is rewritten:
 // js/next/pref.js decides from this and from any choice made since (see `first` there).
-export const NEW_VALLEY_FIRST = false;
+export const NEW_VALLEY_FIRST = true;

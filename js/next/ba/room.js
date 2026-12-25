@@ -13,7 +13,7 @@ import { addChristmasRoom } from '../../world/family-christmas.js';
 import { prefersReducedMotion } from '../../world/scene.js';
 import { personPose, PEOPLE } from '../../data/people.js';
 import { christmasActive } from '../../data/season.js';
-import { BA_LINES, BA_SAY } from '../../data/ba-phrases.js';
+import { BA_LINES, baVoice } from '../../data/ba-phrases.js';
 import { newestWith } from '../../state/gallery-newest.js';
 import settings from '../../state/settings.js';
 import session from '../../state/session.js';
@@ -53,7 +53,7 @@ class BaRoom {
   say(moment) {
     // One calm voice: any one thing is said twice at most in a visit, then it stays quiet.
     const times = this.told.get(moment) || 0; if (times >= 2) return Promise.resolve(); this.told.set(moment, times + 1);
-    const [family, guide] = BA_SAY[moment] || [], key = family && this.recorded.has(family) ? family : guide;
+    const key = baVoice(moment, this.recorded);
     return key ? speech.say(key) : Promise.resolve();
   }
 
@@ -89,7 +89,7 @@ class BaRoom {
     if (this.words.has(this.fresh)) this.later(() => { const who = HOSTS.find(h => !this.state.worn[h]) || 'dada', tag = this.rug.querySelector('.nb-tag'); this.hop(who); sfx.play('sparkle'); void this.say('stick'); if (tag) this.point(tag, this.people.get(who).b); }, 700);
     else this.hello();
     this.idle(FIRST_HINT_MS);
-    this.turned = () => { for (const p of this.people.values()) this.fit(p); }; addEventListener('resize', this.turned);
+    this.turned = () => { for (const p of this.people.values()) this.fit(p); for (const s of this.slots || []) if (!s.key) { s.el.style.width = Math.min(s.w, this.root.clientWidth * .18) + 'px'; } }; addEventListener('resize', this.turned);
   }
   sourceOf(png) { if (!(png instanceof Blob)) return png; const url = URL.createObjectURL(png); this.urls.push(url); return url; }
 
@@ -102,7 +102,9 @@ class BaRoom {
       this.later(() => { if (!this.state.worn[other]) this.pose(other, other === 'ba' ? 'huh' : 'squint', 1500); if (day !== session.today() && (word === 'CAT' || word === 'CHELLAR')) void this.say('still'); }, 1500);
     } else {
       this.later(() => { if (!this.state.worn.ba) this.pose('ba', 'kite-cheer', 1100); }, 350);
-      this.later(() => void this.say(this.words.size || this.nextPicture() || this.food() ? 'brought' : 'come'), 450);
+      // On her first visit the CAT tag is a loan from Ba, not a delivery.
+      const brought = (this.words.size && !this.lent) || this.nextPicture() || this.food();
+      this.later(() => void this.say(brought ? 'brought' : 'come'), 450);
     }
   }
 
@@ -232,36 +234,52 @@ class BaRoom {
   nextPicture() { return this.pictures.find(p => !this.state.wall.some(w => w.id === p.id)) || null; }
   food() { return foodFrom(this.shop, this.state.eaten); }
   /** Lay out the rug: tags, a blank one, her newest picture, food from the shop, marigolds. */
+  /** What lies on the rug keeps its place. Something she has used leaves its own gap, which
+   * only soaks up a touch, and whatever comes next lies down in a gap of its kind. So nothing
+   * ever slides under a finger that has just tapped. */
+  settleRow(row) {
+    const kind = el => ['nb-tag--blank', 'nb-tag', 'nb-more', 'nb-picture', 'nb-food', 'nb-flowers'].find(c => el.classList.contains(c)), key = el => kind(el) + (el.dataset.word || ''), order = ['nb-tag', 'nb-tag--blank', 'nb-more', 'nb-picture', 'nb-food', 'nb-flowers'];
+    const slots = (this.slots || []).map(s => { const now = row.find(el => key(el) === s.key); return { ...s, w: s.el.offsetWidth || s.w, h: s.el.offsetHeight || s.h, el: now || null }; });
+    for (const el of row) {
+      if (slots.some(s => s.el === el)) continue; const mine = { key: key(el), kind: kind(el), el }, gap = slots.findIndex(s => !s.el && s.kind === mine.kind);
+      if (this.slots) { el.classList.add('is-landing'); this.later(() => el.classList.remove('is-landing'), 700); } // not there a moment ago: she cannot have meant it
+      if (gap >= 0) { slots[gap] = mine; continue; }
+      const after = slots.findIndex(s => order.indexOf(s.kind) > order.indexOf(mine.kind)); slots.splice(after < 0 ? slots.length : after, 0, mine);
+    }
+    for (const s of slots) if (!s.el) { s.key = ''; s.el = make('span', 'nb-gap'); s.el.style.width = s.w + 'px'; s.el.style.height = s.h + 'px'; }
+    this.slots = slots; this.rug.replaceChildren(...slots.map(s => s.el));
+  }
   lay(fresh = null) {
     if (!this.root) return;
     const words = [...this.words.keys()]; if (fresh && words.includes(fresh)) this.turn = 0;
     const list = fresh ? [fresh, ...words.filter(w => w !== fresh)] : words, out = tagsOut(list, this.worn(), this.turn);
-    this.rug.replaceChildren();
+    const row = [];
     if (!words.length && !this.worn().includes('CAT')) { this.words.set('CAT', null); this.lent = true; out.push('CAT'); } // Ba lends her one to start with
     for (const word of out) {
-      const b = press('nb-thing nb-tag', 'The word ' + word); b.dataset.word = word; b.append(this.tagFace(word)); this.dragging(b, { kind: 'word', word }); this.rug.append(b);
+      const b = press('nb-thing nb-tag', 'The word ' + word); b.dataset.word = word; b.append(this.tagFace(word)); this.dragging(b, { kind: 'word', word }); row.push(b);
       if (word === fresh) this.move(b, [{ translate: '0 -90px', opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 380, easing: 'ease-out' });
     }
     const blank = press('nb-thing nb-tag nb-tag--blank', 'Write another word'); blank.innerHTML = '<span class="nb-tagface">' + PENCIL + '</span>';
-    blank.addEventListener('click', () => this.toWords()); this.rug.append(blank);
+    blank.addEventListener('click', () => this.toWords()); row.push(blank);
     if (words.filter(w => !this.worn().includes(w)).length > 3) {
       const more = press('nb-thing nb-more', 'More words'); more.innerHTML = '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="27" fill="#fff6dc" stroke="#5a3a2c" stroke-width="4"/><path d="M44 24a15 15 0 1 0 3 13M46 14v12H34" fill="none" stroke="#6b8f3c" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-      more.addEventListener('click', () => { this.turn++; sfx.play('patter'); this.lay(); for (const [i, t] of [...this.rug.querySelectorAll('.nb-tag')].entries()) this.move(t, [{ translate: '0 30px', opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 260, delay: i * 45, fill: 'backwards' }); });
-      this.rug.append(more);
+      more.addEventListener('click', () => { this.turn++; sfx.play('patter'); this.slots = null; this.lay(); for (const [i, t] of [...this.rug.querySelectorAll('.nb-tag')].entries()) this.move(t, [{ translate: '0 30px', opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 260, delay: i * 45, fill: 'backwards' }); });
+      row.push(more);
     }
     const next = this.nextPicture();
-    if (next) { const b = press('nb-thing nb-picture', 'Hang my picture'); b.append(Object.assign(pictureOf(next.src), { draggable: false })); this.dragging(b, { kind: 'picture', id: next.id }); this.rug.append(b); }
+    if (next) { const b = press('nb-thing nb-picture', 'Hang my picture'); b.append(Object.assign(pictureOf(next.src), { draggable: false })); this.dragging(b, { kind: 'picture', id: next.id }); row.push(b); }
     const food = this.food();
     if (food) {
       const b = press('nb-thing nb-food', 'Food from my shop'), bag = make('span', 'nb-bag'), ink = make('canvas', 'nb-bag-ink');
       Object.assign(ink.style, { left: BAG_FACE.x * 100 + '%', top: BAG_FACE.y * 100 + '%', width: BAG_FACE.w * 100 + '%', height: BAG_FACE.h * 100 + '%' });
       bag.append(pictureOf(shopArt('bag')), ink); if (food.marks.length) printMarks(ink, food.marks, { width: 120, height: 78 });
-      b.append(pictureOf(goodArt(food.good), 'nb-good'), bag); if (this.blessed) b.classList.add('is-blessed'); this.dragging(b, { kind: 'food', ...food }); this.rug.append(b);
+      b.append(pictureOf(goodArt(food.good), 'nb-good'), bag); if (this.blessed) b.classList.add('is-blessed'); this.dragging(b, { kind: 'food', ...food }); row.push(b);
     }
     if (this.state.toran.n < TORAN) {
       const b = press('nb-thing nb-flowers', 'Marigolds for the toran');
-      for (let i = 0; i < 3; i++) b.append(pictureOf(ART + 'family-home/mandir-flower.webp')); b.addEventListener('pointerdown', e => { if (e.button === 0) this.thread(); }); b.addEventListener('click', e => { if (e.detail === 0) this.thread(); }); this.rug.append(b);
+      for (let i = 0; i < 3; i++) b.append(pictureOf(ART + 'family-home/mandir-flower.webp')); b.addEventListener('pointerdown', e => { if (e.button === 0) this.thread(); }); b.addEventListener('click', e => { if (e.detail === 0) this.thread(); }); row.push(b);
     }
+    this.settleRow(row);
   }
   toWords() { if (router.isMoving()) return; sfx.play('sparkle'); const word = nextWord([...this.words].filter(([, ink]) => ink).map(([w]) => w)); void router.go('words-room', { from: 'ba-house', ...(word ? { word } : {}) }, { dir: 'left' }); }
 
@@ -357,11 +375,12 @@ class BaRoom {
   async offer(food) {
     if (this.offering) return; this.offering = true;
     for (const who of [...this.people.keys()]) this.setDown(who);
+    this.state.offered++; void saveBa(this.state);
     this.lay(); const plate = pictureOf(goodArt(food.good), 'nb-offered'); this.shrine.append(plate); this.rug.querySelector('.nb-food')?.classList.add('is-away');
     for (const h of HOSTS) this.pose(h, 'namaste', 3400);
     sfx.play('mandir_bell'); this.shrine.classList.add('is-calling'); this.move(plate, [{ scale: '1.6', opacity: 0 }, { scale: '1', opacity: 1 }], { duration: 420 });
     await this.wait(1500); if (!this.alive) return; sfx.play('mandir_bell'); await this.wait(1500); if (!this.alive) return;
-    this.offering = false; this.blessed = true; this.bites = 0; this.state.offered++; void saveBa(this.state); plate.remove(); this.shrine.classList.remove('is-calling'); this.lay();
+    this.offering = false; this.blessed = true; this.bites = 0; plate.remove(); this.shrine.classList.remove('is-calling'); this.lay();
     const back = this.rug.querySelector('.nb-food'); if (back) this.move(back, [{ translate: '0 -120px', opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 460, easing: 'ease-out' }); void this.say('share');
   }
   /** Prasad goes round: a bite each, and the last one is hers. */

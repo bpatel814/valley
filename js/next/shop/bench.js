@@ -313,7 +313,16 @@ export class Bench {
     }
     if (j.skill === 'ways') { if (r.one) { const miss = mine.some(p => p.good === j.goods[0]) ? j.goods[1] : j.goods[0]; this.stockEls.find(n => n.good === miss)?.classList.add('is-odd'); s.steer('mkt_job_ways'); } else { gaps(0, r.under); s.steer(r.under === 1 ? 'mkt_one_more' : 'mkt_not_enough'); } return; }
     if (j.skill === 'more' || j.skill === 'take') this.tie(r);
-    if (r.over) { odd(this.lastWorth(mine, r.over)); s.steer(j.skill === 'price' ? 'mkt_too_much' : 'mkt_too_many'); } else { gaps(0, r.under); s.steer(r.under === 1 ? 'mkt_one_more' : 'mkt_not_enough'); }
+    if (r.over) { const extra = this.lastWorth(mine, r.over); if (j.skill === 'price' || j.skill === 'count') void this.oneForOne(mine, extra); else odd(extra); s.steer(j.skill === 'price' ? 'mkt_too_much' : 'mkt_too_many'); } else { gaps(0, r.under); s.steer(r.under === 1 ? 'mkt_one_more' : 'mkt_not_enough'); }
+  }
+  /** One of hers for each one on their card, a ring round both. What has no ring steps up out of
+   * its place, the place it came from opens, and the hand carries it there once. */
+  async oneForOne(mine, extra) {
+    const s = this.shop, run = this.pairing, on = () => this.alive && run === this.pairing && !this.held, dots = [...s.slip.querySelectorAll('.wk-dot:not(.is-empty)')], met = mine.filter(p => !extra.includes(p)); let d = 0;
+    for (const p of met) { await s.wait(Math.min(260, 1500 / met.length)); if (!on()) return; p.el.classList.add('is-met'); for (let k = 0; k < (p.coin || 1); k++) dots[d++]?.classList.add('is-met'); s.play('tap'); }
+    await s.wait(260); if (!on()) return; for (const p of extra) p.el.classList.add('is-odd', 'is-loose'); s.play('ink_step');
+    const path = this.helpPath(); if (!Array.isArray(path)) return; const p = extra.at(-1); if (p?.coin) this.stockEls.filter(n => n.hidden && n.stock.coin === p.coin).slice(0, 1).forEach(n => n.classList.add('is-home'));
+    await s.wait(700); if (on()) s.showHand(...path);
   }
   lastWorth(items, n) { const out = []; for (let i = items.length - 1; i >= 0 && n > 0; i--) { out.push(items[i]); n -= items[i].coin || 1; } return out; }
   /** A little cord from each of theirs to each of hers. Whatever has no partner is the difference. */
@@ -321,7 +330,7 @@ export class Bench {
     for (const c of this.cords) c.remove(); this.cords = []; const a = this.fixed.filter(p => !p.gone), b = this.hers[0]?.items || [];
     for (let k = 0; k < Math.min(a.length, b.length); k++) { const n = el('bn-cord'), p = a[k].at, q = b[k].at; Object.assign(n.style, { left: p.x + 'px', top: p.y + this.G.cell * .3 + 'px', height: Math.max(4, q.y - p.y - this.G.cell * .6) + 'px', transitionDelay: k * 40 + 'ms' }); this.layer.append(n); this.cords.push(n); }
   }
-  clear() { for (const n of this.layer.querySelectorAll('.is-odd,.is-gap')) n.classList.remove('is-odd', 'is-gap'); this.chipEls.forEach((n, i) => n && this.mood(i, 'look')); }
+  clear() { this.pairing = (this.pairing || 0) + 1; for (const n of [...this.layer.querySelectorAll('.is-odd,.is-gap,.is-met,.is-home'), ...this.shop.slip.querySelectorAll('.is-met')]) n.classList.remove('is-odd', 'is-gap', 'is-met', 'is-loose', 'is-home'); this.chipEls.forEach((n, i) => n && this.mood(i, 'look')); }
   afterFix() {
     const s = this.shop, r = this.check(); if (r.ok) { this.fixing = null; if (this.job.skill === 'price') s.sell(); this.clear(); if (this.cords.length) this.tie(); this.count(); s.play('market_fix'); s.pose('happy'); void s.wait(420).then(ok => ok && this.alive && s.benchRight(true)); return; }
     const was = this.fixing; this.fixing = r; if (this.cords.length) this.tie(); const off = x => (x.over || 0) + (x.under || 0) + Math.max(0, x.pile || 0); if (off(r) < off(was)) { s.pose('ask'); s.play('ink_step'); }

@@ -127,11 +127,11 @@ async function boxed(p) {
 }
 async function theirs(p) {
   await out(p); for (const [n, [who, act]] of [['veer', () => { wear(p, 'hat', picture('next/party/hat')); p.play('pop'); }], ['daddy', () => { wear(p, 'glasses', picture('gags/prop-daddy-glasses')); p.stuck.daddy = 'missing-glasses'; p.play('shop_pick'); }], ['mama', () => { wear(p, 'spider', picture('hide/squishy_spider_idle')); p.play('sticky'); }]].entries()) { await hisTurn(p, n); await tiptoe(p, who, act); await going(p); }
-  await hisTurn(p, 3); await boxed(p); p.stuck = {};
+  await hisTurn(p, 3); void p.given(); await boxed(p); p.stuck = {};
 }
 async function his(p) {
   const acts = [[glasses, null], [icecream, null], [spider, eek], [push, null]];
-  for (const [n, [act, after]] of acts.entries()) { await stopped(p, n); await act(p); if (n < 3) { await going(p); if (after) { dance(p); await after(p); } } }
+  for (const [n, [act, after]] of acts.entries()) { await stopped(p, n); if (n === 3) void p.given(); await act(p); if (n < 3) { await going(p); if (after) { dance(p); await after(p); } } }
 }
 async function show(p) {
   p.phase = 'show'; p.hand.hidden = true; p.stuck = {}; tidy(p); await (p.now.times % 2 ? theirs(p) : his(p)); await p.held(); p.frozen = false; for (const who of ROW) p.pose(who, HAPPY[who]); p.everybody(id => p.hop(id, 1.2), 90); p.play('cheer'); await p.wait(900);

@@ -34,10 +34,12 @@ function stocksFor(job) {
   return s.includes(10) ? [[parts], { side: crate, col: [bar(5), box] }] : [[parts]];
 }
 const GAP = .3;
+// Boxes carry their number on the top edge, so a second row of them stands further down.
+const between2 = option => option.length > 1 && option.some(r => r.some(p => p.box)) ? .46 : GAP * .5;
 function stockSize(option) {
   if (option.side) return { w: option.side.w + GAP + Math.max(...option.col.map(p => p.w)), h: option.col.reduce((a, p) => a + p.h, 0) + GAP * .5 };
   if (!option.length) return { w: 0, h: 0 };
-  return { w: Math.max(...option.map(r => r.reduce((a, p) => a + p.w, 0) + GAP * (r.length - 1))), h: option.reduce((a, r) => a + Math.max(...r.map(p => p.h)), 0) + GAP * .5 * (option.length - 1) };
+  return { w: Math.max(...option.map(r => r.reduce((a, p) => a + p.w, 0) + GAP * (r.length - 1))), h: option.reduce((a, r) => a + Math.max(...r.map(p => p.h)), 0) + between2(option) * (option.length - 1) };
 }
 function placeStock(option, x, bottom, c, W, left, centred = false) {
   const out = [], put = (p, px, py) => out.push(round({ ...p, x: px, y: py, w: p.w * c, h: p.h * c })), size = stockSize(option);
@@ -45,7 +47,7 @@ function placeStock(option, x, bottom, c, W, left, centred = false) {
   const x0 = centred ? x + (W - size.w * c) / 2 : left ? x + W - size.w * c : x;
   if (option.side) { put(option.side, x0, bottom - option.side.h * c); let y = bottom - size.h * c; for (const p of option.col) { put(p, x0 + (option.side.w + GAP) * c, y); y += (p.h + GAP * .5) * c; } return out; }
   let y = bottom - size.h * c;
-  for (const row of option) { const h = Math.max(...row.map(p => p.h)); let px = x0 + (centred ? (size.w - row.reduce((a, p) => a + p.w, 0) - GAP * (row.length - 1)) * c / 2 : 0); for (const p of row) { put(p, px, y + (h - p.h) * c); px += (p.w + GAP) * c; } y += (h + GAP * .5) * c; }
+  for (const row of option) { const h = Math.max(...row.map(p => p.h)); let px = x0 + (centred ? (size.w - row.reduce((a, p) => a + p.w, 0) - GAP * (row.length - 1)) * c / 2 : 0); for (const p of row) { put(p, px, y + (h - p.h) * c); px += (p.w + GAP) * c; } y += (h + between2(option)) * c; }
   return out;
 }
 

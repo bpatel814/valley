@@ -416,6 +416,7 @@ export function openMandir(host, onBack, { from } = {}) {
     resetStep();
     saveToday();
     cancel(nudge);
+    cancel(showTimer); // a reminder of the step before must not speak for this one, half a second early
     if (step() === 'done') return finish();
     later(() => inPuja() && beginStep(), 900);
   }

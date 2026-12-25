@@ -62,6 +62,8 @@
 .next-name-sign .next-name-hers { width:auto; height:1.5em; max-width:5.6em; margin:.05em 0; }
 .next-window { position:absolute; left:65%; top:44%; width:19%; height:28%; border-radius:48% 48% 5% 5%; overflow:hidden; pointer-events:none; }
 .next-window img { position:absolute; top:0; left:-20%; width:140%; height:200%; object-fit:contain; object-position:50% 0; transform-origin:50% 85%; }
+/* Whoever is standing somewhere else just now (js/next/whereabouts.js). */
+.next-home .is-out { visibility:hidden; }
 .next-doctor { position:absolute; left:-6%; bottom:-2%; width:56%; height:72%; object-fit:contain; object-position:0 100%; }
 .next-place--paint::before { bottom:9%; }
 .next-easel { position:absolute; left:39.5%; top:25%; width:25.5%; height:23.5%; overflow:hidden; border-radius:2px; }
@@ -302,6 +304,7 @@ html.reduced-motion .next-music-toot::before, html.reduced-motion .next-music-to
 .pt-stack { position:absolute; inset:0; --base-h:42%; --first:33%; } .pt-stack[data-base=cup] { --base-h:29%; --first:21%; } .pt-stack[data-base=cocoa] { --base-h:44%; --first:36%; } .pt-stack[data-base=kulfi] { --base-h:72%; }
 .pt-stack img { position:absolute; left:50%; transform:translateX(-50%); } .pt-base { width:39%; height:var(--base-h); bottom:1%; } .pt-stack:is([data-base=cup],[data-base=cocoa]) .pt-base { width:56%; }
 .pt-scoop { width:49%; height:24%; bottom:calc(var(--first) + var(--level) * 13%); } .pt-top { width:24%; height:18%; bottom:calc(var(--first) + var(--layers) * 13% + 5%); } .pt-swirl { width:58%; height:45%; bottom:calc(var(--first) - 5%); object-fit:contain; object-position:50% 100%; }
+.pt--kite canvas, .pt--kite svg { width:100%; height:100%; display:block; }
 .pt--bag { display:grid; place-items:center; } .pt-bag { position:relative; display:block; height:100%; aspect-ratio:326/358; } .pt-bag img { width:100%; height:100%; } .pt-bag canvas { position:absolute; }
 .next-flying { position:absolute; z-index:160; pointer-events:none; filter:drop-shadow(0 0 3px #fff) drop-shadow(0 6px 8px #4a2f4a55); }
 .next-home[data-page=phone]:has(.next-party-door) .next-visitor { display:none; }

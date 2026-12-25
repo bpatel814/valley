@@ -57,7 +57,11 @@ export function take(save, kind, made, at = Date.now()) {
   const m = cleanMade(kind, { ...made, at, seen: false, home: false }); if (!m) return false;
   save.now.made[kind] = m; return true;
 }
-export async function loadParty(io = db) { let s; try { s = restoredParty(await io.get('kv', PARTY_SAVE)); } catch { s = restoredParty(null); } return today(s); }
+// Something she has just made is on its way in: whoever looks at the party next waits for it, so
+// that it is there however quickly she comes home.
+let coming = Promise.resolve();
+export function onItsWay(job) { coming = job; return job; }
+export async function loadParty(io = db, { carrying = false } = {}) { if (!carrying) await Promise.race([coming, new Promise(done => setTimeout(done, 2500))]).catch(() => {}); let s; try { s = restoredParty(await io.get('kv', PARTY_SAVE)); } catch { s = restoredParty(null); } return today(s); }
 let tail = Promise.resolve();
 export function saveParty(save, io = db) { const copy = restoredParty(JSON.parse(JSON.stringify(save))); tail = tail.then(() => io.put('kv', PARTY_SAVE, copy)).catch(e => console.info('[party] save skipped', e?.name)); return tail; }
 export const todayKey = () => dayOf(seasonNow());

@@ -14,6 +14,9 @@ const artRoot = 'assets/art/final/';
 const ornaments = ['ornament-red', 'ornament-blue', 'ornament-gold', 'ornament-heart'];
 const giftsByDay = [...ornaments, 'bell', 'stocking', 'gingerbread'];
 const family = PEOPLE.filter(person => person.id !== 'rayna');
+const dayNumber = date => Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000);
+/** Whose turn it is to bring something today, and who would come if they cannot. */
+export const visitorsFrom = (date = seasonNow()) => family.map((_, i) => family[(dayNumber(date) + i) % family.length].id);
 const flower = artRoot + 'props/counting-flower.webp';
 const hash = value => Array.from(value).reduce((sum, ch) => sum + ch.charCodeAt(0), 0);
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -87,14 +90,15 @@ function wiggle(el, big = false) {
     : [{ rotate: '0deg' }, { rotate: '-10deg' }, { rotate: '9deg' }, { rotate: '0deg' }], { duration: big ? 620 : 480, easing: 'ease-in-out' });
 }
 
-export function keepsakeGarden({ root, field, items, doors = [], dailyVisit }) {
+// `who`: the new home says who is free today ({ giver, roof }); without it, today's turn and Dada.
+export function keepsakeGarden({ root, field, items, doors = [], dailyVisit, who = {} }) {
   const date = seasonNow();
   const winter = christmasActive(settings.get(), date);
   const january = uttarayanActive(settings.get(), date);
   const season = winter ? 'christmas' : january ? 'uttarayan' : 'garden';
   const day = session.today();
-  const ordinal = Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000);
-  const visitor = family[ordinal % family.length];
+  const ordinal = dayNumber(date);
+  const visitor = family.find(person => person.id === who.giver) || family[ordinal % family.length];
   const playable = doors.filter(door => door.dataset.destination !== 'piano' && !door.disabled);
   const door = playable.length ? playable[ordinal % playable.length] : null;
   const shape = giftsByDay[ordinal % giftsByDay.length];
@@ -135,7 +139,7 @@ export function keepsakeGarden({ root, field, items, doors = [], dailyVisit }) {
   let sky = january ? paintJanuarySky(field, date) : null;
   if (january) {
     tree.classList.add('valley-kite-launch');
-    tree.append(image(artRoot+'people/dada/kite-spool.webp','kite-launch-dada'));
+    tree.append(image(who.roof && who.roof !== 'dada' ? personPose(who.roof, 'kite-cheer') : artRoot+'people/dada/kite-spool.webp','kite-launch-dada'));
   }
   let dialog = null;
   let giftScene = null;

@@ -10,7 +10,7 @@ import { shareMilk } from '../family-christmas.js';
 import { christmasActive, christmasArt, snowySeason } from '../../data/season.js';
 import { nextHomeOn } from '../../next/pref.js';
 import { NOTE, loadExtra, saveExtra, afterExtra } from '../../next/icecream/extra.js';
-import { bring } from '../../next/asks.js';
+import { bring, delivered } from '../../next/asks.js';
 import {
   SHOP_KEY,
   MEMORY_KEY,
@@ -2349,6 +2349,7 @@ async function checkpoint() {
       return false;
     }
   }
+  await delivered();
   return true;
 }
 export default {

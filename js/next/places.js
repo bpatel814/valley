@@ -12,7 +12,7 @@ export const HOME_PLACES = Object.freeze([
   { id: 'ba', route: 'ba-house', looks: 'grandma', label: 'Visit Ba', sound: 'door', line: 'halloween_ba_knock' },
   { id: 'cat', route: 'cat-mystery', was: 'animal-friends', label: 'Chellar', sound: 'meow', line: 'object_cat' },
   { id: 'stories', route: 'story-room', was: 'stories', looks: 'stories', label: 'Stories', sound: 'chime', line: 'play_stage_invite' },
-  { id: 'way', route: 'draw-room', label: 'Draw a way for Bear', sound: 'pop', art: 'assets/art/final/next/way-door.webp' },
+  { id: 'way', route: 'draw-room', label: 'Draw a way for Bear', sound: 'pop', art: 'assets/art/final/next/way-bridge.webp' },
 ].map(Object.freeze));
 
 // Over the bridge: everything else she has played, a few at a time.

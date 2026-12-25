@@ -143,7 +143,8 @@ export async function go(id, params = {}, opts = {}) {
   const region = settings.activityRegion(id);
   const isActivity = settings.REGIONS.includes(region);
   const calmRecap = id === 'grandma' && params?.sessionEnd === true;
-  if (isActivity && !settings.isActivityEnabled(id) && !calmRecap) return false;
+  // Some rooms have a switch of their own and no place around it.
+  if ((isActivity || settings.ACTIVITY_SWITCHES.includes(id)) && !settings.isActivityEnabled(id) && !calmRecap) return false;
   let screen = screens.get(id);
   if (!screen || (entry?.id === id && !opts.force)) return false;
   const parent = root || init();

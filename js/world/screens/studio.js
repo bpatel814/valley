@@ -1432,7 +1432,7 @@ export const studio = {
 
   async _save() {
     if (this._editingBlocked()) return;
-    this._saving = true;
+    this._saving = this._keeping = true;
     this._updateActions();
     const visit = this._visit;
     let operation;
@@ -1475,7 +1475,7 @@ export const studio = {
     } finally {
       if (this._pendingSave === operation) this._pendingSave = null;
       if (this._alive && visit === this._visit) {
-        this._saving = false;
+        this._saving = this._keeping = false;
         this._updateActions();
       }
     }
@@ -2154,8 +2154,10 @@ export const studio = {
     }
     // Exits nobody tapped for still wait for a held line; her own Home tap
     // settles a resting hand first (_beforeHomeTap).
-    if (this._saving || this.pen?.drawing) return false;
+    if ((this._saving && !this._keeping) || this.pen?.drawing) return false;
     const visit = this._visit;
+    // Keeping a picture was her part. The door waits for the picture, never for its flight to the line.
+    if (this._keeping) { try { await this._pendingSave; } catch { return false; } if (!this._alive || visit !== this._visit) return false; this._keeping = false; }
     this._saving = true; this._updateActions();
     try {
       await saveStudioDraft(this._document);

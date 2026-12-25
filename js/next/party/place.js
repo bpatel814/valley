@@ -146,8 +146,11 @@ export class Place {
     this.phase = 'build'; if (!fresh.length) await this.script.visit?.(this);
   }
   async evening() { this.phase = 'ready'; await this.script.ready(this); }
-  /** It has really happened. From here on it is hers to do again, today. */
-  async held() { if (!this.now.held) this.now.heldAt = Date.now(); this.now.held = this.now.held || todayKey(); this.now.times++; this.phase = 'after'; if (this.now.id === 'newyear' && this.now.made.picture) this.save.sky = [...this.save.sky.filter(l => JSON.stringify(l) !== JSON.stringify(this.now.made.picture.lines)), this.now.made.picture.lines].slice(-3); await saveParty(this.save); }
+  /** Her last part is done: the party counts as given from here, whether or not she stays for
+   * what comes of it. */
+  async given() { if (!this.now.held) this.now.heldAt = Date.now(); this.now.held = this.now.held || todayKey(); if (this.now.id === 'newyear' && this.now.made.picture) this.save.sky = [...this.save.sky.filter(l => JSON.stringify(l) !== JSON.stringify(this.now.made.picture.lines)), this.now.made.picture.lines].slice(-3); await saveParty(this.save); }
+  /** It has really happened. From here on it is hers to do again, today; the next time goes the other way. */
+  async held() { this.now.times++; this.phase = 'after'; await this.given(); }
 
   // ------------------------------------------------------------------ she has stopped
   watch() {

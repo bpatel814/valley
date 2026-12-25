@@ -4,9 +4,19 @@
 // BUILT_AT is stamped by `node tools/stamp-build.mjs` just before the release build
 // (then run tools/build_precache.py as always). To add a line, put a new entry on top:
 //   { at: '2026-12-25T09:30:00-05:00', title: 'Short name', play: 'One sentence a parent can act on.' }
-export const BUILT_AT = '2026-12-25T00:32:00-05:00';
+export const BUILT_AT = '2026-12-25T00:50:00-05:00';
 
 export const CHANGES = [
+  { at: '2026-12-25T00:50:00-05:00', title: 'The new Valley is her Valley now',
+    play: 'She lands in it by herself. Everything she made before is still there. The old Valley is one switch away in Grown-ups: What’s new, See everything new, Open the old Valley.' },
+  { at: '2026-12-25T00:50:00-05:00', title: 'Ba and Dada, in Gujarati',
+    play: 'Record a voice now starts with 15 short lines for Ba and Dada, with how each one sounds and what it means. She hears them in Ba’s house and at the mandir.' },
+  { at: '2026-12-25T00:50:00-05:00', title: 'One coin too many',
+    play: 'The extra coin lifts out and shows its way back. The first tap on the shutter leaves it a little open.' },
+  { at: '2026-12-25T00:50:00-05:00', title: 'Bear’s party, tidied',
+    play: 'The banner hangs clear of every face, and the cake lands on heads and gets eaten.' },
+  { at: '2026-12-25T00:50:00-05:00', title: 'Everybody in one place',
+    play: 'If Dada is at the shop, he is not also on the hill. Chellar’s basket is empty while he is out.' },
   { at: '2026-12-25T00:32:00-05:00', title: 'What she finishes counts at once',
     play: 'A sale, a kite or a crossing is hers the moment she has done her part. She can go home in the middle of the joke and nothing is missing.' },
   { at: '2026-12-25T00:32:00-05:00', title: 'The customer means it',

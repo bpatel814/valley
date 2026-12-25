@@ -97,6 +97,8 @@
 .mk-hand { position: absolute; left: 0; top: 0; z-index: 50; width: 92px; height: 92px; margin: -8px 0 0 -34px; pointer-events: none; filter: drop-shadow(0 6px 6px rgba(50, 25, 10, .35)); }
 .mk-hand[hidden] { display: none; }
 .do-hop { animation: mk-hop .5s ease-out !important; } .do-shake { animation: mk-shake .55s ease-in-out; } .do-nod { animation: mk-nod .45s ease-in-out; } .do-pulse { animation: mk-pulse .32s ease-out; }
+/* A nod is a nod: without these the walk-in won, and whoever nodded ran in from the side again. */
+.mk-guest.is-here.do-shake { animation: mk-shake .55s ease-in-out; } .mk-guest.is-here.do-nod { animation: mk-nod .45s ease-in-out; } .mk-guest.is-here.do-pulse { animation: mk-pulse .32s ease-out; }
 @keyframes mk-hop { 35% { translate: 0 -22px; scale: 1.02 .99; } 70% { translate: 0 0; scale: 1.03 .97; } }
 @keyframes mk-shake { 20% { translate: -11px 0; } 40% { translate: 10px 0; } 60% { translate: -7px 0; } 80% { translate: 5px 0; } }
 @keyframes mk-nod { 50% { translate: 0 9px; } }
@@ -219,6 +221,9 @@ html.reduced-motion .mk *, html.reduced-motion .mk *::after { animation-duration
 .bn-piece.is-gone { visibility: hidden; }
 .bn-piece.is-odd img, .bn-strip.is-odd img, .bn-crate.is-odd .mk-good { filter: drop-shadow(2.5px 0 0 #fffdf4) drop-shadow(-2.5px 0 0 #fffdf4) drop-shadow(0 2.5px 0 #fffdf4) drop-shadow(0 -2.5px 0 #fffdf4) drop-shadow(0 0 8px #ff7a1b); }
 .bn-piece.is-odd { z-index: 5; } .bn-piece.is-odd img, .bn-strip.is-odd { animation: bn-odd .62s ease-in-out infinite; } @keyframes bn-odd { 0%, 100% { translate: 0 0; rotate: -7deg; } 50% { translate: 0 -12%; rotate: 7deg; } }
+.bn-piece.is-met::after, .wk-dot.is-met::after { content: ''; position: absolute; inset: -1%; border-radius: 99px; border: 5px solid #2f9e5b; box-shadow: 0 0 0 2.5px #fffdf4; box-sizing: border-box; animation: bn-met .28s cubic-bezier(.3, 1.6, .5, 1) both; } .wk-dot.is-met { position: relative; } .wk-dot.is-met::after { inset: -4%; border-width: 3px; box-shadow: none; } @keyframes bn-met { from { scale: 1.5; opacity: 0; } }
+.bn-piece.is-loose img { animation: bn-loose .7s ease-in-out infinite alternate; } @keyframes bn-loose { from { translate: 0 -26%; rotate: -8deg; } to { translate: 0 -46%; rotate: 8deg; } }
+.bn-coin.is-home[hidden] { opacity: 1; display: block !important; } .bn-coin.is-home img { opacity: .25; } .bn-coin.is-home::after { content: ''; position: absolute; inset: -4%; border-radius: 50%; border: 5px dashed #e8772e; animation: mk-gap 1s ease-in-out infinite; }
 .bn.is-gliding .bn-tray, .bn.is-gliding .bn-piece, .bn.is-gliding .bn-chip { transition: transform .44s cubic-bezier(.4, 0, .3, 1), width .3s, height .3s; }
 .bn .bn-crate { position: absolute; width: auto; height: auto; }
 .bn-crate::before { content: ''; position: absolute; inset: -8% -4% 0; }

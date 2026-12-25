@@ -142,7 +142,7 @@ async function land(p) {
   const from = p.box(bag.b); for (const who of ALL) { const to = p.box(p.people.get(who).b), bit = make('i', 'np-chikki'); void p.throwTo(bit, { x: from.x, y: from.top }, { x: to.x, y: to.top + to.h * .3 }, { ms: 520, arc: near(p) * .2, spin: 260, size: near(p) * .055 }).then(() => { bit.remove(); p.play('munch'); p.hop(who, .7); }); await p.wait(210); } for (const c of p.crumbs.splice(0)) c.remove();
   await p.wait(700); p.landing = false; for (const who of ALL) p.pose(who, who === 'dada' ? 'kite-spool' : 'standing'); p.phase = 'ready'; void nudge(p);
 }
-async function show(p) { p.phase = 'show'; p.hand.hidden = true; p.kite.classList.remove('is-asked'); p.pose('dada', 'kite-flying'); await (p.now.times % 2 ? catUp(p) : everybodyUp(p)); }
+async function show(p) { p.phase = 'show'; p.hand.hidden = true; p.kite.classList.remove('is-asked'); p.pose('dada', 'kite-flying'); void p.given(); await (p.now.times % 2 ? catUp(p) : everybodyUp(p)); }
 /** Nobody can hold it much longer, and they all look up at it. */
 async function nudge(p) {
   const mine = p.nudging = {}; p.kite.classList.add('is-asked'); await p.wait(700);

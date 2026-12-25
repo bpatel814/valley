@@ -14,7 +14,7 @@ import sfx from '../audio/sfx.js';
 import music from '../audio/music.js';
 import { treehouseKit } from '../audio/treehouse.js';
 import { pictureOf } from './entry.js';
-import { bring } from './asks.js';
+import { bring, delivered } from './asks.js';
 
 const ART = 'assets/art/final/';
 export const PLAYERS = Object.freeze([
@@ -104,6 +104,8 @@ export const musicRoom = {
     if (at - (this._beats.at(-1)?.at ?? at) > 6000) this._beats = []; // that one was long ago
     if (this._beats.length >= MAX_BEATS) this._beats.shift();
     this._beats.push({ who, at });
+    // Three beats are a tune. It is hers already, even if she goes before they play it back.
+    if (this._beats.length > 2) void bring('tune', { beats: [...this._beats] }, { quiet: true });
     const row = rowFor(this._beats.map(beat => beat.who), this._asked);
     this.lights(row.order, row.lit); this.twinkle(row.lit - 1);
     // A tune left half played goes dark again, as her beats themselves are forgotten.
@@ -220,6 +222,7 @@ export const musicRoom = {
     }, 320);
   },
   busy() { return false; },
+  async beforeLeave() { await delivered(); return true; },
   onBack() { void router.go('map', {}, { dir: 'right' }); },
   unmount() {
     document.removeEventListener('visibilitychange', this._hide);

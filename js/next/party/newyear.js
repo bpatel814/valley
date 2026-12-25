@@ -14,9 +14,9 @@ const CAT = { sit: 'stories/black-cat', crouch: 'gags/chellar-crouch', pounce: '
 const PLAY = { ba: 'dhol', dada: 'dandiya-clack', mama: 'trumpet', veer: 'xylo' }, HAPPY = { ba: 'garba', dada: 'laughing', mama: 'sing', veer: 'jumprope', daddy: 'tada' };
 // x, foot, height: on its side, upright, on an upright phone.
 const AT = {
-  daddy: [[12, 94, 45], [18, 77, 36], [17, 79, 26]], table: [[40, 85, 18], [54, 69, 14.5], [56, 76, 12.4]], stand: [[40, 70.5, 17], [54, 57.3, 14], [56, 66, 11.5]], rocket: [[75, 95.5, 50], [77, 97.5, 42], [77, 97, 33]], cat: [[56.5, 86, 16], [37, 95, 14], [36, 95, 11]],
-  ba: [[34, 92, 42], [56, 66, 34], [40, 80, 25]], dada: [[45, 95, 43], [37, 92, 36], [30, 89, 26]], mama: [[56, 92, 43], [81, 66, 34], [59, 82, 26]], veer: [[64.5, 97, 45], [57, 97, 36], [53, 95, 27]], button: [[89, 98, 15], [13, 99, 12.5], [17, 99, 9.5]],
-  held: [[22.6, 62.5, 15], [40.8, 52.2, 13], [33.5, 61, 9.5]], creep: [[31, 99, 15], [37, 99, 12.5], [34, 99, 9]],
+  daddy: [[12, 94, 45], [18, 77, 36], [17, 79, 26]], table: [[40, 85, 18], [54, 69, 14.5], [56, 76, 12.4]], stand: [[40, 70.5, 17], [54, 57.3, 14], [56, 66, 11.5]], rocket: [[75, 95.5, 50], [77, 97.5, 42], [77, 97, 33]], cat: [[56.5, 86, 16], [31, 95, 14], [28, 95, 11]],
+  ba: [[34, 92, 42], [56, 66, 34], [40, 80, 25]], dada: [[45, 95, 43], [37, 92, 36], [30, 89, 26]], mama: [[56, 92, 43], [81, 66, 34], [59, 82, 26]], veer: [[62, 97, 45], [52.5, 98.6, 36], [45, 98, 27]], button: [[89, 98, 15], [13, 99, 12.5], [17, 99, 9.5]],
+  held: [[22.6, 62.5, 15], [37, 51.5, 13], [33.5, 61, 9.5]], creep: [[31, 99, 15], [37, 99, 12.5], [34, 99, 9]],
   wall: { ba: [[31, 63, 33], [23, 46, 25], [24, 64, 20]], dada: [[43, 63, 33], [41, 46, 25], [42, 64, 20]], mama: [[56, 63, 33], [59, 46, 25], [59, 64, 20]], veer: [[67, 60, 36], [77, 43, 27], [76, 61.5, 22]] },
 };
 // What Daddy gets up to while he waits, a new one each time she comes.
@@ -123,7 +123,7 @@ async function floatDown(p) {
 }
 
 async function show(p) {
-  p.phase = 'show'; p.tune?.hush(); p.hush(); p.onHead?.remove(); p.onHead = null; p.cone.style.visibility = ''; p.pose('daddy', 'tada'); for (const who of Object.keys(PLAY)) p.pose(who, 'standing'); await count(p); if (!p.alive) return;
+  p.phase = 'show'; p.tune?.hush(); p.hush(); p.onHead?.remove(); p.onHead = null; p.cone.style.visibility = ''; p.pose('daddy', 'tada'); for (const who of Object.keys(PLAY)) p.pose(who, 'standing'); await count(p); if (!p.alive) return; void p.given();
   const first = p.now.times === 0; await (p.now.times % 2 ? rider(p) : fizzle(p)); await boom(p); if (!first && p.now.times % 2 === 0) await floatDown(p);
   p.rocket.querySelector('.np-rider')?.remove(); dance(p); await standRocket(p); sky(p);
 }
