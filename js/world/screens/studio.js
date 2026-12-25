@@ -519,6 +519,7 @@ export const studio = {
     const visit = this._visit, schedule = clock.delay || setTimeout, unschedule = clock.cancel || clearTimeout;
     // The voice invites twice per visit, then goes quiet; the picture keeps a silent nudge.
     this._idleSpoken = 0;
+    this._namedTools = new Set();
     this._offIdleSettings = bus.on('settings:changed', () => { if (settings.get().reducedMotion) { this._idleMotion?.cancel?.(); this._idleMotion = null; } });
     this._idleHelp = installIdleHelp(root, {
       active: () => this._alive && this._visit === visit && router.current() === 'studio' && !router.isMoving() && !session.isBreakLocked() && !this._inputBlocked() && !this._capacityKind && !this._saveProblem && !this.pen?.drawing && !speech.isSpeaking() && studioIdlePaperEmpty(this._document),
@@ -789,8 +790,13 @@ export const studio = {
     this._renderTray();
     this._updateStartCue();
     this._updateCapacityCue();
-    sfx.play("tap");
-    speech.say(mode === "brush" ? "studio_brush" : "studio_stamp");
+    sfx.play(mode === 'brush' ? 'brush_load' : 'tap');
+    // Changing colours and brush tips is play. Share the two reminders with idle help.
+    this._namedTools ??= new Set();
+    if (!this._namedTools.has(mode) && !settings.get().muted && !speech.isSpeaking() && this._idleVoiceTurn()) {
+      this._namedTools.add(mode);
+      speech.say(mode === "brush" ? "studio_brush" : "studio_stamp");
+    }
   },
 
   _trayList() {
@@ -893,7 +899,7 @@ export const studio = {
       this._paintToolFaces();
     } else this._stamp = id;
     this._remember();
-    sfx.play("tap");
+    sfx.play(this._mode === 'brush' ? 'brush_load' : 'tap');
     this._refreshTraySelection();
     this._updateStartCue();
   },
@@ -1095,7 +1101,7 @@ export const studio = {
       width: this.pen?.activeType === 'touch' ? .046 : .032,
       points: [mapped],
     };
-    sfx.play('ink_touch');
+    sfx.play(this._liveStroke.brush === 'snow' ? 'ink_touch' : 'brush_dab');
     if (this._liveStroke.brush === 'sparkle' && !reducedPaintMotion()) this._twinkling = this._liveStroke.id;
     this._scheduleRender();
     this._updateActions();
@@ -1115,7 +1121,7 @@ export const studio = {
       if (this.pen?.points.length > STUDIO_INPUT_CAPACITY.points) this.pen.points.length = STUDIO_INPUT_CAPACITY.points;
       return;
     }
-    sfx.scratch(point.v);
+    if (this._liveStroke.brush === 'snow') sfx.scratch(point.v);
     if (!this._keepPoint(this._liveStroke.points, this._linePoint(point))) return;
     if (this._liveStroke.points.length === STUDIO_INPUT_CAPACITY.points) this._updateCapacityCue();
     this._scheduleRender();
@@ -1302,8 +1308,8 @@ export const studio = {
   _animateStamp(stamp, kind) {
     if (!reducedPaintMotion()) this._stampMotion = { id:stamp.id, kind, start:performance.now() };
     const voice = STUDIO_STAMP_BY_ID[stamp.stamp]?.voice;
-    if (kind === 'land' || !voice) sfx.play('place');
-    if (voice) sfx.play(voice);
+    // A stamp lands with one press. Touching it again lets the picture answer.
+    sfx.play(kind === 'land' || !voice ? 'stamp_press' : voice);
     this._scheduleRender();
   },
 

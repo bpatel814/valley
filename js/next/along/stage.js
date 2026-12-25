@@ -100,7 +100,7 @@ export class Stage {
     if (this.calm) n = Math.ceil(n / 3);
     for (let i = 0; i < n; i++) this.bits.push({ x, y, vx: (Math.random() - 0.5) * 2 * out, vy: up * (0.35 + Math.random() * 0.75), fall, t: 0, life: life * (0.7 + Math.random() * 0.6), size: size * (0.6 + Math.random() * 0.8), c: colors[i % colors.length], shape, img, rot: Math.random() * 6, spin: (Math.random() - 0.5) * 8 });
   }
-  splash(x, y = 0, big = 1) { this.play(big > 1.3 ? 'splash' : 'bubble'); this.burst(x, y, { n: Math.round(14 * big), colors: ['#ffffff', '#bfe9f5', '#7fcfe6'], size: 1.7 * big, up: 38 * big, out: 24 * big, fall: 95, life: 780 }); }
+  splash(x, y = 0, big = 1, sound = big > 1.3 ? 'pond_swim' : 'pond_lip') { this.play(sound); this.burst(x, y, { n: Math.round(14 * big), colors: ['#ffffff', '#bfe9f5', '#7fcfe6'], size: 1.7 * big, up: 38 * big, out: 24 * big, fall: 95, life: 780 }); }
   snow(x, y = 0, big = 1) { this.burst(x, y, { n: Math.round(16 * big), colors: ['#ffffff', '#eef6ff', '#dbe9fb'], size: 2.4 * big, up: 26 * big, out: 30 * big, fall: 60, life: 760 }); }
   stars(x, y, n = 9) { this.burst(x, y, { n, shape: 'star', size: 2.1, up: 30, out: 24, fall: 36, life: 850 }); }
 
@@ -124,7 +124,9 @@ export class Stage {
     this.before?.(g);
     for (const b of this.bits) {
       g.save(); g.globalAlpha = Math.min(1, 2.4 * (1 - b.t / b.life)); g.translate(this.X(b.x), this.Y(b.y)); g.rotate(b.rot); const r = b.size * this.u; g.fillStyle = b.c;
-      if (b.shape === 'star') { g.beginPath(); for (let i = 0; i < 10; i++) { const q = i % 2 ? r * 0.45 : r, w = i * Math.PI / 5; g.lineTo(Math.cos(w) * q, Math.sin(w) * q); } g.closePath(); g.fill(); g.strokeStyle = '#4a3b34'; g.lineWidth = Math.max(1, r * 0.16); g.stroke(); }
+      if (b.img) { const h = r * 2.4, w = h * b.img.width / b.img.height; g.drawImage(b.img, -w / 2, -h / 2, w, h); }
+      else if (b.shape === 'heart') { g.rotate(-b.rot + Math.sin(b.t / 160) * 0.2); g.beginPath(); g.moveTo(0, r); g.bezierCurveTo(-r * 1.9, -r * 0.2, -r * 0.9, -r * 1.5, 0, -r * 0.5); g.bezierCurveTo(r * 0.9, -r * 1.5, r * 1.9, -r * 0.2, 0, r); g.fill(); g.strokeStyle = '#4a3b34'; g.lineWidth = Math.max(1, r * 0.14); g.stroke(); }
+      else if (b.shape === 'star') { g.beginPath(); for (let i = 0; i < 10; i++) { const q = i % 2 ? r * 0.45 : r, w = i * Math.PI / 5; g.lineTo(Math.cos(w) * q, Math.sin(w) * q); } g.closePath(); g.fill(); g.strokeStyle = '#4a3b34'; g.lineWidth = Math.max(1, r * 0.16); g.stroke(); }
       else if (b.shape === 'crumb') { g.fillRect(-r * 0.7, -r * 0.5, r * 1.4, r); } else { g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); }
       g.restore();
     }

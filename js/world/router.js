@@ -207,8 +207,8 @@ export async function go(id, params = {}, opts = {}) {
     doneWaiting();
     console.error('[router] mount', id, error);
     // A home that cannot open must not be the way out, and she need not press anything: the
-    // usual map opens by itself, just below.
-    if (id === homeRoute && id !== 'map') { homeRoute = wantedHome = 'map'; toMap = screens.has('map'); }
+    // one behind it opens by itself, just below. Behind the party is the new home, then the map.
+    if (id === homeRoute && id !== 'map') { homeRoute = wantedHome = id === 'party' ? 'next-home' : 'map'; toMap = screens.has(homeRoute); }
     await resume.enterRoute('map');
     cleanup(entry);
     el.replaceChildren();
@@ -325,7 +325,7 @@ export function homeButton() {
     if (button.hidden) return;
     sfx.play('door'); noteWayBackTap('valley'); void go('map', {}, { dir: 'right' });
   } });
-  paintWayBack(button, 'valley');
+  paintWayBack(button, homeRoute === 'party' ? 'party' : 'valley');
   const offCue = installControlCue(button, { phraseKey: 'ui_home', isActive: () => !moving });
   inviteWayBack(button);
   button.destroy = offCue;

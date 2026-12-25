@@ -42,26 +42,26 @@ export function openClaws(root, { marks = [], onDone, onChange = () => {} }) {
 
   // ---- the soak: a warm bowl, bubbles to pop, and the sore pink goes away
   function soak() {
-    if (view.classList.contains('is-wet')) return; view.classList.add('is-wet'); sfx.play('splash'); let left = BUBBLES.length; water.replaceChildren();
+    if (view.classList.contains('is-wet')) return; view.classList.add('is-wet'); sfx.play('pond_swim'); let left = BUBBLES.length; water.replaceChildren();
     for (let i = 0; i < left; i++) { const b = press('kc-bubble', 'Pop a bubble'); Object.assign(b.style, { left: BUBBLES[i][0] + '%', top: BUBBLES[i][1] + '%', width: 13 + i % 3 * 3 + '%', animationDelay: -i * .4 + 's' }); b.addEventListener('pointerdown', e => { e.preventDefault(); popped(b); }); b.addEventListener('pointerenter', e => { if (e.buttons) popped(b); }); b.addEventListener('click', e => { if (e.detail === 0) popped(b); }); water.append(b); }
-    function popped(b) { if (!b.isConnected || b.disabled) return; b.disabled = true; sfx.play(left % 2 ? 'bubble' : 'pop'); const m = move(b, [{ scale: '1' }, { scale: '1.4', opacity: 0 }], { duration: 160 }); if (m) m.finished.finally(() => b.remove()); else b.remove(); if (--left <= 3) dry(); }
+    function popped(b) { if (!b.isConnected || b.disabled) return; b.disabled = true; sfx.play(left % 2 ? 'pond_lip' : 'pond_drop'); const m = move(b, [{ scale: '1' }, { scale: '1.4', opacity: 0 }], { duration: 160 }); if (m) m.finished.finally(() => b.remove()); else b.remove(); if (--left <= 3) dry(); }
     later(dry, 9000);
   }
-  function dry() { if (!view.classList.contains('is-wet')) return; view.classList.remove('is-wet'); view.classList.add('is-soothed'); soaked = true; later(() => water.replaceChildren(), 500); sfx.play('twinkle'); move(paw, [{ transform: 'none' }, { transform: 'rotate(-2deg) scale(1.02)' }, { transform: 'rotate(2deg)' }, { transform: 'none' }], { duration: 480 }); }
+  function dry() { if (!view.classList.contains('is-wet')) return; view.classList.remove('is-wet'); view.classList.add('is-soothed'); soaked = true; later(() => water.replaceChildren(), 500); move(paw, [{ transform: 'none' }, { transform: 'rotate(-2deg) scale(1.02)' }, { transform: 'rotate(2deg)' }, { transform: 'none' }], { duration: 480 }); }
 
   // ---- the file: a few strokes over a claw and it is round again
-  function rub(i, amount) { if (i < 0 || filed[i] >= 1) return; const before = filed[i]; filed[i] = Math.min(1, filed[i] + amount); const bite = bites.querySelectorAll('.kc-bite')[i]; bite.style.opacity = String(1 - filed[i]); bite.style.translate = `0 ${-filed[i] * 34}px`; if (Math.floor(before * 5) !== Math.floor(filed[i] * 5)) sfx.play('patter'); if (filed[i] >= 1) { sfx.play('ding'); move(paw, [{ transform: 'none' }, { transform: `rotate(${i < 2 ? -1.5 : 1.5}deg) scale(1.015)` }, { transform: 'none' }], { duration: 260 }); } }
+  function rub(i, amount) { if (i < 0 || filed[i] >= 1) return; const before = filed[i]; filed[i] = Math.min(1, filed[i] + amount); const bite = bites.querySelectorAll('.kc-bite')[i]; bite.style.opacity = String(1 - filed[i]); bite.style.translate = `0 ${-filed[i] * 34}px`; if (filed[i] < 1 && Math.floor(before * 5) !== Math.floor(filed[i] * 5)) sfx.play('claw_file'); if (filed[i] >= 1) { sfx.play('claw_smooth'); move(paw, [{ transform: 'none' }, { transform: `rotate(${i < 2 ? -1.5 : 1.5}deg) scale(1.015)` }, { transform: 'none' }], { duration: 260 }); } }
   const bowl = press('kc-tool kc-bowl', 'A warm bowl for her paw', BOWL), file = press('kc-tool kc-file', 'A soft file', FILE);
   carry(bowl, { over, start: () => sfx.play('tap'), drop: hit => { if (hit) soak(); }, tap: soak });
   let last = null; carry(file, { over, start: () => { sfx.play('tap'); last = null; }, move: (x, y) => { const p = at(x, y); if (last) rub(clawAt(...p, 1.4), Math.min(90, Math.hypot(p[0] - last[0], p[1] - last[1])) / 520); last = p; }, tap: () => { const i = filed.findIndex(f => f < 1); if (i < 0) return; for (let k = 0; k < 6; k++) later(() => rub(i, .18), k * 90); } });
 
   // ---- the paint
-  const pots = POLISH.map((c, i) => { const b = press('kc-pot' + (i ? '' : ' is-on'), 'Colour ' + (i + 1), bottle(c)); b.addEventListener('click', () => { paper.color = c; pots.forEach(p => p.classList.toggle('is-on', p === b)); sfx.play('tap'); }); return b; });
+  const pots = POLISH.map((c, i) => { const b = press('kc-pot' + (i ? '' : ' is-on'), 'Colour ' + (i + 1), bottle(c)); b.addEventListener('click', () => { paper.color = c; pots.forEach(p => p.classList.toggle('is-on', p === b)); sfx.play('brush_load'); }); return b; });
   const done = press('kc-done', 'All done, show her'); done.append(pictureOf(ART + 'next/clinic/kitten-nibble.webp'));
-  done.addEventListener('click', () => { if (!alive) return; const painted = paper.marks.map(m => ({ ...m, p: m.p.map(q => [...q]) })); sfx.play('sparkle'); close(); onDone({ marks: painted, soaked, filed: filed.filter(f => f >= 1).length }); });
+  done.addEventListener('click', () => { if (!alive) return; const painted = paper.marks.map(m => ({ ...m, p: m.p.map(q => [...q]) })); close(); onDone({ marks: painted, soaked, filed: filed.filter(f => f >= 1).length }); });
   const left = make('div', 'kc-side is-left'), right = make('div', 'kc-side is-right'); left.append(bowl, file); right.append(...pots);
   view.append(table, left, right, done); root.append(view);
-  paper = new Paper(ink, { marks, color: POLISH[0], width: 34, onChange: now => { done.classList.toggle('is-ready', now.length > 0); onChange(now); } }); done.classList.toggle('is-ready', marks.length > 0);
+  paper = new Paper(ink, { marks, color: POLISH[0], width: 34, brush: true, onChange: now => { done.classList.toggle('is-ready', now.length > 0); onChange(now); } }); done.classList.toggle('is-ready', marks.length > 0);
   move(view, [{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'ease-out' });
   function close() { alive = false; for (const id of timers) clearTimeout(id); paper.destroy(); view.remove(); }
   return { close, rub, soak, dry, get filed() { return filed; } };

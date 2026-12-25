@@ -30,6 +30,8 @@ const VIEWS = {
   // herself: in the mandir Ba stands right there, and a little Ba in the doorway
   // would read as "tap Ba" (Neon's after-look, Dec 10).
   'ba-room': () => ({ land: [ART + 'family-home/room.webp', '300% auto', '14% 74%'], things: [] }),
+  // The party she is putting together (js/next/party): the yard, with its little stage.
+  party: () => ({ land: [ART + 'next/party/yard.webp', '260% auto', '50% 70%'], things: [[ART + 'next/party/stage.webp', 'way-back-place']] }),
   // Draw along's and Stories' own doors from the valley map, big in the doorway on a
   // backdrop they stand out from: the snowy sky for drawing, a wooden shelf for books.
   drawings: () => ({ backdrop: 'sky', things: [[ART + 'home/drawing-door.webp', 'way-back-place']] }),

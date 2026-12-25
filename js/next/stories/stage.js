@@ -82,7 +82,8 @@ export class Stage {
     this.story.layout?.(this); this.repaint();
   }
   repaint() { if (!this.story?.paintBack) return; const g = this.back.getContext('2d'); g.setTransform(this.ratio, 0, 0, this.ratio, 0, 0); g.clearRect(0, 0, this.W, this.H); this.story.paintBack(new Brush(g, this.images, this.S), this); }
-  cue(ms, fn) { const c = { at: this.clock + (this.calm ? Math.min(ms, 500) : ms), fn }; this.cues.push(c); return c; }
+  /** Calm motion means less movement, never a joke told too fast: the times stay the same. */
+  cue(ms, fn) { const c = { at: this.clock + ms, fn }; this.cues.push(c); return c; }
   drop(c) { this.cues = this.cues.filter(x => x !== c); }
   play(name) { if (this.alive) { try { sfx.play(soundFor(name)); } catch { /* a missing sound never stops play */ } } }
   /** Button counts answer on press. Other lines wait for a free hand. */

@@ -56,7 +56,7 @@ export class Rescue {
     if (this.phase === 'flow') this.phase = 'draw';
     if (this.phase === 'draw' && this.lines.length) this.cue(300, () => this.turnOn());
   }
-  cue(ms, fn) { this.cues.push({ at: this.clock + (this.calm ? Math.min(ms, 420) : ms), fn }); }
+  cue(ms, fn) { this.cues.push({ at: this.clock + ms, fn }); }   // calm motion moves less; it never rushes a joke
   px(p) { return [p[0] * this.L.S, p[1] * this.L.S]; }
 
   arrive() {
@@ -394,7 +394,9 @@ export class Rescue {
   // ------------------------------------------------------- something up its trunk
   startSneeze(resumed = false) {
     this.phase = 'visit'; this.stuck.gone = true; this.stuck.home ||= this.clock - 9999; this.big.alive = false;
-    this.guest = { at: this.clock, pose: 0, x: this.L.sx * .66, y: this.L.sy * .74 };
+    // Whoever comes to look stands beside whoever sat down on her hose, never on top of them.
+    const sat = this.sitter?.sit ? this.sitter : null, gx = this.L.sx * .66, crowded = sat && Math.abs(sat.x - gx) < .19;
+    this.guest = { at: this.clock, pose: 0, x: crowded ? clamp(sat.x + (sat.x > gx - .04 ? -.21 : .21), .34, this.L.sx - .16) : gx, y: this.L.sy * .74 };
     if (resumed) this.guest.at -= 900;
     this.play('step');
     this.cue(1250, () => { this.phase = 'full'; this.quiet = 0; this.setFace('full'); this.play('stretch'); this.wobble.engine = this.clock; });

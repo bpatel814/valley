@@ -59,7 +59,7 @@ export function cleanInk(value, budget = MADE_POINTS) {
   for (const apart of [1.2, 2, 3, 4.5, 7]) { if (count(out) <= budget) break; out = lines.map(l => ({ ...l, p: thin(l.p, apart) })); }
   return out;
 }
-const cleanMade = m => ({ at: Number(m?.at) || 0, level: whole(m?.level, MEMORY), how: ['alone', 'mended', 'helped'].includes(m?.how) ? m.how : 'helped', ...(m?.flip ? { flip: 1 } : {}), ink: cleanInk(m?.ink) });
+const cleanMade = m => ({ at: Number(m?.at) || 0, level: whole(m?.level, MEMORY), how: ['alone', 'mended', 'helped'].includes(m?.how) ? m.how : 'helped', ...(m?.flip ? { flip: 1 } : {}), ...(m?.e ? { e: 1 } : {}), ink: cleanInk(m?.ink) });
 
 export function restoredAlong(raw) {
   const s = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};

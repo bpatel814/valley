@@ -77,19 +77,55 @@
 
 /* ---------------------------------------------------------------- cards */
 
-/* Two fixed columns (corner.js columnGrid): a card keeps its column while
-   pictures and lists load, so nothing jumps under a grown-up's finger.
-   On a phone the columns dissolve and cards stack in list order. */
-.rv-grid { display: flex; flex-direction: column; }
-.rv-cols, .rv-col { display: contents; }
+/* What she has been doing, then the switches. Two fixed columns when there is room: a card
+   keeps its column while pictures and lists load. On a phone they stack in this order. */
+.rv-col { min-width: 0; }
 @media (min-width: 760px) {
-  .rv-grid { display: block; }
-  .rv-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 16px; align-items: start; }
-  .rv-col { display: block; min-width: 0; }
+  .rv-top { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); column-gap: 16px; align-items: start; }
 }
 
-/* One card may run the full width when its rows need the room (Voices, Backups). */
-.rv-card-wide { column-span: all; }
+/* The few things used most, always first. */
+.rv-quick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0 0 14px; }
+.rv-quick .rv-btn { min-height: 56px; padding: 0 10px; border-radius: 20px; font-size: 17px; }
+@media (min-width: 700px) { .rv-quick { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.rv-quick + .rv-note:empty { display: none; }
+.rv-quick + .rv-note { margin: 0 0 14px; padding: 10px 14px; border-radius: 16px; background: var(--paper); opacity: 1; }
+.rv-storage-temporary:not([hidden]) { margin: 0 0 14px; padding: 6px 16px 16px; border: 3px solid var(--pink-deep); border-radius: var(--r); background: #fff0f4; }
+
+.rv-parent .rv-card > .rv-btn { margin: 10px 8px 0 0; }
+.rv-parent .rv-card > .rv-seg, .rv-parent .rv-note + .rv-seg { margin-top: 10px; }
+.rv-voice-groups { margin-top: 14px; }
+.rv-voice-group > .rv-fold-body { padding: 0 10px 10px; }
+.rv-parent .rv-fold .rv-seg + .rv-btn { margin-top: 10px; }
+.rv-today { margin: 0; padding: 0 0 0 20px; font-size: 18px; }
+.rv-today li { margin: 0 0 5px; }
+
+/* Everything else: one closed row each, with its state on it. */
+.rv-folds { scroll-margin-top: 110px; }
+.rv-fold-group { margin: 26px 0 0; }
+.rv-fold-group > .rv-h2 { margin: 0 0 8px 4px; }
+.rv-fold { margin: 0 0 8px; border: 2px solid rgba(74, 59, 52, .28); border-radius: 20px; background: var(--paper); scroll-margin-top: 110px; }
+.rv-fold[open] { border-color: var(--ink); }
+.rv-fold > summary { display: grid; grid-template-columns: minmax(0, 1fr) 24px; align-items: center; column-gap: 12px; min-height: 62px; padding: 9px 16px; cursor: pointer; list-style: none; border-radius: 18px; touch-action: manipulation; }
+.rv-fold > summary::-webkit-details-marker { display: none; }
+.rv-fold > summary::after { content: ""; grid-column: 2; grid-row: 1 / span 2; width: 11px; height: 11px; margin: -5px 0 0 4px; border: solid var(--ink); border-width: 0 3px 3px 0; transform: rotate(45deg); }
+.rv-fold[open] > summary::after { margin-top: 6px; transform: rotate(-135deg); }
+.rv-fold-title { grid-column: 1; font-size: 18px; font-weight: 650; }
+.rv-fold-hint { grid-column: 1; font-size: 15px; line-height: 1.3; opacity: .78; }
+.rv-fold-hint:empty { display: none; }
+@media (min-width: 700px) {
+  .rv-fold > summary { grid-template-columns: minmax(0, 20em) minmax(0, 1fr) 24px; }
+  .rv-fold-hint { grid-column: 2; }
+  .rv-fold > summary::after { grid-column: 3; grid-row: 1; }
+}
+.rv-fold-body { padding: 0 16px 6px; }
+.rv-fold-body > .rv-card { margin: 0 0 14px; padding: 14px 0 0; border: 0; border-top: 2px solid rgba(74, 59, 52, .16); border-radius: 0; box-shadow: none; background: none; }
+/* One card alone would only say its row's name again. */
+.rv-fold.is-one > .rv-fold-body > .rv-card > .rv-h2:first-child { display: none; }
+.rv-head-world { margin: 0; font-size: 16px; opacity: .82; }
+.rv-news-play { margin: 0; font-size: 17px; }
+.rv-parent .rv-btn-small { min-height: 48px; padding: 0 16px; font-size: 16px; }
+.rv-parent [hidden] { display: none !important; }
 .rv-card-backups .rv-value { margin: 4px 0 0; }
 
 .rv-card {
@@ -281,11 +317,12 @@
 
 /* ---------------------------------------------------------------- gallery */
 
-.rv-gallery { display: flex; flex-wrap: wrap; gap: 10px; }
+.rv-gallery { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.rv-gallery + .rv-btn { margin-top: 12px; }
 
 .rv-thumb {
-  width: 104px;
-  height: 104px;
+  width: 100%;
+  aspect-ratio: 1;
   padding: 6px;
   border: 3px solid var(--ink);
   border-radius: 22px;

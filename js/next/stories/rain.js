@@ -2,6 +2,8 @@
 // is an umbrella: the rain lands on it, runs down it, and pours off whichever end is lower.
 // A dip fills up and tips. Then the boat is on dry grass with somebody hopeful in it, and
 // the only way to float it is to bring the water there: a line that goes downhill.
+// From the third telling, every other time, the cloud is empty and has no idea what to rain.
+// She draws it one, and that is what comes down: bouncing off umbrellas, down the slide, on Daddy.
 import { clamp, ease, lerp, far, pop, INKS, Patience, TAU } from './stage.js';
 import { roof, step, shelter, meets } from './water.js';
 import { umbrellaRain } from '../../audio/umbrella.js';
@@ -13,10 +15,20 @@ const SIZE = { ba: .40, dada: .42, bear: .25, cat: .23 }, HALF = { ba: .075, dad
 /** Who is out in it. Somebody else each time, and the boat waits on the other side. */
 export const castFor = visits => [{ one: 'ba', two: ['dada', 'bear'], sail: 'cat' }, { one: 'bear', two: ['ba', 'cat'], sail: 'bear' }, { one: 'dada', two: ['cat', 'ba'], sail: 'cat' }][visits % 3];
 
+/** Does the cloud ask her what to rain today? */
+export const asksOn = visits => visits >= 2 && visits % 2 === 0;
+/** Her drawing as one small thing: centred, its longer side 1. Null if there is nothing there. */
+export function oneDrop(marks) {
+  const all = marks.flatMap(m => m.p); if (!all.length) return null; const xs = all.map(p => p[0]), ys = all.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), k = 1 / Math.max(x1 - x0, y1 - y0, .05);
+  return marks.map(m => ({ c: m.c, p: m.p.map(([x, y]) => [(x - (x0 + x1) / 2) * k, (y - (y0 + y1) / 2) * k]) }));
+}
+
 export default class Rain {
   constructor({ now = null, visits = 0, done = () => {}, changed = () => {}, tools = () => {} } = {}) {
     Object.assign(this, { visits, done, changed, tools }); this.files = FILES; this.cast = castFor(visits); this.flipped = visits % 2 === 1;
     this.act = clamp(now?.act || 0, 0, 2); this.kept = (now?.marks || []).map(m => ({ c: m.c, p: m.p.map(([x, y]) => [x / 1000, y / 1000]) })); this.roofs = []; this.drops = []; this.bits = []; this.fill = 0; this.sun = 0; this.phase = 'rain'; this.falling = []; if (this.act === 2) this.tubAt = -9999; this.patience = new Patience(5200, 9000); this.fresh = !now;
+    // What it rains, when she says: kept round the cloud's middle, as the first `own` marks of the page.
+    this.asks = asksOn(visits); const own = this.asks ? clamp(now?.own || 0, 0, this.kept.length) : 0; this.wish = this.kept.splice(0, own); if (this.asks && !now?.told) this.phase = 'ask'; else if (this.asks) this.swallow();
   }
   layout(s) {
     const old = this.s && { w: this.w, h: this.h }; this.s = s; this.w = s.w; this.h = s.h; this.ground = s.h * (s.tall ? .83 : .86); const map = p => old ? [p[0] / old.w * s.w, p[1] / old.h * s.h] : p;
@@ -34,40 +46,57 @@ export default class Rain {
   cloudHome() { const { w } = this, tall = this.s.tall; if (this.act === 0) return { x: this.folk[0].x, half: .20 }; if (this.act === 1) return { x: w * .5, half: w * (tall ? .44 : .36) }; return { x: this.side(w * (tall ? .27 : .26)), half: .17 }; }
   get cloudY() { return this.s.tall ? .34 : .17; }
   paintBack(b, s) { b.cover(s.tall ? 'rain-tall' : 'rain', s.W, s.H, .6); }
-  start() { this.rain = umbrellaRain(); const s = this.s; s.play('drip'); if (this.fresh) s.cue(700, () => { s.play('shop_hmm'); this.folk[0].jump = s.clock; }); this.tools(); }
+  start() {
+    const s = this.s; if (this.phase === 'ask') { this.puff = s.clock; s.play('cloud_puff'); s.cue(700, () => s.play('shop_hmm')); this.tools(); return; } if (this.asks && this.sprite) { this.tools(); return; }
+    this.rain = umbrellaRain(); s.play('drip'); if (this.fresh) s.cue(700, () => { s.play('shop_hmm'); this.folk[0].jump = s.clock; }); this.tools(); }
   stop() { this.rain?.stop(); this.rain = null; }
 
   // ------------------------------------------------------------------- her hand
-  begin(p, hand) { hand.inking = this.phase === 'rain'; if (hand.inking) this.s.play('ink_touch'); return hand.inking; }
+  /** Where the empty cloud waits for her drawing, and how much room there is in it. */
+  get belly() { const tall = this.s.tall; return { x: this.w / 2, y: this.h * (tall ? .33 : .285), r: tall ? .30 : .235 }; }
+  /** It has eaten her drawing. From now on that is the weather. */
+  swallow() {
+    const one = oneDrop(this.wish); if (!one) return; const n = 192, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'); g.lineCap = g.lineJoin = 'round';
+    for (const [edge, extra] of [[true, 11], [false, 0]]) for (const m of one) { g.beginPath(); m.p.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](n / 2 + x * n * .8, n / 2 + y * n * .8)); if (m.p.length === 1) g.lineTo(n / 2 + m.p[0][0] * n * .8 + .1, n / 2 + m.p[0][1] * n * .8); g.strokeStyle = edge ? '#4b2c25' : m.c; g.lineWidth = 17 + extra; g.stroke(); }
+    this.sprite = c;
+  }
+  feed() {
+    const s = this.s; if (this.phase !== 'ask' || !this.wish.length) return; this.phase = 'gulp'; this.tools(); this.gulpAt = s.clock; s.play('gulp'); s.cue(420, () => { this.swallow(); s.play('cookie_burp'); this.cross = s.clock; }); s.cue(900, () => s.play('giggle')); s.cue(1300, () => { this.phase = 'rain'; this.homeAt = s.clock; this.folk[0].jump = s.clock; s.play('pop'); this.changed(); this.tools(); });
+  }
+  begin(p, hand) { if (this.phase === 'ask') { hand.inking = this.wish.length < 12; if (hand.inking) this.s.play('ink_touch'); return true; } hand.inking = this.phase === 'rain'; if (hand.inking) this.s.play('ink_touch'); return hand.inking; }
   extend() {}
-  lift(_p, hand) { if (!hand.inking || this.phase !== 'rain') return; const r = roof(hand.points, INKS[this.roofs.length % INKS.length]); r.at = this.s.clock; this.roofs.push(r); if (this.roofs.length > 14) this.roofs.shift(); this.s.play('ink_step'); this.changed(); this.tools(); }
-  undo() { if (this.phase !== 'rain' || !this.roofs.length) return false; const r = this.roofs.pop(); this.falling.push({ r, at: this.s.clock }); for (const d of this.drops) if (d.on === r) { d.on = null; d.v = .2; } this.s.play('ink_undo'); this.changed(); return true; }
-  canUndo() { return this.phase === 'rain' && !!this.roofs.length; }
+  lift(_p, hand) { if (this.phase === 'ask') { if (hand.inking) { this.wish.push({ c: INKS[this.wish.length % INKS.length], p: hand.points.map(([x, y]) => [x - this.belly.x, y - this.belly.y]) }); this.s.play('ink_step'); this.jiggle = this.s.clock; this.changed(); this.tools(); } return; } if (!hand.inking || this.phase !== 'rain') return; const r = roof(hand.points, INKS[this.roofs.length % INKS.length]); r.at = this.s.clock; this.roofs.push(r); if (this.roofs.length > 14) this.roofs.shift(); this.s.play('ink_step'); this.changed(); this.tools(); }
+  undo() { if (this.phase === 'ask' && this.wish.length) { this.wish.pop(); this.s.play('ink_undo'); this.changed(); return true; } if (this.phase !== 'rain' || !this.roofs.length) return false; const r = this.roofs.pop(); this.falling.push({ r, at: this.s.clock }); for (const d of this.drops) if (d.on === r) { d.on = null; d.v = .2; } this.s.play('ink_undo'); this.changed(); return true; }
+  canUndo() { return this.phase === 'ask' ? !!this.wish.length : this.phase === 'rain' && !!this.roofs.length; }
   /** Who is standing out in it. For the slide they have all gone to watch, and rain falls straight past. */
   get out() { return this.act < 2 ? this.folk : []; }
-  tap(p) { const s = this.s, o = this.out.find(f => Math.abs(f.x - p[0]) < .12 && p[1] > f.head - .05); if (far(p, [this.cloudX, this.cloudY]) < .2) { this.cross = s.clock; s.play('squeak'); this.burst = s.clock; return; } if (o) { o.jump = s.clock; s.play(o.who === 'cat' ? 'meow' : 'giggle'); return; } this.splash(p[0], p[1], .06); s.play('drip'); }
+  tap(p) { if (this.phase === 'ask') { const c = this.belly; if (Math.hypot((p[0] - c.x) / 1.5, p[1] - c.y) < c.r * 1.1) { this.jiggle = this.s.clock; if (this.wish.length) this.feed(); else this.s.play('cloud_puff'); } return; } const s = this.s, o = this.out.find(f => Math.abs(f.x - p[0]) < .12 && p[1] > f.head - .05); if (far(p, [this.cloudX, this.cloudY]) < .2) { this.cross = s.clock; s.play('squeak'); this.burst = s.clock; return; } if (o) { o.jump = s.clock; s.play(o.who === 'cat' ? 'meow' : 'giggle'); return; } this.splash(p[0], p[1], .06); s.play('drip'); }
   splash(x, y, w = .05) { this.bits.push({ x, y, w, at: this.s.clock }); if (this.bits.length > 40) this.bits.shift(); }
 
   // ------------------------------------------------------------------- the rain
   rainOn(dt) {
-    const s = this.s, home = this.cloudHome(); this.spill = (this.spill || 0) + dt * (this.act === 1 ? .13 : .075) * (this.burst && s.clock - this.burst < 700 ? 3 : 1) * (this.calmed ? 0 : 1);
-    while (this.spill >= 1 && this.drops.length < 260) { this.spill--; this.drops.push({ x: this.cloudX + (Math.random() * 2 - 1) * home.half * .92, y: this.cloudY + .04, v: .55 + Math.random() * .3, vx: 0 }); } this.spill = Math.min(this.spill, 1);
+    const s = this.s, home = this.cloudHome(); this.spill = (this.spill || 0) + dt * (this.act === 1 ? .13 : .075) * (this.sprite ? .22 : 1) * (this.burst && s.clock - this.burst < 700 ? 3 : 1) * (this.calmed ? 0 : 1);
+    while (this.spill >= 1 && this.drops.length < 260) { this.spill--; this.drops.push({ x: this.cloudX + (Math.random() * 2 - 1) * home.half * .92, y: this.cloudY + .04, v: this.sprite ? .3 : .55 + Math.random() * .3, vx: 0, spin: Math.random() * TAU, big: !!this.sprite }); } this.spill = Math.min(this.spill, 1);
     for (const d of this.drops) {
       const what = step(d, this.roofs, dt); if (d.gone && what !== 'tip') continue;
       if (what === 'tip') { this.tip(d); continue; } if (d.on) continue;
-      const t = this.tub; if (this.act === 2 && this.tubAt && Math.abs(d.x - t.x) < t.w * .40 && d.y > t.y - t.w * .34) { d.gone = true; this.fill = Math.min(1, this.fill + .0042); if (Math.random() < .25) this.splash(d.x, t.y - t.w * .34, .05); if (!this.heard || s.clock - this.heard > 260) { this.heard = s.clock; s.play('drip'); } continue; }
-      const o = this.out.find(f => Math.abs(d.x - f.x) < f.half && d.y > f.head && d.y < f.head + .12); if (o) { d.gone = true; o.hits = (o.hits || 0) + 1; o.hitAt = s.clock; if (Math.random() < .5) this.splash(d.x, f_head(o), .045); continue; }
-      if (d.y > this.ground + .04 + ((d.x * 97) % 1) * .06) { d.gone = true; if (Math.random() < .6) this.splash(d.x, d.y, .04); }
+      const t = this.tub; if (this.act === 2 && this.tubAt && Math.abs(d.x - t.x) < t.w * .40 && d.y > t.y - t.w * .34) { d.gone = true; this.fill = Math.min(1, this.fill + (this.sprite ? .019 : .0042)); if (Math.random() < .25) this.splash(d.x, t.y - t.w * .34, .05); if (!this.heard || s.clock - this.heard > 260) { this.heard = s.clock; s.play('drip'); } continue; }
+      const o = this.out.find(f => Math.abs(d.x - f.x) < f.half && d.y > f.head && d.y < f.head + .12); if (o) { d.gone = true; o.hits = (o.hits || 0) + 1; o.hitAt = s.clock; if (this.sprite) { this.bounce(d.x, f_head(o)); if (!this.bonk || s.clock - this.bonk > 420) { this.bonk = s.clock; o.jump = s.clock; s.play(o.who === 'cat' ? 'cat_mew' : 'boing'); } } else if (Math.random() < .5) this.splash(d.x, f_head(o), .045); continue; }
+      if (d.y > this.ground + .04 + ((d.x * 97) % 1) * .06) { d.gone = true; if (this.sprite) this.heap(d); else if (Math.random() < .6) this.splash(d.x, d.y, .04); }
     }
     this.drops = this.drops.filter(d => !d.gone);
   }
+  bounce(x, y) { this.flung = (this.flung || []).filter(q => this.s.clock - q.at < 700).slice(-24); this.flung.push({ x, y, dir: Math.random() < .5 ? -1 : 1, at: this.s.clock }); }
+  /** They do not soak in. They lie about on the grass, forty at most. */
+  heap(d) { (this.lying ||= []).push({ x: d.x, y: d.y, a: d.spin || 0 }); if (this.lying.length > 40) this.lying.shift(); }
   /** The dip tips: everything it was holding, all at once, on whoever is under it. */
   tip(d) {
     const s = this.s; this.dump = { x: d.x, y: d.y, at: s.clock }; s.play('pour'); const under = meets(this.roofs.filter(r => r !== d.on), d.x, d.y + .02, 9), o = !under && this.out.find(f => Math.abs(d.x - f.x) < f.half + .05);
-    s.cue(300, () => { s.play('splash'); if (this.act === 2 && Math.abs(d.x - this.tub.x) < this.tub.w * .45) this.fill = Math.min(1, this.fill + .2); if (o) { o.hits = (o.hits || 0) + 12; o.hitAt = s.clock; o.jump = s.clock; o.dry = false; s.play('giggle'); } this.splash(d.x, o ? o.head : this.ground, .3); });
+    s.cue(300, () => { s.play('splash'); if (this.act === 2 && Math.abs(d.x - this.tub.x) < this.tub.w * .45) this.fill = Math.min(1, this.fill + .2); if (o) { o.hits = (o.hits || 0) + 12; o.hitAt = s.clock; o.jump = s.clock; o.dry = false; s.play('giggle'); } if (this.sprite) for (let i = 0; i < 9; i++) this.bounce(d.x + (Math.random() - .5) * .12, (o ? o.head : this.ground) + Math.random() * .03); else this.splash(d.x, o ? o.head : this.ground, .3); });
   }
   look() {
-    const s = this.s; let all = true;
+    const s = this.s; let all = true; if (this.sprite && s.clock - (this.homeAt ?? -9999) < 2600) return false; // long enough to see what falls
+   
     for (const f of this.folk) { const covered = shelter(this.roofs, f.x, f.half, f.head), quiet = s.clock - (f.hitAt ?? -9999); f.covered = covered; const dry = covered > .8 && quiet > 900; if (dry && !f.dry) { f.dry = true; f.jump = s.clock; if (this.act < 2) { s.play(f.who === 'cat' ? 'purr' : 'giggle'); } } else if (!dry && f.dry && quiet < 200) f.dry = false; all &&= f.dry; }
     const count = this.folk.filter(f => f.dry).length;
     if (count !== this.under || this.total !== this.folk.length) {
@@ -89,14 +118,18 @@ export default class Rain {
     const s = this.s; this.phase = 'float'; this.tools(); this.floatAt = s.clock; s.play('ink_done'); s.cue(900, () => { this.calmed = true; this.sunAt = s.clock; }); s.cue(1500, () => s.play('twinkle')); s.cue(2600, () => { this.sailAt = s.clock; s.play('splash'); });
     s.cue(3300, () => { this.playAt = s.clock; s.play('giggle'); }); for (let i = 0; i < 5; i++) s.cue(3600 + i * 420, () => { s.play('splash'); for (const f of this.folk) if (Math.random() < .6) this.splash(f.x, this.ground + .03, .16); });
     s.cue(6000, () => { this.guest = s.clock; s.play('step'); }); s.cue(7400, () => { this.lastCloud = s.clock; s.play('squeak'); }); s.cue(8300, () => { this.guestWet = s.clock; s.play('pour'); }); s.cue(9000, () => s.play('giggle'));
-    s.cue(10200, () => { this.phase = 'end'; this.done({ who: this.cast.one, marks: this.picture() }); });
+    s.cue(10200, () => { this.phase = 'end'; this.done({ who: this.cast.one, ...(this.sprite ? { own: this.wish.length } : {}), marks: [...(this.sprite ? this.wish.map(m => ({ c: m.c, p: m.p.map(([x, y]) => [Math.round(x * 1000), Math.round(y * 1000)]) })) : []), ...this.picture()] }); });
   }
   picture() { const all = [...(this.gifts || []), ...this.roofs]; return all.map(r => ({ c: r.c, p: r.p.map(([x, y]) => [Math.round(x / this.w * 1000), Math.round(y / this.h * 1000)]) })); }
-  state() { return this.phase === 'end' || this.phase === 'float' ? null : { act: this.act, marks: this.roofs.map(r => ({ c: r.c, p: r.p.map(([x, y]) => [Math.round(x / this.w * 1000), Math.round(y / this.h * 1000)]) })) }; }
+  state() {
+    if (this.phase === 'end' || this.phase === 'float') return null; const whole = list => list.map(r => ({ c: r.c, p: r.p.map(([x, y]) => [Math.round(x * 1000), Math.round(y * 1000)]) }));
+    return { act: this.act, ...(this.asks ? { own: this.wish.length, told: this.phase !== 'ask' && this.phase !== 'gulp' } : {}), marks: [...whole(this.wish), ...this.roofs.map(r => ({ c: r.c, p: r.p.map(([x, y]) => [Math.round(x / this.w * 1000), Math.round(y / this.h * 1000)]) }))] };
+  }
 
   update(dt) {
-    const s = this.s, home = this.cloudHome(); if (this.cloudAt !== undefined) this.cloudX = lerp(this.cloudFrom, home.x, ease((s.clock - this.cloudAt) / 900)); else this.cloudX = home.x;
+    const s = this.s, home = this.cloudHome(); if (this.cloudAt !== undefined) this.cloudX = lerp(this.cloudFrom, home.x, ease((s.clock - this.cloudAt) / 900)); else this.cloudX = home.x; if (this.gulpAt && !this.homeAt) this.cloudX = this.w / 2; else if (this.homeAt && s.clock - this.homeAt < 900 && this.act === 0) this.cloudX = lerp(this.w / 2, home.x, ease((s.clock - this.homeAt) / 900));
     if (['rain', 'between', 'float'].includes(this.phase)) this.rainOn(Math.min(dt, 34)); this.bits = this.bits.filter(q => s.clock - q.at < 340); this.falling = this.falling.filter(q => s.clock - q.at < 900);
+    if (this.phase === 'ask') { if (this.patience.tick(dt, 'ask' + this.wish.length, !!s.hand)) this.help(); if (this.wish.length && this.patience.shown > 1 && this.patience.quiet > 5000 && !s.hand) this.feed(); }
     if (this.phase === 'rain') {
       if (this.act < 2) { const good = this.look() && !s.hand && !s.cues.length; this.good = good ? (this.good || 0) + dt : 0; if (this.good > 900) { this.good = 0; this.next(); } }
       else if (this.fill >= 1) this.float();
@@ -104,7 +137,7 @@ export default class Rain {
     }
   }
   help() {
-    const s = this.s; if (this.act < 2) { const f = this.folk.find(q => !q.dry) || this.folk[0], y = f.head - .10; f.jump = s.clock; if (this.patience.shown > 1 || !this.roofs.length) s.point({ road: [[f.x - f.half - .07, y + .03], [f.x, y - .03], [f.x + f.half + .07, y + .03]] }); return; }
+    const s = this.s; if (this.phase === 'ask') { const c = this.belly, r = .10; this.jiggle = s.clock; if (this.wish.length) s.point({ tap: [c.x, c.y] }); else s.point({ road: Array.from({ length: 20 }, (_, i) => [c.x + Math.sin(i / 19 * TAU) * r, c.y + c.r * .34 - Math.cos(i / 19 * TAU) * r * .8]) }); return; } if (this.act < 2) { const f = this.folk.find(q => !q.dry) || this.folk[0], y = f.head - .10; f.jump = s.clock; if (this.patience.shown > 1 || !this.roofs.length) s.point({ road: [[f.x - f.half - .07, y + .03], [f.x, y - .03], [f.x + f.half + .07, y + .03]] }); return; }
     const t = this.tub, dir = Math.sign(t.x - this.cloudX); this.sailJump = s.clock; if (this.patience.shown > 1 || !this.roofs.length) s.point({ road: [[this.cloudX - dir * .16, this.cloudY + .16], [(this.cloudX + t.x) / 2, (this.cloudY + this.ground) / 2 - .03], [t.x - dir * .03, t.y - t.w * .5]] });
   }
 
@@ -126,14 +159,26 @@ export default class Rain {
     ctx.restore();
   }
   person(b, f, t) {
-    const s = this.s, j = f.jump ? clamp((t - f.jump) / 420) : 1, playing = this.playAt && this.phase !== 'rain', wet = !f.dry && !this.sunAt && this.act < 2, off = this.act === 2 && !this.playAt ? ease((t - (this.leaving ?? -9999)) / 700) : 0, enter = f.enter ? ease((t - f.enter) / 800) : 1, dir = f.x < this.w / 2 ? -1 : 1;
+    const s = this.s, j = f.jump ? clamp((t - f.jump) / 420) : 1, playing = this.playAt && this.phase !== 'rain', wet = !f.dry && !this.sunAt && this.act < 2 && !['ask', 'gulp'].includes(this.phase) && !(this.sprite && !f.hits), off = this.act === 2 && !this.playAt ? ease((t - (this.leaving ?? -9999)) / 700) : 0, enter = f.enter ? ease((t - f.enter) / 800) : 1, dir = f.x < this.w / 2 ? -1 : 1;
     let x = f.x + dir * (1 - enter) * .8, y = this.ground - (j < 1 ? .05 * Math.sin(Math.PI * j) : 0); if (this.act === 2 && !this.playAt) { x += dir * off * (this.tubSide(f) ? 1.6 : .9) * (Math.abs(f.x - this.w / 2) < .2 ? 1.6 : 1); if (off >= 1) return; }
     if (playing) { x = this.w * [.42, .2, .62][this.folk.indexOf(f)] ; if (this.flipped) x = this.w - x; y -= Math.abs(Math.sin(t / 210 + f.half * 40)) * .07; const k = ease((t - this.playAt) / 500); y += (1 - k) * .0; }
     const key = playing ? f.who + '-play' : wet ? f.who + '-wet' : f.who, shiver = wet && !s.calm ? Math.sin(t / 34) * .003 : 0; b.put(key, x + shiver, y, { h: f.h * (key.endsWith('-wet') && f.h < .3 ? 1 : 1), shade: .34, sy: 1 + (s.calm ? 0 : Math.sin(t / 420 + x * 9) * .008) });
   }
   tubSide(f) { return Math.sign(f.x - this.w / 2) === Math.sign(this.tub.x - this.w / 2); }
+  /** One of hers, wherever it is. */
+  own(ctx, S, x, y, size, angle, alpha = 1) { ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x * S, y * S); ctx.rotate(angle); ctx.drawImage(this.sprite, -size / 2 * S, -size / 2 * S, size * S, size * S); ctx.restore(); }
+  /** The empty cloud, big, with room for a drawing in the middle of it. */
+  ask(b, t) {
+    const s = this.s, { ctx } = b, S = s.S, c = this.belly, g = this.phase === 'gulp' ? clamp((t - this.gulpAt) / 420) : 0, j = this.jiggle ? clamp((t - this.jiggle) / 420) : 1, wob = j < 1 && !s.calm ? Math.sin(j * Math.PI * 3) * .03 * (1 - j) : 0, bob = s.calm ? 0 : Math.sin(t / 700) * .008, inn = pop((t - (this.puff ?? 0)) / 520);
+    b.put('cloud', c.x, c.y + c.r * .86 + bob, { w: c.r * 3.5 * inn, sx: 1 + wob, sy: 1 - wob + (g ? Math.sin(g * Math.PI) * .10 : 0) }); this.face(b, c.x + .02, c.y - c.r * .36 + bob, .062, t, !!this.wish.length);
+    if (!this.wish.length && !s.hand?.inking) { ctx.save(); ctx.setLineDash([S * .016, S * .018]); ctx.lineCap = 'round'; ctx.lineWidth = S * .006; ctx.strokeStyle = 'rgba(94,82,140,.6)'; ctx.beginPath(); ctx.ellipse(c.x * S, (c.y + c.r * .34 + bob) * S, .15 * S, .105 * S, 0, 0, TAU); ctx.stroke(); ctx.restore(); }
+    const k = 1 - ease(g); if (!this.sprite || g < 1) for (const m of this.wish) b.ink(m.p, m.c, .02 * Math.max(.4, k), { alpha: k > .05 ? 1 : 0, map: p => [c.x + p[0] * k, c.y + p[1] * k + bob] });
+    const hand = s.hand; if (hand?.inking && hand.moved > .01) b.ink(hand.points, INKS[this.wish.length % INKS.length], .02);
+  }
   paint(b, t) {
     const s = this.s, { ctx } = b, S = s.S, tall = s.tall;
+    if (this.phase === 'ask' || this.phase === 'gulp') { for (const f of this.folk) this.person(b, f, t); this.ask(b, t); return; }
+    if (this.lying && !this.sunAt) for (const q of this.lying) this.own(ctx, S, q.x, q.y, .055, q.a, .95);
     if (this.sunAt) { const k = ease((t - this.sunAt) / 1400); ctx.save(); ctx.globalAlpha = k; b.cover(tall ? 'yard-tall' : 'yard', s.W, s.H, .6); ctx.restore(); this.rainbow(b, t); }
     // The boat, waiting for water.
     if (this.act === 2 && this.tubAt) this.boat(b, t);
@@ -145,12 +190,13 @@ export default class Rain {
     for (const q of this.falling) { const k = (t - q.at) / 900; b.ink(q.r.p, q.r.c, .02, { map: p => [p[0] + (q.keep ? 0 : Math.sin(k * 8) * .02), p[1] + (q.keep ? -.9 : .9) * k * k], alpha: 1 - k }); }
     const hand = s.hand; if (hand?.inking && hand.moved > .012) b.ink(hand.points, INKS[this.roofs.length % INKS.length], .02);
     // Drops: long while they fall, round while they run.
-    ctx.save(); ctx.lineCap = 'round'; for (const wide of [.0115, .0068]) { ctx.strokeStyle = wide > .009 ? 'rgba(62,110,170,.55)' : 'rgba(196,232,255,.98)'; ctx.lineWidth = wide * S; ctx.beginPath(); for (const d of this.drops) { const x = d.x * S, y = d.y * S; ctx.moveTo(x, y - (d.on ? .013 : 0) * S); ctx.lineTo(x + .01, y - (d.on ? .0135 : .026 * Math.min(1, d.v)) * S); } ctx.stroke(); } ctx.restore();
-    if (this.dump && t - this.dump.at < 420) { const k = (t - this.dump.at) / 420; b.put('splash', this.dump.x, lerp(this.dump.y, this.ground - .2, k * k) + .06, { w: .16, angle: Math.PI, v: .5, alpha: 1 - k * .3 }); }
+    if (this.sprite) { for (const d of this.drops) this.own(ctx, S, d.x, d.y - (d.on ? .03 : 0), .062, (d.spin || 0) + (s.calm ? 0 : d.on ? d.x * 22 : t / 500)); for (const q of this.flung || []) { const k = (t - q.at) / 700; if (k < 1) this.own(ctx, S, q.x + q.dir * .16 * k, q.y - .22 * k + .42 * k * k, .062, q.dir * k * 6, 1 - k * k); } }
+    else { ctx.save(); ctx.lineCap = 'round'; for (const wide of [.0115, .0068]) { ctx.strokeStyle = wide > .009 ? 'rgba(62,110,170,.55)' : 'rgba(196,232,255,.98)'; ctx.lineWidth = wide * S; ctx.beginPath(); for (const d of this.drops) { const x = d.x * S, y = d.y * S; ctx.moveTo(x, y - (d.on ? .013 : 0) * S); ctx.lineTo(x + .01, y - (d.on ? .0135 : .026 * Math.min(1, d.v)) * S); } ctx.stroke(); } ctx.restore(); }
+    if (this.dump && this.sprite && t - this.dump.at < 320) { const k = (t - this.dump.at) / 320; for (let i = 0; i < 7; i++) this.own(ctx, S, this.dump.x + Math.sin(i * 2.4) * .045, lerp(this.dump.y, this.ground - .2, k * k) + Math.cos(i * 1.7) * .03, .062, i + k * 2); } else if (this.dump && t - this.dump.at < 420) { const k = (t - this.dump.at) / 420; b.put('splash', this.dump.x, lerp(this.dump.y, this.ground - .2, k * k) + .06, { w: .16, angle: Math.PI, v: .5, alpha: 1 - k * .3 }); }
     for (const q of this.bits) { const k = (t - q.at) / 340; b.put('splash', q.x, q.y + .006, { w: q.w * (.5 + k * .7), alpha: 1 - k, v: .8 }); }
     this.cloud(b, t); if (this.guest) this.last(b, t);
   }
-  pooled(b, r) { const { ctx } = b, S = this.s.S; for (const [i, n] of r.pools) { if (!n) continue; const [x, y] = r.p[i], k = n / 16; ctx.save(); ctx.fillStyle = 'rgba(120,196,240,.85)'; ctx.beginPath(); ctx.ellipse(x * S, (y - .012 - .02 * k) * S, (.02 + .06 * k) * S, (.008 + .024 * k) * S, 0, 0, TAU); ctx.fill(); ctx.restore(); } }
+  pooled(b, r) { const { ctx } = b, S = this.s.S; for (const [i, n] of r.pools) { if (!n) continue; const [x, y] = r.p[i], k = n / 16; if (this.sprite) { for (let j = 0; j < n / 2.2; j++) this.own(ctx, S, x + Math.sin(j * 2.4) * .018 * (1 + j * .28), y - .024 - (j % 4) * .017, .058, j * 1.3); continue; } ctx.save(); ctx.fillStyle = 'rgba(120,196,240,.85)'; ctx.beginPath(); ctx.ellipse(x * S, (y - .012 - .02 * k) * S, (.02 + .06 * k) * S, (.008 + .024 * k) * S, 0, 0, TAU); ctx.fill(); ctx.restore(); } }
   cloud(b, t) {
     const s = this.s, x = this.cloudX, y = this.cloudY, half = this.cloudHome().half, cross = this.cross ? clamp((t - this.cross) / 700) : 1, k = this.sunAt ? 1 - ease((t - this.sunAt) / 900) : 1, sway = s.calm ? 0 : Math.sin(t / 900) * .01; if (k <= 0) return; const w = lerp(this.cloudW ?? half * 2.5, half * 2.5, .1); this.cloudW = w;
     b.put('cloud', x + sway + (cross < 1 && !s.calm ? Math.sin(t / 28) * .008 * (1 - cross) : 0), y + .05, { w: w * (.6 + .4 * k), alpha: k, h: 0, sy: Math.min(1, .62 / w) }); this.face(b, x + sway, y - .005, .06 * k, t, false);
@@ -160,7 +206,7 @@ export default class Rain {
   boat(b, t) {
     const s = this.s, q = this.tub, k = pop((t - this.tubAt) / 420), { ctx } = b, S = s.S, h = q.w * .8, sail = this.sailAt ? (t - this.sailAt) / 3000 : 0, wave = s.calm ? 0 : Math.sin(t / 330) * .008 * this.fill, jump = this.sailJump ? clamp((t - this.sailJump) / 480) : 1, dir = this.flipped ? 1 : -1;
     b.put('tub', q.x, q.y + (1 - k) * -.4, { w: q.w, shade: .5 });
-    const level = q.y - q.w * lerp(.30, .46, this.fill); if (this.fill > .02) { ctx.save(); ctx.fillStyle = 'rgba(96,180,232,.92)'; ctx.beginPath(); ctx.ellipse(q.x * S, (q.y - q.w * .52) * S, q.w * (.2 + .22 * Math.sqrt(this.fill)) * S, q.w * (.05 + .10 * Math.sqrt(this.fill)) * S, 0, 0, TAU); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = S * .004; ctx.stroke(); ctx.restore(); }
+    const level = q.y - q.w * lerp(.30, .46, this.fill); if (this.fill > .02) { ctx.save(); ctx.fillStyle = 'rgba(96,180,232,.92)'; ctx.beginPath(); ctx.ellipse(q.x * S, (q.y - q.w * .52) * S, q.w * (.2 + .22 * Math.sqrt(this.fill)) * S, q.w * (.05 + .10 * Math.sqrt(this.fill)) * S, 0, 0, TAU); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = S * .004; ctx.stroke(); ctx.restore(); if (this.sprite) for (let i = 0; i < Math.round(this.fill * 11); i++) this.own(ctx, S, q.x + Math.cos(i * 2.4) * q.w * .34 * Math.sqrt((i + 1) / 12), q.y - q.w * .52 + Math.sin(i * 2.4) * q.w * .10 * Math.sqrt((i + 1) / 12) + (s.calm ? 0 : Math.sin(t / 400 + i) * .004), .058, i * 1.1); }
     const x = q.x + dir * sail * this.w * 1.1, y = (sail ? Math.min(this.ground + .06, level + .02 + sail * 2) - Math.abs(Math.sin(sail * 9)) * .05 : level) + wave - (1 - k) * .4 - (jump < 1 ? .03 * Math.sin(Math.PI * jump) : 0), key = this.cast.sail; if (sail > 1.4) return;
     b.put(this.fill > .5 ? key + '-play' : key, x, y - .055, { h: .15, flip: dir > 0, angle: wave * 3 }); b.put('boat', x, y + .02, { w: .21, flip: dir > 0, angle: wave * 3 }); void h;
   }
@@ -168,7 +214,7 @@ export default class Rain {
   last(b, t) {
     const k = clamp((t - this.guest) / 1300), dir = this.flipped ? -1 : 1, x = lerp(dir > 0 ? this.w + .2 : -.2, this.w * (dir > 0 ? .80 : .20), k), y = this.ground + (this.s.tall ? .12 : .05), h = .44, wet = !!this.guestWet;
     b.put(wet ? 'daddy-wet' : 'daddy', x, y - (k < 1 ? Math.abs(Math.sin(k * 15)) * .014 : 0), { h, flip: dir > 0 && !wet, shade: .3 });
-    if (this.lastCloud) { const c = pop((t - this.lastCloud) / 500), cy = y - h - .12; if (wet) { const { ctx } = b, S = this.s.S; ctx.save(); ctx.strokeStyle = 'rgba(120,190,236,.95)'; ctx.lineWidth = S * .007; ctx.lineCap = 'round'; ctx.beginPath(); for (let i = 0; i < 14; i++) { const q = ((t / 420 + i * .37) % 1), dx = ((i * 53) % 100 / 100 - .5) * .15; ctx.moveTo((x + dx) * S, (cy + q * .16) * S); ctx.lineTo((x + dx) * S, (cy + q * .16 + .02) * S); } ctx.stroke(); ctx.restore(); } b.put('cloud', x, cy + .03, { w: .26 * c }); this.face(b, x, cy - .008, .032 * c, t, true); }
+    if (this.lastCloud) { const c = pop((t - this.lastCloud) / 500), cy = y - h - .12; if (wet && this.sprite) { const { ctx } = b, S = this.s.S; for (let i = 0; i < 9; i++) { const q = (t / 900 + i * .37) % 1; this.own(ctx, S, x + ((i * 53) % 100 / 100 - .5) * .17, cy + q * .17, .055, i + q * 3); } for (const [dx, dy, a] of [[-.055, .015, .3], [.03, -.012, -.4], [.075, .15, .8], [-.085, .20, -.6], [.01, .235, .2]]) this.own(ctx, S, x + dx, y - h + dy, .062, a); } else if (wet) { const { ctx } = b, S = this.s.S; ctx.save(); ctx.strokeStyle = 'rgba(120,190,236,.95)'; ctx.lineWidth = S * .007; ctx.lineCap = 'round'; ctx.beginPath(); for (let i = 0; i < 14; i++) { const q = ((t / 420 + i * .37) % 1), dx = ((i * 53) % 100 / 100 - .5) * .15; ctx.moveTo((x + dx) * S, (cy + q * .16) * S); ctx.lineTo((x + dx) * S, (cy + q * .16 + .02) * S); } ctx.stroke(); ctx.restore(); } b.put('cloud', x, cy + .03, { w: .26 * c }); this.face(b, x, cy - .008, .032 * c, t, true); }
   }
 }
 const f_head = f => f.head + .01;

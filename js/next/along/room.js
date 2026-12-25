@@ -19,12 +19,15 @@ import { Stage, picture } from './stage.js';
 import { Act } from './act.js';
 import { Puppet, linesFrom, toKept } from './puppet.js';
 import { CRAYONS, DRAWING_TUNING, OWN, pictureById } from './pictures.js';
+import { bring } from '../asks.js';
 import { BESIDE, MEMORY, climb, loadAlong, saveAlong, cleanInk, nextPictures, stageOf } from './save.js';
 
 const ACTS = {
   house: () => import('./house.js'), fish: () => import('./fish.js'), spider: () => import('./spider.js'), balloon: () => import('./balloon.js'), car: () => import('./car.js'),
   sun: () => import('./sun.js'), eat: () => import('./eat.js'), meet: () => import('./meet.js'), own: () => import('./own.js'),
 };
+/** The second time she draws one of these something else happens, and the third time the first again. */
+const AGAIN = { house: 'SneezeAct', spider: 'SpiderAgain', cookie: 'ShareAct', icecream: 'ShareAct', partycake: 'ShareAct', bearfriend: 'HideAct', chellarfriend: 'WalkAct', mamaportrait: 'KissAct' };
 /** The friend who asks, as a small face for the button that sends her drawing off. */
 const FACES = { bear: 'riverlight/bear-reach', cat: 'riverlight/cat-reach', dada: 'people/dada/ordering', daddy: 'people/daddy/ordering', mama: 'people/mama/kite-cheer', veer: 'people/veer/kite-cheer' };
 const LOOK_MS = 3600, PEEK_MS = 2000;
@@ -79,7 +82,8 @@ class Along {
     // Nobody can draw from memory what they have never drawn: a new picture stays in sight.
     this.level = resume ? resume.level : pic.id === 'own' ? 0 : Math.min(this.save.level, made.length ? MEMORY : BESIDE);
     this.pen = resume ? resume.pen : pic.pen || 0;
-    const mod = (await ACTS[pic.act]()).default; if (!this.alive || turn !== this.turn) return;
+    this.second = made.length && AGAIN[pic.id] && !made.at(-1).e ? 1 : 0;
+    const mod = this.second ? (await import('./second.js'))[AGAIN[pic.id]] : (await ACTS[pic.act]()).default; if (!this.alive || turn !== this.turn) return;
     const act = new mod({ stage: this.stage, picture: pic, level: this.level, keepers: made.slice().reverse(), hint: (x, y) => this.hint(x, y), count: n => this.count(n), choose: list => this.choose(list), again: () => this.open(this.pic) });
     await Promise.all([this.stage.place(mod.place), Act.load(act), dress()]); if (!this.alive || turn !== this.turn) return;
     this.act = act;
@@ -172,11 +176,12 @@ class Along {
   finished({ lines, flip, how, helped, puppet, own }) {
     const s = this.save, at = Date.now(), id = this.pic.id;
     if (!own) { const step = climb(s, { level: this.level, helped, at }); Object.assign(s, step.hand); this.climbed = step.climbed; }
-    s.made[id] = [...(s.made[id] || []), { at, level: this.level, how, ...(flip ? { flip: 1 } : {}), ink: cleanInk(toKept(lines)) }]; if (s.made[id].length > 4) s.made[id].splice(1, s.made[id].length - 4);
+    s.made[id] = [...(s.made[id] || []), { at, level: this.level, how, ...(flip ? { flip: 1 } : {}), ...(this.second ? { e: 1 } : {}), ink: cleanInk(toKept(lines)) }]; if (s.made[id].length > 4) s.made[id].splice(1, s.made[id].length - 4);
     s.recent = [...s.recent.filter(r => r !== id), id].slice(-8); s.count++; s.now = null; this.saving = saveAlong(s);
     const png = puppet?.png(560);
     if (png) void saveBridgePicture({ id: drawingById(id) ? id : 'along-' + id, step: Math.min(2, this.level), png, strokes: lines.map(l => l.pts.map(p => ({ x: p.x, y: p.y }))), attemptId: 'along:' + id + ':' + at.toString(36), coordinateSpace: 'glyph', at }).catch(() => {});
     bus.emit('draw-along:finished', { id, level: this.level, how });
+    void bring('picture', { id, lines: toKept(lines) }, { after: 5200 });
   }
 
   // --------------------------------------------------------------- and then

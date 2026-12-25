@@ -3,15 +3,19 @@
 // that old on the spot: a baby at one, himself in the middle, a long white beard at eleven.
 // The card says how old they really are. Too few, too many: she can see it on his face,
 // draw one more, or pinch one out. Then she blows, and he gets younger candle by candle.
+// From the third telling, every other time, the card is empty: she says how old he is, by
+// candles, and he stays that old for his party. Fourteen and up is so old he is a dinosaur.
 import { clamp, ease, lerp, far, pop, INKS, Patience, TAU } from './stage.js';
 import { tongueFor } from './counting.js';
 
 export const WHO = Object.freeze({
-  bear: { ages: [[2, 'baby'], [6, 'self'], [10, 'grown'], [99, 'old']], wants: [6, 9, 3, 12], voice: 'giggle' },
-  cat: { ages: [[2, 'baby'], [6, 'self'], [10, 'grown'], [99, 'old']], wants: [7, 5, 11, 2], voice: 'meow' },
-  daddy: { ages: [[2, 'baby'], [6, 'boy'], [10, 'self'], [99, 'old']], wants: [9, 5, 1, 13], voice: 'hoho' },
+  bear: { ages: [[2, 'baby'], [6, 'self'], [10, 'grown'], [13, 'old'], [99, 'dino']], wants: [6, 9, 3, 12], voice: 'giggle' },
+  cat: { ages: [[2, 'baby'], [6, 'self'], [10, 'grown'], [13, 'old'], [99, 'dino']], wants: [7, 5, 11, 2], voice: 'meow' },
+  daddy: { ages: [[2, 'baby'], [6, 'boy'], [10, 'self'], [13, 'old'], [99, 'dino']], wants: [9, 5, 1, 13], voice: 'hoho' },
 });
 export const MOST = 20;
+/** Is it her turn to say how old? */
+export const freeOn = visits => visits >= 2 && visits % 2 === 0;
 /** How old that many candles makes them look. */
 export const ageOf = (who, n) => n < 1 ? 'self' : WHO[who].ages.find(([top]) => n <= top)[1];
 /** How old they are today: a different number each time this one has a birthday. */
@@ -21,12 +25,12 @@ export const cardStage = visits => visits < 2 ? 0 : visits < 4 ? 1 : 2;
 
 const F = 'next/stories/', CAKE = { cy: .25, rx: .41, ry: .215 };   // the cake's flat top, in shares of its painting
 export const FILES = { party: F + 'party', 'party-tall': F + 'party-tall', cake: F + 'cake', splat: F + 'cake-splat', hand: 'ui/hand', 'g-daddy': 'people/daddy/tickle', 'g-dada': 'people/dada/laughing', 'g-daddy2': 'people/daddy/lick', 'g-dada2': 'people/dada/tasting',
-  ...Object.fromEntries(['bear', 'cat', 'daddy'].flatMap(w => ['self', 'baby', w === 'daddy' ? 'boy' : 'grown', 'old'].map(a => [w + '-' + a, F + w + '-' + a]))) };
+  ...Object.fromEntries(['bear', 'cat', 'daddy'].flatMap(w => ['self', 'baby', w === 'daddy' ? 'boy' : 'grown', 'old', 'dino', 'chomp'].map(a => [w + '-' + a, F + w + '-' + a]))) };
 
 export default class Birthday {
   constructor({ now = null, times = {}, visits = 0, done = () => {}, changed = () => {}, tools = () => {} } = {}) {
     Object.assign(this, { times, visits, done, changed, tools }); this.files = FILES;
-    this.who = WHO[now?.who] ? now.who : null; this.want = this.who ? now.want : 0; this.marks = (now?.marks || []).slice(0, MOST).map(m => ({ c: m.c, p: m.p.map(([x, y]) => [x / 1000, y / 1000]), at: -9999 }));
+    this.who = WHO[now?.who] ? now.who : null; this.free = freeOn(visits); this.want = this.who && !this.free ? now.want : 0; this.marks = (now?.marks || []).slice(0, MOST).map(m => ({ c: m.c, p: m.p.map(([x, y]) => [x / 1000, y / 1000]), at: -9999 }));
     this.phase = this.who ? 'candles' : 'choose'; this.dark = 0; this.fallen = []; this.puffs = []; this.patience = new Patience(5200, 9000);
   }
   // ------------------------------------------------------------------ the table
@@ -66,6 +70,7 @@ export default class Birthday {
     if (this.phase === 'blow') { this.blowAt(p); return; }
     if (this.phase !== 'candles') { this.jolt = s.clock; return; }
     this.wait(); const lit = this.flameAt(p) || this.candleAt(p); if (lit) { this.pinch(lit); return; }
+    if (this.free && far(p, this.card) < .15) { this.settle(); return; }
     if (far(p, this.card) < .13) { this.cardJump = s.clock; this.speak(this.want); s.play('tap'); return; }
     if (far(p, [this.seat[0], this.seat[1] - this.size * .5]) < this.size * .5) { this.hop = s.clock; s.play(WHO[this.who].voice); return; }
     this.jolt = s.clock; s.play('shop_wobble');
@@ -73,8 +78,8 @@ export default class Birthday {
   nearest(p) { return this.friends().reduce((a, b) => Math.abs(b.x - p[0]) < Math.abs(a.x - p[0]) ? b : a).who; }
   choose(who) {
     if (this.phase !== 'choose') return; const s = this.s;
-    this.who = who; this.want = wanted(who, this.times[who] || 0); this.phase = 'candles'; this.chosenAt = s.clock; this.fromX = this.friends().find(f => f.who === who).x;
-    s.play('cheer'); this.arriveCake(700); s.cue(1500, () => { this.cardJump = s.clock; s.play('unwrap'); }); s.cue(1900, () => { this.speak(this.want); }); this.changed(); this.tools();
+    this.who = who; this.want = this.free ? 0 : wanted(who, this.times[who] || 0); this.phase = 'candles'; this.chosenAt = s.clock; this.fromX = this.friends().find(f => f.who === who).x;
+    s.play('cheer'); this.arriveCake(700); s.cue(1500, () => { this.cardJump = s.clock; s.play('unwrap'); }); s.cue(1900, () => { if (this.want) this.speak(this.want); }); this.changed(); this.tools();
   }
 
   // -------------------------------------------------------------------- candles
@@ -90,12 +95,14 @@ export default class Birthday {
   lowest(points) { return points.reduce((a, b) => b[1] > a[1] ? b : a); }
   count(pinched = false) {
     const s = this.s, n = this.marks.length, age = ageOf(this.who, n), was = this.age || 'self'; this.age = age;
-    if (age !== was) s.cue(pinched ? 60 : 320, () => { this.changeAt = s.clock; s.play(age === 'baby' ? 'baby_laugh' : age === 'old' ? 'hoho' : age === 'grown' ? 'shop_hmm' : 'pop'); });
+    if (age !== was) s.cue(pinched ? 60 : 320, () => { this.changeAt = s.clock; s.play(age === 'baby' ? 'baby_laugh' : age === 'dino' ? 'cub_roar' : age === 'old' ? 'hoho' : age === 'grown' ? 'shop_hmm' : 'pop'); });
     s.cue(420, () => { if (this.phase === 'candles' && this.marks.length === n && n) this.speak(n); });
     this.changed(); this.tools(); this.wait();
   }
   /** This cake's language: settled by the number on the card, then kept for every candle. */
-  speak(n) { this.s.number(n, this.tongue ||= tongueFor(this.want, this.visits, this.s.recorded)); }
+  speak(n) { this.s.number(n, this.tongue ||= tongueFor(this.free ? MOST : this.want, this.visits, this.s.recorded)); }
+  /** Her number: she touches the card, and that is how old he is. */
+  settle() { const s = this.s; this.cardJump = s.clock; if (!this.marks.length) { s.play('shop_wobble'); this.jolt = s.clock; return; } this.want = this.marks.length; this.stays = ageOf(this.who, this.want); s.play('market_stamp'); this.changed(); this.right(); }
   wait() { this.quietAt = this.s.clock; }
   flameAt(p) { return this.marks.find(m => { const q = this.toPage(this.wick(m)); return far(p, [q[0], q[1] - .02]) < .045; }) || null; }
   candleAt(p) { return this.marks.find(m => m.p.some(q => far(this.toPage(q), p) < .03)) || null; }
@@ -126,21 +133,31 @@ export default class Birthday {
     }
     if (this.marks.length && this.phase !== 'blow') return;
     this.phase = 'party'; this.tools(); s.cue(250, () => { this.breath = s.clock; s.play('mandir_sniff'); }); s.cue(1250, () => { s.play('whoosh'); this.darkTo = 1; }); s.cue(1750, () => s.play('squeak')); s.cue(2300, () => s.play('shop_plop'));
-    s.cue(3000, () => { this.darkTo = 0; this.guestAt = s.clock; this.age = 'self'; this.changeAt = s.clock; s.play('market_joke'); }); s.cue(3700, () => s.play('giggle'));
-    s.cue(5600, () => { this.guestAgain = s.clock; s.play('munch'); }); s.cue(6900, () => { this.phase = 'end'; this.done({ who: this.who, want: this.want, marks: this.state().marks }); });
+    s.cue(3000, () => { this.darkTo = 0; this.guestAt = s.clock; this.age = this.stays || 'self'; this.changeAt = s.clock; s.play('market_joke'); if (this.free) this.stunt(); }); s.cue(3700, () => s.play('giggle'));
+    s.cue(5600, () => { this.guestAgain = s.clock; s.play('munch'); }); s.cue(this.stays === 'dino' ? 8600 : 6900, () => { this.phase = 'end'; this.done({ who: this.who, want: this.want, marks: this.state().marks }); });
+  }
+
+  /** What somebody that old does at a party. */
+  stunt() {
+    const s = this.s, go = (ms, name, fn) => s.cue(ms, () => { this.act = { name, at: s.clock }; fn(); });
+    if (this.stays === 'dino') { s.cue(700, () => s.play('cub_roar')); go(3500, 'chomp', () => { s.play('chomp'); s.cue(260, () => { this.eaten = s.clock; s.play('crunch'); }); }); go(5000, 'burp', () => { s.play('cookie_burp'); s.cue(500, () => s.play('giggle')); }); }
+    else if (this.stays === 'baby') { go(700, 'cake', () => { s.play('shop_plop'); s.cue(500, () => s.play('baby_laugh')); }); }
+    else if (this.stays === 'old') { go(1500, 'nap', () => s.play('pillow_snore')); go(3300, 'wake', () => { s.play('boing'); s.cue(200, () => s.play('hoho')); }); }
+    else go(900, 'hop', () => s.play(this.stays === 'self' ? 'cheer' : 'shop_hmm'));
   }
 
   update(dt) {
     const s = this.s; if (this.darkTo !== undefined) this.dark += (this.darkTo - this.dark) * (1 - Math.exp(-dt / 170));
     this.fallen = this.fallen.filter(f => s.clock - f.at < 1300); this.puffs = this.puffs.filter(f => s.clock - f.at < 900);
-    if (this.phase === 'candles' && this.marks.length === this.want && !s.hand && this.quietAt && s.clock - this.quietAt > (s.calm ? 900 : 1500)) { this.right(); return; }
+    if (this.phase === 'candles' && this.free && this.marks.length && this.patience.shown > 1 && this.patience.quiet > 6000 && !s.hand) { this.settle(); return; }
+    if (this.phase === 'candles' && !this.free && this.marks.length === this.want && !s.hand && this.quietAt && s.clock - this.quietAt > (s.calm ? 900 : 1500)) { this.right(); return; }
     if (this.patience.tick(dt, this.phase + ':' + this.marks.length, !!s.hand || !['candles', 'blow', 'choose'].includes(this.phase))) this.help();
   }
   help() {
     const s = this.s, second = this.patience.shown > 1;
     if (this.phase === 'choose') { const f = this.friends()[1]; s.point({ tap: [f.x, f.y - .2] }); return; }
     if (this.phase === 'blow') { const y = this.topY - .2; s.point({ road: [[this.cx - .28, y], [this.cx, y - .02], [this.cx + .28, y]] }); return; }
-    this.cardJump = s.clock; if (!second) { this.speak(this.want); return; }
+    this.cardJump = s.clock; if (this.free && this.marks.length) { s.point({ tap: this.card }); return; } if (this.free) { s.point({ road: [[this.cx, this.topY - .2], [this.cx, this.topY - .1], [this.cx, this.topY]] }); return; } if (!second) { this.speak(this.want); return; }
     if (this.marks.length > this.want) { const q = this.toPage(this.wick(this.marks.at(-1))); s.point({ tap: [q[0], q[1] - .02] }); } else { const x = this.cx + ((this.marks.length * .37) % .5 - .25) * this.cw; s.point({ road: [[x, this.topY - .2], [x, this.topY - .1], [x, this.topY]] }); }
   }
   state() { return this.who ? { who: this.who, want: this.want, marks: this.marks.map(m => ({ c: m.c, p: m.p.map(([x, y]) => [Math.round(x * 1000), Math.round(y * 1000)]) })) } : null; }
@@ -160,10 +177,11 @@ export default class Birthday {
     if (this.who) {
       const move = this.chosenAt ? ease((t - this.chosenAt) / 700) : 1, x = lerp(this.fromX ?? this.seat[0], this.seat[0], move), age = this.age || ageOf(this.who, this.phase === 'candles' ? this.marks.length : 0);
       const c = this.changeAt ? clamp((t - this.changeAt) / 420) : 1, hop = this.hop ? clamp((t - this.hop) / 460) : 1, happy = this.cheerAt && !['party', 'end'].includes(this.phase) ? Math.abs(Math.sin((t - this.cheerAt) / 190)) * .035 : 0, breath = this.breath && t - this.breath < 1100 ? Math.sin(clamp((t - this.breath) / 1100) * Math.PI) * .16 : 0, sq = c < 1 ? Math.sin(Math.PI * c) : 0;
-      this.bust(b, this.who, age, x, this.seat[1] - (hop < 1 ? .06 * Math.sin(Math.PI * hop) : 0) - (s.calm ? 0 : happy), lerp(s.tall ? .44 : .42, this.size, move) * (1 + breath), { sy: 1 + wob - .22 * sq, sx: 1 + .16 * sq + breath * .6 });
+      const act = this.act, aq = act ? clamp((t - act.at) / (act.name === 'chomp' ? 900 : act.name === 'nap' ? 1800 : 600)) : 1, bite = act?.name === 'chomp' ? Math.sin(Math.PI * clamp(aq * 1.1)) : 0, nap = act?.name === 'nap' ? ease(aq * 4) : 0, up = act && ['hop', 'wake', 'burp'].includes(act.name) && aq < 1 ? .06 * Math.sin(Math.PI * aq) : 0, face = act?.name === 'chomp' && aq > .1 && aq < .75 ? 'chomp' : age, reach = this.guestAt ? this.cx + (s.tall ? .22 : 0) - x : 0;
+      this.bust(b, this.who, face, x + bite * reach * .62, this.seat[1] - up - bite * .16 + nap * .05 - (hop < 1 ? .06 * Math.sin(Math.PI * hop) : 0) - (s.calm ? 0 : happy), lerp(s.tall ? .44 : .42, this.size, move) * (1 + breath), { sy: 1 + wob - .22 * sq, sx: 1 + .16 * sq + breath * .6 });
       if (c < 1) b.puff(x, this.seat[1] - this.size * .62, .2, c, '255,244,214');
     }
-    if (this.guestAt) this.guest(b, t);
+    if (leaves(this)) this.leftovers(b, t); if (this.guestAt) this.guest(b, t);
     ctx.restore();
     if (this.who && !this.guestAt) this.cake(b, t); if (this.who && this.phase !== 'choose') this.paintCard(b, t);
     if (this.dark > .01) this.night(b, t);
@@ -189,10 +207,10 @@ export default class Birthday {
   }
   paintCard(b, t) {
     const s = this.s, at = this.chosenAt ? clamp((t - this.chosenAt - 1400) / 400) : 1; if (at <= 0 || this.phase === 'party' || this.phase === 'end') return;
-    const j = this.cardJump ? clamp((t - this.cardJump) / 520) : 1, { ctx } = b, S = s.S, [x, y] = this.card, n = this.marks.filter(m => !m.out).length, stage = cardStage(this.visits), good = n === this.want, w = .125, k = pop(at);
+    const j = this.cardJump ? clamp((t - this.cardJump) / 520) : 1, { ctx } = b, S = s.S, [x, y] = this.card, n = this.marks.filter(m => !m.out).length, stage = this.free ? 2 : cardStage(this.visits), good = this.free ? !!this.want : n === this.want, shown = this.want || (this.free ? this.marks.length : 0), w = .125, k = pop(at);
     ctx.save(); ctx.translate(x * S, y * S); ctx.rotate((j < 1 && !s.calm ? Math.sin(j * TAU * 2) * .12 * (1 - j) : 0) - .04); ctx.scale(k, k);
     ctx.fillStyle = good ? '#e8f7d8' : '#fffaf0'; ctx.strokeStyle = '#4b2c25'; ctx.lineWidth = S * .007; card(ctx, -w * S, -w * S, w * 2 * S, w * 2.1 * S, S * .03); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#d8443a'; ctx.font = `800 ${S * (stage > 1 ? .19 : .155)}px ui-rounded, Nunito, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(this.want), 0, S * (stage > 1 ? .01 : -.035));
+    ctx.fillStyle = '#d8443a'; ctx.font = `800 ${S * (stage > 1 ? .19 : .155)}px ui-rounded, Nunito, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; if (shown) ctx.fillText(String(shown), 0, S * (stage > 1 ? .01 : -.035)); else { ctx.setLineDash([S * .014, S * .014]); ctx.strokeStyle = 'rgba(216,68,58,.55)'; ctx.lineWidth = S * .006; ctx.lineCap = 'round'; ctx.beginPath(); ctx.ellipse(0, S * .01, S * .06, S * .08, 0, 0, TAU); ctx.stroke(); ctx.setLineDash([]); }
     if (stage < 2) { const per = this.want > 10 ? 10 : 5, rows = Math.ceil(this.want / per), gap = per === 10 ? .021 : .036, r = per === 10 ? .0085 : .012; for (let i = 0; i < this.want; i++) { const row = Math.floor(i / per), inRow = Math.min(per, this.want - row * per); ctx.beginPath(); ctx.arc((i % per - (inRow - 1) / 2) * gap * S, (.068 + row * .031 - (rows - 1) * .008) * S, r * S, 0, TAU); ctx.fillStyle = stage === 0 && i < n ? '#f4792b' : '#ead9bd'; ctx.fill(); ctx.lineWidth = S * .003; ctx.stroke(); } }
     ctx.restore();
   }
@@ -202,11 +220,19 @@ export default class Birthday {
     if (lit.length) { const S = s.S, x = this.cx * S, y = (this.topY - .12) * S, r = (.3 + .05 * Math.min(8, lit.length)) * S * (s.calm ? 1 : 1 + Math.sin(t / 140) * .02), q = ctx.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, 'rgba(255,190,90,.36)'); q.addColorStop(1, 'rgba(255,190,90,0)'); ctx.fillStyle = q; ctx.fillRect(x - r, y - r, r * 2, r * 2); }
     for (const m of this.marks) this.candle(b, m, t);
   }
+  /** Cake on the baby, a z over grandfather, one candle back from the dinosaur. */
+  leftovers(b, t) {
+    const s = this.s, a = this.act, q = t - a.at, [x, y] = this.seat, { ctx } = b, S = s.S;
+    if (a.name === 'cake') b.put('splat', x, y - this.size * .30, { w: .26 * pop(q / 260), v: .5, angle: Math.sin(t / 300) * .03 });
+    if (a.name === 'nap') for (let i = 0; i < 3; i++) { const k = (q / 1500 + i / 3) % 1, z = .016 + .018 * k, X = x + .16 + k * .12, Y = y - this.size * .8 - k * .16; ctx.save(); ctx.globalAlpha = Math.min(1, k * 6, (1 - k) * 3); ctx.lineCap = ctx.lineJoin = 'round'; for (const [c, w] of [['#4b2c25', .014], ['#fff6cf', .007]]) { ctx.strokeStyle = c; ctx.lineWidth = w * S; ctx.beginPath(); ctx.moveTo((X - z) * S, (Y - z) * S); ctx.lineTo((X + z) * S, (Y - z) * S); ctx.lineTo((X - z) * S, (Y + z) * S); ctx.lineTo((X + z) * S, (Y + z) * S); ctx.stroke(); } ctx.restore(); }
+  }
   /** Somebody was under the table. He is wearing the cake, with every one of her candles. */
   guest(b, t) {
     const s = this.s, who = this.who === 'daddy' ? 'dada' : 'daddy', k = pop((t - this.guestAt) / 520), again = this.guestAgain ? clamp((t - this.guestAgain) / 400) : 1, x = this.cx + (s.tall ? .22 : 0), h = .72, y = this.table + .30 + .5 * (1 - k), top = y - h * .955, shake = s.calm ? 0 : Math.sin(t / 60) * .012 * Math.max(0, 1 - (t - this.guestAt) / 1200);
     b.put('g-' + who + (this.guestAgain ? '2' : ''), x, y, { h, angle: shake });
-    this.hat(b, x, top + (this.guestAgain ? .055 : .03) - (again < 1 ? .05 * Math.sin(Math.PI * again) : 0), .3, shake);
+    if (!this.eaten) this.hat(b, x, top + (this.guestAgain ? .055 : .03) - (again < 1 ? .05 * Math.sin(Math.PI * again) : 0), .3, shake);
+    // One candle was not to his taste. It comes back, and lands where the cake was.
+    else if (this.act?.name === 'burp' && this.marks.length) { const m = this.marks.at(-1), low = this.lowest(m.p), k = clamp((t - this.act.at) / 620), sx = lerp(this.seat[0], x, k), sy = lerp(this.seat[1] - this.size * .4, top + .05, k) - .22 * Math.sin(Math.PI * k); b.ink(m.p, m.c, .018, { map: p => { const a = k * TAU, u = (p[0] - low[0]) * .6, v = (p[1] - low[1]) * .6; return [sx + u * Math.cos(a) - v * Math.sin(a), sy + u * Math.sin(a) + v * Math.cos(a)]; } }); }
   }
   hat(b, x, y, w, angle) {
     const map = p => { const q = [p[0] * w * 1.15, p[1] * w * 1.15 - w * .3]; return [x + q[0] * Math.cos(angle) - q[1] * Math.sin(angle), y + q[0] * Math.sin(angle) + q[1] * Math.cos(angle)]; };
@@ -215,3 +241,4 @@ export default class Birthday {
 }
 export function card(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
 function segment(p, a, b) { const d = [b[0] - a[0], b[1] - a[1]], n = d[0] ** 2 + d[1] ** 2, k = n ? clamp(((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1]) / n) : 0; return far(p, [a[0] + d[0] * k, a[1] + d[1] * k]); }
+const leaves = o => o.guestAt && (o.act?.name === 'cake' || o.act?.name === 'nap');

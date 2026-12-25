@@ -28,6 +28,7 @@ import { christmasActive, seasonalWordArtKey } from '../data/season.js';
 import { WordStrip } from './word-strip.js';
 import { drawMarks, marksFrom, paintInk, LETTER_INKS, letterColor } from './ink-paint.js';
 import memory from './writing-memory.js';
+import { bring } from './asks.js';
 
 export const ROOM_KEY = 'next:words-room:v1';
 /** A strip holds a short word at a size she can write. Longer names stay in the old Valley. */
@@ -132,8 +133,8 @@ class Room {
     const plays = (progress.get()?.words?.RAYNA?.plays || 0) + (this.shelf.labels.RAYNA ? 3 : 0);
     const written = new Set(Object.values(this.shelf.labels).filter(l => today(l.updatedAt) === today()).map(l => l.word));
     this.deck = wordsForLevel(this.level, Math.random, settings.get().valleyProfile, plays, undefined, undefined, written).filter(w => w.art && w.word.length <= LONGEST);
-    // Ba's house asks for a word that will do something there, whatever today's order is.
-    const asked = this.params.from === 'ba-house' ? wordInfo(String(this.params.word || '').toUpperCase()) : null;
+    // Somebody who sent her here asks for a word they can use, whatever today's order is.
+    const asked = this.params.from ? wordInfo(String(this.params.word || '').toUpperCase()) : null;
     if (asked?.art && !this.deck.includes(asked) && asked.word.length <= LONGEST) this.deck = [asked, ...this.deck];
   }
 
@@ -268,6 +269,7 @@ class Room {
     this.shelf.labels[word] = { word, snapshots, inkColors, updatedAt: Date.now(), giftEdition: times, ...(ending?.nameAct ? { nameAct: ending.nameAct } : before?.nameAct ? { nameAct: before.nameAct } : {}) };
     this.shelf.recent = [...this.shelf.recent.filter(w => w !== word), word].slice(-12); this.shelf.word = null;
     void this.keep(); this.wrote = word;
+    void bring('word', { word, letters: snapshots.map(s => s.strokes) }, { after: 2600 });
     // The old Valley's counters (stripes, today's play) go on counting through their own door.
     const tiers = result.letters.map(l => (l.how === 'alone' ? 3 : 2));
     void progress.recordWord(word, tiers).then(() => progress.recordPlay('word', word, 'words-room:' + word + ':' + Date.now().toString(36))).catch(() => {});

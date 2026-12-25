@@ -14,6 +14,7 @@ import sfx from '../audio/sfx.js';
 import music from '../audio/music.js';
 import { treehouseKit } from '../audio/treehouse.js';
 import { pictureOf } from './entry.js';
+import { bring } from './asks.js';
 
 const ART = 'assets/art/final/';
 export const PLAYERS = Object.freeze([
@@ -142,6 +143,7 @@ export const musicRoom = {
     if (beats.length < 2) return; // one touch is the start of something: wait for the next
     this._beats = [];
     const order = beats.map(beat => beat.who);
+    if (beats.length > 2) void bring('tune', { beats }, { after: (beats.at(-1).at - beats[0].at) + 1900 });
     if (sameTune(order, this._asked)) { this.cheer(beats); return; }
     const tune = echo(beats), asked = oneMore(order).slice(0, MAX_BEATS);
     // Her tune comes back, then one small wait, then the extra beat.

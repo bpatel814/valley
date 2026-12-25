@@ -46,11 +46,33 @@ function dress() {
   if (link) return link.sheet ? Promise.resolve() : new Promise(done => { link.addEventListener('load', done, { once: true }); link.addEventListener('error', done, { once: true }); });
   link = Object.assign(el('', 'link'), { rel: 'stylesheet', href: './css/next/crawl.css' }); const ready = new Promise(done => { link.onload = link.onerror = done; }); document.head.append(link); return ready;
 }
-/** One soft plucked note, as high as her line is there. */
+/** A Sound recording of one thumb piano tine. Her stroke supplies all the pitches. */
+let tine, warming;
+function warmTine() {
+  const c = soundContext();
+  if (tine || warming || !c?.decodeAudioData || isMuted()) return;
+  warming = fetch('assets/audio/sprout.mp3')
+    .then(r => { if (!r.ok) throw Error(); return r.arrayBuffer(); })
+    .then(bytes => c.decodeAudioData(bytes))
+    .then(buffer => { tine = buffer; })
+    .catch(() => {}).finally(() => { warming = null; });
+}
+
 function pluck(high, loud = 0.13) {
-  const c = soundContext(), out = effectsInput(); if (!c || !out || isMuted() || c.state !== 'running') return;
-  const f = 330 * 2 ** (SCALE[Math.round(clamp(high, 0, 1) * (SCALE.length - 1))] / 12), t = c.currentTime + 0.005;
-  for (const [mult, level, type] of [[1, 1, 'triangle'], [2, 0.28, 'sine'], [4.02, 0.08, 'sine']]) { const o = c.createOscillator(), v = c.createGain(); o.type = type; o.frequency.value = f * mult; v.gain.setValueAtTime(0.0001, t); v.gain.exponentialRampToValueAtTime(loud * level, t + 0.008); v.gain.exponentialRampToValueAtTime(0.0001, t + 0.62 / mult ** 0.4); o.connect(v).connect(out); o.start(t); o.stop(t + 0.7); }
+  const c = soundContext(), out = effectsInput();
+  if (!c || !out || isMuted() || document.hidden || c.state !== 'running') return;
+  if (!tine) { warmTine(); return; }
+  const pitch = 330 * 2 ** (SCALE[Math.round(clamp(high, 0, 1) * (SCALE.length - 1))] / 12);
+  const src = c.createBufferSource(), amp = c.createGain(), t = c.currentTime + .005;
+  src.buffer = tine;
+  src.playbackRate.value = pitch / 261;
+  amp.gain.setValueAtTime(loud * 1.4, t);
+  amp.gain.setTargetAtTime(0, t + .038, .079);
+  src.connect(amp).connect(out);
+  src.onended = () => { src.disconnect(); amp.disconnect(); };
+  src.start(t, tine.duration > 1.81 ? 1105 / 48000 : 0);
+  src.stop(t + .4);
+  bus.emit('sfx:cheer', { end: t + .27 });
 }
 
 class Garden {
@@ -60,7 +82,7 @@ class Garden {
   async start() {
     const [save] = await Promise.all([loadCrawl(), dress()]); if (!this.alive) return; this.save = save;
     const root = this.root = el('cg'); root.dataset.ready = 'false'; this.canvas = el('cg-land', 'canvas'); this.canvas.setAttribute('aria-label', 'The garden: draw a line for the caterpillar to walk on');
-    this.tally = el('cg-tally'); this.tally.setAttribute('aria-hidden', 'true'); this.home = homeButton(); this.mute = muteButton(); root.append(this.canvas, this.tally, this.home, this.mute); this.host.append(root);
+    warmTine(); this.tally = el('cg-tally'); this.tally.setAttribute('aria-hidden', 'true'); this.home = homeButton(); this.mute = muteButton(); root.append(this.canvas, this.tally, this.home, this.mute); this.host.append(root);
     const s = this.s = new Land(this.canvas, { calm: calm(), play: name => { if (this.alive) { try { sfx.play(name, this.phase === 'draw' ? undefined : 'ending'); } catch { /* quiet is fine */ } } } });
     const cat = this.cat = new Crawler(s); s.onfit = () => { cat.measure(); this.baked.fill(null); };
     this.fitNow(); await Promise.all([s.place(), cat.load(), ...Object.entries(ART).map(async ([k, f]) => { this.img[k] = await picture(f); })]); if (!this.alive) return;
@@ -94,7 +116,7 @@ class Garden {
     const walkedInk = save.ink[leg]; if (walkedInk.length) for (const line of walkedInk) for (const [x, y] of line) cat.push(x0 + x, y); else if (whole) for (const p of L.points) cat.push(x0 + p.x, p.y);
     cat.h = cat.end; this.flowers = LEGS.slice(0, whole ? 5 : leg).map((_l, i) => this.flower(i, 1));
   }
-  async hatch() { const { cat, s } = this; cat.alpha = 1; cat.h = Math.max(0, cat.end - s.W * 0.28); cat.look('happy', 1500); await s.wait(1300); s.play('tiny_peep'); }
+  async hatch() { const { cat, s } = this; cat.alpha = 1; cat.h = Math.max(0, cat.end - s.W * 0.28); cat.look('happy', 1500); await s.wait(1300); s.play('wall_toe'); }
   flower(leg, open = 0) { const e = this.day[leg].points.at(-1); return { leg, x: leg === 4 ? leg * PITCH + 92 : leg * PITCH + e.x + 4, open, sway: 0 }; }
 
   // --------------------------------------------------------------- her line
@@ -144,7 +166,7 @@ class Garden {
   // --------------------------------------------------------------- what her line does
   async payoff(leg) {
     const { s, cat, save } = this, L = this.L, id = L.id, x0 = leg * PITCH; await s.until(() => cat.there, 9000); if (!L.free) this.eat(true); save.ate[leg] = this.leaves.filter(f => f.eaten).length; void saveCrawl(save);
-    const f = leg === 4 || leg === 5 ? null : this.flower(leg); if (f) { this.flowers.push(f); void s.to(f, { open: 1 }, 620, 'back'); s.play('magic_tap'); } cat.look('cheer', 1500);
+    const f = leg === 4 || leg === 5 ? null : this.flower(leg); if (f) { this.flowers.push(f); void s.to(f, { open: 1 }, 620, 'back'); } cat.look('cheer', 1500);
     await this.sing(leg); if (this[id]) await this[id](x0);
     if (leg + 1 >= LEGS.length) { this.leg = leg + 1; this.phase = 'wrap'; await this.wrap(); return; }
     // On along the road, and her garden goes with him.
@@ -159,12 +181,12 @@ class Garden {
   }
   async waves(x0) {
     const { s, cat } = this, fish = s.add({ img: this.img.fish, x: x0 + 8, y: -6, h: 15, z: 4, from: 'middle' }); cat.look('happy', 2600); this.track = () => fish.x; s.splash(x0 + 8, 0, 1.2);
-    for (let i = 0; i < 3; i++) { const from = fish.x; s.play('slide_up'); let t = 0; await s._hold(dt => { t += dt; const u = Math.min(1, t / 640); fish.x = from + 26 * u; fish.y = -4 + (s.calm ? 20 : 46) * 4 * u * (1 - u) * 0.9; fish.rot = (u - 0.5) * 1.5; return u >= 1; }); s.splash(fish.x, 0, 1.4); await s.wait(130); } s.drop(fish);
+    for (let i = 0; i < 3; i++) { const from = fish.x; let t = 0; await s._hold(dt => { t += dt; const u = Math.min(1, t / 640); fish.x = from + 26 * u; fish.y = -4 + (s.calm ? 20 : 46) * 4 * u * (1 - u) * 0.9; fish.rot = (u - 0.5) * 1.5; return u >= 1; }); s.splash(fish.x, 0, 1.4, ['pond_dip', 'pond_drop', 'pond_swim'][i]); await s.wait(130); } s.drop(fish);
   }
   async zigzag(x0) {
     const { s, cat } = this, c = this.chellar || s.add({ img: this.img.cat, x: x0 + 52, y: 0, h: 21, z: 6, shadow: 9 }); this.chellar = null; c.back = false; this.track = () => c.x; s.pose(c, this.img.cat); for (let i = 0; i < 4; i++) await s.to(c, { rot: i % 2 ? 0.05 : -0.05 }, 90); s.play('meow'); s.pose(c, this.img.catleap, false);
     // Boing, boing, down every point of it, and flat on his back beside the caterpillar.
-    for (const [x, py] of [[59, 46], [73, 14], [88, 44]]) { await s.hop(c, { x: x0 + put(x), y: s.up(py) }, { ms: 380, high: 14 }); s.play('boing'); } await s.hop(c, { x: x0 + 82, y: 0 }, { ms: 340, high: 10 }); s.pose(c, this.img.catlaugh); s.play('giggle'); cat.look('happy', 1400); await s.to(c, { sy: 1 }, 260, 'back', { sy: 0.8 }); await s.wait(500);
+    for (const [x, py] of [[59, 46], [73, 14], [88, 44]]) { await s.hop(c, { x: x0 + put(x), y: s.up(py) }, { ms: 380, high: 14 }); s.play(x === 73 ? 'wall_toe' : 'step'); } await s.hop(c, { x: x0 + 82, y: 0 }, { ms: 340, high: 10 }); s.pose(c, this.img.catlaugh); s.play('giggle'); cat.look('happy', 1400); await s.to(c, { sy: 1 }, 260, 'back', { sy: 0.8 }); await s.wait(500);
   }
   /** Again! All the way back, backwards, and down it like a rollercoaster. */
   async loops(x0) {
@@ -175,9 +197,9 @@ class Garden {
   }
   /** It was never a round hill. It was somebody's house, and now she is awake. */
   async spiral(x0) {
-    const { s, cat } = this, snail = this.snail; this.track = () => x0 + 74; cat.spin = 1; cat.look('sleepy', 1200); s.play('boing'); await s.wait(700); snail.awake = true; s.play('pop'); snail.up = 0; await s.to(snail, { up: 1 }, 520, 'back'); await s.wait(420); cat.look('cheer', 3000);
+    const { s, cat } = this, snail = this.snail; this.track = () => x0 + 74; cat.spin = 1; cat.look('sleepy', 1200); s.play('way_tug'); await s.wait(700); snail.awake = true; s.play('pond_lip'); snail.up = 0; await s.to(snail, { up: 1 }, 520, 'back'); await s.wait(420); cat.look('cheer', 3000);
     cat.held = true; this.track = null; const far = PITCH - 63, trail = cat.trail.filter(p => p.x > x0 - 8), base = trail.map(p => p.x); let t = 0; const w0 = s.cam;
-    s.play('patter'); await s._hold(dt => { t += dt; const u = Math.min(1, t / 3200), v = u * u * (3 - 2 * u); snail.dx = far * v; trail.forEach((p, i) => { p.x = base[i] + snail.dx; }); s.cam = w0 + (x0 / PITCH + 1 - w0) * v; if (Math.floor(t / 560) !== Math.floor((t - dt) / 560)) s.play('squeak'); return u >= 1; });
+    s.play('way_tug'); await s._hold(dt => { t += dt; const u = Math.min(1, t / 3200), v = u * u * (3 - 2 * u); snail.dx = far * v; trail.forEach((p, i) => { p.x = base[i] + snail.dx; }); s.cam = w0 + (x0 / PITCH + 1 - w0) * v; if (t >= 1560 && t - dt < 1560) s.play('way_tug'); return u >= 1; });
     // Down he hops, all of him, and the snail backs away the way she came.
     const e = cat.trail.at(-1), to = x0 + PITCH + START; for (let i = 1; i <= 26; i++) { const u = i / 26; cat.push(e.x + (to - e.x) * u, e.y + (GROUND - e.y) * u - 34 * u * (1 - u)); } cat.held = false; s.play('whoosh'); await s.until(() => cat.there, 3000); await s.wait(260);
     // The rest of him comes down off the shell with a bump, all in a row.
@@ -201,7 +223,7 @@ class Garden {
   async wrap() {
     const { s, cat } = this, x0 = 5 * PITCH; this.leaves = []; await s.until(() => cat.there, 4000); const e = cat.trail.at(-1), hang = { x: x0 + 91, y: 15 }; this.track = () => hang.x - s.span * 0.12;
     for (let i = 1; i <= 8; i++) cat.push(e.x + (hang.x - e.x) * i / 8, e.y + (hang.y - e.y) * i / 8); const c = this.cocoon = s.add({ img: this.img.cocoon, x: hang.x, y: s.up(hang.y), h: 38, z: 6, from: 'middle', sx: 0.3, sy: 0.3 }); c.hang = hang; s.play('pop'); void s.to(c, { sx: 0.45, sy: 0.45 }, 500, 'back');
-    await s.until(() => cat.there, 3000); cat.held = true; cat.hole = cat.h - s.u * 4; cat.look('sleepy'); s.play('sleep_yawn'); await s.wait(700); await s.to(cat, { h: cat.hole + 3 + cat.R * 0.2 }, 520); s.play('pop');
+    await s.until(() => cat.there, 3000); cat.held = true; cat.hole = cat.h - s.u * 4; cat.look('sleepy'); s.play('way_tug'); await s.wait(700); await s.to(cat, { h: cat.hole + 3 + cat.R * 0.2 }, 520); s.play('pop');
     // She counts him in: each touch sends the next one, and the number is said as it goes. If she
     // only watches, he goes by himself. One always slips out again, and from her second day two
     // go in together. A number is only ever said for one that is really inside.
@@ -210,13 +232,13 @@ class Garden {
     for (let i = 1; i <= n; i++) {
       cat.lit = i - 1; if (!hers) this.ring = this.onSeg(i - 1); seen = Math.max(seen, this.taps - 2); await s.until(() => this.taps > seen, i === 1 ? 4200 : hers ? 3000 : 520); if (this.taps > seen) { seen++; hers++; } this.ring = null;
       if (i === both && i < n) { this.count(i); s.play('shop_plop'); await inside(i, 150); i++; cat.lit = i - 1; }
-      void inside(i); this.count(i); s.play('shop_plop'); said = this.say('gu_count_' + i); let over = false; void said.then(() => { over = true; }); await s.wait(300); await s.until(() => over || this.taps > seen, 1400);
+      void inside(i); this.count(i); said = this.say('gu_count_' + i); let over = false; void said.then(() => { over = true; }); await s.wait(300); await s.until(() => over || this.taps > seen, 1400);
       if (i === slip && !slipped) { slipped = true; await s.until(() => over, 900); for (let k = 0; k < 4; k++) await s.to(c, { rot: k % 2 ? -0.1 : 0.1 }, 80); void s.to(c, { rot: 0 }, 90); s.play('lip_pop'); await inside(i - 1, 180); this.count(i - 1); s.play('giggle'); void s.to(c, { sy: c.sy }, 260, 'back', { sy: c.sy * 1.18 }); await s.wait(520); seen = this.taps; i--; }
     }
     cat.lit = null; cat.alpha = 0; await s.wait(500);
     const pick = await this.choose(c);
     // Night, and morning.
-    s.play('pillow_snore'); await s.to(this, { night: 1 }, 1100); void s.script(async () => { for (let i = 0; i < 4; i++) { await s.to(c, { rot: 0.03 }, 420); await s.to(c, { rot: -0.03 }, 420); } }); await s.wait(1700); s.play('pillow_snore'); await s.wait(1500); await s.to(this, { night: 0 }, 1100); s.play('tiny_peep');
+    s.play('wall_snore'); await s.to(this, { night: 1 }, 1100); void s.script(async () => { for (let i = 0; i < 4; i++) { await s.to(c, { rot: 0.03 }, 420); await s.to(c, { rot: -0.03 }, 420); } }); await s.wait(1700); await s.wait(1500); await s.to(this, { night: 0 }, 1100); s.play('tiny_peep');
     for (let i = 0; i < 3; i++) { this.ring = { x: hang.x, y: s.up(hang.y) - 4 }; const was = this.taps; await s.until(() => this.taps > was, 3200); this.ring = null; s.play(i < 2 ? 'crack' : 'shell_split'); s.burst(hang.x, s.up(hang.y) - 6, { n: 8, colors: ['#d9c2f0', '#fffdf6'], size: 1.3 }); for (let k = 0; k < 6; k++) await s.to(c, { rot: (k % 2 ? -1 : 1) * (0.09 + i * 0.05) }, 60); await s.to(c, { rot: 0 }, 70); await s.wait(200); }
     s.pose(c, this.img.open); void this.say('ui_butterfly_hatched'); const b = this.newborn = this.flyer({ c: this.save.count % 6, ink: this.save.ink[pick]?.length ? this.save.ink[pick] : this.save.ink.flat() }, 0); Object.assign(b, { x: hang.x, y: s.up(hang.y) - 4, size: 4, big: true }); s.play('magic_tada');
     await s.to(b, { size: 34, y: s.up(hang.y) + 8 }, 1300, 'back'); s.stars(b.x, b.y, 14); await s.wait(900); await this.fly(b, pick);
@@ -240,7 +262,7 @@ class Garden {
       const vx = clamp((goal.x - b.x) * k, -dt * 0.052, dt * 0.052), vy = clamp((goal.y - b.y) * k, -dt * 0.09, dt * 0.09); b.x = clamp(b.x + vx, 2, 6 * PITCH - 6); b.y = clamp(b.y + vy, 6, 110); b.lean = clamp(vx / dt * 9, -0.5, 0.5);
       s.cam += (clamp((b.x - s.span * 0.43) / PITCH, 0, 5 + s.slide) - s.cam) * Math.min(1, dt / 380);
       const step = Math.floor(b.x / 6); if (step !== sung) { sung = step; const p = near(b.x); if (p) { pluck((GROUND - p.y) / 42, 0.1); s.burst(p.x, s.up(p.y), { n: 4, shape: 'star', size: 1.8, up: 18, out: 9, fall: 22, life: 700 }); } }
-      for (const f of this.flowers) if (Math.abs(f.x - b.x) < 6 && !f.kissed) { f.kissed = true; f.sway = 1; s.play('magic_tap'); s.burst(f.x, 16, { n: 10, colors: ['#ff9fb2', '#ffd45c', '#fff6d8'], size: 1.5, up: 26, out: 18, fall: 34 }); }
+      for (const f of this.flowers) if (Math.abs(f.x - b.x) < 6 && !f.kissed) { f.kissed = true; f.sway = 1; s.burst(f.x, 16, { n: 10, colors: ['#ff9fb2', '#ffd45c', '#fff6d8'], size: 1.5, up: 26, out: 18, fall: 34 }); }
       if (b.x < 14 && free) return true; return t > 90000 && free && b.x < 60;
     });
     flown(this.save, Date.now(), pick); void saveCrawl(this.save); bus.emit('crawl:flown', { count: this.save.count });
@@ -262,7 +284,7 @@ class Garden {
   eat(all = false) {
     const { cat, s } = this; if (!this.leaves?.length) return; const p = cat.trail[cat.index(cat.h)]; const at = all ? Infinity : p?.leg === this.leg ? p.w ?? -1 : -1;
     const free = this.L?.free && !all && p?.leg === this.leg;
-    for (const f of this.leaves) if (!f.eaten && (free ? Math.hypot(p.x - f.x, p.y - f.y) < BITE : f.w <= at)) { f.eaten = true; cat.look('nibble', 760); s.play('nibble'); s.burst(f.x, s.up(f.y), { n: 9, colors: ['#a9dfb4', '#7cc48d', '#d8f3c8'], size: 1.2, up: 20, out: 16, fall: 60, life: 560 }); cat.grow(this.color(this.leg)); this.count(cat.segs.length); }
+    for (const f of this.leaves) if (!f.eaten && (free ? Math.hypot(p.x - f.x, p.y - f.y) < BITE : f.w <= at)) { f.eaten = true; cat.look('nibble', 760); s.play('leaf_bite'); s.burst(f.x, s.up(f.y), { n: 9, colors: ['#a9dfb4', '#7cc48d', '#d8f3c8'], size: 1.2, up: 20, out: 16, fall: 60, life: 560 }); cat.grow(this.color(this.leg)); this.count(cat.segs.length); }
   }
   tick(dt) {
     const { cat, s } = this; cat.update(dt); this.eat(); this.pan(dt); this.meets(dt); this.fading = this.fading.filter(f => (f.t += dt) < 900); for (const f of this.flowers) f.sway *= 0.985;
@@ -272,7 +294,7 @@ class Garden {
     // Help comes from stillness, never while her hand is moving: one light, then one showing.
     if (this.line) { this.quiet = 0; if (this.crawl.lost && !this.line.told) { this.line.told = true; cat.look('idle'); cat.side = 1; } return; }
     this.quiet += cat.there ? dt : 0; const c = this.crawl;
-    if (this.L.free) { if (this.hints < 2 && this.quiet > (this.hints ? SHOW_MS : LIGHT_MS)) { this.hints++; this.wave = 1500; s.play('tiny_peep'); this.peer(); } this.wave = Math.max(0, (this.wave || 0) - dt); return; } if (this.hints === 0 && this.quiet > LIGHT_MS) { this.hints = 1; this.glow = { t: 0, from: c.at, to: Math.min(c.way.length - 1, c.at + 36) }; this.peer(); }
+    if (this.L.free) { if (this.hints < 2 && this.quiet > (this.hints ? SHOW_MS : LIGHT_MS)) { this.hints++; this.wave = 1500; this.peer(); } this.wave = Math.max(0, (this.wave || 0) - dt); return; } if (this.hints === 0 && this.quiet > LIGHT_MS) { this.hints = 1; this.glow = { t: 0, from: c.at, to: Math.min(c.way.length - 1, c.at + 36) }; this.peer(); }
     else if (this.hints === 1 && this.quiet > SHOW_MS) { this.hints = 2; this.shown++; this.helped = this.helped || this.shown > 1; const from = c.at, to = Math.min(c.way.length - 1, c.at + Math.round(52 / s.zoom ** 0.6)); this.show = { t: 0, from, to, ms: (to - from) * 42 + 300 }; }
   }
   /** Upright, only part of a stretch fits. The garden moves when her hand is up, never under it. */
@@ -286,7 +308,7 @@ class Garden {
   meets(dt) {
     const { s, cat } = this; if (!this.L?.free || !['draw', 'walk'].includes(this.phase) || cat.there || cat.held) return; const w = cat.spot(cat.h), x = w.x - this.leg * PITCH;
     if (this.L.over === 'pond' && x > 14 && x < 90 && w.y > 47.5) { this.wet = (this.wet || 0) - dt; if (this.wet <= 0) { this.wet = 330; s.splash(w.x, 0, 0.8); cat.look('happy', 500); } }
-    const c = this.chellar; if (this.L.over === 'cat' && c && !c.booped && Math.abs(w.x - c.x) < 11 && w.y > 24) { c.booped = true; s.pose(c, this.img.catreach); s.play('meow'); cat.spin = 1; s.play('boing'); s.stars(w.x, s.up(w.y) + 4, 5); void s.script(async () => { await s.wait(900); s.play('giggle'); s.pose(c, this.img.catlaugh); await s.wait(1500); s.pose(c, this.img.catwow); }); }
+    const c = this.chellar; if (this.L.over === 'cat' && c && !c.booped && Math.abs(w.x - c.x) < 11 && w.y > 24) { c.booped = true; s.pose(c, this.img.catreach); s.play('meow'); cat.spin = 1; s.stars(w.x, s.up(w.y) + 4, 5); void s.script(async () => { await s.wait(900); s.play('giggle'); s.pose(c, this.img.catlaugh); await s.wait(1500); s.pose(c, this.img.catwow); }); }
   }
   /** A little hop: here I am. */
   peer() { const { s, cat } = this; cat.look('happy', 900); s.play('tiny_peep'); void s.script(async () => { await s.to(cat, { big: 1.16 }, 180, 'out'); await s.to(cat, { big: 1 }, 260, 'back'); }); }

@@ -49,7 +49,7 @@ export const PAGES = Object.freeze({
       way: { x: 976, foot: 506, w: 206, h: 206 },
       draw: { x: 142, foot: 776, w: 218, h: 171 }, names: { x: 410, foot: 802, w: 176, h: 168 },
       cat: { x: 806, foot: 792, w: 214, h: 190 }, stories: { x: 1062, foot: 794, w: 204, h: 144 },
-      visitor: { x: 902, foot: 652, w: 120, h: 162 }, moon: { x: 930, foot: 208, w: 98, h: 117 },
+      visitor: { x: 902, foot: 652, w: 120, h: 162 }, moon: { x: 930, foot: 208, w: 98, h: 117 }, party: { x: 606, foot: 812, w: 196, h: 184 },
     },
     lane: {
       music: { x: 196, foot: 470, w: 262, h: 248 }, doctor: { x: 566, foot: 452, w: 206, h: 209 }, icecream: { x: 822, foot: 476, w: 150, h: 180 },
@@ -65,7 +65,7 @@ export const PAGES = Object.freeze({
       way: { x: 712, foot: 424, w: 190, h: 176 },
       draw: { x: 196, foot: 936, w: 226, h: 177 }, names: { x: 560, foot: 944, w: 192, h: 184 },
       cat: { x: 206, foot: 1146, w: 226, h: 200 }, stories: { x: 560, foot: 1130, w: 226, h: 160 },
-      visitor: { x: 716, foot: 1086, w: 128, h: 176 }, moon: { x: 596, foot: 236, w: 100, h: 119 },
+      visitor: { x: 716, foot: 1086, w: 128, h: 176 }, moon: { x: 596, foot: 236, w: 100, h: 119 }, party: { x: 385, foot: 934, w: 172, h: 162 },
     },
     lane: {
       music: { x: 190, foot: 560, w: 292, h: 277 }, doctor: { x: 520, foot: 566, w: 210, h: 213 }, icecream: { x: 426, foot: 806, w: 140, h: 168 },
@@ -81,7 +81,7 @@ export const PAGES = Object.freeze({
       way: { x: 326, foot: 270, w: 108, h: 108 },
       draw: { x: 92, foot: 634, w: 134, h: 105 }, names: { x: 262, foot: 640, w: 118, h: 113 },
       cat: { x: 92, foot: 778, w: 132, h: 117 }, stories: { x: 246, foot: 762, w: 126, h: 89 },
-      visitor: { x: 40, foot: 516, w: 72, h: 100 }, moon: { x: 268, foot: 158, w: 66, h: 78 },
+      visitor: { x: 40, foot: 516, w: 72, h: 100 }, moon: { x: 268, foot: 158, w: 66, h: 78 }, party: { x: 48, foot: 520, w: 96, h: 90 },
     },
     lane: {
       music: { x: 100, foot: 330, w: 158, h: 150 }, doctor: { x: 288, foot: 340, w: 124, h: 126 }, icecream: { x: 192, foot: 494, w: 84, h: 101 },
@@ -97,7 +97,7 @@ export const PAGES = Object.freeze({
       way: { x: 646, foot: 240, w: 108, h: 108 },
       draw: { x: 88, foot: 370, w: 124, h: 97 }, names: { x: 222, foot: 380, w: 98, h: 94 },
       cat: { x: 592, foot: 380, w: 118, h: 104 }, stories: { x: 726, foot: 372, w: 118, h: 83 },
-      visitor: { x: 734, foot: 268, w: 72, h: 96 }, moon: { x: 590, foot: 100, w: 64, h: 76 },
+      visitor: { x: 734, foot: 268, w: 72, h: 96 }, moon: { x: 590, foot: 100, w: 64, h: 76 }, party: { x: 420, foot: 388, w: 96, h: 90 },
     },
     lane: {
       music: { x: 176, foot: 226, w: 132, h: 125 }, doctor: { x: 372, foot: 214, w: 104, h: 106 }, icecream: { x: 506, foot: 232, w: 86, h: 103 },

@@ -1,0 +1,64 @@
+// asks.js - somebody asked for this. The one thing a room needs to know about a party.
+//
+// A ROOM that lets her make something says so each time she has made one:
+//
+//     import { bring } from '../asks.js';
+//     void bring('word', { word, letters });
+//
+// If nobody was waiting for one, nothing happens. If somebody was, a copy is kept for them
+// and a small picture of it flies out through the room's own door. The room plays on.
+//
+//     word     { word, letters }          letters: per letter, strokes of [x, y] on its 0..100 page
+//     picture  { id, lines }              lines: { c, p: [[x, y]] } on a 0..100 page
+//     tune     { beats }                  beats: { who, at } as the music room keeps them
+//     cone     { base, scoops, topping }  as the ice cream shop serves it
+//     bag      { who, good, marks }       marks as the shop keeps them
+//     light    { lines }                  lines: { c, p }
+//
+// SOMEBODY WHO ASKS sends her with sendFor(route, params). Until she is back, "home" in that
+// room is whoever sent her: the room's own door, its back gesture, everything, unchanged.
+import router, { setHomeRoute } from '../world/router.js';
+import { prefersReducedMotion } from '../world/scene.js';
+import sfx from '../audio/sfx.js';
+import { nextHomeOn } from './pref.js';
+import { loadParty, saveParty, take } from './party/save.js';
+
+export const KINDS = Object.freeze(['word', 'picture', 'tune', 'cone', 'bag', 'light']);
+let line = Promise.resolve();
+
+/** Her making, offered. Resolves true when somebody was waiting for it. */
+export function bring(kind, made, { after = 700 } = {}) {
+  // One at a time: two quick makings never overwrite each other's save.
+  line = line.then(async () => {
+    if (!nextHomeOn()) return false; // the old Valley has no party on its map
+    const party = await loadParty(), again = !!party.now?.made[kind]; if (!take(party, kind, made)) return false;
+    await saveParty(party);
+    // A better one she makes in the same visit takes its place without a second parade.
+    const kept = party.now.made[kind]; if (!again) setTimeout(() => { void flyHome(kind, kept).catch(() => {}); }, after);
+    return true;
+  }).catch(error => { console.info('[asks]', kind, error?.name); return false; });
+  return line;
+}
+
+export async function sendFor(route, params = {}, from = 'party') {
+  setHomeRoute(from);
+  const moved = await router.go(route, { ...params, from }, { dir: 'left' });
+  if (!moved) setHomeRoute('next-home');
+  return moved;
+}
+/** She is back, or went somewhere else by herself. */
+export const backHome = () => setHomeRoute('next-home');
+
+/** It goes out through the door she will use herself. */
+async function flyHome(kind, made) {
+  const door = [...document.querySelectorAll('.screen:not(.is-leaving) .way-back')].find(b => !b.hidden && b.getBoundingClientRect().width); if (!door) return;
+  const { thing } = await import('./party/things.js'), at = door.getBoundingClientRect(), size = Math.min(150, innerWidth * .24), el = document.createElement('span');
+  el.setAttribute('aria-hidden', 'true'); el.append(thing(kind, made));
+  el.style.cssText = `position:fixed;z-index:900;pointer-events:none;width:${size}px;height:${size}px;left:${innerWidth / 2 - size / 2}px;top:${innerHeight * .4 - size / 2}px;filter:drop-shadow(0 0 3px #fff) drop-shadow(0 6px 8px #4a2f4a66)`;
+  document.body.append(el); sfx.play('whoosh');
+  const dx = at.left + at.width / 2 - innerWidth / 2, dy = at.top + at.height / 2 - innerHeight * .4;
+  if (!prefersReducedMotion() && el.animate) await el.animate([{ transform: 'scale(.3)', opacity: 0 }, { transform: 'scale(1.1)', opacity: 1, offset: .22 }, { transform: 'none', offset: .45 }, { transform: `translate(${dx * .6}px,${dy * .6 - 60}px) scale(.7) rotate(-10deg)`, offset: .75 }, { transform: `translate(${dx}px,${dy}px) scale(.16) rotate(-24deg)`, opacity: .9 }], { duration: 1250, easing: 'ease-in-out' }).finished.catch(() => {});
+  el.remove(); if (!door.isConnected) return; sfx.play('pop');
+  if (!prefersReducedMotion()) door.animate?.([{ transform: 'none' }, { transform: 'scale(1.18) rotate(-5deg)', offset: .3 }, { transform: 'scale(.96) rotate(3deg)', offset: .6 }, { transform: 'none' }], { duration: 520, easing: 'ease-out' });
+}
+export default { bring, sendFor, backHome };

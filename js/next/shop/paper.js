@@ -20,8 +20,8 @@ function line(g, { c, w, p }, aspect = 1) {
 }
 
 export class Paper {
-  constructor(canvas, { marks = [], color = '#7a4fd0', width = 26, onChange = () => {} } = {}) {
-    this.canvas = canvas; this.marks = marks.map(m => ({ ...m, p: m.p.map(q => [...q]) })); this.color = color; this.width = width; this.onChange = onChange;
+  constructor(canvas, { marks = [], color = '#7a4fd0', width = 26, brush = false, onChange = () => {} } = {}) {
+    this.canvas = canvas; this.marks = marks.map(m => ({ ...m, p: m.p.map(q => [...q]) })); this.color = color; this.width = width; this.brush = brush; this.onChange = onChange;
     this.live = null; this.last = null;
     this.pen = new PenInput(canvas, {
       onStrokeStart: pt => this.start(pt), onStrokeMove: pt => this.move(pt), onStrokeEnd: (_p, info) => this.end(info), restingTouch: true,
@@ -32,13 +32,13 @@ export class Paper {
   at(pt) { const w = this.canvas.clientWidth || 1, h = this.canvas.clientHeight || 1; return [Math.round(pt.x / w * 1000), Math.round(pt.y / h * 1000)]; }
   start(pt) {
     this.live = { c: this.color, w: this.width, p: [this.at(pt)] }; this.marks.push(this.live); this.last = null;
-    sfx.play('ink_touch'); this.ink();
+    sfx.play(this.brush ? 'brush_dab' : 'ink_touch'); this.ink();
   }
   move(pt) {
     if (!this.live) return;
     const q = this.at(pt), l = this.live.p.at(-1);
     if (Math.hypot(q[0] - l[0], q[1] - l[1]) < 5) return;
-    this.live.p.push(q); sfx.scratch?.(pt.v || .4); this.ink();
+    this.live.p.push(q); if (!this.brush) sfx.scratch?.(pt.v || .4); this.ink();
   }
   // Her line lands in the same event as her finger: only the newest piece is painted.
   ink() {

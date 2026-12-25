@@ -31,6 +31,10 @@ import { figure } from './shop/figures.js';
 import { printMarks } from './shop/paper.js';
 import { marksSVG } from './ink-paint.js';
 import { readHome, fitRound, moonIsOut } from './alive.js';
+import { backHome } from './asks.js';
+import { miniParty, labelOf } from './party/mini.js';
+import { needsOf, isReady } from './party/plan.js';
+import { saveParty } from './party/save.js';
 import { shopPicture, pictureOf, oldValleyButton, versionChip, closeNews } from './entry.js';
 
 const ART = 'assets/art/final/';
@@ -78,6 +82,7 @@ export const home = {
     this._alive = true; this._leaving = false;
     this._offs = []; this._timers = []; this._chars = []; this._urls = [];
     this._spots = []; this._pageName = '';
+    backHome(); // wherever she had been sent, she is home now
     // The same decoded paintings the usual map waits for, so nothing pops in.
     // The person at the counter is really the shop's next customer (or the one she left waiting).
     const waiting = waitingAtShop().catch(() => null);
@@ -103,6 +108,7 @@ export const home = {
     visits++;
     this.buildScene('home', HOME_PLACES);
     this.addVisitor();
+    this.addParty();
     this.addMoon();
     this.buildScene('lane', LANE_PLACES);
     this.hangPictures();
@@ -128,6 +134,7 @@ export const home = {
     this.watchSwipes();
     this.watchIdle();
     if (fromTheMoon) { this._moon.hidden = false; this.night(true, { quiet: true }); }
+    this._timers.push(setTimeout(() => void this.bringIn(), 900));
     await settledWithin(paintingsDecoded(this._scenes[this._page].el), REVEAL_WAIT_MS);
   },
 
@@ -279,6 +286,35 @@ export const home = {
     if (!el) return;
     scene.field.append(el);
     this._spots.push({ scene: scene.name, id: 'visitor', el });
+  },
+  /** Somebody's party, half built on the path in front of her shop: a small stage with the
+   * same empty places as the yard, and her own things in the ones she has filled. */
+  addParty() {
+    const party = this._now.party; if (!party) return;
+    const scene = this._scenes[0], place = { id: 'party', route: 'party', sound: 'pop' };
+    const el = node('button', 'next-party-door'); el.type = 'button'; el.dataset.destination = 'party'; el.setAttribute('aria-label', labelOf(party.now));
+    const body = node('span', 'next-body'); body.append(this._mini = miniParty(party.now)); el.append(body);
+    this.answerTaps(el, place, null, body); scene.field.append(el); this._party = el; this._spots.push({ scene: 'home', id: 'party', el });
+    // What she has just made waits to be seen arriving.
+    for (const { kind } of needsOf(party.now.id)) if (party.now.made[kind] && !party.now.made[kind].home) this._mini.querySelector(`[data-kind="${kind}"]`).style.visibility = 'hidden';
+  },
+  /** It comes in from her side of the picture, big, and hops into its place on the stage. */
+  async bringIn() {
+    const party = this._now?.party; if (!party || !this._alive || this._page) return;
+    const fresh = needsOf(party.now.id).map(n => n.kind).filter(kind => party.now.made[kind] && !party.now.made[kind].home); if (!fresh.length) return;
+    const { thing } = await import('./party/things.js');
+    for (const kind of fresh) {
+      if (!this._alive || this._leaving) return;
+      const spot = this._mini.querySelector(`[data-kind="${kind}"]`), to = spot.getBoundingClientRect(), view = this.root.getBoundingClientRect(), size = Math.min(170, view.width * .34), fly = node('span', 'next-flying');
+      fly.append(thing(kind, party.now.made[kind])); Object.assign(fly.style, { width: size + 'px', left: view.width / 2 - size / 2 + 'px', top: view.height * .52 - size / 2 + 'px' }); this.root.append(fly);
+      const dx = to.left + to.width / 2 - view.left - view.width / 2, dy = to.top + to.height / 2 - view.top - view.height * .52, k = Math.max(.12, to.width / size); sfx.play('twinkle');
+      if (!prefersReducedMotion() && fly.animate) await fly.animate([{ transform: 'translateY(60%) scale(.2)', opacity: 0 }, { transform: 'scale(1.12)', opacity: 1, offset: .22 }, { transform: 'none', offset: .5 }, { transform: `translate(${dx * .5}px,${dy * .5 - 90}px) scale(${(1 + k) / 2}) rotate(-12deg)`, offset: .76 }, { transform: `translate(${dx}px,${dy}px) scale(${k})` }], { duration: 1500, easing: 'ease-in-out' }).finished.catch(() => {});
+      fly.remove(); if (!this._alive) return;
+      spot.style.visibility = ''; sfx.play('place'); party.now.made[kind].home = true; void saveParty(party);
+      if (!prefersReducedMotion()) { this._party.querySelector('.next-body').animate?.([{ transform: 'none' }, { transform: 'scale(1.1,.86)', offset: .25 }, { transform: 'translateY(-9%) scale(.96,1.08)', offset: .55 }, { transform: 'none' }], { duration: 480, easing: 'ease-out' }); spot.animate?.([{ transform: 'none' }, { transform: 'scale(1.5) rotate(-8deg)', offset: .35 }, { transform: 'none' }], { duration: 520, easing: 'ease-out' }); }
+      await new Promise(done => this._timers.push(setTimeout(done, 520)));
+    }
+    if (this._alive && isReady(party.now) && !party.now.held) { sfx.play('jingle'); this.hint(this._party); }
   },
   // The Christmas tree, or January's kite roof with Dada, stands in sight on the home
   // page for its season. The rest of the year her flower bed is over the bridge.
@@ -449,6 +485,9 @@ export const home = {
       // Something new under the tree (always so on Christmas morning) is worth a turn too.
       const tree = this._page === 0 && this.root.querySelector('.valley-keepsake-tree:has(.keepsake-waiting)');
       if (tree) doors.splice(2, 0, tree);
+      // Everything is there and nobody has come yet: that is worth the first turn. A party with
+      // something still missing is only one of the places, and gets no voice.
+      const party = this._page === 0 && this._party; if (party) doors.splice(isReady(this._now.party.now) && !this._now.party.now.held ? 0 : 2, 0, party);
       const door = doors[turn % Math.max(1, doors.length)];
       if (door) {
         // Two turns out of three it is still the shop on the home page.
@@ -513,7 +552,7 @@ export const home = {
     this._urls?.forEach(url => URL.revokeObjectURL(url));
     this._mute?.destroy?.();
     this._offs = []; this._timers = []; this._chars = []; this._urls = []; this._spots = []; this._scenes = [];
-    this.root = this._hand = this._customer = this._moon = this._bear = this._treeVisitor = this._now = null;
+    this._party = this._mini = null; this.root = this._hand = this._customer = this._moon = this._bear = this._treeVisitor = this._now = null;
   },
 };
 export default home;

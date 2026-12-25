@@ -1137,6 +1137,9 @@ const cuts = {
   pulse: [15.224,1.90], jet: [17.204,1.261], vapor: [18.545,.83],
   quack: [19.455,.355], lump: [19.890,.23], swell: [20.200,1.518],
   tipout: [21.798,.82], nose: [22.698,.81], sneeze: [23.588,1.453], liftoff: [25.121,3.045],
+  dip: [28.246,.756], gulp: [29.082,.428], ripples: [29.590,1.09],
+  wet: [30.760,.572], dab: [31.412,.41], file: [31.902,.474], fine: [32.456,.326],
+  press: [32.862,.25], heel: [33.192,.33], pillow: [33.602,1.835], leaf: [35.517,.254],
 };
 let hands, fetchingHands, nextAttempt = 0, contactIndex = 0;
 const contacts = ['bead','pit','snap'];
@@ -1157,7 +1160,7 @@ function warmHands() {
     .then(r => { if (!r.ok) throw Error(); return r.arrayBuffer(); })
     .then(bytes => ac.decodeAudioData(bytes))
     .then(buffer => {
-      if (buffer.duration < 28.23 || buffer.duration > 28.33) throw Error();
+      if (buffer.duration < 35.84 || buffer.duration > 35.93) throw Error();
       // Some decoders retain the MP3 priming frames. Locate the first knock.
       const pcm = buffer.getChannelData(0);
       const onset = pcm.findIndex(v => Math.abs(v) > .15) / buffer.sampleRate;
@@ -1183,6 +1186,21 @@ const gestures = {
   cat_print: ['heel_tap', 155, ['printWet',.92]],
   cat_light: ['toy_click', 310, ['light',1.21]],
   cat_crunch: ['crunch', 540, ['munch',.49,0,.92]],
+  leaf_bite: ['nibble', 325, ['munch',.33,0,1.32]],
+  pond_lip: ['bubble', 145, ['gulp',.55,0,1.16]],
+  pond_drop: ['bubble', 195, ['lump',.53,0,1.32]],
+  pond_dip: ['splash', 360, ['dip',.48,0,1.19]],
+  pond_swim: ['splash', 550, ['ripples',.6]],
+  brush_load: ['tap', 275, ['wet',.61]],
+  brush_dab: ['tap', 175, ['dab',.55]],
+  claw_file: ['draw', 163, ['file',.38,0,1.77]],
+  claw_smooth: ['tap', 210, ['fine',.68]],
+  paw_squeeze: ['squeak', 390, ['swell',.33,0,1.72]],
+  paw_ring: ['ding', 1100, ['bell',.41,0,1.13]],
+  stamp_press: ['place', 95, ['press',.83]],
+  wall_step: ['step', 135, ['heel',.42,0,1.24]],
+  wall_toe: ['step', 135, ['leaf',.68]],
+  wall_snore: ['pillow_snore', 2900, ['pillow',.65]],
   cat_hold: ['squeak', 430, ['held',.66]],
   cat_laugh: ['giggle', 720, ['giggle',.72,0,.94]],
   cat_chuckle: ['chuckle', 1760, ['chuckle',.69]],
@@ -1225,7 +1243,7 @@ const gestures = {
 function gesture(key) {
   const [fallback, gap, ...layers] = gestures[key];
   const now = ctx.currentTime;
-  if ((now - (lastTouch.get(key) ?? -1)) * 1000 < gap) return;
+  if ((now - (lastTouch.get(key) ?? -Infinity)) * 1000 < gap) return;
   lastTouch.set(key, now);
   if (!hands) {
     warmHands();

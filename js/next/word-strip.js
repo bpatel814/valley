@@ -310,7 +310,7 @@ export class WordStrip {
       const fresh = this.coach.strokes.filter(s => s.group === this.coach.strokes.at(-1)?.group);
       if (d.type === 'step') this._sets.push({ ids: fresh.map(s => s.id), t0: t });
       // Give the whole spoken name the foreground on the final stroke.
-      if (d.type === 'step') play(this.coach.done && this.readsWord
+      if (d.type === 'step') play(this.readsWord && (this.coach.done || d.letterDone.length)
         ? SOUND.step : d.fixed ? SOUND.fix : d.letterDone.length ? SOUND.done : SOUND.step);
       for (const index of d.letterDone) this._letterDone(index);
       // A repair is worth a word, once. When it finished the letter, the letter is what is said.

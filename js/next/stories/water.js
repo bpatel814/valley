@@ -29,7 +29,7 @@ export function meets(roofs, x, y0, y1, skip = null) {
 export function step(d, roofs, dt) {
   if (d.on) {
     const { p } = d.on, way = down(p, d.i);
-    if (!way) { if (d.i <= 5 || d.i >= p.length - 6) { return let_go(d); } const at = [...d.on.pools.keys()].find(k => Math.abs(k - d.i) < 12) ?? d.i, n = (d.on.pools.get(at) || 0) + 1; d.gone = true; d.on.pools.set(at, n); if (n < FULL) return 'pool'; d.on.pools.set(at, 0); d.x = p[at][0]; d.y = p[at][1]; return 'tip'; }
+    if (!way) { if (d.i <= 5 || d.i >= p.length - 6) { return let_go(d); } const at = [...d.on.pools.keys()].find(k => Math.abs(k - d.i) < 12) ?? d.i, n = (d.on.pools.get(at) || 0) + (d.big ? 2 : 1); d.gone = true; d.on.pools.set(at, n); if (n < FULL) return 'pool'; d.on.pools.set(at, 0); d.x = p[at][0]; d.y = p[at][1]; return 'tip'; }
     d.walk = (d.walk || 0) + dt * .055; const n = Math.floor(d.walk); d.walk -= n; d.i += way * n; if (d.i <= 0 || d.i >= p.length - 1) { d.i = Math.max(0, Math.min(p.length - 1, d.i)); return let_go(d); }
     [d.x, d.y] = p[d.i]; return '';
   }

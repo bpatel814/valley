@@ -103,12 +103,12 @@ export const MAP_HINT_ROUTES = Object.freeze(BIG_ROUTES.filter(route => !VALLEY_
 
 // Pip names the places with lines the narrator already recorded (Dec 9): a tap
 // on Pip flies it to the next door, the door hops, and Pip says what it is.
-// After the first idle "Where shall we play?", two more idle hints name theirs.
+// After the invitation, name just one door. Tapping Pip can still request more.
 export const MAP_DOOR_LINES = Object.freeze({
   grandma: 'halloween_ba_knock', meadow: 'ui_write_your_name', garden: 'ui_lets_feed',
   studio: 'family_mural_intro', 'animal-friends': 'object_cat',
 });
-const NAMED_IDLE_HINTS = 2;
+const NAMED_IDLE_HINTS = 1;
 
 // Coming back to the map shows it whole (Dec 9): the router fades a screen in
 // only once its mount resolves, so the map waits, briefly, for its paintings to

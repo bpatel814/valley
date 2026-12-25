@@ -62,10 +62,7 @@ export class HouseAct extends Act {
   paintDoorway(g) {
     const s = this.s, me = this.me, open = Math.min(1, 1 - (me?.pose?.door?.sx ?? 1)); if (!me || open < 0.06 || me.alpha < 1 || this.phase === 'pop' || this.phase === 'after') return;
     const d = this.spot('door'), w = d.w * s.u, h = d.h * s.u, x = s.X(d.x) - w / 2, y = s.Y(d.y), m = me.puppet.flip;
-    g.save(); g.fillStyle = '#ffe08a'; g.beginPath(); g.roundRect(m ? x : x + w * (1 - open), y - h * 0.94, w * open * 0.94, h * 0.94, [w * 0.2, w * 0.2, 0, 0]); g.fill();
-    // The door itself, swung to its hinge: her two lines squeezed together are its edges, so it gets a body in her colour.
-    g.globalAlpha = 0.6; g.fillStyle = me.puppet.lines.find(l => l.layer === 'door' && !l.f)?.c || '#b7773f';
-    g.beginPath(); g.roundRect(m ? x + w * open : x, y - h * 0.93, w * (1 - open), h * 0.93, [w * 0.08, w * 0.08, 0, 0]); g.fill(); g.restore();
+    g.save(); g.fillStyle = '#ffe08a'; g.beginPath(); g.roundRect(m ? x : x + w * (1 - open), y - h * 0.94, w * open * 0.94, h * 0.94, [w * 0.2, w * 0.2, 0, 0]); g.fill(); g.restore();
   }
   /** Whoever went in last looks out of her window, cut to her own window. */
   paintWindow(g) {
@@ -89,9 +86,7 @@ export class HouseAct extends Act {
     for (let i = 0; i < n; i++) {
       const [who, h] = GUESTS[i], d = this.spot('door'), left = this.away() < 0;
       const friend = s.add({ img: this.img[who], x: left ? -0.12 : 1.12, h, z: 6, shadow: h * 0.35 });
-      // They wait on the side of the door away from her window, so nobody stands in front of whoever is looking out.
-      const side = this.spot('window').x > d.x ? -1 : 1;
-      await s.walk(friend, d.x + side * (d.w / 2 + h * 0.42 + 3) / s.wide, { ms: Math.max(620, 1050 - i * 60), bob: 3 });
+      await s.walk(friend, d.x + this.away() * (d.w / 2 + h * 0.42 + 3) / s.wide, { ms: Math.max(620, 1050 - i * 60), bob: 3 });
       // Knock knock. She lets them in; a friend left standing knocks again, and then the door gives.
       s.play('knock'); this.room.hint(d.x, d.y + d.h / 2);
       if (!(await this.forTouch(i ? 3600 : 5200))) { s.play('knock'); void s.hop(friend, {}, { high: 5, ms: 300 }); await this.forTouch(2600); }
@@ -100,7 +95,11 @@ export class HouseAct extends Act {
       // One more inside: it bulges a little more each time.
       const fat = 1 + (i + 1) * 0.026; s.play('stretch'); await s.to(me, { sx: fat + 0.09, sy: 0.94 }, 130); await s.to(me, { sx: fat, sy: 1 + (i + 1) * 0.008 }, 260, 'back');
     }
-    // Dada does not quite fit.
+    await this.last();
+  }
+  /** Dada does not quite fit. */
+  async last() {
+    const s = this.s, me = this.me;
     const d = this.spot('door'), dada = s.add({ img: this.img.dadarun, x: this.away() < 0 ? -0.16 : 1.16, h: 46, z: 6, shadow: 13 });
     await s.walk(dada, d.x + this.away() * 9 / s.wide, { ms: 1100, bob: 2 }); await this.door(true); dada.z = 6; s.pose(dada, this.img.dadapush); s.play('squeak');
     this.room.hint(d.x, d.y + d.h / 2);

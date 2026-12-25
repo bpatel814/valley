@@ -73,6 +73,7 @@ const nextHome = lazyScreen('next-home', () => import('./next/home.js'));
 const musicRoom = lazyScreen('next-music', () => import('./next/music-room.js'));
 const baHouse = lazyScreen('ba-house', () => import('./next/ba/room.js'));
 const nextClinic = lazyScreen('clinic', () => import('./next/clinic/room.js'));
+const nextParty = lazyScreen('party', () => import('./next/party/place.js'));
 const LAZY_ACTIVITIES = [doctor, garden, meadow, bridge, studio, stories, discovery, treehouse, playStage, animalFriends, grandma,
   picnic, shop, buildLab, waterGarden, picturePost, toyWorkshop, rollingRun, townTracks, musicBand, riverRun, booHollow, cornerShop, toyTill, drawRoom, wordsRoom, drawAlong, caterpillar, fireRescue, storyRoom, catMystery];
 
@@ -188,7 +189,7 @@ function updateChrome({ id } = {}) {
     session.startNewSession();
     sessionStarted = true;
   }
-  if (['welcome', 'parent', 'moonpath', 'riverlight', 'doctor', 'grandma', 'treehouse', 'play-stage', 'toy-workshop', 'rolling-run', 'town-tracks', 'music-band', 'animal-friends', 'river-run', 'mama-break', 'corner-shop', 'toy-till', 'draw-room', 'words-room', 'draw-along', 'caterpillar', 'fire-rescue', 'story-room', 'cat-mystery', 'ba-house', 'clinic'].includes(id)) {
+  if (['welcome', 'parent', 'moonpath', 'riverlight', 'doctor', 'grandma', 'treehouse', 'play-stage', 'toy-workshop', 'rolling-run', 'town-tracks', 'music-band', 'animal-friends', 'river-run', 'mama-break', 'corner-shop', 'toy-till', 'draw-room', 'words-room', 'draw-along', 'caterpillar', 'fire-rescue', 'story-room', 'cat-mystery', 'ba-house', 'clinic', 'party'].includes(id)) {
     pip.cancelOnboard();
     pip.hide();
   } else if (!progress.get().firstRunDone) {
@@ -295,7 +296,7 @@ async function boot() {
     window.addEventListener(type, unlockAudio, { capture: true, passive: true });
   }
   router.init(document.getElementById('app'));
-  for (const screen of [welcome, map, nextHome, musicRoom, baHouse, nextClinic, moonpath, riverlight, doctor, garden, meadow, bridge, studio, stories, discovery, treehouse, playStage, picnic, shop, buildLab, waterGarden, picturePost, toyWorkshop, rollingRun, townTracks, riverRun, musicBand, animalFriends, booHollow, grandma, cornerShop, toyTill, drawRoom, wordsRoom, drawAlong, caterpillar, fireRescue, storyRoom, catMystery, mamaBreak, parent]) { if (!temporaryDemo || screen !== parent) router.register(screen); }
+  for (const screen of [welcome, map, nextHome, musicRoom, baHouse, nextClinic, nextParty, moonpath, riverlight, doctor, garden, meadow, bridge, studio, stories, discovery, treehouse, playStage, picnic, shop, buildLab, waterGarden, picturePost, toyWorkshop, rollingRun, townTracks, riverRun, musicBand, animalFriends, booHollow, grandma, cornerShop, toyTill, drawRoom, wordsRoom, drawAlong, caterpillar, fireRescue, storyRoom, catMystery, mamaBreak, parent]) { if (!temporaryDemo || screen !== parent) router.register(screen); }
   if (!temporaryDemo) for (const type of ['pointerdown', 'click']) {
     document.getElementById('parent-entry')?.addEventListener(type, () => void parent.preload(), { passive: true });
   }
@@ -341,7 +342,8 @@ async function boot() {
   } else if (launchURL.hash === '#stowaway' && available.includes('stories') && settings.get().valleyProfile==='rayna') {
     await router.go('riverlight');
   } else if (requestedWord && available.includes('meadow')) {
-    await router.go('meadow', { word: requestedWord.word, mode: settings.get().learningLevel || 'explore' });
+    // The same link, in whichever Valley is home: the new word room or the old one.
+    await router.go(nextHomeOn() && available.includes('words-room') ? 'words-room' : 'meadow', { word: requestedWord.word, mode: settings.get().learningLevel || 'explore' });
   } else if (raw && available.includes(saved.screen)) {
     await router.go(saved.screen, { ...(saved.params || {}), strokes: saved.strokes || [] }, { restoreSnapshot: saved });
   } else {

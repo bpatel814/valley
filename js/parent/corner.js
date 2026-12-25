@@ -20,7 +20,11 @@ import * as resume from "../state/resume.js";
 import * as perf from "../state/perf.js";
 import * as gallery from "./gallery.js";
 import { growthSection } from "../next/growth.js";
-import { todayTally, todayLine, todayDetail } from "./today-tally.js";
+import { gatherToday } from "../next/today.js";
+import { openNews, whenText } from "../next/entry.js";
+import { BUILT_AT, CHANGES } from "../next/changes.js";
+import { nextHomeAvailable, nextHomeOn, setNextHome } from "../next/pref.js";
+import { todayTally, todayDetail } from "./today-tally.js";
 import { homeScreenMoveCard } from "./home-screen-move.js";
 import * as db from "../state/db.js";
 import { rainbowAt, letterHue, P } from "../world/palette.js";
@@ -522,6 +526,34 @@ function card(title, kids, cls) {
 
 function note(text) { return h("p", { class: "rv-note", text }); }
 
+/** `to` always says what `from` says now: a closed row can show the state of what is inside it. */
+function mirror(from, to) {
+  const copy = () => { to.textContent = from.textContent; };
+  copy();
+  if (typeof MutationObserver !== "function") return;
+  const watch = new MutationObserver(copy);
+  watch.observe(from, { childList: true, characterData: true, subtree: true });
+  cleanups.push(() => watch.disconnect());
+}
+
+/** One row that opens in place. Whatever is not at the top of Grown-ups is behind one of these. */
+function fold(id, title, hint, kids) {
+  const cards = [].concat(kids).filter(Boolean);
+  const says = h("span", { class: "rv-fold-hint", text: typeof hint === "string" ? hint : "" });
+  if (hint && typeof hint !== "string") mirror(hint, says);
+  return h("details", { class: "rv-fold" + (cards.length === 1 ? " is-one" : ""), attrs: { "data-fold": id } }, [
+    h("summary", {}, [h("span", { class: "rv-fold-title", text: title }), says]),
+    h("div", { class: "rv-fold-body" }, cards),
+  ]);
+}
+function openFold(id) {
+  const row = rootEl?.querySelector(`[data-fold="${id}"]`);
+  if (!row) return;
+  row.open = true;
+  row.scrollIntoView({ block: "start", behavior: settings.get().reducedMotion ? "auto" : "smooth" });
+  row.querySelector("summary")?.focus({ preventScroll: true });
+}
+
 function toggle(label, value, onChange) {
   const b = h("button", {
     class: "rv-switch", attrs: { type: "button", "aria-label": label, "aria-pressed": value ? "true" : "false" },
@@ -837,7 +869,9 @@ function gallerySection(refreshers) {
   const grid = h("div", { class: "rv-gallery" });
   const empty = note("Loading saved pictures…");
   let overlay = null;
-  let disposed = false, read = 0;
+  let disposed = false, read = 0, shown = 6;
+  const more = btn("Show more pictures", () => { shown += 60; void paint(); }, "rv-btn-soft");
+  more.hidden = true;
   const rowLabel = (row) => row?.kind === "toy-photo" ? "Toy picture" : row && row.kind === PLAY_STAGE_POSTCARD_KIND ? "Story stage postcard" : String(row && row.id || "Picture");
 
   const close = () => { if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay); overlay = null; };
@@ -885,7 +919,9 @@ function gallerySection(refreshers) {
     grid.setAttribute("aria-busy", "false");
     empty.textContent = "Pictures and kept story scenes will show up here.";
     empty.style.display = rows.length ? "none" : "";
-    for (const row of rows.slice(0, 60)) {
+    more.hidden = rows.length <= shown;
+    more.textContent = "Show more pictures (" + (rows.length - shown) + ")";
+    for (const row of rows.slice(0, shown)) {
       const label = rowLabel(row);
       const thumb = h("button", {
         class: "rv-thumb", attrs: { type: "button", title: label + " " + row.day },
@@ -897,7 +933,7 @@ function gallerySection(refreshers) {
   cleanups.push(() => { disposed = true; read++; close(); });
   refreshers.push(paint);
   paint();
-  return card("Gallery", [empty, grid, note("Tap a picture or postcard to see it big and save it to the tablet.")]);
+  return card("Her newest pictures", [empty, grid, more, note("Tap one to see it big, save it to the tablet or delete it.")]);
 }
 
 function sessionSection() {
@@ -961,11 +997,11 @@ function sessionSection() {
       void change();
     })));
   paint();
-  return card("Session", [
+  const box = card("Session", [
     value, slider, presets, start, fullScreenStart, exitFullScreen, immersiveStatus,
     note("Full screen hides browser controls where supported. It does not lock the device's Home button, system gestures or app switching. Grown-up settings includes Leave full screen; Esc also exits where supported."),
     note("Coming back to the game in a browser tab shows one big Play button over Rayna's place. One tap continues and asks for full screen; if the browser says no, play simply carries on in the window."),
-    note("Keep just one game tab open so your saved play stays protected. A second tab waits on a cover until the first one is closed. While the game is opening you see the butterfly; a slow or failed start retries by itself, and a round arrow appears after about 10 seconds if you want to retry sooner."),
+    note("Only one copy of the game plays at a time, so saved play stays protected. A second one shows the butterfly and a round arrow: tap the arrow to play there instead, and the first one steps aside. While the game is opening you see the butterfly; a slow or failed start retries by itself, and a round arrow appears after about 10 seconds if you want to retry sooner."),
     h("details", { class: "rv-device-help" }, [
       h("summary", { text: "Keep play in one app: parent device setup" }),
       note("iPad: Settings → Accessibility → Guided Access. Set a parent passcode, open the game, then triple-click the top button or the older iPad's Home button and choose Start. Keep Touch enabled. End through the button shortcut and parent authentication. Apple says iPadOS18 and earlier uses a double-click for pausing; button/options wording varies by version."),
@@ -979,6 +1015,7 @@ function sessionSection() {
       await routerApi?.go?.("mama-break", { sessionEnd: true });
     }, "rv-btn-go"),
   ]);
+  return { box, value };
 }
 
 // Saves what is open, then reopens the page in another saved world. Nothing is
@@ -1085,48 +1122,61 @@ function playSection() {
   activities.push(toggle("Family street outside Ba's house (folded away Dec 9): when on, Ba's window leads out to it",
     s.familyStreet === true, (v) => settings.set({ familyStreet: v })));
 
-  return card("Play", [
-    h("h3", { class: "rv-h3", text: "Saved worlds" }),
+  const h3 = (text) => h("h3", { class: "rv-h3", text });
+  // The same controls as before, each made once, handed to the part of the page it belongs to.
+  return {
+    soundOff: toggle("Sound off", !!s.muted, (v) => settings.set({ muted: v, hush: false })),
+    pens: [
+      h3("What can draw"),
+      segmented([{ value: "both", label: "finger, stylus or Pencil" }, { value: "pen", label: "Apple Pencil only" }],
+        s.penOnly ? "pen" : "both", (v) => settings.set({ penOnly: v === "pen" })),
+      note("Pencil only ignores every touch, so a resting hand never draws. For a Crayon, run Test a new pen first: it says whether this iPad sees it as a pen. A rubber-tipped stylus counts as a finger and will not draw."),
+    ],
+    hand: [
+      h3("Which hand"),
+      segmented([{ value: "right", label: "right hand" }, { value: "left", label: "left hand" }],
+        s.handedness, (v) => settings.set({ handedness: v })),
+    ],
+    easy: easyTonightRow(),
     worldStatus,
-    note("Rayna and Veer have separate drawings, toys, scenes, progress and timers in their saved worlds on this browser. In a browser tab an ordinary old link still opens Shared earlier play. A Home Screen icon added from this game opens Rayna’s saved world. Existing work stays there; nothing is moved or guessed to belong to either child."),
-    h("div", { class: "rv-btn-row" }, worldButtons),
-    parentShareLinks(),
-    note("Use the address of the chosen world when reopening or sharing this build. A different device or address keeps its own local saves. Family recordings stay in the world where they were recorded; built-in narration remains available in every world."),
-    note(savedWorld.id === "shared"
-      ? "Shared earlier play is preserved here. Choose Rayna’s saved world or Veer’s saved world above for separate play. Choosing a child opens that child’s own saves; it does not rename or move these earlier creations."
-      : `${valleyProfile(s.valleyProfile).title} uses its own saved world. Existing Rayna narration stays the same.`),
-    h("h3", { class: "rv-h3", text: "Which hand" }),
-    segmented([{ value: "right", label: "right hand" }, { value: "left", label: "left hand" }],
-      s.handedness, (v) => settings.set({ handedness: v })),
-    h("h3", { class: "rv-h3", text: "What can draw" }),
-    segmented([{ value: "both", label: "finger, stylus or Pencil" }, { value: "pen", label: "Apple Pencil only" }],
-      s.penOnly ? "pen" : "both", (v) => settings.set({ penOnly: v === "pen" })),
-    note("Apple Pencil only ignores every touch, so a hand resting on the screen never draws. A rubber-tipped stylus counts as a finger and will not draw either. Keep finger, stylus or Pencil unless she uses an Apple Pencil."),
-    h("h3", { class: "rv-h3", text: "Learning support" }),
-    segmented([
-      { value: "explore", label: "explore" },
-      { value: "grow", label: "grow" },
-      { value: "challenge", label: "challenge" },
-    ], s.learningLevel, (v) => settings.set({ learningLevel: v })),
-    note("Explore gives the most modeling. Grow fades help gradually. Challenge offers less help, while the guide still stays warm and available."),
-    ...easyTonightRow(),
-    h("h3", { class: "rv-h3", text: "Places to visit" }),
-  ].concat(regions).concat([
-    h("h3", { class: "rv-h3", text: "Activities" }),
-    note("Some activities start switched off while they are rebuilt as simpler toys. Switch any of them back on here; an activity also needs its place switched on above."),
-  ]).concat(activities).concat([
-    h("h3", { class: "rv-h3", text: "Letters to practise" }),
-    segmented([
-      { value: "upper", label: "capitals" },
-      { value: "upper+lower", label: "capitals and small" },
-      { value: "all", label: "letters and numbers" },
-    ], s.pool, (v) => settings.set({ pool: v })),
-    toggle("Calmer motion (fewer particles)", !!s.reducedMotion, (v) => settings.set({ reducedMotion: v })),
-    toggle("Dark drawing paper", !!s.darkPaper, (v) => settings.set({ darkPaper: v })),
-    toggle("Halloween decorations (October 15 to November 3)", !s.halloweenOff, (v) => settings.set({ halloweenOff: !v })),
-    toggle("Christmas decorations (December 1 to January 1)", !s.christmasOff, (v) => settings.set({ christmasOff: !v })),
-    toggle("Sound off", !!s.muted, (v) => settings.set({ muted: v, hush: false })),
-  ]));
+    worlds: card("Saved worlds", [
+      worldStatus,
+      h("div", { class: "rv-btn-row" }, worldButtons),
+      note("Rayna and Veer have separate drawings, toys, scenes, progress and timers in their saved worlds on this browser. In a browser tab an ordinary old link still opens Shared earlier play. A Home Screen icon added from this game opens Rayna’s saved world. Existing work stays there; nothing is moved or guessed to belong to either child."),
+      parentShareLinks(),
+      note("Use the address of the chosen world when reopening or sharing this build. A different device or address keeps its own local saves. Family recordings stay in the world where they were recorded; built-in narration remains available in every world."),
+      note(savedWorld.id === "shared"
+        ? "Shared earlier play is preserved here. Choose Rayna’s saved world or Veer’s saved world above for separate play. Choosing a child opens that child’s own saves; it does not rename or move these earlier creations."
+        : `${valleyProfile(s.valleyProfile).title} uses its own saved world. Existing Rayna narration stays the same.`),
+    ]),
+    places: card("Places and activities", [
+      h3("Places to visit"), ...regions,
+      h3("Activities"),
+      note("Some activities start switched off while they are rebuilt as simpler toys. Switch any of them back on here; an activity also needs its place switched on above."),
+      ...activities,
+    ]),
+    hard: card("How much help", [
+      h3("Learning support"),
+      segmented([
+        { value: "explore", label: "explore" },
+        { value: "grow", label: "grow" },
+        { value: "challenge", label: "challenge" },
+      ], s.learningLevel, (v) => settings.set({ learningLevel: v })),
+      note("Explore gives the most modeling. Grow fades help gradually. Challenge offers less help, while the guide still stays warm and available."),
+      h3("Letters to practise"),
+      segmented([
+        { value: "upper", label: "capitals" },
+        { value: "upper+lower", label: "capitals and small" },
+        { value: "all", label: "letters and numbers" },
+      ], s.pool, (v) => settings.set({ pool: v })),
+    ]),
+    looks: card("Looks", [
+      toggle("Calmer motion (fewer particles)", !!s.reducedMotion, (v) => settings.set({ reducedMotion: v })),
+      toggle("Dark drawing paper", !!s.darkPaper, (v) => settings.set({ darkPaper: v })),
+      toggle("Halloween decorations (October 15 to November 3)", !s.halloweenOff, (v) => settings.set({ halloweenOff: !v })),
+      toggle("Christmas decorations (December 1 to January 1)", !s.christmasOff, (v) => settings.set({ christmasOff: !v })),
+    ]),
+  };
 }
 
 function soundSection() {
@@ -1178,8 +1228,8 @@ function narrationReviewSection() {
     if (!alive) return;
     const blocked = state.muted || state.gain === 0;
     let message = state.muted
-      ? "Sound off is on. Turn it off in Play to hear a preview."
-      : state.gain === 0 ? "Raise All sound and Voices in Sound to hear a preview."
+      ? "Sound off is on. Turn it off at the top of Grown-ups to hear a preview."
+      : state.gain === 0 ? "Raise All sound and Voices, under Volume, motion and decorations, to hear a preview."
         : state.phase === "loading" ? "Preparing the selected preview..."
           : state.phase === "playing" ? "Playing the selected preview. Tap Stop preview to end it."
             : state.reason === "unavailable" ? "That clip could not play on this device. Tap Play to try again."
@@ -1247,7 +1297,10 @@ function voicesSection(refreshers) {
   listen(document, 'visibilitychange', () => { if (document.hidden) rowHolds.forEach(hold => hold.cancel()); });
   listen(window, 'blur', () => rowHolds.forEach(hold => hold.cancel()));
   let speaker = "grandma";
-  const rows = h("div", { class: "rv-voice-rows" });
+  const rows = h("div", { class: "rv-voice-groups" });
+  // Sixty lines in a row are not a list anyone reads: one row per place they are heard.
+  const HELLO = "Hello, praise and her name";
+  const openGroups = new Set([HELLO]);
   const status = h("p", { class: "rv-note" });
 
   const paintRows = async () => {
@@ -1266,10 +1319,25 @@ function voicesSection(refreshers) {
         records.push({ key: () => key, label: (key.startsWith('mkt_') ? 'Shop · ' : 'Writing · ') + text });
       }
     }
+    const groups = new Map();
+    const groupOf = (name) => {
+      if (groups.has(name)) return groups.get(name);
+      const list = h("div", { class: "rv-voice-rows" }), says = h("span", { class: "rv-fold-hint" });
+      const box = h("details", { class: "rv-fold rv-voice-group" }, [h("summary", {}, [h("span", { class: "rv-fold-title", text: name }), says]), h("div", { class: "rv-fold-body" }, [list])]);
+      box.open = openGroups.has(name);
+      box.addEventListener("toggle", () => { if (box.open) openGroups.add(name); else openGroups.delete(name); });
+      const group = { box, list, count: () => { says.textContent = list.querySelectorAll(".is-saved").length + " of " + list.children.length + " recorded"; } };
+      groups.set(name, group);
+      if (name === HELLO) rows.prepend(box); else rows.append(box);
+      return group;
+    };
     for (const spec of records) {
       const key = spec.key(speaker);
       const who = storeSpeaker(key, speaker);
-      const label = typeof spec.label === "function" ? spec.label(speaker) : spec.label;
+      const full = typeof spec.label === "function" ? spec.label(speaker) : spec.label;
+      const placed = /^(Ba’s house|Mandir|Halloween|Shop|Writing)(?: ·|:) (.+)$/.exec(full);
+      const label = placed ? placed[2] : full;
+      const group = groupOf(placed ? placed[1] : HELLO);
       const dot = h("span", { class: "rv-rec-dot" });
       const state = h("span", { class: "rv-voice-state", text: "" });
       const recBtn = h("button", {
@@ -1280,8 +1348,8 @@ function voicesSection(refreshers) {
         if (!player) return;
         await player.playRecording(() => db.get("voices", who + "/" + key), who + "/" + key);
         const result = player.snapshot();
-        status.textContent = result.muted ? "Sound off is on. Turn it off in Play to hear a recording."
-          : result.gain === 0 ? "Raise All sound and Voices in Sound to hear a recording."
+        status.textContent = result.muted ? "Sound off is on. Turn it off at the top of Grown-ups to hear a recording."
+          : result.gain === 0 ? "Raise All sound and Voices, under Volume, motion and decorations, to hear a recording."
             : result.reason === "recording-missing" ? "That line has no recording now."
               : result.reason === "unavailable" ? "That recording could not play on this device."
                 : "Recording previews stop when you leave Parent or switch sound off.";
@@ -1354,10 +1422,11 @@ function voicesSection(refreshers) {
         state.classList.toggle("is-saved", !!has);
         playBtn.disabled = !has;
         delBtn.disabled = !has;
+        group.count();
       };
       refreshRow();
 
-      rows.appendChild(h("div", { class: "rv-voice-row" }, [
+      group.list.appendChild(h("div", { class: "rv-voice-row" }, [
         h("div", { class: "rv-voice-label" }, [
           h("span", { class: "rv-voice-title", text: label }),
           state,
@@ -1366,6 +1435,7 @@ function voicesSection(refreshers) {
         h("div", { class: "rv-btn-row" }, [recBtn, playBtn, importBtn, delBtn]),
         importInput,
       ]));
+      group.count();
     }
     if (!mod) status.textContent = "Recording is not available on this device.";
     else if (micMessage) status.textContent = micMessage;
@@ -1551,20 +1621,23 @@ function pwaSection() {
 }
 
 function todaySection(refreshers) {
-  const line = h("p", { class: "rv-value" });
+  const lines = h("ul", { class: "rv-today" });
   const detail = h("p", { class: "rv-note" });
   const actions = h("div", { class: "rv-btn-row" });
   let read = 0;
   const paint = async () => {
     const ticket = ++read;
-    line.textContent = todayLine(todayNow());
-    let rows = [];
+    let rows = [], fresh = { words: [], lines: [] };
     try { rows = await gallery.list(session.today()); } catch (_) {}
+    try { fresh = await gatherToday(); } catch (_) {}
     if (ticket !== read) return;
-    const t = todayNow(rows);
-    line.textContent = todayLine(t);
-    detail.textContent = todayDetail(t);
-    detail.hidden = !detail.textContent;
+    // The new rooms first, then what the old rooms' tally adds. A word is said once.
+    const t = todayNow(rows), old = todayDetail({ ...t, words: t.words.filter((word) => !fresh.words.includes(word)) });
+    const grew = [t.hatches && t.hatches + (t.hatches === 1 ? " butterfly hatched." : " butterflies hatched."), t.stripes && t.stripes + (t.stripes === 1 ? " unicorn stripe won back." : " unicorn stripes won back.")].filter(Boolean);
+    const all = [...fresh.lines, ...(old.match(/[^.]+\./g) || []).map((text) => text.trim()), ...grew];
+    lines.replaceChildren(...all.map((text) => h("li", { text })));
+    detail.textContent = all.length ? "" : "Nothing yet today.";
+    detail.hidden = !!all.length;
   };
   const reset = () => {
     actions.textContent = "";
@@ -1578,11 +1651,12 @@ function todaySection(refreshers) {
   refreshers.push(() => { void paint(); });
   void paint();
   reset();
-  return card("Today", [line, detail, actions, note("Letters count her name and words as well as the caterpillar garden. Reset clears today's tally and today's pictures only; earlier days and her tree keepsakes stay.")]);
+  return [card("Today", [lines, detail], "rv-card-today"), card("Reset today", [actions,
+    note("Clears today's tally and today's pictures only. Earlier days and her tree keepsakes stay. The tally counts her name and words as well as the caterpillar garden.")])];
 }
 
-// Backups sit at the top of Grown-ups (a grown-up should find them in seconds);
-// Start over stays at the bottom. Returns [backups card, start over card].
+// Saving a backup is one tap at the top of Grown-ups; loading one, and Start over, are in the
+// Backups row. `temporary` goes to the very top whenever this device is not keeping her play.
 function dataSection(refreshers) {
   const status = h("p", { class: "rv-note", attrs: { role: "status" } });
   const wipeStatus = h("p", { class: "rv-note", attrs: { role: "status" } });
@@ -1596,12 +1670,16 @@ function dataSection(refreshers) {
     offer.append(btn(`Open ${target.label} to load it`, async () => {
       offer.querySelectorAll("button").forEach(b => { b.disabled = true; });
       const opened = await openSavedWorld(target, { loadBackupThere: true, report: text => { status.textContent = text; } });
-      if (opened) status.textContent = `Opening ${target.label}. Then open Grown-ups again (hold the gear) and choose load a backup with the same file.`;
+      if (opened) status.textContent = `Opening ${target.label}. Then open Grown-ups again (hold the gear). Backups will be open: choose load a backup with the same file.`;
       else offer.querySelectorAll("button").forEach(b => { b.disabled = false; });
     }, "rv-btn-go"));
   };
-  if (takeLoadAfterSwitch()) status.textContent = `${savedWorld.label} is open now. Tap load a backup, then choose the backup file, and pick the same file again.`;
+  const comeToLoad = takeLoadAfterSwitch();
+  if (comeToLoad) status.textContent = `${savedWorld.label} is open now. Tap load a backup, then choose the backup file, and pick the same file again.`;
 
+  // The button at the top of the page and the one in the Backups row say the same thing.
+  const topStatus = h("p", { class: "rv-note", attrs: { role: "status" } });
+  mirror(status, topStatus);
   const doExport = async () => {
     status.textContent = "Preparing the backup…";
     try {
@@ -1701,12 +1779,13 @@ function dataSection(refreshers) {
   const temporary = h("div", { class: "rv-storage-temporary", attrs: { hidden: "" } }, [
     note("Saving on this device is not working right now, so new play is only kept while this page stays open. Save a backup, then try storage again."),
   ]);
+  const temporaryStatus = h("p", { class: "rv-note", attrs: { role: "status" } });
   const retryStorage = btn("retry storage", async () => {
     const storage = await db.flushTemporaryWrites();
-    status.textContent = storage.persistent ? "Temporary changes are now saved on this device." : "Storage is still unavailable. Keep this page open and save a backup before closing it.";
+    temporaryStatus.textContent = status.textContent = storage.persistent ? "Temporary changes are now saved on this device." : "Storage is still unavailable. Keep this page open and save a backup before closing it.";
     refreshers.forEach(fn => fn());
   }, "rv-btn-soft");
-  temporary.append(retryStorage);
+  temporary.append(h("div", { class: "rv-btn-row" }, [btn("save a backup", doExport, "rv-btn-go"), retryStorage]), temporaryStatus);
   const paintStorage = () => { try { temporary.hidden = db.status().persistent !== false; } catch (_) { temporary.hidden = true; } };
   refreshers.push(paintStorage);
   paintStorage();
@@ -1714,15 +1793,16 @@ function dataSection(refreshers) {
   const backups = card("Backups", [
     h("p", { class: "rv-value", text: `Open now: ${savedWorld.label}.` }),
     h("div", { class: "rv-btn-row" }, [btn("save a backup", doExport, "rv-btn-go"), importBtn]),
-    loadRow, file, status, offer, temporary,
+    loadRow, file, status, offer,
     note("A backup is one .json file with this saved world’s play history, drawings, drafts and parent choices. In Safari tap Download; it lands in Files → Downloads. Recorded voices are not in it. Nothing is uploaded."),
     homeScreenMoveCard({ today: session.today() }),
-  ], "rv-card-wide rv-card-backups");
+  ], "rv-card-backups");
   const startOver = card("Start over", [
     wipeWrap, wipeStatus,
     note("Erases this saved world’s play history and creations. Recorded voices and parent choices stay. Save a backup first if you might want them back."),
   ]);
-  return [backups, startOver];
+  const quickSave = btn("Save a backup", doExport, "rv-btn-go");
+  return { backups, startOver, temporary, quickSave, topStatus, comeToLoad };
 }
 
 function performanceSection() {
@@ -1795,46 +1875,80 @@ function build() {
   back.insertAdjacentHTML("afterbegin", HOME_ICON);
   const head = h("header", { class: "rv-head" }, [
     back,
-    h("h1", { class: "rv-h1", text: valleyProfile(settings.get().valleyProfile).title }),
+    h("div", {}, [
+      h("h1", { class: "rv-h1", text: "Grown-ups" }),
+      h("p", { class: "rv-head-world", text: `Open now: ${savedWorld.label}.` }),
+    ]),
   ]);
-  const [backups, startOver] = dataSection(refreshers);
-  const grid = columnGrid([
-    sessionSection(),
-    // A new pen's two-minute test (Dec 18): top right, easy to find while the Crayon is new.
-    onRight(crayonCheckSection({ penOnly: () => !!settings.get().penOnly, onCleanup: fn => cleanups.push(fn) })),
-    onRight(pwaSection()),
-    seasonSection({ flush: flushSavedPlayWrites }),
-    todaySection(refreshers),
-    growthSection(refreshers),
-    progressSection(refreshers),
-    gallerySection(refreshers),
-    endingsSection(),
-    toyPhotoSection(refreshers),
-    onRight(playSection()),
-    soundSection(),
-    narrationReviewSection(),
-    voicesSection(refreshers),
-    onRight(startOver),
-    performanceSection(),
+  const data = dataSection(refreshers), play = playSection(), time = sessionSection(), app = pwaSection();
+  const [today, resetToday] = todaySection(refreshers);
+  const onTop = { onCleanup: fn => cleanups.push(fn) };
+
+  // First what she has been doing, then the few things used most. Everything else is one row
+  // each below, closed, with its own state on it, so the page can be read at a glance on a phone.
+  const quick = h("nav", { class: "rv-quick", attrs: { "aria-label": "Used most" } }, [
+    btn("What’s new", () => openNews(rootEl)),
+    btn("Record a voice", () => openFold("voices")),
+    data.quickSave,
+    btn("All settings", () => rootEl?.querySelector(".rv-folds")?.scrollIntoView({ block: "start", behavior: settings.get().reducedMotion ? "auto" : "smooth" }), "rv-btn-soft"),
   ]);
-  return h("div", { class: "rv-parent", attrs: { "data-screen": "parent" } }, [head, backups, grid]);
+  const timer = h("div", { class: "rv-row" }, [h("span", { class: "rv-row-label" }, [document.createTextNode("Break timer"), h("span", { class: "rv-row-hint" })]), btn("change", () => openFold("time"), "rv-btn-soft rv-btn-small")]);
+  mirror(time.value, timer.querySelector(".rv-row-hint"));
+  const switches = card("Switches", [play.soundOff, timer, ...whereSheLands(), ...play.pens, ...play.hand, h("h3", { class: "rv-h3", text: "Ice cream shop" }), ...play.easy]);
+  const top = h("div", { class: "rv-top" }, [
+    h("div", { class: "rv-col" }, [today, growthSection(refreshers), gallerySection(refreshers)]),
+    h("div", { class: "rv-col" }, [newsSection(), switches]),
+  ]);
+
+  const group = (title, rows) => h("section", { class: "rv-fold-group" }, [h("h2", { class: "rv-h2", text: title }), ...rows]);
+  const folds = h("div", { class: "rv-folds" }, [
+    group("Her", [
+      fold("letters", "Letters and words", "How much help each one still gets", progressSection(refreshers)),
+      fold("voices", "Family voices", "Record Ba, Dada, Mama, Daddy or Veer", [voicesSection(refreshers), narrationReviewSection()]),
+      fold("endings", "Funny endings", "Watch them all and mark the good ones", endingsSection()),
+      fold("toys", "Add a toy photo", "Her own toys in the toy games", toyPhotoSection(refreshers)),
+    ]),
+    group("Play", [
+      fold("time", "Play time and full screen", time.value, time.box),
+      fold("places", "Places and activities", "Turn rooms on or off", play.places),
+      fold("help", "How much help", "Learning support, letters to practise", play.hard),
+      fold("sound", "Volume, motion and decorations", "Music, voices, dark paper, Christmas", [soundSection(), play.looks]),
+      fold("seasons", "See another season", "Kite month, Halloween, any day", seasonSection({ flush: flushSavedPlayWrites })),
+    ]),
+    group("This iPad", [
+      fold("backups", "Backups and starting over", "Save, load, move to the Home Screen", [data.backups, resetToday, data.startOver]),
+      fold("worlds", "Rayna’s, Veer’s and shared play", play.worldStatus, play.worlds),
+      fold("app", "Updates and offline play", app.querySelector(".rv-value"), app),
+      // A new pen's two-minute test (Dec 18).
+      fold("pen", "Test a new pen", "Crayon Check, two minutes", crayonCheckSection({ penOnly: () => !!settings.get().penOnly, ...onTop })),
+      fold("speed", "How smoothly it runs", "Frames, for troubleshooting", performanceSection()),
+    ]),
+  ]);
+  const page = h("div", { class: "rv-parent", attrs: { "data-screen": "parent" } }, [head, data.temporary, quick, data.topStatus, top, folds]);
+  if (data.comeToLoad) timers.push(setTimeout(() => openFold("backups"), 60));
+  return page;
 }
 
-// Two fixed columns instead of balanced CSS columns: a card never jumps to the
-// other column while pictures and lists load. A wide card spans both. On a
-// phone the cards stack in list order.
-function onRight(node) { if (node) node.dataset.col = "right"; return node; }
-function columnGrid(cards) {
-  const grid = h("div", { class: "rv-grid" });
-  let cols = null;
-  cards.forEach((node, index) => {
-    if (!node) return;
-    node.style.order = String(index);
-    if (node.classList.contains("rv-card-wide")) { grid.append(node); cols = null; return; }
-    if (!cols) { cols = [h("div", { class: "rv-col" }), h("div", { class: "rv-col" })]; grid.append(h("div", { class: "rv-cols" }, cols)); }
-    cols[node.dataset.col === "right" ? 1 : 0].append(node);
-  });
-  return grid;
+/** The newest change she can go and play, and the way to the whole list. */
+function newsSection() {
+  const [latest] = CHANGES;
+  return card("What’s new", [
+    h("p", { class: "rv-value", text: latest.title }),
+    h("p", { class: "rv-news-play", text: latest.play }),
+    h("div", { class: "rv-btn-row" }, [btn("See everything new", () => openNews(rootEl), "rv-btn-soft")]),
+    note("Updated " + whenText(BUILT_AT) + "."),
+  ]);
+}
+
+/** Which Valley Home goes to. The same choice as the signs in the game (js/next/pref.js). */
+function whereSheLands() {
+  if (!nextHomeAvailable()) return [];
+  return [
+    h("h3", { class: "rv-h3", text: "Where she lands" }),
+    segmented([{ value: "new", label: "new Valley" }, { value: "old", label: "old Valley" }],
+      nextHomeOn() ? "new" : "old", (v) => setNextHome(v === "new")),
+    note("Both keep all her play. She can also go across with the signs in the game."),
+  ];
 }
 
 export function mount(host, params) {

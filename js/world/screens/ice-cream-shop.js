@@ -10,6 +10,7 @@ import { shareMilk } from '../family-christmas.js';
 import { christmasActive, christmasArt, snowySeason } from '../../data/season.js';
 import { nextHomeOn } from '../../next/pref.js';
 import { NOTE, loadExtra, saveExtra, afterExtra } from '../../next/icecream/extra.js';
+import { bring } from '../../next/asks.js';
 import {
   SHOP_KEY,
   MEMORY_KEY,
@@ -783,6 +784,7 @@ async function serve(game, rung = false, offeredFrom = '') {
     game.rowDone = order.kind === 'row' ? order : null;
   }
   game.kindNow = order.kind || '';
+  void bring('cone', last.dish, { after: 3200 });
   if (matched) game.visit = payCoin(game.visit);
   game.machine = null;
   state.served++;

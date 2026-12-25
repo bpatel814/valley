@@ -13,15 +13,20 @@ const CAST = [
 ];
 export class SpiderAct extends Act {
   static place = 'lane';
+  /** Whoever has no idea yet. Another day it is somebody else. */
+  static order = [0, 1, 2, 3, 4, 5];
+  constructor(room) { super(room); this.cast = this.constructor.order.map(i => CAST[i]); }
   static art = { proud: 'people/daddy/proud', peek: 'riverlight/cat-peek', reach: 'riverlight/cat-reach', ...Object.fromEntries(CAST.flatMap(c => ['look', 'run', 'laugh'].map(k => [c.key + k, c[k]]))) };
 
   seat() { return { x: this.s.wide > 130 ? 0.54 : 0.68, y: 44, size: 46, z: 6 }; }
   begin() {
     const s = this.s, roomy = s.wide > 130; this.thread = true; this.team = []; this.bob = 0; this.low = 44;
-    this.daddy = s.add({ c: CAST[0], img: this.img.proud, x: roomy ? 0.24 : 0.27, y: 0, h: 52, z: 3, shadow: 10 });
+    this.daddy = s.add({ c: this.cast[0], img: this.idle(), x: roomy ? 0.24 : 0.27, y: 0, h: 52, z: 3, shadow: 10 });
     this.cat = s.add({ img: this.img.peek, x: roomy ? 0.08 : 0.86, y: 0, h: 24, z: 4, shadow: 7, mirror: !roomy });
     s.tick = dt => this.crawl(dt); s.behind = g => this.silk(g);
   }
+  /** Not a care in the world. */
+  idle() { return this.cast[0].key === 'daddy' ? this.img.proud : this.img[this.cast[0].key + 'laugh']; }
   /** The thread it hangs from. */
   silk(g) {
     const s = this.s, me = this.me; if (!me || !this.thread || !me.alpha) return; const top = s.Y(me.y) - (me.puppet.box.h * me.size / 100) * s.u * 0.8;
@@ -63,7 +68,7 @@ export class SpiderAct extends Act {
     s.play(/^leg/.test(name) ? 'tap' : 'pop'); this.kick = 700;
     // Every other leg he nearly sees it.
     const n = this.parts.size; if (name.startsWith('leg') && n % 3 === 2 && !this.look) {
-      this.look = true; await s.wait(260); this.held = true; s.play('cat_zip'); await s.to(me, { y: 125 }, 260, 'in'); s.pose(this.daddy, this.img.daddylook); await s.wait(900); s.pose(this.daddy, this.img.proud); await s.wait(250); s.play('fall_whistle'); await s.to(me, { y: this.low }, 480, 'back'); this.held = false; this.look = false;
+      this.look = true; await s.wait(260); this.held = true; s.play('cat_zip'); await s.to(me, { y: 125 }, 260, 'in'); s.pose(this.daddy, this.img[this.cast[0].key + 'look']); await s.wait(900); s.pose(this.daddy, this.idle()); await s.wait(250); s.play('fall_whistle'); await s.to(me, { y: this.low }, 480, 'back'); this.held = false; this.look = false;
     }
   }
 
@@ -82,14 +87,14 @@ export class SpiderAct extends Act {
 
   async play() {
     const s = this.s, me = this.me, dad = this.daddy, n = this.many([2, 3, 4, 5, 6]); this.phase = 'play'; await s.until(() => !this.look, 3000);
-    s.pose(dad, this.img.proud); void s.to(dad, { x: 0.44, h: CAST[0].h }, 520); void s.to(this.cat, { x: -0.2 }, 700); this.low = 72; void s.to(me, { x: 0.44, size: 38 }, 620); await s.wait(760);
+    s.pose(dad, this.idle()); void s.to(dad, { x: 0.44, h: this.cast[0].h }, 520); void s.to(this.cat, { x: -0.2 }, 700); this.low = 72; void s.to(me, { x: 0.44, size: 38 }, 620); await s.wait(760);
     this.room.hint(0.44, 66); await this.forTouch(4800); this.room.hint(null);
     // Down it comes. He feels something.
     this.held = true; s.play('fall_whistle'); await s.to(me, { y: dad.h * 0.84 }, 420, 'in'); s.play('shop_plop'); await s.to(dad, { sy: 1 }, 280, 'back', { sy: 0.9 }); this.kick = 5000; await s.wait(420);
-    s.pose(dad, this.img.daddylook); await s.wait(620); s.play('boing'); this.put(dad, 'run'); await Promise.all([s.hop(dad, {}, { ms: 520, high: 20 }), s.hop(me, { x: 0.3, y: 0 }, { ms: 520, high: 30 })]);
+    s.pose(dad, this.img[this.cast[0].key + 'look']); await s.wait(620); s.play('boing'); this.put(dad, 'run'); await Promise.all([s.hop(dad, {}, { ms: 520, high: 20 }), s.hop(me, { x: 0.3, y: 0 }, { ms: 520, high: 30 })]);
     this.thread = false; this.held = false; this.goal = me.x; this.way = 1; me.rot = 0; me.y = 0;
     for (let i = 0; i < n; i++) {
-      const c = CAST[i]; let a = dad;
+      const c = this.cast[i]; let a = dad;
       if (i) {
         const left = me.x > 0.5; a = s.add({ c, img: this.img[c.key + 'look'], x: left ? -0.14 : 1.14, y: 0, h: c.h, z: 3 + i * 0.1, shadow: c.h * 0.18, mirror: !left });
         await s.walk(a, left ? 0.16 : 0.84, { ms: 620 }); s.play('pop'); await s.hop(a, {}, { ms: 300, high: 9 }); this.put(a, 'run');
@@ -113,4 +118,6 @@ export class SpiderAct extends Act {
     await s.until(() => a.got); this.held = false; await this.tickle(a, i + 1); this.team.push(a);
   }
 }
+/** The next time it comes down on Mama, and Dada is after her. */
+export class SpiderAgain extends SpiderAct { static order = [3, 5, 4, 0, 2, 1]; static art = SpiderAct.art; }
 export default SpiderAct;

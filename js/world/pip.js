@@ -271,7 +271,8 @@ class Pip {
     if (this.greeted || router.current() !== 'map') return;
     this.greeted = true;
     speech.say('ui_hi_rayna').then(() => {
-      if (this.onboarding && version === this._introVersion && router.current() === 'map') this.inviteOnce();
+      // The greeting already asks her to play. Leave the next invitation to her tap.
+      if (this.onboarding && version === this._introVersion && router.current() === 'map') this.invited = true;
     });
   }
   cancelOnboard() {

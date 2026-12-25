@@ -200,7 +200,7 @@ class Clinic {
   busyPaws(b, box) {
     if (this.solved || !box.isConnected) return; box.remove(); this.busyBox = null; for (const a of this.paw.getAnimations?.() || []) a.cancel(); this.pic.src = this.friend.well;
     const toy = pictureOf(b.art, 'cl-toy' + (b.id === 'carrot' ? ' is-food' : '')); this.body.append(toy);
-    for (const i of [0, 1, 2]) this.later(() => { if (!toy.isConnected) return; sfx.play(b.sound); this.move(toy, b.id === 'carrot' ? [{ scale: '1' }, { scale: '.86', rotate: '6deg' }, { scale: '1' }] : b.id === 'bell' ? [{ rotate: '0deg' }, { rotate: '-24deg' }, { rotate: '24deg' }, { rotate: '0deg' }] : [{ scale: '1' }, { scale: '1.3 .6' }, { scale: '1' }], { duration: 380 }); if (b.id === 'carrot') toy.style.clipPath = `inset(0 0 0 ${(i + 1) * 24}%)`; this.hop(this.body, .4); }, i * 520);
+    for (const i of [0, 1, 2]) this.later(() => { if (!toy.isConnected) return; if (b.id === 'carrot') sfx.play(i === 1 ? 'leaf_bite' : 'cat_crunch'); else if (!i) sfx.play(b.id === 'bell' ? 'paw_ring' : 'paw_squeeze'); else if (i === 2 && b.id === 'spider') sfx.play('pond_lip'); this.move(toy, b.id === 'carrot' ? [{ scale: '1' }, { scale: '.86', rotate: '6deg' }, { scale: '1' }] : b.id === 'bell' ? [{ rotate: '0deg' }, { rotate: '-24deg' }, { rotate: '24deg' }, { rotate: '0deg' }] : [{ scale: '1' }, { scale: '1.3 .6' }, { scale: '1' }], { duration: 380 }); if (b.id === 'carrot') toy.style.clipPath = `inset(0 0 0 ${(i + 1) * 24}%)`; this.hop(this.body, .4); }, i * 520);
     this.later(() => { toy.remove(); this.better('claws'); }, 1900);
   }
 
