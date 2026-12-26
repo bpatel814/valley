@@ -42,6 +42,7 @@ class Shop {
   say(key, context) {
     if (!this.alive) return Promise.resolve();
     if (key.startsWith('gu_count_')) context = { ...context, counter: this.order?.who };
+    else if (this.order) context = { ...context, character: this.order.who };
     const line = this.latestLine = speech.say(key, context);
     this.naming = key.startsWith('mkt_want_');
     // A fast scan or coin may land halfway through the spoken instruction.
@@ -102,7 +103,7 @@ class Shop {
     this.scanner = el('mk-scanner'); this.scanner.append(pic(shopArt('scanner')), pic(shopArt('scanner-lit'), 'mk-lit'));
     this.bagEl = el('mk-bag'); this.bagIn = el('mk-bag-in'); this.bagInk = el('mk-bag-ink', 'canvas');
     this.bagEl.append(pic(shopArt('bag'), 'mk-bag-back'), this.bagIn, pic(shopArt('bag'), 'mk-bag-front'), this.bagInk);
-    this.ledge = el('mk-ledge'); this.buildSale();
+    this.ledge = el('mk-ledge'); this.buildSale(); this.drawer.addEventListener('pointerdown', () => { if (this.drawer.classList.contains('is-out')) this.tillPressed(); }); // the front of the open drawer shuts it, like the till above it
     this.deskBell = press('mk-bell', 'All done', () => this.ring()); this.deskBell.append(pic('assets/art/final/ice-cream-shop/bell.webp'));
     this.air = el('mk-air'); this.hand = el('mk-hand'); this.hand.innerHTML = HAND; this.hand.hidden = true;
     root.append(this.room, this.things.layer, this.street, this.slip, this.receipt, this.till, this.reader, this.drawer, this.basket, this.ledge, this.scanner, this.beltEl, this.bagEl, this.jar.el, this.jar.goal, this.keeper, this.card, this.deskBell, this.air, this.hand);
@@ -219,7 +220,9 @@ class Shop {
   // ------------------------------------------------------------------ her hand
   point(e) { const r = this.root.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
   grab(e, item) {
-    if (this.held || this.phase !== 'shop' && !item.toyHome || (e.button || 0) > 0 || item.flying) return;
+    // A second finger can catch the same fruit on its way to the scanner.
+    // It already has a beep, a place in the bag and a price on the receipt.
+    if (this.held || this.phase !== 'shop' && !item.toyHome || (e.button || 0) > 0 || item.flying || item.going) return;
     e.preventDefault(); e.stopPropagation();
     // What is in the bag has been scanned and is on its way home: it only wriggles.
     if (!item.belt && !item.toyHome) { this.play('tap'); this.hop(item.el.firstChild, 'pulse'); return; }

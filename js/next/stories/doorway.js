@@ -157,7 +157,7 @@ export default class Doorway {
     const s = this.s; if (!this.is || ['eat', 'thief', 'sky', 'dash'].includes(this.is) || this.n > this.step_.top) return false;
     if (this.is === 'high') return true;                                     // he is still looking down at it: the count begins again when he has gone
     if (this.is === 'low') { this.away(); this.is = 'hang'; this.want = 0; }    // he ducks, and she goes on from where she was
-    this.up = null; this.n++; this.armed = true; this.knockedAt = s.clock; this.swingAt = s.clock; this.dust.push({ x: p[0], y: p[1], at: s.clock }); s.point(null); s.play('knock'); hand.button = true; if (this.n <= 20) s.number(this.n, this.tongue, { button: true });
+    this.up = null; this.n++; this.armed = true; this.knockedAt = s.clock; this.swingAt = s.clock; this.dust.push({ x: p[0], y: p[1], at: s.clock }); s.point(null); s.play('knock'); hand.button = true; if (this.n <= 20) s.number(this.n, this.tongue, { button: true, knock: true });
     if (this.step_.lit && this.n === this.treat.high) { const [x, y] = this.flower(this.n); s.cue(130, () => s.play('ding')); for (let i = 0; i < 8; i++) this.stars.push({ x, y, a: i / 8 * TAU, at: s.clock }); }   // that is the one: she can stop
     return true;
   }

@@ -333,9 +333,9 @@ export const home = {
    * or, before there are any, the ones she has caught at her shop. */
   addStall(body) {
     body.prepend(pictureOf(ART + 'next/square/stall.webp', 'next-stall'));
-    void Promise.all([import('./till/book.js'), import('./till/twin.js')]).then(async ([book, twin]) => {
+    void Promise.all([import('./till/book.js'), import('./till/twin.js'), import('./till/drawn.js')]).then(async ([book, twin, drawn]) => {
       const made = (await book.loadTill()).toys.slice(-2); if (!made.length) return; await twin.loadParts(); if (!body.isConnected) return;
-      const row = node('span', 'next-stall-toys'); for (const toy of made) { const c = node('canvas'); row.append(c); twin.paintTwin(c, toy, { px: 110, size: false }); }
+      const row = node('span', 'next-stall-toys'); for (const toy of made) { const c = node('canvas'); row.append(c); drawn.paintToy(c, toy, { px: 110 }); }
       body.querySelector('.next-stall-toys')?.remove(); body.append(row);
     }).catch(() => {});
     const toys = node('span', 'next-stall-toys'); for (const toy of this._now.shop.toys.slice(0, 4)) toys.append(pictureOf(ART + 'next/shop/' + { spider: 'spider-caught', kitty: 'kitty-caught', bear: 'bear-caught', chellar: 'chellar-coin' }[toy] + '.webp'));
@@ -414,7 +414,7 @@ export const home = {
     const name = (tries = 5) => this._timers.push(setTimeout(() => {
       if (!here() || this._page || this._said || settings.get().muted || !speech.isUnlocked?.()) return;
       if (speech.isSpeaking()) { if (tries) name(tries - 1); return; }
-      saidToday = session.today() + this._today.id; if (this._today.id === 'shop') greeted = this._guest; this._said = 1; void speech.say(line); this.wave();
+      saidToday = session.today() + this._today.id; if (this._today.id === 'shop') greeted = this._guest; this._said = 1; void speech.say(line, { character: this._today.face?.who }); this.wave();
     }, SAY_MS));
     name();
   },
@@ -679,7 +679,7 @@ export const home = {
       if (door) {
         this.hint(door);
         const place = ALL_PLACES.find(p => p.route === door.dataset.destination || p.was === door.dataset.destination), line = door === lit ? this._said ? '' : this.lineNow() : place?.line;
-        if (line && PHRASES[line] && this._said < most && !settings.get().muted && speech.isUnlocked?.() && !speech.isSpeaking()) { this._said++; void speech.say(line); }
+        if (line && PHRASES[line] && this._said < most && !settings.get().muted && speech.isUnlocked?.() && !speech.isSpeaking()) { this._said++; void speech.say(line, { character: this._today.face?.who }); }
       }
       turn++; wait(HINT_EVERY_MS * Math.min(5, Math.max(1, turn - 1)));
     };

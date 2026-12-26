@@ -85,7 +85,7 @@ export class Stage {
     this.prior = performance.now(); this.tick = this.tick.bind(this); this.raf = requestAnimationFrame(this.tick);
   }
   async open(story) { const files = typeof story.files === 'function' ? story.files() : story.files; const [art, recorded] = await Promise.all([pictures(files), this.recorded || englishTens()]); Object.assign(this.images, art); this.recorded = recorded; if (!this.alive) return false; this.story = story; this.cues = []; this.hand = null; story.stage = this; this.W = 0; this.arrange(); story.start?.(); return true; }
-  close() { this.story?.stop?.(); this.story = null; this.cues = []; this.hand = null; sfx.stopScratch?.(); speech.cancel?.(); this.ctx.clearRect(0, 0, this.top.width, this.top.height); }
+  close() { this.knockCue = this.knockLine = null; this.story?.stop?.(); this.story = null; this.cues = []; this.hand = null; sfx.stopScratch?.(); speech.cancel?.(); this.ctx.clearRect(0, 0, this.top.width, this.top.height); }
   arrange() {
     const W = this.host.clientWidth, H = this.host.clientHeight; this.turned = false; if (!W || !H || !this.story || (W === this.W && H === this.H)) return;
     this.W = W; this.H = H; this.S = Math.min(W, H); this.w = W / this.S; this.h = H / this.S; this.tall = W / H < .92; this.brush.S = this.S;
@@ -99,11 +99,32 @@ export class Stage {
   drop(c) { this.cues = this.cues.filter(x => x !== c); }
   play(name) { if (this.alive) { try { sfx.play(soundFor(name)); } catch { /* a missing sound never stops play */ } } }
   /** Button counts answer on press. Other lines wait for a free hand. */
-  say(key, { button = false } = {}) { if (key && this.alive && (!this.hand || (button && this.hand.button))) void speech.say(key); }
+  say(key, { button = false, character } = {}) {
+    if (key && this.alive && (!this.hand || (button && this.hand.button))) {
+      this.knockCue = this.knockLine = null;
+      void speech.say(key, { character });
+    }
+  }
   /** A number out loud. The story settles the language once for the whole count (counting.js). */
-  number(n, tongue, o) { this.say(countKey(n, tongue, this.recorded), o); }
+  number(n, tongue, o) {
+    const key = countKey(n, tongue, this.recorded);
+    if (!o?.knock) return this.say(key, o);
+    // Every knock sounds immediately. Speak a burst as one total. At walking
+    // pace, let the preceding number finish before answering the next tap.
+    const story = this.story;
+    if (this.knockCue) this.drop(this.knockCue);
+    const cue = this.knockCue = this.cue(280, async () => {
+      if (this.knockLine) await this.knockLine;
+      if (this.knockCue !== cue || this.story !== story || !this.alive) return;
+      this.knockCue = null;
+      if (!key || (this.hand && !this.hand.button)) return;
+      const line = this.knockLine = speech.say(key);
+      await line;
+      if (this.knockLine === line) this.knockLine = null;
+    });
+  }
   unit(p) { return [p.x / this.S, p.y / this.S]; }
-  down(p) { if (!this.story) return; this.hint = null; const at = this.unit(p); this.hand = { from: at, at, moved: 0, held: false, points: [at] }; speech.cancel?.(); this.hand.taken = this.story.begin?.(at, this.hand) !== false; bus.emit('stroke:start', { screen: 'story-room' }); }
+  down(p) { if (!this.story) return; this.hint = null; const at = this.unit(p); this.hand = { from: at, at, moved: 0, held: false, points: [at] }; if (!this.knockLine) speech.cancel?.(); this.hand.taken = this.story.begin?.(at, this.hand) !== false; bus.emit('stroke:start', { screen: 'story-room' }); }
   move(p) { const h = this.hand; if (!h || !this.story) return; const at = this.unit(p), d = far(at, h.at); if (d < .003) return; h.moved += d; h.last = h.at; h.at = at; h.points.push(at); if (h.taken) { this.story.extend?.(at, h); if (h.inking) sfx.scratch?.(p.v); } }
   up(info) { const h = this.hand; this.hand = null; sfx.stopScratch?.(); bus.emit('stroke:end', { screen: 'story-room' }); if (h && this.story) { if (info.discarded) this.story.cancel?.(h); else if (h.moved < .03) this.story.tap?.(h.from, h); else if (h.taken) this.story.lift?.(h.at, h); } if (this.turned) this.arrange(); }
   tick(now) {
@@ -128,7 +149,7 @@ export class Stage {
 }
 export { Patience } from '../patience.js';
 /** A short line at a new moment: twice at most in one telling, and never over her moving hand. */
-export function tell(s, key) { const said = s.told ||= {}; if (s.hand || (said[key] || 0) >= 2) return; said[key] = (said[key] || 0) + 1; s.say(key); }
+export function tell(s, key, options) { const said = s.told ||= {}; if (s.hand || (said[key] || 0) >= 2) return; said[key] = (said[key] || 0) + 1; s.say(key, options); }
 /** Marks as whole thousandths of a box, and back. Never drops a line. */
 export const pack = (marks, [x0, y0, w, h]) => marks.map(m => ({ c: m.c, p: m.p.map(([x, y]) => [Math.round((x - x0) / w * 1000), Math.round((y - y0) / h * 1000)]) }));
 export const unpack = (marks, [x0, y0, w, h]) => marks.map(m => ({ c: m.c, p: m.p.map(([x, y]) => [x0 + x / 1000 * w, y0 + y / 1000 * h]) }));

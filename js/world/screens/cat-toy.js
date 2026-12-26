@@ -175,9 +175,9 @@ function button(cls, label, action) {
   b.addEventListener('click', action);
   return b;
 }
-function say(key) {
+function say(key, character) {
   if (!settings.get().muted && speech.isUnlocked?.())
-    void Promise.resolve(speech.say(key)).catch(() => {});
+    void Promise.resolve(speech.say(key, { character })).catch(() => {});
 }
 const calm = () =>
   settings.get().reducedMotion || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -250,7 +250,7 @@ export function createCatToy() {
     const lines = { pick: tucked.length ? 'hide_another' : 'hide_pick', tuck: 'hide_tuck', 'choose-seeker': 'hide_choose_seeker', reveal: 'hide_give_up', rest: 'hide_nap' };
     if (!(phase in lines) && phase !== 'rooms') return;
     lastNudge = now();
-    if (lines[phase]) say(lines[phase]);
+    if (lines[phase]) say(lines[phase], search?.who);
     if (phase === 'tuck') places.forEach((p, i) => later(() => jiggle(p.art), i * 160));
     else if (phase === 'reveal') tucked.filter((t) => !t.found).forEach((t) => jiggle(places[t.slot].art, true));
     else (phase === 'rooms' ? doors : phase === 'rest' ? cast : prompt).querySelectorAll('button').forEach((b, i) => later(() => jiggle(b), i * 160));
@@ -921,7 +921,7 @@ export function createCatToy() {
     const counting = counts(who);
     const seeker = image(personPose(who, counting ? 'counting' : 'looking'), 'hide-seeker');
     cast.replaceChildren(seeker);
-    say(counting ? 'hide_count' : 'hide_look');
+    say(counting ? 'hide_count' : 'hide_look', who);
     if (counting) later(() => (seeker.src = personPose(who, 'looking')), HIDE_TIMING.count - HIDE_TIMING.open);
     const room = memory.rooms[roomName()] || { her: [] };
     const plan = seekerPlan(
@@ -979,7 +979,7 @@ export function createCatToy() {
       actor.classList.add('hide-duet');
       actor.prepend(image(personPose(who, winter ? 'christmas-wave' : 'cheer')));
     }
-    say(line);
+    say(line, who);
     if (tucked.every((x) => x.found)) finishHerTurn();
   }
   function giveUp() {
@@ -987,7 +987,7 @@ export function createCatToy() {
     if (search.heard) return searchStep();
     setPhase('reveal');
     tease.hidden = true;
-    say('hide_give_up');
+    say('hide_give_up', search.who);
     search.seeker.style.left = '50%';
     for (const t of tucked.filter((x) => !x.found)) {
       places[t.slot].button.disabled = false;
@@ -1211,7 +1211,7 @@ export function createCatToy() {
         // The seeker hears it and goes straight there next.
         if (search && phase === 'family-looking' && !search.heard) {
           search.heard = true;
-          say('hide_hear_giggle');
+          say('hide_hear_giggle', search.who);
         }
       });
       picnicDoor = button('hide-picnic-door', 'Have a beach picnic with my toys', () => {

@@ -162,7 +162,7 @@ async function present(game, replay = false) {
     let named = Promise.resolve();
     if (order.kind && !replay) {
       stack.classList.add('is-landing');
-      named = speech.say(order.kind === 'invent' ? 'ice_invent' : 'ice_special');
+      named = speech.say(order.kind === 'invent' ? 'ice_invent' : 'ice_special', { character: order.guest });
       await Promise.all([wait(calm ? 400 : 900), Promise.race([named, wait(2650)])]);
       if (!alive()) return;
     }
@@ -901,7 +901,7 @@ function showDifference(game) {
   sfx.play('shop_wobble');
   if (miss.base) {
     wobble(stack?.querySelector('.scoop-base')); glow('.scoop-base'); lit(order.base);
-    if (BASES.includes(order.base)) void speech.say('mkt_' + order.base);
+    if (BASES.includes(order.base)) void speech.say('mkt_' + order.base, { character: order.guest });
     else void say('name_' + order.base);
     return;
   }

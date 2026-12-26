@@ -319,6 +319,10 @@ async function resolveAndPlay(key, vars, my) {
   const narrated = await narratorIndexOnce();
   if (my !== token) return;
   let narrator = narrated.get(ids[0])?.text === text ? narrated.get(ids[0]) : narrated.get(key), spoken = text;
+  // A shared line may belong to a different customer or seeker on every visit.
+  // Keep the original key for local recordings, subtitles and replay.
+  const character = vars?.character && narrated.get(key + '__' + vars.character);
+  if (character?.text === text) narrator = character;
   if (narrator?.text !== text) {
     const other = guideInstead(key, vars);
     if (other && PHRASES[other]) {

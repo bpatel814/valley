@@ -1,82 +1,79 @@
-// The toy machine: who comes for a toy, what a toy can be like, and what is asked. Pure, no DOM.
+// The toy machine: who comes for a toy, what they want, what it costs, and how they pay. Pure, no DOM.
 //
-// Somebody wants a toy: "Find something red!" She holds one of her own real toys to the glass,
-// BEEP, and its twin comes out for them. The machine does not know what it saw: she tells it, by
-// picking the picture that looks like the toy. Bear's ball can be seen on the screen, so there a
-// wrong answer shows. Her own real toy only she can see: she is right.
+// Somebody wants a toy: "Find something red!" She holds one of her own real toys in front of the
+// machine and pushes the red button. BEEP. She draws it, sticks eyes on it and says how it goes, and
+// it comes out alive. Then it is hers to sell: she makes the price, and they have to pay all of it.
 import { GUESTS, shopArt } from '../shop/plan.js';
 
-export const COLORS = Object.freeze({ red: '#ee4a3e', orange: '#fb9331', yellow: '#fdd23c', green: '#58b75b', blue: '#4a90dd', purple: '#a06ad6', pink: '#fb93bd', brown: '#ab7650', black: '#5b5862', white: '#ffffff' });
-export const TRAITS = Object.freeze({ color: Object.keys(COLORS), shape: ['round', 'box', 'long'], feel: ['soft', 'hard'], on: ['wheels', 'feet', 'wings', 'none'], size: ['big', 'little'] });
-export const PLAIN_TOY = Object.freeze({ color: 'white', shape: 'round', feel: 'soft', on: 'none', size: 'big' });
-
-/** Bear's ball: he shows her how it goes, once. `is`: how it really looks. `ask`: the clear things about it. */
-export const DEMO = Object.freeze({ who: 'bear', art: 'assets/art/final/next/till/toy-ball.webp', is: { color: 'red', shape: 'round', feel: 'hard', on: 'none', size: 'little' }, ask: ['color', 'shape'] });
+const TILL = 'assets/art/final/next/till/';
+/** Bear comes first, with his ball: a round thing that is easy to draw. */
+export const DEMO = Object.freeze({ who: 'bear', art: TILL + 'toy-ball.webp', ink: '#e2463f' });
 
 /** Who comes for a toy, one after the other. */
-export const CUSTOMERS = Object.freeze(['veer', 'mama', 'dada', 'ishan', 'ba', 'chellar', 'daddy', 'hiralba', 'bear']);
+export const CUSTOMERS = Object.freeze(['daddy', 'veer', 'dada', 'mama', 'ishan', 'ba', 'chellar', 'hiralba', 'bear']);
 export const customerFor = served => (served < 1 ? DEMO.who : CUSTOMERS[(served - 1) % CUSTOMERS.length]);
-export const askArt = who => GUESTS[who].art(GUESTS[who].ask);
 /** In the ice cream shop these two are glad with their tongues out. Nobody eats a toy. */
-const GLAD = { bear: 'assets/art/final/next/till/bear-glad.webp', chellar: 'assets/art/final/next/clinic/chellar-well.webp' };
-export const happyArt = who => GLAD[who] || GUESTS[who].art(GUESTS[who].happy);
-export const payArt = who => shopArt(who + '-pay');
-export const paidArt = who => shopArt(who + '-gave');
+const GLAD = { bear: TILL + 'bear-glad.webp', chellar: 'assets/art/final/next/clinic/chellar-well.webp' };
+export const POSES = Object.freeze(['shock', 'run', 'ride', 'flop']);
+/** Somebody in a pose: ask, look, happy, pay, paid, and the four silly ones. */
+export function artOf(who, pose) {
+  const g = GUESTS[who]; if (POSES.includes(pose)) return `${TILL}${who}-${pose}.webp`;
+  return pose === 'pay' ? shopArt(who + '-pay') : pose === 'paid' ? shopArt(who + '-gave') : pose === 'happy' ? GLAD[who] || g.art(g.happy) : g.art(pose === 'look' ? g.look : g.ask);
+}
+/** The one who comes to fetch her on the first page is the one she finds here. */
+export const happyArt = who => artOf(who, 'happy');
 
 /** What they would like, in turn: any toy, then one thing about it, later two. Things most
- * children have about. What they wish for is known already, so it is not asked again. */
+ * children have about. A color they wish for is the crayon she finds in her hand. */
 export const WISHES = Object.freeze([[], ['color:red'], ['on:wheels'], ['color:blue'], ['feel:soft'], ['size:little'], ['color:yellow'], ['shape:round'], ['color:green'], ['feel:hard'], ['color:pink'],
-  ['size:little', 'color:red'], ['size:big', 'feel:soft'], ['size:little', 'on:wheels'], ['size:little', 'color:blue'], ['feel:soft', 'color:brown'], ['size:little', 'color:yellow'], ['feel:hard', 'shape:round'], ['feel:soft', 'color:white']].map(w => Object.freeze(w.map(p => Object.freeze(p.split(':'))))));
-/** After the last one they come round again, without the first few easy ones. */
+  ['size:little', 'color:red'], ['size:big', 'feel:soft'], ['size:little', 'on:wheels'], ['size:little', 'color:blue'], ['size:little', 'color:yellow'], ['feel:hard', 'shape:round']].map(w => Object.freeze(w.map(p => Object.freeze(p.split(':'))))));
+/** After the last one they come round again, without the first easy one. */
 export const wishFor = mine => WISHES[mine < WISHES.length ? mine : 1 + (mine - WISHES.length) % (WISHES.length - 1)];
-/** The real toy in her hand when we show her how: one like the one they want, from the toys on the
- * blanket. Null: her teddy. Without a picture of such a toy, one is painted (`is`). */
-const REAL_ONE = { red: 'ball', blue: 'car', yellow: 'duck', green: 'dino', wheels: 'car', feet: 'dino', round: 'ball', hard: 'blocks' };
-export function inHand(wish) {
-  const w = Object.fromEntries(wish), little = w.size === 'little'; if (!wish.length || w.feel === 'soft' && (!w.color || w.color === 'brown')) return null;
-  const name = REAL_ONE[w.color] || !w.color && (REAL_ONE[w.on] || REAL_ONE[w.shape] || REAL_ONE[w.feel] || 'duck'); return name && w.feel !== 'soft' ? { toy: name, little } : { is: { ...PLAIN_TOY, ...w }, little };
+export const wishLine = wish => (wish.length ? 'toy_find_' + wish.map(w => w[1]).join('_') : 'toy_show');
+export const INKS = Object.freeze({ dark: '#3a2b28', red: '#e2463f', yellow: '#f2a51f', green: '#2f9e62', blue: '#2f7fd0', pink: '#c04fc4' });
+export const inkFor = wish => INKS[wish.find(w => w[0] === 'color')?.[1]] || INKS.dark;
+/** The real toy in the hand when we show her how: one like the one they want, from the toys on the blanket. Null: her teddy. */
+const REAL_ONE = { red: 'ball', blue: 'car', yellow: 'duck', green: 'dino', wheels: 'car', round: 'ball', hard: 'blocks', little: 'duck', pink: 'elephant' };
+export function inHand(wish) { const w = Object.fromEntries(wish); if (!wish.length || w.feel === 'soft') return null; return { toy: REAL_ONE[w.color] || REAL_ONE[w.on] || REAL_ONE[w.shape] || REAL_ONE[w.feel] || REAL_ONE[w.size], little: w.size === 'little' }; }
+
+// ------------------------------------------------------------------ what does it cost?
+export const DEAREST = 20;
+/** How they take the price, while she is still making it. She sees at once what a big number does. */
+export const moodFor = n => (n <= 3 ? 'happy' : n <= 7 ? 'ask' : n <= 12 ? 'look' : n < DEAREST ? 'shock' : 'flop');
+
+/** How they pay. At first every coin is there. Then they try it on: one too few, more too few, a
+ * button in place of a coin. Last the empty places are not shown any more, so only counting helps. */
+export const PAYING = Object.freeze([{ short: 0 }, { short: 1 }, { fake: true }, { short: 2 }, { short: 1, bare: true }, { fake: true, bare: true }, { short: 3, bare: true }].map(Object.freeze));
+/** `coins`: how many lie there. `fake`: which place has a button on it. `bare`: no empty places to see. */
+export function planPay(price, level, rnd = Math.random) {
+  const p = PAYING[Math.max(0, Math.min(PAYING.length - 1, level | 0))], short = Math.min(p.short || 0, price - 1);
+  return { coins: price - short, fake: p.fake ? Math.floor(rnd() * price) % price : -1, bare: !!p.bare && price > 1 };
 }
-export const wishLine = wish => (wish.length ? 'toy_find_' + wish.map(w => w[1]).join('_') : 'toy_yours');
+/** Caught at the first look: next time it is a little harder to see. */
+export const afterPay = (level, misses) => Math.max(0, Math.min(PAYING.length - 1, level + (misses ? misses > 2 ? -1 : 0 : 1)));
 
-/** What the machine wants to know about her own toy: two things at first, three later on, and
- * never what was wished for. */
-export function asksFor(mine, wish = []) { const known = new Set(wish.map(w => w[0])); return ['color', 'on', 'shape', 'feel'].filter(t => !known.has(t)).slice(0, mine < 2 ? 2 : 3); }
-/** The pictures to choose from. Colours always stand in the same place. */
-export const choicesFor = trait => TRAITS[trait];
-export const isRight = (demo, trait, value) => !demo || DEMO.is[trait] === value;
-
-// ------------------------------------------------------------------ which one do they mean?
-/** How many toys stand in the row, and how many things are told about the one they want. */
-export const PICKING = Object.freeze([{ row: 2, clues: 1 }, { row: 3, clues: 1 }, { row: 3, clues: 2 }, { row: 4, clues: 2 }, { row: 4, clues: 3 }].map(Object.freeze));
-const told = (is, t) => t !== 'on' || is.on !== 'none'; // nobody says "it has no wheels"
-const EASY = ['color', 'on']; // seen from across the room; the rest joins later
-export const fits = (is, clues) => clues.every(([t, v]) => is[t] === v);
+// ------------------------------------------------------------------ which one can they buy?
+/** How many toys stand in the row, how far apart the prices are, and whether the number is said. */
+export const TAGS = Object.freeze([{ row: 2, gap: 3, said: true }, { row: 3, gap: 2, said: true }, { row: 3, gap: 1 }, { row: 4, gap: 1 }].map(Object.freeze));
 const mixed = (list, rnd) => { const a = [...list]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)) % (i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-/** Somebody wants one of the toys she has made. Everything told is true of it, every clue is needed, and together
- * they fit nobody else in the row. Null when her toys are still too much alike. */
-export function planPick(toys, level, rnd = Math.random, not = null) {
-  const all = toys.filter(t => t.is).slice(-10); let want = PICKING[Math.max(0, Math.min(PICKING.length - 1, level | 0))];
-  for (let row = Math.min(want.row, all.length), clues = want.clues; row >= 2; clues > 1 ? clues-- : row--) {
-    for (let go = 0; go < 60; go++) {
-      const line = mixed(all, rnd).slice(0, row), wants = line[Math.floor(rnd() * row) % row]; if (wants.id === not && all.length > 2) continue;
-      const traits = mixed((level < 2 ? EASY : Object.keys(TRAITS)).filter(t => told(wants.is, t)), rnd).slice(0, clues).map(t => [t, wants.is[t]]); if (traits.length < clues) continue;
-      if (line.filter(t => fits(t.is, traits)).length !== 1) continue;
-      if (traits.some((_, i) => line.filter(t => fits(t.is, traits.filter((_, j) => j !== i))).length === 1)) continue;
-      return { row: line.map(t => t.id), wants: wants.id, clues: traits };
-    }
+/** Somebody has so many coins, and one of her toys costs exactly that. Null when she has given them all the same price. */
+export function planTag(toys, level, rnd = Math.random, not = null) {
+  const T = TAGS[Math.max(0, Math.min(TAGS.length - 1, level | 0))], all = toys.filter(t => t.price > 0).slice(-12);
+  for (let row = T.row; row >= 2; row--) for (let gap = T.gap; gap >= 1; gap--) for (let go = 0; go < 24; go++) {
+    const line = []; for (const t of mixed(all, rnd)) if (line.length < row && line.every(o => Math.abs(o.price - t.price) >= gap)) line.push(t); if (line.length < row) continue;
+    const wants = line[Math.floor(rnd() * row) % row]; if (wants.id === not && all.length > 2) continue; return { row: line.map(t => t.id), wants: wants.id, coins: wants.price, said: !!T.said };
   }
   return null;
 }
-/** Found at the first try: the next one is a little harder. A few misses: a little easier. */
-export function afterPick({ level = 0 }, misses) { return { level: Math.max(0, Math.min(PICKING.length - 1, level + (misses ? misses > 2 ? -1 : 0 : 1))) }; }
+export const afterTag = (level, misses) => Math.max(0, Math.min(TAGS.length - 1, level + (misses ? misses > 2 ? -1 : 0 : 1)));
 
 /** So many places on the shelf. When they are full there is a parade, and the shelf is free again. */
 export const SHELF = 4;
 /** What comes next: Bear's ball first, then her own toys. After every second new one somebody
- * wants one she has made already. */
+ * comes with coins for one she has made already. */
 export function nextUp(s, rnd = Math.random) {
   if (s.row >= SHELF) return { kind: 'parade' };
-  const who = customerFor(s.served); if (!s.toys.length) return { kind: 'demo', who: DEMO.who };
-  if (s.since >= 2) { const plan = planPick(s.toys, s.picking.level, rnd, s.lastPick); if (plan) return { kind: 'pick', who, plan }; }
+  const who = customerFor(s.served); if (!s.toys.some(t => !t.is)) return { kind: 'demo', who: DEMO.who };
+  if (s.since >= 2) { const plan = planTag(s.toys, s.tags, rnd, s.lastPick); if (plan) return { kind: 'pick', who, plan }; }
   return { kind: 'yours', who, wish: wishFor(s.mine) };
 }

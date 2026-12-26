@@ -97,7 +97,15 @@ export const Sale = {
     const n = costOf(this.order, item.good), from = this.held?.item === item ? { ...this.held.at } : mid(this.L.scanner), to = { x: this.L.receipt.x + this.L.receipt.w / 2, y: this.L.receipt.bottom - 20 };
     item.el.querySelector('.mk-price')?.remove(); this.belt = this.belt.filter(i => i !== item);
     for (let i = 0; i < n; i++) { const c = pic(shopArt('coin1'), 'mk-fly'); c.style.width = Math.max(24, this.L.belt.slot * .3) + 'px'; this.air.append(c); void this.wait(i * 90).then(() => this.fly(c, from, to, { ms: 260, arc: 60, scale: .7 })).then(() => c.remove()); }
-    void this.wait(230).then(() => { if (!this.alive) return; const sum = this.tally(); this.hop(this.till, 'pulse'); if (sum <= 20 && this.phase === 'shop') void this.count(sum); });
+    // Every fruit gets a beep and a receipt entry. During a burst, only read
+    // the settled price, never a skipped count like "one, three".
+    this.lastScan = item;
+    void this.wait(280).then(() => {
+      if (!this.alive || this.phase !== 'shop') return;
+      const sum = this.tally();
+      this.hop(this.till, 'pulse');
+      if (this.lastScan === item && sum <= 20) void this.count(sum);
+    });
   },
   /** The last one is in the bag. */
   bagged() { if (!this.belt.length && !this.held && !this.pending && this.phase === 'shop') void this.wait(260).then(ok => ok && this.phase === 'shop' && !this.belt.length && !this.held && this.checkout()); },

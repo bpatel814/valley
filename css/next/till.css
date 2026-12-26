@@ -11,7 +11,7 @@
 .tm-spot { position: absolute; bottom: 12%; box-sizing: border-box; border-radius: 50%; border: 4px dashed rgba(150, 96, 52, .42); background: rgba(255, 253, 244, .35); }
 .tm .tm-stands { position: absolute; bottom: 0; transition: opacity .2s; }
 .tm .tm-stands.is-away { opacity: .3; }
-.tm-stands canvas, .tm-walker canvas, .tm-suspect canvas { width: 100%; height: 100%; display: block; }
+.tm-stands canvas, .tm-walker canvas { width: 100%; height: 100%; display: block; }
 
 /* The machine: its window is a real hole, the twin stands behind it */
 .tm-glass { position: absolute; z-index: 2; border-radius: 50%; overflow: hidden; background: radial-gradient(circle at 50% 38%, #fffdf2, #ffeec4 62%, #f6cf8a); }
@@ -28,14 +28,50 @@
 @keyframes tm-blink { 50% { opacity: .25; } }
 .tm .tm-press { position: absolute; z-index: 5; }
 .tm-glow { position: absolute; z-index: 4; border-radius: 50%; pointer-events: none; opacity: 0; }
-.tm[data-phase="yours"] .tm-glow { box-shadow: 0 0 0 12px rgba(255, 240, 120, .98), 0 0 60px 30px rgba(255, 214, 60, .95); animation: tm-glow 1.6s ease-in-out infinite; }
+.tm:is([data-phase="yours"], [data-phase="pay"]:not(.is-short), [data-phase="price"]:not(.is-full)) .tm-glow { background: radial-gradient(closest-side, rgba(255, 240, 120, 0) 46%, rgba(255, 236, 110, .98) 50%, rgba(255, 214, 60, .85) 66%, rgba(255, 214, 60, 0)); scale: 2.1; animation: tm-glow 1.2s ease-in-out infinite; }
 @keyframes tm-glow { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+
+/* The number in the window */
+.tm-num { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; font: 800 100px/1 ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", Nunito, system-ui, sans-serif; font-size: var(--num, 100px); color: #5b2f1c; }
+.tm-num.is-on { opacity: 1; }
 
 /* What the slot prints */
 .tm-paper { position: absolute; z-index: 6; overflow: hidden; pointer-events: none; }
-.tm-receipt { box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: space-around; padding: 5% 6% 9%; background: #fffdf6; filter: drop-shadow(0 5px 5px rgba(80, 40, 10, .3)); background-image: linear-gradient(#e9e2d2, transparent 14%); clip-path: polygon(0 0, 100% 0, 100% 95%, 92% 100%, 84% 95%, 76% 100%, 68% 95%, 60% 100%, 52% 95%, 44% 100%, 36% 95%, 28% 100%, 20% 95%, 12% 100%, 4% 95%, 0 98%); }
-.tm-receipt canvas { width: 84%; aspect-ratio: 1; }
-.tm-receipt img { width: 30%; }
+.tm-receipt { box-sizing: border-box; background: #fffdf6 linear-gradient(#e9e2d2, rgba(233, 226, 210, 0) 14%); filter: drop-shadow(0 5px 5px rgba(80, 40, 10, .3)); clip-path: polygon(0 0, 100% 0, 100% 95%, 92% 100%, 84% 95%, 76% 100%, 68% 95%, 60% 100%, 52% 95%, 44% 100%, 36% 95%, 28% 100%, 20% 95%, 12% 100%, 4% 95%, 0 98%); }
+.tm-receipt-num { font: 800 40px/1 ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", Nunito, system-ui, sans-serif; color: #5b2f1c; text-align: right; }
+
+/* Twenty places for coins, and what may lie in them */
+.tm-tray { position: absolute; inset: 0; z-index: 7; pointer-events: none; }
+.tm .tm-place { position: absolute; border-radius: 50%; visibility: hidden; }
+.tm .tm-place.is-open { visibility: visible; pointer-events: auto; background: rgba(74, 44, 22, .34); box-shadow: inset 0 0 0 3px rgba(74, 44, 22, .5), inset 0 7px 9px rgba(40, 20, 8, .42), 0 2px 0 rgba(255, 250, 230, .5); }
+.tm .tm-place.is-bare { visibility: hidden; }
+.tm-place img { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+.tm-place.is-in img:first-child, .tm-place.is-fake .tm-fake { opacity: 1; }
+.tm .tm-place:is(.is-in, .is-fake) { background: none; box-shadow: none; }
+/* She pushed, and it was not all there: this is where. */
+.tm.is-short .tm-place:is(.is-open:not(.is-in), .is-fake) { animation: tm-ready .9s ease-in-out infinite; }
+.tm.is-short .tm-place.is-open:not(.is-in, .is-fake) { box-shadow: inset 0 0 0 3px rgba(74, 44, 22, .5), 0 0 0 5px #ffe24d; }
+.tm-fly { position: absolute; left: 0; top: 0; }
+.tm .tm-ok { position: absolute; z-index: 8; border-radius: 50%; border: 5px solid #5b4033; background: #4fb06a; box-shadow: 0 7px 0 rgba(30, 80, 40, .6); color: #fff; display: grid; place-items: center; visibility: hidden; }
+.tm-ok svg { width: 58%; }
+.tm.has-price[data-phase="price"] .tm-ok { visibility: visible; animation: tm-ready 1.3s ease-in-out infinite; }
+.tm-tag { position: absolute; right: -4%; bottom: 2%; width: 40%; pointer-events: none; transform-origin: 50% 0; filter: drop-shadow(0 4px 4px rgba(80, 40, 10, .3)); container-type: inline-size; }
+.tm-tag img { width: 100%; }
+.tm-tag-num { position: absolute; left: 0; right: 0; top: 47%; text-align: center; font: 800 20px/1 ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", Nunito, system-ui, sans-serif; font-size: 58cqw; color: #5b2f1c; }
+
+/* A toy of hers: her drawing, stuffed, with eyes that roll */
+.tm-toy { position: relative; }
+.tm-toy canvas { display: block; width: 100%; height: 100%; }
+.tm-eye { position: absolute; aspect-ratio: 1; translate: -50% -50%; box-sizing: border-box; border-radius: 50%; background: #fffef9; border: solid #3a1d12; border-width: max(2px, .28vmin); overflow: hidden; pointer-events: none; }
+.tm-pupil { position: absolute; left: 22%; top: 24%; width: 54%; height: 54%; border-radius: 50%; background: radial-gradient(circle at 32% 28%, #fff 0 17%, #20120d 19%); animation: tm-roll 2.7s ease-in-out infinite; }
+@keyframes tm-roll { 0%, 100% { transform: translate(-22%, 8%); } 22% { transform: translate(24%, 14%); } 40% { transform: translate(18%, 34%); } 58% { transform: translate(-14%, 32%); } 80% { transform: translate(8%, -16%); } }
+.tm-stand { position: absolute; z-index: 5; filter: drop-shadow(0 12px 9px rgba(80, 40, 10, .3)); }
+.tm-stand:empty { pointer-events: none; }
+.tm-big { position: absolute; left: 0; top: 0; z-index: 12; filter: drop-shadow(0 20px 14px rgba(80, 40, 10, .35)); }
+.tm-world::before { content: ''; position: absolute; left: 50%; top: 50%; width: 220vmax; height: 220vmax; margin: -110vmax; z-index: 8; opacity: 0; pointer-events: none; background: repeating-conic-gradient(rgba(255, 244, 178, .95) 0 9deg, rgba(255, 205, 92, .95) 9deg 18deg); transition: opacity .2s; }
+.tm.is-born .tm-world::before { opacity: 1; animation: tm-rays 9s linear infinite; }
+@keyframes tm-rays { to { transform: rotate(360deg); } }
+.tm.is-born :is(.tm-friend, .tm-machine) { z-index: 9; }
 
 /* Stepping back: the iPad itself, on a blanket with real toys round it, and her own arm */
 .tm-world { position: absolute; inset: 0; z-index: 1; overflow: hidden; transform: none; transition: transform .7s cubic-bezier(.5, 0, .2, 1), border-radius .7s, box-shadow .3s; background: #fbe6cd; }
@@ -44,18 +80,17 @@
 .tm.is-back .tm-blanket { visibility: visible; transition: none; }
 .tm.is-tall .tm-real { width: calc(var(--size) * 13vmin); height: calc(var(--size) * 13vmin); }
 .tm .tm-real { position: absolute; pointer-events: auto; width: calc(var(--size) * 15vmin); height: calc(var(--size) * 15vmin); translate: -50% -50%; object-fit: contain; filter: drop-shadow(0 9px 6px rgba(40, 25, 70, .4)); }
-.tm-arm { position: absolute; z-index: 6; pointer-events: none; visibility: hidden; filter: drop-shadow(0 14px 10px rgba(40, 25, 70, .35)); }
+.tm-arm { position: absolute; z-index: 6; pointer-events: none; visibility: hidden; filter: drop-shadow(26px 46px 20px rgba(40, 25, 70, .42)); }
 .tm-arm.is-out { visibility: visible; }
 .tm-here { position: absolute; opacity: 0; }
 .tm[data-phase="yours"] .tm-here { opacity: 1; animation: tm-here 3.6s ease-in-out .4s infinite both; }
 .tm:is(.is-back, .is-hand) .tm-here { opacity: 0 !important; animation: none; }
-@keyframes tm-here { 0% { transform: translateY(75%); opacity: 0; } 12% { opacity: .85; } 36% { transform: translateY(3%); } 44% { transform: scale(.94); } 52% { transform: translateY(2%); } 60% { transform: scale(.94); } 78% { transform: translateY(2%); opacity: .85; } 100% { transform: translateY(75%); opacity: 0; } }
+.tm.is-back.is-seen .tm-here { opacity: 1 !important; } /* held up in front of it: the window shows it */
+@keyframes tm-here { 0% { transform: translateY(75%); opacity: 0; } 16% { opacity: .9; } 34% { transform: translateY(2%); } 46% { transform: translateY(-2%) rotate(-3deg); } 60% { transform: translateY(2%) rotate(3deg); } 78% { transform: translateY(0); opacity: .9; } 100% { transform: translateY(75%); opacity: 0; } }
 :is(.tm-arm, .tm-here) img { position: absolute; left: 0; top: 0; width: 100%; opacity: 0; }
 .has-teddy > .tm-arm-teddy, :is(.tm-arm, .tm-here):not(.has-teddy) > .tm-arm-hand { opacity: 1; }
-.tm-arm-toy { position: absolute; }
 :is(.tm-arm, .tm-here) > .tm-arm-real { object-fit: contain; }
 .has-real > .tm-arm-real { opacity: 1; }
-:is(.has-teddy, .has-real) > .tm-arm-toy { opacity: 0; }
 .reduced-motion .tm-world { transition: none; }
 .reduced-motion .tm-here { animation: none !important; transform: none; }
 
@@ -65,27 +100,25 @@
 .tm-friend.is-here, .tm-held.is-here { translate: 0 0; }
 .tm-friend-pic { position: absolute; left: 50%; bottom: 0; height: 100%; width: auto; max-width: none; translate: -50% 0; }
 .tm-friend-pic.is-flip { scale: -1 1; }
-.tm-ball, .tm-gift { position: absolute; inset: 0; width: 100%; height: 100%; visibility: hidden; }
+.tm-friend-pic { transform-origin: 50% 100%; transition: rotate .18s; }
+.tm-ball { position: absolute; inset: 0; width: 100%; height: 100%; visibility: hidden; }
 .tm-ball { object-fit: contain; filter: drop-shadow(0 6px 5px rgba(80, 40, 10, .3)); }
-.tm-held.has-ball .tm-ball, .tm-held.has-gift .tm-gift { visibility: visible; }
+.tm-held.has-ball .tm-ball { visibility: visible; }
+.tm[data-phase="draw"] .tm-held .tm-ball { visibility: hidden; } /* it lies beside the page now */
+.tm-friend.is-shivering .tm-friend-pic { animation: tm-shiver .13s linear infinite; }
+@keyframes tm-shiver { 0%, 100% { translate: calc(-50% - var(--shiver, 1) * .7px) 0; } 50% { translate: calc(-50% + var(--shiver, 1) * .7px) 0; } }
 .tm-wish { position: absolute; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; pointer-events: none; opacity: 0; transition: opacity .2s; }
 .is-tall .tm-wish { justify-content: flex-end; }
 .tm-wish.is-on { opacity: 1; }
+.tm-wish:not(.is-on) > .tm-bubble { display: none; }
+.tm-count { width: var(--coin); height: var(--coin); }
+.tm-wish.is-purse { align-items: flex-end; }
+.tm .is-purse > .tm-bubble { width: auto; padding: 10px 12px; display: grid; grid-auto-flow: column; grid-template-rows: repeat(var(--rows), var(--coin)); gap: 0 4px; }
 .tm .tm-bubble { position: relative; box-sizing: border-box; width: 90%; padding: 6% 4%; display: flex; flex-direction: column; align-items: center; gap: 2px; pointer-events: auto; border-radius: 26px; background: #fffdf4; border: 5px solid #6a4420; box-shadow: 0 6px 0 rgba(110, 70, 34, .35); }
 .tm-bubble::after { content: ''; position: absolute; width: 20px; height: 20px; background: #fffdf4; border: solid #6a4420; border-width: 5px 5px 0 0; right: -15px; bottom: 26px; rotate: 45deg; }
 .is-tall .tm-bubble::after { right: 42%; bottom: -15px; rotate: 135deg; }
 .tm-sign { flex: none; border-radius: 22%; }
 .tm-sign.is-why { background: #ffd9d2; box-shadow: 0 0 0 5px #e2463f; }
-
-/* Their coin */
-.tm .tm-coin { position: absolute; z-index: 8; border-radius: 50%; opacity: 0; pointer-events: none; }
-.tm-coin img { width: 100%; }
-.tm[data-phase="pay"] .tm-coin { opacity: 1; pointer-events: auto; animation: tm-coin 1.1s ease-in-out infinite; }
-.tm-coin::before { content: ''; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 7px rgba(255, 246, 170, .95), 0 0 34px 14px rgba(255, 222, 90, .95); }
-.tm-coin::after { content: ''; position: absolute; inset: -14px; border-radius: 50%; }
-.tm-coin img { position: relative; }
-@keyframes tm-coin { 50% { transform: scale(1.12); } }
-.tm-fly { position: absolute; left: 0; top: 0; }
 
 /* Pictures to choose from */
 .tm-cards, .tm-row, .tm-air { position: absolute; inset: 0; pointer-events: none; }
@@ -95,42 +128,64 @@
 .tm-air { z-index: 9; }
 .tm .tm-card { position: absolute; pointer-events: auto; border-radius: 24%; background: #fffdf4; border: 5px solid #8a5b34; box-shadow: 0 7px 0 rgba(110, 70, 34, .5); transition: transform .12s, opacity .25s; animation: tm-rise .34s cubic-bezier(.3, 1.4, .5, 1) both; display: grid; place-items: center; }
 @keyframes tm-rise { from { translate: 0 60px; opacity: 0; } }
-.tm-card canvas { width: 90%; height: 90%; }
+.tm-card canvas { width: 98%; height: 98%; }
 .tm .tm-card:active { transform: translateY(5px) scale(.97); }
-.tm .tm-card.is-pot { border-radius: 50%; background: radial-gradient(circle at 35% 28%, rgba(255, 255, 255, .85), rgba(255, 255, 255, 0) 24%), var(--c); }
-.tm .tm-card.is-no { opacity: .3; }
 .tm .tm-card.is-yes { transform: scale(1.12); box-shadow: 0 0 0 7px #ffe24d, 0 7px 0 7px rgba(110, 70, 34, .4); }
 .tm .tm-suspect { position: absolute; pointer-events: auto; transition: opacity .25s; }
-.tm-suspect canvas { filter: drop-shadow(0 7px 6px rgba(80, 40, 10, .3)); }
+.tm-suspect .tm-toy { filter: drop-shadow(0 7px 6px rgba(80, 40, 10, .3)); }
 .tm-suspect.is-going, .tm-suspect.is-held { z-index: 3; }
 .tm .tm-suspect.is-no { opacity: .35; }
-.tm-live { position: absolute; left: 0; top: 0; filter: drop-shadow(0 12px 9px rgba(80, 40, 10, .3)); }
 
 /* All of them, one behind the other */
 .tm-parade { position: absolute; left: 0; }
 .tm .tm-walker { position: absolute; top: 0; pointer-events: auto; animation: tm-march .84s ease-in-out infinite; }
 @keyframes tm-march { 0%, 100% { transform: translateY(0) rotate(-5deg); } 25% { transform: translateY(-13%) rotate(0); } 50% { transform: translateY(0) rotate(5deg); } 75% { transform: translateY(-13%) rotate(0); } }
 
-/* Its face */
+/* What her toy does with them */
+.tm-stage { position: absolute; inset: 0; z-index: 14; overflow: hidden; pointer-events: none; }
+.tm-actor { position: absolute; left: 0; top: 0; transform-origin: 50% 100%; pointer-events: auto; filter: drop-shadow(0 12px 9px rgba(80, 40, 10, .3)); }
+.tm-bob, .tm-bob > * { width: 100%; height: 100%; }
+.tm-actor-pic { object-fit: contain; object-position: 50% 100%; }
+.tm-bob.is-running { animation: tm-run .3s ease-in-out infinite; }
+@keyframes tm-run { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-9%) rotate(4deg); } }
+.tm-bob.is-rattling { animation: tm-rattle .16s linear infinite; }
+@keyframes tm-rattle { 50% { transform: translateY(-2.5%) rotate(2deg); } }
+.tm-bob.is-flapping { animation: tm-flap .34s ease-in-out infinite; }
+@keyframes tm-flap { 50% { transform: translateY(-6%) scale(1.06, .95); } }
+
+/* The page she draws on */
 .tm-sheet { position: absolute; inset: 0; z-index: 40; background: rgba(120, 78, 40, .45); animation: tm-fade .25s; transition: opacity .28s; }
 .tm-sheet.is-going { opacity: 0; pointer-events: none; }
 @keyframes tm-fade { from { opacity: 0; } }
-.tm-page { position: absolute; border-radius: 50%; background: radial-gradient(circle at 50% 38%, #fffdf2, #fff0cc 70%, #ffe1a2); box-shadow: 0 0 0 12px #e2a93c, 0 0 0 17px #6a4420, 0 20px 30px rgba(60, 30, 10, .4); animation: tm-grow .35s cubic-bezier(.3, 1.3, .5, 1); }
+.tm-page { position: absolute; border-radius: 50%; background: #fffef8; box-shadow: 0 0 0 12px #e2a93c, 0 0 0 17px #6a4420, 0 20px 30px rgba(60, 30, 10, .4); animation: tm-grow .35s cubic-bezier(.3, 1.3, .5, 1); }
 @keyframes tm-grow { from { transform: scale(.5); } }
 .tm-page canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .tm-page-ink { touch-action: none; }
+.tm-page-toy, .tm-page-guide { pointer-events: none; }
+.tm-page-toy { transform-origin: 50% 80%; }
+.tm-page-eyes { position: absolute; inset: 0; pointer-events: none; }
+.tm-page-eyes .tm-eye { border-width: max(3px, .5vmin); }
+.tm-sheet[data-step="eyes"] :is(.tm-page-ink, .tm-page-guide) { visibility: hidden; }
+.tm-sheet[data-step="eyes"] .tm-page { touch-action: none; cursor: pointer; background: radial-gradient(circle at 50% 38%, #fffdf2, #ffeec4 62%, #f6cf8a); }
+.tm-model { position: absolute; z-index: 2; object-fit: contain; filter: drop-shadow(0 8px 6px rgba(60, 30, 10, .4)); }
+.tm-sheet[data-step="eyes"] .tm-model { display: none; }
+.tm-eyebox { position: relative; display: flex; gap: 6px; padding: 26px 14px; touch-action: none; cursor: grab; }
+.tm-eye-held { position: absolute; z-index: 5; width: 92px; pointer-events: none; }
+.tm-eyebox .tm-eye { position: relative; translate: none; width: 104px; border-width: 5px; animation: tm-hop 1.5s ease-in-out infinite; }
+.tm-eyebox .tm-eye + .tm-eye { width: 86px; animation-delay: .3s; }
 .tm-pots { position: absolute; display: flex; flex-direction: column; gap: 14px; left: 22px; top: 50%; transform: translateY(-42%); }
 .tm .tm-pot { width: 72px; height: 72px; border-radius: 50%; border: 4px solid #5b4033; background: radial-gradient(circle at 35% 28%, rgba(255, 255, 255, .8), rgba(255, 255, 255, 0) 26%), var(--c); box-shadow: 0 5px 0 rgba(60, 30, 10, .4); }
 .tm .tm-pot.is-on { transform: scale(1.16); box-shadow: 0 0 0 5px #ffe24d, 0 5px 0 5px rgba(60, 30, 10, .4); }
 .tm .tm-undo, .tm .tm-done { position: absolute; right: 24px; border-radius: 50%; border: 5px solid #5b4033; color: #fff; display: grid; place-items: center; }
 .tm .tm-undo { width: 84px; height: 84px; top: 130px; background: #fff1cc; color: #5b4033; }
 .tm-undo svg { width: 52%; }
-.tm .tm-undo:disabled { opacity: .35; }
-.tm .tm-done { width: clamp(104px, 17vmin, 144px); height: clamp(104px, 17vmin, 144px); bottom: 5%; background: #4fb06a; box-shadow: 0 7px 0 rgba(30, 80, 40, .6); opacity: .75; }
+.tm .tm-undo:disabled, .tm .tm-done:not(.is-ready) { visibility: hidden; }
+.tm .tm-done { width: clamp(104px, 17vmin, 144px); height: clamp(104px, 17vmin, 144px); bottom: 5%; background: #4fb06a; box-shadow: 0 7px 0 rgba(30, 80, 40, .6); }
 .tm-done svg { width: 58%; }
-.tm .tm-done.is-ready { opacity: 1; animation: tm-ready 1.3s ease-in-out infinite; }
+.tm .tm-done.is-ready { animation: tm-ready 1.3s ease-in-out infinite; }
 @keyframes tm-ready { 50% { transform: scale(1.08); } }
 .is-tall .tm-pots { flex-direction: row; left: 50%; top: auto; bottom: 16.5%; transform: translateX(-50%); }
+.is-tall .tm-sheet[data-step="eyes"] .tm-pots { bottom: 14.5%; }
 .tm.is-tall .tm-done { bottom: 2.4%; right: 50%; translate: 50% 0; }
 .tm.is-tall .tm-undo { top: auto; bottom: 4%; right: 26px; }
 @media (max-width: 560px) { .tm-pots { gap: 8px; } .tm .tm-pot { width: 50px; height: 50px; } }
@@ -139,6 +194,9 @@
 .tm-pulse { animation: tm-pulse .42s ease-out !important; }
 @keyframes tm-pulse { 40% { scale: 1.07; } }
 .tm-shake { animation: tm-shake .5s ease-in-out 2 !important; }
+/* The machine shakes its head: everything in it goes along. */
+.tm :is(.tm-machine, .tm-glass).tm-shake { animation-name: tm-no !important; }
+@keyframes tm-no { 20%, 60% { transform: translateX(-14px); } 40%, 80% { transform: translateX(14px); } }
 @keyframes tm-shake { 20%, 60% { rotate: -7deg; } 40%, 80% { rotate: 7deg; } }
 .tm-hop { animation: tm-hop .4s ease-out !important; }
 @keyframes tm-hop { 40% { translate: 0 -14%; } }
@@ -146,5 +204,5 @@
 @keyframes tm-rhop { 0%, 100% { translate: -50% -50%; } 40% { translate: -50% -68%; } }
 .tm-friend-pic.tm-hop { animation-name: tm-fhop !important; }
 @keyframes tm-fhop { 0%, 100% { translate: -50% 0; } 40% { translate: -50% -7%; } }
-.reduced-motion .tm-walker, .reduced-motion .tm-done, .reduced-motion .tm-coin { animation: none !important; }
-@media (prefers-reduced-motion: reduce) { .tm[data-phase="yours"] .tm-here { animation: none; } .tm-world { transition: none; } .tm-walker, .tm-done, .tm-coin { animation: none !important; } }
+.reduced-motion :is(.tm-walker, .tm-done, .tm-ok, .tm-pupil, .tm-bob, .tm-eye, .tm-friend-pic), .reduced-motion .tm-world::before { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .tm[data-phase="yours"] .tm-here { animation: none; } .tm-world { transition: none; } .tm-walker, .tm-done, .tm-ok, .tm-pupil, .tm-bob, .tm-eye, .tm-friend-pic, .tm-world::before { animation: none !important; } }

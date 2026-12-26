@@ -392,7 +392,18 @@ export const COUNTER_LINES = {
   "home_lives": "Look! This is where it lives!",
   // Her word is finished, and six places would like it (js/next/word-where.js).
   "word_where": "Where shall we put it?",
-  // The toy machine: somebody wants a toy, her own go on the glass.
+  // The toy machine: she holds up a toy, draws it, and sells what comes alive.
+  "toy_show": "Hold up a toy! Then push the red button!",
+  "toy_bear": "Bear has a ball! Push the red button!",
+  "toy_push": "Push the red button!",
+  "toy_draw_ball": "Draw the ball!",
+  "toy_draw": "Now draw your toy!",
+  "toy_eyes": "Give it eyes!",
+  "toy_go": "How does it go?",
+  "toy_price": "How much is it? Push the button!",
+  "toy_short": "That's not enough!",
+  "toy_fake": "Hey! That's not a coin!",
+  // From before Dec 25 evening. Still used: toy_find_*, toy_alive, toy_which, toy_not, toy_found, toy_parade.
   "toy_copy": "Let's copy this toy!",
   "toy_yours": "Now one of your toys! Press it on the glass!",
   "toy_press": "Press it on the glass!",

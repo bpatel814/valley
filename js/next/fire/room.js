@@ -66,7 +66,7 @@ class FireRoom {
   }
   play(name) { if (this.alive) { try { sfx.play(soundFor(name)); } catch { /* a missing sound never stops play */ } } }
   newAct(plan, now = null) {
-    this.act = new Rescue({ ctx: this.ctx, images: this.images, plan, now, calm: calm(), play: name => this.play(name), say: key => { if (this.alive) void speech.say(key); },
+    this.act = new Rescue({ ctx: this.ctx, images: this.images, plan, now, calm: calm(), play: name => this.play(name), say: key => { if (this.alive) void speech.say(key, key === 'fire_slide' ? { character: plan.who } : undefined); },
       changed: () => this.keep(), earned: r => this.count(r), done: r => this.finished(r) }); this.counted = false;
   }
   async next() {

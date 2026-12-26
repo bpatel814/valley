@@ -86,7 +86,9 @@ export default class Birthday {
   choose(who) {
     if (this.phase !== 'choose') return; const s = this.s;
     this.who = who; this.want = this.free ? 0 : wanted(who, this.visits); this.phase = 'candles'; this.chosenAt = s.clock; this.fromX = this.friends().find(f => f.who === who).x;
-    s.play('cheer'); this.slideAt = s.clock; s.cue(700, () => { s.play('shop_thunk'); this.jolt = s.clock; }); s.cue(1500, () => { this.cardJump = s.clock; s.play('unwrap'); }); s.cue(1900, () => { if (this.want) tell(s, 'story_candles_' + this.want); }); s.cue(3400, () => { if (this.phase === 'candles' && !this.marks.length && !s.hand && this.visits < 2) this.help(true); }); this.changed(); this.tools();
+    s.play('cheer'); this.slideAt = s.clock; s.cue(700, () => { s.play('shop_thunk'); this.jolt = s.clock; }); s.cue(1500, () => { this.cardJump = s.clock; s.play('unwrap'); });
+    s.cue(1900, () => { if (this.want && this.phase === 'candles' && !this.marks.length) tell(s, 'story_candles_' + this.want, { character: this.who }); });
+    s.cue(3400, () => { if (this.phase === 'candles' && !this.marks.length && !s.hand && this.visits < 2) this.help(true); }); this.changed(); this.tools();
   }
 
   // -------------------------------------------------------------------- candles

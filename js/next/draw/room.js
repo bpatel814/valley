@@ -125,7 +125,7 @@ class DrawRoom {
       ...(id === CHASE ? { chase: chaseOf(this.save.chase), trip: this.plan.length > 1, wonOne: news => this.ran(news), crayon: () => INKS[this.ink] } : {}),
       lines: page(now?.lines?.length ? now.lines : before),
       play: name => { if (this.alive) { try { sfx.play(bearSounds[name] || name); } catch { /* a missing sound never stops play */ } } },
-      say: key => { if (this.alive && !this.pen?.drawing && !document.hidden && !settings.get().muted && PHRASES[key]) void say(key).catch(() => {}); },
+      say: key => { if (this.alive && !this.pen?.drawing && !document.hidden && !settings.get().muted && PHRASES[key]) void say(key, id === 'gap' ? { character: 'bear' } : undefined).catch(() => {}); },
       clue: detail => this.clue(detail), changed: () => { this.mark(); this.keep(); },
       crossed: () => { this.mark(); this.win(this.act); }, done: result => this.arrived(result), board: now?.board || null, openBoard: (word, how) => this.openBoard(word, how), sayWord: word => { if (this.alive && !document.hidden && !settings.get().muted) void speech.word(word)?.catch?.(() => {}); },
       onward: () => { if (this.alive) void this.goOn(this.nextAct, this.save.now?.act === this.nextAct ? this.save.now : null); }, wool: this.save.crossed,

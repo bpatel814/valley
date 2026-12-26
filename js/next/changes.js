@@ -4,9 +4,15 @@
 // BUILT_AT is stamped by `node tools/stamp-build.mjs` just before the release build
 // (then run tools/build_precache.py as always). To add a line, put a new entry on top:
 //   { at: '2026-12-25T09:30:00-05:00', title: 'Short name', play: 'One sentence a parent can act on.' }
-export const BUILT_AT = '2026-12-25T19:37:00-05:00';
+export const BUILT_AT = '2026-12-25T19:42:00-05:00';
 
 export const CHANGES = [
+  { at: '2026-12-25T19:42:00-05:00', title: 'Daddy, Bear and Mama have their own voices',
+    play: 'Whoever is speaking now sounds like himself: Daddy is playful, Bear is a little puzzled, Mama is gentle. The storyteller still explains. When she scans or knocks very fast, she hears one whole number at the end instead of pieces, and one fruit can no longer be counted twice.' },
+  { at: '2026-12-25T19:42:00-05:00', title: 'Her own toys come alive, as big as the screen',
+    play: 'The toy machine is new. She holds one of her real toys up in front of it and pushes the red button (nothing has to touch the glass). Then she draws it, and the drawing turns into a stuffed toy. She sticks on eyes, two or twenty, and picks wheels, feet, wings or a spring. Out it jumps, and what she picked decides what it does with Daddy.' },
+  { at: '2026-12-25T19:42:00-05:00', title: 'She makes the price',
+    play: 'Every push of the button is one more coin, up to twenty, and she sees what a big number does to them. Then they have to pay it all. Later they try a trick: one coin too few, or a button. She catches them. And somebody comes with nine coins: which of her toys costs nine?' },
   { at: '2026-12-25T19:37:00-05:00', title: 'What she made stands on her first page',
     play: 'Across from Ba’s house there is a golden pedestal, and on it the newest thing she has made: her fish, her cake, the house with her name. If she has only just drawn it, it hops up there as she comes home. When she touches it, it runs ahead of her and jumps into its place in the village, where everything else of hers lives.' },
   { at: '2026-12-25T19:37:00-05:00', title: 'The big laughs come sooner, and she can ask for them again',

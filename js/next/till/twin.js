@@ -1,8 +1,12 @@
-// Paints a twin: a white body tinted in its colour, what it goes on, and what she drew on it.
+// The small painted pieces of the toy machine, the signs for what somebody wants, and the tinted
+// twins this room made before Dec 25 evening. New toys are her own drawings: drawn.js.
 import { printMarks } from '../shop/paper.js';
-import { COLORS } from './toys.js';
 
-const TILL = 'assets/art/final/next/till/', PARTS = ['hard-round', 'hard-box', 'hard-long', 'soft-round', 'soft-box', 'soft-long', 'wheel', 'foot', 'wing', 'eyes'];
+export const COLORS = Object.freeze({ red: '#ee4a3e', orange: '#fb9331', yellow: '#fdd23c', green: '#58b75b', blue: '#4a90dd', purple: '#a06ad6', pink: '#fb93bd', brown: '#ab7650', black: '#5b5862', white: '#ffffff' });
+export const TRAITS = Object.freeze({ color: Object.keys(COLORS), shape: ['round', 'box', 'long'], feel: ['soft', 'hard'], on: ['wheels', 'feet', 'wings', 'none'], size: ['big', 'little'] });
+export const PLAIN_TOY = Object.freeze({ color: 'white', shape: 'round', feel: 'soft', on: 'none', size: 'big' });
+
+const TILL = 'assets/art/final/next/till/', PARTS = ['hard-round', 'hard-box', 'hard-long', 'soft-round', 'soft-box', 'soft-long', 'wheel', 'foot', 'wing', 'eyes', 'spring', 'fur'];
 const pics = {}; let ready = null;
 export const partArt = n => `${TILL}twin-${n}.webp`;
 export const PART_NAMES = Object.freeze(PARTS);
@@ -15,6 +19,12 @@ export const GROUND = 920;
 /** On signs that are not about color there is none: the quiet brown of wood. */
 const PAINT = { ...COLORS, wood: '#dcb98c' };
 const stock = new Map();
+/** One small picture on somebody else's canvas, by its middle. A color tints it. */
+export function part(g, name, x, y, w, color = null, flip = false) {
+  const src = pics[name]; if (!src) return; const h = w * src.height / src.width; if (w < 1 || h < 1) return; g.save(); g.translate(x, y); if (flip) g.scale(-1, 1);
+  if (!color) g.drawImage(src, -w / 2, -h / 2, w, h); else { const c = document.createElement('canvas'); c.width = Math.ceil(w); c.height = Math.ceil(h); const t = c.getContext('2d'); t.drawImage(src, 0, 0, c.width, c.height); t.globalCompositeOperation = 'multiply'; t.fillStyle = color; t.fillRect(0, 0, c.width, c.height); t.globalCompositeOperation = 'destination-in'; t.drawImage(src, 0, 0, c.width, c.height); g.drawImage(c, -w / 2, -h / 2, w, h); }
+  g.restore();
+}
 function tinted(name, color, w, h) {
   const key = [name, color, w, h].join(); if (stock.has(key)) return stock.get(key); const src = pics[name]; if (!src) return null;
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.drawImage(src, 0, 0, w, h);
