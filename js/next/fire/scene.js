@@ -275,7 +275,7 @@ export class Rescue {
     this.cue(800, () => { this.stuck.jump = this.clock; this.play(who.call); this.play('fall_whistle'); }); this.cue(1550, () => { this.stuck.jump = 0; this.stuck.down = this.clock; this.stuck.wear = id; this.shake = this.clock; this.play(id === 'ducks' ? 'quack' : 'shop_thunk'); for (const q of this.piles) q.hit = this.clock; this.girl.cheer = this.clock; }); this.cue(2200, () => this.play('giggle')); this.cue(3000, () => this.startRide());
   }
   planSitter() {
-    if (this.sat || this.path.total < .5) return; let best = null; for (let d = .2; d < this.path.total - .12; d += .03) { const [x, y] = this.path.point(d), c = Math.min(...this.spots.map(s => far([x, y], [s.x, s.y])), far([x, y], this.L.tower) - .04, x - .1, this.L.sx - x - .1); if (!best || c > best.c) best = { d, x, y, c }; }
+    if (this.sat || this.path.total < .3) return; let best = null; for (let d = Math.min(.2, this.path.total * .5); d < this.path.total - .10; d += .03) { const [x, y] = this.path.point(d), c = Math.min(...this.spots.map(s => far([x, y], [s.x, s.y])), far([x, y], this.L.tower) - .04, x - .1, this.L.sx - x - .1); if (!best || c > best.c) best = { d, x, y, c }; }
     if (!best) return; const right = best.x > this.L.sx / 2, sat = SITTERS[this.plan.sitter]; this.sitter = { ...best, pose: sat.sit, fly: sat.fly, h: sat.h, say: sat.say, from: right ? this.L.sx + .15 : -.15, at: this.clock, on: false, lift: 0, right };
   }
   bounceSitter() {

@@ -4,9 +4,17 @@
 // BUILT_AT is stamped by `node tools/stamp-build.mjs` just before the release build
 // (then run tools/build_precache.py as always). To add a line, put a new entry on top:
 //   { at: '2026-12-25T09:30:00-05:00', title: 'Short name', play: 'One sentence a parent can act on.' }
-export const BUILT_AT = '2026-12-25T19:42:00-05:00';
+export const BUILT_AT = '2026-12-25T20:13:00-05:00';
 
 export const CHANGES = [
+  { at: '2026-12-25T20:13:00-05:00', title: 'Big and close when she holds the iPad upright',
+    play: 'Daddy, the elephant fire engine and the people in the cookie mystery are much bigger when the iPad is upright. When Daddy catches her, the hug and the tickling fill the screen, sideways as well.' },
+  { at: '2026-12-25T20:13:00-05:00', title: 'Who is under Bear’s blanket?',
+    play: 'The chase now grows out of Bear’s blanket story. Chellar jumps over the hedge with the blanket, Rayna runs after him with Bear on her back, and the blanket comes back wearing Daddy’s glasses. Only the first time; after that Daddy comes sooner.' },
+  { at: '2026-12-25T20:13:00-05:00', title: 'The cookies shine in the dark',
+    play: 'While the lamp is off she can always see the cookies, and she sees one go, bite by bite. When the light is back the crumbs glint, and the footprints light up one after another.' },
+  { at: '2026-12-25T20:13:00-05:00', title: 'The boat goes where she points',
+    play: 'One tap on Bear, or a finger resting on him, and the boat sails all the way to him. Pulling it with a finger works as before.' },
   { at: '2026-12-25T19:42:00-05:00', title: 'Daddy, Bear and Mama have their own voices',
     play: 'Whoever is speaking now sounds like himself: Daddy is playful, Bear is a little puzzled, Mama is gentle. The storyteller still explains. When she scans or knocks very fast, she hears one whole number at the end instead of pieces, and one fruit can no longer be counted twice.' },
   { at: '2026-12-25T19:42:00-05:00', title: 'Her own toys come alive, as big as the screen',

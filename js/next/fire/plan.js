@@ -91,15 +91,17 @@ export function planRescue({ n = 0, kept = [], level = 0 } = {}) {
 
 // Shares of the screen's width and height. Upright and lying down are two different lawns.
 const WIDE = { fires: [[.62, .60], [.80, .42]], pond: [.66, .72], big: [.80, .80], spots: [[.52, .46], [.55, .92], [.30, .45]], tower: [.80, .86] };
-const TALL = { fires: [[.76, .56], [.70, .36]], pond: [.70, .56], big: [.70, .50], spots: [[.81, .79], [.20, .37], [.36, .57]], tower: [.72, .60] };
+const TALL = { fires: [[.80, .52], [.80, .345]], pond: [.79, .60], big: [.60, .37], spots: [[.83, .765], [.21, .30], [.82, .56]], tower: [.70, .62] };
+/** Held upright there is height to spare and no width, so everything is that much bigger and nearer. 1 lying down. */
+export const nearer = (W, H, most = 1.36) => Math.max(1, Math.min(most, H / W * .945));
 
-/** Everything's place on this screen, in yard units (1 = the short side). */
+/** Everything's place on this screen, in yard units (1 = the short side; upright a unit is more than that, see nearer). */
 export function layoutYard(plan, W, H) {
-  const S = Math.min(W, H), sx = W / S, sy = H / S, tall = W / H < 1.2, at = ([x, y]) => [x * sx, y * sy], lawn = tall ? TALL : WIDE;
-  const w = tall ? ENGINE_ART.tall : ENGINE_ART.w, out = [.03 + ENGINE_ART.out[0] * w, sy - (tall ? Math.min(.17, .10 + (sy - 1) * .1) : .11)], h = w * 448 / 703, box = { x: out[0] - ENGINE_ART.out[0] * w, y: out[1] - ENGINE_ART.out[1] * h, w, h };
+  const S = Math.min(W, H) * nearer(W, H), sx = W / S, sy = H / S, tall = W / H < 1.2, at = ([x, y]) => [x * sx, y * sy], lawn = tall ? TALL : WIDE;
+  const w = tall ? ENGINE_ART.tall : ENGINE_ART.w, out = [(tall ? .03 - Math.max(0, 1 - sx) * .15 : .03) + ENGINE_ART.out[0] * w, sy - (tall ? Math.min(.17, .10 + Math.max(0, sy - 1) * .1) : .11)], h = w * 448 / 703, box = { x: out[0] - ENGINE_ART.out[0] * w, y: out[1] - ENGINE_ART.out[1] * h, w, h };
   const on = ([u, v]) => [box.x + box.w * u, box.y + box.h * v], girl = on(ENGINE_ART.roof), tower = at(lawn.tower), spec = TOWERS[STUCK[plan.who].tower], spot = (id, p) => ({ id, x: at(p)[0], y: at(p)[1], rx: .14, ry: .104 });
   return { W, H, S, sx, sy, tall, engine: box, out, girl, hat: [girl[0], girl[1] - .15], fires: lawn.fires.map(at), pond: spot('ducks', lawn.pond), big: at(lawn.big), bigH: tall && sy > 1.6 ? .40 : .36,
-    spots: plan.sources.map((id, i) => spot(id, lawn.spots[i])), soft: spot(plan.soft, lawn.spots[0]), guest: at(tall ? [.74, .62] : [.72, .80]), tower, towerH: spec.h, base: [tower[0], tower[1] + .03] };
+    spots: plan.sources.map((id, i) => spot(id, lawn.spots[i])), soft: spot(plan.soft, lawn.spots[0]), guest: at(tall ? [.80, .64] : [.72, .80]), tower, towerH: spec.h, base: [tower[0], tower[1] + .03] };
 }
 export const toShare = (L, p) => [p[0] / L.sx, p[1] / L.sy];
 export const fromShare = (L, p) => [p[0] * L.sx, p[1] * L.sy];

@@ -319,7 +319,9 @@ function makeVisit(host,state,images,d,sideTrip,seek=null){
     const t=calm?0:time;
     const wasX=d.bearing,wasY=d.depth;
     if(drift&&!arriving){
-      const amount=1-Math.exp(-dt/118);
+      let amount=1-Math.exp(-dt/118);
+      const way=distance(point(d.bearing*W,d.depth*H),point(clamp(drift.x,W*.155,W*.845),clamp(drift.y,H*.459,H*.92)));
+      if(drift.sail)amount=Math.min(amount,S*.00068*dt/Math.max(1,way)); // pointed at: it sails there, it does not jump
       d.bearing=lerp(d.bearing,clamp(drift.x/W,.155,.845),amount);
       d.depth=lerp(d.depth,clamp(drift.y/H,.459,.92),amount);
       if(distance(point(d.bearing*W,d.depth*H),drift)<9)drift=null;
@@ -340,6 +342,10 @@ function makeVisit(host,state,images,d,sideTrip,seek=null){
       draw('isle',ax,ay,r,r*.69,0,.5,.86);
       water(ax,ay+.02*r,r,t,.5);
     }
+    if(drift?.sail&&!open&&!calm){ // the water runs ahead of it to where she pointed
+      const to=drift.bear?point(ax-.10*r,ay+.05*r):drift;
+      for(let i=0;i<4;i++){const k=(t/1500+i/4)%1;water(lerp(bx,to.x,k),lerp(by,to.y,k),w*(.30+.12*k),t,.62*sin(pi*k));}
+    }
     if(open){
       // The little headland slips out of sight as we round the bend.
       const pan=ease((loading-1080)/850);
@@ -356,7 +362,7 @@ function makeVisit(host,state,images,d,sideTrip,seek=null){
       }
     }
     function jumpingBear(){
-      const pose=!d.bear?(Math.abs(bx-ax)<W*.31?'reach':'sit'):hop>0?'leap':'crouch';
+      const pose=!d.bear?(drift?.bear||Math.abs(bx-ax)<W*.31?'reach':'sit'):hop>0?'leap':'crouch';
       const x=lerp(ax,bx+w*.17,hop),y=lerp(ay-.012*r,by-w*.192,hop)-(calm?0:sin(pi*hop)*H*.194);
       shadow(ax,ay-.012*r,.36*r,.35*(1-hop));
       toy('bear',pose,x,y,lerp(.63*r,.37*w,hop),x>bx,calm?0:hop*(1-hop)*.8);
@@ -411,7 +417,7 @@ function makeVisit(host,state,images,d,sideTrip,seek=null){
     const {seaW:w}=islands();
     const x=p.x+(a.offset?.x||0), y=p.y+(a.offset?.y||0);
     const who=pair().find(id=>hit(p,id));
-    drift=who?{...targets[who],who}:hit(p,'bear')?{x:targets.bear.x-w*.24,y:targets.bear.y+w*.45}:{x,y};
+    drift=who?{...targets[who],who}:hit(p,'bear')?{x:targets.bear.x-w*.24,y:targets.bear.y+w*.45,bear:true}:{x,y};
   }
 
   function shore(){
@@ -689,6 +695,8 @@ function makeVisit(host,state,images,d,sideTrip,seek=null){
     for(const task of waitSounds.slice())if(task[0]<=time&&waitSounds.includes(task)){
       waitSounds.splice(waitSounds.indexOf(task),1);task[1]();
     }
+    // A finger that only rests on the water, or on Bear, steers too: the boat sails to it.
+    if(inScene('lake')&&time-boarding>1080&&active?.kind==='sail'&&!active.moved&&!active.resting&&time-active.at>320){steer(active,active.pos);drift.sail=true;lastAction=time;}
     paint(dt);
   }
 
@@ -780,8 +788,7 @@ function makeVisit(host,state,images,d,sideTrip,seek=null){
         if(hit(p,'boat')&&!hit(p,'bear')){
           if(!fish){play('fish',.87);fish={at:time,points:d.strokes[0].points,x:W*d.bearing,y:H*d.depth};}
         } else {
-          const dest=hit(p,'bear')?{x:W*.756,y:H*(portrait?.51:.594)}:p;
-          drift={x:lerp(d.bearing*W,dest.x,.395),y:lerp(d.depth*H,dest.y,.395)};play('plip');
+          steer(a,p);drift.sail=true;play('plip');
         }
       }
       remember();

@@ -4,17 +4,18 @@ const box = (x, y, w, h) => ({ x: Math.round(x), y: Math.round(y), w: Math.round
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 
 export function catLayout(W, H, { door = false } = {}) {
-  const tall = H > W * 1.05, room = tall ? ROOM.tall : ROOM.wide, s = Math.max(W / room.w, H / room.h), rw = room.w * s, rh = room.h * s;
-  const top = clamp(H * (tall ? .35 : .41) - room.wall * rh, H - rh, 0), wall = Math.round(top + room.wall * rh), u = Math.min(W, H);
-  const L = { tall, W, H, u, wall, room: box((W - rw) / 2, top, rw, rh) };
+  const tall = H > W * 1.05, room = tall ? ROOM.tall : ROOM.wide, s = Math.max(W / room.w, H / room.h) * (tall ? 1.2 : 1), rw = room.w * s, rh = room.h * s;
+  const top = clamp(H * (tall ? .425 : .41) - room.wall * rh, H - rh, 0), wall = Math.round(top + room.wall * rh), u = Math.min(W, H);
+  const L = { tall, W, H, u, wall, room: box((W - rw) * (tall ? .30 : .5), top, rw, rh) };
   const at = (x, y) => ({ x: Math.round(x * W), y: Math.round(y * H) });
   if (tall) {
-    L.person = H * .25; L.line = { x0: W * (door ? .40 : .06), x1: W * .80, y: wall + H * .05 };
-    L.table = { ...at(.83, .655), w: W * .27 }; L.thing = { ...at(.47, .60), w: W * .17 }; L.lump = { ...at(.13, .83), h: H * .22 };
-    L.trail = [at(-.06, .93), at(.10, .915), at(.26, .885), at(.42, .85), at(.56, .80), at(.67, .735)];
-    L.hideTrail = [at(.72, .76), at(.62, .81), at(.50, .835), at(.38, .85), at(.25, .845)]; L.sideTrail = [at(.93, 1.06), at(.90, .95), at(.84, .84), at(.80, .74)];
-    L.catTrail = [at(-.04, .585), at(.07, .59), at(.17, .592), at(.27, .594), at(.355, .595)];
-    L.foot = W * .175; L.lamp = { x: W * .885, y: H * .066, w: W * .2 }; L.cord = { x: W * .885, y: H * .165, h: H * .15 };
+    // Held upright everybody comes nearer: as tall as they are lying down and more, and the floor is full.
+    L.person = Math.min(H * .36, W * .53); L.line = { x0: W * (door ? .36 : .06), x1: W * .83, y: wall + H * .065 };
+    L.table = { ...at(.79, .80), w: W * .39 }; L.thing = { ...at(.43, .665), w: W * .24 }; L.lump = { ...at(.15, .88), h: H * .31 };
+    L.trail = [at(-.06, .965), at(.10, .955), at(.26, .93), at(.42, .895), at(.55, .85), at(.63, .80)];
+    L.hideTrail = [at(.70, .875), at(.60, .905), at(.49, .92), at(.38, .925), at(.28, .92)]; L.sideTrail = [at(.93, 1.07), at(.91, .985), at(.87, .905), at(.83, .85)];
+    L.catTrail = [at(-.05, .66), at(.05, .663), at(.14, .665), at(.22, .667), at(.29, .668)];
+    L.foot = W * .205; L.lamp = { x: W * .885, y: H * .056, w: W * .24 }; L.cord = { x: W * .885, y: H * .172, h: H * .165 };
     L.frames = [0, 1, 2].map(i => box(W * (.385 + i * .145), H * .02 + (i % 2) * 8, W * .13, W * .13));
     L.door = [.091, .297, .1015, .3655];
     L.big = { foot: box(W * .13, H * .36, W * .74, H * .62), face: box(W * .27, H * .105, W * .46, W * .46), seat: box(-W * .1, H * .105 + W * .37, W * 1.2, H) };
@@ -35,15 +36,17 @@ export function catLayout(W, H, { door = false } = {}) {
   L.door = box(L.room.x + L.door[0] * rw, L.room.y + L.door[2] * rh, (L.door[1] - L.door[0]) * rw, (L.door[3] - L.door[2]) * rh);
   if (door) {   // his prints go up to the doorway, so Chellar's business moves to the front
     const foot = { x: L.door.x + L.door.w * .55, y: L.door.y + L.door.h + H * .045 };
-    L.hideTrail = tall ? [at(.70, .75), at(.58, .69), at(.46, .625), at(.34, .54), foot] : [at(.73, .77), at(.61, .70), at(.48, .65), at(.35, .60), foot];
-    Object.assign(L.thing, at(tall ? .47 : .44, tall ? .87 : .92)); const y = tall ? .86 : .895; L.catTrail = (tall ? [-.04, .07, .17, .27, .355] : [-.03, .06, .15, .24, .345]).map(x => at(x, y));
+    L.hideTrail = tall ? [at(.72, .885), at(.61, .80), at(.47, .72), at(.31, .635), foot] : [at(.73, .77), at(.61, .70), at(.48, .65), at(.35, .60), foot];
+    Object.assign(L.thing, at(tall ? .37 : .44, tall ? .955 : .92)); const y = tall ? .94 : .895; L.catTrail = (tall ? [-.05, .03, .10, .17, .235] : [-.03, .06, .15, .24, .345]).map(x => at(x, y));
   }
+  // Her light in the dark: always wide enough for somebody's head and shoulders.
+  L.light = Math.round(Math.max(u * .2, L.person * .5));
   // Between nights the room is empty and the pictures of everybody she has caught hang big.
   L.gallery = n => { const w = tall ? Math.min(W * .185, H * .125) : Math.min(H * .29, W * .182), gap = tall ? W * .03 : H * .03, cols = tall ? 2 : 4, x0 = tall ? W * .42 : W * .585 - n * w * .41 - (n - 1) * gap / 2, y0 = tall ? H * .085 : H * .075; return Array.from({ length: n }, (_, i) => box(tall ? x0 + (i % cols) * (w + gap) : x0 + i * (w * .82 + gap), y0 + Math.floor(i / cols) * (w + H * .008), w * (tall ? 1 : .82), w * (tall ? 1 : .82))); };
   return L;
 }
-/** Where each of them stands. Spread evenly, whoever they are. */
-export function spots(L, n) { const { x0, x1, y } = L.line, gap = Math.min((x1 - x0) / n, L.person * .82), mid = (x0 + x1) / 2; return Array.from({ length: n }, (_, i) => ({ x: Math.round(mid + (i - (n - 1) / 2) * gap), y })); }
+/** Where each of them stands. Spread evenly, whoever they are; upright every second one a step nearer, so nobody is hidden. */
+export function spots(L, n) { const { x0, x1, y } = L.line, gap = Math.min((x1 - x0) / n, L.person * .82), mid = (x0 + x1) / 2, step = L.tall && n > 2 ? L.H * .022 : 0; return Array.from({ length: n }, (_, i) => ({ x: Math.round(mid + (i - (n - 1) / 2) * gap), y: Math.round(y + (i % 2 ? step : 0)) })); }
 /** A point and heading `t` (0..1) of the way along a path. */
 export function along(points, t) {
   const len = []; let sum = 0; for (let i = 1; i < points.length; i++) { const d = Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y); len.push(d); sum += d; }
