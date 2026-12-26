@@ -44,5 +44,14 @@ export function standing(made = {}, words = {}) {
   const statue = rest.sort((a, b) => b.at - a.at)[0] || null, cake = words?.cake && words.cake.at >= (statue?.at || 0) ? words.cake : null;
   return { here, door, cake, statue: cake ? null : statue };
 }
+/**
+ * The newest of everything that stands here, for the pedestal on her first page (hers.js):
+ * { kind: 'drawn', id, ink, at }, or { kind: 'door' | 'cake', sign, at }, or nothing yet.
+ */
+export function newestOf(made = {}, words = {}) {
+  const drawn = Object.entries(made || {}).map(([id, list]) => ({ kind: 'drawn', id, ...(Array.isArray(list) ? list.at(-1) : null) })).filter(r => r.ink?.length && r.ink.every(l => l?.p?.length) && r.at > 0);
+  const said = ['door', 'cake'].filter(k => words?.[k]?.at > 0).map(kind => ({ kind, sign: words[kind], at: words[kind].at }));
+  return [...drawn, ...said].sort((a, b) => b.at - a.at)[0] || null;
+}
 /** The one thing that is still missing, or nothing. She is never shown a list. */
 export const nextMissing = (here, door = null) => IDS.find(id => !here[id] && !(id === 'house' && door)) || null;

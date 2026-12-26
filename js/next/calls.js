@@ -25,15 +25,17 @@ const A = 'assets/art/final/', P = who => `${A}people/${who}/looking.webp`, look
 
 /** In the order she first meets them. `place`: it stands on her first page already. */
 export const CALLS = Object.freeze([
+  // Being chased, and knocking until his head pops out: her two big laughs. He comes to say so himself, early, and again
+  // sooner than anything else (`laugh`). In between they lie by the water, where she can ask for them (again.js).
+  { id: 'chase', laugh: true, route: 'draw-room', params: { act: 'chase' }, line: 'chase_get', wish: A + 'next/chase/rayna-run1.webp', face: [{ who: 'daddy', art: A + 'next/chase/daddy-sneak.webp', move: 'sway' }] },
   { id: 'names', place: 'names', route: 'words-room', line: 'ui_write_your_name' },
   { id: 'party', place: 'party', route: 'party' },
+  { id: 'doorway', laugh: true, route: 'story-room', params: { story: 'doorway' }, line: 'story_door_treat', wish: A + 'next/fire/ladoo.webp', face: [{ who: 'daddy', art: A + 'people/daddy/lick.webp', move: 'sway' }] },
   { id: 'cat', route: 'cat-mystery', line: 'cat_missing', wish: A + 'next/cat/plate-eaten.webp', face: looking('dada', 'hiralba', 'mama', 'ba') },
   { id: 'draw', place: 'draw', route: 'draw-along', line: 'ui_lets_draw' },
   { id: 'way', route: 'draw-room', line: 'way_blanket', wish: A + 'next/draw/blanket.webp', face: [{ who: 'bear', art: A + 'next/clinic/bear-poorly.webp', move: 'sigh' }] },
   { id: 'glasses', route: 'story-room', params: { story: 'glasses' }, line: 'call_glasses', wish: A + 'stories/everyday/glasses.webp', face: [{ who: 'daddy', art: A + 'people/daddy/missing-glasses.webp', move: 'look' }] },
   { id: 'clinic', route: 'clinic', line: 'call_doctor', face: 'patient' },
-  // Being chased: her other big laugh. He has come to say so himself.
-  { id: 'chase', route: 'draw-room', params: { act: 'chase' }, line: 'chase_get', wish: A + 'next/chase/rayna-run1.webp', face: [{ who: 'daddy', art: A + 'next/chase/daddy-sneak.webp', move: 'sway' }] },
   { id: 'fire', route: 'fire-rescue', line: 'call_fire', wish: A + 'next/fire/engine-calm.webp', face: [{ who: 'spark', art: A + 'next/fire/spark-jump.webp', move: 'hop' }] },
   { id: 'ba', place: 'ba', route: 'ba-house', line: 'halloween_ba_knock' },
   { id: 'rain', route: 'story-room', params: { story: 'rain' }, line: 'story_rain_ba', face: [{ who: 'ba', art: A + 'next/stories/ba-wet.webp', move: 'shiver', cloud: true }] },
@@ -48,6 +50,8 @@ export const CALLS = Object.freeze([
   { id: 'birthday', route: 'story-room', params: { story: 'birthday' }, line: 'story_party_who', wish: A + 'next/stories/cake.webp', face: [{ who: 'bear', art: A + 'next/stories/bear-self.webp', move: 'hop' }] },
 ].map(Object.freeze));
 export const partOf = params => params?.story || params?.act || '';
+/** Is this what that room was opened for? Being chased is not drawing Bear a way, though both are in the drawing room. */
+const isFor = (c, route, part) => c.route === route && (c.params ? partOf(c.params) === part : !CALLS.some(o => o !== c && o.route === route && o.params && partOf(o.params) === part)), alone = c => !CALLS.some(o => o !== c && o.route === c.route);
 const byId = new Map(CALLS.map(c => [c.id, c]));
 /** So often may she come home to the same thing and not want it. */
 export const PASSES = 3, LONG_PLAY = 25;
@@ -94,7 +98,8 @@ export function choose({ state = cleanCalls(null), first = false, parties = [], 
   // Still the same one, until she has gone there or let it be.
   const same = state.now?.day === today && make(byId.get(state.now.id.split(':')[0]) || {}); if (same && same.id === state.now.id) return same;
   // A story of its own comes round sooner than a room she was in: the shelf has five of them.
-  const last = c => Math.max(state.at[c.id] || 0, (state.went[c.route] || 0) - (c.params ? 864e5 : 0)), lately = Object.entries(state.went).sort((a, b) => b[1] - a[1])[0]?.[0];
+  // And her two big laughs come round twice as soon as the rest: the time since the last one counts double.
+  const newest = Math.max(0, ...Object.values(state.at), ...Object.values(state.went)), since = c => Math.max(state.at[c.id] || 0, c.params ? (state.went[c.route] || 0) - 864e5 : alone(c) ? state.went[c.route] || 0 : 0), last = c => { const at = since(c); return at > 0 && c.laugh ? Math.max(1, newest - (newest - at) * 2) : at; }, lately = Object.entries(state.went).sort((a, b) => b[1] - a[1])[0]?.[0];
   const row = CALLS.map((c, i) => ({ c, i, last: last(c) })).sort((a, b) => (a.c.route === lately) - (b.c.route === lately) || a.last - b.last || a.i - b.i);
   for (const { c } of row) { const it = make(c); if (it) return it; }
   return shop;
@@ -108,7 +113,7 @@ export function shown(state, it, today, now = Date.now()) {
 /** Pure. She has gone into a room, called or not. `part`: the story in it, or the act. */
 export function gone(state, route, part = '', now = Date.now()) {
   const s = cleanCalls(state), id = s.now?.id.split(':')[0], call = byId.get(id); s.went[route] = now;
-  for (const c of CALLS) if (c.route === route && (!c.params || partOf(c.params) === part)) s.at[c.id] = now;
+  for (const c of CALLS) if (isFor(c, route, part)) s.at[c.id] = now;
   if (call?.route === route || s.now?.id === 'moon' && ['day-book', 'moonpath'].includes(route)) s.now = null; return s;
 }
 

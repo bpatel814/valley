@@ -5,11 +5,13 @@ import { laughFor } from '../audio/room-sounds.js';
 // goes there, something happens because of what it says, and there it stays: she finds it at
 // Ba's, on the boat, on Daddy, over the door and on the cake tomorrow.
 //
-// Nothing asks in words. An empty place shows where a sign would hang; a full one shows the
+// It asks her once, as soon as they are all there, and shows her once more how it is done. After that
+// they only fidget. An empty place holds up an empty sign; a full one shows the
 // word that is there now. The word itself was counted and kept before any of this began.
 import { Stage, picture } from './along/stage.js';
 import { signOf, icingOf } from './word-places.js';
 import { Patience } from './patience.js';
+import { snowySeason } from '../data/season.js';
 import { whatHappens, COMES, HERE, poseFor, poseArt, POSE_SIZE } from './ba/plan.js';
 import { housePicture, HOUSE, CAKE, door, cake } from './word-where-more.js';
 
@@ -44,7 +46,7 @@ export class WhereTo {
   /** o: { word, marks, picture: Image of the thing itself, person, there: { [place]: { word, marks } },
    *  calm, play(name), sayWord(), chosen(spot), show(), done(spot) } */
   constructor(host, o) {
-    this.o = o; this.voice = voiceOf(o.word); this.phase = 'load'; this.img = {}; this.taps = 0; this.patience = new Patience(7000, 9000); this.shown = 0; this.ring = null;
+    this.o = o; this.voice = voiceOf(o.word); this.phase = 'load'; this.img = {}; this.taps = 0; this.patience = new Patience(2200, 9000); this.shown = 0; this.asked = 0; this.ring = null;
     this.canvas = document.createElement('canvas'); this.canvas.className = 'wr-where'; this.canvas.setAttribute('aria-label', 'Choose where your word goes'); host.append(this.canvas); this.host = host;
     this.s = new Field(this.canvas, { calm: o.calm, play: name => o.play(name) }); this.places = PLACES.filter(p => p !== 'dada' || whatHappens(o.word, 'dada'));
     for (const [type, kind] of [['pointerdown', 'down'], ['pointermove', 'move'], ['pointerup', 'up'], ['pointercancel', 'cancel']]) this.canvas.addEventListener(type, e => this.pointer(kind, e));
@@ -52,7 +54,7 @@ export class WhereTo {
   async start() {
     const did = whatHappens(this.o.word, 'dada'), more = did?.kind === 'become' ? { act: file(did.art), ...(did.prop && !did.prop.endsWith('.svg') ? { prop: file(did.prop) } : {}) } : did?.kind === 'comes' ? { guest: file(poseArt(did.guest, poseFor(did.guest, 'cheer'))) } : {};
     const ba = whatHappens(this.o.word, 'ba'); if (ba?.kind === 'become') more.baact = file(ba.art);
-    const load = list => Promise.all(list.map(async ([key, path]) => { this.img[key] = await picture(path); })); await load(FIRST.map(key => [key, ART[key]]));
+    const load = list => Promise.all(list.map(async ([key, path]) => { this.img[key] = await picture(key === 'house' && snowySeason() ? path + '-snow' : path); })); await load(FIRST.map(key => [key, ART[key]]));
     if (!this.canvas) return; this.did = did; this.rest = load(Object.entries({ ...ART, ...more }).filter(([key]) => !FIRST.includes(key))); this.layout(); this.set();
     let last = performance.now(); const frame = now => { this.raf = requestAnimationFrame(frame); this.tick(Math.min(50, now - last)); last = now; }; this.raf = requestAnimationFrame(frame);
   }
@@ -87,15 +89,19 @@ export class WhereTo {
   marksOn(g) {
     const s = this.s; if (this.phase === 'choose') this.hang();
     if (this.phase === 'choose') for (const p of this.places) {
-      const a = this.at[p]; if (a.alpha < 1) continue; const q = this.spotOn(p), lit = this.over === p ? 1 : .72 + .28 * Math.sin(s.t / 300 + this.places.indexOf(p) * 1.4), w = q.w * s.u, h = q.h * s.u; g.save(); g.translate(s.X(q.x), s.Y(q.y)); g.lineWidth = Math.max(3, s.u * .5); g.strokeStyle = '#ffb21f'; g.globalAlpha = lit;
-      if (this.over === p) { g.shadowColor = '#ffdf7a'; g.shadowBlur = 22; } g.setLineDash?.([s.u * 1.5, s.u * 1.1]); if (!a.old) { g.fillStyle = 'rgba(255,250,232,.72)'; } g.beginPath(); if (g.roundRect) g.roundRect(-w / 2, -h / 2, w, h, s.u * 1.4); else g.rect(-w / 2, -h / 2, w, h); if (!a.old) g.fill(); g.stroke(); g.restore();
+      const a = this.at[p]; if (a.alpha < 1) continue; const q = this.spotOn(p), over = this.over === p, breath = this.o.calm ? 1 : 1 + .025 * Math.sin(s.t / 300 + this.places.indexOf(p) * 1.4), w = q.w * s.u, h = q.h * s.u; g.save(); g.translate(s.X(q.x), s.Y(q.y)); g.scale(breath * (over ? 1.08 : 1), breath * (over ? 1.08 : 1));
+      if (over) { g.shadowColor = '#ffcf4d'; g.shadowBlur = 24; } g.beginPath(); if (g.roundRect) g.roundRect(-w / 2, -h / 2, w, h, s.u * 1.4); else g.rect(-w / 2, -h / 2, w, h);
+      // A sign nobody has written on: pale and whole, in front of whatever it hangs on, with a dark edge that shows on a straw roof and on a shirt alike.
+      if (!a.old) { g.fillStyle = 'rgba(255,251,238,.94)'; g.fill(); g.shadowBlur = 0; } g.lineJoin = 'round'; g.lineWidth = Math.max(5, s.u * .82); g.strokeStyle = '#fffaf0'; g.stroke(); g.setLineDash?.([s.u * 1.5, s.u * 1.1]); g.lineWidth = Math.max(3, s.u * .5); g.strokeStyle = over ? '#e07b00' : '#7a4a22'; g.stroke(); g.restore();
     }
     this.front?.(g); const r = this.ring?.(); if (r) { const t = s.t % 1500 / 1500; g.save(); g.globalAlpha = .9 * (1 - t); g.lineWidth = 8; g.strokeStyle = '#fff'; g.beginPath(); g.arc(s.X(r.x), s.Y(r.y), s.u * (r.r || 9) * (.8 + .5 * t), 0, 7); g.stroke(); g.strokeStyle = '#f0a21c'; g.lineWidth = 3; g.stroke(); g.restore(); }
   }
   /** They would each like it. One at a time, and quietly; and now and then the sign shows the way itself. */
   waiting(dt) {
-    const s = this.s; this.next = (this.next ?? 1500) - dt; if (this.next < 0) { this.next = 1900; const a = this.at[this.places[(this.turn = (this.turn ?? -1) + 1) % this.places.length]]; if (a && !a.busy) { a.busy = true; void s.script(async () => { await s.hop(a, {}, { high: 4, ms: 340 }); a.busy = false; }); } }
-    if (this.patience.tick(dt, 'choose', !!this.held || !!this.showing)) { this.shown++; this.showing = true; const p = this.places[this.shown % this.places.length], g = this.sign; void s.script(async () => { const q = this.spotOn(p); this.over = p; await s.to(g, { x: q.x, y: q.y + 6, h: g.full * .7 }, 900); await s.wait(350); this.over = null; await s.to(g, { x: g.hx, y: g.hy, h: g.full }, 700); this.showing = false; }); }
+    // It asks when the last of them has come up, and again, once, with the second showing.
+    const s = this.s; if (!this.asked) { this.quiet = (this.quiet || 0) + dt; if (this.quiet > 1500 + this.places.length * 110) { this.asked = 1; this.o.ask?.(); this.patience.touch(); } }
+    this.next = (this.next ?? 1500) - dt; if (this.next < 0) { this.next = 1900; const a = this.at[this.places[(this.turn = (this.turn ?? -1) + 1) % this.places.length]]; if (a && !a.busy) { a.busy = true; void s.script(async () => { await s.hop(a, {}, { high: 4, ms: 340 }); a.busy = false; }); } }
+    if (this.patience.tick(dt, 'choose', !!this.held || !!this.showing)) { this.shown++; this.showing = true; if (this.shown === 2) this.o.ask?.(); const p = this.places[this.shown % this.places.length], g = this.sign; void s.script(async () => { const q = this.spotOn(p); this.over = p; await s.to(g, { x: q.x, y: q.y + 6, h: g.full * .7 }, 900); await s.wait(350); this.over = null; await s.to(g, { x: g.hx, y: g.hy, h: g.full }, 700); this.showing = false; }); }
   }
 
   // ------------------------------------------------------------------ her hand

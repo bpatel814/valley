@@ -388,6 +388,10 @@ export const COUNTER_LINES = {
   "call_boat": "The boat is ready! Come and sail!",
   "call_toys": "Can you find me a toy?",
   "call_paint": "Bear wants to ride! Can you draw him a line?",
+  // What she made last stands on the first page. It runs ahead of her to the village green (js/next/hers.js).
+  "home_lives": "Look! This is where it lives!",
+  // Her word is finished, and six places would like it (js/next/word-where.js).
+  "word_where": "Where shall we put it?",
   // The toy machine: somebody wants a toy, her own go on the glass.
   "toy_copy": "Let's copy this toy!",
   "toy_yours": "Now one of your toys! Press it on the glass!",

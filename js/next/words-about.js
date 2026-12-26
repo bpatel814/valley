@@ -14,6 +14,7 @@ import { loadBa } from './ba/save.js';
 import { COMES, whatHappens } from './ba/plan.js';
 import { pictureOf } from './entry.js';
 import { HOSTS } from './whereabouts.js';
+import { snowySeason } from '../data/season.js';
 import { prefersReducedMotion } from '../world/scene.js';
 import sfx from '../audio/sfx.js';
 import speech from '../audio/speech.js';
@@ -62,7 +63,7 @@ const say = word => { if (!speech.isSpeaking()) void speech.word(word); }, sound
 
 /** Whose house is it? Knock, and they come out and say so, and go in again. */
 export async function houseOf(sign) {
-  const img = await picture('next/words/house'); if (!img) return null; const el = node('button', 'next-house'), body = node('span', 'next-body'), paper = node('canvas', 'next-house-pic'), g = paper.getContext('2d'), who = thingOf(sign.word, 'next-house-who'); el.type = 'button'; el.dataset.word = sign.word; el.setAttribute('aria-label', 'Knock. ' + sign.word + ' is on the door');
+  const img = await picture(snowySeason() ? 'next/words/house-snow' : 'next/words/house'); if (!img) return null; const el = node('button', 'next-house'), body = node('span', 'next-body'), paper = node('canvas', 'next-house-pic'), g = paper.getContext('2d'), who = thingOf(sign.word, 'next-house-who'); el.type = 'button'; el.dataset.word = sign.word; el.setAttribute('aria-label', 'Knock. ' + sign.word + ' is on the door');
   paper.width = 640; paper.height = 506; const draw = open => { if (!g) return; g.setTransform(1, 0, 0, 1, 320, 506); g.clearRect(-320, -506, 640, 506); housePicture(g, 640 / HOUSE.w, img, { open }); }; draw(0);
   const [dy, w, h, dx] = HOUSE.sign; body.append(paper); hang(body, sign.marks, { x: 50 + dx / HOUSE.w * 100, y: 100 - dy / HOUSE.h * 100, w: w / HOUSE.w * 100, h: h / HOUSE.h * 100, shape: 506 / 640 }); if (who) { who.hidden = true; body.append(who); } el.append(body);
   const swing = (from, to, ms = 190) => prefersReducedMotion() ? draw(to) : new Promise(done => { const t0 = performance.now(), step = t => { const u = Math.max(0, Math.min(1, (t - t0) / ms)); draw(from + (to - from) * u); if (u < 1 && el.isConnected) requestAnimationFrame(step); else done(); }; requestAnimationFrame(step); });

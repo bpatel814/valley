@@ -1822,7 +1822,9 @@
     "shop_name_sauce",
     "shop_squeeze",
     "day_open",
-    "story_glasses_share"
+    "story_glasses_share",
+    "home_lives",
+    "word_where"
   ],
   "entries": {
     "beach_picnic_choose": {
@@ -30384,6 +30386,38 @@
       "engine": "Gemini TTS",
       "voice": "Sulafat",
       "source": "Generated guide, no personal recordings"
+    },
+    "home_lives": {
+      "file": "pack/home_lives.mp3",
+      "text": "Look! This is where it lives!",
+      "textHash": "77d16e74a337ede997179d867270af0f38cb2d0733cdd6b80dde5da73d18de8c",
+      "synthesisText": "Look! This is where it lives!",
+      "synthesisTextHash": "77d16e74a337ede997179d867270af0f38cb2d0733cdd6b80dde5da73d18de8c",
+      "audioHash": "e1c275ad67367130da062e9b5b67fd9849e53ceb5d768318f434f6932dc1187e",
+      "durationMs": 2457,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -9.7,
+      "rmsDbfs": -22.7,
+      "engine": "Gemini TTS",
+      "voice": "Sulafat",
+      "source": "Generated guide, no personal recordings"
+    },
+    "word_where": {
+      "file": "pack/word_where.mp3",
+      "text": "Where shall we put it?",
+      "textHash": "a405f0a32e3ae4ccad5637d4f8c6b581eaede954418f215ddbe848c891ba3001",
+      "synthesisText": "Where shall we put it?",
+      "synthesisTextHash": "a405f0a32e3ae4ccad5637d4f8c6b581eaede954418f215ddbe848c891ba3001",
+      "audioHash": "e50bf3b162baf518ad91da9acc9c8d8fdd7b06ad14a96c57008a9b32ec486450",
+      "durationMs": 1420,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -11.0,
+      "rmsDbfs": -23.6,
+      "engine": "Gemini TTS",
+      "voice": "Sulafat",
+      "source": "Generated guide, no personal recordings"
     }
   },
   "errors": {},
@@ -33251,6 +33285,14 @@
       ],
       "at": "2026-12-25",
       "reason": "release 40: small lines"
+    },
+    {
+      "keys": [
+        "home_lives",
+        "word_where"
+      ],
+      "at": "2026-12-25",
+      "reason": "release 41: home and names"
     }
   ]
 }

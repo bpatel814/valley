@@ -38,8 +38,10 @@ import { backHome } from './asks.js';
 import { cast, seats, HOSTS } from './whereabouts.js';
 import { greenArt, shapeOf } from './square-plan.js';
 import { miniParty, labelOf } from './party/mini.js';
-import { needsOf, isReady, missing, inSeason } from './party/plan.js';
+import { needsOf, isReady, missing, inSeason, dayOf } from './party/plan.js';
 import { choose, shown, gone, partOf, changeCalls, loadCalls, whoIsNext } from './calls.js';
+import { newestThing, addHers, landHers } from './hers.js';
+import { laughedAt, addAgain, rollAway } from './again.js';
 
 import { saveParty, stages } from './party/save.js';
 import { shopPicture, pictureOf, closeNews } from './entry.js';
@@ -47,6 +49,7 @@ import { nextHomeOn } from './pref.js';
 
 const ART = 'assets/art/final/';
 const STANDS_FOR = { bear: 'visitor', daybook: 'customer' }; // at night, where somebody stood by day
+const ASIDE = { party: 'party2', party2: 'party3' }; // while somebody has come to fetch her, or something else is worth doing, the stages make room
 const FIRST_HINT_MS = 4500, HINT_EVERY_MS = 9000, REVEAL_WAIT_MS = 1500;
 const PENCIL = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M12 52 17 36 44 9q4-4 8 0l3 3q4 4 0 8L28 47Z" fill="#ffd34d" stroke="#5a3a2c" stroke-width="4" stroke-linejoin="round"/><path d="m12 52 5-16 11 11Z" fill="#fff3dc" stroke="#5a3a2c" stroke-width="4" stroke-linejoin="round"/><path d="m38 15 11 11" stroke="#5a3a2c" stroke-width="4"/></svg>';
 const node = (tag, cls) => { const n = document.createElement(tag); n.className = cls; return n; };
@@ -54,8 +57,8 @@ let visits = 0, visitsOn = ''; // how often she has come home since the game was
 let fromTheMoon = false; // she has just walked Bear home, or read her book by the moon: the valley is still asleep
 let left = null; // the page she went out from, and when: a room's door brings her back to it, not to the shop
 bus.on('screen:leave', ({ id } = {}) => { if (id === 'welcome' || id === 'party') left = null; fromTheMoon = id === 'moonpath' || id === 'day-book' && asleep; if (id !== 'next-home') asleep = false; });
-let cameFrom = ''; // the room she has just come home from
-bus.on('screen:enter', ({ id, params } = {}) => { if (id === 'next-home' || id === 'map' || id === 'welcome') return; cameFrom = id; if (nextHomeOn()) void changeCalls(state => gone(state, id, partOf(params))); });
+let cameFrom = '', playedPart = ''; // the room she has just come home from, and which story or act it was
+bus.on('screen:enter', ({ id, params } = {}) => { if (id === 'next-home' || id === 'map' || id === 'welcome') return; cameFrom = id; playedPart = partOf(params); if (nextHomeOn()) void changeCalls(state => gone(state, id, partOf(params))); });
 let greeted = ''; // the customer she has already been told about
 let missedHim = 0; // how often she went into a room before Daddy had got to the funny part
 let saidToday = ''; // the one thing that has already been named for her today
@@ -76,7 +79,7 @@ export function customerFor(turn) { return CUSTOMERS[((turn % CUSTOMERS.length) 
 // arrow and goes on down the road, page after page. Drawn on the same four pages as the places.
 const TRAILS = {
   wide: { main: 'M436 834C470 760 544 700 540 606L652 606C660 690 736 752 784 834Z', side: ['M690 716C860 640 1030 636 1196 616'], road: ['M-16 616C180 590 330 604 520 590S930 548 1196 616'] },
-  tall: { main: 'M330 1196C392 1060 352 890 354 736L486 736C490 880 540 1040 520 1196Z', side: ['M490 900C590 850 720 850 836 822'], road: ['M-16 822C150 760 330 776 470 760S700 770 836 822'] },
+  tall: { main: 'M330 1196C392 1070 352 910 354 762L486 762C490 900 540 1050 520 1196Z', side: ['M490 900C590 850 720 850 836 822'], road: ['M-16 822C150 760 330 776 470 760S700 770 836 822'] },
   phone: { main: 'M128 856C166 740 160 620 168 480L244 480C246 610 256 730 236 856Z', side: ['M224 700C280 672 340 690 404 684'], road: ['M-14 684C90 650 250 664 404 684'] },
   short: { main: 'M334 398C364 366 394 334 396 298L462 298C466 334 498 366 532 398Z', side: ['M488 346C640 318 760 306 852 290'], road: ['M-10 290C160 262 420 280 560 262S760 262 854 290'] },
 };
@@ -96,7 +99,7 @@ function trails(host, pageName, page, width, height, snowy, first) {
 export const home = {
   id: 'next-home',
   async mount(host, params = {}) {
-    this._alive = true; this._leaving = this._bringing = this._joking = this._homeSeen = this._wordsUp = false;
+    this._alive = true; this._leaving = this._bringing = this._joking = this._homeSeen = this._wordsUp = this._going = this._hersFresh = false;
     this._offs = []; this._timers = []; this._chars = []; this._urls = [];
     this._spots = []; this._pageName = '';
     backHome(); // wherever she had been sent, she is home now
@@ -120,9 +123,9 @@ export const home = {
     const registered = new Set(router.registered());
     this._open = route => VALLEY_DOORS.includes(route) || (registered.has(route) && isPreviewRouteEnabled(route) && settings.isActivityEnabled(route));
     this._dailyVisit = loadMapVisit();
-    const [now, state, next] = await Promise.all([readHome(this._child), loadCalls(), settledWithin(whoIsNext({ winter: christmasActive(settings.get()) }), 1500)]);
+    const [now, state, next, made, funny] = await Promise.all([readHome(this._child), loadCalls(), settledWithin(whoIsNext({ winter: christmasActive(settings.get()) }), 1500), newestThing(), laughedAt()]);
     if (!this._alive) return;
-    this._now = now;
+    this._now = now; this._made = made;
     if (visitsOn !== session.today()) { visitsOn = session.today(); visits = missedHim = 0; }
     visits++;
     this._calls = state; this.whoIsHere(state, next || {});
@@ -135,6 +138,7 @@ export const home = {
     this.addMoon();
     this.hangPictures();
     if (BEND_PLACES.some(place => doorNow(place, this._open))) { this.buildScene('bend', BEND_PLACES); this.addPeek(); }
+    addHers(this, cameFrom); addAgain(this, funny);
     const extras = EXTRA_ROUTES.filter(this._open).map(route => ({ id: route, route, label: VALLEY_THINGS[route]?.label || route, sound: 'tap' }));
     for (let i = 0; i < extras.length; i += EXTRAS_PER_PAGE) this.buildScene('more' + (i / EXTRAS_PER_PAGE + 1), extras.slice(i, i + EXTRAS_PER_PAGE));
 
@@ -179,11 +183,12 @@ export const home = {
     this._asked = guest ? [this._waiting.who, guest.art(guest.ask).replace(ART, ''), this._waiting.good] : customerFor(days);
     const who = this._now.wentHome?.who, out = new Set([who].filter(Boolean)); this._guest = this._asked[0];
     // Where a party has begun, or its days have come, its stage stands on the path. Any other one waits until it is its turn.
+    const old = now => !!now.held && now.held !== dayOf(seasonNow()); this._over = new Set(all.filter(old).map(now => now.id)); // given on another day, and still there to do again: its host comes and goes
     const up = now => now.held || Object.keys(now.made).length > 0 || season(now) || this._now.stage;
-    for (const now of all) if (up(now)) out.add(HOSTS[now.id]);
+    for (const now of all) if (up(now) && now.id !== 'newyear' && !old(now)) out.add(HOSTS[now.id]); // Daddy walks about: he leaves his rocket for a moment to come and fetch her
     const it = this._today = choose({ state, first: !this._now.shop.served, parties: all.map(now => ({ ...now, season: season(now) })), minutes: session.elapsedMs() / 60000,
       guest: !!who && cameFrom === 'corner-shop', today, open: route => route === 'party' ? all.length > 0 : route === 'corner-shop' || this._open(route), free: id => !out.has(id), patient: next.patient, iceGuest: next.iceGuest, buyer: next.buyer });
-    this._stages = all.filter(now => up(now) || it.party === now.id);
+    this._stages = all.filter(now => up(now) || it.party === now.id).sort((a, b) => (b.id === it.party) - (a.id === it.party)); // the one to do is the big one
     // One caller at a time: her customer stands at the counter while the shop is the thing to do. Else he has gone in out of the cold.
     this._waits = it.id === 'shop'; this._here = { customer: this._waits ? this._guest : '', guest: who || '', caller: it.face?.who || '', party: this._stages[0]?.id || '', also: this._stages[1]?.id || '' };
     this._cast = cast({ ...this._here, january: uttarayanActive(settings.get()), givers: this._now.wentHome || it.face || !this._now.shop.served ? [] : visitorsFrom() }); // one visitor at a time
@@ -191,11 +196,12 @@ export const home = {
   /** The painted ones who come and go: whose party it is, Chellar in his basket, Bear on his bridge. */
   seat() {
     if (!this.root) return;
-    const at = seats({ ...this._here, night: this.root.classList.contains('is-night'), lantern: !!this._bear });
+    const water = this._scenes[this._page]?.name === 'creek', there = id => water && this._over?.has(id) ? '' : id;
+    const at = seats({ ...this._here, party: there(this._here.party), also: there(this._here.also), night: this.root.classList.contains('is-night'), lantern: !!this._bear, water });
     this.root.querySelector('.next-party-door[data-stage="' + this._here.also + '"] .npm-host')?.classList.toggle('is-out', !at.stage2);
     // At night Chellar sleeps on the path by her shop, and his basket down the road is empty.
     const asleep = this.root.classList.contains('is-night'); this._nap?.classList.toggle('is-out', !at.basket);
-    for (const [cls, here] of [['.npm-host', at.stage], ['.next-cat', at.basket && !asleep], ['.next-way-bear', at.bridge]]) this.root.querySelector(cls)?.classList.toggle('is-out', !here);
+    for (const [cls, here] of [['.npm-host', at.stage], ['.next-cat', at.basket && !asleep], ['.next-way-bear', at.bridge], ['.next-again-daddy', at.doorway]]) this.root.querySelector(cls)?.classList.toggle('is-out', !here);
   },
   buildScene(name, places) {
     this._scenes ||= [];
@@ -313,7 +319,7 @@ export const home = {
     if (place.id === 'doctor') { add('doctor/door.webp', 'next-art'); add('doctor/rayna-welcome.webp', 'next-doctor'); return null; }
     if (place.id === 'boat') { add('riverlight/door.webp', 'next-art'); return null; }
     const spec = VALLEY_THINGS[place.looks || place.route] || place;
-    if (spec.art) body.append(pictureOf(spec.art, 'next-art'));
+    if (spec.art) body.append(pictureOf(place.id === 'ba' && this.root.classList.contains('is-snowy') ? ART + 'home/family-house-snow.webp' : spec.art, 'next-art'));
     for (const layer of spec.layers || []) body.append(pictureOf(layer, 'next-art'));
     if (place.id === 'draw' && this._now.pictures[0]) { const paper = node('span', 'next-clip'); paper.append(this.pictureImage(this._now.pictures[0])); body.append(paper); }
     if (place.id === 'paint') { const row = this._now.pictures[1] || this._now.pictures[0]; if (row) { const easel = node('span', 'next-easel'); easel.append(this.pictureImage(row)); body.append(easel); } }
@@ -386,7 +392,7 @@ export const home = {
     const body = node('span', 'next-body'), pose = pictureOf(face.art, 'next-art'); body.append(pose);
     if (face.cloud) { const rain = node('span', 'next-rain'); rain.append(pictureOf(ART + 'next/stories/cloud.webp'), ...Array.from({ length: 6 }, () => node('i', ''))); body.append(rain); }
     if (call.wish) { const wish = node('span', 'next-wish'); wish.append(...(call.wish === 'cone' ? ['strawberry', 'cone'].map(part => pictureOf(ART + 'ice-cream-shop/' + part + '.webp', 'is-' + part)) : [pictureOf(call.wish)])); body.append(wish); }
-    el.classList.toggle('is-beside', this._stages.length > 0); el.append(body); this.answerTaps(el, { id: 'caller', route: call.route, sound: { bear: 'tiny_peep', chellar: 'meow', kitten: 'meow', kitty: 'meow', caterpillar: 'nibble', spark: 'giggle', pip: 'tiny_peep' }[face.who] || laughFor(face.who), params: call.params }, null, body);
+    el.append(body); this.answerTaps(el, { id: 'caller', route: call.route, sound: { bear: 'tiny_peep', chellar: 'meow', kitten: 'meow', kitty: 'meow', caterpillar: 'nibble', spark: 'giggle', pip: 'tiny_peep' }[face.who] || laughFor(face.who), params: call.params }, null, body);
     this._scenes[0].field.append(el); this._caller = el; this._spots.push({ scene: 'home', id: 'caller', el });
   },
   /** The one thing that stands in the light, as an element. */
@@ -398,7 +404,7 @@ export const home = {
    * and then the one thing worth doing says so, once. One after the other, never two at a time. */
   async homecoming() {
     const here = () => this._alive && !this._leaving && !this.root.classList.contains('is-night');
-    await this.bringIn(); if (!here() || this._page || this._homeSeen) return;
+    await this.bringIn(); await landHers(this); if (here() && playedPart === 'chase') { playedPart = ''; await rollAway(this); } if (!here() || this._page || this._homeSeen) return;
     this._homeSeen = true; const it = this._today, today = session.today(); void changeCalls(was => shown(was, it, today));
     try { if (await this.daddyComes(this._calls)) { await new Promise(done => this._timers.push(setTimeout(done, 900))); if (!here()) return; } } catch (e) { console.info('[home] no joke today', e?.name); }
     void this.wordsAbout();
@@ -559,7 +565,7 @@ export const home = {
     this._nap?.remove(); this._nap = null; this._spots = this._spots.filter(spot => spot.id !== 'nap');
     if (on) { const nap = this._nap = node('span', 'next-nap'); nap.append(pictureOf(ART + 'hide/resting-cat.webp', 'next-art')); this._scenes[0].field.append(nap); this._spots.push({ scene: 'home', id: 'nap', el: nap }); this.arrange(); }
     this._bear?.remove(); this._spots = this._spots.filter(spot => spot.id !== 'bear'); this._bear = null;
-    this.seat();
+    if (this._caller) this.arrange(); else this.seat();
     if (!on || quiet || !this._canWalkBear) return;
     const bear = this._bear = node('button', 'next-bear'); bear.type = 'button'; bear.setAttribute('aria-label', 'Walk Bear home');
     bear.append(pictureOf(ART + 'home/plush_bear_idle.webp'));
@@ -578,10 +584,10 @@ export const home = {
     if (!width || !height) return;
     const page = pageFor(width, height);
     const pageName = ['wide', 'tall', 'phone', 'short'].find(name => page === pageFor(...{ wide: [1180, 820], tall: [820, 1180], phone: [390, 844], short: [844, 390] }[name]));
-    root.dataset.page = pageName;
+    root.dataset.page = pageName; const aside = this._caller && !root.classList.contains('is-night') || this._stages?.length === 1 && this._today?.kind !== 'party'; // only the stage that is the thing to do stands in the middle
     for (const spot of this._spots) {
       const sheet = page[spot.scene] || null;
-      const wanted = sheet ? sheet[spot.id === 'caller' && this._party ? 'caller2' : STANDS_FOR[spot.id] || spot.id] : gridSpot(page, spot.index);
+      const wanted = sheet ? sheet[(aside && ASIDE[spot.id]) || STANDS_FOR[spot.id] || spot.id] : gridSpot(page, spot.index);
       if (!wanted) { spot.el.hidden = true; continue; }
       const { x, y, w, h } = placeOn(page, wanted, width, height);
       Object.assign(spot.el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px', zIndex: String(2 + Math.round(wanted.foot / page.h * 100)) });
@@ -596,7 +602,7 @@ export const home = {
   },
 
   // ---- Moving along the valley --------------------------------------------------
-  turnTo(index, { quiet = false, dx = 0 } = {}) {
+  turnTo(index, { quiet = false, dx = 0, carried = false } = {}) {
     if (!this._alive || index < 0 || index >= this._scenes.length || (index === this._page && !quiet)) return;
     const from = quiet ? -1 : this._page;
     this._page = index; this.root.dataset.at = index; this.root.dataset.stop = this._scenes[index].name;
@@ -604,9 +610,9 @@ export const home = {
     if (!quiet && index) sfx.play('whoosh');
     this._scenes.forEach((scene, i) => { scene.el.classList.toggle('is-here', i === index); scene.el.inert = i !== index; });
     this.root.classList.toggle('is-away', index > 0);
-    this._back.hidden = index === 0; this._prev.hidden = index < 2;
+    this._back.hidden = index === 0; this._prev.hidden = index < 2; if (!quiet) this.seat();
     this._next.hidden = index >= this._scenes.length - 1;
-    const name = this._scenes[index].name; if (name === 'bend') this.openSquare(true); else if (name === 'lane') this._timers.push(setTimeout(() => { if (this._alive) this.openSquare(); }, 900));
+    const name = this._scenes[index].name; if (name === 'bend') this.openSquare(!carried); else if (name === 'lane') this._timers.push(setTimeout(() => { if (this._alive) this.openSquare(); }, 900));
     if (!index && !quiet) this._timers.push(setTimeout(() => void this.homecoming(), 700)); // something may still be waiting to be carried in, and somebody to say something
     const gear = document.getElementById('parent-entry'); if (gear) gear.classList.toggle('is-set-aside', index > 0);
     // The next stop is painted before she pulls it in, so it never comes in empty.
@@ -661,7 +667,7 @@ export const home = {
     let timer = 0, turn = 0, moved = 0; this._said ||= 0;
     const most = visits > 1 ? 1 : 2;
     const wait = ms => { clearTimeout(timer); timer = setTimeout(show, ms); };
-    const blocked = () => this._leaving || this._joking || this.root.classList.contains('is-night') || document.hidden || router.isMoving() || session.isBreakLocked() || document.querySelector('dialog[open], .kite-rooftop, .play-entry-cover, .rv-adult-gate');
+    const blocked = () => this._leaving || this._going || this._joking || this.root.classList.contains('is-night') || document.hidden || router.isMoving() || session.isBreakLocked() || document.querySelector('dialog[open], .kite-rooftop, .play-entry-cover, .rv-adult-gate');
     const show = () => {
       if (!this._alive) return;
       if (blocked()) { wait(HINT_EVERY_MS); return; }
@@ -733,7 +739,7 @@ export const home = {
     this._urls?.forEach(url => URL.revokeObjectURL(url));
     this._mute?.destroy?.();
     this._offs = []; this._timers = []; this._chars = []; this._urls = []; this._spots = []; this._scenes = [];
-    this._party = this._mini = null; this.root = this._hand = this._customer = this._caller = this._moon = this._bear = this._nap = this._treeVisitor = this._now = this._today = this._calls = this._slides = null; this._said = 0; cameFrom = '';
+    this._party = this._mini = null; this.root = this._hand = this._customer = this._caller = this._moon = this._bear = this._nap = this._treeVisitor = this._hers = this._made = this._now = this._today = this._calls = this._slides = null; this._said = 0; cameFrom = '';
   },
 };
 export default home;

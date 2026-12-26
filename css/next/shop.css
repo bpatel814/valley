@@ -355,3 +355,12 @@ html.reduced-motion .mk *, html.reduced-motion .mk *::after { animation-duration
 /* two wishes she is thinking of: bubbles that come up out of her own head, not goods on a card */
 .mk .mk-treats .mk-treat { width: auto; height: min(calc(var(--counter) * .6), 42vw); aspect-ratio: 1; top: calc(var(--counter) * .3); border-radius: 50%; background: radial-gradient(circle at 42% 32%, #fff, #ffeaf4 78%); box-shadow: 0 8px 0 rgba(91, 64, 51, .28); } .mk-treats .mk-treat[data-i="0"] { left: auto; right: 52%; } .mk-treats .mk-treat[data-i="1"] { left: 52%; top: calc(var(--counter) * .2); }
 .mk-treat::before, .mk-treat::after { content: ''; position: absolute; border-radius: 50%; border: 5px solid #5b4033; background: #fff; } .mk-treat::before { width: 17%; height: 17%; bottom: -14%; right: 6%; } .mk-treat::after { width: 9%; height: 9%; bottom: -29%; right: -2%; } .mk-treat[data-i="1"]::before { right: auto; left: 34%; bottom: -19%; } .mk-treat[data-i="1"]::after { right: auto; left: 38%; bottom: -36%; }
+
+/* Her present is at the party already, and so could she be: the small stage from her first page (party/mini.js), on the counter. */
+.mk .mk-party { position:absolute; left:65%; bottom:5%; width:min(30%,370px); aspect-ratio:640/592; translate:-50% 0; pointer-events:auto; } .mk-party .npm { position:absolute; inset:0; }
+.mk-party::before { content:''; position:absolute; inset:-22% -28% -12%; z-index:-1; background:radial-gradient(closest-side,#fffdf0,#fff3bfd9 52%,#fff3bf00); pointer-events:none; } .mk .mk-party { isolation:isolate; }
+.is-tall .mk-party { width:min(43%,410px); left:54%; bottom:7%; } .mk.is-left .mk-party { left:39%; } .mk.is-left.is-tall .mk-party { left:49%; }
+@media (prefers-reduced-motion:no-preference) { html:not(.reduced-motion) .mk-party { animation:mk-rise2 .5s cubic-bezier(.3,1.4,.5,1) .35s both; }
+  /* It has the counter to itself for a moment. Then the next ones come and stand behind it, and she may just as well serve them. */
+  html:not(.reduced-motion) .has-party .mk-waiting { animation:mk-later .5s ease-out 5.2s both; } @keyframes mk-later { from { opacity:0; translate:0 12%; visibility:hidden; } to { opacity:1; translate:0 0; visibility:visible; } } }
+.mk:has(.has-party) .mk-goal { visibility:hidden; } /* one thought at a time */

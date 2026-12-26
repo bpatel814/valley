@@ -59,7 +59,10 @@ const begun = p => !p.held && Object.keys(p.made).length > 0;
  * Pure. Which parties are up on the home page today.
  *  - one she has put anything into stays until it has been held, however long that takes, and
  *    whatever else comes: nothing she has started is ever taken away;
- *  - the day it is held it stays up, to do again; the next day it is over;
+ *  - the day it is held it stays up, to do again. Bear's and Chellar's go on standing there after that,
+ *    with everything she made for them, until she puts something into another one: their surprise is one
+ *    of the things she laughs at most, so she can always ask for the last one again;
+ *  - a season's party is over the next day, and the next one of hers can be begun beside an old one;
  *  - a season's party comes in its own days, once. If one of hers is still being made, the two
  *    stand side by side;
  *  - with neither, there is one of the others, the one she has not had for longest.
@@ -67,13 +70,14 @@ const begun = p => !p.held && Object.keys(p.made).length > 0;
  */
 export function arrange(save, date) {
   const today = dayOf(date), all = [save.now, save.also, ...[...(save.waiting || [])].reverse()].filter((p, i, list) => p && list.findIndex(q => q?.id === p.id) === i);
-  const over = all.filter(p => p.held && p.held !== today), past = [...(save.past || []), ...over.map(p => ({ id: p.id, day: p.held }))].slice(-12), here = all.filter(p => !over.includes(p));
+  const old = all.filter(p => p.held && p.held !== today), busy = all.some(p => begun(p) || p.held === today),
+    again = busy ? null : old.filter(p => !PARTIES[p.id]?.from).sort((a, b) => (b.held > a.held) - (b.held < a.held))[0] || null, over = old.filter(p => p !== again), past = [...(save.past || []), ...over.map(p => ({ id: p.id, day: p.held }))].slice(-12), here = all.filter(p => !over.includes(p));
   const lately = id => [...past].reverse().find(p => p.id === id)?.day || '', fresh = id => here.find(p => p.id === id) || { id, made: {}, visits: 0, day: '', held: '', times: 0 };
   const stays = here.filter(p => p.held || begun(p)), up = stays.slice(0, STAGES), waiting = stays.slice(STAGES).filter(begun).reverse();
   const season = SEASONAL.find(id => inSeason(id, date) && (!lately(id) || daysBetween(lately(id), today) > 60));
   if (season && up.length < STAGES && !stays.some(p => p.id === season)) up.push(fresh(season));
-  if (!up.length) {
-    const last = past.at(-1)?.id, free = ANY_DAY.filter(id => id !== last), idle = here.find(p => !PARTIES[p.id]?.from);
+  if (!up.length || up.length === 1 && up[0] === again) {
+    const last = again?.id || past.at(-1)?.id, free = ANY_DAY.filter(id => id !== last), idle = here.find(p => p !== again && !PARTIES[p.id]?.from);
     up.push(idle || fresh((free.length ? free : ANY_DAY).reduce((a, b) => (lately(b) < lately(a) ? b : a))));
   }
   const rank = p => !PARTIES[p.id]?.from ? 0 : inSeason(p.id, date) ? 2 : 1;

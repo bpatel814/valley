@@ -45,7 +45,7 @@ export function restoredParty(raw) {
 }
 /** The save, with today's party already standing in it, and the season's beside it if there are two. */
 export function today(save, date = seasonNow()) {
-  const { up, waiting, past } = arrange(save, date), now = up.find(p => p.id === save.now?.id) || up[0], also = up.find(p => p !== now);
+  const { up, waiting, past } = arrange(save, date), now = up.find(p => p.id === save.now?.id && (!p.held || p.held === dayOf(date))) || up.find(p => !p.held) || up[0], also = up.find(p => p !== now);
   Object.assign(save, { now, waiting, past }); if (also) save.also = also; else delete save.also;
   return save;
 }

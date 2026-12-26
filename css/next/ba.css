@@ -26,7 +26,7 @@
 .nb-hung::before { content:""; position:absolute; left:50%; top:-13px; width:10px; height:10px; margin-left:-5px; border-radius:50%; background:#8a5a34; box-shadow:inset 0 2px 0 #c99055; z-index:1; }
 .nb-hung img { width:100%; height:100%; object-fit:contain; background:#fffaf0; border:5px solid #a9672f; border-radius:7px; box-shadow:0 4px 8px #4a2e1855; box-sizing:border-box; }
 
-.nb-toran { position:absolute; left:11%; right:11%; top:1.5%; height:12%; z-index:3; pointer-events:none; }
+.nb-toran { position:absolute; left:14%; right:12.5%; top:1.5%; height:12%; z-index:3; pointer-events:none; }
 .nb-thread { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
 .nb-slot { position:absolute; width:4.6%; aspect-ratio:1; margin-left:-2.3%; margin-top:-1%; }
 .nb-leaf { position:absolute; left:34%; top:42%; width:32%; }
@@ -103,14 +103,19 @@
 @media (orientation:portrait) {
   .next-ba { --ph:32%; }
   .next-ba .nb-paint.is-tall { display:block; } .next-ba .nb-paint.is-wide { display:none; }
-  .nb-toran { left:3%; right:3%; top:10.8%; height:5.6%; }
+  .nb-toran { left:13%; right:3%; top:11.4%; height:5.4%; }
   .nb-shrine { left:6%; top:16%; width:48%; height:27%; } .nb-wall { left:57%; top:19%; width:38%; height:25%; }
   .nb-person { width:26%; margin-left:-13%; bottom:27%; } .nb-person--guest { bottom:25%; }
   .nb-person--ba, .nb-worn--ba { left:21%; } .nb-person--dada, .nb-worn--dada { left:79%; } .nb-person--guest, .nb-worn--guest { left:50%; }
   .nb-person--ba, .nb-person--dada { bottom:26%; } .nb-worn, .nb-worn--ba, .nb-worn--dada { bottom:calc(26% + var(--ph) * .27); }
   .nb-rug { left:6%; right:6%; bottom:3%; height:22%; flex-wrap:wrap; align-content:center; gap:10px 14px; }
   .nb-tag { width:clamp(92px,19vw,168px); height:clamp(54px,11vw,94px); } .nb-picture { width:clamp(74px,14vw,120px); } .nb-food { width:clamp(70px,14vw,116px); height:clamp(78px,15.6vw,130px); } .nb-flowers { width:clamp(72px,14vw,116px); }
-  .next-ba .fh-xmas-stocking, .next-ba.fh-room .fh-xmas-stocking-button { left:60%; top:44.5%; width:7.5%; height:8.4%; }
+  .next-ba .fh-xmas-stocking, .next-ba.fh-room .fh-xmas-stocking-button { left:58.5%; top:46.2%; width:7.8%; height:8.6%; }
+  /* Upright there is nothing on the wall for it: a wooden rail with three brass hooks, and it hangs on the first. */
+  .next-ba .fh-xmas-stocking-button::before { left:16%; top:-12%; width:215%; height:17px; border-radius:9px; background:radial-gradient(circle at 50% 50%,#fff0b8 0 3px,#dfa336 4px 6px,#8a5518 7px,transparent 8px) 0 0/33.33% 100%, linear-gradient(#b9753a,#8f4f22); box-shadow:0 0 0 2.5px #5e3412, 0 4px 5px #4a2e1870; }
+  /* The tree and what is under it stand in the corner on the bare floor, clear of her mat. */
+  .next-ba .fh-xmas-tree { left:.5%; bottom:21.8%; width:12.5%; height:15%; }
+  .next-ba.fh-room .fh-xmas-gifts { left:auto; right:1%; bottom:26.6%; width:8%; height:6%; }
 }
 @media (max-width:560px), (max-height:480px) { .nb-worn { width:86px; height:46px; margin-left:calc(-43px + var(--step, 0px)); } .nb-tagface { padding:5px 6px 5px 17px; border-width:2px; } .nb-tagface::before { left:5px; width:5px; height:5px; } .nb-tagface b { font-size:20px; } .nb-more { width:48px; height:48px; } .nb-count { font-size:52px; } }
 
@@ -173,6 +178,9 @@ html.reduced-motion .nb-body, html.reduced-motion .nb-toran { animation:none !im
 .nb-places { display:flex; gap:8%; width:58%; position:absolute; left:20%; bottom:24%; } .nb-places i { flex:1; height:6px; border-radius:4px; background:#c9a877; } .nb-tag--blank .nb-places + svg { position:absolute; width:34%; right:9%; top:8%; height:auto; }
 .is-one[data-wish=write] .nb-tag--blank, .nb-tag.is-wanted, .is-one[data-wish=picture] .nb-picture, .is-one[data-wish=food] .nb-food { animation:nb-wanted 1.9s ease-in-out infinite; }
 @keyframes nb-wanted { 50% { transform:translateY(-7px) scale(1.035); filter:drop-shadow(0 0 12px #ffd257); } }
+/* Orange on straw is nothing to find. Ba has laid them on a banana leaf, as flowers for the mandir are laid. */
+.nb-flowers { isolation:isolate; } .nb-flowers::before { content:''; position:absolute; z-index:-1; inset:-6% -13% -10%; background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 190' preserveAspectRatio='none'%3E%3Cpath d='M6 98C34 34 128 8 236 10c84 2 140 34 158 82-10 52-70 88-160 92C122 188 32 162 6 98Z' fill='%232f7d3d' stroke='%231d4f29' stroke-width='5'/%3E%3Cpath d='M14 97C50 48 134 24 236 25c74 2 124 26 144 67-60 8-250 12-366 5Z' fill='%23429a4f'/%3E%3Cg fill='none' stroke='%2377bf6c' stroke-width='2.5' opacity='.8'%3E%3Cpath d='M70 95 96 38M118 96l24-68M168 97l20-73M220 97l16-73M272 96l10-68M322 95l4-55M70 97l22 52M118 98l20 66M168 98l18 74M220 98l12 76M272 97l8 72M322 95v56'/%3E%3C/g%3E%3Cpath d='M4 98C120 104 290 102 396 92' fill='none' stroke='%23a5d98b' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat; filter:drop-shadow(0 6px 5px #4a2e1870); pointer-events:none; }
+.nb-flowers--ten::before { inset:-9% -10% -11%; }
 .nb-flowers--ten { width:min(38vw,430px); height:min(100%,170px); aspect-ratio:auto; display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); grid-template-rows:repeat(2,minmax(0,1fr)); gap:3px 2px; }
 .next-ba .nb-flowers--ten img:nth-child(n) { position:static; width:100%; height:100%; min-width:0; min-height:0; object-fit:contain; } .nb-flowers--ten img.is-gone { visibility:hidden; }
 .is-one[data-wish=flowers] .nb-flowers--ten img { animation:nb-wanted 2.2s ease-in-out infinite; } .nb-flowers--ten img:nth-child(2n) { animation-delay:.5s !important; }

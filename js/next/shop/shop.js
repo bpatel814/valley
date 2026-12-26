@@ -2,7 +2,7 @@ import { laughFor } from '../../audio/room-sounds.js';
 // Rayna's shop. She pulls the shutter up, somebody comes with what they chose, and she runs it:
 // scan it, catch the toy who is not a mango, ring it up, take their money, make the bag theirs,
 // and see what they do with what she sold them. The sale itself is in sale.js.
-import { homeButton, muteButton, iconSVG } from '../../world/router.js';
+import router, { homeButton, muteButton, iconSVG } from '../../world/router.js';
 import settings from '../../state/settings.js';
 import speech, { hasOwnLine } from '../../audio/speech.js';
 import sfx from '../../audio/sfx.js';
@@ -15,6 +15,7 @@ import { Sale } from './sale.js';
 import { wishPicture, wishFold } from './wish.js';
 import { doorway, doorwayDue, doorDay, dayOf } from './doorway.js';
 import { onPress } from './press.js';
+import { nextHomeOn } from '../pref.js';
 import { PHRASES } from '../../data/phrases.js';
 import { loadShop, saveShop, waitingAt, SIGN_BOX } from './save.js';
 import { visitFor } from './next-visit.js';
@@ -480,11 +481,21 @@ class Shop {
     this.endBench(); this.jar.draw(); this.guestEl.classList.remove('is-here'); const bought = await this.wishes(); if (!this.alive) return;
     if (!bought && doorwayDue({ served: this.save.served, last: this.nums.gag, lastGuest: this.save.line.at(-1), today: dayOf(Date.now()), gagDay: dayOf(this.nums.gagAt), doorDay: this.doorDay })) { this.nums.gag = this.save.served; this.nums.gagAt = Date.now(); void saveNumbers(this.nums); this.setPhase('gag'); this.guestEl.classList.remove('is-here'); await doorway(this); if (!this.alive) return; }
     this.setPhase('choose'); this.slip.classList.remove('is-open'); this.guestEl.classList.remove('is-here');
-    const two = nextGuests(this.save.line), row = el('mk-choose'), n = this.nums, plans = [visitFor(this.save, n, two[0])]; plans.push(visitFor(this.save, n, two[1], { not: plans[0].skill })); this.say('mkt_again_or_close');
+    const two = nextGuests(this.save.line), row = el('mk-choose'), n = this.nums, plans = [visitFor(this.save, n, two[0])]; plans.push(visitFor(this.save, n, two[1], { not: plans[0].skill })); const party = await this.partyWaits(); if (!this.alive) return; const start = party && `party_${party.id}_start`; this.say(PHRASES[start] ? start : 'mkt_again_or_close');
     this.save.waiting = two[0]; void saveShop(this.save); // whoever is first in the queue is the one outside, if she goes home now
     const picked = await new Promise(done => { this.stops.add(() => done(null)); two.forEach((id, i) => { const b = press('mk-waiting', 'Serve ' + id, () => done(id)); b.dataset.i = i; b.classList.toggle('is-small', !!GUESTS[id].small); const peek = el('mk-peek', 'span'); peek.append(pic(GUESTS[id].art(GUESTS[id].ask))); b.append(peek); const star = el('mk-wish'); star.append(pic(goodArt(plans[i].star))); b.append(star); row.append(b); });
-      const shut = press('mk-close', 'Close the shop', () => done('close')); shut.append(pic('assets/art/final/ice-cream-shop/sign-closed.webp')); row.append(shut); this.root.append(row); });
-    row.remove(); if (!this.alive || !picked) return; if (picked === 'close') { await this.shut(); return; } this.play('tap'); await this.welcome(picked, plans[two.indexOf(picked)].skill);
+      const shut = press('mk-close', 'Close the shop', () => done('close')); shut.append(pic('assets/art/final/ice-cream-shop/sign-closed.webp')); row.append(shut);
+      // The best thing to do with a present is to take it to the party. It is on the counter, and it cannot keep still.
+      if (party) { const b = press('mk-party is-lit', 'Take the present to the party', () => done('party')); b.append(party.small); row.append(b); row.classList.add('has-party'); }
+      this.root.append(row); });
+    row.remove(); if (!this.alive || !picked) return; if (picked === 'close') { await this.shut(); return; } if (picked === 'party') { this.play('door'); if (!await router.go('party', { id: party.id }) && this.alive) void this.choose(); return; } this.play('tap'); await this.welcome(picked, plans[two.indexOf(picked)].skill);
+  }
+  /** The party that has a present out of this shop and has not seen her since: Bear, asleep, and somebody in the bag. */
+  async partyWaits() {
+    try {
+      if (!nextHomeOn() || !router.registered().includes('party')) return null; const [{ loadParty, stages }, { miniParty }] = await Promise.all([import('../party/save.js'), import('../party/mini.js')]);
+      const now = stages(await loadParty()).find(p => !p.held && p.made.bag && !p.made.bag.theirs && !p.made.bag.seen); return now ? { id: now.id, small: miniParty(now) } : null;
+    } catch (e) { console.info('[shop] no party', e?.name); return null; }
   }
   /** Closing: the shutter comes down with today's bags in front of it, and room for her own sign. */
   async shut() {
@@ -529,7 +540,7 @@ class Shop {
     if (this.phase === 'ring') { if (this.patience.shown < 3) this.say('mkt_ring_up'); this.showHand(at(this.till), at(this.till)); return; }
     if (this.phase === 'pay' && this.cardReady) { if (this.patience.shown < 3) this.say('mkt_tap_card'); this.showHand(at(this.card), at(this.reader)); return; }
     if (this.phase === 'mark' && this.paper) { const b = this.L.big; if (!this.marks?.length) this.showHand({ x: b.x + b.w * .35, y: b.y + b.h * .65 }, { x: b.x + b.w * .75, y: b.y + b.h * .72 }); else { const g = this.sheet.querySelector('.mk-give'); this.showHand(at(g), at(g)); } return; }
-    if (this.phase === 'choose') { const w = this.root.querySelector('.mk-waiting'); if (w) this.showHand(at(w), at(w)); }
+    if (this.phase === 'choose') { const w = this.root.querySelector('.mk-party') || this.root.querySelector('.mk-waiting'); if (w) this.showHand(at(w), at(w)); }
     this.lastTouch = performance.now();
   }
   showHand(...points) {

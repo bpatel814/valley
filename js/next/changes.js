@@ -4,9 +4,17 @@
 // BUILT_AT is stamped by `node tools/stamp-build.mjs` just before the release build
 // (then run tools/build_precache.py as always). To add a line, put a new entry on top:
 //   { at: '2026-12-25T09:30:00-05:00', title: 'Short name', play: 'One sentence a parent can act on.' }
-export const BUILT_AT = '2026-12-25T18:33:00-05:00';
+export const BUILT_AT = '2026-12-25T19:37:00-05:00';
 
 export const CHANGES = [
+  { at: '2026-12-25T19:37:00-05:00', title: 'What she made stands on her first page',
+    play: 'Across from Ba’s house there is a golden pedestal, and on it the newest thing she has made: her fish, her cake, the house with her name. If she has only just drawn it, it hops up there as she comes home. When she touches it, it runs ahead of her and jumps into its place in the village, where everything else of hers lives.' },
+  { at: '2026-12-25T19:37:00-05:00', title: 'The big laughs come sooner, and she can ask for them again',
+    play: 'After a sale the small party stands on her counter and somebody is peeping out of the present: one touch and she is at Bear’s surprise. Daddy comes to chase her on one of her first days. Once she has had it, her ball of wool lies beside Bear’s bridge, and Daddy leans out of a doorway next to the story book, after the ladoo. Those two are on the second page, and they stay. Bear’s surprise party stays on her first page too, small, so she can wake him again another day, until she begins the next party.' },
+  { at: '2026-12-25T19:37:00-05:00', title: '“Where shall we put it?”',
+    play: 'When her word is finished she is asked at once, and every place holds up an empty sign for it.' },
+  { at: '2026-12-25T19:37:00-05:00', title: 'Ba’s flowers lie on a leaf',
+    play: 'The marigolds she hangs up lie on a big green banana leaf now, so she sees them right away.' },
   { at: '2026-12-25T18:33:00-05:00', title: 'Her bag always reaches Bear',
     play: 'If the game closed while she was still drawing on a bag, Bear’s present stayed blank. Now the bag waits on her counter with her lines on it, and what she gives is what Bear gets.' },
   { at: '2026-12-25T18:33:00-05:00', title: 'Two and two, early',

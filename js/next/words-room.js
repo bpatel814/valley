@@ -17,6 +17,7 @@ import art from '../world/art.js';
 import bus from '../world/bus.js';
 import sfx from '../audio/sfx.js';
 import speech, { hasOwnLine } from '../audio/speech.js';
+import { PHRASES } from '../data/phrases.js';
 import db from '../state/db.js';
 import settings from '../state/settings.js';
 import progress from '../state/progress.js';
@@ -293,6 +294,8 @@ class Room {
       const active = () => this.alive && this.word === word && this.stage !== 'write';
       this.where = new WhereTo(this.root, { word, marks: sheet, picture: pic, person: !!parcelPerson(word), there: { ...places, ...(dada ? { dada: { word: worn, marks: dada } } : {}) }, calm: calm(),
         play: name => { if (active()) sfx.play(name); }, sayWord: () => { if (active() && !document.hidden) void speech.word(word); },
+        // Her word may still be being said: then it waits its turn, a little.
+        ask: (tries = 6) => { if (!active() || document.hidden || this.where?.phase !== 'choose') return; if (speech.isSpeaking()) { if (tries) void this.wait(400).then(() => this.where?.o.ask(tries - 1)); return; } if (PHRASES.word_where) void speech.say('word_where'); },
         // It is there from the moment she lets go, before anything funny happens.
         chosen: spot => {
           if (SPOTS.includes(spot)) void putWord(spot, { word, marks: sheet });

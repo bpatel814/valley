@@ -42,7 +42,7 @@
 .next-place:focus-visible, .next-customer:focus-visible { outline:4px solid #7459a2; }
 
 /* Her shop: she is already behind the counter. */
-.next-shop-keeper { position:absolute; left:20.6%; top:43%; width:25%; height:26.6%; overflow:hidden; }
+.next-shop-keeper { position:absolute; left:20.6%; top:43%; width:25%; height:26.6%; overflow:hidden; clip-path:inset(0); }
 /* All of her face and both her ponytails: nothing is cut off beside the jars. */
 .next-shop-keeper img { position:absolute; left:-1%; top:5%; width:104%; height:auto; }
 .next-shop-keeper.is-plain img { left:1%; top:4%; width:98%; }
@@ -68,7 +68,7 @@
 .next-caller:focus-visible { outline:4px solid #7459a2; }
 .next-caller.is-down .next-body { transform:scale(1.04,.94); }
 .next-caller.is-hinted .next-body { filter:drop-shadow(0 0 4px #fff6c4) drop-shadow(0 0 14px #ffc83d); }
-.next-caller .next-wish { left:-34%; top:-16%; width:58%; } :is([data-page=tall], [data-page=phone]) .next-caller:not(.is-beside) .next-wish { left:-8%; top:-34%; width:50%; } :is([data-page=tall], [data-page=phone]) .next-caller.is-beside .next-wish { left:-32%; top:2%; width:56%; } .next-caller .next-wish .is-strawberry { position:absolute; width:46%; height:40%; top:16%; z-index:1; } .next-caller .next-wish .is-cone { position:absolute; width:40%; height:48%; top:42%; }
+.next-caller .next-wish { left:-34%; top:-16%; width:58%; } :is([data-page=tall], [data-page=phone]) .next-caller .next-wish { left:-8%; top:-34%; width:50%; } .next-caller .next-wish .is-strawberry { position:absolute; width:46%; height:40%; top:16%; z-index:1; } .next-caller .next-wish .is-cone { position:absolute; width:40%; height:48%; top:42%; }
 .next-rain { position:absolute; left:-6%; right:-6%; top:-23%; height:36%; pointer-events:none; } .next-rain img { width:100%; height:auto; display:block; }
 .next-rain i { position:absolute; top:62%; width:4%; height:20%; border-radius:3px; background:#6fb4e8; left:calc(16% + var(--n,0) * 13%); } .next-rain i:nth-of-type(2) { --n:1; } .next-rain i:nth-of-type(3) { --n:2; } .next-rain i:nth-of-type(4) { --n:3; } .next-rain i:nth-of-type(5) { --n:4; } .next-rain i:nth-of-type(6) { --n:5; }
 /* Daddy, going by (js/next/daddy-joke.js). */
@@ -121,7 +121,7 @@ canvas.next-shop-sign { border-radius:50%; }
 
 /* ---- Good night --------------------------------------------------------------------- */
 .next-moon[hidden] { display:none; }
-.next-moon img, .next-bear img { width:100%; height:100%; object-fit:contain; pointer-events:none; }
+.next-moon img, .next-bear img { width:100%; height:100%; object-fit:contain; pointer-events:none; } .next-moon img { clip-path:inset(0 6% 0 0); }
 .next-moon { filter:drop-shadow(0 0 10px #fff0b8) drop-shadow(0 0 22px #ffd76a99); }
 .next-stars { position:absolute; inset:0; pointer-events:none; opacity:0; background:linear-gradient(#12184ad9, #26276ab8 55%, #3b2f6ca8); }
 .next-stars i { position:absolute; width:var(--big); height:var(--big); border-radius:50%; background:#fff8d8; box-shadow:0 0 6px 2px #fff3bf99; }
@@ -141,7 +141,7 @@ canvas.next-shop-sign { border-radius:50%; }
 .next-home.is-night > .mute, #app:has(.next-home.is-night) ~ #parent-entry, :root:has(.next-home.is-night) #parent-entry { filter:brightness(.66) saturate(.8); }
 
 /* What waits under the tree is big enough to see from the path. */
-.next-field .valley-keepsake-tree .keepsake-waiting { width:52%; height:52%; right:-20%; bottom:-6%; }
+.next-field .valley-keepsake-tree .keepsake-waiting { width:48%; height:48%; right:-12%; bottom:-6%; }
 
 /* ---- The hand that shows where ------------------------------------------------- */
 .next-hand { position:absolute; z-index:140; pointer-events:none; opacity:1; filter:drop-shadow(0 4px 6px #4a2f4a66); }
@@ -188,7 +188,8 @@ body:has(.next-home) #parent-entry .rv-parent-entry.is-compact, body:has(.next-h
 /* On the open green a house needs more than a thin shadow to stand: the ground comes up round its foot. */
 .next-scene--bend .next-place::before { left:-5%; right:-5%; bottom:-4%; height:17%; background:radial-gradient(closest-side,#4a3a667a,#4a3a6640 62%,#4a3a6600); }
 .next-scene--bend .next-place::after { content:''; position:absolute; left:-3%; right:-3%; bottom:-3.2%; height:5.4%; pointer-events:none; border-radius:50%; --turf:#8fbf5a; background:radial-gradient(closest-side,var(--turf) 0 30%,transparent); }
-.is-snowy .next-scene--bend .next-place::after { --turf:#fbf7ff; }
+.is-snowy .next-scene--bend .next-place::after { content:none; } /* on snow it was a white bar across the wheels */
+
 /* The little boat sits in its own bit of water, whichever way up. */
 .next-place--boat::before { left:-7%; right:-7%; bottom:-7%; height:24%; background:radial-gradient(closest-side,#7cc9ec 0 62%,#b9e6f8 63% 78%,#ffffffd9 80% 90%,#fff0); }
 .next-firehouse, .next-stall { position:absolute; left:0; bottom:0; width:100%; height:100%; object-fit:contain; object-position:50% 100%; } .next-stall { height:auto; }
@@ -272,9 +273,9 @@ body:has(.next-home) #parent-entry .rv-parent-entry.is-compact, body:has(.next-h
   html:not(.reduced-motion) .next-rain i { animation:next-drip .9s linear calc(var(--n,0) * -.31s) infinite; }
   @keyframes next-sway { 50% { rotate:2.5deg; translate:0 -2%; } } @keyframes next-sigh { 40%,60% { scale:1.03 .965; } } @keyframes next-look { 0%,30%,100% { transform:none; } 40%,70% { transform:scaleX(-1); } 80% { transform:none; } }
   @keyframes next-shiver { 0%,60%,100% { translate:0 0; } 64%,72%,80%,88% { translate:1.6% 0; } 68%,76%,84%,92% { translate:-1.6% 0; } } @keyframes next-drip { 0% { transform:none; opacity:0; } 20% { opacity:1; } 100% { transform:translateY(420%); opacity:0; } }
-  html:not(.reduced-motion) .next-shop-keeper img { animation:next-bob 2.8s ease-in-out infinite; transform-origin:50% 100%; }
+  html:not(.reduced-motion) .is-lit .next-shop-keeper img { animation:next-bob 2.8s ease-in-out infinite; transform-origin:50% 100%; }
   html:not(.reduced-motion) .next-wish { animation:next-wish 2.8s ease-in-out infinite; transform-origin:90% 100%; }
-  html:not(.reduced-motion) .next-window img { animation:next-wave 5.2s ease-in-out infinite; }
+  html:not(.reduced-motion) .is-lit .next-window img { animation:next-wave 5.2s ease-in-out infinite; }
   html:not(.reduced-motion) .next-more:not(.is-down, .next-prev) { animation:next-nudge 5s ease-in-out 3s infinite; }
   html:not(.reduced-motion) .next-scene--lane.is-here .next-peek img { animation:next-peek-in .6s cubic-bezier(.3,1.3,.5,1) .7s backwards, next-peek 8s ease-in-out 1.6s infinite; } @keyframes next-peek-in { from { translate:36% 0; } } @keyframes next-peek { 0%,34%,100% { translate:0 0; rotate:0deg; } 6% { rotate:-4deg; } 13% { rotate:4deg; } 20% { rotate:-3deg; } 27% { rotate:0deg; } 44%,88% { translate:9% 0; } }
   html:not(.reduced-motion) .nsq-hers--balloon .nsq-body > svg { animation:nsq-bob 5s ease-in-out infinite alternate; } @keyframes nsq-bob { from { translate:0 -4%; rotate:-3deg; } to { translate:3% 5%; rotate:4deg; } } html:not(.reduced-motion) .nsq-hers--sun .nsq-body > svg { animation:nsq-turn 40s linear infinite; } @keyframes nsq-turn { to { rotate:360deg; } }
@@ -416,3 +417,28 @@ html.reduced-motion .next-music-toot::before, html.reduced-motion .next-music-to
 .next-post { position:absolute; left:50%; top:86%; width:104%; height:auto; transform:translateX(-50%) rotate(-4deg); display:none; pointer-events:none; } .next-home[data-at="1"] .next-post.for-1, .next-home[data-at="2"] .next-post.for-2 { display:block; }
 html:not(.reduced-motion) .next-daddy.is-stepping .next-body { animation:next-step .62s ease-in-out infinite; transform-origin:50% 100%; }
 @keyframes next-step { 0%,100% { transform:rotate(-3deg); } 25%,75% { transform:translateY(-3.5%); } 50% { transform:rotate(3deg); } }
+
+/* ---- What she made last, on a pedestal across from Ba's house: js/next/hers.js ------ */
+.next-hers, .next-again { position:absolute; margin:0; padding:0; border:0; background:none; cursor:pointer; touch-action:none; -webkit-tap-highlight-color:transparent; border-radius:20px; }
+.next-hers::before, .next-again::before { content:''; position:absolute; left:-4%; right:-4%; bottom:-3%; height:13%; border-radius:50%; background:radial-gradient(closest-side,#4a3a6652,#4a3a6600); pointer-events:none; }
+.next-hers-stone { position:absolute; left:0; bottom:0; width:100%; height:auto; }
+.next-hers-made { position:absolute; left:9%; width:82%; bottom:32%; aspect-ratio:1; display:block; } .next-hers-made > svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; translate:0 var(--sit,0); filter:drop-shadow(0 3px 2px #3a2a4a3d); }
+.next-hers-made.is-cake { left:4%; width:92%; bottom:33%; aspect-ratio:1200/725; } .next-hers-made.is-door { left:0; width:100%; bottom:30%; aspect-ratio:640/506; }
+.next-hers-made > span, .next-hers-fly > span { inset:0; pointer-events:none; }
+.next-hers-fly { position:absolute; z-index:130; pointer-events:none; transform-origin:50% 50%; filter:drop-shadow(0 7px 8px #4a2f4a40); } .next-hers-fly > svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+:is(.next-hers, .next-again).is-hinted .next-body { filter:drop-shadow(0 0 4px #fff6c4) drop-shadow(0 0 14px #ffc83d); }
+
+/* ---- Where she can ask for her big laughs again, by the water: js/next/again.js ------ */
+.next-wool { position:absolute; inset:0; } .next-wool.is-rolling { inset:auto; z-index:125; pointer-events:none; filter:drop-shadow(0 6px 5px #4a2f4a40); } .next-wool > * { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
+.next-again-in { position:absolute; left:11%; right:11%; top:7%; bottom:1%; border-radius:50% 50% 0 0 / 30% 30% 0 0; overflow:hidden; background:linear-gradient(#5b3a6b,#8a5b86 70%,#b98aa4); }
+.next-again-ladoo { position:absolute; left:13%; width:33%; top:27%; } .next-again-in::before { content:''; position:absolute; left:calc(29.5% - 1px); top:0; width:2px; height:28%; background:#fff3dc; }
+.next-again-daddy { position:absolute; right:-7%; width:112%; top:33%; transform-origin:100% 60%; } .next-again-daddy.is-out, .next-scene--creek:has(.next-daddy) .next-again-daddy { display:none; }
+@media (prefers-reduced-motion:no-preference) { html:not(.reduced-motion) .is-here .next-again-daddy { animation:next-again-peep 7s ease-in-out 1.2s infinite; } @keyframes next-again-peep { 0%,56%,100% { translate:0 0; rotate:0deg; } 20% { translate:-3% -2%; rotate:2deg; } 62%,86% { translate:104% 0; } } }
+
+/* The party that is the thing to do is the biggest thing on the path, and the present in it cannot keep still: somebody is in there. */
+.next-party-door.is-lit .next-body { scale:1.06; }
+.npm-eyes { display:none; } .is-lit .npm-eyes { display:block; position:absolute; left:23%; width:54%; top:7%; height:27%; overflow:hidden; } .npm-eyes i { position:absolute; top:12%; width:36%; aspect-ratio:1; border-radius:50%; background:radial-gradient(circle at 50% 54%,#1d1420 0 27%,#ffc93d 30% 72%,#1d1420 76%); } .npm-eyes i:first-child { left:6%; } .npm-eyes i:last-child { right:6%; }
+@media (prefers-reduced-motion:no-preference) {
+  html:not(.reduced-motion) .is-lit .npm-spot--bag:not(.is-empty) { animation:npm-wiggle 3.6s ease-in-out infinite; transform-origin:50% 100%; } @keyframes npm-wiggle { 0%,40%,100% { rotate:0deg; translate:0 0; } 46% { rotate:-7deg; } 52% { rotate:6deg; } 58% { rotate:-5deg; translate:0 -7%; } 64% { rotate:4deg; translate:0 0; } 70% { rotate:0deg; } }
+  html:not(.reduced-motion) .is-lit .npm-eyes i { animation:npm-peek 3.6s ease-in-out infinite; } @keyframes npm-peek { 0%,34%,96%,100% { translate:0 130%; } 44%,58% { translate:0 0; scale:1 1; } 61% { scale:1 .1; } 64%,88% { translate:0 0; scale:1 1; } }
+}

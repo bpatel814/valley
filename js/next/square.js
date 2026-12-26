@@ -66,7 +66,8 @@ export async function openSquare(home, scene) {
   const missing = canDraw ? nextMissing(here, door) : null;
   // Her word on the door of the house on the knoll, and in icing on the cake on the pedestal (words-about.js).
   if (named) { put(named, HERS.house, { wide: HOUSE_WIDE }); const sign = named.querySelector('.next-sign-on'); if (sign) sign.style.scale = door.word.length > 3 ? '1.34' : '1.08'; } // to be read from here
-  if (cake) { const el = cakeOf(cake); put(el, PLINTH, { wide: CAKE_WIDE, tall: .72, up: .5 }); stone.addEventListener('click', () => { if (!home._swiped) el.click(); }); }
+  let cakeEl = null;
+  if (cake) { const el = cakeEl = cakeOf(cake); put(el, PLINTH, { wide: CAKE_WIDE, tall: .72, up: .5 }); stone.addEventListener('click', () => { if (!home._swiped) el.click(); }); }
   else if (statue) { const t = stand('statue', statue, PLINTH); stone.addEventListener('click', () => { if (!home._swiped) void t.run(); }); }
   else if (canDraw) { draw(stone, 'own'); if (!missing) stoneArt.insertAdjacentHTML('beforeend', PENCIL); }
   let ghost = null;
@@ -75,12 +76,19 @@ export async function openSquare(home, scene) {
   const fresh = [...Object.values(here), ...(statue ? [{ ...statue, id: 'statue' }] : [])].filter(r => r.at > seenAt && Date.now() - r.at < 60 * 60000).sort((a, b) => a.at - b.at); for (const r of fresh) things.get(r.id).el.style.visibility = 'hidden';
   return {
     arrange() { const W = scene.field.clientWidth, H = scene.field.clientHeight; if (!W || !H) return; for (const { el, spot, sky, hangs, wide, tall, up } of spots) { const at = onScreen(wide > 1 && !up ? { ...spot, half: wide / 2 + .02 } : spot, W, H, sky), h = at.h * tall; Object.assign(el.style, { left: at.x - h * wide / 2 + 'px', top: at.y - (hangs ? 0 : h) - at.h * up + 'px', width: h * wide + 'px', height: h + 'px', zIndex: sky ? 1 : String(2 + Math.round(at.y / H * 100) + (up ? 1 : 0)) }); } },
-    /** She has walked in. What she has just drawn comes down into its place; then one of them says hello. */
-    async enter() {
+    /** Where the newest of hers stands, for the one she has sent ahead from her first page (hers.js). It is not brought down twice. */
+    place({ kind, id }) {
+      const t = kind === 'drawn' ? things.get(id) || things.get('statue') : null, el = kind === 'door' ? named : kind === 'cake' ? cakeEl : t?.el; if (!el) return null;
+      const i = t ? fresh.findIndex(r => things.get(r.id) === t) : -1; if (i >= 0) { seenAt = Math.max(seenAt, fresh[i].at); fresh.splice(i, 1); }
+      return { el, run: async () => { if (t) await t.run(); else el.click(); } };
+    },
+    /** She has walked in. What she has just drawn comes down into its place; then one of them says hello, or, when she came to see them, all of them in turn. */
+    async enter({ hello = 'one' } = {}) {
       await wait(calm ? 100 : 650); while (router.isMoving()) await wait(120);
       for (const r of fresh.splice(0)) { const t = things.get(r.id); seenAt = Math.max(seenAt, r.at); t.el.style.visibility = ''; play('twinkle'); await move(t.body, [{ transform: `translateY(${-size() * .5}px) scale(1.7)`, opacity: 0 }, { transform: 'translateY(0) scale(1.14,.8)', opacity: 1, offset: .62, easing: 'ease-out' }, { transform: 'translateY(-10%) scale(.96,1.06)', offset: .8 }, { transform: 'none' }], { duration: 900, easing: 'ease-in' }); play('place'); await wait(260); await t.run(); if (!alive) return; }
       if (calm || home._page !== home._scenes.indexOf(scene)) return;
-      const all = [...things.values()], one = all[new Date().getMinutes() % Math.max(1, all.length)]; if (one && !one.busy) { hop(one.body, .8); play('tiny_peep'); }
+      const all = [...things.values()]; if (hello === 'all') { for (const [i, t] of all.entries()) later(() => { if (!t.busy) { hop(t.body, .8); play('tiny_peep'); } }, 160 + i * 200); return; }
+      const one = all[new Date().getMinutes() % Math.max(1, all.length)]; if (one && !one.busy) { hop(one.body, .8); play('tiny_peep'); }
     },
     stop() { alive = false; for (const t of timers) clearTimeout(t); timers.clear(); },
   };

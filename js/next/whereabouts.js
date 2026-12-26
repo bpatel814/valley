@@ -17,10 +17,12 @@ export function cast({ customer = '', guest = '', caller = '', party = '', also 
   return { roof: january ? ask(ROOF) : null, giver: ask(givers), window: ask(WINDOW) };
 }
 /** Which of the painted ones are really there now. At night the customers have gone home and
- * everybody is in bed; `lantern` is Bear waiting to be walked home. */
-export function seats({ customer = '', guest = '', caller = '', party = '', also = '', night = false, guestHere = true, lantern = false } = {}) {
+ * everybody is in bed; `lantern` is Bear waiting to be walked home; `water`: she is on the page down by the water. */
+export function seats({ customer = '', guest = '', caller = '', party = '', also = '', night = false, guestHere = true, lantern = false, water = false } = {}) {
   const out = new Set(), sit = who => !!who && !out.has(who) && !!out.add(who), second = () => also ? { stage2: sit(HOSTS[also]) } : {}; // the season's party beside it
-  if (night) { if (lantern) sit('bear'); const basket = sit('chellar'); return { stage: sit(HOSTS[party]), ...second(), basket, bridge: false }; }
+  if (night) { if (lantern) sit('bear'); const basket = sit('chellar'); return { stage: sit(HOSTS[party]), ...second(), basket, bridge: false, doorway: false }; }
   sit(customer); if (guestHere) sit(guest); sit(caller);
-  return { stage: sit(HOSTS[party]), ...second(), basket: sit('chellar'), bridge: sit('bear') };
+  // When she walks down to the water, Daddy leaves his rocket and is in the painted doorway there (again.js) before she is.
+  const early = water && sit('daddy');
+  return { stage: sit(HOSTS[party]), ...second(), basket: sit('chellar'), bridge: sit('bear'), doorway: early || sit('daddy') };
 }
