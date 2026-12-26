@@ -59,7 +59,7 @@ class ToyMachine {
     this.stand = add('tm-stand'); this.row = add('tm-row'); this.buildCounter(add); this.arm = el('tm-arm'); r.append(this.arm); this.armReal = pic('', 'tm-arm-real'); this.arm.append(this.armReal, pic(ART + 'arm.webp', 'tm-arm-teddy'), pic(ART + 'arm-hand.webp', 'tm-arm-hand')); this.cards = add('tm-cards'); this.air = add('tm-air');
     this.home = homeButton(); this.mute = muteButton(); r.append(this.home, this.mute);
     this.press.addEventListener('pointerdown', e => { e.preventDefault(); this.pushed(); this.again = setTimeout(() => { this.again = setInterval(() => this.phase === 'price' && this.made < 20 ? this.more() : this.letGo(), 330); }, 620); this.timers.add(this.again); }); for (const t of ['pointerup', 'pointercancel', 'pointerleave']) this.press.addEventListener(t, () => this.letGo()); this.press.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') this.pushed(); });
-    onPress(this.friend, () => this.askAgain()); onPress(this.bubble, () => this.askAgain()); onPress(this.stand, () => { this.play('giggle'); this.hop(this.stand.firstChild, 'hop'); });
+    onPress(this.friend, () => this.askAgain()); onPress(this.bubble, () => this.askAgain()); this.carryStand();
     r.addEventListener('contextmenu', e => e.preventDefault()); r.addEventListener('pointerdown', () => { this.patience?.touch(); this.hand?.hide(); }, true); r.addEventListener('pointerdown', () => this.endShow());
     this.hand = new ShowingHand(r, { calm }); this.observer = new ResizeObserver(() => this.arrange()); this.observer.observe(r); this.arrange(); this.fillShelf();
     this.patience = new Patience(6500, 9000); let was = performance.now(); this.idle = setInterval(() => { const now = performance.now(), dt = Math.min(1500, now - was); was = now; if (this.patience.tick(dt, [this.phase, this.s.now?.step, this.s.served, this.made] + '', this.occupied)) this.hint(); }, 400);
@@ -116,10 +116,28 @@ class ToyMachine {
   }
   laugh() { const w = this.who; this.play(w === 'chellar' ? 'purr' : w === 'ishan' ? 'baby_laugh' : laughFor(w)); }
   handSpot() { const r = this.at(this.friendPic), [x, y] = COIN_IN_HAND[this.who]; return { x: r.x - r.w / 2 + r.w * x, y: r.y - r.h / 2 + r.h * y }; }
-  /** She touches whoever is waiting, or what they want. While they pay, it asks for one more coin. */
+  /** She touches whoever is waiting, or what they want. Their hand is full of coins: every touch is one more. */
   askAgain() {
     if (!this.friend.classList.contains('is-here')) return; if (this.phase === 'pay') { void this.oneMore(); return; } this.laugh(); this.hop(this.friendPic, 'hop');
-    if (this.phase === 'yours') void this.say(this.demo ? 'toy_bear' : wishLine(this.wish)); else if (this.phase === 'price') { if (this.made) this.priceMade(); else void this.say('toy_price'); } else if (this.phase === 'pick' && !this.busy) void this.countCoins();
+    if (this.phase === 'yours') void this.say(this.demo ? 'toy_bear' : wishLine(this.wish)); else if (this.phase === 'price') this.more(this.handSpot()); else if (this.phase === 'pick' && !this.busy) void this.countCoins();
+  }
+  /** The toy itself goes where she takes it: to whoever wants it, or up on her own shelf, because she would rather keep it. */
+  carryStand() {
+    const n = this.stand; let on = null; const inside = (p, r, pad) => p.x > r.x - pad && p.x < r.x + r.w + pad && p.y > r.y - pad && p.y < r.y + r.h + pad;
+    n.addEventListener('pointerdown', e => { if (on || !this.live) return; on = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: 0, y: 0 }; n.classList.add('is-held'); this.play('market_pick'); try { n.setPointerCapture(e.pointerId); } catch { /* it still answers */ } });
+    n.addEventListener('pointermove', e => { if (on?.id !== e.pointerId) return; on.x = e.clientX - on.x0; on.y = e.clientY - on.y0; n.style.transform = `translate(${on.x}px,${on.y}px)`; });
+    const end = e => {
+      if (on?.id !== e.pointerId) return; const d = on; on = null; n.classList.remove('is-held'); n.style.transform = ''; const o = this.root.getBoundingClientRect(), p = { x: e.clientX - o.left, y: e.clientY - o.top }, home = () => void this.move(n, [{ transform: `translate(${d.x}px,${d.y}px)` }, { transform: 'none' }], 260);
+      if (e.type === 'pointercancel') { home(); return; } if (Math.hypot(d.x, d.y) < 16) { this.play('giggle'); this.hop(n.firstChild, 'hop'); return; }
+      if (this.phase === 'price' && inside(p, this.L.shelf, this.L.shelf.h * .5)) { void this.keepIt(d); return; } home(); if (!inside(p, this.L.friend, this.L.friend.w * .35)) { this.play('place'); return; }
+      if (this.phase === 'price') { if (this.made) void this.priceMade(); else this.more(this.handSpot()); } else if (this.phase === 'pay') void this.ring();
+    }; for (const t of ['pointerup', 'pointercancel']) n.addEventListener(t, end);
+  }
+  /** Not for sale. Up it goes, and they have their fun with it all the same. */
+  async keepIt(d) {
+    const toy = this.sale, px = this.L.stand.w, a = mid(this.L.stand), one = this.toyEl(toy, px), T = (p, z = '') => `translate(${p.x - px / 2}px,${p.y - px / 2}px) ${z}`; this.setPhase('sold'); if (this.made) { toy.price = this.made; this.save(); } this.root.classList.remove('has-price', 'is-full'); this.friend.classList.remove('is-shivering'); this.friendPic.style.rotate = ''; this.showTray(); this.setNum(0); this.noLive(); this.fillShelf(toy.id);
+    const seat = [...this.shelf.querySelectorAll('.tm-stands')].find(b => b.toy.id === toy.id), to = seat ? this.at(seat) : mid(this.L.shelf); this.air.append(one); this.play('whoosh'); await this.move(one, [{ transform: T({ x: a.x + d.x, y: a.y + d.y }) }, { transform: T(to, `scale(${this.L.shelf.h / px})`) }], 320); one.remove(); if (!this.alive) return; this.fillShelf(); this.play('place'); this.pose('happy'); this.laugh(); this.hop(this.friendPic, 'hop'); await this.wait(750); if (!this.alive) return;
+    this.goOut(); await this.wait(180); if (!this.alive) return; this.root.classList.add('is-show'); await gag(this, toy, this.who).catch(e => console.info('[toys] show ended early', e?.message)); if (!this.alive) return; this.root.classList.remove('is-show'); void this.next();
   }
   /** The red button, or anything else on the machine. */
   pushed() {

@@ -18,15 +18,15 @@ export function zigzag(top, half = .3, rows = 3) {
   const out = []; for (let r = 0; r < rows; r++) for (let i = 0; i <= 12; i++) { const x = (r % 2 ? 1 - i / 12 : i / 12) * 2 - 1, wide = half * (.55 + .2 * r); out.push([.5 + x * wide, top - .03 - .045 * r - .045 * x * x]); }
   return out;
 }
-/** Paint her lines over the ice cream in this dish picture (its topping is the sauce). `run` 0 to 1: how far it has run down. */
-export function paintSauce(stack, lines, run = 1) {
+/** Paint her lines over the ice cream in this dish picture (its topping is the sauce). `cls`: other things may lie on top of it. */
+export function paintSauce(stack, lines, cls = 'scoop-top') {
   if (!stack?.isConnected || !lines?.length) return; const W = stack.offsetWidth, H = stack.offsetHeight; if (!W || !H) return;
-  const on = [...stack.querySelectorAll('.scoop-ball, .scoop-swirl'), stack.dataset.base === 'kulfi' && stack.querySelector('.scoop-base')].filter(Boolean), late = on.map((img) => picture(img.src)).find((p) => !p.complete || !p.naturalWidth); if (late) { late.addEventListener('load', () => paintSauce(stack, lines, run), { once: true }); return; }
-  let sheet = stack.querySelector('canvas.scoop-top'); if (!sheet) { stack.querySelector('.scoop-top')?.remove(); sheet = document.createElement('canvas'); sheet.className = 'scoop-top scoop-sauce'; sheet.dataset.part = 'sauce'; stack.append(sheet); }
+  const on = [...stack.querySelectorAll('.scoop-ball, .scoop-swirl'), stack.dataset.base === 'kulfi' && stack.querySelector('.scoop-base')].filter(Boolean), late = on.map((img) => picture(img.src)).find((p) => !p.complete || !p.naturalWidth); if (late) { late.addEventListener('load', () => paintSauce(stack, lines, cls), { once: true }); return; }
+  let sheet = stack.querySelector('canvas.' + cls); if (!sheet) { const old = stack.querySelector('.' + cls + '[data-part="sauce"]') || (cls === 'scoop-top' ? stack.querySelector('.scoop-top') : null); sheet = document.createElement('canvas'); sheet.className = cls + ' scoop-sauce'; sheet.dataset.part = 'sauce'; if (old) old.replaceWith(sheet); else stack.append(sheet); }
   const k = Math.min(2, globalThis.devicePixelRatio || 1), w = W * OUT, h = H * UP; sheet.width = Math.round(w * k); sheet.height = Math.round(h * k);
   const g = sheet.getContext('2d'), at = ([x, y]) => [(x * W + (w - W) / 2) * k, (h - y * H) * k], u = W * k; g.lineCap = g.lineJoin = 'round';
   const trace = (l, dx = 0, dy = 0) => { g.beginPath(); l.forEach((p, i) => { const [x, y] = at(p); g[i ? 'lineTo' : 'moveTo'](x + dx, y + dy); }); if (l.length === 1) { const [x, y] = at(l[0]); g.lineTo(x + dx + .1, y + dy); } g.stroke(); };
-  for (const [color, wide, dx, dy] of [['#2b0f08', .092, 0, 0], ['#5b2212', .070, 0, 0], ['#7d3a20', .034, -.006, -.010]]) { g.strokeStyle = color; g.lineWidth = wide * u; for (const l of lines) trace(l, dx * u, dy * u); g.lineWidth = wide * u * .72; for (const l of lines) for (const [x, y, d] of drips(l)) { const [X, Y] = at([x, y]); g.beginPath(); g.moveTo(X + dx * u, Y); g.lineTo(X + dx * u, Y + d * H * k * run); g.stroke(); } }
+  for (const [color, wide, dx, dy] of [['#2b0f08', .092, 0, 0], ['#5b2212', .070, 0, 0], ['#7d3a20', .034, -.006, -.010]]) { g.strokeStyle = color; g.lineWidth = wide * u; for (const l of lines) trace(l, dx * u, dy * u); g.lineWidth = wide * u * .72; for (const l of lines) for (const [x, y, d] of drips(l)) { const [X, Y] = at([x, y]); g.beginPath(); g.moveTo(X + dx * u, Y); g.lineTo(X + dx * u, Y + d * H * k); g.stroke(); } }
   g.strokeStyle = 'rgba(255,232,214,.8)'; g.lineWidth = .013 * u; g.setLineDash([.05 * u, .12 * u]); for (const l of lines) trace(l, -.014 * u, -.018 * u); g.setLineDash([]);
   // Only where there is ice cream.
   const mask = document.createElement('canvas'); mask.width = sheet.width; mask.height = sheet.height; const m = mask.getContext('2d');

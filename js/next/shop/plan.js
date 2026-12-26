@@ -81,10 +81,6 @@ export function nextGuests(served = [], rnd = Math.random) {
   return [...fresh, ...rest].slice(0, 2);
 }
 
-/** Draw on it, write their name, or hand over a bag she made before: her pictures come
- * back into use, and not every customer needs the same last step. */
-export function markFor(who, servedCount, wordReady, hasOld = false) {
-  const word = GUESTS[who]?.word || '', turn = servedCount % 4;
-  if (turn === 1 && wordReady && word) return 'word';
-  return turn === 3 && hasOld ? 'again' : 'draw';
-}
+/** Draw on it, or write their name. The bag is always empty when they come: one that had an old
+ * picture of hers on it looked like a mistake. */
+export function markFor(who, servedCount, wordReady) { return servedCount % 4 === 1 && wordReady && GUESTS[who]?.word ? 'word' : 'draw'; }

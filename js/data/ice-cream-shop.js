@@ -73,7 +73,7 @@ export function guestFor(served, winter) {
 // How much she holds in memory. `served` still picks the customer, the unlocked
 // flavours and the receipts; the level alone picks the size of the order.
 export const LEVELS = [
-  { scoops: 1, topping: false, hides: false },
+  { scoops: 1, topping: true, hides: false },
   { scoops: 2, topping: false, hides: true },
   { scoops: 2, topping: true, hides: true },
   { scoops: 3, topping: false, hides: true },
@@ -233,7 +233,7 @@ export function orderFor(served, winter, level = 1, easy = false, shop = null) {
       scoops: [],
       topping: easy ? '' : guest === 'chellar' ? 'fish' : guest === 'santa' ? 'star' : WANTED[(served + 2) % WANTED.length],
       limit: 1,
-      memory: shape.hides,
+      memory: false,   // a kulfi and a topping, or how tall a swirl stands: that is to be seen, so it does not melt
       level: step,
       easy: !!easy,
     };
@@ -246,7 +246,7 @@ export function orderFor(served, winter, level = 1, easy = false, shop = null) {
       swirl: { flavor: soft, coils: Math.min(MAX_COILS, shape.scoops) },
       topping: shape.topping ? WANTED[(served + 2) % WANTED.length] : '',
       limit: Math.min(MAX_COILS, shape.scoops),
-      memory: shape.hides,
+      memory: false,
       level: step,
       easy: !!easy,
     };
@@ -259,14 +259,15 @@ export function orderFor(served, winter, level = 1, easy = false, shop = null) {
   if (TUBS.includes(shop?.newest?.id) && shop.newest.at === served) scoops[0] = shop.newest.id;
   if (guest === 'chellar') scoops[scoops.length - 1] = 'salmon';
   const cocoa = guest === 'santa';
-  const topping = cocoa ? 'star' : guest === 'chellar' ? 'fish' : shape.topping ? WANTED[(served + 2) % WANTED.length] : '';
+  // The very first one has the sauce on it: she squeezes it herself, and it ends in a moustache.
+  const topping = cocoa ? 'star' : guest === 'chellar' ? 'fish' : shape.topping ? WANTED[step ? (served + 2) % WANTED.length : 0] : '';
   return {
     guest,
     base: cocoa ? 'cocoa' : BASES[served % 2],
     scoops: cocoa ? [] : scoops,
     topping,
     limit,
-    memory: shape.hides,
+    memory: shape.hides && !cocoa,   // a cocoa does not melt away: it is a mug and a star, there to be seen
     level: step,
     easy: !!easy,
   };
@@ -293,10 +294,12 @@ export function legacyOrder(served, winter) {
 }
 export const freshDish = () => ({ base: '', scoops: [], topping: '' });
 export const readyDish = (dish) => solo(dish.base) || dish.scoops.length > 0 || dish.swirl?.coils > 0;
-const swirlKey = (d) => (d.swirl ? d.swirl.flavor + ':' + d.swirl.coils : '');
+/** A taller soft serve than they asked for is no mistake: nobody minds more ice cream. */
+const swirlFits = (d, order) => (!order.swirl ? !d.swirl : d.swirl?.flavor === order.swirl.flavor && d.swirl.coils >= order.swirl.coils);
 export const exactDish = (dish, order) =>
+  order.mine ? readyDish(dish) :
   order.kind === 'invent' ? readyDish(dish) && dish.scoops.length > 0 :
-  dish.base === order.base && dish.topping === order.topping && dish.scoops.join() === order.scoops.join() && swirlKey(dish) === swirlKey(order);
+  dish.base === order.base && dish.topping === order.topping && dish.scoops.join() === order.scoops.join() && swirlFits(dish, order);
 /** A dish with no swirl has no `swirl` key at all, exactly as every earlier save. */
 function plain(dish) {
   const { swirl, ...rest } = dish;
@@ -309,7 +312,8 @@ export const dishSteps = (dish) =>
 export const toppingsOpen = (dish, order) => readyDish(dish) && (!!order.topping || order.kind === 'invent' || dish.base === 'cocoa');
 export function changeDish(dish, id, order, served, winter) {
   if (id === 'undo') {
-    if (dish.topping) return { ...dish, topping: '' };
+    // On her own ice cream things lie together (`also`, js/next/icecream/mine.js): the last one comes off first.
+    if (dish.topping) return dish.also?.length ? { ...dish, topping: dish.also.at(-1), also: dish.also.slice(0, -1) } : { ...dish, topping: '' };
     if (dish.swirl) return dish.swirl.coils > 1 ? { ...dish, swirl: { ...dish.swirl, coils: dish.swirl.coils - 1 } } : plain(dish);
     if (dish.scoops.length) return { ...dish, scoops: dish.scoops.slice(0, -1) };
     return freshDish();
@@ -331,7 +335,7 @@ export function changeDish(dish, id, order, served, winter) {
     dish.scoops.length < order.limit
   )
     return { ...dish, scoops: [...dish.scoops, id] };
-  if (TOPPINGS.includes(id) && toppingsOpen(dish, order)) return { ...dish, topping: id };
+  if (TOPPINGS.includes(id) && toppingsOpen(dish, order)) return order.mine && dish.topping && dish.topping !== id ? { ...dish, topping: id, also: [...(dish.also || []).filter((one) => one !== id), dish.topping] } : { ...dish, topping: id };
   return dish;
 }
 /** Does this saved dish belong to this order without losing a single piece? */
@@ -400,7 +404,8 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const known = (id) => queue.includes(id) || id === 'santa';
 /** The kind of a new-Valley order, kept only when it is whole; without it the order is a plain one. */
 function cleanKind(raw) {
-  if (raw.kind === 'invent' || raw.kind === 'special') return { kind: raw.kind };
+  if (raw.kind === 'invent') return { kind: raw.kind };
+  if (raw.kind === 'special') return { kind: raw.kind, recall: raw.recall === true };
   const ok = raw.kind === 'row' && Array.isArray(raw.row) && raw.row.length >= 2 && raw.row.length <= 6 && raw.row.every(d => BASES.includes(d?.base) && Array.isArray(d.scoops) && d.scoops.length > 0 && d.scoops.length <= 3 && d.scoops.every(id => FLAVORS.includes(id)));
   return ok ? { kind: 'row', row: raw.row.map(d => ({ base: d.base, scoops: [...d.scoops] })) } : {};
 }
@@ -554,8 +559,8 @@ export function mismatch(dish, order) {
   return {
     base,
     scoops,
-    // A swirl of the wrong flavour, or not the height asked for, wobbles.
-    swirl: !!dish.swirl && (dish.swirl.flavor !== want?.flavor || dish.swirl.coils !== want.coils),
+    // A swirl of the wrong flavour, or not as tall as they asked for, wobbles.
+    swirl: !!dish.swirl && (dish.swirl.flavor !== want?.flavor || dish.swirl.coils < want.coils),
     topping: !!dish.topping && dish.topping !== order.topping,
     needsBase: !dish.base,
     needsScoop: !base && !solo(order.base) && dish.scoops.length < order.scoops.length,
@@ -568,11 +573,11 @@ export function memoryWords(level) {
   return [
     'Copies the order from the picture',
     'Remembers 2 scoops',
-    'Remembers 2 scoops and a topping',
+    'Remembers 2 scoops, then a topping',
     'Remembers 3 scoops',
-    'Remembers 3 scoops and a topping',
+    'Remembers 3 scoops, then a topping',
     'Remembers 4 scoops',
-    'Remembers 4 scoops and a topping',
+    'Remembers 4 scoops, then a topping',
     'Remembers 5 scoops',
   ][clampLevel(level)];
 }

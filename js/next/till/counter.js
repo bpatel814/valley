@@ -24,13 +24,14 @@ export const Counter = {
     this.sale = toy; this.made = 0; this.mood = null; this.setPhase('price'); this.showTray(); this.setNum(0); this.root.classList.remove('is-full'); this.pose('pay'); this.setWish([]); this.liveTag(null); void this.say('toy_price');
     if (this.s.toys.length < 4) { await this.wait(1100); if (this.phase === 'price' && this.sale === toy && !this.made) { this.hand.show(mid(this.L.button)); } }
   },
-  more() {
+  /** One coin more: out of the red button, or out of their own hand when she touches them. */
+  more(from = null) {
     if (this.phase !== 'price') return; if (this.made >= DEAREST) { this.play('buzz'); this.hop(this.num, 'shake'); this.flop(); return; }
-    this.setPrice(this.made + 1); this.drop(this.made - 1); this.play('shop_count'); void this.say('mkt_count_' + this.made);
+    this.setPrice(this.made + 1); this.drop(this.made - 1, from); this.play('shop_count'); void this.say('mkt_count_' + this.made);
   },
   /** Out of the red button comes a coin and falls into its place: one push, one coin more. */
-  drop(i) {
-    const a = mid(this.L.button), b = this.coinBox(i), to = mid(b), w = b.w, c = pic(shopArt('coin1'), 'tm-fly'), k = (p, z = '') => `translate(${p.x - w / 2}px,${p.y - w / 2}px) ${z}`; c.style.width = w + 'px'; this.air.append(c);
+  drop(i, from) {
+    const a = from || mid(this.L.button), b = this.coinBox(i), to = mid(b), w = b.w, c = pic(shopArt('coin1'), 'tm-fly'), k = (p, z = '') => `translate(${p.x - w / 2}px,${p.y - w / 2}px) ${z}`; c.style.width = w + 'px'; this.air.append(c);
     void this.move(c, [{ transform: k(a, 'scale(.4)') }, { transform: k({ x: a.x + (to.x - a.x) * .35, y: a.y - this.H * .04 }, 'scale(1.2) rotate(120deg)'), offset: .3 }, { transform: k(to, 'rotate(360deg)') }], 420, { easing: 'ease-in' }).then(() => { c.remove(); if (this.phase === 'price' && i < this.made) { this.places[i].classList.add('is-in'); this.hop(this.places[i]); } }); this.places[i].classList.remove('is-in');
   },
   setPrice(n) { this.made = n; this.setNum(n); this.showTray(n, () => 'is-in'); this.root.classList.toggle('is-full', n >= DEAREST); this.liveTag(n); this.hop(this.stand.firstChild, 'hop'); this.root.classList.add('has-price'); this.react(moodFor(n)); },

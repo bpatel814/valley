@@ -185,7 +185,10 @@ export const paintedPoses = {
     "glasses",
     "hug",
     "kite-cheer",
-    "kite-firki"
+    "kite-firki",
+    "ordering",
+    "tasting",
+    "wow"
   ],
   "veer": [
     "antlers",

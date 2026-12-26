@@ -3,27 +3,43 @@ import { shopArt } from './plan.js';
 const el = (cls, tag = 'div') => Object.assign(document.createElement(tag), { className: cls });
 function pic(src, cls = '') { const i = el(cls, 'img'); i.src = src; i.alt = ''; i.draggable = false; i.decoding = 'async'; return i; }
 
-// Where each one lives: middle x, y of its foot (or its hook), width, as shares of the room painting.
+// Where they stand: middle x, y of the foot (or the hook), width, as shares of the room painting.
+// The best places come first and go to what she saved for first. They are clear of the Home door,
+// the two round buttons, the till, and whoever is at the counter.
+const HUNG = new Set(['parrot', 'disco', 'lantern', 'chime']);
 const PLACES = {
-  wide: { parrot: [.262, .075, .085, 'hang'], disco: [.615, .06, .072, 'hang'], lantern: [.215, .1, .06, 'hang'], chime: [.79, .1, .055, 'hang'],
-    radio: [.115, .152, .082], train: [.4, .604, .105], fishbowl: [.8, .604, .088], gumballs: [.262, .604, .066], catbed: [.93, .604, .115], bubbles: [.735, .604, .088], pinwheels: [.68, .604, .07], dholak: [.055, .604, .092] },
-  tall: { parrot: [.2, .055, .13, 'hang'], disco: [.62, .05, .115, 'hang'], lantern: [.12, .1, .09, 'hang'], chime: [.8, .07, .08, 'hang'],
-    radio: [.06, .12, .11], train: [.43, .55, .15], fishbowl: [.9, .55, .13], gumballs: [.33, .55, .1], catbed: [.93, .415, .15], bubbles: [.77, .55, .13], pinwheels: [.66, .55, .1], dholak: [.06, .425, .13] },
+  wide: { hung: [[.3, .062, .1], [.405, .066, .078], [.757, .058, .072], [.815, .1, .056]],
+    stands: [[.325, .604, .1], [.422, .604, .1], [.752, .604, .078], [.898, .455, .09], [.1, .345, .08], [.152, .152, .075], [.83, .604, .075], [.9, .604, .075]] },
+  tall: { hung: [[.395, .055, .155], [.215, .075, .105], [.62, .05, .1], [.755, .062, .09]],
+    stands: [[.89, .55, .165], [.425, .55, .1], [.905, .405, .135], [.075, .345, .125], [.075, .243, .125], [.77, .55, .105], [.213, .4, .115], [.6, .55, .1]] },
 };
+// For her left hand the till, the round buttons and the Home door change sides, and so do her things.
+// Not simply mirrored: the shelves are painted, and the Home door stands further in.
+const LEFT = {
+  wide: { hung: [[.7, .062, .1], [.595, .066, .078], [.243, .058, .072], [.185, .1, .056]],
+    stands: [[.675, .604, .1], [.578, .604, .1], [.248, .604, .078], [.102, .455, .09], [.1, .345, .08], [.152, .152, .075], [.17, .604, .075], [.1, .604, .075]] },
+  tall: { hung: [[.605, .055, .155], [.27, .075, .105], [.38, .05, .1], [.14, .083, .1]],
+    stands: [[.11, .55, .165], [.575, .55, .1], [.075, .437, .11], [.075, .243, .125], [.25, .55, .1], [.4, .55, .1], [.787, .4, .1], [.075, .34, .09]] },
+};
+/** Its own place for good: the first hung thing hangs where the first hung thing hangs, and so on. */
+export function placeOf(id, owned, tall, left = false) {
+  const hung = HUNG.has(id), mine = owned.filter(t => HUNG.has(t) === hung), P = (left ? LEFT : PLACES)[tall ? 'tall' : 'wide'][hung ? 'hung' : 'stands'], [x, y, w] = P[Math.max(0, mine.indexOf(id)) % P.length];
+  return { x, y, w, hung };
+}
 export class Things {
   constructor(shop) { this.shop = shop; this.layer = el('mk-things'); this.items = new Map(); }
   place(room, tall) {
     this.room = room; this.tall = tall;
     for (const id of this.shop.nums.things) {
-      let n = this.items.get(id); if (!n) { n = el('mk-thing', 'button'); n.type = 'button'; n.setAttribute('aria-label', id); n.dataset.id = id; n.append(pic(shopArt('thing-' + id))); n.addEventListener('pointerdown', () => this.act(id)); this.items.set(id, n); this.layer.append(n); }
-      const [x, y, w, how] = PLACES[tall ? 'tall' : 'wide'][id], px = room.w * w; n.classList.toggle('is-hung', how === 'hang');
-      Object.assign(n.style, { width: px + 'px', left: room.x + room.w * x - px / 2 + 'px', top: how === 'hang' ? room.y + room.h * y + 'px' : '', bottom: how === 'hang' ? '' : this.layerH() - (room.y + room.h * y) - 3 + 'px' });
+      let n = this.items.get(id); if (!n) { n = el('mk-thing', 'button'); n.type = 'button'; n.setAttribute('aria-label', id); n.dataset.id = id; n.append(pic(shopArt('thing-' + id))); n.addEventListener('pointerdown', () => { this.act(id); if (this.shop.phase !== 'treat') this.shop.touched(true); }); this.items.set(id, n); this.layer.append(n); }
+      const { x, y, w, hung } = placeOf(id, this.shop.nums.things, tall, !!this.shop.left), px = room.w * w; n.classList.toggle('is-hung', hung); n.classList.toggle('is-counter', !hung && y > .5); n.classList.toggle('is-newest', this.fresh === id);
+      Object.assign(n.style, { width: px + 'px', left: room.x + room.w * x - px / 2 + 'px', top: hung ? room.y + room.h * y + 'px' : '', bottom: hung ? '' : this.layerH() - (room.y + room.h * y) - 3 + 'px' });
     }
   }
   layerH() { return this.shop.H; }
   /** Each has one clear thing it does, and whoever is at the counter notices. */
-  act(id) {
-    const s = this.shop, n = this.items.get(id); if (!n || !s.alive) return; const img = n.firstChild; const go = (frames, o) => { if (!s.calm() && img.animate) img.animate(frames, o); };
+  act(id, node = null) {
+    const s = this.shop, n = node || this.items.get(id); if (!n || !s.alive) return; if (!node && this.fresh === id) { this.fresh = null; n.classList.remove('is-newest'); } const img = n.firstChild; const go = (frames, o) => { if (!s.calm() && img.animate) img.animate(frames, o); };
     const swing = [{ rotate: '0deg' }, { rotate: '13deg' }, { rotate: '-11deg' }, { rotate: '7deg' }, { rotate: '-4deg' }, { rotate: '0deg' }];
     if (id === 'parrot') { s.play('beep'); go([{ translate: '0 0' }, { translate: '0 -9%' }, { translate: '0 0' }, { translate: '0 -9%' }, { translate: '0 0' }], { duration: 520 }); const last = s.lastNumber; if (last) setTimeout(() => s.alive && s.number(last), 380); }
     else if (id === 'radio') { s.play('mandir_dhol'); go([{ scale: 1 }, { scale: '1.08 .94' }, { scale: 1 }], { duration: 300, iterations: 6 }); s.dance(1900); this.puff(n, '#e2463f', 4, 'note'); }

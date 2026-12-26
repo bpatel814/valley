@@ -190,6 +190,7 @@ export const COUNTER_LINES = {
   "shop_coins_19": "Nineteen coins!",
   "shop_coins_20": "Twenty coins!",
   "ice_row": "What comes next?",
+  "ice_mine": "Now one for you!",
   "ice_invent": "Surprise me!",
   "ice_new": "That's your special now!",
   "ice_special": "Rayna's special, please!",

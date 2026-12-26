@@ -31,14 +31,16 @@ export async function loadExtra() { try { return cleanExtra(await db.get('kv', E
 let writing = Promise.resolve();
 export function saveExtra(state) { const copy = JSON.parse(JSON.stringify(state)); writing = writing.then(() => db.put('kv', EXTRA_SAVE, copy)).catch(e => console.info('[ice cream] save skipped', e?.name)); return writing; }
 
+/** All in a cone (or all in a cup): then the empty one stands in the row already, and she fills it there. */
+export const readyBase = (order) => order?.kind === 'row' && [...order.row].every(d => d.base === order.base);
 /** Which of these the next customer is, if any. Every third or so; never two of a kind running. */
 export function extraOrder(served, guest, extra, { level = 1 } = {}) {
   if (!extra || served < 2 || ['santa', 'chellar'].includes(guest)) return null;
   const plain = { guest, topping: '', level, easy: false }, sp = extra.special;
-  // Her special comes back two customers after she made it, then once more much later.
-  if (sp && (sp.asked === 0 && served - sp.at >= 2 || sp.asked === 1 && served - sp.at >= 9)) return { ...plain, base: sp.dish.base, scoops: [...sp.dish.scoops], topping: sp.dish.topping, limit: Math.max(1, sp.dish.scoops.length), memory: true, kind: 'special' };
+  // Her special comes back two customers after she made it, and its picture stays: it is hers. Much later once more, and then she has to know it.
+  if (sp && (sp.asked === 0 && served - sp.at >= 2 || sp.asked === 1 && served - sp.at >= 9)) return { ...plain, base: sp.dish.base, scoops: [...sp.dish.scoops], topping: sp.dish.topping, limit: Math.max(1, sp.dish.scoops.length), memory: sp.asked > 0, kind: 'special', recall: sp.asked > 0 && sp.dish.scoops.length <= 3 };
   if (served % 7 === 5) return { ...plain, base: 'cone', scoops: ['vanilla'], limit: 5, memory: false, kind: 'invent' };
-  if (served % 7 === 2 || served % 7 === 0) { const { row, answer } = planRow(extra.step, extra.rows + served); return { ...plain, base: answer.base, scoops: [...answer.scoops], limit: answer.scoops.length, memory: false, kind: 'row', row }; }
+  if (served % 7 === 2 || served % 7 === 0) { const { row, answer } = planRow(extra.step, extra.rows + 2); return { ...plain, base: answer.base, scoops: [...answer.scoops], limit: answer.scoops.length, memory: false, kind: 'row', row }; }
   return null;
 }
 /** The row to show once she has served: whole only if she made what belonged in it, and never

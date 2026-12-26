@@ -5,6 +5,8 @@ const el = (cls, tag = 'div') => Object.assign(document.createElement(tag), { cl
 function pic(src, cls = '') { const i = el(cls, 'img'); i.src = src; i.alt = ''; i.draggable = false; i.decoding = 'async'; return i; }
 const face = who => { const n = el('wk-face'); n.append(pic(GUESTS[who].art(GUESTS[who].look))); return n; };
 const EAR = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M20 27c0-10 7-17 16-17s15 7 15 16c0 12-12 13-12 22 0 5-4 8-8 8s-7-3-8-7" fill="#ffe0bf" stroke="#5b4033" stroke-width="4.5" stroke-linecap="round"/><path d="M28 28c0-6 3-9 8-9s8 4 8 8c0 6-7 6-7 12" fill="none" stroke="#5b4033" stroke-width="4" stroke-linecap="round"/><path d="M12 20c-3 5-3 12 0 17M5 15c-5 8-5 19 0 27" fill="none" stroke="#e8772e" stroke-width="4" stroke-linecap="round"/></svg>';
+/** One arrow from each side, tip to tip: these two belong together. */
+export const PULL = '<svg viewBox="0 0 200 90" aria-hidden="true"><g fill="#ffd84d" stroke="#7a4a22" stroke-width="6" stroke-linejoin="round"><path class="is-a" d="M8 32H48V14L92 45 48 76V58H8Z"/><path class="is-b" d="M192 32H152V14L108 45 152 76V58H192Z"/></g></svg>';
 const num = n => { const s = el('wk-num'); s.textContent = String(n); return s; };
 /** An amount as she will build it: rows of five, a clear break after every ten. */
 function amount(n, src, cells = n) {
@@ -19,7 +21,7 @@ export function wishPicture(job, who) {
   if (job.skill === 'count') paper.append(num(job.want), amount(job.want, good));
   else if (job.skill === 'price') paper.append(num(job.want), amount(job.want, shopArt('coin1')));
   else if (job.skill === 'ten') paper.append(num(job.cells), amount(job.cells, good));
-  else if (job.skill === 'join') { const row = el('wk-join'), pile = (n, whose) => { const one = el('wk-pile'), g = el('wk-heap'); g.dataset.n = n; for (let k = 0; k < n; k++) g.append(pic(good)); one.append(g, face(whose)); return one; }; row.append(pile(job.a, job.pair[0]), el('wk-into'), pile(job.b, job.pair[1])); paper.append(row, el('wk-ask')); }
+  else if (job.skill === 'join') { const row = el('wk-join'), pile = n => { const one = el('wk-pile'), g = el('wk-heap'); g.dataset.n = n; for (let k = 0; k < n; k++) g.append(pic(good)); one.append(g); return one; }; row.append(pile(job.a), Object.assign(el('wk-into'), { innerHTML: PULL }), pile(job.b)); paper.append(row, el('wk-ask')); } // no faces: one beside each heap looked like sharing that is already done
   else if (job.skill === 'ways') { const two = el('wk-two'); two.append(pic(goodArt(job.goods[0])), pic(goodArt(job.goods[1]))); paper.append(two, amount(0, good, job.cells)); }
   else if (job.skill === 'more') {
     // Two towers, as tall as the real amounts: she counts what she sees, so the card must be true.

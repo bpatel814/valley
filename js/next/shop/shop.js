@@ -165,14 +165,12 @@ class Shop {
     if (!who) { await this.choose(); return; }
     this.wordReady = await wordStripReady();
     if (!this.alive) return;
-    const s = this.save, n = this.nums, old = this.oldPicture(who); this.sold = false; this.said = {};
-    this.order = visitFor(s, n, who, { skill, mark: markFor(who, s.served, this.wordReady, !!old) });
-    this.bag = []; this.marks = this.order.mark === 'again' ? old.marks : []; this.word = null; this.sneakDone = !this.order.sneak; this.missed = 0; this.shown = 0; this.peeks = 0; this.trays = null; this.price = null; this.coinsIn = null; this.scored = false; this.pending = null; this.rung = false; this.checking = false; this.receiptKey = '';
+    const s = this.save, n = this.nums; this.sold = false; this.said = {};
+    this.order = visitFor(s, n, who, { skill, mark: markFor(who, s.served, this.wordReady) });
+    this.bag = []; this.marks = []; this.word = null; this.sneakDone = !this.order.sneak; this.missed = 0; this.shown = 0; this.peeks = 0; this.trays = null; this.price = null; this.coinsIn = null; this.scored = false; this.pending = null; this.rung = false; this.checking = false; this.receiptKey = '';
     this.setPhase('ask'); this.keep('shop'); this.dress(); await this.enter(); if (!this.alive) return;
     await this.ask();
   }
-  /** A bag she drew before, theirs if there is one. Her pictures go on being used. */
-  oldPicture(who) { const drawn = this.save.bags.filter(b => !b.word && b.marks.length); return drawn.filter(b => b.who === who).at(-1) || drawn.at(-1) || null; }
   dress() {
     this.bagIn.replaceChildren(); for (const item of this.bag) this.bagIn.append(item.el);
     this.endBench(); this.lights.dataset.sum = ''; this.lights.replaceChildren(); if (this.order.job) { this.belt = []; this.beltN = 0; this.beltEl.replaceChildren(); this.drawSlip(); } else this.layBelt();
@@ -324,8 +322,18 @@ class Shop {
   openBench(job, saved = null) {
     this.bench?.destroy(); this.bench = null; this.told = {}; this.tongue = tongueFor(this.order.who); // one count in one language, from the scanner to the drawer: Ba, Dada and Hiral Ba in Gujarati (Balk, Dec 25)
     this.root.dataset.bench = job.skill; this.arrange();
-    this.bench = new Bench(this, job, { saved, onChange: trays => { if (job.skill === 'price') { this.coinsIn = trays[0]; this.keep('pay'); if (this.bench?.auto && this.bench.check().ok) void this.ringBench(); } else { this.trays = trays; this.keep('shop'); } } });
+    this.bench = new Bench(this, job, { saved, onChange: trays => { if (job.skill === 'price') { this.coinsIn = trays[0]; this.keep('pay'); if (this.bench?.auto && this.bench.check().ok) void this.ringBench(); else this.payRest(); } else { this.trays = trays; this.keep('shop'); } } });
   }
+  /** She stops, and that is her answer: nobody has to know about the till. All there and her hand
+   * at rest: they nod, and the drawer shuts. Too much: they say so. The till and the drawer still
+   * answer at once. Not enough yet is no answer, only a pause (help() looks after that). */
+  payRest(wait = null) {
+    clearTimeout(this.resting); const b = this.bench, on = () => this.alive && this.bench === b && this.phase === 'pay' && !b.fixing && !b.ringing; if (!b || b.job.skill !== 'price' || b.auto) return;
+    const r = b.check(), plain = b.job.cells > b.job.want, ms = wait ?? (r.ok ? (plain ? 1900 : 900) : r.over ? 1700 : 0); if (!ms || r.empty) return;
+    if (r.ok && !wait) void this.wait(ms * .45).then(() => { if (on() && !b.held && !b.landing && b.check().ok) { this.hop(this.guestEl, 'nod'); this.till.classList.add('is-ready'); } });
+    this.resting = setTimeout(() => { if (!on()) return; if (b.held || b.landing || b.busy) { this.payRest(400); return; } const now = b.check(); if (now.ok || now.over) void this.ringBench(); }, ms); this.timers.add(this.resting);
+  }
+  laughGuest() { this.play(laughFor(this.order.who)); }
   endBench() { const was = this.root?.dataset.bench; this.bench?.destroy(); this.bench = null; if (was) { delete this.root.dataset.bench; this.arrange(); } }
   shakeGuest() { this.hop(this.guestEl, 'shake'); }
   mouth() { const r = this.guestPic.getBoundingClientRect(), o = this.root.getBoundingClientRect(); return { x: r.left - o.left + r.width / 2, y: r.top - o.top + r.height * (this.guestEl.classList.contains('is-small') ? .5 : .3) }; }
@@ -436,12 +444,13 @@ class Shop {
     let WordStrip; try { ({ WordStrip } = await import('../word-strip.js')); } catch { return false; }
     if (!this.alive || !WordStrip) return false;
     this.setPhase('mark'); this.keep('mark'); const word = GUESTS[this.order.who].word;
-    const sheet = el('mk-sheet mk-sheet--tag'), tag = el('mk-tag'), host = el('mk-tag-host'), face = pic(GUESTS[this.order.who].art(GUESTS[this.order.who].happy), 'mk-tag-face'); tag.append(el('mk-tag-hole'), host); sheet.append(face, tag); this.root.append(sheet); this.sheet = sheet; this.say('mkt_tag_name');
-    const ok = await new Promise(done => { this.stops.add(() => done(false)); try { this.strip = new WordStrip(host, { word, purpose: 'tag', paper: false, resume: this.word || null, readsWord: true, onLetter: () => { if (this.strip?.done) this.readName(word); }, onChange: state => { this.word = state; this.keep('mark'); }, onDone: () => done(true) }); } catch (e) { console.info('[shop] tag', e); done(false); } });
+    const sheet = el('mk-sheet mk-sheet--tag'), tag = el('mk-tag'), host = el('mk-tag-host'), face = pic(GUESTS[this.order.who].art(GUESTS[this.order.who].happy), 'mk-tag-face'); tag.append(el('mk-tag-hole'), host); sheet.append(face, tag); let enough = () => {}; const give = press('mk-give', 'That is enough', () => enough()); give.append(pic(face.src)); const arrow = el('mk-give-arrow', 'span'); arrow.innerHTML = iconSVG('next'); give.append(arrow); sheet.append(give); this.root.append(sheet); this.sheet = sheet; this.say('mkt_tag_name'); const wrote = () => (this.strip?.getMarks?.() || []).length > 0;
+    const ok = await new Promise(done => { this.stops.add(() => done(false)); enough = () => { this.play('tap'); done(wrote() ? 'enough' : false); }; try { this.strip = new WordStrip(host, { word, purpose: 'tag', paper: false, resume: this.word || null, readsWord: true, onLetter: () => { if (this.strip?.done) this.readName(word); }, onChange: state => { this.word = state; this.keep('mark'); give.classList.toggle('is-ready', wrote()); }, onDone: () => done(true) }); } catch (e) { console.info('[shop] tag', e); done(false); } });
     if (!this.alive) return false;
     // Her finished word stays in sight while they enjoy it, and rides out on the tag.
-    if (ok) { this.marks = tagMarks(this.strip.getMarks?.()); this.wrote = word; this.hop(face); this.play('market_stamp'); this.readName(word); await this.wait(1700); if (!this.alive) return false; }
-    sheet.classList.add('is-going'); this.arrange(); await this.wait(430); this.strip?.destroy?.(); this.strip = null; sheet.remove(); this.sheet = null; return ok;
+    // One letter is a present too: with "that's enough" it goes on the bag as it is.
+    if (ok) { give.remove(); this.marks = tagMarks(this.strip.getMarks?.()); this.wrote = ok === true ? word : ''; this.hop(face); this.play('market_stamp'); if (ok === true) this.readName(word); await this.wait(ok === true ? 1700 : 500); if (!this.alive) return false; }
+    sheet.classList.add('is-going'); this.arrange(); await this.wait(430); this.strip?.destroy?.(); this.strip = null; sheet.remove(); this.sheet = null; return !!ok;
   }
 
   // ------------------------------------------------------------------ what they do with it
@@ -520,7 +529,7 @@ class Shop {
     this.idleTimer = setInterval(() => {
       const now = performance.now(), dt = Math.min(1500, now - was); was = now; if (!this.alive) return;
       const b = this.bench, busy = document.hidden || !!this.held || !!b?.held || !!b?.busy || !!b?.asking || !!this.landing || !!this.cardHeld || !this.hand.hidden || speech.isSpeaking();
-      this.patience.first = this.nums.sales < 2 ? 3600 : 6500; if (this.patience.tick(dt, this.progress(), busy)) this.help();
+      this.patience.first = this.nums.sales < 2 || this.phase === 'pay' ? 3600 : 6500; this.patience.again = this.phase === 'pay' ? 5000 : 8000; if (this.patience.tick(dt, this.progress(), busy)) this.help();
     }, 500); this.touched(); }
   help() {
     const at = n => this.centre(n);
@@ -530,7 +539,12 @@ class Shop {
     if (this.bench && this.benchOpen()) {
       const path = this.bench.helpPath(); if (!path) { this.lastTouch = performance.now(); return; }
       if (path === 'bell') { this.bell.classList.add('is-ready'); this.showHand(at(this.bell), at(this.bell)); return; }
-      if (this.bench.job.skill === 'price') { if (this.patience.shown < 2 && !this.bench.fixing) { void this.say(this.bench.check().over ? 'mkt_coin_back' : 'mkt_coins_in'); if (this.nums.sales > 2) return; } if (this.nums.sales) this.shown++; this.showHand(...path); return; }
+      if (this.bench.job.skill === 'price') {
+        // The coins that still have to go in stir first, and the empty places call. Then the hand carries one.
+        if (this.patience.shown < 2 && !this.bench.fixing) { const b = this.bench; void this.say(b.check().over ? 'mkt_coin_back' : 'mkt_coins_in'); this.hop(this.guestEl, 'nod'); b.stockEls.filter(n => !n.hidden).forEach((n, i) => void this.wait(i * 70).then(() => this.alive && this.hop(n, 'pulse'))); if (this.nums.sales > 2) return; }
+        if (this.bench.fixing?.over && this.patience.shown > 1) { void this.bench.takeBack(); return; }
+        if (this.nums.sales) this.shown++; this.showHand(...path); return;
+      }
       // Sliding the two trays together is how a join is asked, not its answer: the hand shows it at once, and it is not counted as help.
       if (this.bench.baskets && this.bench.job?.skill === 'join') { this.showHand(...path); return; }
       // First they only ask again. The hand is help, and help is remembered.
@@ -543,7 +557,8 @@ class Shop {
     if (this.phase === 'ring') { if (this.patience.shown < 3) this.say('mkt_ring_up'); this.showHand(at(this.till), at(this.till)); return; }
     if (this.phase === 'pay' && this.cardReady) { if (this.patience.shown < 3) this.say('mkt_tap_card'); this.showHand(at(this.card), at(this.reader)); return; }
     if (this.phase === 'mark' && this.paper) { const b = this.L.big; if (!this.marks?.length) this.showHand({ x: b.x + b.w * .35, y: b.y + b.h * .65 }, { x: b.x + b.w * .75, y: b.y + b.h * .72 }); else { const g = this.sheet.querySelector('.mk-give'); this.showHand(at(g), at(g)); } return; }
-    if (this.phase === 'choose') { const w = this.root.querySelector('.mk-party') || this.root.querySelector('.mk-waiting'); if (w) this.showHand(at(w), at(w)); }
+    // Her customers come first: one, then the other, and every third time the party on the counter.
+    if (this.phase === 'choose') { const two = [...this.root.querySelectorAll('.mk-waiting .mk-wish')], party = this.root.querySelector('.mk-party'), w = party && this.patience.shown % 3 === 0 ? party : two[(this.patience.shown - 1) % 3 % Math.max(1, two.length)]; if (w) { const p = at(w); this.hop(w, 'pulse'); this.showHand(p, p); } }
     this.lastTouch = performance.now();
   }
   showHand(...points) {
@@ -557,7 +572,7 @@ class Shop {
 
   async leave() { if (this.paper) this.marks = this.paper.marks; if (this.strip) this.word = this.strip.snapshot?.() || this.word; if (this.save?.now && this.order) await this.keep(this.phaseSaved || 'shop'); }
   destroy() {
-    this.alive = false; clearInterval(this.idleTimer); clearTimeout(this.foldTimer); for (const t of this.timers) clearTimeout(t); for (const stop of this.stops) stop(); this.stops.clear();
+    this.alive = false; clearInterval(this.idleTimer); clearTimeout(this.foldTimer); clearTimeout(this.resting); for (const t of this.timers) clearTimeout(t); for (const stop of this.stops) stop(); this.stops.clear();
     if (this.held?.raf) cancelAnimationFrame(this.held.raf); clearTimeout(this.dancing); this.bench?.destroy(); this.things?.destroy(); this.handMove?.cancel(); this.resize?.disconnect(); this.paper?.destroy(); this.signPaper?.destroy(); this.strip?.destroy?.(); this.home?.destroy?.(); this.mute?.destroy?.(); sfx.stopScratch?.(); this.root?.remove();
   }
 }

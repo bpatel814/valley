@@ -30,7 +30,8 @@ const HOST = { chellar: () => pictureOf(ART + 'stories/black-cat.webp', 'npm-hos
 
 export function miniParty(now) {
   const el = span('npm'); el.dataset.party = now.id; el.classList.toggle('is-ready', isReady(now) && !now.held); el.classList.toggle('is-held', !!now.held);
-  el.append(pictureOf(P + 'stage.webp', 'npm-stage'), HOST[now.id]());
+  // Balloons that sway, flags, and candy posts: a party at first sight, even as small as a thumb.
+  el.append(pictureOf(P + 'balloons.webp', 'npm-balloons'), pictureOf(P + 'balloons.webp', 'npm-balloons is-right'), pictureOf(P + 'stage.webp', 'npm-stage'), HOST[now.id]());
   for (const { kind } of needsOf(now.id)) { const spot = span('npm-spot npm-spot--' + kind); spot.dataset.kind = kind; spot.classList.toggle('is-empty', !now.made[kind]); spot.append(fill(now.id, kind, now.made[kind])); if (kind === 'bag' && now.made.bag && !now.held) { const eyes = span('npm-eyes'); eyes.append(document.createElement('i'), document.createElement('i')); spot.append(eyes); } el.append(spot); } // somebody has climbed into the present
   return el;
 }

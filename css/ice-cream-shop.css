@@ -109,26 +109,6 @@
   border-radius: 0 0 0 70%;
   z-index: -1;
 }
-.scoop-ticket.is-hidden-order {
-  background: #fffbea !important;
-  border-color: #a98c78 !important;
-}
-/* The order, hidden: a pale ghost of the same dish (outline only, no topping). */
-.scoop-ticket .scoop-stack {
-  transition: filter 0.35s, opacity 0.35s;
-}
-.scoop-ticket.is-hidden-order .scoop-stack {
-  filter: brightness(0);
-  opacity: 0.12;
-}
-/* It breathes a little: there is something in there, and a tap brings it out. */
-@media (prefers-reduced-motion: no-preference) {
-  .scoop-ticket.is-hidden-order .scoop-stack { animation: scoop-ghost 3.2s ease-in-out .6s infinite alternate; }
-}
-@keyframes scoop-ghost { from { scale: 1; } to { scale: 1.07; } }
-.scoop-ticket.is-hidden-order .scoop-top {
-  visibility: hidden;
-}
 .scoop-stack {
   display: block;
   position: relative;
@@ -166,7 +146,8 @@
   height: 24%;
   bottom: calc(var(--first) + var(--level) * 13%);
 }
-.scoop-top {
+.scoop-top,
+.scoop-also {
   width: 24%;
   height: 18%;
   bottom: calc(var(--first) + var(--layers) * 13% + 5%);
@@ -308,7 +289,7 @@
   height: 100%;
   filter: drop-shadow(0 4px 2px #6e4c3b55);
 }
-.scoop-bell:disabled {
+.scoop-bell.is-waiting {
   opacity: 0.55;
 }
 .scoop-bell:active > img,
@@ -353,7 +334,6 @@
   25% { transform: translateX(-4px); }
   75% { transform: translateX(4px); }
 }
-.scoop-next-face,
 .scoop-stamp {
   background: #fff3d2;
   border: 2px solid #976e54;
@@ -361,14 +341,6 @@
   overflow: hidden;
   box-sizing: border-box;
 }
-.scoop-next-face {
-  position: absolute;
-  width: 48%;
-  aspect-ratio: 1;
-  right: -13%;
-  top: -16%;
-}
-.scoop-next-face img,
 .scoop-stamp img {
   width: 100%;
   height: 165%;
@@ -466,17 +438,10 @@
   transition: none !important;
 }
 
-.scoop-next-face {
-  height: clamp(42px, 6vw, 72px);
-  width: clamp(42px, 6vw, 72px);
-  right: 0;
-  top: 0;
-}
 .scoop-stamp {
   width: clamp(31px, 5vh, 56px);
   height: clamp(31px, 5vh, 56px);
 }
-.scoop-next-face img,
 .scoop-stamp img {
   display: block;
   height: 190%;
@@ -511,7 +476,6 @@ html.dark-paper .scoop-options,
 html.dark-paper .scoop-toppings {
   background: #60554e;
 }
-html.dark-paper .scoop-ticket.is-hidden-order .scoop-stack { filter: brightness(0) invert(1); opacity: 0.16; }
 
 .scoop-scene .scoop-save-retry {
   position: absolute;
@@ -586,7 +550,7 @@ html.dark-paper .scoop-ticket.is-hidden-order .scoop-stack { filter: brightness(
 .scoop-undo {
   transition: opacity 0.25s, transform 0.25s;
 }
-.scoop-scene[data-presenting] :is(.scoop-cabinet, .scoop-undo) {
+.scoop-scene[data-presenting]:not([data-again]) :is(.scoop-cabinet, .scoop-undo) {
   opacity: 0;
   transform: translateY(14px);
 }
@@ -1079,15 +1043,9 @@ html.dark-paper .scoop-face { background: #535653; }
 .scoop-delivered.is-nudged {
   animation: scoop-jar-jingle 0.6s ease-in-out;
 }
-.scoop-delivered.is-hopping {
-  animation: scoop-delivered-hop 0.7s ease-in-out;
-}
 @keyframes scoop-delivered-in {
   0% { transform: translateY(-60%) scale(0.6); opacity: 0; }
   60% { transform: scale(1.06, 0.92); opacity: 1; }
-}
-@keyframes scoop-delivered-hop {
-  45% { transform: translate(-55%, -45%) scale(0.75) rotate(-6deg); }
 }
 
 /* ---- The machine, come down to the counter with her dish under the nozzle. */
@@ -1177,7 +1135,7 @@ html.dark-paper .scoop-face { background: #535653; }
   bottom: calc(var(--first) - 4%);
   transform-origin: 50% 100%;
 }
-.scoop-stack[data-coils] .scoop-top {
+.scoop-stack[data-coils] :is(.scoop-top, .scoop-also) {
   bottom: calc(var(--first) + var(--swirl-h) - 13%);
 }
 .scoop-swirl.is-coiled {
@@ -1220,46 +1178,11 @@ html.dark-paper .scoop-face { background: #535653; }
 }
 html.dark-paper .scoop-swirls { background: #4f5e57; }
 
-/* ---- A favourite asked by heart: their face and a heart, nothing else. */
-.scoop-recall {
-  position: absolute;
-  inset: 9% 8%;
-  display: block;
-  pointer-events: none;
-}
-.scoop-recall-face {
-  position: absolute;
-  left: 12%;
-  top: 6%;
-  width: 76%;
-  aspect-ratio: 1;
-  box-sizing: border-box;
-  border-radius: 50%;
-  overflow: hidden;
-  background: #fff3d2;
-  border: 3px solid #976e54;
-}
-.scoop-recall-face img {
-  position: absolute;
-  left: 0;
-  top: 0;
-  display: block;
-  width: 100%;
-  height: 190%;
-  object-fit: cover;
-  object-position: top;
-}
-.scoop-recall-heart {
-  position: absolute;
-  right: 2%;
-  bottom: 4%;
-  width: 46%;
-  filter: drop-shadow(0 3px 2px #8a4a5a55);
-  animation: scoop-heart 2.6s ease-in-out infinite;
-}
-.scoop-present .scoop-recall.is-landing {
-  animation: scoop-present-in 0.4s cubic-bezier(0.3, 1.4, 0.5, 1) both;
-}
+/* ---- Whose it is: a heart on somebody's favourite, Rayna's face and a heart on her special. */
+.scoop-whose { position: absolute; right: 2%; top: 1%; width: 34%; aspect-ratio: 1; pointer-events: none; }
+.scoop-whose-face { position: absolute; inset: 0; box-sizing: border-box; border: 3px solid #976e54; border-radius: 50%; overflow: hidden; background: #fff3d2; }
+.scoop-whose-face img { position: absolute; left: 0; top: 0; width: 100%; height: 190%; object-fit: cover; object-position: top; }
+.scoop-whose-heart { position: absolute; right: -8%; bottom: -14%; width: 62%; filter: drop-shadow(0 3px 2px #8a4a5a55); animation: scoop-heart 2.6s ease-in-out infinite; }
 @keyframes scoop-heart {
   0%, 70%, 100% { transform: none; }
   80% { transform: scale(1.08); }
@@ -1338,9 +1261,6 @@ html.dark-paper .scoop-swirls { background: #4f5e57; }
   visibility: hidden;
   pointer-events: none;
 }
-.scoop-cabinet .scoop-pot.is-placed {
-  box-shadow: 0 0 0 3px #f2c14e, 0 0 14px 5px #f2c14eb0;
-}
 /* Someone whose favourite she knows by heart: a small heart in their circle in the line. */
 .scoop-face {
   position: relative;
@@ -1383,11 +1303,44 @@ html.dark-paper .scoop-swirls { background: #4f5e57; }
   85% { transform: translateX(-50%) rotate(-2deg); }
 }
 
-/* A row with one missing: what comes next? (js/next/icecream/extra.js) */
-.scoop-row { position: absolute; left: 24%; right: 24%; bottom: 30%; height: 20%; z-index: 2; display: flex; justify-content: center; gap: 1%; pointer-events: none; }
-.scoop-row-one { position: relative; height: 100%; flex: 0 1 17%; } .scoop-row .scoop-stack { position: absolute; left: 50%; bottom: 0; height: 118%; width: auto; aspect-ratio: .74; translate: -50% 0; }
-.scoop-row-one.is-missing::before { content: ''; position: absolute; left: 50%; bottom: 4%; width: 74%; aspect-ratio: .8; translate: -50% 0; border-radius: 46% 46% 40% 40%; border: 5px dashed #c9762c; background: rgba(255, 249, 223, .75); }
-.scoop-row-one.is-playing { animation: scoop-row-hop .34s ease-out; } @keyframes scoop-row-hop { 45% { transform: translateY(-16%); } } .scoop-row-one.is-missing.is-playing::before, .scoop-row-one.is-asked::before { animation: scoop-row-ask .7s ease-in-out infinite; } @keyframes scoop-row-ask { 50% { box-shadow: 0 0 0 7px #ffe27a, 0 0 22px 8px #ffc83d; } }
+/* A row with one missing: what comes next? (js/next/icecream/extra.js) They stand in little holders along
+   the counter, and the last holder has an empty one in it: her own dish stands there, and she fills it. */
+.scoop-scene { --row-n: 5; --row-w: min(74%, calc(var(--row-n) * 14%)); --row-l: calc(41% - var(--row-w) / 2); --row-b: 24%; --row-h: 28%; }
+.scoop-row { position: absolute; left: var(--row-l); width: var(--row-w); bottom: var(--row-b); height: var(--row-h); z-index: 3; display: flex; pointer-events: none; }
+.scoop-row-one { position: relative; flex: 1 1 0; height: 100%; }
+.scoop-scene[data-kind='row'][data-phase='ordering'] .scoop-plate { left: calc(var(--row-l) + var(--row-w) * (var(--row-n) - 1) / var(--row-n)); width: calc(var(--row-w) / var(--row-n)); bottom: var(--row-b); height: var(--row-h); z-index: 4; }
+.scoop-row .scoop-stack, .scoop-scene[data-kind='row'][data-phase='ordering'] .scoop-plate .scoop-stack { position: absolute; inset: auto auto 11% 50%; height: 100%; width: auto; aspect-ratio: .8; translate: -50% 0; }
+.scoop-row-one::before, .scoop-scene[data-kind='row'][data-phase='ordering'] .scoop-plate:before { content: ''; position: absolute; left: 50%; bottom: 0; width: auto; height: 24%; aspect-ratio: 360 / 187; translate: -50% 0; border: 0; border-radius: 0; box-shadow: none; background: url(../assets/art/final/ice-cream-shop/stand.webp) center bottom / contain no-repeat; filter: drop-shadow(0 4px 2px #5b3b2a40); }
+.scoop-row-one.is-missing::before { visibility: hidden; }
+.scoop-scene[data-kind='row'][data-phase='tasting'] .scoop-plate { visibility: hidden; }
+/* She is small, and there must be room on her head (js/next/icecream/mine.js). */
+.scoop-scene[data-customer='rayna'] .scoop-guest { height: 40%; }
+.scoop-scene .scoop-options .scoop-pot.scoop-tub-place { background: #fff7e3 !important; border: 3px dashed #b58f6a !important; border-radius: 26% 26% 40% 40% !important; }
+.scoop-ring { position: absolute; left: 50%; bottom: calc(var(--first) + 1%); width: 45%; height: 25%; translate: -50% 0; box-sizing: border-box; border: 5px dashed #c9762c; border-radius: 50%; background: #fff9dfc4; animation: scoop-ring-ask 1.5s ease-in-out infinite; }
+@keyframes scoop-ring-ask { 50% { scale: 1.1; box-shadow: 0 0 14px 5px #ffc83dc0; } }
+.scoop-row-one.is-asked .scoop-ring { border-color: #ff9d2b; box-shadow: 0 0 0 7px #ffe27a, 0 0 22px 8px #ffc83d; }
+.scoop-row-one.is-playing { animation: scoop-row-hop .34s ease-out; } @keyframes scoop-row-hop { 45% { transform: translateY(-16%); } }
+
+/* The faces in the line and the sign answer a touch. */
+.scoop-scene :is(.scoop-face, .scoop-sign-card) { pointer-events: auto; touch-action: manipulation; }
+
+/* What lies on top keeps its own shape and sits on the ice cream, not over it. */
+.scoop-stack img:is(.scoop-top, .scoop-also):not([data-part='sauce']) { object-fit: contain; object-position: 50% 100%; }
+.scoop-stack img:is(.scoop-top, .scoop-also)[data-part='sprinkles'] { width: 32%; bottom: calc(var(--first) + var(--layers) * 13% + 1%); }
+.scoop-stack[data-coils] img:is(.scoop-top, .scoop-also)[data-part='sprinkles'] { bottom: calc(var(--first) + var(--swirl-h) - 21%); }
+.scoop-jar.is-forward:not(.is-tipped) { filter: drop-shadow(0 0 10px #ffe38a) drop-shadow(0 0 22px #ffd25e); }
+
+/* On her own ice cream everything stays on: side by side. */
+.scoop-stack[data-tops='many'] :is(.scoop-top, .scoop-also)[data-part='star'] { translate: -62% 14%; rotate: -20deg; } .scoop-stack[data-tops='many'] :is(.scoop-top, .scoop-also)[data-part='fish'] { translate: 62% 14%; rotate: 16deg; }
+/* What the coins are for, in her own bubble at closing time. */
+.scoop-wish-thing { position: absolute; left: 14%; top: 12%; width: 72%; height: 68%; object-fit: contain; animation: scoop-heart 2.6s ease-in-out infinite; } .scoop-wish-coin { position: absolute; left: 36%; bottom: 5%; width: 28%; height: 20%; object-fit: contain; }
+
+/* The picture of an order melts away while she works (js/next/icecream/melt.js). */
+.scoop-pool { position: absolute; left: 0; right: 0; bottom: -5%; height: 0; }
+.scoop-stack img.scoop-puddle { left: calc(50% + var(--x) * 1% / var(--zoom, 1)); bottom: 0; width: calc(var(--w) * 1% / var(--zoom, 1)); height: auto; transform-origin: 50% 70%; }
+.scoop-stack img.scoop-puddle-top { left: 50%; bottom: 0; width: 22%; height: auto; object-fit: contain; }
+.scoop-stack img.scoop-puddle-top[data-part='sauce'] { width: 13%; transform-origin: 50% 60%; rotate: 78deg; translate: 0 26%; } .scoop-stack img.scoop-puddle-top[data-part='sprinkles'] { width: 34%; }
+
 .scoop-stack img.is-asked { filter: drop-shadow(0 0 5px #fff) drop-shadow(0 0 10px #ff9d2b) drop-shadow(0 0 18px #ffc83d); animation: scoop-asked .8s ease-in-out infinite; } @keyframes scoop-asked { 50% { scale: 1.08; } }
 .scoop-invent { position: absolute; inset: 6%; } .scoop-invent img { position: absolute; width: 42%; height: auto; } .scoop-invent img:nth-of-type(1) { left: 6%; top: 24%; } .scoop-invent img:nth-of-type(2) { left: 52%; top: 24%; } .scoop-invent img:nth-of-type(3) { left: 29%; top: 8%; } .scoop-invent img:nth-of-type(4) { left: 16%; top: 38%; } .scoop-invent img:nth-of-type(5) { left: 42%; top: 38%; } .scoop-invent img:last-of-type { left: 33%; top: 52%; width: 34%; } .scoop-invent-star { position: absolute; left: 34%; top: 28%; width: 32%; color: #b5712c; z-index: 2; animation: scoop-asked 1.2s ease-in-out infinite; } .scoop-present .scoop-invent.is-landing { animation: scoop-row-hop .5s ease-out; }
 /* ---- The tubs she scoops from, big enough to dig in, and the counter laid out for both ways up (Dec 25). */
@@ -1415,7 +1368,7 @@ html.dark-paper .scoop-swirls { background: #4f5e57; }
 .scoop-toppings .scoop-pot.chosen { outline-offset: 0; }
 
 /* Her sauce, or the sauce on the picture of an order. */
-.scoop-stack img.scoop-top[data-part='sauce'] { width: 47%; height: 17.5%; bottom: calc(var(--first) + var(--layers) * 13% - 5.6%); }
+.scoop-stack img:is(.scoop-top, .scoop-also)[data-part='sauce'] { width: 47%; height: 17.5%; bottom: calc(var(--first) + var(--layers) * 13% - 5.6%); }
 .scoop-stack[data-coils] img.scoop-top[data-part='sauce'] { bottom: calc(var(--first) + var(--swirl-h) - 20%); width: 44%; }
 .scoop-stack[data-base='kulfi'] img.scoop-top[data-part='sauce'] { width: 27%; height: 15%; bottom: 48%; }
 .scoop-stack canvas.scoop-sauce, .scoop-stack[data-coils] canvas.scoop-sauce, .scoop-stack[data-base='kulfi'] canvas.scoop-sauce { position: absolute; left: 50%; bottom: 0; width: 120%; height: 145%; transform: translateX(-50%); pointer-events: none; }
@@ -1444,6 +1397,9 @@ html.dark-paper .scoop-swirls { background: #4f5e57; }
 .scoop-scene .scoop-guest.is-frozen img { animation: scoop-shiver .09s linear infinite; filter: sepia(1) hue-rotate(163deg) saturate(1.9) brightness(1.08); }
 @keyframes scoop-shiver { 0% { translate: -4px 0; } 50% { translate: 4px 1px; } 100% { translate: -3px -1px; } }
 
+.scoop-scene img.scoop-joke.is-moustache { transform: translate(-50%, -50%); z-index: 5; }
+.scoop-scene img.scoop-joke.is-moustache.is-landed { transform-origin: 50% 50%; }
+
 /* Coins: three abreast in the jar, and loose on the counter until she has counted them. */
 .scoop-jar-coins { height: 82%; }
 .scoop-jar-coin { width: 33%; }
@@ -1455,12 +1411,11 @@ html.dark-paper .scoop-swirls { background: #4f5e57; }
   .scoop-guest { left: 2.5%; width: 60%; bottom: 39.8%; height: 43%; }
   .scoop-guest img { height: 158%; }
   .scoop-guest[data-compact='true'] img { height: 108%; }
+  .scoop-scene[data-customer='rayna'] .scoop-guest { height: 36%; }
   .scoop-guest[data-tall='true'] img { height: 190%; }
   .scoop-ticket { left: 60%; top: 17%; width: 37%; height: 31%; }
-  .scoop-present { left: 20%; top: 26%; width: 60%; height: 50%; }
-  /* A row stands along the back of the counter, and what she makes for it in front. */
-  .scoop-row { left: 1%; right: 18%; bottom: 34%; height: 14.5%; }
-  .scoop-scene[data-kind='row'] .scoop-plate { bottom: 18.5%; height: 20%; left: 34%; width: 30%; }
+  .scoop-present { left: 41%; top: 28%; width: 56%; height: 46%; }
+  .scoop-scene { --row-w: min(74%, calc(var(--row-n) * 16%)); --row-l: calc(38% - var(--row-w) / 2); --row-b: 22.5%; --row-h: 21%; }
   .scoop-plate { left: 31%; width: 36%; bottom: 21.5%; height: 30.5%; }
   .scoop-bell { right: 3%; bottom: 23%; width: 21%; height: 13%; }
   .scoop-undo { left: 12%; bottom: 23.5%; }
@@ -1468,17 +1423,19 @@ html.dark-paper .scoop-swirls { background: #4f5e57; }
   .scoop-cabinet { left: 2%; right: 2%; width: auto; bottom: 1.2%; gap: 8px; grid-template: 'top' auto 'tubs' auto / minmax(0, 1fr); justify-items: center; }
   .scoop-options { width: 100%; box-sizing: border-box; }
   .scoop-options[data-bases='true'] { width: 78%; }
-  .scoop-options:not([data-bases='true']) { justify-content: center; grid-template-columns: repeat(var(--across, 5), minmax(0, 24vw)) !important; }
+  .scoop-options:not([data-bases='true']) { justify-content: center; grid-template-columns: repeat(var(--across, 5), minmax(0, 17.5vw)) !important; }
   .scoop-options:not([data-bases='true']) .scoop-pot:nth-child(n) { margin-top: 0; }
   .scoop-options[data-count='3'] { --across: 3; } .scoop-options[data-count='4'] { --across: 4; } .scoop-options[data-count='6'] { --across: 6; }
-  .scoop-scene .scoop-options:not([data-bases='true']) .scoop-pot:nth-child(n + 7) { margin-top: -34%; }
-  .scoop-options:not([data-bases='true']):is([data-count='7'], [data-count='8'], [data-count='9'], [data-count='10']) { grid-template-columns: repeat(5, minmax(0, 16vw)) !important; }
-  .scoop-scene .scoop-options:not([data-bases='true']):is([data-count='7'], [data-count='8'], [data-count='9'], [data-count='10']) .scoop-pot:nth-child(6) { margin-top: -34%; }
+  .scoop-scene .scoop-options:not([data-bases='true']):is([data-count='7'], [data-count='8']) { grid-template-columns: repeat(var(--across), minmax(0, 12.4vw)) !important; } .scoop-options[data-count='7'] { --across: 7; } .scoop-options[data-count='8'] { --across: 8; }
+  .scoop-options:not([data-bases='true']):is([data-count='9'], [data-count='10']) { grid-template-columns: repeat(5, minmax(0, 14.5vw)) !important; }
+  .scoop-scene .scoop-options:not([data-bases='true']):is([data-count='9'], [data-count='10']) .scoop-pot:nth-child(n + 6) { margin-top: -12%; }
   .scoop-toppings { width: 78%; box-sizing: border-box; } .scoop-swirls { width: 56%; box-sizing: border-box; }
   .scoop-toppings .scoop-pot, .scoop-swirls .scoop-pot { height: 7.2vh; }
+  /* What goes on top has its place between her dish and the tubs. */
+  .scoop-scene[data-tops='true'] .scoop-plate { bottom: 24.5%; height: 28.5%; } .scoop-scene[data-tops='true'] .scoop-undo { bottom: 26%; } .scoop-scene[data-tops='true'] .scoop-bell { bottom: 24.5%; }
   /* Ten tubs take two rows: her dish moves up a little to make room. */
   .scoop-scene[data-tubs='many'] .scoop-plate { bottom: 27%; height: 28%; } .scoop-scene[data-tubs='many'] .scoop-undo { bottom: 29%; }
-  .scoop-scene[data-kind='row'][data-tubs='many'] .scoop-plate { bottom: 23%; height: 20%; }
+  .scoop-scene[data-tubs='many'][data-tops='true'] .scoop-plate { bottom: 29.5%; height: 26%; } .scoop-scene[data-tubs='many'][data-tops='true'] .scoop-undo { bottom: 31%; } .scoop-scene[data-tubs='many'][data-tops='true'] .scoop-bell { bottom: 29.5%; }
   .scoop-scene[data-tubs='many'] .scoop-toppings { width: 73%; justify-self: start; } .scoop-scene[data-tubs='many'] .scoop-swirls { width: 54%; justify-self: start; } .scoop-scene[data-tubs='many'] .scoop-machine { bottom: 27%; }
   .scoop-machine { left: 29%; width: 42%; bottom: 20%; }
   .scoop-scene[data-machine='true'] .scoop-undo { left: 8%; }

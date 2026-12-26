@@ -177,7 +177,7 @@ export const Sale = {
     // Out of their own hand and onto the counter in front of them. The last one leaves the hand empty.
     const mouth = this.handOf(); if (!stock.length) this.pose('gave');
     for (const [i, c] of stock.entries()) { void this.wait(i * 130).then(async () => { if (!this.alive || this.bench !== b) return; const coin = pic(shopArt(c.stock.coin === 5 ? 'coin5' : 'coin1'), 'mk-fly'); coin.style.width = c.stock.w + 'px'; this.air.append(coin); if (i === stock.length - 1 && !this.bench?.fixing) this.pose('gave'); await this.fly(coin, mouth, mid(c.stock), { ms: 320, arc: 60, spin: 200 }); coin.remove(); c.style.visibility = ''; this.play('shop_coin'); }); }
-    if (auto && b.check().ok) void this.ringBench();
+    if (auto && b.check().ok) void this.ringBench(); else this.payRest();
     void this.wait(stock.length * 130 + 1500).then(ok => { if (ok && this.bench === b && !b.held && !this.coinsIn?.length && this.nums.sales < 3) this.say('mkt_coins_in'); });
     await done; if (!this.alive) return;
     // What was not needed goes home to their purse. The rest is in her till, and from there each coin goes on into her jar.
@@ -186,6 +186,8 @@ export const Sale = {
   },
   /** Where their coin is, on the screen: never lower than the edge of the counter. */
   handOf() { const r = this.guestPic.getBoundingClientRect(), o = this.root.getBoundingClientRect(), [x, y] = COIN_IN_HAND[this.order.who]; return { x: r.left - o.left + r.width * (this.left ? 1 - x : x), y: Math.min(this.L.counter - 14, r.top - o.top + r.height * y) }; },
+  /** The open purse in their other hand. */
+  purseOf() { const r = this.guestPic.getBoundingClientRect(), o = this.root.getBoundingClientRect(); return { x: r.left - o.left + r.width * (this.left ? .28 : .72), y: Math.min(this.L.counter - 40, r.top - o.top + r.height * (GUESTS[this.order.who].small ? .6 : .42)) }; },
   async payCard() {
     this.keep('pay'); this.readerTick.classList.remove('is-on'); this.reader.classList.add('is-out'); this.play('shop_slot'); await this.wait(260); if (!this.alive) return;
     this.placeSale(); this.card.classList.add('is-out'); this.play('unwrap'); this.say('mkt_by_card'); this.cardReady = true;
@@ -234,12 +236,24 @@ export const Sale = {
   async spend() {
     const n = this.nums, J = this.jar, id = J.dream; this.setPhase('treat'); J.draw(); if (!id) { n.bank -= J.cost; void saveNumbers(n); for (const [i, t] of n.things.entries()) setTimeout(() => this.alive && this.things.act(t), i * 260); await this.wait(4200); J.draw(); return; }
     this.jar.el.classList.add('is-full'); this.play('shop_jar'); const own = await hasOwnLine('mkt_jar_full'); if (!this.alive) return; await Promise.all([this.wait(1100), own ? this.heard(this.say('mkt_jar_full')) : null]); if (!this.alive) return;
-    // Out come the coins, and what they pay for grows out of her wish and flies to its own place.
-    const from = mid(this.L.goal), jar = J.mouth(), cost = J.cost; for (let i = 0; i < Math.min(cost, 12); i++) { const c = pic(shopArt('coin1'), 'mk-fly'); c.style.width = this.L.jar.w * .26 + 'px'; this.air.append(c); void this.wait(i * 45).then(() => this.fly(c, jar, from, { ms: 300, arc: 90, spin: 240, scale: .3 })).then(() => c.remove()); }
-    n.things.push(id); n.bank -= cost; n.goal = null; void saveNumbers(n); this.play('market_pay'); J.el.classList.remove('is-full'); await this.wait(500); if (!this.alive) return;
-    J.goal.hidden = true; J.coins.replaceChildren(); J.count(n.bank); const img = pic(shopArt('thing-' + id), 'mk-treat-fly'); this.air.append(img); this.things.place(this.L.room, this.L.tall); const home = this.things.items.get(id); home.style.opacity = '0'; const middle = { x: this.W / 2, y: this.H * .42 }, to = this.centre(home);
-    const size = Math.min(this.W, this.H) * .34; img.style.width = size + 'px'; await this.fly(img, from, middle, { ms: 480, arc: 60, spin: 360 }); this.play('twinkle'); const mine = await hasOwnLine('mkt_jar_yours'); if (!this.alive) return; this.say(mine ? 'mkt_jar_yours' : 'mkt_shop_grew'); await this.wait(900); if (!this.alive) return;
-    await this.fly(img, middle, to, { ms: 700, arc: 120, scale: Math.max(.3, home.clientWidth / size) }); img.remove(); home.style.opacity = ''; if (!this.alive) return; this.play('market_stamp'); this.things.act(id); await this.wait(1500); if (this.alive) J.draw();
+    // Out come the coins, up into her wish, and the wish grows until it is as big as the shop.
+    const from = mid(this.L.goal), jar = J.mouth(), cost = J.cost; for (let i = 0; i < Math.min(cost, 14); i++) { const c = pic(shopArt('coin1'), 'mk-fly'); c.style.width = this.L.jar.w * .26 + 'px'; this.air.append(c); void this.wait(i * 45).then(() => { if (i % 2 === 0) this.play('shop_coin'); return this.fly(c, jar, from, { ms: 300, arc: 90, spin: 240, scale: .3 }); }).then(() => c.remove()); }
+    n.things.push(id); n.bank -= cost; n.goal = null; void saveNumbers(n); this.play('market_pay'); J.el.classList.remove('is-full'); await this.wait(760); if (!this.alive) return;
+    J.draw(); J.goal.hidden = true; await this.big(id, from); if (this.alive) J.draw();
+  },
+  /** What she worked for, as big as the shop: it does its trick, and again whenever she touches it.
+   * When she has had enough it flies to its own place, and there it is for good. */
+  async big(id, from) {
+    const glory = el('mk-glory'), node = el('mk-big-thing', 'button'), img = pic(shopArt('thing-' + id)); node.type = 'button'; node.setAttribute('aria-label', id); node.append(img); try { await img.decode(); } catch { /* it comes a moment later */ } if (!this.alive) return;
+    const k = (img.naturalWidth || 1) / (img.naturalHeight || 1), h = Math.min(this.H * (this.L.tall ? .42 : .6), this.W * .74 / k), w = h * k, at = { x: this.W / 2, y: this.H * (this.L.tall ? .4 : .37) }; Object.assign(node.style, { left: at.x - w / 2 + 'px', top: at.y - h / 2 + 'px', width: w + 'px', height: h + 'px' });
+    this.root.insertBefore(glory, this.keeper); this.root.insertBefore(node, this.keeper); this.play('magic_tada'); this.stand('glad', true); const run = (frames, ms, easing) => (this.calm() || !node.animate ? Promise.resolve() : node.animate(frames, { duration: ms, easing }).finished.catch(() => {}));
+    await run([{ transform: `translate(${from.x - at.x}px,${from.y - at.y}px) scale(.12) rotate(-200deg)` }, { transform: 'scale(1.16) rotate(8deg)', offset: .72 }, { transform: 'scale(.95) rotate(-3deg)', offset: .87 }, { transform: 'none' }], 780, 'ease-out'); if (!this.alive) return;
+    const mine = await hasOwnLine('mkt_jar_yours'); if (!this.alive) return; this.say(mine ? 'mkt_jar_yours' : 'mkt_shop_grew'); this.things.act(id, node); node.classList.add('is-hers');
+    // Hers to touch now. It waits a little for the first touch, and a moment after each one.
+    let left = 6, until = performance.now() + 4600; node.addEventListener('pointerdown', () => { this.stopHand(); this.things.act(id, node); node.classList.remove('is-hers'); if (left-- > 0) until = Math.max(until, performance.now() + 2100); });
+    void this.wait(1700, true).then(ok => { if (ok && node.isConnected && left === 6) this.showHand(at, at); }); while (this.alive && performance.now() < until) await this.wait(120, true); if (!this.alive) return;
+    this.stopHand(); node.classList.remove('is-hers'); glory.classList.add('is-fading'); this.stand(null); this.things.fresh = id; this.things.place(this.L.room, this.L.tall); const home = this.things.items.get(id); home.style.opacity = '0'; const to = this.centre(home), s = home.clientWidth / w; this.play('whoosh');
+    await run([{ transform: 'none' }, { transform: `translate(${(to.x - at.x) * .5}px,${(to.y - at.y) * .5 - this.H * .12}px) scale(${(1 + s) / 2}) rotate(180deg)`, offset: .5 }, { transform: `translate(${to.x - at.x}px,${to.y - at.y}px) scale(${s}) rotate(360deg)` }], 760, 'ease-in-out'); node.remove(); glory.remove(); home.style.opacity = ''; if (!this.alive) return; this.play('market_stamp'); this.hop(home, 'pulse'); await this.wait(900);
   },
   /** First a wish, then the coins for it, and a full jar buys it. */
   async wishes() { let bought = false; for (;;) { if (!this.nums.goal) await this.pickGoal(); if (!this.alive || !this.jar.full) return bought; bought = true; await this.spend(); if (!this.alive) return bought; } },

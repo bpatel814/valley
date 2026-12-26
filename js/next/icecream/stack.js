@@ -12,15 +12,18 @@ export function openPlace(scoops, want = [], gap = null) {
 }
 /** Her stack with one more scoop, where it belongs. */
 export function withScoop(scoops, id, want, gap = null) { const out = [...scoops]; out.splice(openPlace(scoops, want, gap) ?? scoops.length, 0, id); return out; }
-/** What has to come off so that everything left is right: only the one wrong scoop when all above
- * it are right, or else that one and all above it. What stays never has to be taken off again. */
-export function takeOffFrom(scoops, want = []) {
-  const wrong = scoops.findIndex((id, i) => id !== want[i]); if (wrong < 0) return null;
-  return { index: wrong, above: scoops.slice(wrong + 1).some((id, i) => id !== want[wrong + 1 + i]) };
-}
 /** What the scoops need next. `wrong`: the lowest one that is not what they asked for (-1: none).
  * `need`: the scoop that is missing. One of the two is said, never both, and never a scoop that is right. */
 export function nextFix(scoops, want = [], gap = null) {
   const open = openPlace(scoops, want, gap), wrong = scoops.findIndex((id, i) => id !== want[open != null && i >= open ? i + 1 : i]), at = open ?? scoops.length;
   return { wrong: open != null && wrong > open ? -1 : wrong, at, need: want[at] };
+}
+/** Where a scoop goes when she touches a tub. While she is putting an order right: into the wrong place that wants
+ * this flavour, whatever lies there now. On a full cone: in place of the topmost wrong one, or else of the one on top.
+ * Otherwise on top (or into the place she left open). She never has to take something off first. -1: it is there already. */
+export function placeFor(scoops, id, want = [], { mending = false, limit = scoops.length, gap = null } = {}) {
+  const open = openPlace(scoops, want, gap); if (open != null && scoops.length < limit) return scoops.length;
+  const wrong = mending ? scoops.flatMap((one, i) => (one !== want[i] ? [i] : [])) : [], wants = wrong.find((i) => want[i] === id); if (wants != null) return wants;
+  if (scoops.length < limit) return scoops.length;
+  const at = wrong.at(-1) ?? scoops.length - 1; return scoops[at] === id ? -1 : at;
 }

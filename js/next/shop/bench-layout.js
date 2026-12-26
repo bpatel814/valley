@@ -13,7 +13,7 @@ export function traysFor(job, lined = false) {
   switch (job.skill) {
     case 'count': case 'ten':
       return { way: 'side', trays: job.cells > 10 ? [frame(10), frame(job.cells - 10)] : [frame(job.cells)] };
-    case 'join': return { way: 'side', trays: lined ? [{ cells: job.want > 10 ? 15 : 10, cols: 5, rows: job.want > 10 ? 3 : 2, scattered: true, basket: true }] : job.pair.map(who => ({ cells: 6, cols: 3, rows: 2, scattered: true, basket: true, who })) };
+    case 'join': return { way: 'side', trays: lined ? [{ cells: job.want > 10 ? 15 : 10, cols: 5, rows: job.want > 10 ? 3 : 2, scattered: true, basket: true }] : job.pair.map(() => ({ cells: 6, cols: 3, rows: 2, scattered: true, basket: true, pull: true })) };
     case 'ways': return { way: 'side', trays: [job.cells <= 5 ? row(job.cells) : { cells: job.cells, cols: Math.ceil(job.cells / 2), rows: 2 }] };
     case 'more': return { way: 'stack', trays: [job.loose && !lined ? { cells: 10, cols: 5, rows: 2, who: job.other, scattered: true } : row(job.cells, { who: job.other }), row(job.cells, { mine: true, who: job.who })] };
     case 'take': return { way: 'stack', trays: [row(job.cells, { covered: true }), row(job.cells, { mine: true })] };
@@ -55,7 +55,7 @@ function placeStock(option, x, bottom, c, W, left, centred = false) {
 
 export function benchLayout(L, W, H, job, { lined = false, left = false } = {}) {
   if (job.skill === 'price') return payLayout(L, job);
-  const { way, trays } = traysFor(job, lined), chips = trays.some(t => t.who), bottom = H - 12;
+  const { way, trays } = traysFor(job, lined), chips = trays.some(t => t.who), bottom = H - 12, air = trays.some(t => t.pull) ? 1.5 : chips ? 1.2 : .35; // `pull`: two that want to be one, with room between them for the arrows
   // Beside the till when the screen is wide, under it when it is tall.
   const area = L.tall ? { x: 14, w: W - 28, y: L.till.y + L.till.h + 10 } : left ? { x: 16, w: L.till.x - 30, y: L.counter + 12 } : { x: L.till.x + L.till.w + 14, w: W - L.till.x - L.till.w - 30, y: L.counter + 12 };
   const front = job.skill === 'join' ? { x: 16, w: W - 32 } : left ? { x: L.bell.x + L.bell.w + 16, w: W - L.bell.x - L.bell.w - 32 } : { x: 16, w: L.bell.x - 32 };
@@ -66,7 +66,7 @@ export function benchLayout(L, W, H, job, { lined = false, left = false } = {}) 
   let best = null;
   for (const option of stocksFor(job)) {
     const s = stockSize(option);
-    const wide = c => way === 'side' ? trays.reduce((a, t) => a + trayW(t, c), 0) + (trays.length - 1) * c * (chips ? 1.2 : .35) + (chips ? c * .6 : 0) : Math.max(...trays.map(t => trayW(t, c))) + chipW * c;
+    const wide = c => way === 'side' ? trays.reduce((a, t) => a + trayW(t, c), 0) + (trays.length - 1) * c * air + (chips ? c * .6 : 0) : Math.max(...trays.map(t => trayW(t, c))) + chipW * c;
     const high = c => way === 'side' ? Math.max(...trays.map(t => trayH(t, c))) : trays.reduce((a, t) => a + trayH(t, c), 0) + (trays.length - 1) * c * .1;
     let c = L.tall ? 104 : 96;
     const bellRoom = L.tall ? 0 : 0;
@@ -87,7 +87,7 @@ export function benchLayout(L, W, H, job, { lined = false, left = false } = {}) 
   let x = area.x + (area.w - best.w) / 2, y = top;
   for (const t of trays) {
     const w = trayW(t, c), h = trayH(t, c);
-    if (way === 'side') { out.trays.push({ ...t, ...round({ x, y: top + (best.h - h) / 2, w, h }) }); out.chips.push(t.who ? { who: t.who, ...round({ x: x - c * .74, y: top - c * .82, w: c * 1.1, h: c * 1.1 }) } : null); x += w + c * (t.who ? 1.2 : .35); }
+    if (way === 'side') { out.trays.push({ ...t, ...round({ x, y: top + (best.h - h) / 2, w, h }) }); out.chips.push(t.who ? { who: t.who, ...round({ x: x - c * .74, y: top - c * .82, w: c * 1.1, h: c * 1.1 }) } : null); x += w + c * air; }
     else { if (t.who) out.chips.push({ who: t.who, ...round({ x: area.x + (area.w - best.w) / 2, y: y + h / 2 - c * .62, w: c * 1.24, h: c * 1.24 }) }); else out.chips.push(null); out.trays.push({ ...t, ...round({ x: area.x + (area.w - best.w) / 2 + chipW * c, y, w, h }) }); y += h + c * .1; }
   }
   return out;

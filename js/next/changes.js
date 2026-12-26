@@ -4,9 +4,21 @@
 // BUILT_AT is stamped by `node tools/stamp-build.mjs` just before the release build
 // (then run tools/build_precache.py as always). To add a line, put a new entry on top:
 //   { at: '2026-12-25T09:30:00-05:00', title: 'Short name', play: 'One sentence a parent can act on.' }
-export const BUILT_AT = '2026-12-25T20:13:00-05:00';
+export const BUILT_AT = '2026-12-25T21:41:00-05:00';
 
 export const CHANGES = [
+  { at: '2026-12-25T21:41:00-05:00', title: 'She makes her own ice cream',
+    play: 'When the shop closes and the coins are counted, Rayna gets one herself: any flavor, as high as she likes, and what does not fit lands on her head. What the coins buy is used right there: the machine arrives with a cone in it and the lever works. While she serves, the picture of the order now melts slowly instead of turning grey, and a tap makes it whole. Another flavor simply takes the place of the wrong one. The next customer comes by themselves.' },
+  { at: '2026-12-25T21:41:00-05:00', title: 'Paying in her shop answers by itself',
+    play: 'The drawer shows just as many places as it costs. When the right coins are in and her hand rests, the drawer shuts by itself. One too many jumps out again and lands in the purse, with a laugh. When she knows how, the places go away and she has to know herself when to stop.' },
+  { at: '2026-12-25T21:41:00-05:00', title: 'What she saved for gets its big moment',
+    play: 'A full jar brings the prize out as big as the shop. She can touch it and play with it, and then it flies to a place where she always sees it, upright and sideways. It still does its trick whenever she touches it.' },
+  { at: '2026-12-25T21:41:00-05:00', title: 'Two and two, put together',
+    play: 'When a customer wants two little heaps put together, arrows now show it. She touches an arrow, or pushes one tray into the other, and then puts them all into the box they fit in.' },
+  { at: '2026-12-25T21:41:00-05:00', title: 'Sell the toy, or keep it',
+    play: 'At the toy machine she can carry the new toy to whoever wants it, or up on her own shelf if she would rather keep it. Every touch on the customer is one more coin.' },
+  { at: '2026-12-25T21:41:00-05:00', title: 'Three paws over the present',
+    play: 'At the end of Bear’s party she catches the runaway present three times. Now a paw fills in for every catch and it is counted aloud, so she can see how many are left.' },
   { at: '2026-12-25T20:13:00-05:00', title: 'Big and close when she holds the iPad upright',
     play: 'Daddy, the elephant fire engine and the people in the cookie mystery are much bigger when the iPad is upright. When Daddy catches her, the hug and the tickling fill the screen, sideways as well.' },
   { at: '2026-12-25T20:13:00-05:00', title: 'Who is under Bear’s blanket?',

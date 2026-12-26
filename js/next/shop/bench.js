@@ -2,9 +2,10 @@
 // things out, deals them round, and rings the bell. Nothing here asks a question in words;
 // when an amount is wrong the things themselves line up and show it, and the fix is hers.
 import { GUESTS, goodArt, shopArt } from './plan.js';
-import { checkJob } from './numbers.js';
+import { checkJob, tooMany } from './numbers.js';
 import { benchLayout, cellAt, scatter } from './bench-layout.js';
 import { askWords } from './ask.js';
+import { PULL } from './wish.js';
 import { hasOwnLine } from '../../audio/speech.js';
 
 const el = (cls, tag = 'div') => Object.assign(document.createElement(tag), { className: cls });
@@ -16,7 +17,8 @@ export class Bench {
   /** `shop` lends its hands: fly, play, say, number, wait, hop. `saved`: goods already in each tray. */
   constructor(shop, job, { saved = null, onChange = () => {} } = {}) {
     this.shop = shop; this.job = job; this.onChange = onChange; this.alive = true; this.lined = false; this.held = null; this.picked = null; this.busy = 0;
-    this.layer = el('bn'); this.layer.dataset.skill = job.skill; this.trayEls = []; this.chipEls = []; this.stockEls = []; this.cords = [];
+    // More places than it costs would only say "more, please": then none are shown (is-plain).
+    this.layer = el('bn'); this.layer.dataset.skill = job.skill; this.layer.classList.toggle('is-plain', job.skill === 'price' && job.cells > job.want); this.trayEls = []; this.chipEls = []; this.stockEls = []; this.cords = [];
     this.hers = this.logicals(); this.fixed = []; this.pile = []; this.chosen = -1; this.misfits = 0; this.fixing = null; this.askedWay = false; this.peeks = 0;
     this.layer.addEventListener('pointerdown', e => this.down(e));
     this.layer.addEventListener('pointermove', e => this.move(e));
@@ -100,8 +102,14 @@ export class Bench {
     if (this.baskets) this.baskets.forEach((list, b) => { const t = G.trays[b], sc = t.scattered ? scatter(t.cells, list.length, j.seed + b * 13) : null; list.forEach((p, k) => { const s = sc ? sc[k] : { i: k, dx: 0, dy: 0, turn: 0 }, a = cellAt(t, s.i, c); this.stand(p, { x: a.x + s.dx * c, y: a.y + s.dy * c }, s.turn); }); });
     if (j.skill === 'share') { const s = G.stock[0]; this.pile.forEach((p, k) => this.stand(p, this.pileSpot(s, k))); }
     if (this.cloths) this.cloths.forEach((n, i) => { const t = G.trays[i]; Object.assign(n.style, { left: t.x - c * .12 + 'px', top: t.y - c * .25 + 'px', width: t.w + c * .24 + 'px', height: t.h + c * .4 + 'px' }); });
-    if (this.cords.length) this.tie();
+    if (j.skill === 'join') this.placePull(); if (this.cords.length) this.tie();
     this.count(); if (glide) setTimeout(() => this.alive && this.layer.classList.remove('is-gliding'), 480);
+  }
+  /** Two little heaps that want to be one: a line round both, and an arrow from each to the other. */
+  placePull() {
+    const on = !!this.baskets, G = this.G, c = G.cell; if (!on) { for (const n of this.pull || []) n.classList.add('is-off'); return; }
+    if (!this.pull) { const line = el('bn-pull'), arrows = el('bn-pull is-arrows'); arrows.innerHTML = PULL; this.pull = [line, arrows]; this.layer.insertBefore(line, this.layer.firstChild); this.layer.append(arrows); }
+    const [a, b] = G.trays, pad = c * .34; for (const n of this.pull) { Object.assign(n.style, { left: a.x - pad + 'px', top: a.y - pad + 'px', width: b.x + b.w - a.x + pad * 2 + 'px', height: a.h + pad * 2 + 'px' }); n.style.setProperty('--gap', b.x - a.x - a.w + 'px'); }
   }
   pileSpot(s, k) { const c = this.G.cell; return { x: s.x + (.15 + (k % s.cols) + .5) * c, y: s.y + (.15 + Math.floor(k / s.cols) + .5) * c }; }
   spot(h, k) {
@@ -243,17 +251,19 @@ export class Bench {
   async ask_price(ok) { const s = this.shop; await s.wait(700); for (const n of this.stockEls) { if (!ok()) return; if (!n.hidden) s.hop(n, 'pulse'); await s.wait(70); } if (ok()) s.hop(this.trayEls[0], 'nod'); }
 
   // ------------------------------------------------------------------ her hand
-  part(target) { for (let n = target; n && n !== this.layer; n = n.parentNode) { if (n.piece) return { piece: n.piece }; if (n.stock && !n.stock.pile) return { stock: n }; if (this.trayEls.includes(n)) return { tray: this.trayEls.indexOf(n) }; } return null; }
+  part(target) { for (let n = target; n && n !== this.layer; n = n.parentNode) { if (this.pull?.includes(n)) return { tray: target.closest('.is-b') ? 1 : 0 }; if (n.piece) return { piece: n.piece }; if (n.stock && !n.stock.pile) return { stock: n }; if (this.trayEls.includes(n)) return { tray: this.trayEls.indexOf(n) }; } return null; }
   down(e) {
     const s = this.shop; if (this.held || this.busy || !this.alive || !s.benchOpen() || (e.button || 0) > 0) return;
     const hit = this.part(e.target); if (!hit) return; e.preventDefault(); this.quitAsk();
     const p = s.point(e), h = { id: e.pointerId, p, at: { ...p }, start: { ...p }, moved: 0, v: 0, ...hit };
     if (this.baskets) { const b = hit.piece ? hit.piece.basket : hit.tray; if (b === undefined) return; h.basket = b; }
+    // All of them belong in one box, so whichever she takes hold of, they come along together.
+    else if (this.heap && !this.covered && (hit.piece || hit.tray === 0)) h.heap = hit.piece || this.heap[0];
     else if (hit.stock?.stock.box) { if (hit.stock.hidden) return; h.box = this.stockEls.indexOf(hit.stock); }
     else if (hit.stock) { if (hit.stock.hidden) return; h.n = Number(hit.stock.dataset.n) || 1; h.ghost = this.ghost(hit.stock, h.n); if (hit.stock.stock.coin) hit.stock.classList.add('is-lent'); }   // never hide what is under her finger: WebKit then cancels the touch
     else if (hit.piece) { if (hit.piece.locked) { this.poke(hit.piece); return; } h.from = this.home(hit.piece); h.ghost = hit.piece.el; h.ghost.classList.add('is-up'); }
     s.play('market_pick'); this.held = h; try { this.layer.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
-    if (h.ghost || h.basket !== undefined) this.follow();
+    if (h.ghost || h.heap || h.basket !== undefined) this.follow();
   }
   // Somebody else's things only wriggle: they are there to look at.
   poke(p) { this.shop.hop(p.el.firstChild, 'pulse'); this.shop.play('tap'); if (this.job.skill === 'more') void this.shop.number(this.fixed.indexOf(p) + 1); }
@@ -263,11 +273,20 @@ export class Bench {
     if (n === 1) { const g = this.piece(stockEl.good || this.job.good); g.el.classList.add('is-up', 'is-new'); g.el.isPiece = g; this.shop.hop(stockEl); return g.el; }
     const g = this.strip(n); g.classList.add('is-ghost'); g.style.width = s.w + 'px'; g.style.height = s.h + 'px'; this.layer.append(g); stockEl.classList.add('is-lent'); return g;
   }
-  follow() { const step = () => { const h = this.held; if (!h || !this.alive) return; h.at.x += (h.p.x - h.at.x) * .62; h.at.y += (h.p.y - h.at.y) * .62; h.v += ((h.p.x - h.at.x) * .5 - h.v) * .3; if (h.basket !== undefined) this.carry(h.basket, h.at.x - h.start.x, h.at.y - h.start.y); else h.ghost.style.transform = `translate(${h.at.x}px,${h.at.y}px) translate(-50%,-60%) rotate(${Math.max(-16, Math.min(16, h.v))}deg)`; h.raf = requestAnimationFrame(step); }; step(); }
+  follow() { const step = () => { const h = this.held; if (!h || !this.alive) return; h.at.x += (h.p.x - h.at.x) * .62; h.at.y += (h.p.y - h.at.y) * .62; h.v += ((h.p.x - h.at.x) * .5 - h.v) * .3; if (h.heap) this.haul(h.at, h.start); else if (h.basket !== undefined) this.carry(h.basket, h.at.x - h.start.x, h.at.y - h.start.y); else h.ghost.style.transform = `translate(${h.at.x}px,${h.at.y}px) translate(-50%,-60%) rotate(${Math.max(-16, Math.min(16, h.v))}deg)`; h.raf = requestAnimationFrame(step); }; step(); }
   carry(b, dx, dy) { const t = this.G.trays[b]; this.trayEls[b].style.transform = `translate(${t.x + dx}px,${t.y + dy}px)`; this.trayEls[b].style.zIndex = dx || dy ? 6 : ''; if (this.cloths?.[b]) this.cloths[b].style.transform = `translate(${dx}px,${dy}px)`; for (const p of this.baskets[b]) { p.el.style.transform = `translate(${p.at.x + dx}px,${p.at.y + dy}px) translate(-50%,-50%) rotate(${p.turn}deg)`; p.el.style.zIndex = dx || dy ? 7 : ''; } }
+  /** The whole heap comes along, and bunches up round her finger the further she takes it. */
+  haul(at, from) {
+    const c = this.G.cell, n = this.heap.length, cols = Math.ceil(Math.sqrt(n)), dx = at ? at.x - from.x : 0, dy = at ? at.y - from.y : 0, k = Math.min(1, Math.hypot(dx, dy) / (c * 1.6));
+    this.heap.forEach((p, i) => { const g = { x: (i % cols - (cols - 1) / 2) * c * .62, y: (Math.floor(i / cols) - (Math.ceil(n / cols) - 1) / 2) * c * .55 }; p.now = at ? { x: (p.at.x + dx) * (1 - k) + (at.x + g.x) * k, y: (p.at.y + dy) * (1 - k) + (at.y + g.y) * k } : null; const q = p.now || p.at; p.el.style.transform = `translate(${q.x}px,${q.y}px) translate(-50%,-50%) rotate(${p.turn}deg)`; p.el.style.zIndex = at ? 7 : ''; });
+  }
   move(e) { const h = this.held; if (!h || e.pointerId !== h.id) return; h.p = this.shop.point(e); h.moved = Math.max(h.moved, Math.hypot(h.p.x - h.start.x, h.p.y - h.start.y)); }
   up(e, cancelled) {
     const h = this.held; if (!h || e.pointerId !== h.id) return; cancelAnimationFrame(h.raf); this.held = null; const s = this.shop, at = h.p, tap = h.moved < 14;
+    if (h.heap) {
+      const i = cancelled || tap ? -1 : this.stockEls.findIndex(n => !n.hidden && inside(at, n.stock, this.G.cell * .3)); if (i >= 0) { void this.tryBox(i); return; }
+      this.layer.classList.add('is-gliding'); this.haul(); setTimeout(() => this.alive && !this.busy && this.layer.classList.remove('is-gliding'), 480); if (tap && !cancelled) this.poke(h.heap); return;
+    }
     if (h.box !== undefined) { if (!cancelled && inside(at, h.stock.stock, 20) || !cancelled && h.moved > 40) void this.tryBox(h.box); return; }
     if (h.basket !== undefined && this.job.skill === 'join') { const d = at.x - h.start.x, toward = h.basket === 0 ? d : -d; if (!cancelled && (tap || toward > this.G.cell * .9)) void this.merge(h.basket); else this.carry(h.basket, 0, 0); return; }
     if (h.basket !== undefined) { if (!cancelled && (tap || at.y < this.G.trays[h.basket].y - this.G.cell * .5 && h.start.y - at.y > 60)) void this.give(h.basket); else this.carry(h.basket, 0, 0); return; }
@@ -307,6 +326,7 @@ export class Bench {
   // ------------------------------------------------------------------ in and out of her tray
   async add(h, held, at) {
     const H = this.hers[h], n = held.n, one = held.ghost.isPiece, free = H.cells - this.worth(H.items);
+    if (n > free && held.stock?.stock.coin && this.job.skill === 'price') { await this.tooMuch(held, at); return; }
     if (n > free) { await this.misfit(held, at, H); return; }
     // Quick taps all count: only the bell waits for the last one to land.
     this.landing = (this.landing || 0) + 1; const start = H.items.length;
@@ -327,6 +347,28 @@ export class Bench {
     try {
       const to = h.n > 1 && h.n <= 5 ? { x: a.x + (h.n - 1) / 2 * c, y: a.y } : a; await s.fly(g, at, to, { ms: 260, arc: 30 }); if (!this.alive) return; s.play('shop_thunk'); s.hop(this.trayEls[H.trays.at(-1)], 'shake'); this.misfitWords(h.n, H); await s.wait(900); if (!this.alive) return; g.classList.remove('is-odd'); await this.putBack(h, to);
     } finally { this.busy--; }
+  }
+  /** It costs six and all six are in: there is no place for this one. It jumps out again, and
+   * whoever is paying catches it. "Hey, that one is mine!" */
+  async tooMuch(h, at) {
+    this.busy++; const s = this.shop, T = this.G.trays[0], g = h.ghost, over = { x: T.x + T.w / 2, y: T.y + T.h * .3 }; if (!this.spilled) { this.spilled = true; s.missed++; }
+    try {
+      g.classList.add('is-odd'); await s.fly(g, at, over, { ms: 220, arc: 30 }); if (!this.alive) return; s.play('boing'); s.hop(this.trayEls[0], 'shake'); s.pose('puzzled'); s.shakeGuest(); s.steer('mkt_too_much'); await s.wait(320); if (!this.alive) return;
+      g.classList.remove('is-odd'); s.pose('gave'); await s.fly(g, over, s.purseOf(), { ms: 460, arc: s.H * .16, spin: 540, scale: .7 }); g.remove(); if (!this.alive) return; s.laughGuest(); s.hop(s.guestEl, 'hop'); await s.wait(280);
+    } finally { this.busy--; } if (this.alive) this.changed();
+  }
+  /** Too much lies there, she has been shown, and nothing moves. Then whoever paid takes back what is
+   * theirs, one coin after the other, and what is left is exactly right. */
+  async takeBack() {
+    const s = this.shop, H = this.hers[0], over = this.check().over || 0; if (this.busy || this.held || this.landing || !over) return;
+    const extra = this.lastWorth(H.items, over), exact = this.worth(extra) === over; this.busy++; this.clear(); s.pose('gave');
+    try {
+      for (const p of extra) {
+        H.items = H.items.filter(q => q !== p); this.retidy(p); s.play('shop_pop'); const stock = exact ? null : this.stockEls.find(n => n.hidden && n.stock.coin === p.coin); p.el.classList.add('is-up');
+        await s.fly(p.el, p.at, stock ? mid(stock.stock) : s.purseOf(), { ms: 420, arc: s.H * .12, spin: 360, scale: stock ? 1 : .7 }); p.el.remove(); if (!this.alive) return; if (stock) stock.hidden = false; this.count(); await s.wait(110); if (!this.alive) return;
+      }
+      s.laughGuest(); s.hop(s.guestEl, 'hop'); await s.wait(300);
+    } finally { this.busy--; } if (this.alive) this.changed();
   }
   /** Only what is true: a full tray that is right wants the bell; "too many" wants one she can take out. */
   misfitWords(n, H) {
@@ -360,8 +402,9 @@ export class Bench {
     try {
       if (this.covered) { this.covered = false; this.cloths[0].classList.remove('is-down'); await s.wait(300); }
       const n = this.stockEls[i], box = n.stock, c = this.G.cell, was = this.heap.map(p => ({ ...p.at, turn: p.turn })), size = box.n, spot = k => ({ x: box.x + (.12 + k % 5 + .5) * c, y: box.y + (.12 + Math.floor(k / 5) + .5) * c }); s.hop(n, 'pulse'); s.play('market_pick');
-      for (const [k, p] of this.heap.entries()) { if (!this.alive) return; if (k >= size) break; void s.fly(p.el, p.at, spot(k), { ms: 260, arc: 60 }).then(() => { if (!this.alive) return; this.stand(p, spot(k)); this.land(p); }); if (j.step < 2 || k === Math.min(size, j.want) - 1) await this.countBeat(k + 1); else await s.wait(150); }
-      await s.wait(320); if (!this.alive) return; const r = this.check();
+      for (const p of this.heap.slice(size)) if (p.now) void s.fly(p.el, p.now, p.at, { ms: 300, arc: 40 }).then(() => this.alive && this.stand(p, p.at, p.turn)); // no room for these: they stay behind, in sight
+      for (const [k, p] of this.heap.entries()) { if (!this.alive) return; if (k >= size) break; void s.fly(p.el, p.now || p.at, spot(k), { ms: 260, arc: 60 }).then(() => { if (!this.alive) return; this.stand(p, spot(k)); this.land(p); }); if (j.step < 2 || k === Math.min(size, j.want) - 1) await this.countBeat(k + 1); else await s.wait(150); }
+      await s.wait(320); if (!this.alive) return; for (const p of this.heap) p.now = null; const r = this.check();
       if (r.ok) { n.classList.add('is-full'); this.heap.forEach((p, k) => setTimeout(() => this.alive && s.hop(p.el.firstChild, 'pulse'), k * 40)); s.steer('mkt_fits'); s.play('market_fix'); await s.wait(700); won = this.alive; }
       else {
       s.missed++; s.pose('puzzled'); s.shakeGuest(); s.play('market_mixup'); s.hop(n, 'shake');
@@ -422,7 +465,8 @@ export class Bench {
     const path = this.helpPath(); if (!Array.isArray(path)) return; const p = extra.at(-1); if (p?.coin) this.stockEls.filter(n => n.hidden && n.stock.coin === p.coin).slice(0, 1).forEach(n => n.classList.add('is-home'));
     await s.wait(700); if (on()) s.showHand(...path);
   }
-  lastWorth(items, n) { const out = []; for (let i = items.length - 1; i >= 0 && n > 0; i--) { out.push(items[i]); n -= items[i].coin || 1; } return out; }
+  /** What is too much, the last ones first. A five goes out where a five is over, so that what stays is right. */
+  lastWorth(items, n) { return tooMany(items, n); }
   /** A little cord from each of theirs to each of hers. Whatever has no partner is the difference. */
   tie() {
     for (const c of this.cords) c.remove(); this.cords = []; const a = this.fixed.filter(p => !p.gone), b = this.hers[0]?.items || [];
@@ -462,7 +506,7 @@ export class Bench {
     if (r.ok) return 'bell';
     if (j.plates) { if (this.pile.length > j.left) { const least = this.totals().indexOf(Math.min(...this.totals())); return [this.pile.at(-1).at, tray(least)]; } if (r.uneven) return [this.hers[r.most].items.at(-1).at, tray(r.least)]; return [this.hers[0].items.at(-1).at, mid(this.G.stock[0])]; }
     if (j.skill === 'ways' && r.one) { const p = this.hers[0].items.at(-1); return [p.at, mid(this.stockEls.find(n => n.good === p.good).stock)]; }
-    if (r.over) { const p = this.hers[0].items.at(-1); return [p.at, mid((this.stockEls.find(n => p.coin && n.hidden && n.stock.coin === p.coin) || this.stockEls[0]).stock)]; }
+    if (r.over) { const p = this.lastWorth(this.hers[0].items, r.over)[0]; return [p.at, mid((this.stockEls.find(n => p.coin && n.hidden && n.stock.coin === p.coin) || this.stockEls[0]).stock)]; }
     const need = r.under || 1, open = this.stockEls.filter(n => !n.hidden && Number(n.dataset.n) <= need), src = j.skill === 'ways' && this.hers[0].items.some(p => p.good === j.goods[0]) ? this.stockEls.find(n => n.good === j.goods[1]) : open.sort((a, b) => b.dataset.n - a.dataset.n)[0] || this.stockEls[0];
     const H = this.hers[0], k = H.items.length; return src ? [mid(src.stock), j.skill === 'price' ? tray(0) : this.spot(0, Math.min(k, H.cells - 1))] : null;
   }

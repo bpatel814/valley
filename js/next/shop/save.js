@@ -50,7 +50,7 @@ export function cleanOrder(order) {
   if (order.job && !cleanJob(order.job, order)) return null;
   const lines = order.lines.map(({ good, count }) => ({ good, count })), plain = tagsFor(lines, 1), cost = Object.fromEntries(lines.map(l => [l.good, [1, 2, 3].includes(order.cost?.[l.good]) ? order.cost[l.good] : plain[l.good]]));
   return { who: order.who, star: GOODS.includes(order.star) ? order.star : lines[0].good, lines, cost, by: order.by === 'card' || totalOf({ lines, cost }) > MOST ? 'card' : 'coins',
-    sneak: order.sneak && GOODS.includes(order.sneak.good) ? { ...order.sneak } : null, mark: ['word', 'again'].includes(order.mark) ? order.mark : 'draw', skill: SKILLS.includes(order.skill) ? order.skill : 'list', job: cleanJob(order.job, order),
+    sneak: order.sneak && GOODS.includes(order.sneak.good) ? { ...order.sneak } : null, mark: order.mark === 'word' ? 'word' : 'draw', skill: SKILLS.includes(order.skill) ? order.skill : 'list', job: cleanJob(order.job, order),
     level: Math.max(0, Math.min(LEVELS.length - 1, order.level | 0)) };
 }
 

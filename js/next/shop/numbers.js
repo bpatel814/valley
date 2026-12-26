@@ -74,7 +74,9 @@ export const RUNGS = Object.freeze({
     { plates: 3, sizes: [9, 10, 7] },
   ],
   // `top`: the dearest thing in the shop. `extra`: coins they put down that are not needed, so
-  // that stopping is hers. On the first rung it is exactly right and the drawer shuts itself.
+  // that stopping is hers. On the first rung it is exactly right and the drawer shuts itself. On the
+  // second the drawer has as many places as it costs, and what is over goes back to them. From the
+  // third there are no places to fill any more: she counts, and she stops.
   price: [
     { top: 1, extra: 0, fives: 0 },
     { top: 2, extra: 2, fives: 0 },
@@ -143,11 +145,17 @@ export function planJob(skill, rung, { who = 'ba', star = 'mango', rnd = Math.ra
   if (skill === 'share') { const n = pick(R.sizes, rnd), plates = (R.plates === 3 ? THREE : BOTH); return { ...base, n, plates: [...plates], each: Math.floor(n / plates.length), left: n % plates.length, cells: Math.min(6, Math.floor(n / plates.length) + 2) }; }
   return null;
 }
+/** Which ones are too many: `n` worth of them, last ones first, and exactly so whenever her coins allow it. */
+export function tooMany(items, n) {
+  const rest = [...items].reverse(), out = [], take = i => { const [p] = rest.splice(i, 1); out.push(p); n -= p.coin || 1; };
+  for (let i; n >= 5 && (i = rest.findIndex(p => p.coin === 5)) >= 0;) take(i); for (let i; n > 0 && (i = rest.findIndex(p => p.coin !== 5)) >= 0;) take(i); while (n > 0 && rest.length) take(0);
+  return out;
+}
 /** What they put on the counter to pay `total` with. It can always pay exactly. */
 export function planPrice(rung, total) {
   const step = Math.max(0, Math.min(RUNGS.price.length - 1, rung | 0)), R = RUNGS.price[step], useful = Math.min(R.fives, Math.floor(total / 5));
   const fives = Math.max(useful, R.fives && step > 2 ? 1 : 0), ones = Math.max(0, total - useful * 5) + R.extra;
-  return { skill: 'price', step, good: null, want: total, cells: R.extra || fives ? 10 : total, purse: [...Array(fives).fill(5), ...Array(Math.min(12 - fives, ones)).fill(1)] };
+  return { skill: 'price', step, good: null, want: total, cells: step < 2 ? total : 10, purse: [...Array(fives).fill(5), ...Array(Math.min(12 - fives, ones)).fill(1)] };
 }
 
 /** One customer's whole visit: a plain sale, or one of the plays above and then its sale. */

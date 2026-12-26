@@ -1930,7 +1930,8 @@
     "toy_price",
     "toy_push",
     "toy_short",
-    "toy_show"
+    "toy_show",
+    "ice_mine"
   ],
   "entries": {
     "beach_picnic_choose": {
@@ -32220,6 +32221,22 @@
       "engine": "Gemini TTS",
       "voice": "Sulafat",
       "source": "Generated guide, no personal recordings"
+    },
+    "ice_mine": {
+      "file": "pack/ice_mine.mp3",
+      "text": "Now one for you!",
+      "textHash": "68008ff57cd96fc4b500e5ab6a43bec9226308f99393c9c77794b03640ce5201",
+      "synthesisText": "Now one for you!",
+      "synthesisTextHash": "68008ff57cd96fc4b500e5ab6a43bec9226308f99393c9c77794b03640ce5201",
+      "audioHash": "60838b47c2b407504c9289fafa3b2a539b1df21d32f3197a43ff95ba38048302",
+      "durationMs": 1112,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -12.6,
+      "rmsDbfs": -23.1,
+      "engine": "Gemini TTS",
+      "voice": "Sulafat",
+      "source": "Generated guide, no personal recordings"
     }
   },
   "errors": {},
@@ -35289,6 +35306,13 @@
       ],
       "at": "2026-12-25",
       "reason": "release 42: the toy machine"
+    },
+    {
+      "keys": [
+        "ice_mine"
+      ],
+      "at": "2026-12-25",
+      "reason": "release 44: ice cream"
     }
   ]
 }

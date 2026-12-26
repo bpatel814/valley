@@ -364,3 +364,36 @@ html.reduced-motion .mk *, html.reduced-motion .mk *::after { animation-duration
   /* It has the counter to itself for a moment. Then the next ones come and stand behind it, and she may just as well serve them. */
   html:not(.reduced-motion) .has-party .mk-waiting { animation:mk-later .5s ease-out 5.2s both; } @keyframes mk-later { from { opacity:0; translate:0 12%; visibility:hidden; } to { opacity:1; translate:0 0; visibility:visible; } } }
 .mk:has(.has-party) .mk-goal { visibility:hidden; } /* one thought at a time */
+
+/* What she saved for, as big as the shop, and then in its own place */
+.mk-glory { position: absolute; inset: 0; z-index: 8; overflow: hidden; background: rgba(255, 236, 160, .55); animation: mk-fade .3s ease-out; transition: opacity .5s; pointer-events: none; } .mk-glory.is-fading { opacity: 0; }
+.mk-glory::before { content: ''; position: absolute; left: 50%; top: 38%; width: 240vmax; height: 240vmax; margin: -120vmax; background: repeating-conic-gradient(rgba(255, 246, 190, .95) 0 9deg, rgba(255, 208, 96, .92) 9deg 18deg); }
+.mk .mk-big-thing { position: absolute; z-index: 9; cursor: pointer; touch-action: none; filter: drop-shadow(0 22px 16px rgba(80, 40, 10, .4)); } .mk-big-thing img { width: 100%; height: 100%; display: block; transform-origin: 50% 90%; }
+.mk-thing.is-newest::before { content: ''; position: absolute; z-index: -1; inset: -26%; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 246, 170, .98) 45%, rgba(255, 214, 80, .75) 70%, rgba(255, 214, 80, 0)); }
+/* Two little heaps that want to be one */
+.bn-pull { position: absolute; z-index: 0; box-sizing: border-box; border: 6px dashed #c9762c; border-radius: 34px; background: rgba(255, 246, 214, .5); display: grid; place-items: center; pointer-events: none; transition: opacity .2s; } .bn-pull.is-off { opacity: 0; }
+.bn-pull svg { width: calc(var(--gap) * 1.75); overflow: visible; filter: drop-shadow(0 4px 3px rgba(80, 40, 10, .35)); }
+.bn-pull.is-arrows { z-index: 4; border: 0; background: none; } .bn-pull.is-arrows:not(.is-off) path { pointer-events: auto; cursor: pointer; }
+.mk[data-bench="pack"] .bn-pull { opacity: 0; }
+.wk > .wk-join { gap: 0; align-items: center; } .wk > .wk-join .wk-pile { width: 34cqw; } .wk > .wk-join .wk-heap { width: 34cqw; } .wk > .wk-join .wk-heap img { width: 25cqw; } .wk-into { flex: none; width: 26cqw; } .wk-into svg { width: 100%; display: block; overflow: visible; }
+.wk > .wk-join + .wk-ask { width: 74cqw; height: 34cqw; border-radius: 16px; margin-top: 6cqw; }
+/* The drawer: as many places as it costs, or none at all when she has to know when to stop */
+.bn.is-plain[data-skill="price"] .bn-well:not(.is-gap)::before { opacity: 0; }
+.bn[data-skill="price"]:not(.is-plain) .bn-well::before { border-width: 4px; border-color: #fff4c8; background: rgba(0, 30, 10, .4); }
+/* Who next: what they want hangs beside their own head, in front of everybody else's */
+.mk-wish { z-index: 3; } .mk-waiting[data-i="0"] .mk-wish { right: auto; left: -2%; } .mk-waiting.is-small .mk-wish { top: 26%; } .is-tall .mk-waiting[data-i="0"] .mk-wish { right: auto; left: 0; } .is-tall .mk-waiting.is-small .mk-wish { top: 36%; }
+.mk:not(.is-tall) .mk-party { width: auto; height: calc((100% - var(--counter)) * .84); bottom: 3%; left: 60%; } .mk.is-left:not(.is-tall) .mk-party { left: 40%; } .mk-party::before { inset: 0 -20% -8%; }
+.mk-sheet--tag .mk-give { bottom: 3%; } .is-tall .mk-sheet--tag .mk-give { bottom: 9%; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.reduced-motion) .mk-glory::before { animation: mk-rays 10s linear infinite; } @keyframes mk-rays { to { rotate: 360deg; } }
+  html:not(.reduced-motion) .mk-big-thing.is-hers::after { content: ''; position: absolute; left: 50%; top: 50%; width: 46%; aspect-ratio: 1; margin: -23%; border-radius: 50%; border: 9px solid rgba(255, 255, 255, .95); animation: mk-tapme 1.3s ease-out infinite; }
+  html:not(.reduced-motion) .mk-thing.is-newest::before { animation: mk-newest 1.5s ease-in-out infinite; } @keyframes mk-newest { 50% { scale: 1.18; opacity: .6; } }
+  html:not(.reduced-motion) .bn-pull .is-a { animation: bn-pull-a 1.1s ease-in-out infinite; } html:not(.reduced-motion) .bn-pull .is-b { animation: bn-pull-b 1.1s ease-in-out infinite; } @keyframes bn-pull-a { 50% { translate: 9px 0; } } @keyframes bn-pull-b { 50% { translate: -9px 0; } }
+  html:not(.reduced-motion) .has-party .mk-waiting { animation-delay: 1.4s; }
+}
+/* Upright there is less room side by side: each of the two is seen whole, and nobody hides behind the other. */
+.is-tall .mk-waiting:not(.is-small) .mk-peek img { height: 88%; top: 37%; } .is-tall .mk-waiting:not(.is-small) .mk-wish { top: 27%; } .is-tall:not(.is-left) .mk-waiting[data-i="0"] { left: 11%; } .is-tall:not(.is-left) .mk-waiting[data-i="1"] { left: 53%; } .is-tall.is-left .mk-waiting[data-i="0"] { left: 3%; } .is-tall.is-left .mk-waiting[data-i="1"] { left: 44%; }
+/* The till stands on the counter, in front of whoever is waiting. */
+.mk[data-phase="choose"] .mk-till { z-index: 9; pointer-events: none; }
+/* What she has saved up for: on the counter it stands in front of whoever is waiting, and what hangs is behind their wish. */
+.mk[data-phase="choose"] .mk-thing.is-counter { z-index: 9; } .mk-thing.is-newest { isolation: isolate; }
