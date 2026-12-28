@@ -70,7 +70,13 @@ export function planCase(state, { invited = null, rnd = Math.random } = {}) {
   const washed = state.caught.at(-1)?.who, has = id => state.feet[id]?.length && id !== washed && (pots === 'all' || onePot(state.feet[id]));
   let paint = all.filter(id => !has(id));
   if (!paint.length) paint = [invited && all.includes(invited) ? invited : all[0]];
-  while (paint.length > 3) { const out = paint.find(id => id !== thief && id !== second && id !== invited && id !== 'chellar'); all.splice(all.indexOf(out), 1); paint = paint.filter(id => id !== out); }
+  if (paint.length > 3) {
+    // A guest plus two other thieves and the cat can all need paint at once.
+    // In that case let the guest be the accomplice. Never drop a painted clue.
+    let out = paint.find(id => id !== thief && id !== second && id !== invited && id !== 'chellar');
+    if (!out) { out = second; second = invited; }
+    all.splice(all.indexOf(out), 1); paint = paint.filter(id => id !== out);
+  }
   paint.sort((a, b) => (b === 'chellar') - (a === 'chellar'));
   const kind = second ? 'pair' : trick !== 'plain' ? trick : thief === 'chellar' ? 'cat' : thief === 'rayna' ? 'rayna' : 'plain';
   return { n, cast: all, thief, second, trick, kind, plan, pots, paint, cookies: COOKIES };
@@ -92,3 +98,32 @@ export const thieves = c => [c.thief, c.second].filter(Boolean);
 /** Where the cookie was hidden: a new place each time the same person is caught. */
 export const jokeArt = (who, times = 0) => (times % 2 ? 'jokeb-' : 'joke-') + who;
 export const fits = (c, who) => thieves(c).includes(who);
+
+// Two little blankets the first nights. Match her picture, then remember how many
+// paw prints. Later, a decoy can have the right count but the wrong feet.
+export function nestOf(c, saved, rnd = Math.random) {
+  // Bear's pad can look exactly like the cat's with the same drawing.
+  // In a rematch with only those two, distinguish by count alone.
+  const others = c.cast.filter(id => id !== 'chellar' && id !== 'bear');
+  const size = c.n < 2 ? 2 : 3;
+  const shape = others.length && c.n % 3 === 0;
+  const mixed = others.length && c.n >= 4 && c.n % 3 === 1;
+  const index = (value, n) => Number.isInteger(value) && value >= 0 && value < n;
+  const slot = index(saved?.slot, size) ? saved.slot : Math.min(size - 1, Math.floor(rnd() * size));
+  const count = shape ? 1 : Number.isInteger(saved?.count) && index(saved.count - 1, size) ? saved.count : 1 + Math.min(size - 1, Math.floor(rnd() * size));
+  const opened = Array.from({ length: size }, (_, i) => i).filter(i => i !== slot && Array.isArray(saved?.opened) && saved.opened.includes(i));
+  const covers = Array.from({ length: size }, (_, i) => {
+    const gap = (size + i - slot) % size;
+    const other = gap && (shape || mixed && gap === 1);
+    return { who: other ? others[(gap - 1) % others.length] : 'chellar', count: other ? count : 1 + (count - 1 + gap) % size };
+  });
+  return { clue: { slot, count, opened }, covers };
+}
+
+/** The crumbs on a caught foot are where her fingers need to go. */
+export function crumbsOn(c, id) {
+  const paw = id === 'chellar' || id === 'bear';
+  const marks = paw ? [[.31, .46], [.68, .5], [.49, .77], [.49, .24]]
+    : [[.39, .31], [.55, .71], [.62, .24], [.47, .5]];
+  return marks.slice(0, 2 + Math.min(2, Math.floor(c.n / 2)));
+}

@@ -3,6 +3,7 @@
 import db from '../state/db.js';
 import sfx from '../audio/sfx.js';
 import { cleanMarks } from './shop/save.js';
+import { onPress } from './shop/press.js';
 import { Paper, printMarks } from './shop/paper.js';
 
 export const KITE_SAVE = 'next:kite:v1';
@@ -32,11 +33,11 @@ export function openKitePaper(view, { marks = [], onFly }) {
   let paper = null;
   const fly = press('kite-studio-fly', 'Fly my kite'); fly.append(image(ART + 'january/firki.webp'));
   const undo = press('kite-studio-tool', 'Undo'); undo.innerHTML = '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="28" fill="#fffaf0" stroke="#5a3a2c" stroke-width="4"/><path d="M27 19 15 30l12 11M16 30h20q12 0 12 11 0 5-4 8" fill="none" stroke="#5a3a2c" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  const crayons = KITE_INKS.map((c, i) => { const b = press('kite-studio-crayon' + (i ? '' : ' is-on'), 'Crayon ' + (i + 1)); b.style.setProperty('--ink', c); b.innerHTML = '<svg viewBox="0 0 40 90" aria-hidden="true"><path d="M8 34 20 6l12 28v50H8Z" fill="var(--ink)" stroke="#4a2f22" stroke-width="4" stroke-linejoin="round"/><path d="M8 40h24M8 74h24" stroke="#4a2f22" stroke-width="4" opacity=".45"/></svg>'; b.addEventListener('click', () => { paper.color = c; crayons.forEach(o => o.classList.toggle('is-on', o === b)); sfx.play('tap'); }); return b; });
-  undo.addEventListener('click', () => paper.undo());
+  const crayons = KITE_INKS.map((c, i) => { const b = press('kite-studio-crayon' + (i ? '' : ' is-on'), 'Crayon ' + (i + 1)); b.style.setProperty('--ink', c); b.innerHTML = '<svg viewBox="0 0 40 90" aria-hidden="true"><path d="M8 34 20 6l12 28v50H8Z" fill="var(--ink)" stroke="#4a2f22" stroke-width="4" stroke-linejoin="round"/><path d="M8 40h24M8 74h24" stroke="#4a2f22" stroke-width="4" opacity=".45"/></svg>'; onPress(b, () => { paper.color = c; crayons.forEach(o => o.classList.toggle('is-on', o === b)); sfx.play('tap'); }); return b; });
+  onPress(undo, () => paper.undo());
   let gone = false;
   const close = () => { gone = true; paper?.destroy(); panel.remove(); };
-  fly.addEventListener('click', () => { if (gone) return; const drawn = cleanMarks(paper.marks, 6000); void saveKite(drawn); close(); onFly(drawn, sheet); });
+  onPress(fly, () => { if (gone) return; const drawn = cleanMarks(paper.marks, 6000); void saveKite(drawn); close(); onFly(drawn, sheet); });
   tools.append(...crayons, undo); panel.append(fly); view.append(panel);
   paper = new Paper(ink, { marks, color: KITE_INKS[0], width: 34, onChange: now => { fly.classList.toggle('is-ready', now.length > 0); void saveKite(now); } });
   fly.classList.toggle('is-ready', marks.length > 0);

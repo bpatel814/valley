@@ -51,12 +51,20 @@ export function saleLayout(W, H, { n = 3, left = false } = {}) {
     till: Math.min(W * .33, deep * .5), sink: .46, scan: Math.min(W * .3, deep * .46), bagH: Math.min(W * .36, deep * .5),
   } : { till: Math.min(W * .25, deep * .8), sink: .42, scan: Math.min(W * .22, deep * .62), bagH: Math.min(W * .25, deep * .92) };
   const edge = W * .015 + 4, foot = H - H * .012 - 4;
-  const dw = L.till * 1.2, dh = dw * .675; out.till = box(edge * .7 + (dw - L.till) / 2, C - L.till * 1.017 * (1 - L.sink), L.till, L.till * 1.017);
+  // In left-hand mode both Home and Sound occupy this end of the sky.
+  const inset = left && !tall && H < 640 ? Math.min(74, Math.max(0, W - L.till * 4.5)) : 0;
+  const dw = L.till * 1.2, dh = dw * .675; out.till = box(edge * .7 + inset + (dw - L.till) / 2, C - L.till * 1.017 * (1 - L.sink), L.till, L.till * 1.017);
   // Pulled out, it covers the shut front the till is painted with.
-  const under = out.till.y + out.till.h; out.drawer = box(edge * .7, under - L.till * .36, dw, dh);
+  const under = out.till.y + out.till.h; out.drawer = box(edge * .7 + inset, under - L.till * .36, dw, dh);
   // The felt inside the drawer picture, where the coins lie in rows of five.
   out.felt = box(out.drawer.x + dw * .06, out.drawer.y + dh * .135, dw * .88, dh * .565);
   out.receipt = { x: Math.round(out.till.x + L.till * .16), w: Math.round(L.till * .68), bottom: Math.round(out.till.y + L.till * .07), top: Math.round(Math.max(H * .1, u * .13)) };
+  // On a narrow strip of sky, print from the far end of the till so even
+  // the top fruit clears the door (or the speaker after mirroring).
+  if (!tall && out.receipt.top < 88 && out.receipt.x < 80 + inset) {
+    out.receipt.x = Math.min(80 + inset, Math.round(out.till.x + L.till * .48));
+    out.receipt.w = Math.min(out.receipt.w, Math.round(out.till.x + L.till - out.receipt.x));
+  }
   const bagW = L.bagH * .91; out.bag = box(W - edge - bagW, tall ? foot - L.bagH : C + deep * .74 - L.bagH, bagW, L.bagH);
   // What they brought lies along their edge, between the till and the end of the counter.
   const jarH = tall ? Math.min(foot - out.drawer.y - out.drawer.h - deep * .02, W * .29, deep * .39) : Math.min(deep * .56, u * .25), jarW = jarH * .833;

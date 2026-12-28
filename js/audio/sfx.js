@@ -1259,7 +1259,7 @@ const gestures = {
 function gesture(key, scene) {
   const [fallback, gap, ...layers] = gestures[key];
   // The bag lands on the last consonant of ek. The drawer opens on the final coin.
-  const scale = scene !== 'counting' ? 1 : key === 'market_bag' ? .42 : key === 'market_pay' ? .60 : 1;
+  const scale = scene === 'ending' ? .83 : scene !== 'counting' ? 1 : key === 'market_bag' ? .42 : key === 'market_pay' ? .60 : 1;
   const now = ctx.currentTime;
   if ((now - (lastTouch.get(key) ?? -Infinity)) * 1000 < gap) return;
   lastTouch.set(key, now);
@@ -1315,12 +1315,18 @@ export function play(name, scene) {
   const fn = SOUNDS[name];
   if (!fn) return;
   try {
-    if (roomSound(name, ctx, bellMaster, scene === 'ending' || BELLS.has(name))) return;
+    if (roomSound(name, ctx, bellMaster, scene === 'ending' ? scene : BELLS.has(name))) return;
   } catch { /* the live fallback is still available */ }
   const trim = ctx.createGain();
   const onStage = scene === "ending";
-  trim.gain.value = (TRIM[name] || 1) * (onStage ? (STAGE_TRIM[name] ?? 1.85) : 1);
-  trim.connect((onStage || BELLS.has(name)) && bellMaster ? bellMaster : master);
+  trim.gain.value = (TRIM[name] || 1) * (onStage ? Math.min(1.55, STAGE_TRIM[name] ?? 1.35) : 1);
+  const out = (onStage || BELLS.has(name)) && bellMaster ? bellMaster : master;
+  // Offline synthesis should sit at the same soft edge as the recorded effects.
+  if (onStage && ctx.createBiquadFilter) {
+    const air = ctx.createBiquadFilter();
+    air.type = 'highshelf'; air.frequency.value = 2800; air.gain.value = -4;
+    trim.connect(air); air.connect(out);
+  } else trim.connect(out);
   try { fn(ctx.currentTime + 0.001, trim); } catch { /* never let a sound break a frame */ }
   setTimeout(() => { try { trim.disconnect(); } catch { /* already gone */ } }, 4000);
 }

@@ -17,7 +17,7 @@ const familyChecks = {
 
 function familyPrompt(id) {
   const line = BA_LINES[id] || MANDIR_LINES[id] || KITE_GUJARATI[id];
-  const place = id.startsWith('dada_ginti_') ? 'Shop' : id.startsWith('ba_') ? 'Ba’s house' : id.startsWith('kite_') ? 'Kite roof' : 'Mandir';
+  const place = id === 'kite_gu_shabash' ? 'Writing' : id.startsWith('dada_ginti_') ? 'Shop' : id.startsWith('ba_') ? 'Ba’s house' : id.startsWith('kite_') ? 'Kite roof' : 'Mandir';
   return {
     key: () => id, label: line.text, place,
     family: { ...line, check: familyChecks[id] },
@@ -30,7 +30,7 @@ export const GUJARATI_VOICES = thisWeek.map(familyPrompt);
 // current puja lets her ring the bell or offer flowers whenever she likes.
 const unused = new Set([
   'ba_bye', 'mandir_bell', 'mandir_flower', 'mandir_namaste', 'mandir_share',
-  'mandir_aarti_give', 'mandir_aarti_you', 'kite_gu_lapet', 'kite_gu_shabash',
+  'mandir_aarti_give', 'mandir_aarti_you', 'kite_gu_lapet',
 ]);
 // The January roof calls six colors by ID as well as the cut, pull and count.
 const later = Object.keys({ ...BA_LINES, ...MANDIR_LINES, ...KITE_GUJARATI })

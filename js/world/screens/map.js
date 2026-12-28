@@ -19,9 +19,8 @@ import { valleyProfile } from '../../data/valley-profiles.js';
 import { loadMapVisit } from '../../state/valley-home.js';
 import { wordInfo } from '../../data/words.js';
 import { halloweenActive, seasonHero } from '../../data/season.js';
-import { savedWorld } from '../../state/saved-world.js';
 import { mountNextSign } from '../../next/entry.js';
-import { VALLEY_DOORS, VALLEY_THINGS, valleyLayout, BIG_ROUTES, placeInMeadow, hintPerch, pianoAddress } from '../valley-places.js';
+import { VALLEY_DOORS, VALLEY_THINGS, valleyLayout, BIG_ROUTES, placeInMeadow, hintPerch } from '../valley-places.js';
 
 export function poolFor(kind) {
   if (kind === 'all') return [...UPPER, ...LOWER, ...DIGITS];
@@ -98,7 +97,7 @@ export function mapEntryParams(route) {
 
 // The idle hint and the "suggested" door only ever point at places inside the
 // Valley. The Piano's house leaves for another game, so it never bounces for her.
-export const MAP_HINT_ROUTES = Object.freeze(BIG_ROUTES.filter(route => !VALLEY_THINGS[route]?.href));
+export const MAP_HINT_ROUTES = Object.freeze(BIG_ROUTES.filter(route => !VALLEY_DOORS.includes(route)));
 
 // Pip names the places with lines the narrator already recorded (Dec 9): a tap
 // on Pip flies it to the next door, the door hops, and Pip says what it is.
@@ -126,26 +125,10 @@ export function mapIdleTarget(screen) {
   return screen._due || null;
 }
 
-export function openValleyDoor(route, { go = router.go, leave = url => window.location.assign(url), world = savedWorld.id, online = globalThis.navigator?.onLine, answers = siteAnswers } = {}) {
-  const href = VALLEY_THINGS[route]?.href;
-  if (href) {
-    if (online === false) return false;
-    // The iPad can say it is online with the Wi-Fi gone. Knock first: without an answer she
-    // stays where she is, with a door that works, instead of on the browser's error page.
-    return answers(pianoAddress(world)).then(yes => { if (yes) leave(pianoAddress(world)); return yes; });
-  }
+export function openValleyDoor(route, { go = router.go } = {}) {
+  if (route === 'piano') return go('next-music', { piano: true }, { dir: 'left' });
   const destination = resolvePlayDestination(route);
   return go(destination.route, { ...mapEntryParams(destination.route), ...destination.params }, { dir: 'left' });
-}
-
-export async function siteAnswers(url, { fetcher = globalThis.fetch, wait = 3000 } = {}) {
-  const stop = typeof AbortController === 'function' ? new AbortController() : null;
-  let timer = 0;
-  try {
-    const late = new Promise(done => { timer = setTimeout(() => { stop?.abort(); done(null); }, wait); });
-    const res = await Promise.race([fetcher(new URL(url, globalThis.document?.baseURI || 'https://valley.invalid/').href, { method: 'HEAD', cache: 'no-store', signal: stop?.signal }), late]);
-    return !!res?.ok;
-  } catch (_) { return false; } finally { clearTimeout(timer); }
 }
 
 function cue(kind) {
@@ -260,7 +243,8 @@ export const map = {
     }
 
     const registered = new Set(router.registered());
-    const isOpen = route => VALLEY_DOORS.includes(route) || (registered.has(route) && isPreviewRouteEnabled(route) && settings.isActivityEnabled(route));
+    const isOpen = route => route === 'piano' ? settings.isActivityEnabled('next-music')
+      : registered.has(route) && isPreviewRouteEnabled(route) && settings.isActivityEnabled(route);
     const places = valleyLayout(isOpen);
     const meadow = root.querySelector('.valley-places');
     meadow.dataset.count = String(places.length);
@@ -638,7 +622,7 @@ export const map = {
       this._timers.push(setTimeout(async () => {
         const moved = await openValleyDoor(route);
         if (!moved && this._alive) { this._leaving = false; answered = false; character?.set('idle'); }
-      }, spec.href ? 300 : (reducedMotion() ? 60 : 300)));
+      }, reducedMotion() ? 60 : 300));
     });
     button.addEventListener('pointercancel', () => { if (!this._leaving) { answered = false; character?.set('idle'); } });
     return button;

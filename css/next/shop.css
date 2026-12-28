@@ -397,3 +397,24 @@ html.reduced-motion .mk *, html.reduced-motion .mk *::after { animation-duration
 .mk[data-phase="choose"] .mk-till { z-index: 9; pointer-events: none; }
 /* What she has saved up for: on the counter it stands in front of whoever is waiting, and what hangs is behind their wish. */
 .mk[data-phase="choose"] .mk-thing.is-counter { z-index: 9; } .mk-thing.is-newest { isolation: isolate; }
+
+/* A single stack of six pots crosses the door on a short phone. Leave a
+   clear row for the door and mute, then three rows on the free-hand side. */
+@media (orientation:landscape) and (max-height:600px) {
+  .mk:not(.is-tall) .mk-pots {
+    --pot:clamp(45px,min(8.5vw,16.2vh),68px);
+    top:calc(50% + 37px); transform:translateY(-50%);
+    gap:clamp(8px,2.75vh,14px); grid-template-columns:repeat(2,var(--pot));
+    padding:8px; background:#6d362555; border-radius:28px;
+  }
+  .mk:not(.is-tall) .mk-pot { width:var(--pot); height:var(--pot); border-width:3px; }
+  .mk:not(.is-tall) .mk-pot.is-on,.hand-left .mk:not(.is-tall) .mk-pot.is-on {
+    transform:scale(1.03); box-shadow:0 0 0 4px #fffbee,0 4px 0 4px #64351d7d;
+  }
+  .mk:not(.is-tall) .mk-undo {
+    top:max(94px,23%); width:clamp(55px,17vh,74px); height:clamp(55px,17vh,74px);
+  }
+  .mk:not(.is-tall) .mk-give:not(.mk-sheet--tag *) {
+    width:clamp(100px,34vh,134px); height:clamp(100px,34vh,134px);
+  }
+}

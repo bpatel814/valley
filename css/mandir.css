@@ -605,3 +605,115 @@ html.reduced-motion .mandir-room * { animation: none !important; }
   transform-origin: 50% 100%;
   filter: drop-shadow(0 3px 2px #56270b57);
 }
+
+
+/* Lamps in the jharokha. The dark border stays outside the shrine. */
+.mandir-room::before {
+  content:''; position:absolute; inset:0; z-index:3; pointer-events:none;
+  background:radial-gradient(ellipse at 49% 44%, transparent 43%, #77260b0f 71%, #54142b48 107%),
+    linear-gradient(125deg,#ffdf894a,transparent 26%);
+}
+.mandir-room .mandir-scene::after {
+  content:''; position:absolute; inset:0; z-index:1; pointer-events:none;
+  background:radial-gradient(ellipse 10% 16% at 40.3% 33%,#ffe99966,#ffb8413d 55%,transparent 85%),
+    radial-gradient(ellipse 10% 16% at 59.8% 33%,#ffe99966,#ffb8413d 55%,transparent 85%);
+  opacity:.78; transition:opacity 1.2s;
+}
+.mandir-is-lit .mandir-scene::after {opacity:1}
+.mandir-room .nb-aarti {position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:10}
+.mandir-room.nb-aarti-on .mandir-murti-paint {filter:brightness(calc(1 + var(--aarti,0)*.21)) drop-shadow(0 0 calc(var(--aarti,0)*13px) #ffd46b)}
+.mandir-room .mandir-circle-guide {display:none}
+.mandir-room.mandir-zone-on .mandir-aarti-zone {left:27%;width:46%;top:10%;height:86%;z-index:4;touch-action:none}
+.mandir-room.mandir-zone-on .mandir-murti,.mandir-room .mandir-diya {touch-action:none}
+.mandir-room .mandir-thali {z-index:9}
+.mandir-room .mandir-thali img {will-change:transform;transform-origin:50% 50%}
+.mandir-room:is(.mandir-circling,.mandir-aarti,.mandir-aarti-show,.mandir-aarti-lit) .mandir-thali {
+  z-index:10;filter:drop-shadow(0 6px 7px #62261470);
+}
+.mandir-room .mandir-words {
+  position:absolute;top:2%;left:50%;transform:translate(-50%,-5px);
+  z-index:12;pointer-events:none;max-width:57%;text-align:center;
+  color:#fff7d8;background:linear-gradient(100deg,#641832e6,#87321bf2,#641832e6);
+  border:1.5px solid #ffd677; border-radius:40px; box-shadow:0 3px 9px #43152852,inset 0 0 0 2px #87291e;
+  font:700 clamp(16px,3.1vmin,26px)/1.34 "Nirmala UI","Gujarati Sangam MN","Shruti",sans-serif;
+  padding:.25em 1.06em .31em;opacity:0;transition:opacity .28s,transform .34s;
+}
+.mandir-room .mandir-words.is-said {opacity:1;transform:translate(-50%,0)}
+.mandir-room.mandir-circling .mandir-words {opacity:0}
+.mandir-room .mandir-count {
+  z-index:11;left:50%;transform:translateX(-50%);bottom:auto;top:63%;width:21%;height:7.1%;gap:6%;
+  display:flex;align-items:center;justify-content:center;
+}
+.mandir-room .mandir-count img {
+  opacity:1;width:auto;height:90%;object-fit:contain;filter:brightness(.55) sepia(.86) saturate(.64);
+  border-radius:50%;box-shadow:0 0 0 1.5px #ffd38190;transition:filter .38s,box-shadow .38s;
+}
+.mandir-room .mandir-count img.is-done {filter:brightness(1.14);box-shadow:0 0 0 2px #fff1a1,0 0 12px 6px #ffb039a3}
+.mandir-room:not([data-step=aarti]) .mandir-count {display:none}
+.mandir-room .mandir-bell img,.mandir-room .mandir-flower>img:first-child,.mandir-room .mandir-prasad>img {filter:drop-shadow(0 4px 3px #59271264)}
+.mandir-room .mandir-back {z-index:14}
+.mandir-room .mandir-diya.mandir-next::before,.mandir-room .mandir-thali.mandir-next::before,.mandir-room .mandir-agarbatti.mandir-next::before {
+  background:radial-gradient(ellipse,#fffcbd 0%,#fff091d9 37%,#ffb23060 59%,transparent 72%);
+  border-radius:50%;
+}
+.mandir-room .mandir-target.mandir-thali.mandir-next>img:first-child {animation:none}
+.mandir-room.mandir-circling .mandir-thali.mandir-next::before {opacity:0;animation:none}
+@media (orientation:landscape) and (max-height:530px) {
+  .mandir-room.mandir-has-agarbatti .mandir-bell {left:22.7%;width:8.5%;height:18%;bottom:2.3%}
+  .mandir-room.mandir-has-agarbatti .mandir-diya {left:31.2%;width:9.5%;height:18%;bottom:2.3%}
+  .mandir-room.mandir-has-agarbatti .mandir-agarbatti {left:41.5%;width:8.5%;height:22%;bottom:2.3%}
+  .mandir-room.mandir-has-agarbatti .mandir-thali {left:51%;width:14%;height:18.5%;bottom:2.3%}
+  .mandir-room.mandir-has-agarbatti .mandir-flower {left:66%;width:9.5%;height:17%;bottom:2.3%}
+  .mandir-room.mandir-has-agarbatti .mandir-prasad {left:24%;width:10.5%;height:13.5%;bottom:22%}
+  .mandir-room .mandir-words {font-size:clamp(15px,4.65vh,20px);padding:.19em 1.05em .23em;top:1.3%}
+  .mandir-room .mandir-count {top:64.5%;height:8.1%}
+}
+@media (orientation:portrait) {
+  .mandir-room .mandir-count {top:60%;width:28%;height:5%}
+}
+.reduced-motion .mandir-room .mandir-words {transition:none}
+@media (prefers-reduced-motion:reduce) {.mandir-room .mandir-words {transition:none}}
+
+.mandir-room .mandir-prasad { touch-action:none; }
+.mandir-room .mandir-resonance { position:absolute; width:72%; aspect-ratio:1; left:14%; top:30%; border:2px solid #ffe393; border-radius:50%; pointer-events:none; }
+.mandir-room .mandir-ladoo { position:absolute; z-index:29; width:clamp(42px,10vh,87px); height:auto; translate:-50% -50%; filter:drop-shadow(0 0 7px #ffd46e); pointer-events:none; }
+.mandir-room .mandir-bhog { width:32%; max-height:115%; object-fit:contain; }
+.mandir-room[data-sharing=ba] .mandir-ba img, .mandir-room[data-sharing=dada] .mandir-dada img {filter:drop-shadow(0 0 15px #ffe082)}
+.mandir-room .mandir-flower-link {
+  position:absolute; z-index:5; pointer-events:none; top:54.2%; left:41%; width:18%; height:5.5%;
+}
+.mandir-room .mandir-flower-link img {
+  position:absolute; translate:-50% -50%; width:10.6%; height:auto;
+}
+.mandir-room .mandir-count img:not(.is-done) {
+  opacity:.82; filter:saturate(.38) sepia(.68) brightness(1.08);
+  box-shadow:0 0 0 2px #74321995,0 0 0 3px #ffe198;
+}
+@media (min-aspect-ratio:7/4) {
+  .mandir-room .mandir-flower-link { top:58%; height:4.5%; left:42%; width:16%; }
+  .mandir-room .mandir-flower-link img { width:8.5%; }
+}
+@media (orientation:portrait) { .mandir-room .mandir-flower-link { display:none; } }
+
+
+/* A circle can start on any petal. Keep the bowl just beyond its left arc. */
+@media (orientation:landscape) and (min-height:521px) {
+  .mandir-room.mandir-has-agarbatti .mandir-prasad {left:24%;width:10.5%;height:12%;bottom:20%}
+}
+.mandir-room.mandir-zone-on .mandir-bell { z-index:11; }
+
+.mandir-room .mandir-count { gap:3.5%; }
+.mandir-room .mandir-count img:not(.is-done), .mandir-room .mandir-count img.is-done {
+  width:auto; height:100%; aspect-ratio:1; opacity:1; border-radius:0; box-shadow:none;
+  filter:drop-shadow(0 1px 1.5px #4b140c);
+}
+.mandir-room .mandir-count img.is-done { filter:brightness(1.12) drop-shadow(0 0 5px #ffce54); }
+.mandir-room .mandir-agarbatti.mandir-next::before {
+  inset:-9% -23% -8%; background:radial-gradient(ellipse,#fff9bd 1%,#ffdc6aa6 50%,transparent 71%);
+}
+.mandir-room .mandir-agarbatti.mandir-next .mandir-sticks { filter:contrast(1.5) drop-shadow(0 0 2px #fff8b1); }
+.mandir-room.mandir-aarti-show .mandir-words { opacity:0; transition-duration:.1s; }
+.mandir-room:is(.mandir-aarti-show,.mandir-circling) .mandir-thali.mandir-next::before { display:none; }
+.mandir-room:is(.mandir-aarti-show,.mandir-circling) .mandir-target.mandir-thali.mandir-next>img:first-child {
+  filter:contrast(1.09) saturate(1.08) drop-shadow(0 3px 3px #62261485);
+}

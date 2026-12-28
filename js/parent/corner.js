@@ -923,7 +923,7 @@ function gallerySection(refreshers) {
       );
     };
     showActions();
-    overlay = h("div", { class: "rv-overlay", on: { click: (e) => { if (e.target === overlay) close(); } } }, [
+    overlay = h("div", { class: "rv-overlay", attrs: { role:"dialog", "aria-modal":"true", "aria-label":"Saved picture preview" }, on: { click: (e) => { if (e.target === overlay) close(); } } }, [
       h("div", { class: "rv-card rv-overlay-card" }, [
         h("h2", { class: "rv-h2", text: label + ", " + row.day }),
         img,
@@ -966,7 +966,7 @@ function sessionSection() {
   const value = h("p", { class: "rv-value" });
   const slider = h("input", {
     class: "rv-slider",
-    attrs: { type: "range", min: "0", max: "60", step: "5", value: String(settings.playMinutes(s)), "aria-label": "Play time in minutes" },
+    attrs: { type: "range", min: "0", max: "60", step: "1", value: String(settings.playMinutes(s)), "aria-label": "Play time in minutes" },
   });
   const startSession = async (stillCurrent) => {
     await settings.set({ sessionMinutes: Number(slider.value) });
@@ -979,6 +979,7 @@ function sessionSection() {
     return await routerApi?.go?.("map", {}, { dir: "right" });
   };
   const start = btn("Start play", () => starter.play(false), "rv-btn-go");
+  const again = btn("Play again", () => starter.play(false), "rv-btn-go");
   const immersiveStatus = h("p", { class: "rv-note", attrs: { role: "status" } });
   const fullScreenStart = btn("Start full screen play", () => starter.play(true), "rv-btn-go");
   const starter = playStart({
@@ -1007,6 +1008,7 @@ function sessionSection() {
   const paint = () => {
     const m = Number(slider.value);
     value.textContent = m === 0 ? "Timer off" : "Break after " + m + (m === 1 ? " minute" : " minutes");
+    again.textContent = m ? "Play again for " + m + (m === 1 ? " minute" : " minutes") : "Play again with timer off";
     start.textContent = m === 0 ? "Start play without a timer" : "Start " + m + "-minute play";
   };
   const change = async () => {
@@ -1033,14 +1035,14 @@ function sessionSection() {
       note("Android: Settings → Security (or Security & location) → Advanced → App pinning. Open the game, open Overview, tap the app icon and Pin. Unpin with the device's gesture or Back/Overview combination and parent PIN. Samsung wording may differ; search Settings for Pin app."),
       note("An installed Home Screen app gives the cleanest presentation on supported trusted HTTPS/localhost addresses. Ordinary home Wi-Fi HTTP is online browser play; it cannot install this game's offline worker."),
     ]),
-    note("Play starts with a 15-minute timer unless you chose another setting. Choose 5–60 minutes or Off. When time is up, Mama asks Rayna to take a break. The game waits for her current stroke or short action to finish, then pauses until a grown-up starts play again. Sound follows your mute setting."),
-    note("Changing the duration starts a fresh timer. Off removes the time limit. Refreshing the page keeps the timer and any break already in progress."),
+    note("Rayna’s Valley starts with a 15-minute timer. Pick Off, a preset, or slide to any whole minute from 1 to 60. Mama waits for the current stroke or short action, then invites a break. The reminder follows the sound setting."),
+    note("Choosing a duration restarts the clock. Time away from the screen counts. Refreshing keeps the timer or the break. To play again now, hold Grown-ups, answer the question, and tap Start. After an hour away or a new play day the clock starts fresh."),
     btn("Take a break with Mama now", async () => {
       session.lockForBreak();
       await routerApi?.go?.("mama-break", { sessionEnd: true });
     }, "rv-btn-go"),
   ]);
-  return { box, value };
+  return { box, value, again };
 }
 
 // Saves what is open, then reopens the page in another saved world. Nothing is
@@ -2036,6 +2038,14 @@ function build() {
     ]),
   ]);
   const page = h("div", { class: "rv-parent", attrs: { "data-screen": "parent" } }, [head, data.temporary, quick, data.topStatus, top, folds]);
+  // A parent who has just held the lock and answered the sum already
+  // knows why they're here. Do not bury a new session in a settings fold.
+  if (session.isBreakLocked()) {
+    const restart = h("div", { class: "rv-restart" }, [
+      time.again, btn("Change play time", () => openFold("time"), "rv-btn-soft"),
+    ]);
+    quick.before(restart);
+  }
   if (data.comeToLoad) timers.push(setTimeout(() => openFold("backups"), 60));
   return page;
 }

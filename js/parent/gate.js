@@ -66,7 +66,18 @@ export function answerProgress(challenge, typed) {
   return got === want ? "pass" : "more";
 }
 
+function gateKey(e) {
+  if (!challengeEl) return;
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeChallenge(); }
+  if (e.key === 'Tab') {
+    const buttons = [...challengeEl.querySelectorAll('button')];
+    const at = buttons.indexOf(document.activeElement);
+    const next = at < 0 ? (e.shiftKey ? buttons.length - 1 : 0) : (at + (e.shiftKey ? -1 : 1) + buttons.length) % buttons.length;
+    e.preventDefault(); buttons[next]?.focus();
+  }
+}
 function closeChallenge() {
+  if (challengeEl) document.removeEventListener?.("keydown", gateKey, true);
   if (challengeEl && challengeEl.parentNode) challengeEl.parentNode.removeChild(challengeEl);
   challengeEl = null;
 }
@@ -144,9 +155,8 @@ export function showAdultChallenge(onPass) {
   cancel.addEventListener("click", closeChallenge);
   panel.append(title, question, choices, cancel);
   overlay.appendChild(panel);
-  overlay.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") { e.preventDefault(); closeChallenge(); }
-  });
+  // The initiating touch can leave focus on the document when it lifts.
+  document.addEventListener?.("keydown", gateKey, true);
   // The dimmed scene around the card is a way back to the game, never a way in.
   overlay.addEventListener("click", (e) => {
     if (e.target !== overlay || challengeEl !== overlay) return;

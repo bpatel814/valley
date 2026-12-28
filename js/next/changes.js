@@ -4,9 +4,15 @@
 // BUILT_AT is stamped by `node tools/stamp-build.mjs` just before the release build
 // (then run tools/build_precache.py as always). To add a line, put a new entry on top:
 //   { at: '2026-12-25T09:30:00-05:00', title: 'Short name', play: 'One sentence a parent can act on.' }
-export const BUILT_AT = '2026-12-28T12:44:00-05:00';
+export const BUILT_AT = '2026-12-28T13:23:00-05:00';
 
 export const CHANGES = [
+  { at: '2026-12-28T13:23:00-05:00', title: 'Carry the light in the Mandir',
+    play: 'Touch the diya, then the incense. Guide the glowing plate in a circle, lift your hand and carry on. Someone beside you can ring the bell. Pass the ladoos around and find your own circle in the bedtime book.' },
+  { at: '2026-12-28T13:23:00-05:00', title: 'Draw a pinecone together',
+    play: 'On the drawing board, open My book. Choose Take turns and find the pinecone. The red curtain opens a family show. At the ice cream shop see if you can remember the second order.' },
+  { at: '2026-12-28T13:23:00-05:00', title: 'A quieter break with Mama',
+    play: 'The same play clock keeps your choice, including Off. The break lets a stroke finish. Hold the lock and answer the grown-up question to start again.' },
   { at: '2026-12-28T00:00:00-05:00', title: 'A break after fifteen minutes',
     play: 'Mama helps end each visit. In Grown-ups, tap Change beside Break timer for ten minutes, another length or Off. Your previous choice stays in place. This clock belongs to the Valley alone.' },
   { at: '2026-12-25T21:41:00-05:00', title: 'She makes her own ice cream',

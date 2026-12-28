@@ -227,3 +227,37 @@ html.reduced-motion .nb-body, html.reduced-motion .nb-toran { animation:none !im
 @media (orientation:portrait) { .next-ba .nb-wish.is-bite.is-bite { width:18%; left:32%; top:38.5%; } .next-ba .nb-wish.is-bite.nb-wish--dada { left:49%; } .next-ba .nb-wish.is-bite.nb-wish--guest { left:59%; top:34%; } .nb-wish.is-bite.nb-wish--guest .nb-wish-puff { left:2%; top:84%; } .nb-wish.is-bite.nb-wish--guest .nb-wish-puff.is-small { left:-6%; top:106%; } }
 html.reduced-motion :is(.nb-empty, .nb-wish, .nb-thing, .nb-flowers--ten img, .nb-step-bowls, .nb-slot::before) { animation:none !important; }
 @media (prefers-reduced-motion:reduce) { .nb-empty, .nb-wish, .nb-thing, .nb-flowers--ten img, .nb-step-bowls, .nb-slot::before { animation:none !important; } }
+
+.nb-waiting-plate { position:absolute; z-index:6; left:39%; top:48%; width:clamp(92px,13vw,188px); aspect-ratio:1.75; translate:-50% -7%; filter:drop-shadow(0 2px 7px #69361188); }
+.next-ba .nb-waiting-plate img { position:absolute; left:30%; bottom:33%; width:32%; height:auto; object-fit:contain; }
+.next-ba .nb-waiting-plate img:first-child { inset:0; width:100%; height:100%; }
+.next-ba .nb-waiting-plate img:nth-child(2) { bottom:55%; left:35%; }
+.next-ba .nb-waiting-plate img:nth-child(3) { left:19%; }
+.next-ba .nb-waiting-plate img:last-child { left:49%; }
+@media (orientation:portrait) { .nb-waiting-plate { left:30%; top:43%; } }
+.next-ba .nb-serving { pointer-events:none; }
+.nb-plate.is-hers .nb-ladoo { animation-iteration-count:3; }
+
+.next-ba.has-prasad :is(.nb-rug,.nb-wish,.nb-basket) {visibility:hidden}
+.next-ba.has-prasad .nb-waiting-plate {
+  z-index:9; left:50%; top:auto; bottom:3%; width:clamp(178px,min(44vw,56vh),330px);
+  translate:-50% 0; filter:drop-shadow(0 0 14px #ffed97dd) drop-shadow(0 7px 7px #79351485);
+}
+.nb-waiting-plate::after {
+  content:"લો, પ્રસાદ!"; position:absolute; bottom:93%; left:50%; translate:-50% 0;
+  background:#723025ee; color:#ffefbc; border:1.5px solid #ffd98d; border-radius:2rem;
+  white-space:nowrap; padding:.27em .92em; font-size:clamp(16px,3vh,24px); font-weight:700;
+}
+
+
+html.reduced-motion .nb-plate.is-hers .nb-ladoo { animation:none; filter:drop-shadow(0 0 10px #ffd257); }
+@media (prefers-reduced-motion:reduce) {
+  .nb-plate.is-hers .nb-ladoo { animation:none; filter:drop-shadow(0 0 10px #ffd257); }
+}
+
+.nb-plate .nb-prasad-saying {
+  position:absolute; left:50%; bottom:3.5%; translate:-50% 0; white-space:nowrap; pointer-events:none;
+  font:700 clamp(16px,2.8vmin,24px)/1.24 "Nirmala UI","Gujarati Sangam MN",sans-serif;
+  color:#fff6d3; background:linear-gradient(105deg,#6c1f30,#883c1a,#6c1f30);
+  border:2px solid #f9d584; border-radius:1.3em; padding:.23em .82em .3em; box-shadow:0 3px 6px #3d180f48;
+}

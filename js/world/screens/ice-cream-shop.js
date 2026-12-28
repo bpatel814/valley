@@ -6,6 +6,7 @@ import db from '../../state/db.js';
 import speech from '../../audio/speech.js';
 import sfx from '../../audio/sfx.js';
 import { Patience } from '../../next/patience.js';
+import { recipe, phrase, thanks } from '../../next/icecream/slip.js';
 import { openPlace, withScoop, nextFix, placeFor } from '../../next/icecream/stack.js';
 import { ShowingHand } from '../../next/hand.js';
 import { shareMilk } from '../family-christmas.js';
@@ -138,6 +139,73 @@ const calmMotion = () =>
   document.documentElement.classList.contains('reduced-motion') ||
   !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 /** While an order is being shown or said: her touch ends the waiting. `answer`: what she touched gets it. */
+const counterOrder = order => !!order?.scoops?.length && !order.mine && !order.kind && !order.swirl;
+function sceneLightOff(game) {
+  game.scene.querySelectorAll('.scoop-recipe .is-saying').forEach(e => e.classList.remove('is-saying'));
+}
+function paintRecipe(game, order, ticket) {
+  const { scene, state } = game, dish = state.dish;
+  scene.querySelector('.scoop-recipe')?.remove();
+  const hidden = ticket.classList.contains('is-hidden-order');
+  const slots = recipe(order, dish, { hidden, fixing: fixing(game), gap: openPlace(dish.scoops, order.scoops, game.gap) });
+  if (!slots) return;
+  if (slots.hidden) {
+    const eye = node('span', 'scoop-peek');
+    eye.innerHTML = '<svg aria-hidden="true" viewBox="0 0 52 38"><path d="M4 19Q26 -9 48 19Q26 47 4 19Z" stroke="#643c32" fill="#fff6de" stroke-width="4"/><circle fill="#633832" cx="26" cy="19" r="10"/><circle fill="white" cx="29" cy="15" r="3"/></svg>';
+    ticket.append(eye);
+  }
+  const note = button('scoop-recipe', slots.hidden ? 'Peek at the order' : 'Hear the order from bottom to top', () => showOrder(game, true, true, true));
+  note.dataset.hidden = String(slots.hidden);
+  const row = node('span','scoop-sequence'); row.setAttribute('aria-hidden','true');
+  for (const [i, part] of slots.parts.entries()) {
+    const step = node('span', 'scoop-step');
+    if (part.tile === 'sauce') {
+      step.classList.add('is-pouring');
+      step.append(image(shopArt('sauce-bottle')), image(shopArt('sauce')));
+    } else if (part.tile) step.append(image(shopArt(part.tile)));
+    if (part.done) {
+      step.classList.add('is-made');
+      // A tick means checked. A guess made from memory stays neutral.
+      if (part.checked) step.classList.add('is-checked');
+    }
+    if (part.missing) step.classList.add('is-waiting');
+    if (part.wrong) step.classList.add('is-mending');
+    if (slots.next === i) step.classList.add('is-next');
+    row.append(step);
+  }
+  const label = node('span','scoop-line-gu'); label.lang = 'gu';
+  label.textContent = phrase(slots, order, dish, fixing(game));
+  note.append(row, label); scene.append(note);
+}
+function announceOrder(game, resume = false) {
+  const order = orderNow(game);
+  void present(game, resume).then(() => {
+    if (current === game && !counterOrder(order) && !game.state.last && !game.phase) guide(game, nextStep(game)[0]);
+  });
+}
+async function showRecipe(game, order, run, replay) {
+  if (recallHidden(game)) return;
+  const note = game.scene.querySelector('.scoop-recipe');
+  if (!note || note.dataset.hidden === 'true') return;
+  game.reading = run;
+  const alive = () => current === game && game.reading === run && note.isConnected && !game.state.last && !game.phase;
+  const ids = dishSteps(order);
+  try {
+    await wait(replay ? 60 : 240);
+    for (const [i,id] of ids.entries()) {
+      if (!alive()) return;
+      sceneLightOff(game);
+      note.firstElementChild.children[i]?.classList.add('is-saying');
+      const said = BASES.includes(id) ? speech.say('mkt_' + id, { character: order.guest }) : say('name_' + id);
+      await Promise.all([wait(i ? 540 : 390), Promise.race([said, wait(1420)])]);
+    }
+  } finally {
+    if (game.reading === run) {
+      game.reading = null; sceneLightOff(game); game.quietUntil = performance.now() + 1600;
+    }
+  }
+}
+
 function impatient(game, replay) {
   const { scene } = game;
   let hurry, touch = null;
@@ -164,6 +232,8 @@ function impatient(game, replay) {
 async function present(game, replay = false) {
   if (game.presenting || current !== game || game.state.last) return;
   const { scene } = game, order = orderNow(game), run = (game.presentRun = (game.presentRun || 0) + 1);
+  // Ordinary orders have their full picture, working counter and paper slip from frame one.
+  if (counterOrder(order)) return showRecipe(game, order, run, replay);
   const alive = () => current === game && game.presentRun === run;
   const calm = calmMotion();
   game.presenting = true;
@@ -486,6 +556,7 @@ function fitInBubble(stack, order) {
   stack.style.setProperty('--zoom', Math.min(1.3, 0.84 / fill).toFixed(3));
   return stack;
 }
+const firstRecall = (game, order) => counterOrder(order) && !game.peeks && !game.memory?.current?.returned;
 function showOrder(game, look = false, tap = look, replay = false) {
   if (tap && !game.presenting && !game.state.last && orderNow(game).kind === 'row') { sfx.play('tap'); return void present(game, true); }
   const ticket = game.scene.querySelector('.scoop-ticket');
@@ -497,8 +568,9 @@ function showOrder(game, look = false, tap = look, replay = false) {
     wholeAgain(game, ticket);
   };
   // A touch before anything has melted is only asking to hear it again.
-  if (look && !recall && ticket.classList.contains('is-hidden-order') && !meltStarted(orderNow(game), performance.now() - game.meltAt)) {
+  if (look && !recall && ticket.classList.contains('is-hidden-order') && (firstRecall(game, orderNow(game)) ? performance.now() - game.meltAt < 320 : !meltStarted(orderNow(game), performance.now() - game.meltAt))) {
     sfx.play('tap');
+    if (counterOrder(orderNow(game))) { reveal(); return void present(game, true); }
     return void present(game, true).then(() => { if (current === game) game.meltAt = performance.now(); });
   }
   if (look && ticket.classList.contains('is-hidden-order')) {
@@ -507,6 +579,9 @@ function showOrder(game, look = false, tap = look, replay = false) {
     if (tap) sfx.play('tap');
     // Tapping the ghost plays the whole order again, big, then leaves it up.
     game.meltAt = 0;
+    if (replay && counterOrder(orderNow(game))) {
+      reveal(); return void present(game, true);
+    }
     if (replay) return void present(game, true).then(() => current === game && reveal());
   } else if (tap && replay) {
     // The order is up already: the customer says it again, big, part by part
@@ -523,15 +598,19 @@ function wholeAgain(game, ticket) {
   ticket.classList.remove('is-hidden-order');
   ticket.setAttribute('aria-label', 'Picture of the order');
   ticket.querySelector('.scoop-stack')?.replaceWith(fitInBubble(dishPicture(orderNow(game)), orderNow(game)));
+  ticket.querySelector('.scoop-peek')?.remove(); paintRecipe(game, orderNow(game), ticket);
 }
 function guide(game, key) {
   if (current !== game) return;
   void say(key === 'topping' && orderNow(game).topping === 'sauce' ? 'squeeze' : key);
 }
+function moreCoils(dish, order) {
+  return !!order.swirl && dish.base === order.base && order.swirl.flavor === dish.swirl?.flavor && dish.swirl.coils < order.swirl.coils;
+}
 function nextStep(game) {
   const dish = game.state.dish, order = orderNow(game);
   if (!dish.base) return [order.base === 'kulfi' ? 'kulfi' : order.guest === 'santa' ? 'cocoa' : 'intro', '.scoop-options'];
-  if (game.machine && !dish.swirl) return ['lever', '.scoop-machine-lever'];
+  if (game.machine && (!dish.swirl || moreCoils(dish, order))) return ['lever', '.scoop-machine-lever'];
   if (order.swirl && !dish.swirl && !dish.scoops.length) return ['scoop', '.scoop-swirls'];
   if (order.kind === 'invent' && dish.scoops.length) return ['serve', '.scoop-bell'];
   if (dish.swirl) return order.topping && !dish.topping ? ['topping', '.scoop-toppings'] : ['serve', '.scoop-bell'];
@@ -546,6 +625,10 @@ function nextStep(game) {
  * from is outlined instead. Returns whether anything on the dish is wrong.
  */
 function wobbleWrong(game) {
+  if (moreCoils(game.state.dish, orderNow(game))) {
+    game.scene.querySelector('.scoop-machine-lever')?.classList.add('scoop-hint');
+    return false;
+  }
   const miss = mismatch(game.state.dish, orderNow(game));
   const stack = workStack(game);
   const wrong = miss.base || !orderNow(game).scoops.length ? -1 : nextFix(game.state.dish.scoops, orderNow(game).scoops, game.gap).wrong;
@@ -574,6 +657,7 @@ function realMove(game) {
   const dish = game.state.dish, order = orderNow(game), miss = mismatch(dish, order), pot = (id) => q(`.scoop-pot[data-ingredient="${id}"]`), plate = q('.scoop-plate');
   // Only once she has served it and it came back is a part called wrong.
   const fix = nextFix(dish.scoops, order.scoops, game.gap);
+  if (moreCoils(dish, order)) return [q('.scoop-machine-lever')];
   if (fixing(game) && !canSwap(game) && order.kind !== 'invent') {
     // The right tub puts its scoop in the wrong one's place, so that is where the hand goes.
     if (!miss.base && !miss.swirl && fix.wrong >= 0) return order.scoops[fix.wrong] ? [pot(order.scoops[fix.wrong]), plate] : [q(`.scoop-plate .scoop-ball[data-index="${fix.wrong}"]`) || q('.scoop-undo')];
@@ -705,11 +789,26 @@ function fold(group) {
 }
 /** The cone and the cup; Santa's cocoa in winter; the kulfi once she has saved for it. */
 const basesNow = (game) => [...BASES, ...(game.winter ? ['cocoa'] : []), ...(game.visit?.owned.includes('kulfi') ? ['kulfi'] : [])];
+// Removing the empty base brings the recipe back. Treat it like the eye
+// once a piece has really melted, but leave an immediate swap free.
+function revealOnUndo(game, previous, next) {
+  const order = orderNow(game);
+  if (!previous.base || next.base || !melts(order) || fixing(game) || game.peeks >= 2 || !game.meltAt) return;
+  const elapsed = performance.now() - game.meltAt;
+  if (firstRecall(game, order) ? elapsed < 320 : !meltStarted(order, elapsed)) return;
+  game.meltAt = 0;
+  noteOrder(game, { peeks: ++game.peeks });
+}
 function select(game, id, { quiet = false } = {}) {
   if (current !== game || game.busy || game.presenting || game.state.last) return;
   const { dish, served } = game.state;
   const order = orderNow(game);
   const swapped = BASES.includes(id) && BASES.includes(dish.base) && dish.base !== id && canSwap(game);
+  if (id === 'undo' && game.pendingDrop) {
+    const count = game.state.served;
+    void game.pendingDrop.then(() => { if (count === game.state.served) select(game, id); });
+    return;
+  }
   if (id === 'undo' && readyBase(order) && !dish.scoops.length) return;
   const scoop = kindOf(id) === 'scoop' && BASES.includes(dish.base) && !dish.swirl, at = scoop ? scoopPlace(game, id) : -1;
   if (scoop && order.mine && dish.scoops.length >= order.limit) return void ontoHerHead(game, shopArt(id), landingPoint(game, 'scoop'));
@@ -723,6 +822,7 @@ function select(game, id, { quiet = false } = {}) {
   const placed = openPlace(dish.scoops, order.scoops, game.gap) ?? dish.scoops.length;
   if (next.scoops.length > dish.scoops.length) next = { ...next, scoops: withScoop(dish.scoops, next.scoops.at(-1), order.scoops, game.gap) };
   game.gap = null;
+  revealOnUndo(game, dish, next);
   game.state.dish = next;
   void persist(game).catch(() => retrySave(game, () => persist(game)));
   if (next.topping !== 'sprinkles') game.sprinkles = null;
@@ -802,6 +902,7 @@ function takeOff(game, part, all = false, above = false) {
     if (!readyBase(orderNow(game)) && (bare || (fixing(game) && mismatch(dish, orderNow(game)).base))) next = freshDish();
   }
   if (!next) return;
+  revealOnUndo(game, dish, next);
   popOff(game, part);
   if (next.scoops.length < dish.scoops.length) game.sizes = next.scoops.length ? game.sizes.filter((_, i) => (above || all ? i < next.scoops.length : i !== game.gap)) : [];
   game.state.dish = next;
@@ -874,7 +975,7 @@ function ringBell(game, bell, touch) {
   bell.classList.add('is-pressed');
   // Somebody is still eating, or nobody is here yet: they come by themselves, the bell only brings them sooner.
   if (game.state.last || game.reopened) return void (performance.now() > (game.eatingUntil || 0) && !lastInLine(game) && nextCustomer(game));
-  if (!readyDish(game.state.dish)) return notYet(game);
+  if (!game.pendingDrop && !readyDish(game.state.dish)) return notYet(game);
   void serve(game, true);
 }
 /** The last customer in the line has been served: no one is next until closing time. */
@@ -889,6 +990,12 @@ function notYet(game) {
   if (performance.now() - (game.notYetSaid || -1e9) > 6000) { game.notYetSaid = performance.now(); setTimeout(() => current === game && !game.state.last && guide(game, key), 620); }
 }
 async function serve(game, rung = false, offeredFrom = '') {
+  // A little hand can ring faster than the scoop can land. Queue one
+  // hand-off, scoped to this order, until all the chosen ingredients arrive.
+  if (game.pendingDrop) {
+    game.offerAfter = { rung, offeredFrom, served: game.state.served };
+    return;
+  }
   if (game.busy || game.state.last || game.phase || current !== game || !readyDish(game.state.dish)) return;
   const { state } = game,
     order = orderNow(game);
@@ -917,6 +1024,7 @@ async function serve(game, rung = false, offeredFrom = '') {
   const clean = matched && !game.fixedNow && !!pin && pin.peeks + (pin.returned ? 1 : 0) + (pin.paused ? 1 : 0) === 0;
   // A favourite made right counts toward knowing it by heart; made right by heart, she knows it.
   game.rememberedNow = !!order.recall && clean;
+  game.byHeart = !!order.memory && clean && !order.easy;
   game.favs = noteFavorite(game.favs, order, { matched, clean });
   if (!order.mine) game.memory = judgeOrder(game.memory, state.dish, session.today(), Date.now());
   // A customer served right (first time or fixed) pays a coin for every scoop.
@@ -1057,7 +1165,7 @@ async function react(game, last, coins, fixed, remembered) {
   game.eatingUntil = started + 1300 + n * 600;
   await wait(calm ? 700 : 1300);
   // Each line is waited for, but never longer than a slow clip deserves.
-  const spoken = (key) => Promise.race([say(key), wait(2600)]);
+  const spoken = (key) => Promise.race([say(key), wait(2050)]);
   for (let k = 1; k <= n; k++) {
     if (!alive()) return;
     const guest = game.scene.querySelector('.scoop-guest img');
@@ -1084,7 +1192,7 @@ async function react(game, last, coins, fixed, remembered) {
     await spoken('remembered');
   } else if (!last.matched) await spoken('surprise');
   if (!alive()) return;
-  await spoken((remembered ? 'fav_known_' : '') + last.guest.replaceAll('-', '_'));
+  if (remembered || (!fixed && game.kindNow !== 'invent')) await spoken((remembered ? 'fav_known_' : '') + last.guest.replaceAll('-', '_'));
   if (!alive()) return;
   if (game.errand || !lineDone(game.visit, game.state.served)) return void onward(game);
   // That was the last customer in the line: the shop closes for a moment.
@@ -1109,16 +1217,16 @@ async function joke(game, last, n, alive) {
   const put = (at, w, cls, art = shopArt(flavor)) => { const el = image(art); el.className = 'scoop-joke ' + cls; Object.assign(el.style, { left: at[0] + 'px', top: at[1] + 'px', width: w + 'px' }); scene.append(el); return el; };
   // Chocolate sauce leaves a moustache, whoever it is.
   if (face && last.dish.topping === 'sauce') { put([face.nose[0], face.nose[1] + face.w * .085], face.w * .36, 'is-moustache is-landed', shopArt('moustache')); sfx.play('sticky'); await wait(calm ? 100 : 420); if (!alive()) return; }
-  if (face && kind === 'hat') {
+  if (face && kind === 'hat' && last.dish.topping !== 'sauce') {
     const ball = held?.querySelector('.scoop-ball'), from = ball && inScene(game, centre(ball)); ball?.remove(); held?.querySelector('.scoop-top')?.remove();
     const head = game.pile ? [face.head[0], face.head[1] - face.w * .22 * Math.min(PILE, game.pile)] : face.head, el = put(head, face.w * .44, 'is-hat');
     if (from && !calm && el.animate) { sfx.play('boing'); await el.animate([{ left: from.x + 'px', top: from.y + 'px', rotate: '0deg' }, { left: (from.x + head[0]) / 2 + 'px', top: Math.min(from.y, head[1]) - face.w * .3 + 'px', rotate: '-200deg', offset: .55 }, { left: head[0] + 'px', top: head[1] + 'px', rotate: '-360deg' }], { duration: 560, easing: 'cubic-bezier(.4,.1,.6,1)' }).finished.catch(() => {}); }
     if (!alive()) return; el.classList.add('is-landed'); sfx.play('shop_coilplop');
-  } else if (face && kind === 'nose') { put(face.nose, face.w * .16, 'is-nose is-landed'); sfx.play('shop_pop'); }
-  else if (kind === 'freeze') { guest?.classList.add('is-frozen'); sfx.play('doctor_chatter'); await wait(1150); if (!alive()) return; sfx.play('doctor_chatter'); await wait(700); guest?.classList.remove('is-frozen'); }
+  } else if (face && kind === 'nose' && last.dish.topping !== 'sauce') { put(face.nose, face.w * .16, 'is-nose is-landed'); sfx.play('shop_pop'); }
+  else if (kind === 'freeze' && last.dish.topping !== 'sauce') { guest?.classList.add('is-frozen'); sfx.play('shop_hmm'); await wait(calm ? 440 : 880); if (!alive()) return; guest?.classList.remove('is-frozen'); }
   if (base) { sfx.play({ cone: 'crunch', kulfi: 'crunch', cocoa: 'milk_sip' }[last.dish.base] || 'shop_thunk'); base.animate && !calm ? await base.animate([{ scale: 1 }, { scale: '1.1 .8', offset: .3 }, { scale: 0 }], { duration: 300, fill: 'forwards' }).finished.catch(() => {}) : 0; }
   held?.remove(); game.heldEl = null;
-  if (kind && alive()) { sfx.play(sfx.familyCue(last.guest)); await wait(420); }
+  if (kind && alive()) { sfx.play(sfx.familyCue(last.guest)); await wait(540); }
 }
 /** A heart floats up from the customer and fades (she made their favourite by heart). */
 function heartRise(game) {
@@ -1405,7 +1513,7 @@ async function nextCustomer(game) {
     if (current !== game) return;
     sfx.play(sfx.familyCue(orderNow(game).guest, 'door'));
     render(game);
-    void present(game).then(() => guide(game, nextStep(game)[0]));
+    announceOrder(game);
     void preload(paintingsFor(game));
   } catch {
     game.state.last = last;
@@ -1603,7 +1711,10 @@ function render(game, editing = false, coinIncoming = 0) {
   scene.dataset.served = state.served;
   scene.dataset.fixing = String(!last && fixing(game));
   scene.dataset.kind = away || last ? game.rowDone && last ? 'row' : '' : order.kind || '';
-  scene.dataset.tubs = flavorsFor(state.served, game.visit.owned).length > 8 ? 'many' : 'few';
+  const flavors = flavorsFor(state.served, game.visit.owned).length;
+  scene.dataset.tubs = flavors > 8 ? 'many' : 'few';
+  // Reserve both shelves before the cone is picked. Chellar gets a tub of his own.
+  scene.dataset.rows = flavors + Number(customer === 'chellar') > 4 ? 'two' : 'one';
   paintLine(game);
   turnSign(game, closing || delivering || mine(game));
   paintJar(game, coinIncoming);
@@ -1616,7 +1727,7 @@ function render(game, editing = false, coinIncoming = 0) {
       'scoop-guest',
       guestName(customer) + (last ? ' tasting' : ' - see the order'),
       () => {
-        if (customer === MINE) last ? sfx.play('giggle') : readyDish(state.dish) ? void serve(game) : notYet(game);
+        if (customer === MINE) last ? sfx.play('giggle') : (game.pendingDrop || readyDish(state.dish)) ? void serve(game) : notYet(game);
         else if (last) guide(game, customer.replaceAll('-', '_'));
         else showOrder(game, true, true, true);
       },
@@ -1635,7 +1746,14 @@ function render(game, editing = false, coinIncoming = 0) {
       shareMilk(scene, [{ get el() { return scene.querySelector('.scoop-guest'); }, name:'Santa', x:.54, y:.40, align:0 }]);
     }
   }
-  if (last && !away && previousPhase === 'ordering') hold(game, last);
+  if (last && !away && previousPhase === 'ordering') {
+    hold(game, last);
+    if (!order?.mine && (game.fixedNow || game.byHeart) && !game.rowDone) {
+      const note = node('div','scoop-thanks'); note.lang = 'gu';
+      note.textContent = thanks({ repaired: game.fixedNow, recalled: game.byHeart, scoops: last.dish.scoops.length });
+      scene.append(note);
+    }
+  }
   if (last && game.rowDone && !away) scene.append(paintRow(game, last.dish));
   if (!last && !away && order.kind === 'row') scene.append(paintRow(game));
   if (!last && !away && !order.mine) {
@@ -1656,9 +1774,10 @@ function render(game, editing = false, coinIncoming = 0) {
       ticket.setAttribute('aria-label', 'See the order again');
       ticket.classList.add('is-hidden-order');
       game.meltAt ||= performance.now();
-      meltPicture(ticket.querySelector('.scoop-stack'), order, performance.now() - game.meltAt, shopArt, calmMotion());
+      meltPicture(ticket.querySelector('.scoop-stack'), order, performance.now() - game.meltAt, shopArt, calmMotion(), firstRecall(game, order));
     } else game.meltAt = 0;
     scene.append(ticket);
+    paintRecipe(game, order, ticket);
   }
   const plate = node('div', 'scoop-plate');
   if (!last) {
@@ -2218,7 +2337,7 @@ function inCatch(game, x, y, from, rects = catchRects(game)) {
   }
   return x > r.left - r.width * 0.45 && x < r.right + r.width * 0.45 && y > r.top - r.height * 0.75 && y < r.bottom + r.height * 0.25;
 }
-function carryFor(id, kind) {
+function carryFor(game, id, kind) {
   const carry = node('span', 'scoop-carry');
   carry.dataset.kind = kind;
   if (kind === 'scoop') {
@@ -2230,6 +2349,7 @@ function carryFor(id, kind) {
   item.className = 'scoop-carry-item';
   carry.append(item);
   if (kind === 'sauce') { const pressed = image(shopArt('sauce-bottle-squeeze')); pressed.className = 'scoop-carry-pressed'; carry.append(pressed); }
+  carry.ownerScene = game.scene;
   document.body.append(carry);
   return carry;
 }
@@ -2249,12 +2369,39 @@ function glide(el, to, { ms = 320, lift = 60, shrink = 1 } = {}) {
   ).finished.catch(() => {});
 }
 /** The scoop (or topping) lands on her dish: it drops the last little way and squashes. */
-async function land(game, carry, id, kind) {
-  const to = landingPoint(game, kind, id), far = to ? Math.hypot(to.x - parseFloat(carry.style.left), to.y - parseFloat(carry.style.top)) : 0;
-  if (to) await glide(carry, to, { ms: far > 200 ? 330 : 170, lift: far > 200 ? 70 : 12 });
-  carry.remove();
-  game.misses = 0;
-  select(game, id);
+// Let two scoops move at once, but land in the order they were picked.
+function placing(game, carry, action) {
+  const prior = game.pendingDrop, served = game.state.served;
+  const valid = () => current === game && !game.state.last && game.state.served === served;
+  const here = game.pendingDrop = action(prior, valid).finally(() => {
+    carry.remove();
+    if (game.pendingDrop !== here) return;
+    game.pendingDrop = null;
+    const handoff = game.offerAfter; game.offerAfter = null;
+    if (!handoff || !valid() || handoff.served !== served) return;
+    if (!readyDish(game.state.dish)) return notYet(game);
+    void serve(game, handoff.rung, handoff.offeredFrom);
+  });
+}
+function finishTopping(game, carry, action) {
+  placing(game, carry, async (prior, valid) => {
+    if (prior) await prior;
+    if (valid()) await action();
+  });
+}
+function land(game, carry, id, kind, curl = false) {
+  const size = game.rolled;
+  placing(game, carry, async (prior, valid) => {
+    if (curl) await curlUp(carry);
+    if (!valid()) return;
+    const to = landingPoint(game, kind, id);
+    const far = to && Math.hypot(to.x - parseFloat(carry.style.left), to.y - parseFloat(carry.style.top)) > 200;
+    if (to) await glide(carry, to, { ms: far ? 330 : 170, lift: far ? 70 : 12 });
+    if (prior) await prior;
+    if (!valid()) return;
+    game.misses = 0; game.rolled = size;
+    select(game, id);
+  });
 }
 /** A tap on a tub: the scooper curls one up before it goes. */
 async function curlUp(carry) {
@@ -2415,7 +2562,7 @@ function liftPlate(game, plate, e) {
       }
       return;
     }
-    if (e && over && readyDish(order)) return void serve(game, false, from);
+    if (e && over && (game.pendingDrop || readyDish(order))) return void serve(game, false, from);
     stack.style.transform = '';
     if (!e) return;
     if (readyDish(order)) game.offers++;
@@ -2445,6 +2592,7 @@ function handsInteractions(game) {
   scene.addEventListener('pointerdown', (e) => {
     swallowUntil = 0; // a new touch is a new wish, however soon
     if (e.button !== 0 || drag || game.busy || game.presenting || game.state.last || game.phase || game.pour) return;
+    if (e.target.closest('.scoop-recipe, .scoop-ticket, .scoop-guest')) return;
     const pot = e.target.closest('[data-ingredient]') || nearestPot(e);
     const plate = !pot && e.target.closest('.scoop-plate');
     if (pot?.disabled) {
@@ -2468,7 +2616,7 @@ function handsInteractions(game) {
     if (e.isTrusted) try { scene.setPointerCapture(e.pointerId); } catch { /* already lifted */ }
     if (kind === 'base') return;
     // It comes up under her finger at once: the scoop curls up on the scooper with a scrape.
-    drag.carry = carryFor(id, kind);
+    drag.carry = carryFor(game, id, kind);
     place(drag.carry, e.clientX, e.clientY);
     drag.carry.classList.add('is-lifting');
     sfx.play(kind === 'scoop' ? 'shop_scrape' : kind === 'shaker' ? 'shop_rattle' : 'shop_pick');
@@ -2548,16 +2696,16 @@ function handsInteractions(game) {
           const base = game.state.dish.base;
           setTimeout(() => guide(game, base === 'cone' ? 'slide_cone' : base === 'cup' ? 'slide_cup' : 'slide'), 420);
         }
-      } else if (kind === 'shaker') void shakeOver(game, carry, home);
-      else if (kind === 'sauce') void pourOver(game, carry, home);
-      else { game.rolled = 1; void curlUp(carry).then(() => land(game, carry, id, kind)); }
+      } else if (kind === 'shaker') finishTopping(game, carry, () => shakeOver(game, carry, home));
+      else if (kind === 'sauce') finishTopping(game, carry, () => pourOver(game, carry, home));
+      else { game.rolled = 1; land(game, carry, id, kind, true); }
       return;
     }
     if (kind === 'sauce') {
       carry.classList.remove('is-squeezing');
       // A drop of it is not much of a line: the bottle does the rest.
       if (game.state.dish.topping === 'sauce' && lengthOf(game.sauce || []) > ENOUGH) { settleSprinkles(game); introduceBell(game); void glide(carry, home, { ms: 340, lift: 40, shrink: 0.4 }).then(() => carry.remove()); }
-      else if (d.line || inCatch(game, e.clientX, e.clientY, home)) void pourOver(game, carry, home);
+      else if (d.line || inCatch(game, e.clientX, e.clientY, home)) finishTopping(game, carry, () => pourOver(game, carry, home));
       else { game.misses = (game.misses || 0) + 1; void rollBack(carry, home); }
       return;
     }
@@ -2566,7 +2714,7 @@ function handsInteractions(game) {
         settleSprinkles(game);
         game.misses = 0;
         void glide(carry, home, { ms: 340, lift: 40, shrink: 0.4 }).then(() => carry.remove());
-      } else if (inCatch(game, e.clientX, e.clientY, home)) void shakeOver(game, carry, home, 2);
+      } else if (inCatch(game, e.clientX, e.clientY, home)) finishTopping(game, carry, () => shakeOver(game, carry, home, 2));
       else {
         game.misses = (game.misses || 0) + 1;
         void rollBack(carry, home);
@@ -2676,7 +2824,10 @@ export async function mount(host, params = {}) {
   let was = performance.now(), stop = null;
   const calmDown = () => { stop?.(); stop = null; game.hand.hide(); };
   // Her hand, or a key, and whatever was being shown is gone.
-  game.onTouch = () => { if (current === game) { calmDown(); game.patience.touch(); } };
+  game.onTouch = () => { if (current === game) {
+    calmDown(); game.patience.touch();
+    if (game.reading) { game.reading = null; speech.cancel(); sceneLightOff(game); }
+  } };
   for (const type of ['pointerdown', 'keydown']) host.addEventListener(type, game.onTouch, true);
   const busy = () => document.hidden || !!game.busy || !!game.presenting || !!game.pour || game.hand.out || !!document.querySelector('.scoop-carry') || (game.reopened && performance.now() - game.reopenedAt < 4000) ||
     performance.now() < (game.quietUntil || 0) || session.isBreakLocked() || !!host.closest('[inert]') || !!document.querySelector('[aria-modal="true"]') || speech.isSpeaking();
@@ -2698,7 +2849,7 @@ export async function mount(host, params = {}) {
   void preload([guestArt(guest, 'tasting'), ...flavorsFor(game.state.served, game.visit.owned).map((id) => shopArt('tub-' + id)), shopArt('sauce'), shopArt('sauce-bottle'), shopArt('sauce-bottle-squeeze')]);
   if (game.state.last) void onward(game, 1800);
   // An order she comes back to plays again, big, the same as a new one.
-  else void present(game, !!game.state.dish.base).then(() => guide(game, nextStep(game)[0]));
+  else announceOrder(game, !!game.state.dish.base);
 }
 export function unmount() {
   if (!current) return;
@@ -2708,6 +2859,7 @@ export function unmount() {
   sfx.stopHum?.(true);
   current.stopHelp?.();
   current.clearDrag?.();
+  for (const el of document.querySelectorAll('.scoop-carry')) if (el.ownerScene === current.scene) el.remove();
   current.resized?.disconnect();
   current.host.removeEventListener('pointerdown', current.onTouch, true);
   current.home.destroy?.();
@@ -2719,6 +2871,8 @@ export function unmount() {
 async function checkpoint() {
   const game = current;
   if (!game || game.busy) return false;
+  while (game.pendingDrop) await game.pendingDrop;
+  if (current !== game || game.busy) return false;
   try {
     await writes;
   } catch {
@@ -2737,6 +2891,8 @@ export default {
   mount,
   unmount,
   onBack: () => router.go('map', {}, { dir: 'right' }),
+  // A busy till is a short hand-off, not a failed save.
+  breakBusy: () => !!(current?.busy || current?.pour || current?.pendingDrop || current?.placing || performance.now() < current?.eatingUntil),
   beforeLeave: checkpoint,
   beforeBreak: checkpoint,
 };

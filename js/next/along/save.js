@@ -4,6 +4,7 @@
 // is. Balk's rule stays (Dec 10: "she should at least like do multiple"): two finishes on
 // her own to climb, any two on the roads, on two different days from the dots up. Two
 // helped finishes in a row on blank paper step back one.
+import { ticketFor } from './tickets.js';
 import db from '../../state/db.js';
 import { today } from '../../state/session.js';
 import { loadDrawingLadder } from '../../state/drawing-ladder.js';
@@ -16,7 +17,7 @@ export const LEVELS = Object.freeze(['road', 'line', 'dots', 'beside', 'memory']
 export const ROAD = 0, LINE = 1, DOTS = 2, BESIDE = 3, MEMORY = 4;
 /** The coach's guide for each: the last two are both blank paper. */
 export const stageOf = level => [0, 1, 2, 4, 4][Math.max(0, Math.min(MEMORY, level | 0))];
-const KEEP = 4, MOST_ASIDE = 12, MADE_POINTS = 700, DAY = /^\d{4}-\d{2}-\d{2}$/, COLOR = /^#[0-9a-f]{6}$/i;
+const KEEP = 4, MOST_ASIDE = 24, MADE_POINTS = 700, DAY = /^\d{4}-\d{2}-\d{2}$/, COLOR = /^#[0-9a-f]{6}$/i;
 const whole = (n, max = 1e6) => Math.max(0, Math.min(max, Number(n) | 0));
 
 /** Pure. One finish: what her level is now, and what that finish did to it. */
@@ -59,10 +60,28 @@ export function cleanInk(value, budget = MADE_POINTS) {
   for (const apart of [1.2, 2, 3, 4.5, 7]) { if (count(out) <= budget) break; out = lines.map(l => ({ ...l, p: thin(l.p, apart) })); }
   return out;
 }
-const cleanMade = m => ({ at: Number(m?.at) || 0, level: whole(m?.level, MEMORY), how: ['alone', 'mended', 'helped'].includes(m?.how) ? m.how : 'helped', ...(m?.flip ? { flip: 1 } : {}), ...(m?.e ? { e: 1 } : {}), ink: cleanInk(m?.ink) });
+const cleanMade = m => ({ at: Number(m?.at) || 0, level: whole(m?.level, MEMORY), how: ['alone', 'mended', 'helped'].includes(m?.how) ? m.how : 'helped', ...(m?.shared ? { shared: true } : {}), ...(m?.flip ? { flip: 1 } : {}), ...(m?.e ? { e: 1 } : {}), ink: cleanInk(m?.ink) });
 
 /** A page she is still at. `for`: who asked her for it, when somebody did. */
-const sheetOf = n => n && pictureById(n.id) && n.sheet && typeof n.sheet === 'object' ? { id: n.id, level: whole(n.level, MEMORY), pen: whole(n.pen, 5), sheet: n.sheet, drawn: n.drawn === true, ...(Number(n.counted) > 0 ? { counted: Number(n.counted), ...(typeof n.hung === 'string' ? { hung: n.hung.slice(0, 200) } : {}) } : {}), ...(typeof n.for === 'string' ? { for: n.for.slice(0, 24) } : {}) } : null;
+function sheetOf(n) {
+  if (!n || !pictureById(n.id) || !n.sheet || typeof n.sheet !== 'object') return null;
+  const page = { id: n.id, level: whole(n.level, MEMORY), pen: whole(n.pen, 5), sheet: n.sheet, drawn: n.drawn === true };
+  if (ticketFor(n.ticket, n.id)) page.ticket = n.ticket;
+  if (n.together === true) {
+    page.together = true; page.other = !!n.other;
+    page.pair = (Array.isArray(n.pair) ? n.pair : []).slice(0, 2).map(i => whole(i, 5));
+    if (Array.isArray(n.handed)) page.handed = n.handed.filter(a =>
+      Array.isArray(a) && a.length === 2 && Number.isSafeInteger(a[0]) && a[0] > 0 && (a[1] === 0 || a[1] === 1)).slice(-256);
+  }
+  if (n.shared) page.shared = true;
+  if (Number(n.counted) > 0 && Number.isFinite(Number(n.counted))) {
+    page.counted = Number(n.counted);
+    if (typeof n.hung === 'string') page.hung = n.hung.slice(0, 200);
+    if (page.hung && n.revised === true) page.revised = true;
+  }
+  if (typeof n.for === 'string') page.for = n.for.slice(0, 24);
+  return page;
+}
 /**
  * Pure. Which page is on the clipboard when she comes in, and what waits for her.
  *  - asked for something (`id`): that opens. Its own half-done page if there is one. Whatever else

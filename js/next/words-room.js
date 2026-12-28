@@ -26,6 +26,8 @@ import { claimWordGag } from '../state/drawing-gags.js';
 import { loadMeadowLabels } from '../state/meadow-labels.js';
 import { WORDS, displayWord, wordInfo, wordsForLevel, nextWordChoices } from '../data/words.js';
 import { christmasActive, seasonalWordArtKey } from '../data/season.js';
+import { paperTaps } from './paper-tap.js';
+import { addCards } from './word-cards.js';
 import { wordPicture } from './word-picture.js';
 import { WordStrip } from './word-strip.js';
 import { drawMarks, marksFrom, paintInk, LETTER_INKS, letterColor } from './ink-paint.js';
@@ -50,7 +52,7 @@ export function normaliseRoom(raw) {
   const out = { v: 1, word: null, drafts: {}, labels: {}, recent: [], blank: [] };
   if (!raw || typeof raw !== 'object' || raw.v !== 1) return out;
   if (okWord(raw.word)) out.word = raw.word;
-  for (const [word, state] of Object.entries(raw.drafts || {})) if (okWord(word) && state?.word === word && Array.isArray(state.strokes) && state.strokes.length) out.drafts[word] = state;
+  for (const [word, state] of Object.entries(raw.drafts || {})) if (okWord(word) && state?.word === word && Array.isArray(state.strokes) && (state.strokes.length || Array.isArray(state.pool) && state.pool.length)) out.drafts[word] = state;
   for (const [word, l] of Object.entries(raw.labels || {})) if (okWord(word) && Array.isArray(l?.snapshots) && l.snapshots.length === word.length && l.snapshots.every(okSnap)) out.labels[word] = { ...l, word };
   out.blank = (Array.isArray(raw.blank) ? raw.blank : []).filter(okWord).slice(-40);      // the ones she likes on blank paper
   out.recent = (Array.isArray(raw.recent) ? raw.recent : []).filter(okWord).slice(-12);
@@ -117,6 +119,9 @@ class Room {
     this.others = make('div', 'wr-others');
     this.finale = make('div', 'wr-finale meadow'); this.finale.hidden = true;
     root.append(this.friend, this.sheet, this.others, this.finale, this.home, this.mute);
+    this.note = make('div', 'wr-note'); this.note.hidden = true; this.note.lang = 'gu'; this.note.setAttribute('role', 'status'); root.append(this.note);
+    this.cards = addCards(this);
+    paperTaps(root, () => this.stage === 'write' ? this.strip : null, '.wr-more, .wr-friend, .way-back, .mute');
     this.host.append(root);
     // While she writes, her page helps by itself. When two friends are waiting to be picked, one of them hops.
     this.beckoning = beckon(root, { next: turn => this.stage === 'choose' && this.others.children[turn % Math.max(1, this.others.children.length)], key: () => this.stage + this.word });
@@ -124,7 +129,8 @@ class Room {
     this.observer?.observe(root);
     this.arrange();
     const finished = Object.keys(this.shelf.labels).length;
-    this.open(openingWord(this.shelf, this.deck, { asked: String(this.params.word || '').toUpperCase(), finished, back: Array.isArray(this.params.strokes) }));
+    const resume = this.params.preferDraft && Object.keys(this.shelf.drafts).some(word => this.deck.some(w => w.word === word));
+    this.open(openingWord(this.shelf, this.deck, { asked: resume ? null : String(this.params.word || '').toUpperCase(), finished, back: Array.isArray(this.params.strokes) }));
   }
 
   /** Today's friends: the old Valley's own order, short enough for one strip. */
@@ -150,6 +156,7 @@ class Room {
   // ------------------------------------------------------------- someone comes up
 
   open(word) {
+    this.cards.update(word); this.note.hidden = true; this.repair = this.once = false; this.noteFor = null;
     this.named = false;
     this.lastNameAt = -Infinity;
     this.stage = 'write'; this.word = word; this.seen.add(word); this.shelf.word = word;
@@ -170,18 +177,17 @@ class Room {
         // The last accepted lift owns the name. Moving the paper can wait.
         if (this.strip.done) this.nameFinishedWord();
         this.printTag(true); this.hop();
-      }, onChange: state => this.changed(state), onDone: result => { void this.finish(result); } });
+      }, onChange: (state, act) => this.changed(state, act), onDone: result => { void this.finish(result); } });
     requestAnimationFrame(() => this.sheet.classList.add('is-here'));
     this.root.classList.toggle('is-writing', this.strip.state().strokes.length > 0);
     this.printTag(); this.others.replaceChildren();
     // One thing at a time: the word is asked for once she can see who is asking, and a crayon waits where it
-    // begins. Nothing holds up her first stroke. Only if she lets it lie do two more friends come, to be written instead.
+    // begins. The little name tags stay put even when a friend has to wait for another day.
     const strip = this.strip;
     void this.wait(450).then(() => {
-      if (this.alive && this.strip === strip && this.stage === 'write' && !strip.busy && !strip.done && !strip.coach.strokes.length) this.sayName();
+      if (this.alive && this.strip === strip && !this.cards.open && this.stage === 'write' && !strip.busy && !strip.done && !strip.coach.strokes.length) this.sayName();
     });
-    const lying = () => this.alive && this.strip === strip && this.stage === 'write' && !strip.busy && !strip.done && !strip.coach.strokes.length && !strip.coach.pool.length;
-    void this.wait(24000).then(() => { if (lying()) this.offer(); });
+    // An unhurried child keeps the same paper. The tag pack is always within reach.
     void this.keep();
   }
 
@@ -218,7 +224,21 @@ class Room {
     this.named = true;
     void speech.word(this.word);
   }
-  changed(state) {
+  encourage(gu, word) {
+    const cue = this.noteFor = {};
+    this.note.textContent = gu; this.note.hidden = false;
+    void this.wait(2550).then(() => { if (this.noteFor === cue && word === this.word) this.note.hidden = true; });
+  }
+  changed(state, act) {
+    if (act?.type === 'miss' && !this.repair) {
+      this.repair = true; this.encourage('ધીરે ધીરે, ફરી લખીએ.', this.word);
+    } else if (act?.type === 'step') {
+      if (this.repair || act.again || act.fixed) this.encourage('વાહ! ફરી પ્રયત્ન કર્યો!', this.word);
+      else if (act.letterDone?.length && !this.strip.done && !this.once) {
+        this.once = true; this.encourage(wordInfo(this.word)?.kind === 'name' ? 'એક એક અક્ષર, આખું નામ!' : 'એક એક અક્ષર, આખો શબ્દ!', this.word);
+      }
+      this.repair = false;
+    }
     if (!this.strip.done) this.named = false;
     this.root.classList.toggle('is-writing', state.strokes.length + (state.pool?.length || 0) > 0);
     if (state.strokes.length || state.pool?.length) this.shelf.drafts[this.word] = state; else delete this.shelf.drafts[this.word];
@@ -253,7 +273,7 @@ class Room {
 
   async finish(result) {
     const word = this.word, letters = [...word];
-    this.stage = 'finale';
+    this.stage = 'finale'; this.note.hidden = true;
     const coach = this.strip.coach, hers = coach.printed();
     const snapshots = letters.map((glyph, i) => ({ version: 1, coordinateSpace: 'glyph', glyph,
       strokes: hers.filter(s => s.letter === i).map(s => s.pts.map(p => ({ x: Math.round(p.x * 100) / 100, y: Math.round(p.y * 100) / 100, p: p.p ?? 0.5 }))) }));
@@ -365,7 +385,7 @@ export const wordsRoom = {
   async beforeLeave() { if (room?.strip?._live) return false; room?.strip?.finishNow?.(); await room?.keep(); await memory.flush(); return true; },
   async beforeBreak() { return this.beforeLeave(); },
   busy() { return !!room?.busy; },
-  onBack() { if (!room?.strip?._live) room?.leave(); },
+  onBack() { if (room?.cards?.open) return room.cards.close(); if (!room?.strip?._live) room?.leave(); },
   get room() { return room; },
 };
 export default wordsRoom;

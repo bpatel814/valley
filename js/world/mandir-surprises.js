@@ -752,7 +752,8 @@ export function openSurprises(ctx) {
     if (running) return;
     running = true;
     const my = ++token;
-    if (returning) await wait(2600);
+    // Time to reach the lamp belongs to the player, even in reduced motion.
+    if (returning) await new Promise(resolve => soon(resolve, 3200));
     while (live(my)) {
       const record = ctx.getRecord();
       if (!record.surprises.left) break;
@@ -768,6 +769,7 @@ export function openSurprises(ctx) {
         // A broken surprise must never break the mandir (but say so, for the checks).
         console.error('[mandir surprise]', id, e);
       }
+      if (my !== token) return;
       clearLeftovers();
       more.reset();
       funny.reset();
@@ -779,6 +781,7 @@ export function openSurprises(ctx) {
       if (!live(my)) break;
       await wait(1600);
     }
+    if (my !== token) return;
     running = false;
     if (live(my)) ctx.kanha.rest();
   }
@@ -815,6 +818,8 @@ export function openSurprises(ctx) {
       funny.reset();
       ctx.murtis.hanuman.layer.getAnimations?.().forEach((a) => a.cancel());
       ctx.kanha.stop();
+      delete stage.dataset.mushak;
+      delete stage.dataset.modaks;
       delete stage.dataset.surprise;
     },
   };

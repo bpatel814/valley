@@ -1,5 +1,6 @@
 // The five family tryouts use the same ink and the same clock in the
 // theatre and on the drawing page. Time is milliseconds of story, not wall time.
+import { pictureEdition } from '../audio/show-cut.js';
 import { stories } from './stories.js';
 
 const root = 'assets/art/final/';
@@ -17,7 +18,8 @@ function between(ms,keys) {
 }
 
 export async function loadStory(key, inkURL, {inline=false}={}) {
-  const {scene,files,place} = stories[key];
+  const {scene: original,files,place} = stories[key];
+  const scene = pictureEdition(key, original);
   // Only the separate theatre has scenery. Draw along contributes the landscape.
   const seated=inline && (key==='pan'||key==='glove');
   const [art,back,table,...images]=await Promise.all([

@@ -572,10 +572,21 @@ function applyVolume(seconds) {
   if (!ctx || !mix) return;
   const target = MUSIC_PEAK * musicGain() * (quietPause ? .38 : 1);
   const t = ctx.currentTime;
-  mix.gain.cancelScheduledValues(t);
-  mix.gain.setValueAtTime(mix.gain.value, t);
-  if (seconds > 0) mix.gain.linearRampToValueAtTime(target, t + seconds);
-  else mix.gain.setValueAtTime(target, t);
+  const gain = mix.gain;
+  if (seconds <= 0) {
+    gain.cancelScheduledValues(t);
+    gain.setValueAtTime(target, t);
+    return;
+  }
+  // A read of .value can still be the default 1 before an audio block
+  // renders. Hold the scheduled level instead of starting the fade at unity.
+  if (typeof gain.cancelAndHoldAtTime === 'function') gain.cancelAndHoldAtTime(t);
+  else {
+    const at = Math.min(MUSIC_PEAK, Math.max(0, gain.value));
+    gain.cancelScheduledValues(t);
+    gain.setValueAtTime(at, t);
+  }
+  gain.linearRampToValueAtTime(target, t + seconds);
 }
 
 /** Mute just the music (the sfx master has its own mute). The bed fades for 150 ms,

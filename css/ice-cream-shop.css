@@ -1352,13 +1352,13 @@ html.dark-paper .scoop-swirls { background: #4f5e57; }
 .scoop-options:not([data-bases='true']) .scoop-pot { height: auto; aspect-ratio: 420 / 372; background: none !important; border: 0 !important; box-shadow: none; }
 .scoop-options:not([data-bases='true']) .scoop-pot img { inset: 0; width: 100%; height: 100%; object-position: 50% 100%; filter: drop-shadow(0 4px 2px #5b3b2a4d); }
 .scoop-options:not([data-bases='true']) .scoop-pot:not(:disabled):active img { transform: scale(1.05, .95); transform-origin: 50% 100%; }
-/* The back row stands behind the front one, so there is room for ten. */
-.scoop-options:not([data-bases='true']) { gap: 0 4px; padding-top: 10px; }
-.scoop-options:not([data-bases='true']) .scoop-pot:nth-child(n + 4) { margin-top: -34%; }
+/* Two real shelves. The lower edge of vanilla still belongs to vanilla. */
+.scoop-options:not([data-bases='true']) { gap: 3px 4px; padding-top: 10px; }
+@media (orientation: landscape) {
+  .scoop-options:not([data-bases='true']):has(> :nth-child(5)) .scoop-pot { width: 100%; max-height: 20vh; }
+}
 .scoop-options:not([data-bases='true']):is([data-count='4'], [data-count='7'], [data-count='8']) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.scoop-options:not([data-bases='true']):is([data-count='4'], [data-count='7'], [data-count='8']) .scoop-pot:nth-child(4) { margin-top: 0; }
 .scoop-options:not([data-bases='true']):is([data-count='9'], [data-count='10']) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.scoop-options:not([data-bases='true']):is([data-count='9'], [data-count='10']) .scoop-pot:is(:nth-child(4), :nth-child(5)) { margin-top: 0; }
 .scoop-options:not([data-bases='true']) .scoop-pot:disabled { opacity: 1; filter: saturate(.55) brightness(1.08); }
 .scoop-scene .scoop-options:not([data-bases='true']) .scoop-pot.scoop-hint { border-radius: 26% 26% 40% 40% !important; background: #fff4c4 !important; }
 .scoop-toppings { grid-template-columns: repeat(5, minmax(0, 1fr)); }
@@ -1424,11 +1424,11 @@ html.dark-paper .scoop-swirls { background: #4f5e57; }
   .scoop-options { width: 100%; box-sizing: border-box; }
   .scoop-options[data-bases='true'] { width: 78%; }
   .scoop-options:not([data-bases='true']) { justify-content: center; grid-template-columns: repeat(var(--across, 5), minmax(0, 17.5vw)) !important; }
-  .scoop-options:not([data-bases='true']) .scoop-pot:nth-child(n) { margin-top: 0; }
   .scoop-options[data-count='3'] { --across: 3; } .scoop-options[data-count='4'] { --across: 4; } .scoop-options[data-count='6'] { --across: 6; }
   .scoop-scene .scoop-options:not([data-bases='true']):is([data-count='7'], [data-count='8']) { grid-template-columns: repeat(var(--across), minmax(0, 12.4vw)) !important; } .scoop-options[data-count='7'] { --across: 7; } .scoop-options[data-count='8'] { --across: 8; }
-  .scoop-options:not([data-bases='true']):is([data-count='9'], [data-count='10']) { grid-template-columns: repeat(5, minmax(0, 14.5vw)) !important; }
-  .scoop-scene .scoop-options:not([data-bases='true']):is([data-count='9'], [data-count='10']) .scoop-pot:nth-child(n + 6) { margin-top: -12%; }
+  .scoop-options:not([data-bases='true']):is([data-count='9'], [data-count='10']) {
+    grid-template-columns: repeat(5, minmax(0, min(14.5vw, 9.8vh))) !important; row-gap: 2px;
+  }
   .scoop-toppings { width: 78%; box-sizing: border-box; } .scoop-swirls { width: 56%; box-sizing: border-box; }
   .scoop-toppings .scoop-pot, .scoop-swirls .scoop-pot { height: 7.2vh; }
   /* What goes on top has its place between her dish and the tubs. */
@@ -1446,3 +1446,105 @@ html.dark-paper .scoop-swirls { background: #4f5e57; }
 }
 .scoop-guest.is-puzzled img { animation: scoop-puzzled 2.6s ease-in-out infinite; transform-origin: 50% 90%; } @keyframes scoop-puzzled { 0%, 100% { rotate: -3deg; } 50% { rotate: 4deg; } }
 .scoop-scene[data-fixing='true'] .scoop-stack img.is-wrong { animation-iteration-count: 3; }
+
+
+/* The whole order stays in the customer's bubble. Her copy sits by the tubs. */
+.scoop-scene .scoop-recipe, .scoop-scene .scoop-thanks {
+  position: absolute; z-index: 2; left: 1.8%; width: 24.5%; top: 23%; height: 18.8%;
+  display: flex; flex-direction: column; justify-content: center; align-items: center;
+  background: linear-gradient(#fffbee,#ffedc5); border-radius: 14px;
+  border: 2.5px solid #865134; padding: 4px 6px;
+  box-shadow: inset 0 0 0 2px #f7d99f,0 4px 0 #814b36,0 8px 9px #653a2736;
+}
+.scoop-recipe::before { content: ''; position: absolute; height: 12%; width: 24%; background: #d89349; left: 38%; top: -6%; transform: rotate(-2deg); border-radius: 2px; }
+.scoop-sequence { display: flex; flex: 1; gap: 3%; min-height: 0; justify-content: center; width: 100%; padding-top: 2%; pointer-events: none; }
+.scoop-sequence .scoop-step { position: relative; height: 100%; min-width: 0; min-height: 0; aspect-ratio: 1.1; border-radius: 50%; }
+.scoop-sequence .scoop-step img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 2px 1px #71381f33); }
+.scoop-step.is-saying, .scoop-step.is-next { background: #ffe091; box-shadow: inset 0 -2px 0 #d99d46; }
+.scoop-step.is-saying img { transform: translateY(-7%) scale(1.12); }
+.scoop-step.is-made::after { position: absolute; right: -2%; bottom: 2%; width: min(23%,13px); aspect-ratio: 1; content: ''; background: #46865a; border-radius: 50%; box-shadow: 0 0 0 1px #fffdf2; }
+.scoop-step.is-waiting::before { content: ''; position: absolute; inset: 15% 6%; border-radius: 50%; border: 2px dashed #ac7e51; }
+.scoop-step.is-mending { outline: 2px dotted #c7762f; }
+.scoop-line-gu, .scoop-thanks { color: #633927; font: 750 clamp(16px,3.1vmin,24px)/1.28 "Nirmala UI", sans-serif; white-space: nowrap; pointer-events: none; }
+.scoop-scene .scoop-thanks { top: 35%; height: auto; padding: 9px 0; }
+.scoop-peek { position: absolute; right: -6%; top: 4%; width: 31%; height: 31%; border-radius: 50%; background: #ffd979; border: 2px solid #79482d; display: grid; place-items: center; box-shadow: 0 3px 0 #79482d44; pointer-events: none; }
+.scoop-peek svg { width: 80%; }
+.scoop-scene .scoop-bell:not(.is-waiting) > img { filter: drop-shadow(0 3px 3px #6d35024d); }
+@media (orientation:landscape) {
+  .scoop-scene[data-rows=two]:not([data-machine=true]) .scoop-guest { left: 28.5%; width: 30.5%; }
+  .scoop-scene[data-rows=two] .scoop-recipe { top: 16%; left: 6%; width: 22%; height: 15%; }
+  .scoop-scene[data-rows=two] .scoop-line-gu { font-size: clamp(14px,2.5vmin,22px); }
+}
+@media (orientation:landscape) and (min-aspect-ratio:8/5) {
+  .scoop-scene[data-rows=two]:not([data-machine=true]) .scoop-guest { left: 36%; width: 23%; }
+}
+@media (orientation:landscape) and (max-height:450px) {
+  .scoop-scene .scoop-recipe { top: 27%; height: 17.5%; }
+  .scoop-line-gu { font-size: 15px; }
+  .scoop-scene[data-rows=two] .scoop-recipe { left: 11%; top: 7.5%; height: 16.6%; width: 22%; }
+}
+/* Turning the tablet puts the order on the awning, above the customer.
+   Leave both the guest and the entire cone stack free for a second look. */
+@media (orientation: portrait) {
+  .scoop-scene .scoop-line {
+    top: .45%; height: min(5.25vh, 10.4vw, 66px); gap: min(1.15vw, 9px);
+  }
+  .scoop-scene .scoop-recipe, .scoop-scene .scoop-thanks {
+    box-sizing: border-box; left: 23%; width: 54%; top: 6.8%; height: 9.1%;
+  }
+  .scoop-scene .scoop-recipe { padding: 3px 6px 4px; }
+  .scoop-scene .scoop-sequence { padding-top: 0; gap: 1.5%; }
+  .scoop-scene .scoop-line-gu { margin-top: 2px; font-size: clamp(15px,2.9vmin,22px); }
+}
+
+
+@media (orientation:landscape) {
+  .scoop-scene .scoop-line { left: 51.5%; top: .75%; height: clamp(35px,7.9vh,62px); }
+  .scoop-guest.is-staying img { pointer-events: none; }
+}
+@media (max-height:450px) and (orientation:landscape) {
+  .scoop-scene .scoop-line { top: .4%; left: 55.2%; gap: 3px; }
+  .scoop-sequence { gap: 5%; padding-top: 1%; }
+  .scoop-scene .scoop-recipe { padding: 2px 5px; }
+  .scoop-step img { scale: 1.04; }
+}
+
+
+/* The order stays within sight while the child counts the coils. */
+@media (orientation: landscape) and (min-aspect-ratio: 3/2) {
+  .scoop-scene[data-machine='true'] .scoop-ticket { left: 23%; width: 16%; top: 12%; height: 43%; }
+  .scoop-scene[data-machine='true'] .scoop-machine-home { visibility: hidden; }
+  .scoop-scene[data-machine='true'] .scoop-guest { left: 1.4%; width: 21%; height: 41%; }
+  .scoop-scene[data-machine='true'] .scoop-ticket:after { right: -7%; left: auto; transform: scaleX(-1) skew(-36deg, -21deg) rotate(11deg); }
+}
+@media (orientation: landscape) and (max-aspect-ratio: 3/2) {
+  .scoop-scene[data-machine='true'] .scoop-ticket { top: 11%; height: 32%; }
+  .scoop-scene[data-machine='true'] .scoop-guest { left: 16%; width: 32%; height: 47%; }
+}
+
+
+.scoop-scene[data-machine='true'] .scoop-cabinet { pointer-events: none; }
+.scoop-scene[data-machine='true']:not([data-presenting]) .scoop-cabinet:not(.is-waiting) > :not(.is-folded) { pointer-events: auto; }
+
+/* Chocolate scoop and chocolate drizzle need different silhouettes.
+   Tip the bottle sideways over the very same curl that lands on the dish. */
+.scoop-sequence .scoop-step.is-pouring img:first-child {
+  position:absolute; top:-6%; left:21%; height:82%; width:69%; rotate:19deg;
+}
+.scoop-sequence .scoop-step.is-pouring img:last-child {
+  position:absolute; bottom:1%; left:9%; width:70%; height:38%;
+}
+.scoop-sequence .scoop-step.is-next { box-shadow:inset 0 -2px 0 #d99d46,0 0 0 1.5px #d48936; }
+.scoop-step.is-made::after {
+  top:0; right:-2%; bottom:auto; background:#956f53;
+  width:clamp(8px,25%,17px); box-shadow:0 0 0 1.5px #fff8e5;
+}
+.scoop-step.is-checked::after {
+  width:clamp(12px,31%,22px); background:#33805a;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M5 12l5 5L19 7' fill='none' stroke='%23fff9d0' stroke-linecap='round' stroke-linejoin='round' stroke-width='4'/%3E%3C/svg%3E");
+}
+.scoop-line-gu { margin-top:3px; }
+@media (max-height:450px) and (orientation:landscape) {
+  .scoop-scene[data-rows=one] .scoop-recipe { top:25.7%; height:19.6%; }
+  .scoop-scene .scoop-sequence { gap:3.4%; }
+}

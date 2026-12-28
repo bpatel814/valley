@@ -203,7 +203,7 @@ export function roomSound(name, ctx, out, foreground) {
     start(.43, .95, .59);
     start(.84, .93, .30);
   } else {
-    start(0, .972 + Math.random() * .056, foreground ? 1.36 : soft.has(name) ? .53 : .93);
+    start(0, .972 + Math.random() * .056, foreground === 'ending' ? 1.1 : foreground ? 1.36 : soft.has(name) ? .53 : .93);
   }
   last.set(slot, now);
   return true;

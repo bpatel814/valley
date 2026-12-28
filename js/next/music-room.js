@@ -11,9 +11,8 @@
 // It grows with her: her tune gets longer, and once she copies well the last faces on the board
 // close up and she keeps those in her head (music/tune.js). Without any sound it still works:
 // whoever plays jumps in the light, and their face lands on the board.
-// The painted piano is the way into the Birthday Piano, at its own public address.
+// The painted piano unfolds here, in the same room and under the same play clock.
 import router, { homeButton, muteButton, tapify } from '../world/router.js';
-import { openValleyDoor } from '../world/screens/map.js';
 import { prefersReducedMotion } from '../world/scene.js';
 import settings from '../state/settings.js';
 import db from '../state/db.js';
@@ -40,14 +39,14 @@ const NOTE = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M25 47V14l26-
 
 export const musicRoom = {
   id: 'next-music',
-  mount(host) {
-    this._alive = true; this._timers = new Set(); this._leaving = false; this._told = new Map(); this._tune = []; this._pos = 0; this._phase = ''; const mine = this._life = {};
+  mount(host, params = {}) {
+    this._alive = true; this._keys = null; this._openKeys = !!params.piano; this._timers = new Set(); this._leaving = false; this._told = new Map(); this._tune = []; this._pos = 0; this._phase = ''; const mine = this._life = {};
     host.setAttribute('aria-label', 'Music treehouse');
     const el = (tag, cls) => { const n = document.createElement(tag); n.className = cls; return n; };
     const root = this.root = el('div', 'next-music'); root.dataset.hands = 'free';   // a drum may be hit with a whole hand
     const room = el('div', 'next-music-painting');
     for (const [src, cls] of [[PAINTED_ROOM, 'is-wide'], [PAINTED_TALL, 'is-tall']]) room.append(pictureOf(ART + src, 'next-music-room ' + cls));
-    this._piano = tapify(el('button', 'next-music-piano'), () => this.toPiano()); this._piano.type = 'button'; this._piano.setAttribute('aria-label', 'Play the Birthday Piano');
+    this._piano = tapify(el('button', 'next-music-piano'), () => this.toPiano()); this._piano.type = 'button'; this._piano.setAttribute('aria-label', 'Play the treehouse piano');
     this._piano.append(pictureOf(ART + 'doors/birthday-piano-door.webp'));
     const cat = this._cat = pictureOf(ART + 'hide/resting-cat.webp', 'next-music-cat');
     const band = el('div', 'next-music-band');
@@ -76,15 +75,24 @@ export const musicRoom = {
     this._bed = music.isPlaying?.(); music.stop?.(); // the band is the music here
     this._kit = treehouseKit();
     // Put away in the middle of a tune, it is played again from the start when she is back.
-    this._hide = () => { if (document.hidden) { this._again = this._phase !== 'turn' && this._phase !== 'pick'; this.hush(); return; } if (this._again && this._save) { this._again = false; if (this._tune.length < 2 || this._phase === 'dance') this.begin(); else this.listen(); } };
+    this._hide = () => { if (this._keys) { if (document.hidden) this._keys.hush(); return; } if (document.hidden) { this._again = this._phase !== 'turn' && this._phase !== 'pick'; this.hush(); return; } if (this._again && this._save) { this._again = false; if (this._tune.length < 2 || this._phase === 'dance') this.begin(); else this.listen(); } };
     document.addEventListener('visibilitychange', this._hide);
     this.watch();
-    void db.get('kv', MUSIC_SAVE).catch(() => null).then(raw => { if (this._life !== mine || !this._alive) return; this._save = restoredEar(raw); this.later(() => this.begin(), 700); });
+    void db.get('kv', MUSIC_SAVE).catch(() => null).then(raw => {
+      if (this._life !== mine || !this._alive) return;
+      this._save = restoredEar(raw);
+      if (this._openKeys) void this.toPiano(true);
+      else this.later(() => { if (!this._leaving && !this._keys) this.begin(); }, 700);
+    });
   },
   later(fn, ms) { const id = setTimeout(() => { this._timers.delete(id); if (this._alive) fn(); }, ms); this._timers.add(id); return id; },
   /** The same, but only while the same bit of the game is going on. */
   soon(fn, ms) { const at = this._bit; return this.later(() => { if (this._bit === at) fn(); }, ms); },
-  keep() { return db.put('kv', MUSIC_SAVE, restoredEar(this._save)).catch(e => console.info('[music] save skipped', e?.name)); },
+  keep() {
+    const next = restoredEar(this._save);
+    this._writes = Promise.resolve(this._writes).then(() => db.put('kv', MUSIC_SAVE, next)).catch(e => console.info('[music] save skipped', e?.name));
+    return this._writes;
+  },
   say(key, most = 2) { const n = this._told.get(key) || 0; if (n >= most || speech.isSpeaking?.()) return; this._told.set(key, n + 1); void speech.say(key); },
   phase(name) { this.hush(); this._phase = name; this._bit = {}; this.root.dataset.phase = name; this._board.hidden = false; this._hand.hidden = true; if (name !== 'turn') { this._ear.hidden = true; this.light(null); } },
   hop(el, k = 1) { if (!prefersReducedMotion()) el?.animate?.([{ transform: 'none' }, { transform: `scale(${1 + .22 * k})`, offset: .4 }, { transform: 'none' }], { duration: 340, easing: 'ease-out' }); },
@@ -227,20 +235,43 @@ export const musicRoom = {
     const b = this._people.get(who).b.getBoundingClientRect(), at = this.root.getBoundingClientRect(), h = this._hand; Object.assign(h.style, { width: '104px', height: '104px', left: b.left - at.left + b.width * .5 + 'px', top: b.top - at.top + b.height * .45 + 'px' }); h.hidden = false; this.soon(() => this.nod(who, true), 700);
     if (!prefersReducedMotion()) h.animate?.([{ opacity: 0, transform: 'translate(30px,40px)' }, { opacity: 1, transform: 'none', offset: .3 }, { transform: 'scale(.8)', offset: .42 }, { transform: 'none', offset: .54 }, { transform: 'scale(.8)', offset: .68 }, { transform: 'none', opacity: 1, offset: .8 }, { opacity: 0 }], { duration: 2000, easing: 'ease-in-out' }); this.soon(() => { h.hidden = true; }, 1980);
   },
-  toPiano() {
-    if (this._leaving || router.isMoving()) return;
-    this._leaving = true; this.hush(); sfx.play('sparkle');
-    if (!prefersReducedMotion()) this._piano.animate?.([{ transform: 'none' }, { transform: 'scale(1.08) rotate(-2deg)' }, { transform: 'scale(1.16)' }], { duration: 380 });
-    this.later(async () => {
-      const moved = await openValleyDoor('piano');
-      if (moved === false) { this._leaving = false; if (!prefersReducedMotion()) this._piano.animate?.([{ rotate: '0deg' }, { rotate: '-4deg' }, { rotate: '4deg' }, { rotate: '0deg' }], { duration: 420 }); }
-    }, 320);
+  async toPiano(immediate = false) {
+    if (this._leaving || this._keys || (!immediate && router.isMoving())) return;
+    if (!this._save) { this._openKeys = true; return; }
+    const life = this._life;
+    this._leaving = true; this._bit = {}; this.hush(); speech.cancel();
+    try {
+      const { keyboard } = await import('./music/keys.js');
+      if (life !== this._life || !this._alive) return;
+      this.root.classList.add('at-keys');
+      this._keys = keyboard({
+        root: this.root, saved: this._save.keys,
+        keep: marks => { this._save.keys = marks; void this.keep(); },
+        leave: () => this.toBand(),
+      });
+    } catch {
+      this.root?.classList.remove('at-keys');
+      if (life === this._life && this._alive) { this._leaving = false; this.begin(); }
+    }
   },
-  busy() { return false; },
-  async beforeLeave() { await delivered(); return true; },
-  onBack() { void router.go('map', {}, { dir: 'right' }); },
+  toBand() {
+    if (!this._keys) return;
+    this._keys.destroy(); this._keys = null; this._leaving = false;
+    this.root.classList.remove('at-keys');
+    this._cat.src = ART + 'hide/resting-cat.webp';
+    this._patience.touch();
+    if (this._phase === 'turn' && this._pos < this._tune.length) { this.next(); this.say('mu_turn'); }
+    else if (this._phase === 'pick') { this._row.lastChild?.remove(); this.asking(); }
+    else if (this._tune.length >= 2 && this._phase === 'listen') this.listen();
+    else this.begin();
+  },
+  busy() { return !!this._keys?.busy(); },
+  async beforeLeave() { await this._writes; await delivered(); return true; },
+  async beforeBreak() { return this.beforeLeave(); },
+  onBack() { if (this._keys) this.toBand(); else void router.go('map', {}, { dir: 'right' }); },
   unmount() {
     document.removeEventListener('visibilitychange', this._hide);
+    this._keys?.destroy(); this._keys = null;
     this._kit?.destroy(); speech.cancel();
     this._alive = false; this._life = null; clearInterval(this._idle); this._idle = this._save = null; for (const id of this._timers) clearTimeout(id); this._timers.clear();
     this._home?.destroy?.(); this._mute?.destroy?.();

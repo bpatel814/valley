@@ -5,6 +5,7 @@ import db from '../../state/db.js';
 import session from '../../state/session.js';
 import memory from '../writing-memory.js';
 import { loadMeadowLabels } from '../../state/meadow-labels.js';
+import { cleanTrace } from '../../world/aarti-path.js';
 import { cleanNotes } from '../notes.js';
 import { canDo, FAMILY, HERE, HOSTS, COMES, TORAN } from './plan.js';
 import { cleanAsked } from './wish.js';
@@ -15,6 +16,19 @@ const count = (v, max) => Math.max(0, Math.min(max, Number(v) | 0));
 const part = v => Math.max(0, Math.min(100, Number(v) || 0));
 const okWord = w => typeof w === 'string' && canDo(w);
 
+export function plateFrom(raw, guest = null) {
+  if (!raw || !Number.isSafeInteger(raw.turn) || raw.turn < 1 ||
+      typeof raw.day !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(raw.day)) return null;
+  return { turn: raw.turn, day: raw.day, at: count(raw.at, 6),
+    guest: Object.values(COMES).includes(raw.guest) ? raw.guest : guest,
+    last: ['mask', 'mine', 'half'].includes(raw.last) ? raw.last : '' };
+}
+
+/** Sharing resumes only for the very puja that put this plate on the rug. */
+export function plateReady(pending, turn, day) {
+  return !!pending && pending.day === day && pending.turn === turn && turn > 0;
+}
+
 export function restoredBa(raw) {
   const s = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
   const worn = {}, used = new Set();
@@ -24,14 +38,15 @@ export function restoredBa(raw) {
     const w = s.worn?.[who];
     if (okWord(w?.word) && !COMES[w.word] && !HERE[w.word] && !used.has(w.word) && FAMILY.includes(who)) { worn[who] = { word: w.word, day: typeof w.day === 'string' ? w.day : '' }; used.add(w.word); }
   }
-  return { v: 1, visits: count(s.visits, 1e6), worn, guest,
+  const prasad = plateFrom(s.prasad);
+  return { v: 1, ...(prasad ? { prasad } : {}), visits: count(s.visits, 1e6), worn, guest,
     wall: (Array.isArray(s.wall) ? s.wall : []).filter(p => typeof p?.id === 'string').slice(-MAX_WALL).map(p => ({ id: p.id, x: part(p.x), y: part(p.y), tilt: Math.max(-16, Math.min(16, Number(p.tilt) || 0)) })),
     toran: { n: count(s.toran?.n, TORAN), day: typeof s.toran?.day === 'string' ? s.toran.day : '' }, torans: count(s.torans, 1e6),
     eaten: Number(s.eaten) || 0, offered: count(s.offered, 1e6),
     asked: cleanAsked(s.asked),
-    did: cleanNotes(s.did, n => n.what === 'toran' || n.what === 'aarti' ? { what: n.what } : n.what === 'word' && okWord(n.word) && FAMILY.includes(n.who) ? { what: 'word', who: n.who, word: n.word } : null) };
+    did: cleanNotes(s.did, n => n.what === 'aarti' && cleanTrace(n.trail).length ? { what: 'aarti', trail: cleanTrace(n.trail) } : n.what === 'toran' || n.what === 'aarti' ? { what: n.what } : n.what === 'word' && okWord(n.word) && FAMILY.includes(n.who) ? { what: 'word', who: n.who, word: n.word } : null) };
 }
-export async function loadBa(io = db) { try { return restoredBa(await io.get('kv', BA_SAVE)); } catch { return restoredBa(null); } }
+export async function loadBa(io = db) { try { if (io === db) await tail; return restoredBa(await io.get('kv', BA_SAVE)); } catch { return restoredBa(null); } }
 let tail = Promise.resolve();
 export function saveBa(state) {
   const copy = restoredBa(state);

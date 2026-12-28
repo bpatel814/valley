@@ -55,12 +55,76 @@ export class Picnic extends Scene {
 export class BaHouse extends Scene {
   constructor(o) {
     super(o); this.back = [[tall => tall ? 'next/ba-room-tall' : 'family-home/room', .9]]; const did = this.did = o.what === 'word' ? whatHappens(o.word, o.who) : null; this.sound = did?.sound || (o.what === 'aarti' ? 'mandir_bell' : 'twinkle');
-    this.files = { ba: P + 'ba/clapping', dada: P + 'dada/laughing', ...(o.what === 'word' ? { who: bare(did?.art || poseArt(o.who, o.who === 'hiralba' ? 'cheer' : 'kite-cheer')), ...(did?.prop && !did.prop.endsWith('.svg') ? { prop: bare(did.prop) } : {}) } : {}), ...(o.what === 'aarti' ? { mandir: 'family-home/ba-room-mandir', thali: 'family-home/mandir-thali' } : { flower: 'family-home/mandir-flower' }) };
+    this.files = { ba: P + (o.what === 'aarti' ? 'ba/namaste' : 'ba/clapping'), dada: P + (o.what === 'aarti' ? 'dada/namaste' : 'dada/laughing'), ...(o.what === 'word' ? { who: bare(did?.art || poseArt(o.who, o.who === 'hiralba' ? 'cheer' : 'kite-cheer')), ...(did?.prop && !did.prop.endsWith('.svg') ? { prop: bare(did.prop) } : {}) } : {}), ...(o.what === 'aarti' ? { mandir: 'family-home/ba-room-mandir', thali: 'family-home/mandir-thali',
+      mountain: 'family-home/mandir-hanuman-fly', mushak: 'family-home/mandir-mushak', modak: 'family-home/mandir-modak' } : { flower: 'family-home/mandir-flower' }) };
   }
-  paint(b, t) {
-    const { g } = this, o = this.thing, n = this.since(t), side = (u, who, h, flip) => { const p = g.at(u, .97); b.put(who, p[0], p[1] - Math.abs(wave(t + u * 700, 260, n < 1800 ? .035 : .010)), { h: g.k * h, shade: .3, flip }); };
+  touch(p, t, s) {
+    if (this.thing.what !== 'aarti') return super.touch(p,t,s);
+    const u = (p[0] - this.g.x) / this.g.w;
+    this.story = u < .47 ? 'share' : u > .53 ? 'help' : '';
+    this.hit = Math.max(.001,t); this.hits++;
+    if (!this.lastChime || t - this.lastChime > 1000) {
+      this.lastChime = t || .001;
+      s.play(this.story === 'share' ? 'mandir_ganpati' : this.story === 'help' ? 'mandir_hanuman' : 'mandir_bell');
+    }
+    return true;
+  }
+  littleStory(b, elapsed, calm) {
+    const g = this.g, k = g.k, active = this.story && elapsed < 5600;
+    if (!active) return 'સૌ સુખી રહે.';
+    const t = clamp(elapsed/5200), grow = calm ? 1 : Math.min(clamp(t*6),clamp((1-t)*6));
+    if (this.story === 'help') {
+      // Hanuman brings the mountain. Keep it upright, with a gentle flight.
+      const flight = calm ? .39 : .5 - .5*Math.cos(Math.PI*t), [x,y] = g.at(.65 - .34*flight, .50 - .125*Math.sin(flight*Math.PI));
+      b.put('mountain', x, y, { h:k*.31*grow, shade:.2, v:.5 });
+      return elapsed < 2470 ? 'લક્ષ્મણને દવા જોઈએ.' : 'હનુમાનજી પર્વત લાવ્યા!';
+    }
+    const come = calm ? 1 : clamp(t*3), give = calm ? 1 : clamp((t-.32)*3);
+    const [x,y] = g.at(.21 + .102*come, .80);
+    b.put('mushak', x, y, { h: k*.156*grow, shade:.18 });
+    b.put('modak', x + k*(.212-.139*give), y - k*(.155-.10*give+.075*Math.sin(Math.PI*give)), { h:k*.095*grow, shade:.25 });
+    return elapsed < 2300 ? 'મૂષક પણ આવ્યો!' : 'એક મોદક મૂષક માટે.';
+  }
+  paint(b, t, calm = false) {
+    const { g } = this, o = this.thing, n = this.since(t), side = (u, who, h, flip) => { const p = g.at(u, .97); b.put(who, p[0], p[1] - (o.what === 'aarti' ? 0 : Math.abs(wave(t + u * 700, 260, n < 1800 ? .035 : .010))), { h: g.k * h, shade: .3, flip }); };
     if (o.what === 'toran') { const [x0, y0] = g.at(.06, .05), w = g.w * .88, h = g.k * .30, sway = wave(t, 700, .006) + (n < 1800 ? wave(t, 110, .02) * (1 - n / 1800) : 0); for (let i = 0; i < TORAN; i++) { const s = toranSpot(i), grow = pop(clamp((t - (this.t0 ??= t) - i * 90) / 300)); b.put('flower', x0 + s.x / 100 * w + sway * s.y / 40, y0 + s.y / 100 * h, { w: w / TORAN * 1.12 * grow, v: .5, angle: i + sway * 6 }); if (n < 2400) { const k = (n / 2400 + i * .13) % 1; b.put('flower', x0 + s.x / 100 * w + wave(i * 999 + t, 300, .02), y0 + h * .6 + k * g.h * .8, { w: g.k * .05, v: .5, angle: k * 7 + i, alpha: 1 - k }); } } side(g.tall ? .30 : .30, 'ba', .52); side(g.tall ? .72 : .70, 'dada', .54, true); return; }
-    if (o.what === 'aarti') { const [x, y] = g.at(.5, g.tall ? .62 : .80), a = t / (n < 2200 ? 260 : 700), [px, py] = [x + Math.cos(a) * g.k * .13, y - g.k * .12 + Math.sin(a) * g.k * .07], { ctx } = b, S = b.S; b.put('mandir', x, y, { h: g.k * .60 }); const l = ctx.createRadialGradient(px * S, py * S, 0, px * S, py * S, g.k * .42 * S); l.addColorStop(0, 'rgba(255,220,120,.60)'); l.addColorStop(1, 'rgba(255,200,90,0)'); ctx.fillStyle = l; ctx.fillRect(g.x * S, g.y * S, g.w * S, g.h * S); b.put('thali', px, py, { w: g.k * .20, v: .5 }); side(g.tall ? .20 : .14, 'ba', .48); side(g.tall ? .80 : .86, 'dada', .50, true); return; }
+    if (o.what === 'aarti') {
+      const [x, y] = g.at(.5, g.tall ? .62 : .79), { ctx, S } = b;
+      // One circle when the page opens. Another only when a hand asks.
+      const run = this.story ? Math.max(3000,t) : this.hit ? n : t;
+      const a = Math.PI * .5 + TAU * (calm ? 0 : clamp(run / 2650));
+      let px = x + Math.cos(a) * g.k * .16, py = y - g.k * .155 + Math.sin(a) * g.k * .107;
+      b.put('mandir', x, y, { h: g.k * .6 });
+      const trace = o.marks?.[0]?.p;
+      if (!calm && run < 2650 && trace?.length >= 6) {
+        const points = trace.map(([dx, dy]) => [x + dx * .00039 * g.k, y - .22*g.k + dy * .00034 * g.k]);
+        const here = (points.length - 1) * clamp(run / 2650), i = Math.floor(here);
+        const left = points[i], right = points[Math.min(points.length - 1,i+1)];
+        const settle = clamp((run - 2320) / 330);
+        px = lerp(lerp(left[0], right[0], here-i), x, settle);
+        py = lerp(lerp(left[1], right[1], here-i), y - g.k * .048, settle);
+        ctx.save(); ctx.lineJoin = ctx.lineCap = 'round'; ctx.lineWidth = g.k * S * .009;
+        ctx.globalAlpha = 1 - settle; ctx.strokeStyle = '#ffea86'; ctx.shadowColor = '#ff982e'; ctx.shadowBlur = 5;
+        ctx.beginPath(); ctx.moveTo(...points[Math.max(0,i-10)].map(v => v * S));
+        for (let j = Math.max(1,i-9); j <= i; j++) ctx.lineTo(points[j][0]*S,points[j][1]*S);
+        ctx.lineTo(px*S,py*S); ctx.stroke(); ctx.restore();
+      }
+      const l = ctx.createRadialGradient(px * S, py * S, 0, px * S, py * S, g.k * .42 * S);
+      l.addColorStop(0, 'rgba(255,214,101,.80)'); l.addColorStop(1, 'rgba(255,200,90,0)');
+      ctx.save(); ctx.fillStyle = l; ctx.fillRect(g.x * S, g.y * S, g.w * S, g.h * S);
+      b.put('thali', px, py, { w: g.k * .21, v: .5 });
+      b.dot(px - g.k * .019, py - g.k * .034, g.k * .013, '#fff6bc');
+      const line = this.littleStory(b,n,calm);
+      const size = g.k * S, half = Math.min(g.w*S*.291, size*(line.length > 15 ? .49 : .342));
+      ctx.font = 'bold ' + Math.round(size * .068) + 'px "Nirmala UI", "Gujarati Sangam MN", sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const [cx,cy] = g.at(.5, .896);
+      ctx.fillStyle = '#fff2d2'; ctx.beginPath();
+      ctx.roundRect(cx*S-half, cy*S - size*.068, half*2, size*.135, size*.066); ctx.fill();
+      ctx.fillStyle = '#773724'; ctx.fillText(line, cx*S, cy*S + size*.005, 1.83*half); ctx.restore();
+      side(g.tall ? .20 : .14, 'ba', .48); side(g.tall ? .80 : .86, 'dada', .50, true);
+      return;
+    }
     const did = this.did, u = g.tall ? .5 : .56, [x, y] = g.at(u, .95), size = did?.size || 1, h = g.k * .58 / Math.max(1, size * .8), move = did?.move, fast = n < 2000 ? 2.2 : 1, [cx, lift, tilt] = move === 'prowl' ? [wave(t * fast, 800, .10), Math.abs(wave(t * fast, 150, .012)), 0] : move === 'ride' ? [wave(t * fast, 1000, .16), Math.abs(wave(t * fast, 170, .03)), wave(t * fast, 170, .06)] : ['float', 'buzz'].includes(move) ? [wave(t * fast, move === 'buzz' ? 300 : 1100, .05), g.k * .06 + wave(t * fast, 420, .03), wave(t * fast, 420, .08)] : move === 'spin' ? [0, 0, n < 1200 ? n / 1200 * TAU : wave(t, 300, .10)] : [0, Math.abs(wave(t * fast, 260, .03)), wave(t * fast, 300, .07)], up = lift + hopOf(t, this.hit, 520, .08), X = x + cx * g.k;
     const ride = did?.at === 'ride', img = b.images.prop, pw = g.k * (ride ? .50 : did?.at === 'over' ? .22 : .28); if (did?.at === 'beside') b.put('prop', x + g.k * .34, y - Math.abs(wave(t + 300, 210, .02)), { w: pw, shade: .3 });
     b.put('who', X, y - up - (ride && img ? pw * img.height / img.width * .45 : 0), { h: h * (ride ? .8 : 1), v: 1, angle: tilt, shade: ride ? 0 : .3 }); if (ride) b.put('prop', X, y - up, { w: pw, angle: tilt * .5, shade: .4 }); if (did?.at === 'over') b.put('prop', X + wave(t, 330, .05), y - up - h * .98, { w: pw, angle: wave(t, 260, .14) });

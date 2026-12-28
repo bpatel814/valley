@@ -2,7 +2,7 @@
 // Nov 16 2026). Each place has one big thing that opens its best activity in a
 // single tap, and its other activities stand beside it as smaller pictures, also
 // one tap. No menus, no words. A parent's switches decide what stands there.
-// `piano` is not a Valley route: it is a door to the separate Birthday Piano game.
+// This door goes straight to the keys inside the music room.
 export const VALLEY_DOORS = Object.freeze(['piano']);
 
 export const VALLEY_PLACES = Object.freeze([
@@ -47,8 +47,7 @@ export const VALLEY_THINGS = Object.freeze({
   'toy-workshop': { art: 'assets/art/final/toy-workshop/wheels-v1.png', label: 'Toy workshop' },
   'build-lab': { art: 'assets/art/final/characters/discovery_idle.webp', label: 'Build a bridge' },
   'music-band': { art: 'assets/art/final/music-band/drum-v1.png', label: 'Music' },
-  // A door out of the Valley to the Birthday Piano (work order item 9, Nov 16 2026).
-  piano: { art: 'assets/art/final/home/music-house.webp', label: 'Play the Birthday Piano', href: 'https://bpatel814.github.io/piano/', sound: 'sparkle' },
+  piano: { art: 'assets/art/final/home/music-house.webp', label: 'Play the treehouse piano', sound: 'sparkle' },
   picnic: { art: 'assets/art/final/garden-cafe/table-v1.png', label: 'Café and picnic' },
 });
 
@@ -185,14 +184,6 @@ export function placeInMeadow(items, width, height, controls = []) {
   return { positions, extent };
 }
 
-
-
-// The unqualified original Valley has its own shared save. Preserve that
-// distinction even if its grown-up chose a child display portrait.
-export function pianoAddress(world) {
-  const base = VALLEY_THINGS.piano.href;
-  return world === 'rayna' || world === 'veer' ? base + '?world=' + world : base;
-}
 
 
 // Pick the nearest free resting place to this door in the currently visible

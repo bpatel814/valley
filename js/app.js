@@ -83,6 +83,54 @@ const LAZY_ACTIVITIES = [doctor, garden, meadow, bridge, studio, stories, discov
 const openRooms = () => settings.enabledActivities().flatMap(id => id === 'meadow' ? [id, 'words-room'] : id === 'bridge' ? [id, 'draw-along'] : id === 'garden' ? [id, 'caterpillar'] : [id]);
 
 let sessionStarted = false;
+let entryReady = false;
+let dueAt = 0;
+const touching = new Set();
+const ACTION_GRACE_MS = 8000;
+
+function startIfPlaying(id = router.current()) {
+  if (!entryReady || sessionStarted || playInvitation?.active() || document.hidden ||
+      !id || ['welcome', 'parent', 'mama-break'].includes(id)) return;
+  session.startNewSession();
+  sessionStarted = true;
+}
+
+// A room may call its entire mini-game busy. The break may wait through a
+// short animation, but never demands one more puzzle, customer or guest.
+// The hand itself gets as long as it needs. An already-down finger can move
+// and lift; new actions can't extend an expired session indefinitely.
+function watchLastTouch() {
+  const playing = event => event.target?.closest?.('#app') &&
+    !['parent', 'welcome', 'mama-break'].includes(router.current());
+  const frozen = new Set();
+  let lastLift = 0;
+  window.addEventListener('pointerdown', event => {
+    if (!playing(event) || event.button > 0) return;
+    if (dueAt || session.endDue()) {
+      frozen.add(event.pointerId);
+      event.preventDefault(); event.stopImmediatePropagation();
+      session.tick(); queueSessionCheck();
+      return;
+    }
+    if (event.isPrimary) touching.add(event.pointerId);
+  }, true);
+  for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, event => {
+    if (frozen.delete(event.pointerId)) { event.preventDefault(); event.stopImmediatePropagation(); }
+    if (touching.delete(event.pointerId) && (dueAt || session.endDue())) {
+      lastLift = performance.now(); queueSessionCheck();
+    }
+  }, true);
+  window.addEventListener('click', event => {
+    if (playing(event) && dueAt && performance.now() - dueAt > 50 && !touching.size && performance.now() - lastLift > 45) {
+      event.preventDefault(); event.stopImmediatePropagation();
+    }
+  }, true);
+  // A pen can leave the window without a final lift. The room continues
+  // to own its unsent stroke until its input controller settles.
+  const letGo = () => { touching.clear(); frozen.clear(); if (dueAt) queueSessionCheck(); };
+  window.addEventListener('blur', letGo);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) letGo(); });
+}
 let recapDue = false;
 let checkTimer = 0;
 let openingBreak = false;
@@ -181,7 +229,7 @@ function unlockAudio() {
   } catch { /* Safari versions without a writable media session */ }
   speech.unlock();
   // Music Band and other quiet rooms can deliberately stop the bed.
-  if (first) music.start();
+  if (first && router.current() !== 'mama-break') music.start();
 }
 
 function updateChrome({ id } = {}) {
@@ -193,10 +241,7 @@ function updateChrome({ id } = {}) {
   });
   else uninstallParentEntry();
 
-  if (!sessionStarted && !['welcome', 'parent', 'mama-break'].includes(id)) {
-    session.startNewSession();
-    sessionStarted = true;
-  }
+  startIfPlaying(id);
   if (['welcome', 'parent', 'moonpath', 'riverlight', 'doctor', 'grandma', 'treehouse', 'play-stage', 'toy-workshop', 'rolling-run', 'town-tracks', 'music-band', 'animal-friends', 'river-run', 'mama-break', 'corner-shop', 'toy-till', 'draw-room', 'words-room', 'draw-along', 'caterpillar', 'fire-rescue', 'story-room', 'day-book', 'cat-mystery', 'ba-house', 'rangoli', 'clinic', 'party'].includes(id)) {
     pip.cancelOnboard();
     pip.hide();
@@ -211,18 +256,38 @@ function updateChrome({ id } = {}) {
 }
 
 function queueSessionCheck() {
+  if (blockedBreak || openingBreak) return;
+  // Keep a scheduled check on the clock through a burst of late taps.
+  if (checkTimer && dueAt) return;
   clearTimeout(checkTimer);
-  if (blockedBreak) return;
   checkTimer = setTimeout(() => {
+    checkTimer = 0;
     if (playInvitation?.active()) { session.setBusy(true); return; }
     const id = router.current();
     const screen = router.currentScreen();
-    const busy = router.isMoving() || !!(screen?.breakBusy?.() ?? screen?.busy?.());
-    session.setBusy(busy || id === 'parent' || id === 'welcome');
-    if (!recapDue || openingBreak || ['parent', 'welcome', 'mama-break'].includes(id)) return;
-    if (busy) { checkTimer = setTimeout(queueSessionCheck, 200); return; }
+    const protectedRoom = ['parent', 'welcome', 'mama-break'].includes(id);
+    const grace = !dueAt || performance.now() - dueAt < ACTION_GRACE_MS;
+    const busy = router.isMoving() || !!touching.size ||
+      (grace && !!(screen?.breakBusy?.() ?? screen?.busy?.()));
+    session.setBusy(busy || protectedRoom);
+    if (protectedRoom || openingBreak || (!recapDue && !session.isEndPending())) return;
+    if (busy) {
+      checkTimer = setTimeout(() => { checkTimer = 0; queueSessionCheck(); }, 105);
+      return;
+    }
     void openTimedBreak(screen);
   }, 60);
+}
+
+async function keepBeforeRest(screen) {
+  if (await screen?.beforeBreak?.() === false) return false;
+  // A successful in-memory write still disappears on reload. Retry the
+  // persistent store while the original page and its undo history are live.
+  if (!temporaryDemo && screen?.beforeBreak && db.status().mode === 'memory' && typeof indexedDB !== 'undefined') {
+    const state = await db.flushTemporaryWrites();
+    if (!state.persistent) return false;
+  }
+  return true;
 }
 
 async function openTimedBreak(screen) {
@@ -234,7 +299,7 @@ async function openTimedBreak(screen) {
   session.lockForBreak();
   try {
     let checkpoint;
-    try { checkpoint = await screen?.beforeBreak?.(); }
+    try { checkpoint = await keepBeforeRest(screen); }
     catch (error) { console.info('[session] retaining unsaved paper', error?.code || error?.name); checkpoint = false; }
     if (checkpoint === false) { showBlockedBreak(screen, app); recapDue = false; return; }
     const opened = await router.go('mama-break', { sessionEnd: true }, { dir: 'up', checkpointDone: screen });
@@ -264,23 +329,23 @@ function showBlockedBreak(screen, app) {
     if (panel) { panel.querySelector('button')?.focus(); return; }
     panel = document.createElement('div'); panel.dataset.saveRecovery = '';
     const note = document.createElement('p');
-    note.textContent = 'The current drawing could not be saved. It is still open underneath Mama. Retry saving, or start another play session to keep editing it. Closing this page may lose the unsaved part.';
+    note.textContent = 'The last part could not be saved. It is still open underneath Mama. Retry saving, or start another play session to keep editing it. Closing this page may lose the unsaved part.';
     const retry = document.createElement('button'), restart = document.createElement('button');
     retry.type = restart.type = 'button'; retry.textContent = 'Retry saving and finish the break'; restart.textContent = 'Start another play session';
     for (const button of [retry, restart]) Object.assign(button.style, { minHeight: '44px', margin: '4px', padding: '8px 12px' });
     retry.addEventListener('click', async () => {
       retry.disabled = restart.disabled = true;
       try {
-        if ((await screen?.beforeBreak?.()) === false) { note.textContent = 'This drawing still cannot save. It remains open underneath Mama.'; return; }
+        if (!(await keepBeforeRest(screen))) { note.textContent = 'The last part still cannot save. It remains open underneath Mama.'; return; }
         close(); void router.go('mama-break', { sessionEnd: true }, { dir: 'up', checkpointDone: screen });
-      } catch { note.textContent = 'Saving did not finish. Your open drawing was kept.'; }
+      } catch { note.textContent = 'Saving did not finish. Your work is still open.'; }
       finally { retry.disabled = restart.disabled = false; }
     });
     restart.addEventListener('click', () => { close(); session.startNewSession(); });
     panel.append(note, retry, restart); host.querySelector('.mama-break__body').append(panel); retry.focus();
   };
   mamaBreak.mount(host, { sessionEnd: true, onAdultBack: adultControls });
-  host.querySelector('.mama-break__status').textContent = 'Your drawing is still open. A grown-up can help with saving.';
+  host.querySelector('.mama-break__status').textContent = 'Your work is still open. A grown-up can help with saving.';
 }
 
 async function boot() {
@@ -313,18 +378,20 @@ async function boot() {
   bus.on('screen:enter', updateChrome);
   bus.on('back', () => router.back());
   bus.on('session:calm', () => music.layer('calm'));
-  bus.on('session:end', () => { recapDue = true; queueSessionCheck(); });
+  watchLastTouch();
+  bus.on('session:waiting', () => { dueAt ||= performance.now(); queueSessionCheck(); });
+  bus.on('session:end', () => { dueAt ||= performance.now(); recapDue = true; queueSessionCheck(); });
   bus.on('session:reset', () => {
     sessionStarted = true;
     recapDue = false;
-    clearTimeout(checkTimer);
+    clearTimeout(checkTimer); checkTimer = 0; dueAt = 0;
     music.layer('map');
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return;
     // Left open overnight, a break and all: in the morning she may play.
     if (session.startAfresh() && router.current() === 'mama-break') void router.go('map');
-    session.tick(); queueSessionCheck();
+    startIfPlaying(); session.tick(); queueSessionCheck();
   });
   bus.on('stroke:start', () => { session.setBusy(true); queueSessionCheck(); });
   // Her first line anywhere ends the title page at every opening. The old rooms' guide does
@@ -388,8 +455,9 @@ async function boot() {
   const cover = document.getElementById('boot-cover');
   cover?.classList.add('is-ready');
   playInvitation = mountPlayInvitation({ screen: router.current(), onClose: () => {
-    playInvitation = null; queueSessionCheck();
+    playInvitation = null; startIfPlaying(); queueSessionCheck();
   } });
+  entryReady = true; startIfPlaying();
   setTimeout(() => { if (db.hasWriteAccess()) cover?.remove(); }, 200);
 }
 

@@ -31,7 +31,7 @@ export function visitMandir(day = today()) {
 }
 
 export function flushMandirVisits() {
-  return pending;
+  return Promise.all([pending, pujaPending]);
 }
 
 // The puja she has learned: her rung on the ladder, the days she finished a
@@ -41,11 +41,13 @@ export const MANDIR_PUJA_KEY = 'mandir:puja:v1';
 let pujaPending = Promise.resolve();
 
 export async function loadPuja() {
+  await pujaPending;
   return pujaRecord(await db.getStrict('kv', MANDIR_PUJA_KEY));
 }
 
 export function savePuja(record) {
-  const next = pujaPending.then(() => db.put('kv', MANDIR_PUJA_KEY, pujaRecord(record)));
+  const snapshot = pujaRecord(record);
+  const next = pujaPending.then(() => db.put('kv', MANDIR_PUJA_KEY, snapshot));
   pujaPending = next.catch(() => {});
   return next;
 }

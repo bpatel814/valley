@@ -73,3 +73,33 @@
 .is-where :is(.wr-friend, .wr-sheet, .wr-others) { visibility: hidden; }
 .is-where.is-choosing .wr-others { visibility: visible; opacity: 1; transform: none; pointer-events: auto; left: auto; right: var(--wr-edge); top: 50%; bottom: auto; flex-direction: column; align-items: center; gap: 20px; animation: wr-next .5s cubic-bezier(.3, 1.3, .5, 1); translate: 0 -50%; }
 .is-tall.is-where.is-choosing .wr-others { top: auto; bottom: 3%; left: 0; right: 0; flex-direction: row; justify-content: center; translate: none; gap: 34px; }
+
+
+/* The pack sits beside the writing hand. It opens only when asked. */
+.words-room [hidden] { display: none !important; }
+.wr-more { position: absolute; z-index: 3; right: 4.2%; bottom: 5%; width: clamp(86px,17vmin,142px); height: clamp(62px,12.5vmin,105px); padding: 0; background: none; border: 0; transform: rotate(6deg); }
+.is-left .wr-more { right: auto; left: 4.2%; }
+.wr-more::before, .wr-more::after { position: absolute; content: ''; inset: 3%; border: 3px solid #724833; background: #fff6da; border-radius: 15px; box-shadow: 0 5px 0 #7042363b; }
+.wr-more::before { background: #f1b77e; transform: translate(-8%, -6%) rotate(-14deg); }
+.wr-mini-tag { position: absolute; z-index: 1; right: 8%; top: 45%; translate: 0 -50%; font: 850 clamp(17px, 3.4vmin,26px) system-ui; color: #7b3f6f; }
+.wr-mini-face { z-index: 1; position: absolute; width: 45%; height: 75%; left: 5%; bottom: 14%; object-fit: contain; }
+.wr-more:active { transform: scale(.96); }
+.wr-note { position: absolute; bottom: 8%; left: 3%; z-index: 4; max-width: 23%;
+  padding: 6px 10px; text-align: center; border-radius: 20px; border: 2px solid #b48963; color: #663629; background: #fff8e6;
+  font: 700 clamp(16px,3.1vmin,24px)/1.4 "Nirmala UI",sans-serif; box-shadow: 0 4px 10px #47362820; pointer-events: none; }
+.is-left .wr-note { right: 3%; left: auto; }
+.is-finale .wr-more, .is-where .wr-more, .words-room:has(.is-given) .wr-more { visibility: hidden; pointer-events: none; }
+.wr-rack { position: absolute; inset: 0; z-index: 150; background: #2417398c; display: grid; place-items: center; }
+.wr-tray { position: relative; width: min(87vw,960px); height: min(94vh,720px); border-radius: 28px; background: linear-gradient(15deg,#f7dbc3 12%,#fff7e3 75%); border: 5px solid #764333; box-shadow: inset 0 0 0 4px #f5c795, 0 7px 0 #5f382a, 0 15px 38px #40253b6e; }
+.wr-rack-title { position: absolute; inset: 1% 20% auto; height: 18%; display: grid; place-items: center; color: #70422f; font: 750 clamp(22px,4.8vmin,36px) "Nirmala UI",sans-serif; }
+.wr-tags { position: absolute; inset: 20% 5% 6%; display: grid; grid-template-columns: repeat(3,1fr); grid-template-rows: repeat(2,1fr); gap: 6% 4%; }
+.wr-pick { position: relative; padding: 0; border: 2px solid #ad7c50; border-radius: 18px; background: #fffdf4; box-shadow: 0 4px 0 #bd8556a6; }
+.wr-pick[aria-current=true] { border-color: #267968; box-shadow: 0 0 0 3px #66b9a5; }
+.wr-pick-pic { position: absolute; inset: 4% 15% 29%; width: 70%; height: 67%; object-fit: contain; }
+.wr-pick-name { position: absolute; inset: auto 2% 4%; text-align: center; font: 850 clamp(17px,4vmin,32px)/1.22 system-ui; letter-spacing: .06em; color: #523878; }
+.wr-pick.has-ink::after { content: ''; position: absolute; left: 10%; top: -4px; width: 10%; height: 35%; background: #bd3e51; clip-path: polygon(0 0,100% 0,100% 100%,50% 75%,0 100%); }
+.wr-pick:active { scale: .96; }
+.wr-card-close, .wr-more-tags { position: absolute; right: 2%; top: 2%; width: clamp(50px,12vmin,80px); aspect-ratio: 1; border: 0; background: none; padding: 0; }
+.wr-more-tags { top: 49%; right: -4%; width: clamp(62px,12vmin,92px); }
+.wr-card-close img, .wr-more-tags img { width: 100%; height: 100%; object-fit: contain; }
+@media (max-height:520px) { .is-choosing .wr-other, .is-choosing .wr-again { width: min(23vh,97px); } .wr-more { bottom: 4%; } }

@@ -15,6 +15,7 @@ export const DRAWING_GAGS_KEY = 'drawing-gags:v1';
 const ALL_GAGS = [...Object.values(DRAWING_GAGS).flat(), ...Object.values(WORD_GAGS).flat()];
 const ALL_IDS = [...GAG_IDS, ...WORD_GAG_IDS];
 const SAVED_IDS = new Set([...ALL_IDS, ...Object.values(PAST_ENDINGS).flat()]);
+const DADA_IDS = new Set(ALL_GAGS.filter(gag => gag.who === 'dada').map(gag => gag.id));
 const GAG_POSE_OF = new Map(ALL_GAGS.map(gag => [gag.id, gag.pose]));
 const GAG_JOKE_OF = new Map(ALL_GAGS.map(gag => [gag.id, gag.joke || gag.pose]));
 const knownSubject = subject => Object.hasOwn(PAST_ENDINGS, subject) || !!DRAWING_GAGS[subject] || (String(subject).startsWith('word:') && !!WORD_GAGS[String(subject).slice(5)]);
@@ -78,6 +79,11 @@ export function pickGag(subjectId, pool, record = {}, random = Math.random, rung
   if (lastPose && list.some(gag => gag.pose !== lastPose)) list = list.filter(gag => gag.pose !== lastPose);
   const lastJoke = GAG_JOKE_OF.get(lastShown);
   if (lastJoke && list.some(gag => (gag.joke || gag.pose) !== lastJoke)) list = list.filter(gag => (gag.joke || gag.pose) !== lastJoke);
+  // Share the spotlight when an equally fresh choice is open. A requested
+  // performance and the last unseen ending for a picture are still hers.
+  if (r.recent.slice(-2).some(id => DADA_IDS.has(id)) && list.some(gag => gag.who !== 'dada')) {
+    list = list.filter(gag => gag.who !== 'dada');
+  }
   // A new one comes best first: each picture lists its endings strongest first, so the
   // first time she meets a picture (or climbs a rung) she gets its biggest laugh.
   if (fresh.length || unseen.length) return list[0];

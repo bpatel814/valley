@@ -10,6 +10,12 @@ export function meltTimes(n, level = 1) {
   const step = level <= 2 ? 1700 : level <= 4 ? 1250 : 850, first = level <= 2 ? 1500 : 900;
   return Array.from({ length: n }, (_, i) => ({ from: first + (n - 1 - i) * step, ms: Math.round(step * 1.35) }));
 }
+/** At the open counter choosing the base means "I’m ready". She could
+ * study the whole order as long as she liked. The first look brings back
+ * the longer, part-by-part melt. A second one leaves the picture up. */
+export function recallTimes(n) {
+  return Array.from({ length: n }, (_, i) => ({ from: 110 + (n - i - 1) * 175, ms: 640 }));
+}
 /** Pure. One puddle a flavour, side by side in an order that never gives the scoops' own order away. */
 export function puddles(ids) {
   const all = COLOURS.filter((id) => ids.includes(id)), n = all.length, wide = [0, 80, 56, 47, 40][n] || 36, reach = [0, 0, 30, 41, 48][n] || 52;
@@ -28,8 +34,8 @@ export const meltStarted = (order, elapsed) => elapsed > meltTimes(1, order.leve
  * Melts the picture in `stack`, `elapsed` ms into it (the counter is drawn again after every
  * scoop, and the melting goes on where it was). `art(id)`: the painting of a part.
  */
-export function meltPicture(stack, order, elapsed, art, calm = false) {
-  const parts = partsOf(stack), times = meltTimes(parts.length, order.level), ids = parts.map((p) => p.dataset.part.replace('swirl-', ''));
+export function meltPicture(stack, order, elapsed, art, calm = false, fromMemory = false) {
+  const parts = partsOf(stack), times = fromMemory ? recallTimes(parts.length) : meltTimes(parts.length, order.level), ids = parts.map((p) => p.dataset.part.replace('swirl-', ''));
   const play = (el, frames, { from, ms }, easing = 'ease-in') => { if (!el.animate) return void Object.assign(el.style, elapsed >= from + ms ? frames.at(-1) : {}); const a = el.animate(frames, { delay: from, duration: ms, fill: 'both', easing }); a.currentTime = elapsed; };
   const fade = [{ opacity: 1 }, { opacity: 0 }];
   parts.forEach((part, i) => {

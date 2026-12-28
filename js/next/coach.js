@@ -1095,7 +1095,12 @@ export class Coach {
   }
 
   /** On blank paper she is remembering: nothing points at the page until she needs it. */
-  get recalling() { const l = this.letters[this.active]; return !!l && !l.done && (l.stage === STAGE_PAPER || this._hid(l) || !!this.hand || !!this._due) && !this._clue; }
+  get recalling() {
+    const l = this.letters[this.active];
+    // A loose line can sit for a moment while we see what she adds to it.
+    // The start on a guided picture stays visible during that pause.
+    return !!l && !l.done && (l.stage === STAGE_PAPER || this._hid(l) || !!this.hand || (!this.drawing && !!this._due)) && !this._clue;
+  }
 
   /** Alone, mended by herself after a clue, or helped. Alone and mended are both hers. */
   result(letter) {

@@ -24,7 +24,7 @@ import settings from '../state/settings.js';
 import session from '../state/session.js';
 import bus from '../world/bus.js';
 import sfx, { scratch, stopScratch } from '../audio/sfx.js';
-import speech, { hasOwnLine } from '../audio/speech.js';
+import speech, { hasOwnLine, useFamilyLine } from '../audio/speech.js';
 import { PHRASES } from '../data/phrases.js';
 import { Coach } from './coach.js';
 import { layoutStrip, layoutSheet, mixFrames, letterInk } from './strip-layout.js';
@@ -111,7 +111,7 @@ export class WordStrip {
     this._byWord = !this.drawing;
     if (this.turns && card) this.coach.setCard(true);
     this._build(tools, paper);
-    this.look = strokeLook.attach(this.page, { toPage: p => this.toPage(p), hand: this._hand(), bus: false, trail: lights && !this._byWord, ...(this._byWord ? { start: 'crayon', lampFor: id => this._lamps.get(id), keepOff: () => this._label } : {}) });
+    this.look = strokeLook.attach(this.page, { toPage: p => this.toPage(p), hand: this._hand(), bus: false, trail: lights && !this._byWord, start: 'crayon', ...(this._byWord ? { lampFor: id => this._lamps.get(id), keepOff: () => this._label } : {}) });
     this.pen = new PenInput(this.liveCanvas, {
       allowFinger: !settings.get()?.penOnly, restingTouch: true, whenPaperMoves: 'hold', laidOut: () => [this.W, this.H],
       onStrokeStart: (pt, e) => this._start(pt, e), onStrokeMove: pt => this._move(pt), onStrokeEnd: (_pts, info) => this._end(info),
@@ -155,7 +155,7 @@ export class WordStrip {
     el.dataset.word = this.word;
     el.classList.toggle('nx-strip--word', this._byWord);
     el.setAttribute('role', 'group');
-    el.setAttribute('aria-label', 'Write ' + this.word.toLowerCase());
+    el.setAttribute('aria-label', this.drawing ? 'Drawing paper' : 'Write ' + this.word.toLowerCase());
     const page = this.page = document.createElement('div');
     page.className = 'nx-strip__page';
     const canvas = name => { const c = document.createElement('canvas'); c.className = 'nx-strip__' + name; page.append(c); return c; };
@@ -194,12 +194,17 @@ export class WordStrip {
     b.type = 'button'; b.className = 'nx-strip__tool nx-strip__tool--' + kind;
     b.setAttribute('aria-label', label);
     if (kind === 'turn') b.innerHTML = CORNER; else { const img = document.createElement('img'); img.src = art; img.alt = ''; img.draggable = false; b.append(img); }
+    return this.bindTool(b, act);
+  }
+
+  /** Colour picks and the page tools use the same palm and lift checks. */
+  bindTool(b, act, rest = TOOL_REST_MS) {
     let down = null;
     b.addEventListener('pointerdown', e => {
       e.stopPropagation();
       // The hand that holds the Crayon is turned away before it gets here (engine/hands.js).
       const palm = e.pointerType === 'touch' && clock() - this._lastPenAt < PALM_TAP_MS;
-      if (palm || this.pen?.drawing || clock() - this._liftedAt < TOOL_REST_MS || Math.max(e.width || 0, e.height || 0) > 90) { down = null; return; }
+      if (palm || this.pen?.drawing || clock() - this._liftedAt < rest || Math.max(e.width || 0, e.height || 0) > 90) { down = null; return; }
       down = { id: e.pointerId, x: e.clientX, y: e.clientY, t: clock() };
       b.classList.add('is-down');
     });
@@ -368,7 +373,15 @@ export class WordStrip {
       for (const index of d.letterDone) this._letterDone(index);
       // The try after a line that missed is worth a word, once, and the word has to be true: a clue may have
       // shown her the place, and a part left for later was no gap. When it finished the letter, the letter is said.
-      if (d.again && !d.letterDone.length && !this._fixes++) this._later(550, () => this._say(LINES.fits, 'found'));
+      if (d.again && !d.letterDone.length && !this._fixes++) {
+        const phrase = this.drawing ? 'ba_wah' : 'kite_gu_shabash';
+        const at = this._liftedAt;
+        void useFamilyLine(phrase, LINES.fits).then(gu => {
+          this._later(510, () => {
+            if (this.el && at === this._liftedAt && !this.coach.done && !speech.isSpeaking()) this._say(gu ? phrase : LINES.fits, 'found');
+          });
+        }).catch(() => {});
+      }
       // Drawn from the other end it still counts; the usual way runs along it once.
       if (d.turned && !this.coach.done && !d.fixed && !this.coach._hid(this.coach.letters[d.turned.letter])) this._later(620, () => { if (!this._live) this.look.event('coach:way', { part: this.coach.partId(d.turned.letter, d.turned.parts[0]) }); });
       this._focus();
@@ -385,7 +398,7 @@ export class WordStrip {
     play(SOUND.hint);
     if (d.index != null && d.counted !== false || d.left) this._later(Math.max(260, SAY_QUIET_MS - (clock() - this._liftedAt)), () => this._say(clueLine(d), d.letter + ':' + (d.part ?? d.index)));
     if (d.help) this._later(HELP_AFTER_MISS_MS, () => this._help(d.help)); else if (this.drawing) this._focus();
-    this._paintTools(); this.onChange(this.state());
+    this._paintTools(); this.onChange(this.state(), d);
   }
 
   /** Help a miss has earned, once her eyes have had a moment on the clue. */
@@ -397,6 +410,8 @@ export class WordStrip {
       this.coach.help({ letter, part, level });
     });
   }
+
+  showPart() { if (!this._live && !this.finished && !this.coach.done) this._ask(this.coach.active); }
 
   _ask(letter) {
     if (!this.coach.askFor(letter)) return;
@@ -478,13 +493,14 @@ export class WordStrip {
     const falling = this._loose.find(l => !l.quick && !l.sent && clock() - l.t0 < 3500);
     this._cancelHelp();
     if (falling) { for (const l of this._loose) l.sent = true; this._loose = []; play(SOUND.undo); this._inkDirty = true; return true; }
+    const entry = this.coach.history.at(-1);
     const d = this.coach.undo(clock());
     if (!d) return false;
     clearTimeout(this._doneTimer);
     play(SOUND.undo);
     if (!this.coach.done) this._told = false;
     this._focus(); this._inkDirty = true; this._paintTools();
-    this.onChange(this.state());
+    this.onChange(this.state(), { ...d, entry });
     return true;
   }
 
@@ -500,7 +516,7 @@ export class WordStrip {
     for (const s of d.strokes) this._loose.push({ letter: s.letter, pts: s.pts, t0: t, swept: true, quick: true, color: s.c || this.color(s.letter) });
     if (!this.coach.done) this._told = false;
     this._focus(); this._inkDirty = true; this._paintTools();
-    this.onChange(this.state());
+    this.onChange(this.state(), d);
     return true;
   }
 
@@ -618,7 +634,10 @@ export class WordStrip {
     bus.emit(name, { ...detail, host: this.page, strip: this });
     this.look?.event(name, detail);
     if (/^coach:(guide|next|letter|help|miss|done|step)$/.test(name)) { this._placeModels(); if (name === 'coach:help' && detail?.quiet && detail.level === 1 && !this._peeking) this._peeked = null; this._peek(); }
-    if (this.coach) this.el?.classList.toggle('is-recalling', this.coach.recalling);
+    if (this.coach) {
+      this.el?.classList.toggle('is-recalling', this.coach.recalling);
+      if (this._byWord && name === 'coach:guide') this.el?.style.setProperty('--nx-wax', this.color(this.coach.active || 0));
+    }
   }
 
   /** The word itself, printed large over the places where she writes it, so that it can be read at

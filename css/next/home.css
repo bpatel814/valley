@@ -68,7 +68,9 @@
 .next-caller:focus-visible { outline:4px solid #7459a2; }
 .next-caller.is-down .next-body { transform:scale(1.04,.94); }
 .next-caller.is-hinted .next-body { filter:drop-shadow(0 0 4px #fff6c4) drop-shadow(0 0 14px #ffc83d); }
-.next-caller .next-wish { left:-34%; top:-16%; width:58%; } :is([data-page=tall], [data-page=phone]) .next-caller .next-wish { left:-8%; top:-34%; width:50%; } .next-caller .next-wish .is-strawberry { position:absolute; width:46%; height:40%; top:16%; z-index:1; } .next-caller .next-wish .is-cone { position:absolute; width:40%; height:48%; top:42%; }
+.next-caller .next-wish { left:-34%; top:-6%; width:58%; }
+:is([data-page=tall], [data-page=phone]) .next-caller .next-wish { left:25%; top:-34%; width:50%; }
+.next-caller .next-wish .is-strawberry { position:absolute; width:46%; height:40%; top:16%; z-index:1; } .next-caller .next-wish .is-cone { position:absolute; width:40%; height:48%; top:42%; }
 .next-rain { position:absolute; left:-6%; right:-6%; top:-23%; height:36%; pointer-events:none; } .next-rain img { width:100%; height:auto; display:block; }
 .next-rain i { position:absolute; top:62%; width:4%; height:20%; border-radius:3px; background:#6fb4e8; left:calc(16% + var(--n,0) * 13%); } .next-rain i:nth-of-type(2) { --n:1; } .next-rain i:nth-of-type(3) { --n:2; } .next-rain i:nth-of-type(4) { --n:3; } .next-rain i:nth-of-type(5) { --n:4; } .next-rain i:nth-of-type(6) { --n:5; }
 /* Daddy, going by (js/next/daddy-joke.js). */
@@ -443,4 +445,151 @@ html:not(.reduced-motion) .next-daddy.is-stepping .next-body { animation:next-st
 @media (prefers-reduced-motion:no-preference) {
   html:not(.reduced-motion) .is-lit .npm-spot--bag:not(.is-empty) { animation:npm-wiggle 3.6s ease-in-out infinite; transform-origin:50% 100%; } @keyframes npm-wiggle { 0%,40%,100% { rotate:0deg; translate:0 0; } 46% { rotate:-7deg; } 52% { rotate:6deg; } 58% { rotate:-5deg; translate:0 -7%; } 64% { rotate:4deg; translate:0 0; } 70% { rotate:0deg; } }
   html:not(.reduced-motion) .is-lit .npm-eyes i { animation:npm-peek 3.6s ease-in-out infinite; } @keyframes npm-peek { 0%,34%,96%,100% { translate:0 130%; } 44%,58% { translate:0 0; scale:1 1; } 61% { scale:1 .1; } 64%,88% { translate:0 0; scale:1 1; } }
+}
+
+/* One counter with its waiting guest, one temple and one visible road. */
+.next-place--shop .next-customer {
+  left:91%; top:52%; width:33%; height:49%; z-index:3;
+}
+.next-place--shop .next-customer .next-art { transform:scaleX(-1); }
+.next-place--shop .next-wish { left:auto; right:-9%; border-radius:50% 50% 50% 10%; transform:translateY(-8%); }
+.next-place--ba .next-sanctum { filter:drop-shadow(0 5px 3px #53302755); }
+.next-place--ba .next-host {
+  position:absolute; left:83%; top:49%; width:28%; height:55%; object-fit:contain;
+  object-position:center bottom; filter:drop-shadow(0 4px 2px #4a24182b);
+}
+.next-place--ba .next-lamp {
+  position:absolute; width:33%; height:32%; bottom:-3%; left:32%;
+  filter:drop-shadow(0 2px 3px #84330345);
+}
+.next-place--ba .next-lamp img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
+.next-place--ba .next-lamp::before {
+  content:""; position:absolute; left:30%; top:-48%; width:112%; height:132%;
+  background:radial-gradient(closest-side,#fff7afed,#ffbc337a 41%,#ff9c3200 99%); mix-blend-mode:screen;
+}
+#app .next-home .next-more.control-disc { overflow:visible; }
+.next-home .next-more .next-signpost {
+  position:absolute; left:14%; bottom:90%; width:72%; height:81%;
+  display:flex; align-items:flex-end; justify-content:center; transform:rotate(6deg);
+  filter:drop-shadow(0 2px 1px #50271942);
+}
+.next-home .next-more .next-signpost img {
+  width:100%; height:100%; max-width:100%; max-height:100%; object-fit:contain; object-position:center bottom;
+}
+@media (max-height:500px) and (orientation:landscape) {
+  #app .next-home[data-stop=bend] > .next-prev { top:auto; bottom:max(11px,env(safe-area-inset-bottom)); }
+  .next-home > .next-more { --disc-w:clamp(66px,19vmin,79px); }
+  .next-home .next-more .next-signpost { bottom:92%; width:66%; left:17%; height:65%; }
+}
+@media (orientation:portrait) {
+  .next-place--ba .next-host { left:78%; }
+  .next-place--shop .next-customer { left:88%; }
+  .next-home .next-more .next-signpost { height:60%; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  html:not(.reduced-motion) .next-lamp::before { animation:valley-wick 2.8s ease-in-out alternate infinite; }
+  html:not(.reduced-motion) .next-more:not(.is-down,.next-prev) { animation-iteration-count:2; }
+  @keyframes valley-wick { from { opacity:.65; transform:scale(.84) } to {opacity:1; transform:scale(1.1)} }
+}
+
+@media (orientation:landscape) and (min-aspect-ratio:7/4) {
+  .next-music .next-music-piano { left:13%; bottom:min(45%,55vh); width:clamp(78px,26vh,138px); }
+  .next-music-board { height:max(59px,13.2vh); top:41%; right:1.5%; left:22%; }
+  .next-music-row { padding:0 9px; gap:6px; border-width:3px; }
+  .next-music-token { height:88%; min-width:44px; border-width:3px; }
+  .next-music-badge { height:98%; border-width:3px; }
+}
+
+/* The piano unfolds at the foot of the treehouse. The two hands own the
+   whole key rail, even when the player slides across a seam. */
+.next-music.at-keys :is(.next-music-band,.next-music-board,.next-music-piano,.next-hand),
+.next-music.at-keys .next-music-painting::after { display:none; }
+.next-music.at-keys > :is(.way-back,.mute) { z-index:5; }
+.kp-player { position:absolute; inset:0; z-index:3; touch-action:none; pointer-events:auto;
+  background:linear-gradient(#4b22204a,#602c190b 36%,#461c1290); }
+.kp-player button { padding:0; border:0; cursor:pointer; background:none; color:inherit; touch-action:none;
+  -webkit-tap-highlight-color:transparent; font:inherit; outline-offset:3px; }
+.kp-player button:focus-visible { outline:4px solid #ffdc4d; }
+.kp-player img { object-fit:contain; }
+.kp-wood { position:absolute; left:3%; width:94%; bottom:4%; height:54%; box-sizing:border-box;
+  padding:clamp(15px,3.9vh,32px) 2.2% clamp(10px,2.4vh,20px);
+  border:3px solid #55282a; border-radius:3.4vmin;
+  background:repeating-linear-gradient(-4deg,#491e1000 0px,#42171214 4px,#e7771911 9px,#af441210 16px),
+    linear-gradient(#c7713e,#8e3824 18%,#a64c27 68%,#65221f);
+  box-shadow:0 1.35vmin 0 #471819,0 2.5vmin 2vmin #341e24ae,inset 0 0 0 2px #ffcc73,inset 0 4px 0 #ffeebb80; }
+.kp-wood::before { content:''; position:absolute; top:1.2%; left:3%; right:3%; height:7%;
+  border-bottom:2px solid #f9c477aa; background:radial-gradient(ellipse closest-side,#fbc578 40%,transparent 53%) center / 4% 65% repeat-x; }
+.kp-keys { position:relative; display:flex; align-items:stretch; height:100%; border-radius:1.3vmin;
+  background:#472723; box-shadow:0 -5px 0 #a31c36,0 -8px 0 #461719,0 4px 5px #481814,0 7px 0 #471c19; }
+.kp-player .kp-ivory { position:relative; width:12.5%; height:100%; border-radius:.5vmin .5vmin 1.5vmin 1.5vmin;
+  border:1px solid #784534; border-top:none; color:#693228; line-height:1;
+  background:linear-gradient(#c48c5a,#ffedc5 10%,#fffae0 37%,#fffff7 88%,#fbe8bd 96%,#d39756 97%);
+  box-shadow:inset 2px -1.1vmin 0 #e9c692,inset -3px 0 0 #fff9e8,inset 0 0 8px #cb985888; }
+.kp-ivory img,.kp-swar { position:absolute; left:0; width:100%; line-height:1.1; }
+.kp-ivory img { bottom:18%; height:28%; filter:drop-shadow(0 2px 1px #923a2422); }
+.kp-ivory.is-hers img { height:32%; bottom:16%; }
+.kp-swar { bottom:4.6%; color:#793e29; font-size:clamp(16px,3.6vmin,32px); font-weight:900; }
+.kp-player .kp-black { position:absolute; left:0; top:0; z-index:1; height:53%; transform:translateX(-50%); width:6.8%; min-width:46px;
+  border:2px solid #2c1a21; border-radius:0 0 1vmin 1vmin; color:#efe4d1; text-align:center;
+  background:linear-gradient(105deg,#23161e,#53414a 13%,#35232c 38%,#24202a 84%,#4e4146 88%);
+  box-shadow:0 1vmin 0 #1e121c,0 1.6vmin 1.4vmin #602e2499,inset 0 -.7vmin 0 #685247;
+  font-size:clamp(13px,2.2vmin,20px); font-weight:800; display:grid; place-items:end center; padding-bottom:1vmin; }
+.kp-ivory.is-down,.kp-ivory.is-hint { background:linear-gradient(#c36e30,#ffd55d 36%,#fff898); }
+.kp-player .kp-black:is(.is-down,.is-hint) { background:linear-gradient(#444648,#18898a,#235860); }
+.kp-keys .is-down { translate:0 .9vmin; scale:1 .99; }
+.kp-keys .is-hint::before { content:''; position:absolute; inset:0; border:4px solid #27a78a; border-radius:inherit; }
+.kp-cat,.kp-bear { position:absolute; bottom:56.6%; width:16%; height:26%; object-position:50% 100%; filter:drop-shadow(0 4px 3px #581e2c55); }
+.kp-cat { left:6%; } .kp-bear { right:6%; }
+.kp-card { position:absolute; top:5%; left:29%; width:42%; height:30%; display:grid; grid-template-rows:39% 60%; box-sizing:border-box;
+  padding:1vh 1.1vw 1.5vh; background:linear-gradient(7deg,#f6cc86,#fff4d2 44%,#fff7da 70%,#ffe8b8);
+  border:2px solid #84431e; box-shadow:0 5px 0 #733628,0 9px 8px #52271a55,inset 0 0 0 3px #ffeda1;
+  border-radius:3.6vmin; text-align:center; color:#773025; }
+.kp-card::after { content:''; position:absolute; inset:.9vmin; border:2px dashed #bb603d55; border-radius:2.9vmin; }
+.kp-prompt { align-self:center; font:900 clamp(19px,4.15vmin,34px)/1.2 'Noto Sans Gujarati','Shruti',sans-serif; }
+.kp-roll { display:flex; align-items:center; justify-content:space-evenly; }
+.kp-token { display:grid; place-items:center; width:min(5.7vw,13.5vh); aspect-ratio:1; box-sizing:border-box;
+  border-radius:50%; border:2px dashed #ac59375e; color:#aa5530; background:#73362811; font-size:4vmin; font-weight:900; }
+.kp-token img { width:89%; height:89%; min-width:0; min-height:0; }
+.kp-token.is-filled { background:#fffdf5; border:2px solid #f6be62; }
+.kp-token.is-ink { background:#4c3637; color:#fff2c7; font-size:clamp(14px,2.8vmin,27px); }
+.kp-token.is-right { border-color:#239a81; box-shadow:0 0 0 2px #70c775; }
+.kp-token.is-here { box-shadow:0 0 0 3px #e05934; translate:0 -5%; }
+.kp-player :is(.kp-hear,.kp-clear,.kp-band) { position:absolute; width:clamp(56px,8.6vw,13vh); aspect-ratio:1;
+  filter:drop-shadow(0 4px 2px #411b2080); color:#74352b; }
+.kp-player :is(.kp-hear,.kp-clear) { top:20%; translate:0 -50%; background:radial-gradient(ellipse at 50% 30%,#fffde9,#ffdf91);
+  border-radius:50%; border:3px solid #743427; box-shadow:inset 0 0 0 3px #fff3b4,0 4px 0 #642e19; }
+.kp-hear { right:72.6%; } .kp-clear { left:72.6%; }
+.kp-player .kp-band { top:1.3%; right:12%; width:clamp(54px,8vw,14vh); }
+.kp-player :is(.kp-hear,.kp-clear,.kp-band) img { width:94%; height:94%; }
+.kp-player :is(.kp-hear,.kp-clear):disabled { filter:sepia(.22) saturate(.65) brightness(.82); cursor:default; }
+.kp-player button:active:not([data-note]) { scale:.93; }
+@media (prefers-reduced-motion:no-preference) {
+  html:not(.reduced-motion) .kp-player[data-mode=solved] :is(.kp-bear,.kp-cat) { animation:kp-joy .53s ease-in-out 2 alternate; }
+  html:not(.reduced-motion) .kp-player[data-mode=solved] .kp-bear { animation-delay:.19s; }
+  @keyframes kp-joy { 0%,100% { translate:0 0; } 48% { translate:0 -9%; rotate:-6deg; } }
+}
+@media (orientation:portrait) {
+  .kp-wood { left:1%; width:98%; bottom:8%; height:43%; }
+  .kp-cat,.kp-bear { bottom:48%; height:19%; width:31%; }
+  .kp-card { width:64%; left:18%; top:14%; height:17%; }
+  .kp-token { width:9vw; } .kp-player .kp-black { min-width:0; width:7.4%; }
+  .kp-hear { right:82.5%; } .kp-clear { left:82.5%; }
+  .kp-player .kp-band { right:41%; }
+}
+
+.next-home .next-more .next-signpost.has-cone { transform:rotate(-3deg); }
+.next-home .next-more .next-signpost.has-cone img:first-child { position:absolute; left:-23%; width:94%; }
+.next-home .next-more .next-signpost.has-cone .next-sign-cone {
+  position:absolute; left:53%; bottom:2%; width:61%; height:86%; transform:rotate(15deg);
+  filter:drop-shadow(0 1px 1px #69412b70);
+}
+.next-place--ba .next-toran {
+  position:absolute; left:10%; top:27.8%; width:80%; height:13.6%; pointer-events:none;
+  filter:drop-shadow(0 1px 1px #5d291a77);
+}
+.next-place--ba .next-toran img { position:absolute; width:6.85%; height:auto; aspect-ratio:1; translate:-50% -50%; }
+.next-place--ba .next-toran img:nth-child(5n+3) { filter:hue-rotate(-38deg); transform:scale(1.12); }
+.next-place--ba .next-toran img:nth-child(2n) { filter:hue-rotate(13deg) brightness(1.13); }
+@media (orientation:landscape) and (max-height:500px) {
+  .next-home .next-more .next-signpost.has-cone { width:86%;height:75%;left:7%; }
 }

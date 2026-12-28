@@ -7,6 +7,8 @@
 // part"). The order is first shown, then asked ("what comes next?"), then from
 // memory. Pure logic, no DOM, so it is tested.
 
+import { cleanTrace } from './aarti-path.js';
+
 export const PUJA_STEPS = Object.freeze(['diya', 'agarbatti', 'aarti']);
 
 /** The steps in the room: the agarbatti joins once its painting is in. */
@@ -60,15 +62,32 @@ function todayRecord(value) {
   // A save from the Dec 9 puja: its diya was lit from the flowers step on.
   else did = (Math.floor(Number(value.step)) || 0) > DEC9_STEPS.indexOf('diya') ? ['diya'] : [];
   const offered = (Array.isArray(value.offered) ? value.offered : []).filter((m) => m === 'ganpati' || m === 'hanuman');
+  const bhog = [...new Set((Array.isArray(value.bhog) ? value.bhog : []).filter(m => m === 'ganpati' || m === 'hanuman'))];
+  const extra = {};
+  for (const id of new Set(offered)) {
+    const n = Math.min(3, Math.floor(Number(value.flowers?.[id]) || 0));
+    if (n > 1) extra[id] = n;
+  }
   const shared = (Array.isArray(value.shared) ? value.shared : []).filter((p) => p === 'rayna' || p === 'dada' || p === 'ba');
-  return { day: value.day, step: dec9Step(did, complete), did, offered: [...new Set(offered)], shared: [...new Set(shared)], complete };
+  // A child's last circle is finished even if the music or family handoff is
+  // interrupted. Only add fields for a visit with real progress, so old
+  // checkpoints and old exports retain their shape.
+  const rounds = !complete && did.includes('diya') && did.includes('agarbatti')
+    ? Math.max(0, Math.min(3, Math.floor(Number(value.rounds)) || 0)) : 0;
+  const trail = rounds ? cleanTrace(value.trail) : [];
+  const helped = !complete && Array.isArray(value.helped) ? PUJA_STEPS.filter(s => value.helped.includes(s)) : [];
+  return { day: value.day, step: dec9Step(did, complete), did, offered: [...new Set(offered)], shared: [...new Set(shared)], complete,
+    ...(Object.keys(extra).length ? { flowers: extra } : {}), ...(bhog.length ? { bhog } : {}),
+    ...(trail.length ? { trail } : {}), ...(rounds ? { rounds } : {}), ...(helped.length ? { helped } : {}) };
 }
 
 /** Progress to carry back into the room on the same day (or a fresh start). */
 export function resumeFor(record, day) {
   const today = record.today;
   if (!today || today.day !== day) return { day, did: [], offered: [], shared: [], complete: false };
-  return { day, did: [...today.did], offered: [...today.offered], shared: [...today.shared], complete: today.complete };
+  return { day, did: [...today.did], offered: [...today.offered], shared: [...today.shared], complete: today.complete,
+    ...(today.flowers ? { flowers: { ...today.flowers } } : {}), ...(today.bhog?.length ? { bhog: [...today.bhog] } : {}),
+    ...(today.trail?.length ? { trail: cleanTrace(today.trail) } : {}), ...(today.rounds ? { rounds: today.rounds } : {}), ...(today.helped?.length ? { helped: [...today.helped] } : {}) };
 }
 
 /**
@@ -76,7 +95,7 @@ export function resumeFor(record, day) {
  * and the ladder. Two finished pujas move her from being shown to being asked;
  * two more where she needed help at most once move her to doing it from memory.
  */
-export function finishPuja(record, day, helpedSteps, { offered = [], shared = [] } = {}) {
+export function finishPuja(record, day, helpedSteps, { offered = [], shared = [], flowers, bhog } = {}) {
   const r = pujaRecord(record);
   const helped = Math.max(0, Number(helpedSteps) || 0);
   const firstToday = !r.days.includes(day);
@@ -92,7 +111,7 @@ export function finishPuja(record, day, helpedSteps, { offered = [], shared = []
   }
   const result = {
     level, clean, done: r.done + 1, days, kanha: r.kanha, surprises: r.surprises,
-    today: todayRecord({ day, complete: true, offered, shared }),
+    today: todayRecord({ day, complete: true, offered, shared, flowers, bhog }),
   };
   return { record: result, firstToday, promoted, byHeart: r.level === TOP_LEVEL && helped === 0 };
 }
@@ -122,7 +141,7 @@ export function loopCount(points, minStep = 7) {
 /** Touches of the thali that are not a circle (a tap, a push, a scribble, a held
  * finger) before Dada's hand helps hers round: each is shown, none counts against
  * her, and after this many each touch goes round with his help (Dec 10). */
-export const AARTI_HELP_AFTER = 4;
+export const AARTI_HELP_AFTER = 3;
 
 export function headingTurn(points, minStep = 7) {
   const kept = [];

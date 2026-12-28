@@ -23,4 +23,11 @@ export const listenBetter = (ear, { slips = 0, shown = false } = {}) => whole(ea
 /** Her own taps, in her own time, but never with a hole in it from looking for somebody. */
 export function song(taps) { let at = 0; return taps.map((t, i) => ({ who: t.who, at: i ? at += Math.max(120, Math.min(820, t.at - taps[i - 1].at)) : 0 })); }
 export const evenly = (order, step = STEP) => order.map((who, i) => ({ who, at: i * step }));
-export function restoredEar(raw) { const s = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}; return { v: 1, ear: whole(s.ear, EARS), tunes: whole(s.tunes, 1e6), best: whole(s.best, MOST) }; }
+// A rolling strip of six marks made by the player. Intervals are stored
+// relative to one another and only within this saved world.
+export function keyMarks(list) {
+  return (Array.isArray(list) ? list : []).slice(-6)
+    .filter(m => Number.isInteger(m?.n) && m.n >= 0 && m.n <= 12)
+    .map((m, i) => ({ n: m.n, gap: i ? Math.max(130, whole(m.gap, 960)) : 0 }));
+}
+export function restoredEar(raw) { const s = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}; return { v: 1, ear: whole(s.ear, EARS), tunes: whole(s.tunes, 1e6), best: whole(s.best, MOST), ...(s.keys?.length ? { keys: keyMarks(s.keys) } : {}) }; }

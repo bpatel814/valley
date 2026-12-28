@@ -30,6 +30,14 @@ export function catLayout(W, H, { door = false } = {}) {
     L.door = [.071, .24, .155, .4415];
     L.frames = [0, 1, 2, 3].map(i => box(W * (.27 + i * .115), H * .035 + (i % 2) * 8, H * .115, H * .115));
     L.big = { foot: box(W * .40, H * .03, H * .70, H * .94), face: box(W * .115, H * .17, H * .50, H * .50), seat: box(W * .095, H * .572, W * .62, H * .6) };
+    if (H <= 575) {
+      const side = W * .228;
+      L.big.face = box(side - H * .22, H * .20, H * .44, H * .44);
+      L.big.seat = box(side - Math.max(112, H * .29), H * .565, W * .54, H * .55);
+      L.big.foot = box(W * .57 - H * .33, H * .055, H * .66, H * .89);
+    } else if (W < 1.42 * H) {
+      L.big.foot = box(W * .39, H * .065, H * .65, H * .87);
+    }
     L.stage = { x: W * .5, y: H * .93, h: H * .80 }; L.card = { x: W * .47, y: H * .60, size: H * .46 };
   }
     // The opening of the painted doorway, in page pixels, whatever part of the room the screen shows.

@@ -87,6 +87,8 @@ export class Friends extends Riders {
     for (const id of this.seen.keys()) if (!ids.has(id)) this.seen.delete(id);
     rides.only(ids); const size = Math.min(f.width, f.height); rides.stamps = page.stamps.map(stamp => ({ id: stamp.id, stamp, x: f.x + stamp.x * f.width, y: f.y + stamp.y * f.height, r: stamp.size * size * .34 })); this.wake();
     // Clean paper again, by keeping a picture or taking it all back: there is room for a star.
+    if (this.empty()) this.painting = false;
+    else if (page.stamps.length && !this.painting) this.freePaint();
     const clean = this.empty() && this.starry(); if (clean && this.clean === false && !this.sky) this.later(1500, () => this.hangStars()); this.clean = clean;
   }
 
@@ -118,7 +120,7 @@ export class Friends extends Riders {
     const h = this.held; if (!h) return; this.held = null; h.stop(); const { r } = h; r.sway = 0;
     if (h.out && !taken) { this.away(r); if (!this.rides.riders.length) this.crew.in = [r.who]; this.queue(); this.sound('whoosh'); return; }
     this.bodies.get(r)?.node.classList.remove('is-going');
-    if (h.far < 12 && !taken) { if (this.rides.calm) this.rides.toss(r); else this.rides.poke(r); this.sound(WHO[r.who].voice); if (!this.sky) this.later(1100, () => this.hangStars()); }
+    if (h.far < 12 && !taken) { if (this.rides.calm) this.rides.toss(r); else this.rides.poke(r); this.sound(WHO[r.who].voice); if (!this.sky) { this.painting = false; this.later(1100, () => this.hangStars()); } }
     else { const [ax, ay, at] = h.trail[0], [bx, by, bt] = h.trail.at(-1), ms = taken || performance.now() - bt > 80 ? Infinity : Math.max(16, bt - at); this.rides.toss(r, (bx - ax) / ms * 1000, (by - ay) / ms * 1000); }
     this.wake();
   }
@@ -163,7 +165,7 @@ export class Friends extends Riders {
   // ---- stars to ride to
   empty() { const page = this.room._document; return !page.strokes.length && !page.stamps.length; }
   /** Paper a star can hang over: hers to draw on, with somebody there to ride. */
-  starry() { const { room } = this; return room._mode !== 'stamp' && room._document.paper !== 'winter-tree' && this.crew.on.length > 0; }
+  starry() { const { room } = this; return !this.painting && room._mode !== 'stamp' && room._document.paper !== 'winter-tree' && this.crew.on.length > 0; }
   /** Until he has been to the stars twice there is only the paper, her crayons, him and them. Then the rest comes. */
   first(on) { this.room.root?.classList?.toggle?.('is-first', on); }
   later(ms, fn) { const id = setTimeout(() => { this.timers.delete(id); if (this.alive) fn(); }, ms); (this.timers ||= new Set()).add(id); }
@@ -182,9 +184,25 @@ export class Friends extends Riders {
     const { sky } = this; if (!sky || !track) return; const at = sky.stars.map(s => [s.x, s.y]);
     for (const i of through(track, at, this.rides.k)) { const s = sky.stars[i]; sky.hit = true; if (s.lit) continue; s.lit = true; s.node.classList.add('is-lit'); this.note(sky.stars.filter(q => q.lit).length / 10, .7, true); }
   }
+  // A ride can become the first part of a picture. Release the claim on its ink
+  // before the victory timer fires. Clearing or saving the paper invites stars back.
+  freePaint() {
+    this.painting = true;
+    this.clearSky();
+    if (this.mine.length) { this.mine.length = 0; this.keep(); }
+  }
   drew(track, id = null) {
-    const { sky } = this; if (!sky || !track) return; this.light(track);
-    if (sky.hit) { sky.lines++; sky.elsewhere = 0; sky.track = track; if (id) this.mine.push(id); } else if (++sky.elsewhere >= ELSEWHERE + (sky.lines ? 1 : 0)) this.clearSky();
+    const { sky } = this;
+    if (!track || this.painting) return;
+    if (!sky || sky.won) { this.freePaint(); return; }
+    this.light(track);
+    const { xs, ys, length } = track;
+    const loop = xs && length > 100 * this.rides.k &&
+      Math.hypot(xs[0] - xs.at(-1), ys[0] - ys.at(-1)) < Math.min(length * .15, 40 * this.rides.k);
+    if ((!sky.hit && this.mine.length) || (loop && sky.stars.length === 1)) {
+      this.freePaint(); return;
+    }
+    if (sky.hit) { sky.lines++; sky.elsewhere = 0; sky.track = track; if (id) this.mine.push(id); } else if (++sky.elsewhere >= ELSEWHERE + (sky.lines ? 1 : 0)) { this.freePaint(); return; }
     if (this.rides.calm) for (const s of sky.stars) if (s.lit) this.take(s, this.rides.riders[0]);
   }
   /** Whoever comes by one has it, however he got there: along her line, off the end of it, or because
@@ -194,7 +212,7 @@ export class Friends extends Riders {
     for (const r of rides.riders) for (const s of sky.stars) if (!s.got && Math.min(Math.hypot(r.x - s.x, r.y - s.y), Math.hypot(r.x - Math.sin(r.rot) * foot - s.x, r.y + Math.cos(r.rot) * foot - s.y)) < REACH * k) this.take(s, r);
     // Her line went through it and he did not get that far: it comes to him.
     if (!this.room.pen?.drawing && !rides.busy) for (const s of sky.stars) if (s.lit && !s.got) { this.take(s, rides.riders[0]); break; }
-    if (sky.stars.every(s => s.got) && !this.room.pen?.drawing && !this.room._liveStroke) { sky.won = true; this.later(500, () => this.won()); }
+    if (sky.stars.every(s => s.got) && !this.room.pen?.drawing && !this.room._liveStroke) { sky.won = true; this.later(500, () => { if (this.sky === sky) this.won(); }); }
   }
   take(s, r) {
     const { sky } = this, n = sky.stars.filter(q => q.got).length; if (s.got) return; s.got = true; s.node.classList.add('is-got'); setTimeout(() => s.node.remove(), 420); this.note((n + 2) / 10, 1, true); const body = this.bodies.get(r); if (!body) return;
@@ -204,7 +222,7 @@ export class Friends extends Riders {
   won() {
     const { sky, rides } = this; if (!sky) return; const n = sky.stars.length, one = sky.lines === 1 && !!sky.track && !sky.track.dot; this.sky = null; if (++this.done > 1) this.first(false);
     for (const r of rides.riders) { const crown = this.bodies.get(r)?.crown; if (crown) { crown.classList.add('is-off'); this.bodies.get(r).crown = null; setTimeout(() => crown.remove(), 900); } if (!rides.calm && r.mode === 'line') rides.poke(r); }
-    if (one && n > 1) this.glitter(sky.track); this.sound('magic_tada'); this.later(2100, () => this.tidy());
+    if (one && n > 1) this.glitter(sky.track); this.sound('magic_tada'); const claimed = this.mine.slice(); this.later(2100, () => this.tidy(claimed));
     const before = this.warm ? this.level : null; this.level = before === null ? Math.max(1, (this.kept?.level || 0) - 1) : nextLevel(sky.level, one ? 1 : Math.max(2, sky.lines)); this.warm = true;
     const was = restoredStars(this.kept), day = today(), log = was.log.day === day ? was.log : { rides: 0, best: 0 }; this.kept = { ...was, level: Math.max(was.level, this.level), shapes: was.shapes + 1, log: { day, rides: log.rides + 1, best: one ? Math.max(log.best, n) : log.best } }; this.keep(); bus.emit('paint:stars', { n, one });
     void Promise.resolve(this.say_('mkt_count_' + n)).then(() => { if (this.alive && one && n > 1) this.tell_('paint_one'); });
@@ -215,13 +233,18 @@ export class Friends extends Riders {
   keep() { this.kept = { ...restoredStars(this.kept), lines: this.mine.slice(-4) }; void db.put('kv', STARS_SAVE, this.kept).catch(() => {}); }
   /** The ride is over and the line she made for it goes up as stars, so the paper is clean for the next
    * one and never a tangle. What she painted by herself is never touched. */
-  tidy() {
-    const { room, rides } = this; if (room.pen?.drawing || room._inputBlocked()) { this.later(700, () => this.tidy()); return; }
-    for (const id of this.mine.splice(0)) { const track = rides.tracks.get(id); if (track && !track.dot) this.glitter(track, true); room._letLineGo?.(id); } this.keep();
+  tidy(claimed) {
+    if (this.painting || !claimed.length || !claimed.every(id => this.mine.includes(id))) return;
+    const { room, rides } = this; if (room.pen?.drawing || room._inputBlocked()) { this.later(700, () => this.tidy(claimed)); return; }
+    if (room._document.stamps.length || room._document.strokes.some(s => !claimed.includes(s.id))) {
+      this.freePaint(); return;
+    }
+    this.mine = this.mine.filter(id => !claimed.includes(id));
+    for (const id of claimed) { const track = rides.tracks.get(id); if (track && !track.dot) this.glitter(track, true); room._letLineGo?.(id); } this.keep();
   }
   /** Her whole line shines once, from where it begins to where it ends. */
   glitter(track, away = false) {
-    const n = Math.min(26, Math.round(track.length / (46 * this.rides.k))); for (let i = 0; i <= n; i++) { const [x, y] = spotOn(track, track.length * i / n), dot = el('span', away ? 'paint-glint is-up' : 'paint-glint'); dot.style.left = x + 'px'; dot.style.top = y + 'px'; dot.style.animationDelay = i * (away ? 14 : 34) + 'ms'; this.layer.append(dot); setTimeout(() => dot.remove(), 1500 + i * 34); }
+    const n = Math.max(1, Math.min(26, Math.round(track.length / (46 * this.rides.k)))); for (let i = 0; i <= n; i++) { const [x, y] = spotOn(track, track.length * i / n), dot = el('span', away ? 'paint-glint is-up' : 'paint-glint'); dot.style.left = x + 'px'; dot.style.top = y + 'px'; dot.style.animationDelay = i * (away ? 14 : 34) + 'ms'; this.layer.append(dot); setTimeout(() => dot.remove(), 1500 + i * 34); }
   }
   /** She is painting something of her own, or nobody is here to ride. */
   clearSky() { const { sky } = this; this.hush(); this.sky = null; this.leads = false; this.first(false); if (!sky) return; for (const s of sky.stars) if (!s.got) { s.node.classList.add('is-away'); setTimeout(() => s.node.remove(), 700); } for (const body of this.bodies.values()) { body.crown?.remove(); body.crown = null; } }

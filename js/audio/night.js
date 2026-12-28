@@ -3,7 +3,7 @@ import { context, effectsInput, effectsGain, ensure, isMuted } from './sfx.js';
 import bus from '../world/bus.js';
 
 let field;
-export function lantern(onGoodnight) {
+export function lantern(onGoodnight, { gain = 1 } = {}) {
   let live = true, source, volume;
   const ctx = ensure();
   const quiet = () => !live || isMuted() || document.hidden;
@@ -32,6 +32,7 @@ export function lantern(onGoodnight) {
       source = ctx.createBufferSource();
       source.buffer = buffer;
       volume = ctx.createGain();
+      volume.gain.value = Math.max(0, Math.min(1, gain));
       source.connect(volume).connect(effectsInput());
       source.onended = () => { source.disconnect(); volume.disconnect(); };
       source.start();

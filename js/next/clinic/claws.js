@@ -5,6 +5,7 @@ import sfx from '../../audio/sfx.js';
 import { prefersReducedMotion } from '../../world/scene.js';
 import { pictureOf } from '../entry.js';
 import { carry } from '../carry.js';
+import { onPress } from '../shop/press.js';
 import { Paper, printMarks } from '../shop/paper.js';
 
 const ART = 'assets/art/final/', PAW = ART + 'next/clinic/kitten-paw.webp';
@@ -58,9 +59,9 @@ export function openClaws(root, { marks = [], onDone, onChange = () => {} }) {
   let last = null; carry(file, { over, start: () => { sfx.play('tap'); last = null; }, move: (x, y) => { const p = at(x, y); if (last) rub(clawAt(...p, 1.4), Math.min(90, Math.hypot(p[0] - last[0], p[1] - last[1])) / FILE_PASS); last = p; }, tap: () => { const i = filed.findIndex(f => f < 1); if (i < 0) return; for (let k = 0; k < 6; k++) later(() => rub(i, .18), k * 90); } });
 
   // ---- the paint
-  const pots = POLISH.map((c, i) => { const b = press('kc-pot' + (i ? '' : ' is-on'), 'Colour ' + (i + 1), bottle(c)); b.addEventListener('click', () => { paper.color = c; pots.forEach(p => p.classList.toggle('is-on', p === b)); sfx.play('brush_load'); }); return b; });
+  const pots = POLISH.map((c, i) => { const b = press('kc-pot' + (i ? '' : ' is-on'), 'Colour ' + (i + 1), bottle(c)); onPress(b, () => { paper.color = c; pots.forEach(p => p.classList.toggle('is-on', p === b)); sfx.play('brush_load'); }); return b; });
   const done = press('kc-done', 'All done, show her'); done.append(pictureOf(ART + 'next/clinic/kitten-nibble.webp'));
-  done.addEventListener('click', () => { if (!alive) return; const painted = paper.marks.map(m => ({ ...m, p: m.p.map(q => [...q]) })); close(); onDone({ marks: painted, soaked, filed: filed.filter(f => f >= 1).length }); });
+  onPress(done, () => { if (!alive) return; const painted = paper.marks.map(m => ({ ...m, p: m.p.map(q => [...q]) })); close(); onDone({ marks: painted, soaked, filed: filed.filter(f => f >= 1).length }); });
   const left = make('div', 'kc-side is-left'), right = make('div', 'kc-side is-right'); left.append(bowl, file); right.append(...pots);
   view.append(table, left, right, done); root.append(view);
   paper = new Paper(ink, { marks, color: POLISH[0], width: 34, brush: true, onChange: now => { done.classList.toggle('is-ready', now.length > 0); onChange(now); } }); done.classList.toggle('is-ready', marks.length > 0);

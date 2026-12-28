@@ -68,7 +68,7 @@ export function things(raw = {}, own = 'RAYNA') {
   for (const n of cleanNotes(raw[BOAT_SAVE]?.found, n => PLACES.includes(n.place) ? { place: n.place } : null)) add('boat', n.at, n.at, 5, { place: n.place });
   const written = normaliseWriting(raw[WRITING_KEY]).words, ofBa = restoredBa(raw[BA_SAVE]).did, inkOf = e => light(e.marks.strokes.map(q => ({ c: COLOR.test(q.color) ? q.color : '#873860', p: q.points.map(p => { const [x, y] = Array.isArray(p) ? p : [p.x, p.y]; return [Math.round(x / e.marks.h * 1000), Math.round(y / e.marks.h * 1000)]; }) })));
   // A word she gave somebody at Ba's house, on the tag she wrote herself.
-  for (const n of ofBa) { const ink = n.word && written[n.word]?.recent.at(-1); add('ba', n.at, n.at, n.what === 'word' ? COMES[n.word] ? 6 : 8 : 4, { what: n.what, who: n.who || '', word: n.word || '', ...(ink ? { wide: ink.marks.w / ink.marks.h, marks: inkOf(ink) } : {}) }); }
+  for (const n of ofBa) { const ink = n.word && written[n.word]?.recent.at(-1); add('ba', n.at, n.at, n.what === 'word' ? COMES[n.word] ? 6 : 8 : 4, { what: n.what, who: n.who || '', word: n.word || '', ...(n.trail?.length ? { marks: [{ c: '#ffbb39', p: n.trail }] } : {}), ...(ink ? { wide: ink.marks.w / ink.marks.h, marks: inkOf(ink) } : {}) }); }
   // Her words only know their day, not their hour. They stand at the start of it.
   const worn = new Set(ofBa.filter(n => n.word).map(n => n.word + today(n.at)));
   for (const [word, w] of Object.entries(written)) for (const e of w.recent) if (word === own || !worn.has(word + e.day)) add('word', word + '-' + e.day, Date.parse(e.day + 'T00:01:00'), 2, { word, name: word === own, wide: e.marks.w / e.marks.h, marks: inkOf(e) });
@@ -88,7 +88,8 @@ export function bookOf(list, most = MOST, told = []) {
   for (const t of rest) { const had = best.get(kin(t)); if (!had || t.silly > had.silly || (t.silly === had.silly && t.at > had.at)) best.set(kin(t), t); }
   if (!best.size) return name ? { pages: [{ ...name }], name, silly: 0 } : null;
   const order = [...best.values()].sort((a, b) => worth(b) - worth(a) || b.at - a.at), drawn = order.find(t => ['rangoli', 'picture', 'along', 'way', 'kite', 'chase'].includes(t.kind)), taken = [];
-  for (const t of [order[0], drawn, ...order]) if (t && !taken.includes(t) && taken.length < most && taken.filter(x => x.kind === t.kind).length < 2) taken.push(t);
+  const prayer = order.find(t => t.kind === 'ba' && t.what === 'aarti');
+  for (const t of [order[0], drawn, prayer, ...order]) if (t && !taken.includes(t) && taken.length < most && taken.filter(x => x.kind === t.kind).length < 2) taken.push(t);
   const pages = taken.sort((a, b) => a.at - b.at), silly = pages.reduce((n, p, i) => p.silly > pages[n].silly ? i : n, 0);
   return { pages, name, silly };
 }

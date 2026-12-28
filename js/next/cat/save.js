@@ -1,14 +1,14 @@
 // The cookie mystery, saved. One new kv key; the older cat rooms keep their own.
 import db from '../../state/db.js';
 import { cleanMarks } from '../shop/save.js';
-import { IDS, PLAN_IDS, COOKIES } from './plan.js';
+import { IDS, PLAN_IDS, COOKIES, nestOf, crumbsOn, thieves } from './plan.js';
 
 export const CAT_SAVE = 'next:cat-mystery:v1';
 export const MAX_CAUGHT = 12, FOOT_POINTS = 3000, FRAME_POINTS = 1200;
 export const PHASES = ['paint', 'ready', 'look', 'tickle', 'joke'];
 const ids = (v, max = 5) => (Array.isArray(v) ? v : []).filter((id, i, a) => IDS.includes(id) && a.indexOf(id) === i).slice(0, max);
 const id = v => IDS.includes(v) ? v : null;
-const count = v => Math.max(0, Math.floor(Number(v)) || 0);
+const count = v => Number.isFinite(+v) ? Math.max(0, Math.floor(+v)) : 0;
 
 export function cleanCase(c) {
   if (!c || typeof c !== 'object') return null;
@@ -22,6 +22,19 @@ export function restoredCat(raw) {
   for (const id of IDS) { const m = cleanMarks(s.feet?.[id], FOOT_POINTS); if (m.length) feet[id] = m; }
   const c = cleanCase(s.now?.case);
   const now = c && PHASES.includes(s.now.phase) ? { case: c, phase: s.now.phase, painted: ids(s.now.painted), tested: ids(s.now.tested), eaten: Math.min(COOKIES - 1, count(s.now.eaten)), planSeen: s.now.planSeen === true, found: ids(s.now.found).filter(id => id === c.thief || id === c.second), hit: id(s.now.hit) } : null;
+  if (now) {
+    // An interrupted pair must always have a thief left to find.
+    const left = thieves(c).filter(x => !now.found.includes(x));
+    if (!left.length) now.found = [];
+    if (['tickle', 'joke'].includes(now.phase) && !left.includes(now.hit)) now.hit = left[0] || c.thief;
+    if (now.phase === 'look' && s.now.nest && !now.found.length && !now.planSeen) {
+      now.nest = nestOf(c, s.now.nest).clue;
+    }
+    if (now.phase === 'tickle' && Array.isArray(s.now.brushed)) {
+      const spots = crumbsOn(c, now.hit);
+      now.brushed = spots.map((_, i) => i).filter(i => s.now.brushed.includes(i)).slice(0, spots.length - 1);
+    }
+  }
   return {
     v: 1, solved: count(s.solved), first: count(s.first), feet,
     caught: (Array.isArray(s.caught) ? s.caught : []).filter(x => IDS.includes(x?.who)).slice(-MAX_CAUGHT).map(x => ({ who: x.who, marks: cleanMarks(x.marks, FRAME_POINTS), at: Number(x.at) || 0, joke: x.joke === 'jokeb-' + x.who ? x.joke : 'joke-' + x.who })),

@@ -12,7 +12,7 @@ export const HOME_PLACES = Object.freeze([
   { id: 'shop', route: 'corner-shop', label: 'Rayna’s shop', sound: 'chime' },
   { id: 'draw', route: 'draw-along', was: 'bridge', looks: 'bridge', label: 'Draw a picture', sound: 'pop', line: 'ui_lets_draw' },
   { id: 'names', route: 'words-room', label: 'Write a name with the unicorn', sound: 'sparkle', line: 'ui_write_your_name' },
-  { id: 'ba', route: 'ba-house', looks: 'grandma', label: 'Visit Ba', sound: 'door', line: 'halloween_ba_knock' },
+  { id: 'ba', route: 'ba-house', looks: 'grandma', label: 'Aarti with Ba · મંદિર', sound: 'mandir_bell', params: Object.freeze({ visit: 'mandir' }) },
 ].map(Object.freeze));
 
 // Down the road, by the water: Bear and his bridge, the cat, the book and the band.
@@ -54,11 +54,11 @@ export const EXTRAS_PER_PAGE = 6;
 export const PAGES = Object.freeze({
   wide: { w: 1180, h: 820,
     home: {
-      shop: { x: 596, foot: 612, w: 440, h: 418 }, customer: { x: 326, foot: 632, w: 168, h: 232 },
-      ba: { x: 118, foot: 456, w: 222, h: 201 }, tree: { x: 298, foot: 384, w: 140, h: 184 }, hers: { x: 954, foot: 402, w: 142, h: 172 },
-      draw: { x: 158, foot: 784, w: 240, h: 188 }, names: { x: 836, foot: 794, w: 190, h: 182 },
-      caller: { x: 578, foot: 804, w: 186, h: 228 }, party3: { x: 976, foot: 612, w: 132, h: 122 }, visitor: { x: 968, foot: 600, w: 128, h: 176 },
-      moon: { x: 930, foot: 208, w: 98, h: 117 }, party: { x: 556, foot: 812, w: 214, h: 200 }, party2: { x: 356, foot: 810, w: 140, h: 130 }, nap: { x: 770, foot: 650, w: 104, h: 84 },
+      shop: { x: 562, foot: 579, w: 434, h: 412 }, customer: { x: 798, foot: 550, w: 126, h: 174, flip: true },
+      ba: { x: 168, foot: 435, w: 273, h: 259 }, tree: { x: 318, foot: 215, w: 90, h: 118 }, hers: { x: 954, foot: 402, w: 142, h: 172 },
+      draw: { x: 166, foot: 747, w: 279, h: 218 }, names: { x: 834, foot: 786, w: 214, h: 203 },
+      caller: { x: 578, foot: 805, w: 177, h: 207 }, party3: { x: 976, foot: 565, w: 132, h: 122 }, visitor: { x: 968, foot: 600, w: 128, h: 176 },
+      moon: { x: 930, foot: 208, w: 98, h: 117 }, party: { x: 556, foot: 812, w: 214, h: 200 }, party2: { x: 379, foot: 810, w: 132, h: 122 }, nap: { x: 770, foot: 650, w: 104, h: 84 },
     },
     creek: {
       way: { x: 196, foot: 530, w: 262, h: 232 }, music: { x: 590, foot: 486, w: 284, h: 268 },
@@ -78,8 +78,8 @@ export const PAGES = Object.freeze({
       shop: { x: 420, foot: 766, w: 462, h: 438 }, customer: { x: 706, foot: 774, w: 172, h: 238, flip: true },
       ba: { x: 101, foot: 520, w: 194, h: 176 }, tree: { x: 94, foot: 748, w: 142, h: 187 }, hers: { x: 734, foot: 482, w: 134, h: 162 },
       draw: { x: 162, foot: 1016, w: 268, h: 210 }, names: { x: 610, foot: 1024, w: 222, h: 214 },
-      caller: { x: 392, foot: 1168, w: 208, h: 244 }, party3: { x: 716, foot: 1160, w: 150, h: 139 }, visitor: { x: 712, foot: 1162, w: 116, h: 152 },
-      moon: { x: 596, foot: 236, w: 100, h: 119 }, party: { x: 396, foot: 1168, w: 232, h: 216 }, party2: { x: 122, foot: 1160, w: 150, h: 139 }, nap: { x: 388, foot: 866, w: 120, h: 92 },
+      caller: { x: 396, foot: 1168, w: 185, h: 226 }, party3: { x: 716, foot: 1168, w: 148, h: 134 }, visitor: { x: 712, foot: 1162, w: 116, h: 152 },
+      moon: { x: 596, foot: 236, w: 100, h: 119 }, party: { x: 396, foot: 1168, w: 232, h: 216 }, party2: { x: 122, foot: 1168, w: 148, h: 134 }, nap: { x: 388, foot: 866, w: 120, h: 92 },
     },
     creek: {
       way: { x: 182, foot: 540, w: 272, h: 241 }, music: { x: 584, foot: 562, w: 330, h: 312 },
@@ -116,11 +116,11 @@ export const PAGES = Object.freeze({
     grid: { columns: 2, top: 260, w: 124, h: 124 } },
   short: { w: 844, h: 390,
     home: {
-      shop: { x: 426, foot: 300, w: 224, h: 213 }, customer: { x: 284, foot: 314, w: 88, h: 122 },
-      ba: { x: 92, foot: 226, w: 132, h: 119 }, tree: { x: 200, foot: 190, w: 72, h: 94 }, hers: { x: 702, foot: 178, w: 74, h: 90 },
-      draw: { x: 92, foot: 374, w: 130, h: 102 }, names: { x: 566, foot: 384, w: 102, h: 98 },
-      caller: { x: 408, foot: 386, w: 96, h: 116 }, party3: { x: 680, foot: 298, w: 80, h: 74 }, visitor: { x: 672, foot: 292, w: 78, h: 106 },
-      moon: { x: 590, foot: 100, w: 64, h: 76 }, party: { x: 404, foot: 388, w: 96, h: 90 }, party2: { x: 232, foot: 388, w: 80, h: 74 }, nap: { x: 498, foot: 372, w: 64, h: 60 },
+      shop: { x: 406, foot: 275, w: 249, h: 236 }, customer: { x: 546, foot: 264, w: 72, h: 100, flip: true },
+      ba: { x: 139, foot: 197, w: 158, h: 149 }, tree: { x: 245, foot: 100, w: 72, h: 94 }, hers: { x: 702, foot: 178, w: 74, h: 90 },
+      draw: { x: 134, foot: 368, w: 159, h: 125 }, names: { x: 600, foot: 378, w: 131, h: 124 },
+      caller: { x: 408, foot: 386, w: 92, h: 101 }, party3: { x: 710, foot: 270, w: 78, h: 74 }, visitor: { x: 704, foot: 294, w: 72, h: 96 },
+      moon: { x: 552, foot: 84, w: 64, h: 76 }, party: { x: 404, foot: 388, w: 96, h: 90 }, party2: { x: 266, foot: 388, w: 80, h: 74 }, nap: { x: 498, foot: 372, w: 64, h: 60 },
     },
     creek: {
       way: { x: 156, foot: 246, w: 144, h: 128 }, music: { x: 400, foot: 236, w: 150, h: 142 },

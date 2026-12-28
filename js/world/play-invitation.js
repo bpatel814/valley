@@ -20,12 +20,22 @@ export function shouldInvitePlay(screen, doc = globalThis.document, win = global
 // take a tap through; Play itself, the sound button and the gear never do.
 const THROUGH = ['[data-destination]', '.valley-family-visitor', '.valley-keepsake-tree']
   .flatMap(door => ['.valley-home ', '.next-home .is-here '].map(home => '.screen:not(.is-leaving) ' + home + door)).join(', ');
+// The guest carries the counter's action. A painted sign and its arrow
+// are one path. Scan only destinations in the current room.
+const ALSO = [
+  '.is-here .next-customer', '> .next-more:not([hidden])', '> .next-more:not([hidden]) .next-signpost',
+  '> .next-back:not([hidden])', '.is-here .next-moon:not([hidden])', '.is-here .next-hers',
+].map(part => '.screen:not(.is-leaving) .next-home ' + part).join(', ');
 export function doorUnderTap(doc, x, y) {
   let best = null, area = Infinity;
-  for (const el of doc.querySelectorAll?.(THROUGH) || []) {
+  for (const el of doc.querySelectorAll?.(THROUGH + ', ' + ALSO) || []) {
     const r = el.getBoundingClientRect();
     if (!(r.width > 1 && r.height > 1) || x < r.left || x > r.right || y < r.top || y > r.bottom) continue;
-    if (r.width * r.height < area) { best = el; area = r.width * r.height; }
+    if (el.nodeType && getComputedStyle(el).visibility !== 'visible') continue;
+    const destination = el.matches?.(ALSO) ? el.closest('button') : el;
+    if (destination && !destination.disabled && r.width * r.height < area) {
+      best = destination; area = r.width * r.height;
+    }
   }
   return best;
 }
@@ -39,6 +49,7 @@ export function mountPlayInvitation({ screen, doc = globalThis.document, win = g
   const previousFocus = doc.activeElement;
   const targets = [app, parentEntry].filter(Boolean).map(el => ({ el, inert: el.hasAttribute('inert') }));
   const cover = doc.createElement('div'); cover.className = 'play-entry-cover';
+  if (screen === 'next-home') cover.className += ' is-valley-road';
   cover.setAttribute('role', 'dialog'); cover.setAttribute('aria-modal', 'true');
   cover.setAttribute('aria-label', 'Continue playing');
   const play = doc.createElement('button'); play.type = 'button';

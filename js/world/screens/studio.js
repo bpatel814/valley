@@ -4,6 +4,7 @@ import { installControlCue } from '../control-cue.js';
 import { paintArrow, paintClose } from '../way-back.js';
 // Open Rainbow Studio: blank paper, child-led marks, stamps, undo, save, and remix.
 import { strokeWidthAt, makeSurface, copyPatch } from "../../engine/ink.js";
+import { onPress } from "../../next/shop/press.js";
 import { rainbowAt } from "../palette.js";
 import { crayon } from "../../next/crayon-box.js";
 import { nextHomeOn } from "../../next/pref.js";
@@ -102,6 +103,12 @@ function actionButton(icon, label, className, onTap, isActive) {
   const phraseKey = className?.split(/\s+/).includes('studio-tool') ? ({brush:'studio_brush',stamp:'studio_stamp'})[icon] || ''
     : ['studio-pictures','studio-dialog-pictures'].some(cls => className?.split(/\s+/).includes(cls)) ? 'studio_pictures' : '';
   installControlCue(button, { phraseKey, isActive });
+  // Chromium may suppress the click just after a drawn line. Keep the drag
+  // and confirmation handlers separate, but answer the next tool on lift.
+  if (/^studio-(tool|undo|save|clear|pictures|capacity-keep|page)\b/.test(className)) {
+    onPress(button, onTap);
+    return tapify(button);
+  }
   return tapify(button, onTap);
 }
 
@@ -863,7 +870,10 @@ export const studio = {
         this._appendStampPreview(button, item);
         this._installTrayDrag(button, item);
       }
-      tapify(button, () => this._pickChoice(isBrush ? "color" : "stamp", item.id));
+      if (isBrush) {
+        tapify(button);
+        onPress(button, () => this._pickChoice("color", item.id));
+      } else tapify(button, () => this._pickChoice("stamp", item.id));
       cells.push(button);
     }
     // Always six cells: the arrow and every tile keep their place while she pages.

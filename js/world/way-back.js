@@ -181,7 +181,7 @@ function installGuard() {
     shield(e);
   }, true);
   document.addEventListener('pointerdown', e => {
-    contacts.set(e.pointerId, { x: e.clientX, y: e.clientY, moved: 0, lastMove: -Infinity, door: onDoor(e.target) });
+    contacts.set(e.pointerId, { x: e.clientX, y: e.clientY, moved: 0, lastMove: -Infinity, door: onDoor(e.target), circle: !!e.target?.closest?.('.mandir-room.mandir-zone-on') });
   }, true);
   document.addEventListener('pointermove', e => {
     const c = contacts.get(e.pointerId);
@@ -192,7 +192,12 @@ function installGuard() {
   const end = e => {
     const c = contacts.get(e.pointerId);
     contacts.delete(e.pointerId);
-    if (c && !c.door && c.moved > MOVE_PX && now() - c.lastMove < MOVING_MS) lastStrokeEnd = now();
+    if (c && !c.door && c.moved > MOVE_PX && now() - c.lastMove < MOVING_MS) {
+      // A cancelled circle has no pen lift or follow-up click. A new touch
+      // can choose Ba's doorway sooner, without shortening paper protection.
+      const grace = c.circle && e.type === 'pointercancel' ? 150 : AFTER_STROKE_MS;
+      lastStrokeEnd = Math.max(lastStrokeEnd, now() + grace - AFTER_STROKE_MS);
+    }
   };
   document.addEventListener('pointerup', end, true);
   document.addEventListener('pointercancel', end, true);

@@ -33,21 +33,52 @@ export function setNow(fn) { nowFn = typeof fn === "function" ? fn : () => Date.
 
 export function now() { return nowFn(); }
 
-function minutes() { return settings.playMinutes(settings.get()); }
+function minutes() {
+  return settings.playMinutes(settings.get());
+}
 
 function storage() {
   if (temporaryDemo) return null;
   try { return globalThis.localStorage; } catch (_) { return null; }
 }
 
+// A browser may accept the game database yet refuse a localStorage
+// write. Keep just this world's clock through a refresh in the same tab.
+// If another window has since saved a different clock, that one wins.
+const tabKey = key => savedWorldStorageKey(key === TIMER_STORAGE_KEY ? 'rv:tab-clock:v1' : 'rv:tab-played:v1');
+function readClock(key) {
+  if (temporaryDemo) return null;
+  let raw = null;
+  try { raw = storage()?.getItem(key) ?? null; } catch { /* unavailable */ }
+  try {
+    const entry = JSON.parse(globalThis.sessionStorage?.getItem(tabKey(key)) || 'null');
+    if (entry && (entry.previous === raw || raw === null)) return entry.value;
+  } catch { /* tab storage also unavailable */ }
+  return raw;
+}
+function writeClock(key, value) {
+  if (temporaryDemo) return;
+  const store = storage(), tab = tabKey(key);
+  try {
+    if (store) {
+      store.setItem(key, value);
+      try { globalThis.sessionStorage?.removeItem(tab); } catch { /* nothing to clear */ }
+      return;
+    }
+  } catch { /* quota or disabled storage */ }
+  let previous = null;
+  try { previous = store?.getItem(key) ?? null; } catch { /* unavailable */ }
+  try { globalThis.sessionStorage?.setItem(tab, JSON.stringify({ previous, value })); }
+  catch { /* the current sitting still has its in-memory clock */ }
+}
 function persist() {
   if (!hasWriteAccess()) return;
-  try { storage()?.setItem(TIMER_STORAGE_KEY, JSON.stringify({ startedAt, breakLocked })); } catch (_) {}
+  writeClock(TIMER_STORAGE_KEY, JSON.stringify({ startedAt, breakLocked }));
 }
 function here(now = false) {
   played = nowFn(); if (!now && played - playedSaved < 15000 && played >= playedSaved) return;
   playedSaved = played; if (!hasWriteAccess()) return;
-  try { storage()?.setItem(LAST_PLAYED_KEY, String(played)); } catch (_) {}
+  writeClock(LAST_PLAYED_KEY, String(played));
 }
 
 function beginTicker(opts) {
@@ -91,11 +122,11 @@ export function restore(opts) {
   busy = false;
   idle = true;
   let saved;
-  try { saved = JSON.parse(storage()?.getItem(TIMER_STORAGE_KEY) ?? "null"); } catch (_) { return false; }
+  try { saved = JSON.parse(readClock(TIMER_STORAGE_KEY) ?? "null"); } catch (_) { return false; }
   const current = nowFn();
   if (!saved || !Number.isSafeInteger(saved.startedAt) || saved.startedAt <= 0 ||
       saved.startedAt > current || typeof saved.breakLocked !== "boolean") return false;
-  let last = 0; try { last = Number(storage()?.getItem(LAST_PLAYED_KEY)) || 0; } catch (_) { /* not known */ }
+  let last = 0; try { last = Number(readClock(LAST_PLAYED_KEY)) || 0; } catch (_) { /* not known */ }
   if (last > current || last < saved.startedAt) last = 0;
   if (isOver(saved.startedAt, last)) return false; // yesterday's, or long ago: she starts from nothing
   startedAt = saved.startedAt; played = last;
@@ -197,7 +228,11 @@ export function tick() {
     emit("session:calm", { elapsedMs: elapsedMs() });
   }
   if (!endFired && endDue()) {
-    if (busy) endPending = true;
+    if (busy) {
+      // A room may end its animation without emitting a stroke event. Ask the
+      // screen again even when it was busy the last time we looked.
+      if (!endPending) { endPending = true; emit("session:waiting", {}); }
+    }
     else { endFired = true; emit("session:end", { elapsedMs: elapsedMs() }); }
   }
 }

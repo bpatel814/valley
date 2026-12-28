@@ -4,6 +4,7 @@
 import { scenes } from './picture-scenes.js';
 import { gagArt } from '../data/drawing-gags.js';
 import sfx from '../audio/sfx.js';
+import { editFor, poseAt } from '../audio/show-cut.js';
 import { showClock, liveCues } from '../audio/show-clock.js';
 
 export async function preparePlay(play) {
@@ -77,7 +78,8 @@ export function at(ms, ...keys) {
 }
 
 export async function performPlay({ stage, play, images, art, letter, tag, sound, alive, still }) {
-  const { duration, paint } = scenes[play];
+  const { duration: original, paint } = scenes[play];
+  const cut = editFor(play, original), duration = cut.at(-1)[0];
   const cues = liveCues(scenes[play].cues);
   const canvas = document.createElement('canvas');
   const bounds = stage.getBoundingClientRect();
@@ -111,14 +113,15 @@ export async function performPlay({ stage, play, images, art, letter, tag, sound
   stage.dataset.play = play;
   stage.dataset.finished = 'false';
   while (alive()) {
-    const t = still ? duration : clock(performance.now());
+    const elapsed = still ? duration : clock(performance.now());
+    const t = poseAt(cut, elapsed);
     ctx.clearRect(-61,0,122,102);
     paint({t, body, ink, ctx, track:(...keys)=>at(t,...keys)});
     if (!still) while (cue < cues.length && cues[cue][0] <= t) {
       const [atMs, key] = cues[cue++];
       if (!track?.active && t - atMs < 140) sound(key);
     }
-    if (t === duration) break;
+    if (elapsed === duration) break;
     await new Promise(requestAnimationFrame);
   }
   if (alive()) stage.dataset.finished = 'true';

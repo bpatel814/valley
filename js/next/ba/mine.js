@@ -18,7 +18,7 @@ export function herMandir(stage) {
   }).catch(() => {});
   void loadRangoli().then(s => {
     if (!alive || !s.flowers || !button) return; left = s.flowers; show(); button.append(pile);
-    watch = new MutationObserver(list => { const n = list.reduce((a, m) => a + m.addedNodes.length, 0); if (!n || !left) return; left = Math.max(0, left - n); show(); void updateRangoli(now => { now.flowers = Math.max(0, now.flowers - n); }); });
+    watch = new MutationObserver(list => { const n = list.reduce((a, m) => a + [...m.addedNodes].filter(el => el.classList?.contains('mandir-offered') && el.dataset.fresh).length, 0); if (!n || !left) return; left = Math.max(0, left - n); show(); void updateRangoli(now => { now.flowers = Math.max(0, now.flowers - n); }); });
     for (const feet of stage.querySelectorAll('.mandir-feet')) watch.observe(feet, { childList: true });
   }).catch(() => {});
   return { stop() { alive = false; watch?.disconnect(); } };
