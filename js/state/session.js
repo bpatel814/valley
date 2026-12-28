@@ -33,11 +33,7 @@ export function setNow(fn) { nowFn = typeof fn === "function" ? fn : () => Date.
 
 export function now() { return nowFn(); }
 
-function minutes() {
-  const s = settings.get ? settings.get() : null;
-  const m = s?.timerEnabled !== true ? 0 : s && typeof s.sessionMinutes === "number" ? s.sessionMinutes : 0;
-  return Math.max(0, m);
-}
+function minutes() { return settings.playMinutes(settings.get()); }
 
 function storage() {
   if (temporaryDemo) return null;

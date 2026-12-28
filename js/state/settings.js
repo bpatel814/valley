@@ -4,9 +4,22 @@ import * as db from "./db.js";
 import { emit } from "../world/bus.js";
 import { savedWorld } from './saved-world.js';
 
+// Old installs saved zero even when nobody had touched the timer. The opt-in
+// marker distinguishes a parent's deliberate Off from that former default.
+// Read the effective choice here without rewriting any imported backup.
+export const BREAK_MINUTES = 15;
+export function playMinutes(s) {
+  if (s?.timerEnabled === false) return 0;
+  const minutes = Math.max(0, Math.min(60, Math.round(Number(s?.sessionMinutes) || 0)));
+  if (s?.timerEnabled === true) return minutes;
+  // The pre-marker minute picker used 10. Preserve unmistakable custom values.
+  if (minutes > 0 && minutes !== 10) return minutes;
+  return s?.valleyProfile === 'veer' ? 0 : BREAK_MINUTES;
+}
+
 export const DEFAULTS = {
   valleyProfile: savedWorld.profile || "rayna",
-  sessionMinutes: 0,
+  sessionMinutes: savedWorld.profile === 'veer' ? 0 : BREAK_MINUTES,
   handedness: "right",
   penOnly: false,
   muted: false,
@@ -128,7 +141,13 @@ function sanitise(s) {
 }
 
 /** Prepare a restore without changing live settings or writing any data. */
-export function normaliseSettings(value, base = DEFAULTS) { return sanitise(merge(base, value || {})); }
+export function normaliseSettings(value, base = DEFAULTS) {
+  const copy = merge(base, value || {});
+  // An imported minute choice belongs to its own timer, including old
+  // backups that predate the explicit Off marker.
+  if (value && Object.hasOwn(value, 'sessionMinutes') && !Object.hasOwn(value, 'timerEnabled')) delete copy.timerEnabled;
+  return sanitise(copy);
+}
 
 let state = sanitise(null);
 let loaded = false;
@@ -158,7 +177,7 @@ export async function set(patch) {
   // The first switch a parent touches fixes the whole current set, so later
   // changes to the curated default never flip their other choices.
   if (chosen.activities && !state.activities) chosen.activities = { ...defaultActivities(), ...chosen.activities };
-  // Choosing a duration is explicit parent opt-in; unrelated settings never enable it.
+  // Keep the explicit choice, including Off, through unrelated changes and reloads.
   if (Object.hasOwn(chosen, "sessionMinutes") && !Object.hasOwn(chosen, "timerEnabled")) chosen.timerEnabled = Number(chosen.sessionMinutes) > 0;
   state = sanitise(merge(state, chosen));
   try { await db.put("kv", "settings", state); } catch (e) { console.info("[settings] save skipped:", e && e.name); }
@@ -167,7 +186,7 @@ export async function set(patch) {
   return state;
 }
 
-export async function reset() { return set(clone(DEFAULTS)); }
+export async function reset() { return set({ ...clone(DEFAULTS), sessionMinutes: playMinutes(DEFAULTS) }); }
 
 /** Enabled destinations in map order. Always contains at least one region. */
 export function enabledRegions() {
@@ -220,7 +239,7 @@ export function enabledActivities() {
 }
 
 export const settings = {
-  load, get, set, reset, isLoaded, enabledRegions, isRegionEnabled, activityRegion, enabledActivities,
+  load, get, set, reset, playMinutes, isLoaded, enabledRegions, isRegionEnabled, activityRegion, enabledActivities,
   isActivityEnabled, activityChoices, defaultActivities, ACTIVITY_SWITCHES, ACTIVITIES_OFF_BY_DEFAULT,
   normaliseSettings, DEFAULTS, REGIONS, POOLS, LEARNING_LEVELS,
 };

@@ -4,9 +4,11 @@
 // BUILT_AT is stamped by `node tools/stamp-build.mjs` just before the release build
 // (then run tools/build_precache.py as always). To add a line, put a new entry on top:
 //   { at: '2026-12-25T09:30:00-05:00', title: 'Short name', play: 'One sentence a parent can act on.' }
-export const BUILT_AT = '2026-12-25T21:41:00-05:00';
+export const BUILT_AT = '2026-12-28T12:44:00-05:00';
 
 export const CHANGES = [
+  { at: '2026-12-28T00:00:00-05:00', title: 'A break after fifteen minutes',
+    play: 'Mama helps end each visit. In Grown-ups, tap Change beside Break timer for ten minutes, another length or Off. Your previous choice stays in place. This clock belongs to the Valley alone.' },
   { at: '2026-12-25T21:41:00-05:00', title: 'She makes her own ice cream',
     play: 'When the shop closes and the coins are counted, Rayna gets one herself: any flavor, as high as she likes, and what does not fit lands on her head. What the coins buy is used right there: the machine arrives with a cone in it and the lever works. While she serves, the picture of the order now melts slowly instead of turning grey, and a tap makes it whole. Another flavor simply takes the place of the wrong one. The next customer comes by themselves.' },
   { at: '2026-12-25T21:41:00-05:00', title: 'Paying in her shop answers by itself',

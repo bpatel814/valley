@@ -966,7 +966,7 @@ function sessionSection() {
   const value = h("p", { class: "rv-value" });
   const slider = h("input", {
     class: "rv-slider",
-    attrs: { type: "range", min: "0", max: "60", step: "5", value: String(s.timerEnabled !== true ? 0 : s.sessionMinutes), "aria-label": "Play time in minutes" },
+    attrs: { type: "range", min: "0", max: "60", step: "5", value: String(settings.playMinutes(s)), "aria-label": "Play time in minutes" },
   });
   const startSession = async (stillCurrent) => {
     await settings.set({ sessionMinutes: Number(slider.value) });
@@ -1033,7 +1033,7 @@ function sessionSection() {
       note("Android: Settings → Security (or Security & location) → Advanced → App pinning. Open the game, open Overview, tap the app icon and Pin. Unpin with the device's gesture or Back/Overview combination and parent PIN. Samsung wording may differ; search Settings for Pin app."),
       note("An installed Home Screen app gives the cleanest presentation on supported trusted HTTPS/localhost addresses. Ordinary home Wi-Fi HTTP is online browser play; it cannot install this game's offline worker."),
     ]),
-    note("The timer starts off. A grown-up can choose 5–60 minutes here to enable it. When time is up, Mama asks Rayna to take a break. The game waits for her current stroke or short action to finish, then pauses until a grown-up starts play again. Sound follows your mute setting."),
+    note("Play starts with a 15-minute timer unless you chose another setting. Choose 5–60 minutes or Off. When time is up, Mama asks Rayna to take a break. The game waits for her current stroke or short action to finish, then pauses until a grown-up starts play again. Sound follows your mute setting."),
     note("Changing the duration starts a fresh timer. Off removes the time limit. Refreshing the page keeps the timer and any break already in progress."),
     btn("Take a break with Mama now", async () => {
       session.lockForBreak();
