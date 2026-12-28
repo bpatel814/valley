@@ -1035,10 +1035,10 @@ function sessionSection() {
       note("Android: Settings → Security (or Security & location) → Advanced → App pinning. Open the game, open Overview, tap the app icon and Pin. Unpin with the device's gesture or Back/Overview combination and parent PIN. Samsung wording may differ; search Settings for Pin app."),
       note("An installed Home Screen app gives the cleanest presentation on supported trusted HTTPS/localhost addresses. Ordinary home Wi-Fi HTTP is online browser play; it cannot install this game's offline worker."),
     ]),
-    note("Rayna’s Valley starts with a 15-minute timer. Pick Off, a preset, or slide to any whole minute from 1 to 60. Mama waits for the current stroke or short action, then invites a break. The reminder follows the sound setting."),
-    note("Choosing a duration restarts the clock. Time away from the screen counts. Refreshing keeps the timer or the break. To play again now, hold Grown-ups, answer the question, and tap Start. After an hour away or a new play day the clock starts fresh."),
+    note("Automatic breaks are off by default. To turn them on, choose a preset or slide to any whole minute from 1 to 60. The timer lets the current stroke or short action finish. Choose Off for unlimited play."),
+    note("Choosing a duration restarts the clock. Time away from the screen counts. Refreshing keeps the timer or the break. To play again now, hold the gold Hold to unlock button for just over a second, answer the sum and tap Play again. After an hour away or a new play day the clock starts fresh."),
     btn("Take a break with Mama now", async () => {
-      session.lockForBreak();
+      session.lockForBreak({ manual: true });
       await routerApi?.go?.("mama-break", { sessionEnd: true });
     }, "rv-btn-go"),
   ]);

@@ -71,9 +71,9 @@ function writeClock(key, value) {
   try { globalThis.sessionStorage?.setItem(tab, JSON.stringify({ previous, value })); }
   catch { /* the current sitting still has its in-memory clock */ }
 }
-function persist() {
+function persist(manual = false) {
   if (!hasWriteAccess()) return;
-  writeClock(TIMER_STORAGE_KEY, JSON.stringify({ startedAt, breakLocked }));
+  writeClock(TIMER_STORAGE_KEY, JSON.stringify({ startedAt, breakLocked, ...(manual ? { manual: true } : {}) }));
 }
 function here(now = false) {
   played = nowFn(); if (!now && played - playedSaved < 15000 && played >= playedSaved) return;
@@ -130,7 +130,11 @@ export function restore(opts) {
   if (last > current || last < saved.startedAt) last = 0;
   if (isOver(saved.startedAt, last)) return false; // yesterday's, or long ago: she starts from nothing
   startedAt = saved.startedAt; played = last;
-  breakLocked = saved.breakLocked || (minutes() > 0 && endDue());
+  // A retired default timer cannot keep a family stuck on yesterday's screen.
+  // Preserve breaks a parent explicitly starts, even with the play clock off.
+  const enabled = minutes() > 0;
+  breakLocked = (saved.breakLocked && (enabled || saved.manual === true)) || (enabled && endDue());
+  if (saved.breakLocked && !breakLocked) persist();
   if (breakLocked) {
     endFired = true;
     if (!saved.breakLocked) persist();
@@ -164,13 +168,13 @@ export function reset(opts) { return start(opts); }
 export function startNewSession(opts) { return start(opts); }
 
 /** Hold the timed Mama break until an adult explicitly starts a new session. */
-export function lockForBreak() {
+export function lockForBreak({ manual = false } = {}) {
   if (!startedAt) startedAt = nowFn();
   breakLocked = true;
   endPending = false;
   endFired = true;
   stopTicker();
-  persist(); here(true);
+  persist(manual); here(true);
 }
 
 export function isBreakLocked() { return breakLocked; }

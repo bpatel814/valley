@@ -4,17 +4,17 @@
 // BUILT_AT is stamped by `node tools/stamp-build.mjs` just before the release build
 // (then run tools/build_precache.py as always). To add a line, put a new entry on top:
 //   { at: '2026-12-25T09:30:00-05:00', title: 'Short name', play: 'One sentence a parent can act on.' }
-export const BUILT_AT = '2026-12-28T13:23:00-05:00';
+export const BUILT_AT = '2026-12-28T13:28:00-05:00';
 
 export const CHANGES = [
+  { at: '2026-12-28T13:28:00-05:00', title: 'Play without a timer',
+    play: 'Automatic breaks start off. To use one, hold the gear, answer the sum and choose Break timer. If you picked a time before, your choice is kept. On the break screen hold the gold lock, answer the sum and tap Play again.' },
   { at: '2026-12-28T13:23:00-05:00', title: 'Carry the light in the Mandir',
     play: 'Touch the diya, then the incense. Guide the glowing plate in a circle, lift your hand and carry on. Someone beside you can ring the bell. Pass the ladoos around and find your own circle in the bedtime book.' },
   { at: '2026-12-28T13:23:00-05:00', title: 'Draw a pinecone together',
     play: 'On the drawing board, open My book. Choose Take turns and find the pinecone. The red curtain opens a family show. At the ice cream shop see if you can remember the second order.' },
   { at: '2026-12-28T13:23:00-05:00', title: 'A quieter break with Mama',
     play: 'The same play clock keeps your choice, including Off. The break lets a stroke finish. Hold the lock and answer the grown-up question to start again.' },
-  { at: '2026-12-28T00:00:00-05:00', title: 'A break after fifteen minutes',
-    play: 'Mama helps end each visit. In Grown-ups, tap Change beside Break timer for ten minutes, another length or Off. Your previous choice stays in place. This clock belongs to the Valley alone.' },
   { at: '2026-12-25T21:41:00-05:00', title: 'She makes her own ice cream',
     play: 'When the shop closes and the coins are counted, Rayna gets one herself: any flavor, as high as she likes, and what does not fit lands on her head. What the coins buy is used right there: the machine arrives with a cone in it and the lever works. While she serves, the picture of the order now melts slowly instead of turning grey, and a tap makes it whole. Another flavor simply takes the place of the wrong one. The next customer comes by themselves.' },
   { at: '2026-12-25T21:41:00-05:00', title: 'Paying in her shop answers by itself',

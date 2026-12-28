@@ -7,19 +7,20 @@ import { savedWorld } from './saved-world.js';
 // Old installs saved zero even when nobody had touched the timer. The opt-in
 // marker distinguishes a parent's deliberate Off from that former default.
 // Read the effective choice here without rewriting any imported backup.
-export const BREAK_MINUTES = 15;
+export const BREAK_MINUTES = 0;
 export function playMinutes(s) {
   if (s?.timerEnabled === false) return 0;
   const minutes = Math.max(0, Math.min(60, Math.round(Number(s?.sessionMinutes) || 0)));
   if (s?.timerEnabled === true) return minutes;
-  // The pre-marker minute picker used 10. Preserve unmistakable custom values.
-  if (minutes > 0 && minutes !== 10) return minutes;
-  return s?.valleyProfile === 'veer' ? 0 : BREAK_MINUTES;
+  // Previous builds wrote 0, 10 or 15 without an adult ever setting a timer.
+  // Deliberate choices carry timerEnabled, including an explicitly selected 15.
+  if (minutes > 0 && minutes !== 10 && minutes !== 15) return minutes;
+  return BREAK_MINUTES;
 }
 
 export const DEFAULTS = {
   valleyProfile: savedWorld.profile || "rayna",
-  sessionMinutes: savedWorld.profile === 'veer' ? 0 : BREAK_MINUTES,
+  sessionMinutes: BREAK_MINUTES,
   handedness: "right",
   penOnly: false,
   muted: false,

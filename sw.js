@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "ee9d10363333";
+const CACHE_VERSION = "c3fe5a310c8e";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -9722,8 +9722,8 @@ const PRECACHE_REVISIONS = {
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/way-back.css": "300993586389",
   "./css/word-alive.css": "3d0370737445",
-  "./demo.html": "5d1a6737df5a",
-  "./index.html": "ba18d594d616",
+  "./demo.html": "12426d5eb781",
+  "./index.html": "9b958d9bd40a",
   "./js/app.js": "04a4413f1a6f",
   "./js/audio/ending-sounds.js": "440e239d6aac",
   "./js/audio/music.js": "3ef7b5a58faa",
@@ -9925,7 +9925,7 @@ const PRECACHE_REVISIONS = {
   "./js/next/cat/plan.js": "b86f21f67cfe",
   "./js/next/cat/prints.js": "d06bee43a020",
   "./js/next/cat/save.js": "9239fcf42df2",
-  "./js/next/changes.js": "588f92a39af1",
+  "./js/next/changes.js": "19e553fc4b3a",
   "./js/next/clinic/claws.js": "ac718d879cd5",
   "./js/next/clinic/plan.js": "db1b16f81e19",
   "./js/next/clinic/room.js": "1be3a68adb21",
@@ -10088,7 +10088,7 @@ const PRECACHE_REVISIONS = {
   "./js/next/words-about.js": "c9ca7e13ce2a",
   "./js/next/words-room.js": "52288d091479",
   "./js/next/writing-memory.js": "e926aad33077",
-  "./js/parent/corner.js": "6bc33f16fedf",
+  "./js/parent/corner.js": "9d3d55374f8e",
   "./js/parent/crayon-check.js": "0ff3bc6961d7",
   "./js/parent/crayon-telemetry.js": "c9bfaf129074",
   "./js/parent/endings-art.js": "b06c4fef2ab7",
@@ -10144,8 +10144,8 @@ const PRECACHE_REVISIONS = {
   "./js/state/river-run.js": "5a016991d75c",
   "./js/state/rolling-run.js": "f571f86292c7",
   "./js/state/saved-world.js": "6f1bcafca289",
-  "./js/state/session.js": "bf168b23be79",
-  "./js/state/settings.js": "ec3c4c7d3736",
+  "./js/state/session.js": "c628c90f3411",
+  "./js/state/settings.js": "c0ca5d4cae28",
   "./js/state/storage-persist.js": "07a38411a2c5",
   "./js/state/stories.js": "73ddde825030",
   "./js/state/studio.js": "dad5910e3cfc",
