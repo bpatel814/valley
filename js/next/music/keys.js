@@ -51,7 +51,7 @@ export function keyboard({ root, saved, keep, leave }) {
   }
   function sheet(heard = -1) {
     view.dataset.mode = mode; view.dataset.matched = String(matched);
-    legend.textContent = mode === 'copy' ? reveal ? 'ફરી પ્રયત્ન કરીએ!' : 'હવે તારો વારો!' :
+    legend.textContent = mode === 'copy' ? reveal ? 'ફરીથી કર!' : 'હવે તારો વારો!' :
       mode === 'solved' ? 'અરે વાહ, થઈ ગયું!' : mode === 'listen' ? 'ધ્યાનથી સાંભળીએ.' : 'સાથે વગાડીએ!';
     hear.disabled = tune.length < 2 || mode === 'listen'; clear.disabled = tune.length === 0;
     for (const b of controls) b.classList.toggle('is-hint', mode === 'copy' && reveal && +b.dataset.note === tune[matched]?.n);

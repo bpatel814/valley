@@ -31,9 +31,11 @@ export const ANY_DAY = Object.freeze(Object.values(PARTIES).filter(p => !p.from)
 export const SEASONAL = Object.freeze(Object.values(PARTIES).filter(p => p.from).map(p => p.id));
 
 const md = (m, d) => m * 100 + d;
+/** Parties that stay shut. They keep their place in PARTIES: a save drops any party it does not find there. */
+export const SHUT = new Set(['uttarayan']);
 /** Is this date inside the party's own days? (New Year's runs over the end of the year.) */
 export function inSeason(party, date) {
-  const p = PARTIES[party]; if (!p?.from) return false;
+  const p = PARTIES[party]; if (!p?.from || SHUT.has(party)) return false;
   const now = md(date.getMonth() + 1, date.getDate()), a = md(...p.from), b = md(...p.to);
   return a <= b ? now >= a && now <= b : now >= a || now <= b;
 }
@@ -69,7 +71,9 @@ const begun = p => !p.held && Object.keys(p.made).length > 0;
  * `up` is in the order of the stages: the everyday one, then the season's.
  */
 export function arrange(save, date) {
-  const today = dayOf(date), all = [save.now, save.also, ...[...(save.waiting || [])].reverse()].filter((p, i, list) => p && list.findIndex(q => q?.id === p.id) === i);
+  const today = dayOf(date), saved = [save.now, save.also, ...[...(save.waiting || [])].reverse()].filter((p, i, list) => p && list.findIndex(q => q?.id === p.id) === i);
+  // Keep closed parties in the save, outside both stages and the rotation.
+  const parked = saved.filter(p => SHUT.has(p.id)), all = saved.filter(p => !SHUT.has(p.id));
   const old = all.filter(p => p.held && p.held !== today), busy = all.some(p => begun(p) || p.held === today),
     again = busy ? null : old.filter(p => !PARTIES[p.id]?.from).sort((a, b) => (b.held > a.held) - (b.held < a.held))[0] || null, over = old.filter(p => p !== again), past = [...(save.past || []), ...over.map(p => ({ id: p.id, day: p.held }))].slice(-12), here = all.filter(p => !over.includes(p));
   const lately = id => [...past].reverse().find(p => p.id === id)?.day || '', fresh = id => here.find(p => p.id === id) || { id, made: {}, visits: 0, day: '', held: '', times: 0 };
@@ -81,7 +85,7 @@ export function arrange(save, date) {
     up.push(idle || fresh((free.length ? free : ANY_DAY).reduce((a, b) => (lately(b) < lately(a) ? b : a))));
   }
   const rank = p => !PARTIES[p.id]?.from ? 0 : inSeason(p.id, date) ? 2 : 1;
-  return { up: up.sort((a, b) => rank(a) - rank(b)), waiting, past };
+  return { up: up.sort((a, b) => rank(a) - rank(b)), waiting: [...waiting, ...parked], past };
 }
 /** The one on the big stage. */
 export const partyFor = (save, date) => arrange(save, date).up[0].id;

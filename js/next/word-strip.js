@@ -374,7 +374,7 @@ export class WordStrip {
       // The try after a line that missed is worth a word, once, and the word has to be true: a clue may have
       // shown her the place, and a part left for later was no gap. When it finished the letter, the letter is said.
       if (d.again && !d.letterDone.length && !this._fixes++) {
-        const phrase = this.drawing ? 'ba_wah' : 'kite_gu_shabash';
+        const phrase = 'ba_wah';
         const at = this._liftedAt;
         void useFamilyLine(phrase, LINES.fits).then(gu => {
           this._later(510, () => {

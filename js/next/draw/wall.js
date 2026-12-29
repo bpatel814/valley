@@ -6,7 +6,7 @@
 // again. From the second time a small friend comes too, who needs her steps closer together,
 // and a pond takes the room a long slope would use.
 import { readClimb, CLIMB } from './climb.js';
-import { WayScene, near, clamp, ease, lerp } from './scene.js';
+import { WayScene, THINK, near, clamp, ease, lerp } from './scene.js';
 
 const ART = { wide: { w: 1536, h: 1024, ground: .818, face: .579, top: .322 }, tall: { w: 1024, h: 1536, ground: .805, face: .579, top: .449 } };
 const POND = -.56;                          // where the water starts, when there is water
@@ -65,12 +65,12 @@ export class WallAct extends WayScene {
     if (undone || resumed) { this.tries = Math.max(0, this.tries); }
     if (knot) {
       this.tries++; this.clue(null); const xs = knot.p.map(p => p[0]), ys = knot.p.map(p => p[1]), mid = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
-      if (Math.max(...ys) < -.45 || Math.min(...xs) > .1) { this.fall(knot); this.setCat('laugh', 1700, 500); this.phase = 'ready'; this.home(); return; }
+      if (Math.max(...ys) < -.45 || Math.min(...xs) > .1) { this.fall(knot); this.setCat('wow', 1700, 500); this.phase = 'ready'; this.home(); return; }
       this.knot = { line: knot, from: this.clock, into: [clamp(mid[0], this.stand - .2, -.12), clamp(mid[1] + this.L.bear * .4, -.4, 0)], home: [this.stand, 0] }; this.phase = 'knot'; return;
     }
     if (read.why === 'blank' || read.why === 'loose') {
       this.phase = 'ready'; this.home();
-      if (this.falling.length && !undone) { this.tries++; this.react('wow', 1300, 200); this.setCat('laugh', 1600, 700); this.pointAt = this.clock + 2200; }
+      if (this.falling.length && !undone) { this.tries++; this.react('wow', 1300, 200); this.setCat('wow', 1600, 700); this.pointAt = this.clock + THINK; }
       return;
     }
     this.aside = null; this.go(read.path); this.onWay = true; this.counted = 0;
@@ -116,7 +116,7 @@ export class WallAct extends WayScene {
 
   step(dt) {
     const b = this.bear, { cat } = this;
-    if (this.phase === 'knot') { if (this.springHome(this.knot)) { this.knot = null; this.phase = 'ready'; this.since = this.clock; this.quiet = 0; this.pointAt = this.clock + 1800; this.changed(); } return; }
+    if (this.phase === 'knot') { if (this.springHome(this.knot)) { this.knot = null; this.phase = 'ready'; this.since = this.clock; this.quiet = 0; this.pointAt = this.clock + THINK; this.changed(); } return; }
     if (this.phase === 'walk' || this.phase === 'cross') {
       if (this.phase === 'walk' && this.live) b.moving = false;
       else {
@@ -144,21 +144,21 @@ export class WallAct extends WayScene {
     if (!this.onWay) { this.phase = 'ready'; this.since = this.clock; return; }
     this.onWay = false; this.quiet = 0;
     if (this.read.pole && this.read.why !== 'rung') { const { line, a, b: end } = this.read.pole, pts = this.read.read[line].pts, dir = end >= a ? 1 : -1; this.pole = { from: this.clock, foot: b.at.slice(), pts: Array.from({ length: Math.abs(end - a) + 1 }, (_, i) => pts[a + i * dir]) }; this.phase = 'pole'; return; }
-    this.phase = 'ready'; this.since = this.clock; this.pointAt = this.clock + 1500;
+    this.phase = 'ready'; this.since = this.clock; this.pointAt = this.clock + THINK;
     if (['rung', 'short'].includes(this.read.why) && b.at[1] < -.05) { const g = this.read.gap, left = Math.min(g[0][0], g[1][0]) - this.L.bear * .34; this.aside = { from: b.at[0], to: Math.max(left, -(this.L.left - this.L.size * .5) / this.L.width), at: this.clock + 700, y: b.at[1] }; }
-    this.react(this.read.why === 'away' ? 'reach' : 'wow', 1500, 100); this.setCat('laugh', 1500, 800);
+    this.react('wow', 1500, 100); this.setCat('wow', 1500, 800);
   }
 
   /** Something drawn on nothing: it drops, plop, and he looks round at it. */
-  landed(f) { this.dust = { x: f.mid[0], at: this.clock }; if (['ready', 'walk'].includes(this.phase) && !this.acting()) { this.react('wow', 1100); this.setCat('laugh', 1100, 350); this.play('ink_hint'); } }
+  landed(f) { this.dust = { x: f.mid[0], at: this.clock }; if (['ready', 'walk'].includes(this.phase)) { if (!this.acting()) this.react('wow', 1100); this.setCat('wow', 1100, 350); this.play('ink_hint'); } }
   /** Up the pole hand over hand, a look, and all the way down again. */
   tickPole() {
     const p = this.pole, b = this.bear, t = this.clock - p.from, up = 1000, look = 1500, down = 2050, high = p.pts.length - 1;
     const spot = u => p.pts[Math.round(clamp(u) * high)] || p.foot; b.moving = false; b.hug = t < down;
     if (t < up) { const u = t / up, stairs = (Math.floor(u * 5) + ease(clamp((u * 5 % 1) * 1.6))) / 5, q = spot(stairs); b.at = [q[0] - this.L.bear * .16, lerp(p.foot[1], q[1], clamp(u * 3))]; b.flip = false; const n = Math.floor(u * 5); if (n !== p.n) { p.n = n; this.play('step'); } }
-    else if (t < look) { const q = spot(1); b.at = [q[0] - this.L.bear * .16, q[1]]; if (!p.cat) { p.cat = 1; this.setCat('laugh', 1800); } }
+    else if (t < look) { const q = spot(1); b.at = [q[0] - this.L.bear * .16, q[1]]; if (!p.cat) { p.cat = 1; this.setCat('wow', 1800); } }
     else if (t < down) { const u = (t - look) / (down - look); if (!p.slid) { p.slid = 1; this.play('whoosh'); } const q = spot(1 - u * u); b.at = [q[0] - this.L.bear * .16, lerp(q[1], p.foot[1], u * u)]; }
-    else { b.at = p.foot.slice(); b.hug = false; this.play('boing'); this.react('land', 800); this.pole = null; this.phase = 'ready'; this.since = this.clock; this.quiet = 0; this.pointAt = this.clock + 1900; this.aside = { from: b.at[0], to: Math.max(this.stand, b.at[0] - this.L.bear * .8), at: this.clock + 850 }; }
+    else { b.at = p.foot.slice(); b.hug = false; this.play('boing'); this.react('land', 800); this.pole = null; this.phase = 'ready'; this.since = this.clock; this.quiet = 0; this.pointAt = this.clock + THINK; this.aside = { from: b.at[0], to: Math.max(this.stand, b.at[0] - this.L.bear * .8), at: this.clock + 850 }; }
   }
 
   /** Bear is up. Now the small one tries the very same way. */
@@ -172,7 +172,7 @@ export class WallAct extends WayScene {
     if (!end) return;
     if (this.reading.up) { s.up = true; s.done = true; this.phase = 'gone'; this.since = this.clock; this.fled = this.clock + 250; this.crossed({ tries: this.tries }); this.play('twinkle'); return; }
     // Her legs are too short for that one. Bear leans over and points.
-    s.done = true; s.back = s.at[0] - .3; this.play('ink_hint'); this.pointAt = this.clock + 900; this.quiet = 0; this.react('reach', 1600, 200);
+    s.done = true; s.back = s.at[0] - .3; this.play('ink_hint'); this.pointAt = this.clock + THINK; this.quiet = 0; this.react('wow', 1600, 200);
   }
 
   begin(p, color) { const ok = super.begin(p, color); if (ok) this.pointAt = 0; return ok; }
@@ -204,12 +204,12 @@ export class WallAct extends WayScene {
     const small = this.phase === 'small' && this.small.done && !this.small.up;
     if (this.live || this.wantAt || !(this.phase === 'ready' || small)) { this.quiet = 0; return; }
     this.quiet += dt; const b = this.bear, read = small ? this.reading : this.read;
-    if (this.phase === 'ready' && !this.acting() && this.quiet % 4200 < 1300) this.react('reach', 60);
+    if (this.phase === 'ready' && !this.tries && !this.lines.length && !this.acting() && this.quiet % 4200 < 1300) this.react('reach', 60);
     // From his toes on the wall side, never over his face.
     const toe = Math.min(-.1, b.at[0] + this.L.bear * .5), idea = this.pond ? [[-.13, -.02], [-.1, -1]] : [[toe, 0], [0, -1]], none = ['blank', 'loose', 'knot'].includes(read.why);
-    const ask = level => this.clue({ gap: none ? idea : read.gap || idea, tries: this.tries, level, why: read.why });
+    const ask = level => this.showClue({ gap: none ? idea : read.gap || idea, tries: this.tries, level, why: read.why });
     if (this.pointAt && this.clock >= this.pointAt) { this.pointAt = 0; this.level = 1; if (['steep', 'rung', 'short'].includes(read.why)) this.tell('way_step'); if (read.why !== 'blank') ask(this.tries > 2 ? 3 : 1); }
-    if (this.quiet > (this.tries ? 8000 : 6500) && this.level < 2) { this.level = 2; if (this.tries) this.helped = true; ask(3); }
+    if (this.quiet > (this.tries ? THINK + 8000 : 15000) && this.level < 2) { this.level = 2; ask(3); }
     if (this.quiet > 26000) { this.quiet = 0; this.level = 1; }
   }
 

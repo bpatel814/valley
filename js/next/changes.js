@@ -4,9 +4,11 @@
 // BUILT_AT is stamped by `node tools/stamp-build.mjs` just before the release build
 // (then run tools/build_precache.py as always). To add a line, put a new entry on top:
 //   { at: '2026-12-25T09:30:00-05:00', title: 'Short name', play: 'One sentence a parent can act on.' }
-export const BUILT_AT = '2026-12-28T13:49:00-05:00';
+export const BUILT_AT = '2026-12-29T17:24:00-05:00';
 
 export const CHANGES = [
+  { at: '2026-12-29T17:04:00-05:00', title: 'Time to think',
+    play: "On Bear's trip nothing points at the answer for twelve seconds after a miss. Give her that time before you help. What she draws now stays where she made it. The old kite roof stays closed while a new one is built." },
   { at: '2026-12-28T13:28:00-05:00', title: 'Play without a timer',
     play: 'Automatic breaks start off. To use one, hold the gear, answer the sum and choose Break timer. If you picked a time before, your choice is kept. On the break screen hold the gold lock, answer the sum and tap Play again.' },
   { at: '2026-12-28T13:23:00-05:00', title: 'Carry the light in the Mandir',

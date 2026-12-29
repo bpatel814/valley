@@ -7,7 +7,7 @@
 // it takes him across, with every face, pattern and tail she put on it.
 import { readSail, inSail } from './sail.js';
 import { clothCanvas } from './kite.js';
-import { WayScene, STAND, clamp, ease, lerp } from './scene.js';
+import { WayScene, THINK, STAND, clamp, ease, lerp } from './scene.js';
 
 const ART = { wide: { w: 1536, h: 1024, ground: .7207, a: .2598, b: .7949 }, tall: { w: 1024, h: 1536, ground: .7555, a: .2461, b: .7842 } };
 const FAR = 1.27, LAND = 1.075;              // Chellar's place on the far hill, and Bear's
@@ -52,7 +52,7 @@ export class WindAct extends WayScene {
     for (const line of this.lines) line.fresh = false;
     const read = this.read = knot ? this.look(this.lines) : first; this.since = this.clock; this.pointAt = 0; this.liveRead = null;
     if (read.why !== 'small' && read.why !== 'flies' && this.phase === 'hop') this.bear.at = [STAND, 0];
-    if (knot) { this.tries++; this.phase = 'ready'; this.clue(null); this.react('wow', 1500, 150); this.setCat('laugh', 2000, 700); this.play('spring'); this.pointAt = this.lines.length ? this.clock + 2200 : 0; return; }
+    if (knot) { this.tries++; this.phase = 'ready'; this.clue(null); this.react('wow', 1500, 150); this.setCat('wow', 2000, 700); this.play('spring'); this.pointAt = this.lines.length ? this.clock + THINK : 0; return; }
     if (read.why === 'flies') {
       this.phase = 'cross'; this.clue(null); if (!resumed) this.play(this.tries ? 'ink_fix' : 'ink_step');
       this.lines = this.lines.filter((line, i) => { if (['sail', 'string', 'mark'].includes(read.kinds[i])) return true; this.blow(line); return false; });
@@ -62,9 +62,9 @@ export class WindAct extends WayScene {
     if (undone || resumed || read.why === 'blank') return;
     // Closing the shape is getting somewhere, even before it is tied to him.
     const order = { open: 0, small: 1, free: 2 }, better = was.why !== 'blank' && order[read.why] > (order[was.why] ?? -1);
-    if (read.why === 'free' && was.why === 'blank') { this.play('ink_step'); this.pointAt = this.clock + 1500; return; }   // she is not finished, not wrong
-    this.tries++; this.play(better ? 'ink_step' : 'ink_hint'); this.pointAt = this.clock + (read.why === 'small' ? 2600 : 1500);
-    if (read.why === 'open') { this.react('wow', 1200, 200); this.setCat('laugh', 1400, 700); }
+    if (read.why === 'free' && was.why === 'blank') { this.play('ink_step'); this.pointAt = this.clock + THINK; return; }   // she is not finished, not wrong
+    this.tries++; this.play(better ? 'ink_step' : 'ink_hint'); this.pointAt = this.clock + THINK;
+    if (read.why === 'open') { this.react('wow', 1200, 200); this.setCat('wow', 1400, 700); }
   }
   blow(line) { this.away.push({ line, at: this.clock, mid: [line.p.reduce((s, p) => s + p[0], 0) / line.p.length, line.p.reduce((s, p) => s + p[1], 0) / line.p.length] }); }
 
@@ -119,11 +119,11 @@ export class WindAct extends WayScene {
   tickHelp(dt) {
     if (this.live || this.wantAt || this.phase !== 'ready') { this.quiet = 0; return; }
     this.quiet += dt; const { why, gap } = this.read;
-    if (!this.acting() && this.quiet % 3800 < 1500) this.react('reach', 60);
+    if (!this.tries && !this.lines.length && !this.acting() && this.quiet % 3800 < 1500) this.react('reach', 60);
     const hand = this.hand(), ring = Array.from({ length: 25 }, (_, i) => { const a = Math.PI / 2 + i / 24 * Math.PI * 2, r = Math.sqrt(this.least()) * .8; return [hand[0] + r * 1.4 + r * Math.cos(a), hand[1] - r * 2 + r * 1.15 * Math.sin(a)]; });
-    const ask = level => this.clue({ gap: gap || ring, tries: this.tries, level, why });
+    const ask = level => this.showClue({ gap: gap || ring, tries: this.tries, level, why });
     if (this.pointAt && this.clock >= this.pointAt) { this.pointAt = 0; this.level = 1; if (why === 'open') this.tell('way_through'); ask(this.tries > 2 ? 3 : 1); }
-    if (this.quiet > (this.tries ? 8000 : 6500) && this.level < 2) { this.level = 2; if (this.tries) this.helped = true; ask(3); }
+    if (this.quiet > (this.tries ? THINK + 8000 : 15000) && this.level < 2) { this.level = 2; ask(3); }
     if (this.quiet > 26000) { this.quiet = 0; this.level = 1; }
   }
   begin(p, color) { const ok = super.begin(p, color); if (ok) { this.pointAt = 0; this.lookedAt = 0; if (this.phase === 'hop') { this.phase = 'ready'; this.bear.at = [STAND, 0]; this.off = [0, 0]; } } return ok; }

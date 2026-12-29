@@ -235,7 +235,6 @@ const retired = {
 export const NAME_ACTS = Object.fromEntries(Object.keys(past).map(id => [id, []]));
 NAME_ACTS.rayna.push({ id:'presto', title:'Rayna’s magic hat', play:'presto' });
 NAME_ACTS.daddy.push({ id:'peel', title:'Daddy needs a hand', play:'stuck' });
-NAME_ACTS.mama.push({ id:'joystick', title:'Who’s driving Mama?', play:'mouse' });
 NAME_ACTS.ba.push({ id:'featherweight', title:'Who can lift Ba?', play:'lift' });
 
 NAME_ACTS.dada.push({"id": "dada-plays-his-own-belly","title": "Dada plays his own belly","play": "pleats"});
@@ -246,7 +245,7 @@ NAME_ACTS.hiralba.push({"id": "hiralbas-dress-flies-away","title": "Hiralba’s 
 // New tags without a special performance keep the normal present and play.
 const gift = { id:'gift-only', giftOnly:true };
 export function savedNameAct(personId, id) {
-  if (id === gift.id) return gift;
+  if (id === gift.id || (personId === 'mama' && id === 'joystick')) return gift; // that act turned Mama into a rat
   return NAME_ACTS[personId].find(act => act.id === id) || past[personId].find(act => act.id === id) || retired[personId]?.find(act => act.id === id);
 }
 

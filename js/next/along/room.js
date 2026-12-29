@@ -247,7 +247,7 @@ class Along {
       else this.sayTurn();
       this.handOff();
     } else if (this.missed && !this.repaired && d.type === 'step') {
-      this.repaired = true; this.tell('ફરી પ્રયત્ન કર્યો, થઈ ગયું!', 'You tried again and got it!');
+      this.repaired = true; this.tell('વાહ, સરસ!', 'You tried again and got it!');
     }
     this.missed = false;
   }

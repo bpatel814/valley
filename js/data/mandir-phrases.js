@@ -23,8 +23,8 @@ const FAMILY = {
   },
   mandir_diya: {
     speaker: 'grandma',
-    text: 'દીવો પ્રગટાવીએ.',
-    reading: 'Divo pragataviye.',
+    text: 'દીવો કરીએ.',
+    reading: 'Divo kariye.',
     meaning: "Let's light the diya.",
   },
   mandir_agarbatti: {

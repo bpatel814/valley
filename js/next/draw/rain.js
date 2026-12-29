@@ -4,7 +4,7 @@
 // dry the moment it passes over him, a hole drips on his nose, a bowl fills and tips, and
 // a scribble drinks until it wrings itself out. cover.js reads it; the drops show why.
 import { readCover, skyline } from './cover.js';
-import { WayScene, STAND, PERCH, boxOf, near, clamp, ease, lerp } from './scene.js';
+import { WayScene, THINK, STAND, PERCH, boxOf, near, clamp, ease, lerp } from './scene.js';
 
 const WET = { x0: -.46, x1: 1.5, n: 196 };
 
@@ -67,9 +67,9 @@ export class RainAct extends WayScene {
     }
     this.phase = 'ready';
     if (undone || resumed) return;
-    if (read.kind === 'blank') { if (this.falling.length) { this.tries++; this.setCat('laugh', 1500, 500); } return; }
+    if (read.kind === 'blank') { if (this.falling.length) { this.tries++; this.setCat('wow', 1500, 500); } return; }
     this.tries++; this.play(was.kind === 'open' && read.kind === 'open' && read.share > was.share + .1 ? 'ink_step' : 'ink_hint');
-    this.pointAt = this.clock + (read.kind === 'bowl' ? 4200 : 1300);
+    this.pointAt = this.clock + THINK;
   }
 
   step(dt) {
@@ -117,14 +117,14 @@ export class RainAct extends WayScene {
   tickBowl(t) {
     this.fill = Math.max(this.fill, clamp((t - 300) / 2300));
     if (this.fill < 1 || this.poured) return;
-    this.poured = this.clock; this.play('splash'); this.react('land', 1700, 120); this.setCat('laugh', 2000, 500);
+    this.poured = this.clock; this.play('splash'); this.react('land', 1700, 120); this.setCat('wow', 2000, 500);
   }
 
   /** A scribble drinks, swells, and wrings itself out over him. */
   tickSponge(t) {
     this.soak = ease(t / 1500);
-    if (t > 1650 && !this.sponge.wrung) { this.sponge.wrung = this.clock; this.play('splash'); this.setCat('laugh', 2200, 400); }
-    if (t > 2500) { this.bear.wig = this.sponge.line; this.sponge = null; this.soak = 0; this.phase = 'ready'; this.since = this.clock; this.quiet = 0; this.react('land', 900); this.play('giggle'); this.pointAt = this.clock + 1500; this.changed(); }
+    if (t > 1650 && !this.sponge.wrung) { this.sponge.wrung = this.clock; this.play('splash'); this.setCat('wow', 2200, 400); }
+    if (t > 2500) { this.bear.wig = this.sponge.line; this.sponge = null; this.soak = 0; this.phase = 'ready'; this.since = this.clock; this.quiet = 0; this.react('land', 900); this.pointAt = this.clock + THINK; this.changed(); }
   }
 
   /** He gets there, holds it over the pair of them, and that is stolen too. */
@@ -143,13 +143,13 @@ export class RainAct extends WayScene {
   tickHelp(dt) {
     if (this.live || this.wantAt || this.phase !== 'ready') { this.quiet = 0; return; }
     this.quiet += dt;
-    if (!this.acting() && this.quiet % 4200 < 1300) this.react('reach', 60);
+    if (!this.tries && !this.lines.length && !this.acting() && this.quiet % 4200 < 1300) this.react('reach', 60);
     const ask = level => {
       const h = this.headAt(), g = this.read.kind === 'open' ? this.read.gaps[0] : [this.who().x - this.who().half - .08, this.who().x + this.who().half + .08], y = this.read.kind === 'open' ? h - .1 : h - .08, up = (g[1] - g[0]) * (this.read.kind === 'open' ? .12 : .34);
-      this.clue({ gap: Array.from({ length: 13 }, (_, i) => [lerp(g[0] - .02, g[1] + .02, i / 12), y - up * Math.sin(Math.PI * i / 12)]), tries: this.tries, level, why: this.read.kind });
+      this.showClue({ gap: Array.from({ length: 13 }, (_, i) => [lerp(g[0] - .02, g[1] + .02, i / 12), y - up * Math.sin(Math.PI * i / 12)]), tries: this.tries, level, why: this.read.kind });
     };
     if (this.pointAt && this.clock >= this.pointAt) { this.pointAt = 0; this.level = 1; if (this.read.kind === 'open') this.tell('way_drip'); ask(this.tries > 2 ? 3 : 1); }
-    if (this.quiet > (this.tries ? 8000 : 6500) && this.level < 2) { this.level = 2; if (this.tries) this.helped = true; ask(3); }
+    if (this.quiet > (this.tries ? THINK + 8000 : 15000) && this.level < 2) { this.level = 2; ask(3); }
     if (this.quiet > 26000) { this.quiet = 0; this.level = 1; }
   }
   begin(p, color) { const ok = super.begin(p, color); if (ok) { this.poured = 0; this.fill = 0; this.pointAt = 0; } return ok; }

@@ -231,9 +231,9 @@ class Room {
   }
   changed(state, act) {
     if (act?.type === 'miss' && !this.repair) {
-      this.repair = true; this.encourage('ધીરે ધીરે, ફરી લખીએ.', this.word);
+      this.repair = true;
     } else if (act?.type === 'step') {
-      if (this.repair || act.again || act.fixed) this.encourage('વાહ! ફરી પ્રયત્ન કર્યો!', this.word);
+      if (this.repair || act.again || act.fixed) this.encourage('વાહ, સરસ!', this.word);
       else if (act.letterDone?.length && !this.strip.done && !this.once) {
         this.once = true; this.encourage(wordInfo(this.word)?.kind === 'name' ? 'એક એક અક્ષર, આખું નામ!' : 'એક એક અક્ષર, આખો શબ્દ!', this.word);
       }

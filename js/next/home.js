@@ -11,7 +11,7 @@ import { addScenery, prefersReducedMotion } from '../world/scene.js';
 import { touchTheScene } from '../world/pip.js';
 import { openValleyDoor, paintingsDecoded } from '../world/screens/map.js';
 import { VALLEY_DOORS, VALLEY_THINGS } from '../world/valley-places.js';
-import { christmasActive, halloweenActive, seasonNow, snowySeason, uttarayanActive, valleyLandscape } from '../data/season.js';
+import { christmasActive, halloweenActive, seasonNow, snowySeason, valleyLandscape } from '../data/season.js';
 import { isPreviewRouteEnabled } from '../data/preview-access.js';
 import { valleyProfile } from '../data/valley-profiles.js';
 import { PHRASES } from '../data/phrases.js';
@@ -40,7 +40,7 @@ import { greenArt, shapeOf } from './square-plan.js';
 import { miniParty, labelOf } from './party/mini.js';
 import { needsOf, isReady, missing, inSeason, dayOf } from './party/plan.js';
 import { choose, shown, gone, partOf, changeCalls, loadCalls, whoIsNext } from './calls.js';
-import { newestThing, addHers, landHers } from './hers.js';
+import { newestThing, addHers } from './hers.js';
 import { laughedAt, addAgain, rollAway } from './again.js';
 
 import { saveParty, stages } from './party/save.js';
@@ -99,7 +99,7 @@ function trails(host, pageName, page, width, height, snowy, first) {
 export const home = {
   id: 'next-home',
   async mount(host, params = {}) {
-    this._alive = true; this._leaving = this._bringing = this._joking = this._homeSeen = this._wordsUp = this._going = this._hersFresh = false;
+    this._alive = true; this._leaving = this._bringing = this._joking = this._homeSeen = this._wordsUp = this._going = false;
     this._offs = []; this._timers = []; this._chars = []; this._urls = [];
     this._spots = []; this._pageName = '';
     backHome(); // wherever she had been sent, she is home now
@@ -141,7 +141,7 @@ export const home = {
     // Her actual drawing also lives on the board, the line, and the green.
     // Bring the pedestal to the road as she makes it. Otherwise, keep the road
     // clear for somebody who came to meet her or a party she started.
-    if (['draw-along','words-room'].includes(cameFrom) || (!this._caller && !this._stages.length && !this._now.wentHome)) addHers(this, cameFrom);
+    if (['draw-along','words-room'].includes(cameFrom) || (!this._caller && !this._stages.length && !this._now.wentHome)) addHers(this);
     addAgain(this, funny);
     const extras = EXTRA_ROUTES.filter(this._open).map(route => ({ id: route, route, label: VALLEY_THINGS[route]?.label || route, sound: 'tap' }));
     for (let i = 0; i < extras.length; i += EXTRAS_PER_PAGE) this.buildScene('more' + (i / EXTRAS_PER_PAGE + 1), extras.slice(i, i + EXTRAS_PER_PAGE));
@@ -195,7 +195,7 @@ export const home = {
     this._stages = all.filter(now => up(now) || it.party === now.id).sort((a, b) => (b.id === it.party) - (a.id === it.party)); // the one to do is the big one
     // One caller at a time: her customer stands at the counter while the shop is the thing to do. Else he has gone in out of the cold.
     this._waits = it.id === 'shop'; this._here = { customer: this._waits ? this._guest : '', guest: who || '', caller: it.face?.who || '', party: this._stages[0]?.id || '', also: this._stages[1]?.id || '' };
-    this._cast = cast({ ...this._here, january: uttarayanActive(settings.get()), givers: this._now.wentHome || it.face || !this._now.shop.served ? [] : visitorsFrom() }); // one visitor at a time
+    this._cast = cast({ ...this._here, givers: this._now.wentHome || it.face || !this._now.shop.served ? [] : visitorsFrom() }); // one visitor at a time
   },
   /** The painted ones who come and go: whose party it is, Chellar in his basket, Bear on his bridge. */
   seat() {
@@ -438,7 +438,7 @@ export const home = {
    * and then the one thing worth doing says so, once. One after the other, never two at a time. */
   async homecoming() {
     const here = () => this._alive && !this._leaving && !this.root.classList.contains('is-night');
-    await this.bringIn(); await landHers(this); if (here() && playedPart === 'chase') { playedPart = ''; await rollAway(this); } if (!here() || this._page || this._homeSeen) return;
+    await this.bringIn(); if (here() && playedPart === 'chase') { playedPart = ''; await rollAway(this); } if (!here() || this._page || this._homeSeen) return;
     this._homeSeen = true; const it = this._today, today = session.today(); void changeCalls(was => shown(was, it, today));
     try { if (await this.daddyComes(this._calls)) { await new Promise(done => this._timers.push(setTimeout(done, 900))); if (!here()) return; } } catch (e) { console.info('[home] no joke today', e?.name); }
     void this.wordsAbout();

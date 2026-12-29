@@ -29920,19 +29920,19 @@
     },
     "mandir_diya": {
       "file": "pack/mandir_diya.mp3",
-      "text": "દીવો પ્રગટાવીએ.",
-      "textHash": "03f4b4329166bdf6e7f4de711d4be2789f27be62512cbe6604c966c700bb4cb5",
-      "synthesisText": "દીવો પ્રગટાવીએ.",
-      "synthesisTextHash": "03f4b4329166bdf6e7f4de711d4be2789f27be62512cbe6604c966c700bb4cb5",
-      "audioHash": "935b588d12ab5fd85d002ab31dd68aaf108a59535446050c7fb29d16e8582038",
-      "durationMs": 1358,
+      "text": "દીવો કરીએ.",
+      "textHash": "13f45ef2cf4379c6fe92661778550e744b25ecb611573517202186064d70f6e7",
+      "synthesisText": "દીવો કરીએ.",
+      "synthesisTextHash": "13f45ef2cf4379c6fe92661778550e744b25ecb611573517202186064d70f6e7",
+      "audioHash": "e303fefec5be757844fe2950a680ccccafc270b82e051890165e6cd2ae6e2d4c",
+      "durationMs": 1263,
       "sampleRate": 24000,
       "channels": 1,
-      "peakDbfs": -8.5,
-      "rmsDbfs": -22.2,
+      "peakDbfs": -6.8,
+      "rmsDbfs": -20.6,
       "engine": "Gemini TTS",
       "voice": "Gacrux",
-      "source": "Gemini 3.8 Flash TTS, edited stock guide. No family recordings."
+      "source": "Generated guide, no personal recordings"
     },
     "mandir_done": {
       "file": "pack/mandir_done.mp3",
@@ -35313,6 +35313,13 @@
       ],
       "at": "2026-12-25",
       "reason": "release 44: ice cream"
+    },
+    {
+      "keys": [
+        "mandir_diya"
+      ],
+      "at": "2026-12-29",
+      "reason": "Ba invites the child to light the diya in everyday Gujarati"
     }
   ]
 }

@@ -13,6 +13,7 @@ import { PenInput } from '../../engine/pen.js';
 import { attach as attachLook } from '../stroke-look.js';
 import { createNightSound } from '../../world/night-sound.js';
 import { voyageVoice } from '../../world/voyage-voice.js';
+import { THINK } from './scene.js';
 import { GapAct } from './gap.js';
 import { WallAct } from './wall.js';
 import { RainAct } from './rain.js';
@@ -285,10 +286,11 @@ class DrawRoom {
     this.act.paint();
   }
 
-  /** Only once she knows what this room is, never over her hand, never when somebody sent her for something. */
+  /** Only once she knows what this room is, never over her hand, never when somebody sent her for something,
+   * and never while a miss is still in front of her. */
   peep(dt) {
-    const { act } = this, free = PROBLEMS.includes(this.id) && this.id !== 'door' && this.save.crossed > 0 && this.plan.length > 1 && !this.turning && !act.live && !act.intro && !act.over && ['ready', 'walk'].includes(act.phase);
-    this.idleFor = free ? (this.idleFor || 0) + dt : 0; const up = this.idleFor > 2600; if (up !== this.dadUp) { this.dadUp = up; this.dad.classList.toggle('is-up', up); this.dad.tabIndex = up ? 0 : -1; if (up && !this.peeped) { this.peeped = true; sfx.play('cat_peek'); } }
+    const { act } = this, free = PROBLEMS.includes(this.id) && this.id !== 'door' && this.save.crossed > 0 && this.plan.length > 1 && !this.turning && !act.live && !act.intro && !act.over && !act.tries && !act.lines.length && !act.wantAt && ['ready', 'walk'].includes(act.phase);
+    this.idleFor = free ? (this.idleFor || 0) + dt : 0; const up = this.idleFor > THINK; if (up !== this.dadUp) { this.dadUp = up; this.dad.classList.toggle('is-up', up); this.dad.tabIndex = up ? 0 : -1; if (up && !this.peeped) { this.peeped = true; sfx.play('cat_peek'); } }
   }
 
   busy() { return !!this.pen?.drawing || (this.id === 'door' && !!this.act?.busy); }

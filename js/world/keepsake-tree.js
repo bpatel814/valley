@@ -1,5 +1,5 @@
 import { kiteArt, openKiteRoof, paintJanuarySky } from './kite-rooftop.js';
-import { christmasActive, christmasArt, seasonNow, seasonPreview, uttarayanActive, valleyLandscape } from '../data/season.js';
+import { christmasActive, christmasArt, seasonNow, seasonPreview, valleyLandscape } from '../data/season.js';
 import { PEOPLE, personPose } from '../data/people.js';
 import progress from '../state/progress.js';
 import settings from '../state/settings.js';
@@ -94,7 +94,7 @@ function wiggle(el, big = false) {
 export function keepsakeGarden({ root, field, items, doors = [], dailyVisit, who = {} }) {
   const date = seasonNow();
   const winter = christmasActive(settings.get(), date);
-  const january = uttarayanActive(settings.get(), date);
+  const january = false; // the old kite roof rests; the new one has a door of its own
   const season = winter ? 'christmas' : january ? 'uttarayan' : 'garden';
   const day = session.today();
   const ordinal = dayNumber(date);

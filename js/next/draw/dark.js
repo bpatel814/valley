@@ -4,7 +4,7 @@
 // in there by drawing, and Bear follows the light while she is still making it. A closed
 // shape is a lamp and shines further. light.js decides what is lit; this paints it.
 import { readLight, lamp, lit, LIGHT } from './light.js';
-import { WayScene, STAND, PERCH, boxOf, clamp, ease, lerp } from './scene.js';
+import { WayScene, THINK, STAND, PERCH, boxOf, clamp, ease, lerp } from './scene.js';
 
 const NIGHT = 'rgba(16,12,42,.94)';
 // Two friends who were in there all along. In the dark they are only eyes.
@@ -81,7 +81,7 @@ export class DarkAct extends WayScene {
     const box = boxOf([line]), n = this.calm ? 10 : 26; this.play('spring');
     this.buzz = { line, from: this.clock };
     this.flies = Array.from({ length: n }, (_, i) => { const p = line.p[Math.floor(line.p.length * i / n)]; return { x: p[0], y: p[1], a: i * 2.4, r: .12 + (i % 5) * .07, at: this.clock + 700, c: ['#ffe27a', '#ffc9e6', '#bff3d2'][i % 3] }; });
-    this.box = box; this.react('wow', 1200, 500); this.setCat('laugh', 1800, 900);
+    this.box = box; this.react('wow', 1200, 500); this.setCat('wow', 1800, 900);
   }
 
   step(dt) {
@@ -98,14 +98,14 @@ export class DarkAct extends WayScene {
       const ahead = b.at[0] + .06, can = ahead <= STAND + .1 || lit(shining, ahead, LIGHT.floor);
       if (b.at[0] < end - .03 && can && (this.lines.length || this.live)) { this.stride(dt, this.calm ? 2.4 : dry ? .42 : .34); this.walked = this.clock; }
       else {
-        if (b.moving && this.phase === 'ready' && !this.live) { this.react('peek', 900, 100); this.pointAt = this.clock + 1200; }
+        if (b.moving && this.phase === 'ready' && !this.live) { this.react('peek', 900, 100); this.pointAt = this.clock + THINK; }
         b.moving = false;
-        if (this.onWay && !this.live && this.phase === 'ready' && !this.pointAt && this.lines.length) this.pointAt = this.clock + 1200;
+        if (this.onWay && !this.live && this.phase === 'ready' && !this.pointAt && this.lines.length) this.pointAt = this.clock + THINK;
         this.onWay = false;
         if (dry && b.at[0] >= end - .04) { this.phase = 'gone'; this.since = this.clock; this.play('ink_done'); }
       }
     }
-    for (const friend of HIDING) if (!this.seen.has(friend.id) && this.phase !== 'intro' && lit(shining, friend.x, -.12)) { this.seen.add(friend.id); friend.at = this.clock; this.play(friend.id === 'spider' ? 'giggle' : 'twinkle'); if (!this.live) this.changed(); }
+    for (const friend of HIDING) if (!this.seen.has(friend.id) && this.phase !== 'intro' && lit(shining, friend.x, -.12)) { this.seen.add(friend.id); friend.at = this.clock; this.play('twinkle'); if (!this.live) this.changed(); }
     this.catSeen = lit(shining, this.cat.x - .02, -.14);
     if (this.phase === 'gone') this.tickGone(this.clock - this.since, dt);
     if (this.buzz && this.clock - this.buzz.from > 700) { if (!this.buzz.pop) { this.buzz.pop = true; this.play('sparkle'); } }
@@ -128,10 +128,10 @@ export class DarkAct extends WayScene {
   tickHelp(dt) {
     if (this.live || this.wantAt || this.phase !== 'ready' || this.bear.moving) { this.quiet = 0; return; }
     this.quiet += dt;
-    if (!this.acting() && this.quiet % 4200 < 1300) this.react('reach', 60);
-    const ask = level => { const [a, z] = this.read.gap || [STAND + .1, 1], x0 = Math.max(a, this.bear.at[0] + .08), x1 = Math.min(z, x0 + .62); this.clue({ gap: Array.from({ length: 13 }, (_, i) => [lerp(x0, x1, i / 12), -.17 - .03 * Math.sin(Math.PI * i / 12)]), tries: this.tries, level, why: this.read.kind }); };
+    if (!this.tries && !this.lines.length && !this.acting() && this.quiet % 4200 < 1300) this.react('reach', 60);
+    const ask = level => { const [a, z] = this.read.gap || [STAND + .1, 1], x0 = Math.max(a, this.bear.at[0] + .08), x1 = Math.min(z, x0 + .62); this.showClue({ gap: Array.from({ length: 13 }, (_, i) => [lerp(x0, x1, i / 12), -.17 - .03 * Math.sin(Math.PI * i / 12)]), tries: this.tries, level, why: this.read.kind }); };
     if (this.pointAt && this.clock >= this.pointAt) { this.pointAt = 0; this.level = 1; if (this.read.kind === 'dark') this.tell('way_stop'); ask(this.tries > 2 ? 3 : 1); }
-    if (this.quiet > (this.tries ? 8000 : 6500) && this.level < 2) { this.level = 2; if (this.tries) this.helped = true; ask(3); }
+    if (this.quiet > (this.tries ? THINK + 8000 : 15000) && this.level < 2) { this.level = 2; ask(3); }
     if (this.quiet > 26000) { this.quiet = 0; this.level = 1; }
   }
   begin(p, color) { const ok = super.begin(p, color); if (ok) { this.pointAt = 0; this.liveAt = 0; } return ok; }

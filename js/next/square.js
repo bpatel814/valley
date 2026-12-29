@@ -20,7 +20,6 @@ const boxOf = s => { const x = s.map(p => p.x ?? p[0]), y = s.map(p => p.y ?? p[
 const outline = id => { const all = targetStrokes(pictureById(id).glyph).map(s => ({ d: 'M' + s.map(p => `${(p.x ?? p[0]).toFixed(1)} ${(p.y ?? p[1]).toFixed(1)}`).join('L'), b: boxOf(s) })); return all.filter((s, i) => !all.some((o, j) => j < i && s.b[0] >= o.b[0] - 1 && s.b[1] >= o.b[1] - 1 && s.b[2] <= o.b[2] + 1 && s.b[3] <= o.b[3] + 1)); };
 const dotted = id => { const lines = outline(id), draw = (extra, some = lines) => some.map(s => `<path d="${s.d}" stroke-linecap="round" stroke-linejoin="round" ${extra}/>`).join(''); return `<svg viewBox="0 0 100 100" aria-hidden="true">${draw('fill="#fffdf6" stroke="#fffdf6" stroke-width="11"', lines.filter(s => Math.min(s.b[2] - s.b[0], s.b[3] - s.b[1]) > 20))}${draw('fill="none" stroke="#fffdf6" stroke-width="10"')}${draw('fill="none" stroke="#8a5a3c" stroke-width="5" stroke-dasharray=".1 9.6"')}</svg>`; };
 
-let seenAt = 0; // the newest of hers that has already been seen here since the game was opened
 
 export async function openSquare(home, scene) {
   const [along, words] = await Promise.all([loadAlong().catch(() => null), loadPlaces().catch(() => null)]), { here, door, cake, statue } = standing(along?.made, words), named = door ? await houseOf(door).catch(() => null) : null; if (!home._alive) return null;
@@ -73,21 +72,18 @@ export async function openSquare(home, scene) {
   let ghost = null;
   if (missing) { ghost = press('nsq-ghost nsq-hers--' + missing, 'Draw a ' + pictureById(missing).label + ' for here'); ghost.dataset.destination = 'draw-along'; ghost.append(make('nsq-body', dotted(missing) + PENCIL)); draw(ghost, missing); put(ghost, HERS[missing]); scene.doors.unshift(ghost); }
 
-  const fresh = [...Object.values(here), ...(statue ? [{ ...statue, id: 'statue' }] : [])].filter(r => r.at > seenAt && Date.now() - r.at < 60 * 60000).sort((a, b) => a.at - b.at); for (const r of fresh) things.get(r.id).el.style.visibility = 'hidden';
   return {
     arrange() { const W = scene.field.clientWidth, H = scene.field.clientHeight; if (!W || !H) return; for (const { el, spot, sky, hangs, wide, tall, up } of spots) { const at = onScreen(wide > 1 && !up ? { ...spot, half: wide / 2 + .02 } : spot, W, H, sky), h = at.h * tall; Object.assign(el.style, { left: at.x - h * wide / 2 + 'px', top: at.y - (hangs ? 0 : h) - at.h * up + 'px', width: h * wide + 'px', height: h + 'px', zIndex: sky ? 1 : String(2 + Math.round(at.y / H * 100) + (up ? 1 : 0)) }); } },
-    /** Where the newest of hers stands, for the one she has sent ahead from her first page (hers.js). It is not brought down twice. */
+    /** Her newest drawing is already here. Only touching it here starts its own show. */
     place({ kind, id }) {
       const t = kind === 'drawn' ? things.get(id) || things.get('statue') : null, el = kind === 'door' ? named : kind === 'cake' ? cakeEl : t?.el; if (!el) return null;
-      const i = t ? fresh.findIndex(r => things.get(r.id) === t) : -1; if (i >= 0) { seenAt = Math.max(seenAt, fresh[i].at); fresh.splice(i, 1); }
       return { el, run: async () => { if (t) await t.run(); else el.click(); } };
     },
-    /** She has walked in. What she has just drawn comes down into its place; then one of them says hello, or, when she came to see them, all of them in turn. */
+    /** Leave the pedestal still when she enters from either direction. */
     async enter({ hello = 'one' } = {}) {
       await wait(calm ? 100 : 650); while (router.isMoving()) await wait(120);
-      for (const r of fresh.splice(0)) { const t = things.get(r.id); seenAt = Math.max(seenAt, r.at); t.el.style.visibility = ''; play('twinkle'); await move(t.body, [{ transform: `translateY(${-size() * .5}px) scale(1.7)`, opacity: 0 }, { transform: 'translateY(0) scale(1.14,.8)', opacity: 1, offset: .62, easing: 'ease-out' }, { transform: 'translateY(-10%) scale(.96,1.06)', offset: .8 }, { transform: 'none' }], { duration: 900, easing: 'ease-in' }); play('place'); await wait(260); await t.run(); if (!alive) return; }
       if (calm || home._page !== home._scenes.indexOf(scene)) return;
-      const all = [...things.values()]; if (hello === 'all') { for (const [i, t] of all.entries()) later(() => { if (!t.busy) { hop(t.body, .8); play('tiny_peep'); } }, 160 + i * 200); return; }
+      const all = [...things.values()].filter(t => t.el.dataset.hers !== 'statue'); if (hello === 'all') { for (const [i, t] of all.entries()) later(() => { if (!t.busy) { hop(t.body, .8); play('tiny_peep'); } }, 160 + i * 200); return; }
       const one = all[new Date().getMinutes() % Math.max(1, all.length)]; if (one && !one.busy) { hop(one.body, .8); play('tiny_peep'); }
     },
     stop() { alive = false; for (const t of timers) clearTimeout(t); timers.clear(); },

@@ -5,7 +5,7 @@
 // takes them home, as bumpy as she drew it. One that does not tips Bear off, and rolls away
 // by itself. From the second time on both wheels are gone, and the two have to match.
 import { readCart, heightAt, WHEEL } from './wheel.js';
-import { WayScene, clamp, ease, lerp } from './scene.js';
+import { WayScene, THINK, clamp, ease, lerp } from './scene.js';
 
 const ART = { wide: { w: 1536, h: 1024, ground: .8 }, tall: { w: 1024, h: 1536, ground: .785 } };
 // Measured on the painting: 1000 px wide, axles at 191 and 561, the painted wheel's hub at 430.
@@ -58,8 +58,8 @@ export class CartAct extends WayScene {
     });
     if (read.why === 'blank') { this.phase = 'ready'; return; }
     const wrong = ['low', 'high', 'odd'].includes(read.why);
-    if (read.why === 'open') { this.phase = 'ready'; if (!undone && !resumed) { this.tries++; this.play('ink_hint'); this.react('wow', 1200, 200); this.setCat('laugh', 1500, 600); this.pointAt = this.clock + 1500; } return; }
-    if (read.why === 'one') { this.phase = 'ready'; if (!undone && !resumed) this.play('ink_step'); this.pointAt = this.clock + 1900; return; }
+    if (read.why === 'open') { this.phase = 'ready'; if (!undone && !resumed) { this.tries++; this.play('ink_hint'); this.react('wow', 1200, 200); this.setCat('wow', 1500, 600); this.pointAt = this.clock + THINK; } return; }
+    if (read.why === 'one') { this.phase = 'ready'; if (!undone && !resumed) this.play('ink_step'); this.pointAt = this.clock + THINK; return; }
     if (resumed && wrong) { this.phase = 'ready'; return; }
     this.phase = wrong ? 'tip' : 'cross'; this.tipped = false;
     if (wrong) { this.tries++; this.play('ink_hint'); } else { if (!resumed) this.play(this.tries ? 'ink_fix' : 'ink_step'); this.clue(null); this.crossed({ tries: this.tries }); }
@@ -110,12 +110,12 @@ export class CartAct extends WayScene {
     if (t < 1100) return;
     if (this.read.why === 'odd' && !this.tipped && Math.abs(this.h[0] - this.h[1]) < WHEEL.level + .04 && t < 4200) { this.roll(dt, .5); return; }
     this.pulling = false; const low = this.h[0] < this.h[1] ? -1 : 1;
-    if (!this.tipped) { this.tipped = this.clock; this.play('whoosh'); this.react('wow', 700); this.setCat('laugh', 2200, 700); }
+    if (!this.tipped) { this.tipped = this.clock; this.play('whoosh'); this.react('wow', 700); this.setCat('wow', 2200, 700); }
     const u = this.clock - this.tipped, s = this.seat;
     if (u < 620) { s.x = low * ease(u / 620) * 1.0; s.down = ease(clamp((u - 260) / 360)); }
     else if (u < 1700) { if (!s.sat) { s.sat = true; this.play('boing'); this.react('land', 900); const axle = this.read.axle; this.shed(axle); } }
     else if (u < 2300) { const k = (u - 1700) / 600; s.x = low * (1 - ease(k)); s.down = 1 - ease(k); s.hop = Math.sin(Math.PI * k) * .35; }
-    else { Object.assign(s, { x: 0, down: 0, hop: 0, sat: false }); this.x = lerp(this.x, 0, 1); this.turn = [0, 0]; this.phase = 'ready'; this.since = this.clock; this.quiet = 0; this.pointAt = this.clock + 700; this.changed(); }
+    else { Object.assign(s, { x: 0, down: 0, hop: 0, sat: false }); this.x = lerp(this.x, 0, 1); this.turn = [0, 0]; this.phase = 'ready'; this.since = this.clock; this.quiet = 0; this.pointAt = this.clock + THINK; this.changed(); }
   }
   /** It leaves the axle and rolls off down the road, just as it rolls. */
   shed(axle) {
@@ -132,17 +132,17 @@ export class CartAct extends WayScene {
     const k = this.knot, t = this.clock - k.from, s = this.seat;
     if (t < 520) k.at = ease(t / 520);
     else if (t < 1300) { k.squash = .5 + .5 * Math.cos((t - 520) / 60); if (!k.heard) { k.heard = 1; this.play('spring'); } }
-    else if (t < 2300) { const u = (t - 1300) / 1000; if (!k.up) { k.up = 1; this.play('boing'); this.setCat('laugh', 2200, 300); this.react('wow', 1000); } s.hop = Math.sin(Math.PI * u) * 1.5; this.bear.spin = -Math.PI * 2 * u; this.bear.wig = k.line; }
-    else { s.hop = 0; this.bear.spin = 0; this.knot = null; this.react('land', 700); this.play('giggle'); this.phase = 'ready'; this.since = this.clock; this.quiet = 0; this.pointAt = this.clock + 1500; this.changed(); }
+    else if (t < 2300) { const u = (t - 1300) / 1000; if (!k.up) { k.up = 1; this.play('boing'); this.setCat('wow', 2200, 300); this.react('wow', 1000); } s.hop = Math.sin(Math.PI * u) * 1.5; this.bear.spin = -Math.PI * 2 * u; this.bear.wig = k.line; }
+    else { s.hop = 0; this.bear.spin = 0; this.knot = null; this.react('land', 700); this.phase = 'ready'; this.since = this.clock; this.quiet = 0; this.pointAt = this.clock + THINK; this.changed(); }
   }
 
   tickHelp(dt) {
     if (this.live || this.wantAt || this.phase !== 'ready') { this.quiet = 0; return; }
     this.quiet += dt; const now = this.read.why, gone = now !== 'one' && now !== 'open', why = gone && this.keptGap ? this.keptWhy : now;
     const fresh = readCart(this.lines.map(line => line.p), { need: this.need }), gap = fresh.gap || this.keptGap;
-    const ask = level => this.clue({ gap, tries: this.tries, level, why });
+    const ask = level => this.showClue({ gap, tries: this.tries, level, why });
     if (this.pointAt && this.clock >= this.pointAt) { this.pointAt = 0; this.level = 1; if (why === 'open') this.tell('way_open'); ask(this.tries > 2 ? 3 : 1); }
-    if (this.quiet > (this.tries ? 8000 : 6500) && this.level < 2) { this.level = 2; if (this.tries) this.helped = true; ask(3); }
+    if (this.quiet > (this.tries ? THINK + 8000 : 15000) && this.level < 2) { this.level = 2; ask(3); }
     if (this.quiet > 26000) { this.quiet = 0; this.level = 1; }
   }
 

@@ -30,7 +30,7 @@ export const GUJARATI_VOICES = thisWeek.map(familyPrompt);
 // current puja lets her ring the bell or offer flowers whenever she likes.
 const unused = new Set([
   'ba_bye', 'mandir_bell', 'mandir_flower', 'mandir_namaste', 'mandir_share',
-  'mandir_aarti_give', 'mandir_aarti_you', 'kite_gu_lapet',
+  'mandir_aarti_give', 'mandir_aarti_you', 'kite_gu_lapet', 'kite_gu_shabash',
 ]);
 // The January roof calls six colors by ID as well as the cut, pull and count.
 const later = Object.keys({ ...BA_LINES, ...MANDIR_LINES, ...KITE_GUJARATI })

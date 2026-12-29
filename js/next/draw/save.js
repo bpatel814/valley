@@ -91,10 +91,10 @@ export function comeIn(state, want = '') {
 }
 /** How much is asked of her at a problem: 0 at first, more once she has done it on her own. */
 export const askOf = (state, act) => Math.min(2, state?.skill?.[act] || 0);
-/** After a problem. A clean solve earns more next time; needing help takes a step back. */
+/** After a problem. A clean solve earns more next time; one she was shown counts for nothing, either way. */
 export function learned(skill, act, { tries = 0, helped = false } = {}) {
   const now = skill?.[act] || 0;
-  return { ...skill, [act]: helped ? Math.max(0, now - 1) : tries <= 1 ? Math.min(4, now + 1) : now };
+  return { ...skill, [act]: helped ? now : tries <= 1 ? Math.min(4, now + 1) : now };
 }
 /** An old ladder as the weather left it: the rails stand, the middle rungs have gone. */
 export function brokenLadder(lines) {
@@ -128,7 +128,7 @@ export function restoredDraw(raw) {
   return { v: 1, trips: whole(s.trips), crossed: whole(s.crossed), made: madeOf(s.made), now: nowOf(s.now), ...(aside.length ? { aside } : {}), ...(s.chase ? { chase: chaseOf(s.chase) } : {}),
     skill: numbers(s.skill, PROBLEMS), last: numbers(s.last, PROBLEMS), plan: planOf(s.plan),
     kept: (Array.isArray(s.kept) ? s.kept : []).filter(k => typeof k?.act === 'string').slice(-MAX_KEPT)
-      .map(k => ({ act: k.act.slice(0, 16), lines: cleanLines(k.lines, KEPT_POINTS), tries: whole(k.tries), at: Number(k.at) || 0 })).filter(k => k.lines.length) };
+      .map(k => ({ act: k.act.slice(0, 16), lines: cleanLines(k.lines, KEPT_POINTS), tries: whole(k.tries), ...(k.helped === true ? { helped: true } : {}), at: Number(k.at) || 0 })).filter(k => k.lines.length) };
 }
 
 export async function loadDraw() { try { return restoredDraw(await db.get('kv', DRAW_SAVE)); } catch { return restoredDraw(null); } }

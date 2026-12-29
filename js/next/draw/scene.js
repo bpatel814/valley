@@ -18,6 +18,9 @@ const HEADS = { walk: [.54, .06, 0],
   'cat-sit': [.4, .21, -.28], 'cat-crouch': [.58, .37, -.1], 'cat-leap': [.58, .23, -.24], 'cat-land': [.58, .42, -.15], 'cat-wow': [.42, .17, -.24], 'cat-laugh': [.3, .19, -.28], 'cat-reach': [.37, .18, -.28], 'cat-peek': [.39, .18, -.28], 'cat-hug': [.33, .21, -.3] };
 export const boxOf = lines => { const all = lines.flatMap(line => line.p), xs = all.map(p => p[0]), ys = all.map(p => p[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; };
 
+/** After a miss nothing points for this long. Any help that shows the way is saved as help. */
+export const THINK = 12000;
+
 export class WayScene {
   /**
    * images: painted sprites by name · play(name): one sound per decision · clue: the piece
@@ -35,7 +38,7 @@ export class WayScene {
     this.nextId = this.lines.length + 1;
     this.falling = []; this.drops = []; this.live = null;
     this.clock = 0; this.phase = 'intro'; this.since = 0;
-    this.wantAt = 0; this.quiet = 0; this.level = 0;
+    this.wantAt = 0; this.pointAt = 0; this.quiet = 0; this.level = 0;
     this.bear = { d: 0, at: [STAND, 0], pose: 'sit', wig: null, hopFrom: null, hop: 0, step: -1, moving: false };
     this.cat = { x: STAND - .02, y: 0, pose: 'crouch' };
   }
@@ -56,13 +59,20 @@ export class WayScene {
     this.hush += dt; if (this.hush >= 180) this.tell(this.asks[0]); if (this.hush >= 3300) this.tell(this.asks[1]);
   }
 
+  // A guide counts even on a first visit. Save as soon as it appears, before the next stroke.
+  showClue(detail) {
+    if (!this.helped) { this.helped = true; this.changed(); }
+    this.clue(detail);
+  }
+
   // ---------------------------------------------------------------- her hand
 
   begin(p, color) {
     if (this.phase === 'peek') { this.tapPeek(p); return false; }
     if (this.over) return false;
     if (this.intro) this.skipIntro();
-    this.wantAt = 0; this.quiet = 0; this.level = 0; this.clue(null);
+    this.wantAt = 0; this.pointAt = 0; this.quiet = 0; this.level = 0; this.clue(null);
+    if (this.cat.act?.pose === 'laugh') this.cat.act = null;
     this.live = { c: color, p: [p], id: this.nextId++, side: 0 };
     return true;
   }
@@ -99,7 +109,7 @@ export class WayScene {
   }
 
   /** She knows this place: no theft again, he is over there already, laughing about it. */
-  greet() { if (!this.known || !this.intro) return; this.skipIntro(); this.setCat('laugh', 1300, 250); this.play('meow'); }
+  greet() { if (!this.known || !this.intro) return; this.skipIntro(); if (this.tries || this.lines.length) return; this.setCat('laugh', 1300, 250); this.play('meow'); }
 
   // ------------------------------------------------------------- it worked, and what then
 
@@ -199,7 +209,7 @@ export class WayScene {
     else if (t < fly) {
       const u = (t - wind) / (fly - wind); b.at = [lerp(k.into[0], k.home[0], u), lerp(k.into[1], k.home[1], u) - .45 * Math.sin(Math.PI * u)];
       b.spin = -Math.PI * 2 * u; if (!b.wig) { b.wig = k.line; this.play('boing'); }
-    } else { b.spin = 0; b.moving = false; b.at = k.home.slice(); this.react('land', 700); this.setCat('laugh', 2200); this.play('giggle'); return true; }
+    } else { b.spin = 0; b.moving = false; b.at = k.home.slice(); this.react('land', 700); this.setCat('wow', 2200); return true; }
     return false;
   }
   paintTangle(k, page) {

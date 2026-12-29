@@ -5,7 +5,7 @@
 // holds it, and springs him back if it is a knot. way.js decides what holds; this file
 // only makes it happen. Her line is never tidied, moved or replaced by a better one.
 import { readWay, measure, WAY } from './way.js';
-import { WayScene, STAND, PERCH, near, clamp, ease, lerp } from './scene.js';
+import { WayScene, THINK, STAND, PERCH, near, clamp, ease, lerp } from './scene.js';
 
 /** Where the banks are. One gap fits both ways of holding the iPad. */
 export function gapLayout(W, H) {
@@ -66,7 +66,7 @@ export class GapAct extends WayScene {
     }
     if (this.way.why === 'blank') {
       this.phase = 'ready'; this.since = this.clock;
-      if (dropped) { this.tries++; this.react('wow', 1500, 260); this.setCat('laugh', 1700, 700); }
+      if (dropped) { this.tries++; this.react('wow', 1500, 260); this.setCat('wow', 1700, 700); }
       return;
     }
     // It holds, but not all the way.
@@ -105,7 +105,7 @@ export class GapAct extends WayScene {
     line.box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
     const holds = line.p.some(p => p[0] < .16 && Math.abs(p[1]) < .3) || (this.bear.d > .05 && line.p.some(p => near(p, this.bear.at) < .16));
     this.tries++; this.clue(null);
-    if (!holds) { this.fall(line); this.phase = this.way.why === 'blank' ? 'ready' : 'walk'; this.since = this.clock; this.react('wow', 1400, 200); this.setCat('laugh', 1800, 700); return; }
+    if (!holds) { this.fall(line); this.phase = this.way.why === 'blank' ? 'ready' : 'walk'; this.since = this.clock; this.react('wow', 1400, 200); this.setCat('wow', 1800, 700); return; }
     this.knot = { line, from: this.clock, into: [clamp(line.box[0] + .1, .06, .5), clamp((line.box[1] + line.box[3]) / 2, -.2, .1)] };
     this.phase = 'knot'; this.since = this.clock; this.bear.d = 0; this.bear.path = measure([[0, 0]]);
   }
@@ -180,12 +180,11 @@ export class GapAct extends WayScene {
 
   /** The end of what she drew, and he is standing on it. */
   arrived() {
-    this.quiet = 0; this.pointAt = this.clock + 1500;
-    // Hers starts over there: he stretches for it from his own edge.
-    if (this.way.why === 'near') { this.react('reach', 1500, 100); this.setCat('laugh', 1300, 700); return; }
-    if (this.explainGap) this.tell('way_stop');
+    this.quiet = 0; this.pointAt = this.clock + THINK;
+    // Hers starts over there. Wait before drawing attention to the gap.
+    if (this.way.why === 'near') { this.react('wow', 1500, 100); this.setCat('wow', 1300, 700); return; }
     this.sag.vl += .35;
-    this.react('wow', 1300, 150); this.setCat('laugh', 1500, 900);
+    this.react('wow', 1300, 150); this.setCat('wow', 1500, 900);
     const from = this.bear.at;
     this.drops.push({ x: from[0] + .05, y: from[1], v: 0, at: this.clock + 380 });
   }
@@ -194,13 +193,13 @@ export class GapAct extends WayScene {
     if (this.live || this.wantAt || !['ready', 'walk'].includes(this.phase) || this.bear.moving) { this.quiet = 0; return; }
     this.quiet += dt;
     // Someone has his blanket: he looks to her, and points.
-    if (this.phase === 'ready' && !this.acting() && this.quiet % 3600 < 1500) this.react('reach', 60);
+    if (this.phase === 'ready' && !this.tries && !this.lines.length && !this.acting() && this.quiet % 3600 < 1500) this.react('reach', 60);
     const stuck = this.phase === 'walk';
-    if (stuck && this.pointAt && this.clock >= this.pointAt) { this.pointAt = 0; this.level = 1; this.clue({ gap: this.way.gap, tries: this.tries, level: this.tries > 2 ? 3 : 1, why: this.way.why }); }
+    if (stuck && this.pointAt && this.clock >= this.pointAt) { this.pointAt = 0; this.level = 1; if (this.explainGap && this.way.why !== 'near') this.tell('way_stop'); this.showClue({ gap: this.way.gap, tries: this.tries, level: this.tries > 2 ? 3 : 1, why: this.way.why }); }
     // Left alone: a nudge, then the hand shows the first bit. Then it is quiet again.
-    if (this.quiet > (stuck ? 9000 : this.tries ? 5200 : 6500) && this.level < 2) {
-      this.level = 2; if (stuck || this.tries) this.helped = true;
-      this.clue({ gap: this.way.gap || [[0, 0], [1, 0]], tries: this.tries, level: 3, why: this.way.why });
+    if (this.quiet > (stuck || this.tries ? THINK + 8000 : 15000) && this.level < 2) {
+      this.level = 2;
+      this.showClue({ gap: this.way.gap || [[0, 0], [1, 0]], tries: this.tries, level: 3, why: this.way.why });
       this.react('reach', 1600);
     }
     if (this.quiet > 26000) { this.quiet = 0; this.level = 1; }
@@ -215,7 +214,7 @@ export class GapAct extends WayScene {
       const u = (t - wind) / (fly - wind); b.at = [lerp(k.into[0], from[0], u), lerp(k.into[1], 0, u) - .5 * Math.sin(Math.PI * u)];
       b.spin = -Math.PI * 2 * u; if (!b.wig) { b.wig = k.line; this.play('boing'); }
     } else {
-      b.spin = 0; b.at = from.slice(); this.react('land', 700); this.setCat('laugh', 2200); this.play('giggle');
+      b.spin = 0; b.at = from.slice(); this.react('land', 700); this.setCat('wow', 2200);
       this.sag.vl += .4; this.knot = null; this.since = this.clock;
       this.phase = 'ready'; this.quiet = 0;
       if (this.way.why !== 'blank') { this.retrace(); this.bear.d = 0; this.phase = 'walk'; }

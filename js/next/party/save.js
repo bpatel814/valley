@@ -3,7 +3,7 @@
 import db from '../../state/db.js';
 import { seasonNow } from '../../data/season.js';
 import { cleanMarks } from '../shop/save.js';
-import { PARTIES, arrange, wants, dayOf } from './plan.js';
+import { PARTIES, SHUT, arrange, wants, dayOf } from './plan.js';
 
 export const PARTY_SAVE = 'next:party:v1';
 const COLOR = /^#[0-9a-f]{6}$/i, DAY = /^\d{4}-\d{2}-\d{2}$/, WHO = ['ba', 'dada', 'mama', 'veer'];
@@ -38,7 +38,7 @@ export function restoredParty(raw) {
     // The other one, while two are up (plan.js). `now` is the one she is at.
     ...(also ? { also } : {}),
     // Half made, and both stages taken. It comes back with everything she had put in it.
-    waiting: (Array.isArray(s.waiting) ? s.waiting : []).map(cleanParty).filter((p, i, all) => p && !p.held && Object.keys(p.made).length && p.id !== now?.id && p.id !== also?.id && all.findIndex(q => q?.id === p.id) === i),
+    waiting: (Array.isArray(s.waiting) ? s.waiting : []).map(cleanParty).filter((p, i, all) => p && (SHUT.has(p.id) || !p.held && Object.keys(p.made).length) && p.id !== now?.id && p.id !== also?.id && all.findIndex(q => q?.id === p.id) === i),
     past: (Array.isArray(s.past) ? s.past : []).filter(p => PARTIES[p?.id] && DAY.test(p.day)).slice(-12).map(p => ({ id: p.id, day: p.day })),
     // Her New Year drawings go on bursting over the valley at night.
     sky: (Array.isArray(s.sky) ? s.sky : []).map(cleanLines).filter(l => l.length).slice(-3) };
