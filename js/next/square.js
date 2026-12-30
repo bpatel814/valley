@@ -20,7 +20,6 @@ const boxOf = s => { const x = s.map(p => p.x ?? p[0]), y = s.map(p => p.y ?? p[
 const outline = id => { const all = targetStrokes(pictureById(id).glyph).map(s => ({ d: 'M' + s.map(p => `${(p.x ?? p[0]).toFixed(1)} ${(p.y ?? p[1]).toFixed(1)}`).join('L'), b: boxOf(s) })); return all.filter((s, i) => !all.some((o, j) => j < i && s.b[0] >= o.b[0] - 1 && s.b[1] >= o.b[1] - 1 && s.b[2] <= o.b[2] + 1 && s.b[3] <= o.b[3] + 1)); };
 const dotted = id => { const lines = outline(id), draw = (extra, some = lines) => some.map(s => `<path d="${s.d}" stroke-linecap="round" stroke-linejoin="round" ${extra}/>`).join(''); return `<svg viewBox="0 0 100 100" aria-hidden="true">${draw('fill="#fffdf6" stroke="#fffdf6" stroke-width="11"', lines.filter(s => Math.min(s.b[2] - s.b[0], s.b[3] - s.b[1]) > 20))}${draw('fill="none" stroke="#fffdf6" stroke-width="10"')}${draw('fill="none" stroke="#8a5a3c" stroke-width="5" stroke-dasharray=".1 9.6"')}</svg>`; };
 
-
 export async function openSquare(home, scene) {
   const [along, words] = await Promise.all([loadAlong().catch(() => null), loadPlaces().catch(() => null)]), { here, door, cake, statue } = standing(along?.made, words), named = door ? await houseOf(door).catch(() => null) : null; if (!home._alive) return null;
   const canDraw = home._open('draw-along'), things = new Map(), spots = [], timers = new Set(), calm = prefersReducedMotion(); let alive = true, peeps = 0;
@@ -54,10 +53,13 @@ export async function openSquare(home, scene) {
     const t = { el: b, body, busy: false, run: async () => { if (t.busy) { return; } t.busy = true; try { await ACT[id](t); } finally { t.busy = false; } } }; things.set(id, t);
     b.addEventListener('click', () => { if (!home._swiped && !home._leaving) void t.run(); }); return t;
   };
-  const draw = (b, id) => b.addEventListener('click', () => {
-    if (home._leaving || home._swiped || router.isMoving()) return; home._leaving = true; home.hint(null); play('pop'); hop(b.firstElementChild);
-    later(async () => { if (!await router.go('draw-along', { id })) home._leaving = false; }, calm ? 60 : 280);
-  });
+  const draw = (b, id) => {
+    b.dataset.room = 'draw-along';
+    b.addEventListener('click', () => {
+      if (home._leaving || home._swiped || router.isMoving()) return; home._leaving = true; home.hint(null); play('pop'); hop(b.firstElementChild);
+      later(async () => { if (!await router.go('draw-along', { id })) home._leaving = false; }, calm ? 60 : 280);
+    });
+  };
 
   // The pedestal is part of the green. Her newest other picture stands on it.
   const stone = press('nsq-plinth', statue || cake ? 'On the pedestal: what I made' : 'Draw something to stand here'), stoneArt = make('nsq-body'); stoneArt.append(pictureOf(ART + 'next/square/plinth.webp')); stone.append(stoneArt); put(stone, PLINTH);
@@ -69,23 +71,19 @@ export async function openSquare(home, scene) {
   if (cake) { const el = cakeEl = cakeOf(cake); put(el, PLINTH, { wide: CAKE_WIDE, tall: .72, up: .5 }); stone.addEventListener('click', () => { if (!home._swiped) el.click(); }); }
   else if (statue) { const t = stand('statue', statue, PLINTH); stone.addEventListener('click', () => { if (!home._swiped) void t.run(); }); }
   else if (canDraw) { draw(stone, 'own'); if (!missing) stoneArt.insertAdjacentHTML('beforeend', PENCIL); }
+  else stone.hidden = true; // No drawing door and no picture to look at yet.
   let ghost = null;
   if (missing) { ghost = press('nsq-ghost nsq-hers--' + missing, 'Draw a ' + pictureById(missing).label + ' for here'); ghost.dataset.destination = 'draw-along'; ghost.append(make('nsq-body', dotted(missing) + PENCIL)); draw(ghost, missing); put(ghost, HERS[missing]); scene.doors.unshift(ghost); }
 
   return {
     arrange() { const W = scene.field.clientWidth, H = scene.field.clientHeight; if (!W || !H) return; for (const { el, spot, sky, hangs, wide, tall, up } of spots) { const at = onScreen(wide > 1 && !up ? { ...spot, half: wide / 2 + .02 } : spot, W, H, sky), h = at.h * tall; Object.assign(el.style, { left: at.x - h * wide / 2 + 'px', top: at.y - (hangs ? 0 : h) - at.h * up + 'px', width: h * wide + 'px', height: h + 'px', zIndex: sky ? 1 : String(2 + Math.round(at.y / H * 100) + (up ? 1 : 0)) }); } },
-    /** Her newest drawing is already here. Only touching it here starts its own show. */
+    /** The pedestal on the first page points to this drawing (hers.js). */
     place({ kind, id }) {
       const t = kind === 'drawn' ? things.get(id) || things.get('statue') : null, el = kind === 'door' ? named : kind === 'cake' ? cakeEl : t?.el; if (!el) return null;
       return { el, run: async () => { if (t) await t.run(); else el.click(); } };
     },
-    /** Leave the pedestal still when she enters from either direction. */
-    async enter({ hello = 'one' } = {}) {
-      await wait(calm ? 100 : 650); while (router.isMoving()) await wait(120);
-      if (calm || home._page !== home._scenes.indexOf(scene)) return;
-      const all = [...things.values()].filter(t => t.el.dataset.hers !== 'statue'); if (hello === 'all') { for (const [i, t] of all.entries()) later(() => { if (!t.busy) { hop(t.body, .8); play('tiny_peep'); } }, 160 + i * 200); return; }
-      const one = all[new Date().getMinutes() % Math.max(1, all.length)]; if (one && !one.busy) { hop(one.body, .8); play('tiny_peep'); }
-    },
+    // No entrance animation. Her drawings are already in place when the page slides in.
+    enter() { if (alive) this.arrange(); },
     stop() { alive = false; for (const t of timers) clearTimeout(t); timers.clear(); },
   };
 }

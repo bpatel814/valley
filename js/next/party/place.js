@@ -9,13 +9,13 @@ import router, { homeButton, muteButton } from '../../world/router.js';
 import { prefersReducedMotion } from '../../world/scene.js';
 import { personPose } from '../../data/people.js';
 import { PHRASES } from '../../data/phrases.js';
+import bus from '../../world/bus.js';
 import settings from '../../state/settings.js';
-import { isPreviewRouteEnabled } from '../../data/preview-access.js';
 import sfx from '../../audio/sfx.js';
 import speech, { hasOwnLine } from '../../audio/speech.js';
 import { pictureOf } from '../entry.js';
 import { POSE_SIZE, poseFor } from '../ba/plan.js';
-import { sendFor, backHome } from '../asks.js';
+import { sendFor, backHome, canFulfill } from '../asks.js';
 import { PARTIES, needsOf, missing, isReady, picksFor, askFor } from './plan.js';
 import { loadParty, saveParty, todayKey, goTo } from './save.js';
 import { thing } from './things.js';
@@ -75,9 +75,19 @@ export class Place {
   /** `id`: the stage she touched, when two are up. */
   async start({ id = '' } = {}) {
     backHome();
-    const [save] = await Promise.all([loadParty(), dress()]); if (!this.alive) return;
-    this.save = goTo(save, id); this.now = save.now; this.spec = PARTIES[this.now.id];
-    this.script = (await SCRIPT[this.now.id]()).default; if (!this.alive) return;
+    const save = await loadParty(); if (!this.alive) return;
+    this.save = goTo(save, id); this.now = save.now;
+    if (!this.now || (id && id !== this.now.id)) {
+      // An old shortcut or a return from an expired errand. The router refuses
+      // navigation during mount, so go home once this transition is over.
+      const home = () => { if (this.alive) void router.go('map', {}, { dir: 'right' }); };
+      if (router.isMoving()) this.cancelHome = bus.once('screen:enter', home);
+      else home();
+      return;
+    }
+    this.spec = PARTIES[this.now.id];
+    const [script] = await Promise.all([SCRIPT[this.now.id](), dress()]); if (!this.alive) return;
+    this.script = script.default;
     const root = this.root = make('main', 'next-party'); root.dataset.party = this.now.id; this.host.setAttribute('aria-label', this.spec.label);
     const [wide, tall, phone = tall] = this.script.yard || YARD; root.append(pictureOf(ART + wide + '.webp', 'np-yard is-wide'), pictureOf(ART + tall + '.webp', 'np-yard is-tall'), pictureOf(ART + phone + '.webp', 'np-yard is-phone'));
     this.dusk = make('div', 'np-dusk'); for (let i = 0; i < 34; i++) { const s = make('i'); s.style.cssText = `left:${(i * 37 + 9) % 98}%;top:${(i * i * 5 + i * 11) % 44}%;--late:${(i * 83 % 40) / 10}s;--big:${3 + i * 5 % 4}px`; this.dusk.append(s); }
@@ -101,9 +111,9 @@ export class Place {
     this.busy = true; void this.wait(700).then(() => { this.busy = false; return this.arrivals(); });
   }
 
-  /** A room a grown-up has switched off is never asked for: the family brings that one. */
+  /** The family covers just the missing errands the rooms cannot do anymore. */
   async lend() {
-    const open = route => router.registered().includes(route) && isPreviewRouteEnabled(route) && settings.isActivityEnabled(route), closed = missing(this.now).filter(n => !open(n.route)); if (!closed.length || this.now.held) return;
+    const closed = missing(this.now).filter(n => !canFulfill(n)); if (!closed.length || this.now.held) return;
     const { standIn } = await import('./standin.js'); for (const [i, need] of closed.entries()) this.now.made[need.kind] = standIn(need, Date.now() + i);
   }
 
@@ -152,7 +162,14 @@ export class Place {
   async go(need, params) {
     if (this.leaving) return; this.leaving = true;
     if (this.arriving) { Object.assign(this.arriving, { seen: true, home: true }); await saveParty(this.save); }
-    await this.wait(this.calm ? 40 : 320); if (!await sendFor(need.route, params, 'party', { party: this.now.id, kind: need.kind, word: need.word, id: need.id, host: this.spec.host })) { this.leaving = false; this.play('shop_hmm'); this.hop(this.needs.get(need.kind).inner, .6); }
+    await this.wait(this.calm ? 40 : 320);
+    const moved = await sendFor(need.route, params, 'party', { party: this.now.id, kind: need.kind, word: need.word, id: need.id, host: this.spec.host });
+    if (!moved && this.alive) {
+      // A first read can put a room to sleep between the invitation and the tap.
+      // Rebuild the stage with family help instead of pointing at a dead door.
+      if (await router.go('party', { id: this.now.id }, { force: true })) return;
+      this.leaving = false; this.play('shop_hmm'); this.hop(this.needs.get(need.kind).inner, .6);
+    }
   }
   /** The rocket could carry anything: two ideas and a clean sheet. */
   async choose(need, b) {
@@ -167,7 +184,12 @@ export class Place {
   /** One thing at a time: her second tap waits for the first joke to finish. */
   async once(fn) { if (this.busy) return; this.busy = true; await fn(); this.busy = false; if (this.next) { const next = this.next; this.next = null; await this.once(next); } }
   /** The big one is never lost: if a small joke is still running, it comes straight after. */
-  begin(fn) { this.hush(); if (this.busy) this.next = fn; else void this.once(fn); }
+  begin(fn) {
+    if (this.now.held) return;
+    this.hush();
+    if (this.busy) this.next = () => !this.now.held && fn();
+    else void this.once(fn);
+  }
 
   async arrivals() {
     const fresh = needsOf(this.now.id).filter(n => this.now.made[n.kind] && !this.now.made[n.kind].seen).sort((a, b) => this.now.made[a.kind].at - this.now.made[b.kind].at);
@@ -189,14 +211,25 @@ export class Place {
   async evening() { this.phase = 'ready'; await this.script.ready(this); }
   /** Her last part is done: the party counts as given from here, whether or not she stays for
    * what comes of it. */
-  async given() { if (!this.now.held) this.now.heldAt = Date.now(); this.now.held = this.now.held || todayKey(); if (this.now.id === 'newyear' && this.now.made.picture) this.save.sky = [...this.save.sky.filter(l => JSON.stringify(l) !== JSON.stringify(this.now.made.picture.lines)), this.now.made.picture.lines].slice(-3); await saveParty(this.save); }
-  /** It has really happened. From here on it is hers to do again, today; the next time goes the other way. */
+  async given() {
+    if (!this.now.held) this.now.heldAt = Date.now();
+    this.now.held ||= todayKey();
+    const picture = this.now.made.picture;
+    if (this.now.id === 'newyear' && picture && !picture.theirs) {
+      this.save.sky = [...this.save.sky.filter(l => JSON.stringify(l) !== JSON.stringify(picture.lines)), picture.lines].slice(-3);
+    }
+    await saveParty(this.save);
+  }
+  /** Keep the last joke playable here, then let the stage rest. */
   async held() { this.now.times++; this.phase = 'after'; await this.given(); }
 
   // ------------------------------------------------------------------ she has stopped
   /** What she could do next: `key` is how far she has got, `el` what to touch, `pull` when it is
    * a thing to pull, `sign(quiet)` how it asks for her by itself. Null while nothing is wanted. */
   ahead() {
+    // A runaway present or a kite still in the air has a real last step.
+    // Once that is done nothing calls her back for a replay.
+    if (this.now.held && !this.runaway && !this.flying) return null;
     if (this.bubble) return { key: 'ideas', el: this.bubble.children[Math.max(0, this.patience.shown - 1) % this.bubble.children.length] };
     if (this.phase !== 'build') return this.script.ask?.(this) || null;
     const left = missing(this.now); if (!left.length) return null;
@@ -231,6 +264,7 @@ export class Place {
       : [{ opacity: 0, transform: 'translate(34px,46px)' }, { opacity: 1, transform: 'none', offset: .3 }, { transform: 'scale(.84)', offset: .42 }, { transform: 'none', offset: .54 }, { transform: 'scale(.84)', offset: .66 }, { opacity: 0 }], { duration: 2300, easing: 'ease-in-out' }); this.handOff = this.later(() => { this.hand.hidden = true; }, 2280);
   }
   stop() {
+    this.cancelHome?.();
     this.alive = false; for (const id of this.timers) clearTimeout(id); this.timers.clear(); this.script?.stop?.(this); this.sparks?.destroy(); this.hush();
     this.home?.destroy?.(); this.mute?.destroy?.(); this.root?.remove();
   }

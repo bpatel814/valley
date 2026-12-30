@@ -174,13 +174,20 @@ class Mystery {
     await this.ready();
   }
   footSheet(id, kind) {
+    // The doorway belongs to the room behind the sheet, including during
+    // the short crossfade while the paint pots are already reachable.
+    this.doorway.inert = true;
     const sheet = el('cm-sheet cm-sheet--' + kind), foot = el('cm-foot'), sole = pic(catArt('sole-' + id), 'cm-sole'), ink = el('cm-ink', 'canvas'), face = el('cm-face'), hold = pic(catArt(`face-${id}-hold`)), laugh = pic(catArt(`face-${id}-laugh`), 'cm-laugh');
     ink.style.webkitMaskImage = ink.style.maskImage = `url("${new URL(catArt('mask-' + id), document.baseURI).href}")`;
     face.append(hold, laugh); foot.append(sole, ink); const seat = el('cm-seat'); sheet.append(face, seat, foot); this.root.append(sheet); this.sheet = sheet; void this.wait(260).then(() => { if (this.sheet === sheet) this.root.classList.add('has-sheet'); });
     this.placeSheet = () => { const { foot: r, face: q } = this.L.big, w = Math.min(r.w, r.h * .75), h = w / .75; put(foot, { x: r.x + (r.w - w) / 2, y: r.y + (r.h - h) / 2, w, h }); put(face, q); put(seat, this.L.big.seat); };
     this.placeSheet(); return { sheet, foot, ink, face };
   }
-  async closeSheet() { const s = this.sheet; this.placeSheet = null; this.sheet = null; this.root.classList.remove('has-sheet'); if (!s) return; s.classList.add('is-going'); await this.wait(330); s.remove(); }
+  async closeSheet() {
+    const s = this.sheet; this.placeSheet = null; this.sheet = null; this.root.classList.remove('has-sheet');
+    if (s) { s.classList.add('is-going'); await this.wait(330); s.remove(); }
+    if (!this.sheet) this.doorway.inert = false;
+  }
   async paintFoot(id, next = false) {
     const enough = await paintedArea(id);
     if (!this.alive) return;

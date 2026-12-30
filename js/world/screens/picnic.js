@@ -1013,7 +1013,7 @@ export default {
         else this.storageRecovery(picnicState.lastIssue(), () => this.chooseCloth());
       } finally { if (visit === this.visit) this.clothBusy = false; }
     }, 'picnic-cloth-choice'));
-    overlay.append(button('Make a picture in Rainbow Studio', iconSVG('art'), () => { if (this.alive && visit === this.visit && !this.checkpointing) void router.go('studio'); }));
+    if (settings.isActivityEnabled('draw-along')) overlay.append(button('Make a picture in Drawing', iconSVG('art'), () => { if (this.alive && visit === this.visit && !this.checkpointing) void router.go('draw-along'); }));
     overlay.append(button('Use our original picnic cloth', iconSVG('undo'), () => { if(this.overlay!==overlay)return;this.change({ type: 'cloth', asset: '' }); this.closeDialog(); }));
   },
   chooseSaved(page = 0) {

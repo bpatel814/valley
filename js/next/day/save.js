@@ -34,7 +34,13 @@ export function shelve(shelf, list, now = Date.now()) {
   return restoredBooks({ books });
 }
 let tail = Promise.resolve();
-export function saveBooks(shelf, io = db) { const copy = restoredBooks(shelf); return tail = tail.then(() => io.put('kv', DAY_SAVE, copy)).catch(e => console.info('[day] books not kept', e?.name)); }
+const versions = new WeakMap();
+export function saveBooks(shelf, io = db) {
+  const copy = restoredBooks(shelf);
+  const version = versions.get(shelf) ?? io.rowVersion?.('kv', DAY_SAVE);
+  return tail = tail.then(() => io.put('kv', DAY_SAVE, copy, version)).catch(e => console.info('[day] books not kept', e?.name));
+}
+export const flushBooks = () => tail;
 /** Pure. Which days still want making: today, and any day with no book that would stay on the shelf. */
 export function missing(shelf, now = Date.now()) {
   const day = today(now), have = new Set(shelf.books.map(b => b.day)), oldest = shelf.books.length >= MAX_BOOKS ? shelf.books[0].day : '';
@@ -42,8 +48,16 @@ export function missing(shelf, now = Date.now()) {
 }
 /** Her books, tonight's included if she did anything today. */
 export async function openShelf({ io = db, now = Date.now() } = {}) {
-  let raw = null; try { raw = await io.get('kv', DAY_SAVE); } catch { /* a fresh shelf */ }
-  const own = settings.get()?.valleyProfile === 'veer' ? 'VEER' : 'RAYNA', books = restoredBooks(raw), shelf = shelve(books, things(only(await load(io), missing(books, now)), own), now); void saveBooks(shelf, io); return shelf;
+  // Scanning the gallery can take longer than a whole restore. Bind even
+  // later read-count callbacks to the shelf we actually started with.
+  const version = io.rowVersion?.('kv', DAY_SAVE);
+  const raw = await (io.getStrict || io.get).call(io, 'kv', DAY_SAVE);
+  const own = settings.get()?.valleyProfile === 'veer' ? 'VEER' : 'RAYNA', books = restoredBooks(raw);
+  const shelf = shelve(books, things(only(await load(io), missing(books, now)), own), now);
+  versions.set(shelf, version);
+  if (version !== io.rowVersion?.('kv', DAY_SAVE)) return restoredBooks(null);
+  void saveBooks(shelf, io);
+  return shelf;
 }
 /** For the home at night: is there anything to read? The day of tonight's book, or null. */
 export async function tonight(io = db, now = Date.now()) { try { const s = await openShelf({ io, now }), b = s.books.at(-1); return b?.day === today(now) ? b : null; } catch { return null; } }

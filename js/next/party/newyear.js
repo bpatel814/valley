@@ -177,8 +177,16 @@ export default {
     p.button = p.at(press('np-button', 'Count down'), AT.button); p.button.append(Object.assign(new Image(), { src: ART + 'next/party/button.webp', alt: '' })); p.floor.append(p.button); p.play('stamp_press'); await p.glide(p.button, [{ transform: 'translateY(120%)' }, { transform: 'translateY(-26%)', offset: .6 }, { transform: 'none' }], { duration: 520, easing: 'ease-out' });
     // Every press moves the count along. If she only watches, the family counts by itself.
     p.pressed = (most, least) => new Promise(done => { const from = performance.now(); let over = false; const end = () => { if (over || !p.alive) return; over = true; p.wake = null; done(); }; p.wake = () => { const left = least - (performance.now() - from); if (left > 0) p.later(end, left); else end(); }; p.later(end, most); });
-    p.button.addEventListener('pointerdown', () => { p.hop(p.button, .3); if (p.phase === 'show') p.wake?.(); else if (['ready', 'after'].includes(p.phase)) p.begin(() => show(p)); });
-    p.button.addEventListener('click', e => { if (e.detail === 0 && p.phase !== 'show') p.begin(() => show(p)); });
+    const launch = () => {
+      p.hop(p.button, .3);
+      if (p.phase === 'show') p.wake?.();
+      else if (p.phase === 'ready') p.begin(() => show(p));
+      else if (p.phase === 'after' && !p.busy) p.sparks.burst(p.now.made.picture.lines, {
+        x: p.root.clientWidth / 2, y: p.root.clientHeight * .24, size: near(p) * .4, hang: 1100, most: 180,
+      });
+    };
+    p.button.addEventListener('pointerdown', launch);
+    p.button.addEventListener('click', e => { if (e.detail === 0) launch(); });
     p.everybody(id => p.hop(id, .8), 90); void p.yourTurn(900);
   },
   /** Nobody waits for her to guess. The button jumps, and a hand shows how. */

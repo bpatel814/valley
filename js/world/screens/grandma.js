@@ -15,6 +15,7 @@ import { drawingById, drawingSVG } from "../../data/drawings.js";
 import { openMandir } from "../mandir.js";
 import speech from "../../audio/speech.js";
 import sfx from "../../audio/sfx.js";
+import { isPreviewRouteEnabled } from '../../data/preview-access.js';
 import settings from "../../state/settings.js";
 import { personPose, PEOPLE as FAMILY } from "../../data/people.js";
 import { addChristmasRoom } from "../family-christmas.js";
@@ -437,7 +438,7 @@ async function mountRoom(el, params = {}) {
     });
   }
   family.slice(0, 2).forEach((id,index) => room.append(atSeat(id,index)));
-  const destinations = roomDestinations(id => settings.isActivityEnabled(id), params.sessionEnd);
+  const destinations = roomDestinations(id => isPreviewRouteEnabled(id) && settings.isActivityEnabled(id), params.sessionEnd);
   addRoomChoices(destinations, params.sessionEnd, myVisit);
   if (christmas) addChristmasRoom(room, params.sessionEnd);
   el.prepend(room);

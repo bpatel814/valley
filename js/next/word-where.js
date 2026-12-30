@@ -1,9 +1,9 @@
 import { laughFor } from '../audio/room-sounds.js';
-// word-where.js - "where does it go?" Her word is a real sign now, in her own ink, and six
-// places want it: the little stage, Dada at Ba's house, the boat, Daddy's back, a house with
+// word-where.js - "where does it go?" Her word is a real sign now, in her own ink, and five
+// places want it: the little stage, Dada at Ba's house, Daddy's back, a house with
 // nobody's name on it, and a cake. She carries it to one, or touches the one she wants. It
 // goes there, something happens because of what it says, and there it stays: she finds it at
-// Ba's, on the boat, on Daddy, over the door and on the cake tomorrow.
+// Ba's, on Daddy, over the door and on the cake tomorrow.
 //
 // It asks her once, as soon as they are all there, and shows her once more how it is done. After that
 // they only fidget. An empty place holds up an empty sign; a full one shows the
@@ -22,7 +22,8 @@ const ART = { stage: 'next/party/stage', dada: 'people/dada/looking', dadacheer:
   house: 'next/words/house', cake: 'next/stories/cake', splat: 'next/stories/cake-splat', bearcake: 'next/party/bear-cake', sneak: 'people/daddy/sneaking-cookie', want: 'people/daddy/lick', dadasneak: 'people/dada/hide', dadawant: 'people/dada/tasting' };
 /** What the places themselves are painted with. The rest comes in while she makes up her mind. */
 const FIRST = ['stage', 'dada', 'hull', 'mast', 'back', 'house', 'cake'];
-export const PLACES = Object.freeze(['stage', 'door', 'dada', 'boat', 'back', 'cake']);
+// Keep the old boat sign in word-places.js. There is no boat door to wear a new one.
+export const PLACES = Object.freeze(['stage', 'door', 'dada', 'back', 'cake']);
 const VOICE = { CHELLAR: 'meow', RAYNA: 'giggle', MAMA: 'giggle', DADDY: 'giggle', BA: 'giggle', DADA: 'giggle', VEER: 'giggle', ISHAN: 'giggle', HIRALBA: 'giggle' };
 /** What the word itself sounds like: a cow says moo, a bus goes beep. */
 export const voiceOf = word => laughFor(COMES[word] || word.toLowerCase(), VOICE[word] || whatHappens(word, 'dada')?.sound || 'giggle');
@@ -78,7 +79,7 @@ export class WhereTo {
   seat() {
     // On its side: two at the back, and the rest along the front. Upright: three rows of two.
     const t = this.tall, spot = t ? { stage: [.25, 60, .76], door: [.75, 61, 1], dada: [.76, 26, .76], cake: [.27, 27, .94], boat: [.28, -9, .84], back: [.77, -10, .78] } : { stage: [.185, 30, .76], door: [.82, 31, .98], dada: [.115, -8, .84], boat: [.375, -8, .8], back: [.63, -9, .82], cake: [.86, -8, .84] }, front = ['dada', 'boat', 'back', 'cake'].filter(p => this.places.includes(p));
-    for (const p of this.places) { const a = this.at[p], [x, y, k] = spot[p]; a.x = !t && front.length < 4 && front.includes(p) ? [.17, .49, .82][front.indexOf(p)] : x; a.y = y; a.home = { x: a.x, y }; a.h0 ??= a.h; a.h = a.h0 * k; a.k = k; a.z = t ? (y > 50 ? 1 : y > 10 ? 1.4 : 2) : y > 10 ? 1 : 2; }
+    for (const p of this.places) { const a = this.at[p], [x, y, k] = spot[p]; a.x = t ? (p === 'back' ? .5 : x) : front.includes(p) ? (front.indexOf(p) + .5) / front.length : x; a.y = y; a.home = { x: a.x, y }; a.h0 ??= a.h; a.h = a.h0 * k; a.k = k; a.z = t ? (y > 50 ? 1 : y > 10 ? 1.4 : 2) : y > 10 ? 1 : 2; }
     const g = this.sign; g.hx = .5; g.hy = t ? 104 : 71; g.h = Math.min(t ? 18 : 19, (t ? 62 : 66) / g.aspect); g.full = g.h; g.x = g.hx; g.y = g.hy; this.hang();
   }
   /** Where a sign hangs on each of them, in units from its feet, and how much room there is. */

@@ -9,6 +9,7 @@ import { paintWayBack, paintArrow, arrowArt } from "../way-back.js";
 import { addScenery } from "../scene.js";
 import art from "../art.js";
 import bus from "../bus.js";
+import { isPreviewRouteEnabled } from '../../data/preview-access.js';
 import settings from "../../state/settings.js";
 import progress from "../../state/progress.js";
 import resume from "../../state/resume.js";
@@ -1223,7 +1224,7 @@ export const bridge = {
     choose.innerHTML='';
     const cup=document.createElement('img'); cup.src='assets/art/final/places/art.webp'; cup.alt=''; choose.append(cup);
     actions.append(primary, again, choose);
-    if (png && settings.isActivityEnabled('stories') && settings.get().valleyProfile==='rayna') {
+    if (png && isPreviewRouteEnabled('riverlight') && settings.isActivityEnabled('riverlight') && settings.get().valleyProfile==='rayna') {
       const sail = document.createElement('button');
       sail.type='button'; sail.className='bridge-voyage'; sail.setAttribute('aria-label','Sail with my drawing');
       sail.innerHTML='<img src="assets/art/final/riverlight/door.webp" alt="">';

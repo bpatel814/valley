@@ -1,5 +1,6 @@
 // Home after the crossing. A hand can lift one corner at a time, or leave
 // the toys here and go straight back outside. This page has no save of its own.
+import { isPreviewRouteEnabled } from '../data/preview-access.js';
 import settings from "../state/settings.js";
 import { loadMeadowLabel } from "../state/meadow-labels.js";
 import router from "./router.js";
@@ -76,7 +77,8 @@ export function openGoodnight(host, { trip = {}, sound, voice, again, calm = fal
   boat.className = "gn-again";
   boat.setAttribute("aria-label", "Return to the lake");
   boat.onclick = again;
-  root.append(canvas, boat);
+  root.append(canvas);
+  if (again && isPreviewRouteEnabled('riverlight')) root.append(boat);
   host.append(root);
   void nameTag(root);
   const ctx = canvas.getContext("2d");

@@ -1,5 +1,6 @@
 // Rayna's Valley: a responsive, persistent puppet stage for child-led play.
 import { PenInput } from "../../engine/pen.js";
+import { isPreviewRouteEnabled } from '../../data/preview-access.js';
 import settings from "../../state/settings.js";
 import db from "../../state/db.js";
 import resume from "../../state/resume.js";
@@ -2537,7 +2538,8 @@ export class PlayStageController {
     this._openPicker('Our Picture Show, or any Theater play', [
       { id: 'tune', preview: this.scene.assets.find(asset => asset.id === show.signAssetId)?.png, invitation: true, label: 'Play our exact tune with this cast' },
       { id: 'other', icon: 'parade', invitation: true, label: 'Choose another show or parade' },
-      { id: 'music', icon: 'play', invitation: true, label: 'Return to Music to make or change a tune' },
+      ...(isPreviewRouteEnabled('music-band') && settings.isActivityEnabled('music-band')
+        ? [{ id: 'music', icon: 'play', invitation: true, label: 'Return to Music to make or change a tune' }] : []),
     ], '', choice => { this._closeOverlay(); if (choice.id === 'tune') this._startPictureShow(); else if (choice.id === 'other') this._openPerformances(); else void router.go('music-band', { savedId: show.tuneId }); });
   }
   _startPictureShow() {

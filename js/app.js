@@ -17,8 +17,9 @@ import music from './audio/music.js';
 import speech from './audio/speech.js';
 import pwa from './pwa.js';
 import { wordInfo } from './data/words.js';
+import { isPreviewRouteEnabled } from './data/preview-access.js';
 import { installViewport } from './engine/viewport.js';
-import db from './state/db.js';
+import db, { WRITER_LEASE_KEY } from './state/db.js';
 import { savedWorld, temporaryDemo } from './state/saved-world.js';
 import { halloweenActive, christmasActive, snowySeason } from './data/season.js';
 import { mountPlayInvitation } from './world/play-invitation.js';
@@ -80,7 +81,7 @@ const LAZY_ACTIVITIES = [doctor, garden, meadow, bridge, studio, stories, discov
   picnic, shop, buildLab, waterGarden, picturePost, toyWorkshop, rollingRun, townTracks, musicBand, riverRun, booHollow, cornerShop, toyTill, drawRoom, wordsRoom, drawAlong, caterpillar, fireRescue, storyRoom, dayBook, catMystery];
 
 // The name room goes with the meadow's switch, the new Draw along with the old one's.
-const openRooms = () => settings.enabledActivities().flatMap(id => id === 'meadow' ? [id, 'words-room'] : id === 'bridge' ? [id, 'draw-along'] : id === 'garden' ? [id, 'caterpillar'] : [id]);
+const openRooms = () => settings.enabledActivities().flatMap(id => id === 'meadow' ? [id, 'words-room'] : id === 'bridge' ? [id, 'draw-along'] : [id]).filter(isPreviewRouteEnabled);
 
 let sessionStarted = false;
 let entryReady = false;
@@ -139,6 +140,7 @@ let playInvitation = null;
 let worldUnlockStop = null;
 let turnsStop = null;
 let inUse = false; // the butterfly is up because another copy is playing
+let dropped = false; // the iPad let go of her saves, and only a reload brings them back
 let lookedAt = 0; // when this copy last came into view
 
 /** Another copy asked for its turn. Keep what is on her paper first, then let go. */
@@ -147,12 +149,13 @@ async function giveUpTurn() {
   app?.setAttribute('inert', '');
   await Promise.race([Promise.resolve(router.currentScreen()?.beforeBreak?.()).catch(() => {}), pause(1800)]);
   await pause(150); // rooms that save at every lift finish writing
+  await Promise.race([db.settled(), pause(1500)]);
   await db.releaseWritableSession();
   showWorldInUse({ gave: true });
 }
 /** The copy that just opened in front of somebody is the one they want. The other one saves and
- * steps aside; if it sleeps or is too old to answer, its turn is taken. Only a copy opening out
- * of sight waits (it takes its turn when it is looked at). */
+ * steps aside. When an older copy is busy we wait for its actual release,
+ * because it can't check who holds the turn just before it writes. */
 async function claimTurn() {
   if (await db.acquireWritableSession()) return true;
   if (document.hidden) return false;
@@ -186,13 +189,19 @@ function showWorldInUse({ gave = false } = {}) {
   retry.style.cssText = 'display:grid;place-items:center;box-sizing:border-box;width:96px;height:96px;padding:0;border:3px solid #655044;border-radius:50%;background:#ffdfaa;cursor:pointer;touch-action:manipulation';
   retry.addEventListener('click', () => { if (retry.disabled) return; retry.disabled = true; retry.style.opacity = '.5'; window.location.reload(); });
   const note = document.createElement('p');
-  note.textContent = 'Playing in another window. Tap the arrow to play here.';
+  note.textContent = 'Playing in another window. Close that window, then tap the arrow here.';
   note.style.cssText = 'margin:0;max-width:30ch;opacity:.75';
   cover.replaceChildren(pip, retry, note); retry.focus();
   if (db.writerGuardKind() === 'lock' && typeof navigator.locks?.query === 'function') {
     worldUnlockStop = watchWorldUnlock({ query: () => navigator.locks.query(),
       lockName: `rayna-valley:${savedWorld.database}:writer`, reload: () => window.location.reload(),
       awake: () => !document.hidden, first: gave ? 15000 : 2000 });
+  } else if (db.writerGuardKind() === 'lease') {
+    const lockName = WRITER_LEASE_KEY;
+    worldUnlockStop = watchWorldUnlock({ lockName, query: async () => {
+      const lease = await db.getStrict('kv', lockName);
+      return { held: lease?.until > Date.now() ? [{ name: lockName }] : [] };
+    }, reload: () => window.location.reload(), awake: () => !document.hidden, first: gave ? 15000 : 2000 });
   }
 }
 
@@ -207,6 +216,34 @@ window.addEventListener('pagehide', () => { turnsStop?.(); worldUnlockStop?.(); 
 // A back-forward restored document contains old activity caches. Fresh boot is
 // required before it can reclaim writing access.
 window.addEventListener('pageshow', event => { if (event.persisted) window.location.reload(); });
+
+/** Safari never gives a page its storage back once it has dropped it ("Refresh the page to try
+ * again"). So reopen by ourselves, as soon as no finger is down. Every room saves at each lift, so
+ * at most the last one is lost, instead of everything until somebody closes the game. */
+const REOPENED = 'rv:storage-reopened';
+function reopenSaves() {
+  if (dropped || temporaryDemo) return;
+  let last = 0; try { last = Number(sessionStorage.getItem(REOPENED)) || 0; } catch { return; }
+  dropped = true;
+  const busy = () => pwa.isDrawing() || touching.size || router.isMoving() || router.current() === 'parent';
+  const go = async () => {
+    // Never under her finger, and never in the middle of what a grown-up is doing.
+    if (busy()) { setTimeout(go, 250); return; }
+    // One last try to keep what is only in memory. If the storage really is back, stay.
+    const kept = await Promise.race([db.flushTemporaryWrites().catch(() => null), new Promise(done => setTimeout(done, 800))]);
+    if (kept?.persistent && !kept.blockedReads) { dropped = false; return; }
+    if (busy()) { setTimeout(go, 250); return; }
+    try { sessionStorage.setItem(REOPENED, String(Date.now())); } catch { return; }
+    window.location.reload();
+  };
+  setTimeout(go, Math.max(50, last + 60000 - Date.now())); // once a minute at most, so it cannot spin
+}
+bus.on('storage:dropped', reopenSaves);
+
+/** The page's own loader reloads a start that failed, twice at most (index.html, boot-recovery). */
+function startsLeft() {
+  try { const r = JSON.parse(sessionStorage.getItem('valley-boot-auto-retry') || 'null'); return !(r && Date.now() - r.at < 120000 && r.count >= 2); } catch { return false; }
+}
 
 function applySettings() {
   const s = settings.get();
@@ -353,6 +390,9 @@ async function boot() {
   if (!await (temporaryDemo ? db.acquireWritableSession() : claimTurn())) throw Object.assign(new Error('Saved world is already open'), { code: 'saved-world-busy' });
   if (!temporaryDemo) turnsStop = answerTurns(db.WRITER_LOCK, giveUpTurn);
   await Promise.all([settings.load(), progress.load(), art.load()]);
+  // Her saves did not open. That is nearly always over after a reload, so use those up before
+  // she lands in an empty game that keeps nothing.
+  if (!temporaryDemo && db.status().isolated && startsLeft()) throw Object.assign(new Error('Saved play did not open'), { code: 'storage-closed' });
   await loadNextHome();
   await startHush();
   if (temporaryDemo) await settings.set({ sessionMinutes: 0 });
@@ -401,7 +441,9 @@ async function boot() {
   // Keep the exact activity resume data while the parent-controlled break is up.
   const locked = session.isBreakLocked();
   const showWelcome = new URL(window.location.href).searchParams.get('welcome') === '1';
-  const raw = locked ? null : showWelcome ? await resume.peek() : await resume.take();
+  // Do not consume her checkpoint until its room can be opened. A blocked
+  // checkpoint itself is protected by db, so it need not block the home page.
+  const raw = locked ? null : await resume.peek().catch(() => null);
   const available = ['map', ...openRooms()].filter(id => router.registered().includes(id));
   const saved = resume.resolve(raw, available);
   const updateReturnedHome = pwa.consumeUpdateReturn() || takeAsked();
@@ -417,8 +459,8 @@ async function boot() {
     await router.go('map');
   } else if (showWelcome) {
     await router.go('welcome');
-  } else if (launchURL.hash === '#stowaway' && available.includes('stories') && settings.get().valleyProfile==='rayna') {
-    await router.go('riverlight');
+  } else if (launchURL.hash === '#stowaway') {
+    await router.go('map');
   } else if (requestedWord && available.includes('meadow')) {
     // The same link, in whichever Valley is home: the new word room or the old one.
     await router.go(nextHomeOn() && available.includes('words-room') ? 'words-room' : 'meadow', { word: requestedWord.word, mode: settings.get().learningLevel || 'explore' });

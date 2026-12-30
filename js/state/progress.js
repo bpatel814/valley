@@ -227,7 +227,7 @@ export function commitBooHollow(update) {
   return enqueueWrite(async () => {
     const change = await update(state.booHollow);
     const next = { ...state, booHollow: change.value };
-    await db.atomicWrite({ put: [['kv', 'progress', next], ...(change.put || [])] });
+    await db.atomicWrite({ update: true, put: [['kv', 'progress', next], ...(change.put || [])] });
     state.booHollow = change.value;
     emit('progress:changed', { kind: 'boo-hollow' });
     return change.result;
@@ -549,8 +549,8 @@ export async function resetToday() {
     const day = today();
     const next = { ...state, days: { ...state.days } };
     delete next.days[day];
-    const keys = await db.keys('gallery');
-    await db.atomicWrite({ put: [['kv', 'progress', next]],
+    const keys = await db.keysStrict('gallery');
+    await db.atomicWrite({ update: true, put: [['kv', 'progress', next]],
       del: (keys || []).filter(key => String(key).startsWith(day + '_')).map(key => ['gallery', key]) });
     state = next;
     emit('progress:changed', { kind: 'resetToday', day });
@@ -559,10 +559,11 @@ export async function resetToday() {
 }
 
 /** Parent only, behind a double confirm: forget everything except the family voices. */
-export async function resetAll() {
+export async function resetAll(childKeys = []) {
   return enqueueWrite(async () => {
     const next = normalise(blank());
-    await db.atomicWrite({ put: [['kv', 'progress', next]], clear: ['gallery'] });
+    await db.atomicWrite({ put: [['kv', 'progress', next]], clear: ['gallery'],
+      del: childKeys.map(key => ['kv', key]) });
     state = next;
     emit('progress:changed', { kind: 'resetAll' });
     return state;

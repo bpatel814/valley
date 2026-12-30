@@ -6,6 +6,7 @@ import art from '../art.js';
 import bus from '../bus.js';
 import LivingGuidance from '../living-guidance.js';
 import { livingPlayGuideKey } from '../../data/living-play-phrases.js';
+import { isPreviewRouteEnabled } from '../../data/preview-access.js';
 import settings from '../../state/settings.js';
 import { savedWorld } from '../../state/saved-world.js';
 import gallery from '../../parent/gallery.js';
@@ -227,7 +228,7 @@ async function keep() {
   finally { if (visit.valid(token)) { saving = false; paint(); } }
 }
 async function takeToyToPlace(route, region, place) {
-  if (saving || !view?.draft.assembled || !router.registered().includes(route) || !settings.isActivityEnabled(route)) return;
+  if (saving || !view?.draft.assembled || !isPreviewRouteEnabled(route) || !router.registered().includes(route) || !settings.isActivityEnabled(route)) return;
   const token = visit.serial;
   cancelTransient(); saving = true; paint(); message(`Keeping this picture toy for ${place}…`);
   try {
@@ -274,7 +275,7 @@ function paintPictures() {
   }
   if (!galleryRows.length) {
     if (db.status().persistent) { const empty=document.createElement('p');empty.textContent='A picture you keep in the Art Room can become a toy here.';sheet.append(empty); }
-    sheet.append(button('Go to the Art Room to make and keep a picture', 'Make a picture', () => { void router.go('studio', returnTo ? { workshopReturnTo: returnTo } : {}); }, iconSVG('art')));
+    if (settings.isActivityEnabled('draw-along')) sheet.append(button('Go to the Art Room to make and keep a picture', 'Make a picture', () => { void router.go('draw-along'); }, iconSVG('art')));
   }
   pager(galleryPage, pages, page => { galleryPage = page; paintPictures(); });
 }
@@ -289,14 +290,14 @@ function paintBasket() {
     }); open.setAttribute('aria-description', WORKSHOP_PARTS[item.behavior].name); open.append(toyPicture(asset.png, item.pattern, true, item.behavior)); grid.append(open);
   }); sheet.append(grid);
   const part = WORKSHOP_PARTS[snapshot.draft.behavior];
-  if (snapshot.draft.assembled && router.registered().includes(part.route) && settings.isActivityEnabled(part.route)) {
+  if (snapshot.draft.assembled && isPreviewRouteEnabled(part.route) && router.registered().includes(part.route) && settings.isActivityEnabled(part.route)) {
     const take = button(`Keep this exact picture toy and take it to ${part.place}`, `Take this toy to ${part.place}`, () => takeToyToPlace(part.route, part.region, part.place));
     take.classList.add('workshop-take-to-hill');
     const destination = partImage(snapshot.draft.behavior);
     if (snapshot.draft.behavior === 'rolling') destination.src = 'assets/art/final/rolling-run/ramp-v1.webp';
     take.prepend(destination); sheet.append(take);
   }
-  if (snapshot.draft.assembled && router.registered().includes('music-band') && settings.isActivityEnabled('music-band')) {
+  if (snapshot.draft.assembled && isPreviewRouteEnabled('music-band') && router.registered().includes('music-band') && settings.isActivityEnabled('music-band')) {
     const take = button('Keep this exact picture toy and play its pattern with the Music Band', 'Play this toy’s pattern', () => takeToyToPlace('music-band', 'treehouse', 'the band'));
     take.classList.add('workshop-take-to-hill');
     const drum = document.createElement('img'); drum.src = 'assets/art/final/music-band/drum-v1.png'; drum.alt = ''; drum.draggable = false;
@@ -420,7 +421,7 @@ export default {
   id: 'toy-workshop',
   async mount(el, params = {}) {
     const token = visit.begin(); openingWorkshop=false; workshopLoadRetry=null; openingNotice='';host = el; saving = false; checkpointing = false; playing = false; position = .5; sheetKind = null; view = null; pointers = new WorkshopPointers();
-    returnTo = ['rolling-run', 'river-run', 'music-band', 'map'].includes(params.returnTo) ? params.returnTo : null;
+    returnTo = ['rolling-run', 'river-run', 'music-band', 'map'].includes(params.returnTo) && isPreviewRouteEnabled(params.returnTo) && settings.isActivityEnabled(params.returnTo) ? params.returnTo : 'map';
     host.classList.add('toy-workshop');
     host.innerHTML = '<header class="workshop-header"><h1>Toy Workshop</h1><nav class="workshop-navigation" aria-label="Go to another place"></nav></header><main class="workshop-stage" tabindex="0" role="group" aria-label="Picture toy tabletop. Tap to roll in Try mode."></main><p class="workshop-status" role="status" aria-live="polite">Opening your toy…</p><div class="workshop-controls"></div><section class="workshop-sheet" hidden role="dialog" aria-modal="true" aria-label="Choose pictures, toys or a pattern"></section>';
     stage = host.querySelector('.workshop-stage'); status = host.querySelector('.workshop-status'); controls = host.querySelector('.workshop-controls'); sheet = host.querySelector('.workshop-sheet');
@@ -445,7 +446,7 @@ export default {
     });
     muted = muteButton(); const home = homeButton(); home.setAttribute('aria-label', 'Home: back to your valley');
     const basket = button('Open your kept toy basket', 'Basket', () => openSheet('basket'), basketSVG); basket.dataset.basket = '';
-    const back=button(returnTo === 'rolling-run' ? 'Back to the hill' : returnTo === 'map' ? 'Back to the valley' : returnTo === 'river-run' ? 'Back to the river' : returnTo === 'music-band' ? 'Back to music' : 'Back to the Art Room', 'Back', () => { void router.go(returnTo || 'studio'); }, iconSVG('back')); back.dataset.back='';
+    const back=button(returnTo === 'rolling-run' ? 'Back to the hill' : returnTo === 'map' ? 'Back to the valley' : returnTo === 'river-run' ? 'Back to the river' : returnTo === 'music-band' ? 'Back to music' : 'Back to the Art Room', 'Back', () => { void router.go(returnTo); }, iconSVG('back')); back.dataset.back='';
     host.querySelector('nav').append(home, muted, back, basket);
     const guide = button('Help: show and hear what to do with your toy', 'Help', help, iconSVG('help')); guide.dataset.help = ''; guide.disabled = true; host.querySelector('nav').append(guide);
     const parts = [
@@ -507,7 +508,7 @@ export default {
   },
   busy() { return saving || checkpointing || !!drag; },
   breakBusy() { return saving || checkpointing || !!drag || pointers?.active != null; },
-  onBack() { if (sheetKind) closeSheet(); else void router.go(returnTo || 'studio'); },
+  onBack() { if (sheetKind) closeSheet(); else void router.go(returnTo); },
   beforeLeave() { return checkpoint(); },
   beforeBreak() { return checkpoint(); },
   unmount() {

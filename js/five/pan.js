@@ -120,9 +120,9 @@ function edge(ctx,x,y,rx,ry,cut) {
 function munch({t,body,track,ctx}){
   if(t<7200)return;
   // The tongue and teeth belong to the same face as the payoff.
-  const p=t<8130?13:t<8300?9:t<8420?14:t<8900?10:
-    t<9240?13:t<9700?9:t<9830?14:t<10270?10:
-    t<10580?13:t<11100?9:t<11240?14:t<11690?10:
+  const p=t<8130?13:t<8300?9:t<8420?15:t<8900?10:
+    t<9240?13:t<9700?9:t<9830?15:t<10270?10:
+    t<10580?13:t<11100?9:t<11240?15:t<11690?10:
     t<12180?11:t<12330?15:t<12500?11:t<12890?12:
     t<13020?15:t<13690?12:t<13860?15:t<14890?16:t<15050?15:16;
   const [x,y,h,a]=track(

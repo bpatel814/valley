@@ -1,0 +1,63 @@
+// Only rows this room owns or can change. Optional previews (yesterday's
+// picture, another shop's customer, the party invitation) must not close it.
+import db from '../state/db.js';
+
+const writing = ['next:writing:v1', 'next:word-places:v1'];
+const prayer = ['mandir:flowers:v1', 'mandir:puja:v1'];
+const pictures = ['drawing-ladder:v1', 'drawing-gags:v1'];
+const rooms = new Map(Object.entries({
+  'corner-shop': ['next:shop', 'next:shop-numbers:v1', ...writing],
+  'draw-along': ['next:draw-along:v1', ...pictures],
+  'draw-room': ['next:draw:v1', 'next:wind-kite:v1'],
+  'words-room': ['next:words-room:v1', 'meadow_word_labels:v1', ...writing, 'drawing-gags:v1'],
+  'cat-mystery': ['next:cat-mystery:v1'],
+  'fire-rescue': ['next:fire:v1'],
+  'story-room': ['next:stories:v1'],
+  'day-book': ['next:daybooks:v1'],
+  'ba-house': ['next:ba:v1', ...prayer],
+  rangoli: ['next:rangoli:v1'],
+  party: ['next:party:v1', 'next:party-kept:v1', 'next:party-spare:v1'],
+  'ice-cream-shop': [
+    'ice-cream-shop:v1', 'ice-cream-shop:memory:v1', 'ice-cream-shop:visit:v1',
+    'ice-cream-shop:favorites:v1', 'next:icecream:v1', 'next:icecream:errand:v1',
+  ],
+  // A grown-up can still choose the earlier map and its additional activities.
+  grandma: [...prayer, 'family_mural_draft'], treehouse: ['scrapbook'],
+  bridge: ['bridgeDraftsV1', ...pictures], discovery: ['discovery', 'hide:memory:v1'],
+  meadow: ['meadow_word_drafts:v1', 'meadow_word_labels:v1'],
+  'play-stage': ['play-stage:current:v1'], picnic: ['picnic:v1'],
+  'build-lab': ['buildLabV1'], 'water-garden': ['water-garden:v1'],
+  'picture-post': ['picturePostV1'], 'toy-workshop': ['toy-workshop:v1'],
+  'rolling-run': ['rolling-run:v1'], 'town-tracks': ['town-tracks:v1'],
+  'animal-friends': ['animal-friends:v1'], 'river-run': ['river-run:v1'],
+}));
+
+export function roomIsSleeping(id, io = db) {
+  return rooms.get(id)?.some(key => io.readLocked('kv', key)) ?? false;
+}
+export async function roomIsReadable(id, io = db) {
+  if (!rooms.has(id)) return true;
+  if (roomIsSleeping(id, io)) return false;
+  try {
+    await Promise.all(rooms.get(id).map(key => io.getStrict('kv', key)));
+    return !roomIsSleeping(id, io);
+  } catch { return false; }
+}
+
+export function markSleepingDoors(host) {
+  for (const door of host?.querySelectorAll?.('[data-room], [data-destination]') || []) {
+    const asleep = roomIsSleeping(door.dataset.room || door.dataset.destination);
+    if (asleep && !door.hasAttribute('data-sleeping')) {
+      door.setAttribute('data-sleeping', '');
+      door.setAttribute('aria-disabled', 'true');
+      const badge = document.createElement('span');
+      badge.className = 'sleeping-door';
+      badge.setAttribute('aria-hidden', 'true');
+      door.append(badge);
+    } else if (!asleep && door.hasAttribute('data-sleeping')) {
+      door.removeAttribute('data-sleeping');
+      door.removeAttribute('aria-disabled');
+      door.querySelector('.sleeping-door')?.remove();
+    }
+  }
+}

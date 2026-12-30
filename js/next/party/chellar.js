@@ -136,7 +136,7 @@ async function his(p) {
 }
 async function show(p) {
   p.phase = 'show'; p.hand.hidden = true; p.stuck = {}; tidy(p); await (p.now.times % 2 ? theirs(p) : his(p)); await p.held(); p.frozen = false; for (const who of ROW) p.pose(who, HAPPY[who]); p.everybody(id => p.hop(id, 1.2), 90); p.play('cheer'); await p.wait(900);
-  if (p.catEl.style.zIndex !== '95') await home(p); p.phase = 'ready'; void nudge(p);
+  if (p.catEl.style.zIndex !== '95') await home(p);
 }
 /** The others are coming: the two who were here move up and get smaller. */
 function makeRoom(p) {
@@ -180,7 +180,10 @@ export default {
   async ready(p) {
     p.pose('veer', 'standing'); makeRoom(p); for (const [i, who] of ['dada', 'ba', 'mama', 'daddy'].entries()) { p.person(who, AT[who], { pose: 'standing', label: who }); p.move(p.people.get(who).b, [{ translate: (i < 2 ? -80 : 80) + 'vw 0' }, { translate: '-50% 0' }], { duration: 900 + i * 110, easing: 'cubic-bezier(.3,.8,.4,1)' }); } p.play('patter'); await p.wait(1250);
     p.dhol = p.at(press('np-dhol', 'Music'), AT.dhol); p.dhol.append(Object.assign(new Image(), { src: ART + 'next/party/dhol.webp', alt: '' })); p.dhol.style.zIndex = 140; p.floor.append(p.dhol); p.play('boing'); await p.glide(p.dhol, [{ transform: 'translateY(130%)' }, { transform: 'translateY(-22%)', offset: .6 }, { transform: 'none' }], { duration: 520, easing: 'ease-out' }); p.everybody(id => p.hop(id, .8), 90);
-    p.dhol.addEventListener('click', () => { if (p.phase === 'ready') { p.play('mandir_dhol'); p.begin(() => show(p)); } }); void nudge(p);
+    p.dhol.addEventListener('click', () => {
+      if (p.phase === 'ready') { p.play('mandir_dhol'); p.begin(() => show(p)); }
+      else if (p.phase === 'after' && !p.busy) { p.play('mandir_dhol'); p.hop(p.catBody, .8); }
+    }); void nudge(p);
   },
   ask: p => p.phase === 'ready' && p.dhol ? { key: 'dance' + p.now.times, el: p.dhol, sign: quiet => { if (!quiet) p.play('mandir_dhol'); p.hop(p.dhol, 1.4); } } : null,
   async after(p) { p.phase = 'ready'; await this.ready(p); },

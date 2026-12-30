@@ -1,4 +1,5 @@
-import { NEXT_SAVE_KEYS } from '../next/saves.js';
+import { NEXT_SAVE_KEYS, RELEASE_48_KEYS } from '../next/saves.js';
+import { isPreviewRouteEnabled } from '../data/preview-access.js';
 import { playStart } from './play-start.js';
 import { recordingHold } from './recording-hold.js';
 import { packVoices, unpackVoices } from './voice-backup.js';
@@ -22,7 +23,11 @@ import * as resume from "../state/resume.js";
 import * as perf from "../state/perf.js";
 import * as gallery from "./gallery.js";
 import { growthSection } from "../next/growth.js";
-import { growth, letterStages } from "../next/writing-memory.js";
+import { growth, letterStages, flush as flushWriting, forget as forgetWriting, ready as loadWriting } from "../next/writing-memory.js";
+import { flushDraw } from "../next/draw/save.js";
+import { flushShop, SHOP_SAVE, restoredShop as restoredCornerShop } from "../next/shop/save.js";
+import * as partySaves from "../next/party/save.js";
+import { flushBooks } from "../next/day/save.js";
 import { loadCrawl } from "../next/crawl/save.js";
 import { gatherToday } from "../next/today.js";
 import { openNews, whenText } from "../next/entry.js";
@@ -43,7 +48,6 @@ import { valleyProfile } from "../data/valley-profiles.js";
 import { on as busOn, emit as busEmit } from "../world/bus.js";
 import {
   MEADOW_LABELS_KEY,
-  clearMeadowLabels,
   flushMeadowLabelWrites,
   normaliseMeadowLabels,
 } from "../state/meadow-labels.js";
@@ -55,7 +59,7 @@ import buildLabState, { BUILD_LAB_KEY, normalizeBuildLabState, buildLabGalleryKe
 import { WATER_GARDEN_KEY, normalizeWaterGardenStore, flushWaterGarden } from "../state/water-garden.js";
 import picturePostState, { PICTURE_POST_KEY, normalizePicturePostState, postGalleryKey, postGalleryRow } from "../state/picture-post.js";
 import { messageDayFields, messageDayError } from "../data/message-day.js";
-import { BRIDGE_DRAFTS_KEY, normaliseBridgeDrafts, flushBridgeWrites, resetBridgeDrafts } from "../state/bridge.js";
+import { BRIDGE_DRAFTS_KEY, normaliseBridgeDrafts, flushBridgeWrites } from "../state/bridge.js";
 import { DRAWING_LADDER_KEY, normaliseDrawingLadder } from "../state/drawing-ladder.js";
 import { DRAWING_GAGS_KEY, normaliseGagRecord } from "../state/drawing-gags.js";
 import { TOY_WORKSHOP_KEY, flushToyWorkshop, loadToyWorkshop } from "../state/toy-workshop.js";
@@ -74,7 +78,7 @@ import { MEADOW_DRAFTS_KEY, normaliseMeadowDrafts, flushMeadowDraftWrites } from
 import { RIVER_RUN_KEY, flushRiverRun, loadRiverRun } from "../state/river-run.js";
 import { normalizeRiverRun } from "../data/river-run.js";
 import storiesState, { STORIES_KEY, normaliseStoryState, flushStoryWrites } from "../state/stories.js";
-import { STUDIO_DRAFT_KEY, normaliseStudioDocument } from "../state/studio.js";
+import { STUDIO_DRAFT_KEY, normaliseStudioDocument, flushStudioWrites } from "../state/studio.js";
 import { GARDEN_DRAFTS_KEY, normaliseGardenDrafts, flushGardenDraftWrites } from "../state/garden-drafts.js";
 import { isLocalPNG } from "../state/creation-frame.js";
 import { flushBooHollowWrites, normaliseBooHollow } from '../state/boo-hollow.js';
@@ -83,7 +87,6 @@ import {
   PLAY_STAGE_CURRENT_KEY,
   PLAY_STAGE_MAX_POSTCARDS,
   PLAY_STAGE_POSTCARD_KIND,
-  clearPlayStageState,
   flushPlayStageCheckpointWrites,
   normalisePlayStagePostcard,
   requireStoredPlayStageScene,
@@ -232,6 +235,10 @@ function checkedBackupEnvelope(obj) {
   }
   if (obj.kind === "rainbow-valley-backup") {
     checkedBackupVersion(obj.version, [2]);
+    if (Object.hasOwn(obj, "savedKeys") && (!Array.isArray(obj.savedKeys) ||
+        obj.savedKeys.some(key => typeof key !== "string" || !key.trim()))) {
+      throw backupImportError("backup-format", "This backup has an invalid list of saved rooms.");
+    }
     if (!isBackupRecord(obj.kv) || !Array.isArray(obj.gallery) || (obj.settings != null && !isBackupRecord(obj.settings))) {
       throw backupImportError("backup-format", "This backup is incomplete or has an invalid saved-play section.");
     }
@@ -246,6 +253,117 @@ function checkedBackupEnvelope(obj) {
   }
   if (obj.v != null) checkedBackupVersion(obj.v, [0, 1, progress.SCHEMA_VERSION]);
   return { kind: "progress", progress: checkedBackupProgress(Object.hasOwn(obj, "progress") ? obj.progress : obj) };
+}
+
+// Room readers are forgiving during play. Before replacing a save, check that
+// those same readers can keep each supplied count, creation and shelf entry.
+const { flushParties, PARTY_SAVE, PARTY_KEPT, PARTY_SPARE, restoredParty } = partySaves;
+const keepsList = (raw, clean) => Array.isArray(raw) && raw.length === clean?.length;
+const keepsFields = (raw, clean, fields) => fields.every(field =>
+  !Object.hasOwn(raw, field) || raw[field] === clean[field]);
+const keepsLists = (raw, clean, fields) => fields.every(field =>
+  !Object.hasOwn(raw, field) || keepsList(raw[field], clean[field]));
+const hasRoomData = (row, clean) => Object.keys(clean).some(k =>
+  k !== 'v' && k !== 'schema' && Object.hasOwn(row, k));
+
+// Long strokes are deliberately thinned by several readers. Check every
+// coordinate before thinning, including the earlier {x,y} party format.
+function validStroke(points, allowXY = false) {
+  return Array.isArray(points) && points.length > 0 && points.every(p => Array.isArray(p)
+    ? Number.isFinite(p[0]) && Number.isFinite(p[1])
+    : allowXY && Number.isFinite(p?.x) && Number.isFinite(p?.y));
+}
+const validInk = (lines, allowXY = false) => Array.isArray(lines) &&
+  lines.every(line => validStroke(line?.p, allowXY));
+const validMarks = row => !Object.hasOwn(row, 'marks') || validInk(row.marks);
+
+// Other rooms share the same packed strokes, but not the same containers.
+// Only inspect fields that the room actually stores as ink.
+function validRoomInk(key, row) {
+  const each = (list, check) => Array.isArray(list) && list.every(item => isBackupRecord(item) && check(item));
+  const byId = (map, check) => isBackupRecord(map) && Object.values(map).every(value => check(value));
+  const optional = (raw, field, check) => !Object.hasOwn(raw, field) || check(raw[field]);
+  switch (key) {
+    case 'next:kite:v1': return validMarks(row);
+    case 'next:wind-kite:v1': return optional(row, 'lines', validInk);
+    case 'next:shop-numbers:v1': return optional(row, 'wheels', wheels => Array.isArray(wheels) && wheels.every(w => validInk(w)));
+    case 'next:draw:v1': {
+      const trip = t => (t.now == null || (isBackupRecord(t.now) && optional(t.now, 'lines', validInk))) &&
+        optional(t, 'made', map => byId(map, validInk));
+      return trip(row) && optional(row, 'aside', list => each(list, trip)) &&
+        optional(row, 'kept', list => each(list, item => validInk(item.lines) && item.lines.length));
+    }
+    case 'next:draw-along:v1':
+      return optional(row, 'made', map => byId(map, list => each(list, item => validInk(item.ink) && item.ink.length)));
+    case 'next:stories:v1':
+      return optional(row, 'pages', pages => byId(pages, list => each(list, validMarks))) &&
+        optional(row, 'now', current => byId(current, page => isBackupRecord(page) && validMarks(page)));
+    case 'next:daybooks:v1':
+      return optional(row, 'books', books => each(books, book => each(book.pages, page =>
+        validMarks(page) && optional(page, 'claws', validInk)) && (book.name == null ||
+          (isBackupRecord(book.name) && validMarks(book.name)))));
+    default: return true;
+  }
+}
+
+function validCornerShop(row) {
+  const clean = restoredCornerShop(row);
+  return hasRoomData(row, clean) && keepsFields(row, clean, ['v', 'served', 'level', 'clean', 'helped', 'coins', 'waiting']) &&
+    keepsLists(row, clean, ['line', 'toys', 'bags', 'sign']) &&
+    (!Object.hasOwn(row, 'stars') || (isBackupRecord(row.stars) && Object.keys(row.stars).length === Object.keys(clean.stars).length)) &&
+    (!row.sign || validInk(row.sign)) && (!row.bags || row.bags.every(validMarks)) &&
+    (row.now == null || (isBackupRecord(row.now) && clean.now &&
+      keepsFields(row.now, clean.now, ['shown', 'missed', 'peeks']) &&
+      keepsFields(row.now.order, clean.now.order, ['level']) &&
+      keepsLists(row.now, clean.now, ['marks', 'bag', 'trays', 'coins']) && validMarks(row.now) &&
+      (!row.now.trays || row.now.trays.every((tray, i) => keepsList(tray, clean.now.trays[i])))));
+}
+
+function validPartyEntry(raw, clean) {
+  if (!isBackupRecord(raw) || !clean || typeof raw.id !== 'string' ||
+      !keepsFields(raw, clean, ['id', 'day', 'held', 'heldAt', 'visits', 'times']) ||
+      typeof clean.held !== 'string' || typeof clean.day !== 'string') return false;
+  if (!Object.hasOwn(raw, 'made')) return true;
+  return isBackupRecord(raw.made) && Object.entries(raw.made).every(([kind, item]) =>
+    isBackupRecord(item) && Object.hasOwn(clean.made, kind) &&
+    keepsLists(item, clean.made[kind], ['lines', 'marks', 'beats', 'letters', 'scoops']) &&
+    validMarks(item) && (!item.lines || validInk(item.lines, true)) &&
+    (!item.letters || item.letters.every(strokes => strokes.every(points => validStroke(points, true)))));
+}
+
+function validPartyRow(row, archive) {
+  if (archive && (row.v !== 1 || !Array.isArray(row.held))) return false;
+  const source = archive ? { resting: row.held } : row;
+  const clean = restoredParty(source);
+  if (!hasRoomData(source, clean) || !keepsFields(source, clean, ['v']) ||
+      !keepsLists(source, clean, ['waiting', 'resting', 'past', 'sky'])) return false;
+  return ['now', 'also'].every(k => source[k] == null || validPartyEntry(source[k], clean[k])) &&
+    ['waiting', 'resting'].every(k => !source[k] || source[k].every((p, i) =>
+      (!archive || clean[k][i].held) && validPartyEntry(p, clean[k][i]))) &&
+    (!source.sky || source.sky.every((lines, i) => keepsList(lines, clean.sky[i]) && validInk(lines, true)));
+}
+
+function validSavedBuild(build, clean) {
+  return isBackupRecord(build) && keepsLists(build, clean, ['planks', 'supports']) &&
+    ['planks', 'supports'].every(key => !build[key] || build[key].every(part =>
+      isBackupRecord(part) && (!Object.hasOwn(part, 'x') || Number.isFinite(part.x)))) &&
+    (build.parcel == null || clean.parcel);
+}
+
+function validWorkshop(row, clean) {
+  if (!hasRoomData(row, clean) || (Object.hasOwn(row, 'schema') && ![1, 2].includes(row.schema)) ||
+      (Object.hasOwn(row, 'current') && !isBackupRecord(row.current)) ||
+      !keepsLists(row, clean, ['undo']) || (row.undo && !row.undo.every(isBackupRecord))) return false;
+  if (!Object.hasOwn(row, 'saved')) return true;
+  if (!Array.isArray(row.saved) || (row.saved.length && !clean.saved.length)) return false;
+  // Legacy mixed shelves can include empty placeholders beyond the Date
+  // range. Never discard an actual build or a thumbnail this way.
+  const entries = row.saved.filter(item => !(Number.isFinite(item?.at) && item.at > 8_640_000_000_000_000 &&
+    isBackupRecord(item.build) && !Object.keys(item.build).length && item.png == null));
+  return keepsList(entries, clean.saved) && new Set(clean.saved.map(item => item.id)).size === entries.length &&
+    entries.every((item, i) => validSavedBuild(item.build, clean.saved[i].build) && clean.saved[i].at > 0 &&
+      (item.id == null || item.id === clean.saved[i].id) &&
+      (item.png == null || item.png === clean.saved[i].png));
 }
 
 function normaliseBackupKv(key, value) {
@@ -283,15 +401,13 @@ function normaliseBackupKv(key, value) {
 }
 
 function normaliseBackupGalleryPair(pair) {
-  if (!Array.isArray(pair) || pair.length !== 2 || pair[0] == null || !pair[1] || typeof pair[1] !== "object") return null;
-  const key = String(pair[0]).slice(0, 240);
-  const row = pair[1];
+  const [key, row] = pair;
   if (row.kind === 'build-lab') {
     const source = row.source;
     if (source?.kind !== 'build-lab' || source.version !== 1 || !source.build || typeof source.build !== 'object' || source.id !== row.buildId) return null;
     const entry = { id: source.id, build: source.build, png: row.png, at: row.at };
     const clean = buildLabGalleryRow(entry);
-    return clean ? [buildLabGalleryKey(entry), clean] : null;
+    return clean && validSavedBuild(source.build, clean.source.build) ? [buildLabGalleryKey(entry), clean] : null;
   }
   if (row.kind === 'picture-post') {
     const day = messageDayFields(row);
@@ -311,6 +427,39 @@ function normaliseBackupGalleryPair(pair) {
   return [cleanKey || key, stored];
 }
 
+// Older mixed albums can contain broken extra references to a good original.
+// Dropping one is safe only when the corresponding artwork is still present.
+function galleryOriginal(row) {
+  if (row.kind === 'build-lab') return JSON.stringify([row.kind, row.buildId, row.source?.build]);
+  if (row.kind === 'picture-post') return JSON.stringify([row.kind, row.source?.id, row.source?.paper]);
+  if (row.kind === PLAY_STAGE_POSTCARD_KIND) return JSON.stringify([row.kind, row.scene]);
+  return null;
+}
+
+function checkedGallery(rows) {
+  const kept = [], skipped = [], keys = new Set();
+  for (const pair of rows) {
+    if (!Array.isArray(pair) || pair.length !== 2 || typeof pair[0] !== 'string' || !pair[0].trim() ||
+        !isBackupRecord(pair[1]) || !Object.keys(pair[1]).length ||
+        (Object.hasOwn(pair[1], 'png') && typeof pair[1].png !== 'string') ||
+        (Object.hasOwn(pair[1], 'at') && !Number.isFinite(pair[1].at))) {
+      throw backupImportError("backup-format", "This backup has an invalid gallery entry.");
+    }
+    const clean = normaliseBackupGalleryPair(pair);
+    if (!clean) { skipped.push(pair[1]); continue; }
+    if (keys.has(clean[0])) throw backupImportError("backup-format", "Two gallery entries in this backup share the same space.");
+    keys.add(clean[0]);
+    kept.push(clean);
+  }
+  if (skipped.length) {
+    const originals = new Set(kept.map(([, row]) => galleryOriginal(row)).filter(Boolean));
+    if (skipped.some(row => !originals.has(galleryOriginal(row)))) {
+      throw backupImportError("backup-format", "A gallery creation could not be read. Existing pictures were kept.");
+    }
+  }
+  return kept;
+}
+
 // A picture can still be rasterizing after its screen has unmounted. Drain the
 // controller export and mural queue before taking or replacing a family snapshot.
 async function flushArtWrites() {
@@ -323,6 +472,7 @@ async function flushArtWrites() {
 
 /** Build a local-only backup of settings, play history, drafts, and creations. */
 export async function flushSavedPlayWrites() {
+  await Promise.all([progress.flushProgressWrites(), flushWriting(), flushShop(), flushDraw(), flushStudioWrites(), flushParties(), flushBooks()]);
   await flushToyPhotos();
   await flushBooHollowWrites();
   await flushMandirVisits();
@@ -350,8 +500,7 @@ export async function buildBackup() {
     const clean = value == null ? null : normaliseBackupKv(key, value);
     if (clean != null) kv[key] = clean;
   }
-  const creations = snapshot.gallery
-    .map(normaliseBackupGalleryPair).filter(Boolean);
+  const creations = checkedGallery(snapshot.gallery);
   return {
     kind: "rainbow-valley-backup",
     version: 2,
@@ -386,9 +535,15 @@ export function backupDownloadBlob(backup, maxBytes = MAX_BACKUP_IMPORT_BYTES) {
  * Backups from before `savedKeys` count as knowing the new Valley if they carry any of it. */
 export function replacedKeys(backup) {
   const kv = isBackupRecord(backup?.kv) ? backup.kv : {};
-  if (Array.isArray(backup?.savedKeys)) { const known = new Set(backup.savedKeys); return BACKUP_KV_KEYS.filter(key => known.has(key) || Object.hasOwn(kv, key)); }
-  const knowsNew = NEXT_SAVE_KEYS.some(key => Object.hasOwn(kv, key));
-  return knowsNew ? [...BACKUP_KV_KEYS] : BACKUP_KV_KEYS.filter(key => !NEXT_SAVE_KEYS.includes(key));
+  if (Array.isArray(backup?.savedKeys)) {
+    const known = new Set(backup.savedKeys);
+    // The spare holds only the same completed parties during a quota fault.
+    // Restoring the primary retires a stale spare. A legacy backup knows neither.
+    if (known.has(PARTY_KEPT) || Object.hasOwn(kv, PARTY_KEPT)) known.add(PARTY_SPARE);
+    return BACKUP_KV_KEYS.filter(key => known.has(key) || Object.hasOwn(kv, key));
+  }
+  const knowsNew = RELEASE_48_KEYS.some(key => Object.hasOwn(kv, key));
+  return BACKUP_KV_KEYS.filter(key => !key.startsWith('next:') || (knowsNew && RELEASE_48_KEYS.includes(key)));
 }
 
 /** Restore backup v2, while remaining compatible with the original progress-only file. */
@@ -403,50 +558,53 @@ async function restoreBackupPaused(obj) {
 
 async function restoreCheckedBackup(obj) {
   const backup = checkedBackupEnvelope(obj);
-  await flushBooHollowWrites();
-  await flushMandirVisits();
-  await flushDiscoveryWrites();
-  await flushGardenDraftWrites();
-  await flushStoryWrites();
-  await flushRiverRun();
-  await flushMeadowDraftWrites();
-  await flushAnimalFriends();
-  await flushTownWrites();
-  await flushDecorations();
-  await Promise.all([picnicState.flush(), buildLabState.flush(), flushWaterGarden(), picturePostState.flush(), flushBridgeWrites(), flushToyWorkshop(), flushRollingRun(), flushMusicBand()]);
+  await flushSavedPlayWrites();
   if (backup.kind === "picnic") {
     await db.atomicWrite({ put: [['kv', PICNIC_KEY, backup.picnic]] });
-    await picnicState.load({ force: true });
-    return { version: 2, reloadRecommended: true, restoredAreas: ["picnic"] };
+    return refreshCommitted({ version: 2, reloadRecommended: true, restoredAreas: ["picnic"] },
+      () => picnicState.load({ force: true }));
   }
   if (backup.kind === "progress") {
     await db.atomicWrite({ put: [['kv', 'progress', progress.normaliseImportedProgress(backup.progress)]] });
-    await progress.load();
-    busEmit('progress:changed', { kind: 'import' });
-    return { version: 1, reloadRecommended: false };
+    return refreshCommitted({ version: 1, reloadRecommended: false }, async () => {
+      await progress.load();
+      busEmit('progress:changed', { kind: 'import' });
+    });
   }
   // Reject capacity/format failures before changing any existing child work,
   // settings or progress. Valid neighboring records are still normalized below.
   const savedKv = backup.kv;
   const cleanKv = new Map();
-  for (const key of BACKUP_KV_KEYS) {
+  const scope = replacedKeys(obj);
+  for (const key of scope) {
+    if ((key.startsWith('next:') || key === BUILD_LAB_KEY) && Object.hasOwn(savedKv, key)) {
+      const row = savedKv[key];
+      const valid = key === 'next:onward:v1' ? Array.isArray(row) : isBackupRecord(row);
+      if (!valid || !validRoomInk(key, row)) throw backupImportError("backup-format", "This backup has an invalid saved room.");
+      if (key === SHOP_SAVE && !validCornerShop(row)) {
+        throw backupImportError("backup-format", "This backup has an invalid shop record.");
+      }
+      if ([PARTY_SAVE, PARTY_KEPT, PARTY_SPARE].includes(key) && !validPartyRow(row, key !== PARTY_SAVE)) {
+        throw backupImportError("backup-format", "This backup has an invalid party record.");
+      }
+    }
     if (Object.prototype.hasOwnProperty.call(savedKv, key) && savedKv[key] != null) {
       const clean = normaliseBackupKv(key, savedKv[key]);
+      if (key === BUILD_LAB_KEY && !validWorkshop(savedKv[key], clean)) {
+        throw backupImportError("backup-format", "This backup has an invalid workshop record.");
+      }
       if (clean != null) cleanKv.set(key, clean);
     }
   }
   const rawGallery = backup.gallery;
   if (rawGallery.length > MAX_BACKUP_GALLERY_RECORDS) throw new Error("This backup contains too many gallery records. Your current play has not been changed.");
-  const galleryRows = rawGallery.map(normaliseBackupGalleryPair).filter(Boolean);
+  const galleryRows = checkedGallery(rawGallery);
   const stageRows = galleryRows
     .filter(([, row]) => row.kind === PLAY_STAGE_POSTCARD_KIND)
     .sort((a, b) => Number(b[1].at || 0) - Number(a[1].at || 0));
   if (stageRows.length > PLAY_STAGE_MAX_POSTCARDS) {
     throw backupImportError("backup-postcards-full", "This backup contains more kept stage postcards than this version can restore.");
   }
-  await flushArtWrites();
-  await flushMeadowLabelWrites();
-  await flushPlayStageCheckpointWrites();
   const rowsToRestore = galleryRows.filter(([, row]) => row.kind !== PLAY_STAGE_POSTCARD_KIND).concat(stageRows);
   const puts = [
     ['kv', 'progress', progress.normaliseImportedProgress(backup.progress)],
@@ -455,53 +613,49 @@ async function restoreCheckedBackup(obj) {
     ...backup.voices.map(([key, row]) => ['voices', key, row]),
   ];
   if (backup.settings) puts.push(['kv', 'settings', settings.normaliseSettings(backup.settings, settings.get())]);
-  await db.atomicWrite({ put: puts, del: [...replacedKeys(obj), 'resume'].map(key => ['kv', key]), clear: ['gallery'] });
+  await db.atomicWrite({ put: puts, del: [...scope, 'resume'].map(key => ['kv', key]), clear: ['gallery'] });
+  return refreshCommitted({ version: 2, reloadRecommended: true }, async () => {
+    forgetWriting();
+    await loadWriting();
+    await refreshFullBackup(backup);
+  });
+}
+
+// A completed transaction cannot be rolled back by a later UI or cache error.
+async function refreshCommitted(result, refresh) {
+  try { await refresh(); return result; }
+  catch { return { ...result, refreshFailed: true, reloadRecommended: true }; }
+}
+
+async function refreshFullBackup(backup) {
   for (const [id] of backup.voices) {
     const key = id.split('/')[1];
     if (key.startsWith('laugh_')) busEmit('laugh:changed', key);
   }
-  await Promise.all([progress.load(), settings.load()]);
+  // Even if one read fails, wait for every other cached room to forget the
+  // pre-import state. Otherwise a later save can overwrite a successful import.
+  const loads = await Promise.allSettled([progress.load(), settings.load(), reloadRoomCaches()]);
+  const failure = loads.find(item => item.status === 'rejected');
+  if (failure) throw failure.reason;
   busEmit('progress:changed', { kind: 'import' });
   if (backup.settings) busEmit('settings:changed', { patch: backup.settings, settings: settings.get() });
+}
+
+async function reloadRoomCaches() {
   await Promise.all([loadDiscovery({ force: true }), picnicState.load({ force: true }), buildLabState.load({ force: true }), picturePostState.load({ force: true }), loadToyWorkshop({ force: true }), loadRollingRun({ force: true }), loadMusicBand({ force: true }), loadAnimalFriends({ force: true }), loadRiverRun({ force: true }), storiesState.load({ force: true })]);
-  return { version: 2, reloadRecommended: true };
 }
 
 /** Clear child play data and creations, while retaining parent settings and local voices. */
 export function eraseSavedPlay() { return withPhotoImportsPaused(() => eraseSavedPlayPaused()); }
 async function eraseSavedPlayPaused() {
-  await flushBooHollowWrites();
-  await flushMandirVisits();
-  await flushDiscoveryWrites();
-  await flushGardenDraftWrites();
-  await flushStoryWrites();
-  await flushRiverRun();
-  await flushMeadowDraftWrites();
-  await flushAnimalFriends();
-  await flushTownWrites();
-  await flushDecorations();
-  await Promise.all([picnicState.flush(), buildLabState.flush(), flushWaterGarden(), picturePostState.flush(), flushBridgeWrites(), flushToyWorkshop(), flushRollingRun(), flushMusicBand()]);
-  await flushArtWrites();
-  const resets = await Promise.allSettled([
-    resetBridgeDrafts(),
-    import("../state/discovery.js").then((mod) => mod.reset()),
-    import("../state/stories.js").then((mod) => mod.resetStories()),
-    clearMeadowLabels(),
-    clearPlayStageState().then(() => flushPlayStageCheckpointWrites()),
-    import("../state/studio.js").then(async (mod) => {
-      if (typeof mod.flushStudioWrites === "function") await mod.flushStudioWrites();
-      return mod.clearStudioDraft();
-    }),
-  ]);
-  await progress.resetAll();
-  for (const key of ["resume", ...BACKUP_KV_KEYS]) {
-    try { await db.del("kv", key); } catch (_) {}
-  }
-  // Clear again after feature write queues have drained so an older autosave can
-  await Promise.all([loadDiscovery({ force: true }), picnicState.load({ force: true }), buildLabState.load({ force: true }), picturePostState.load({ force: true }), loadToyWorkshop({ force: true }), loadRollingRun({ force: true }), loadMusicBand({ force: true }), loadAnimalFriends({ force: true }), loadRiverRun({ force: true }), storiesState.load({ force: true })]);
-  // never recreate a picture behind the parent's confirmed start-over action.
-  try { await db.clear("gallery"); } catch (_) {}
-  return { cleared: true, moduleResets: resets.map((row) => row.status) };
+  await flushSavedPlayWrites();
+  // One transaction owns the entire reset, even when a room had refused reads.
+  // A second clear could otherwise overtake a drawing made after the reset.
+  await progress.resetAll(["resume", ...BACKUP_KV_KEYS]);
+  return refreshCommitted({ cleared: true }, async () => {
+    forgetWriting();
+    await Promise.all([loadWriting(), reloadRoomCaches()]);
+  });
 }
 
 // ---------------------------------------------------------------- tiny DOM helpers
@@ -1098,11 +1252,9 @@ function playSection() {
   });
   const regionRows = [];
   const regions = [
-    ["garden", "Caterpillar garden (letters)"],
     ["meadow", "Unicorn meadow (words)"],
-    ["stories", "Storybook paths (stories)"],
+    ["stories", "Stories and the day book"],
     ["bridge", "Rainbow bridge (drawing)"],
-    ["studio", "Open Rainbow Studio (create)"],
     ["treehouse", "Veer's treehouse"],
     ["grandma", "Ba's house"],
     ["discovery", "Discovery glade (play and notice)"],
@@ -1137,11 +1289,11 @@ function playSection() {
     ["picture-post", "Picture mail"],
     ["boo-hollow", "Ghost friends"],
   ];
-  const activities = activityLabels.map(([key, label]) => toggle(label, activityChoices[key] !== false,
+  const activities = activityLabels.filter(([key]) => isPreviewRouteEnabled(key)).map(([key, label]) => toggle(label, activityChoices[key] !== false,
     (v) => settings.set({ activities: { [key]: v } })));
   // A place switch also hides the activities that live in that place: say which.
   for (const { key, row } of regionRows) {
-    const hidden = activityLabels.filter(([route]) => route !== key && settings.activityRegion(route) === key).map(([, name]) => name);
+    const hidden = activityLabels.filter(([route]) => isPreviewRouteEnabled(route) && route !== key && settings.activityRegion(route) === key).map(([, name]) => name);
     if (!hidden.length) continue;
     const hint = "Off also hides " + (hidden.length > 1 ? hidden.slice(0, -1).join(", ") + " and " + hidden.at(-1) : hidden[0]) + ".";
     row.querySelector(".rv-row-label").append(h("span", { class: "rv-row-hint", text: hint }));
@@ -1754,7 +1906,15 @@ function todaySection(refreshers) {
     actions.appendChild(btn("reset today", () => {
       actions.textContent = "";
       actions.appendChild(h("span", { class: "rv-confirm-text", text: "Clear today's tally and today's drawings?" }));
-      actions.appendChild(btn("yes, clear today", async () => { await progress.resetToday(); markTodayCleared(); reset(); paint(); refreshers.forEach((f) => f()); }, "rv-btn-warn"));
+      actions.appendChild(btn("yes, clear today", async () => {
+        try { await progress.resetToday(); }
+        catch {
+          reset();
+          actions.appendChild(note("Could not clear today. The tally and pictures were kept."));
+          return;
+        }
+        markTodayCleared(); reset(); paint(); refreshers.forEach(f => f());
+      }, "rv-btn-warn"));
       actions.appendChild(btn("keep it", reset, "rv-btn-soft"));
     }, "rv-btn-soft"));
   };
@@ -1807,6 +1967,31 @@ function dataSection(refreshers) {
     }
   };
 
+  // Reopening would discard a quota overlay. Allow only recovery actions
+  // until a retry has made it durable. This card is outside the inert screen.
+  function recoverCommittedPlay() {
+    const result = note("");
+    const saveCopy = btn("save a backup", async () => {
+      await doExport(); result.textContent = status.textContent;
+    }, "rv-btn-go");
+    const retry = btn("retry storage", async () => {
+      retry.disabled = true;
+      try {
+        if ((await db.flushTemporaryWrites()).persistent) { location.reload(); return; }
+      } catch { /* keep the recovery controls available */ }
+      result.textContent = "Storage is still unavailable. Keep this page open and save a backup.";
+      retry.disabled = false;
+    }, "rv-btn-soft");
+    const panel = h('div', { class: 'rv-parent', attrs: { role: 'alertdialog', 'aria-label': 'Save before reopening' } });
+    panel.append(card('Save before reopening', [
+      note('The saved play changed. A room could not reopen and some changes are still temporary. Keep this page open.'),
+      h('div', { class: 'rv-btn-row' }, [saveCopy, retry]), result,
+    ]));
+    Object.assign(panel.style, { position: 'fixed', inset: '0', background: '#fff8e9', zIndex: '9999', overflow: 'auto', padding: '8vh 6vw' });
+    document.body.appendChild(panel);
+    cleanups.push(() => panel.remove());
+    saveCopy.focus();
+  }
   const file = h("input", { class: "rv-file", attrs: { type: "file", accept: "application/json,.json" } });
   listen(file, "change", async () => {
     const f = file.files && file.files[0];
@@ -1814,16 +1999,23 @@ function dataSection(refreshers) {
     let reopening = false;
     offerWorld(null);
     rootEl?.setAttribute('inert', '');
+    let committed = false;
     try {
       const obj = await readBackupFile(f);
       const result = await restoreBackup(obj);
+      committed = true;
       const storage = await db.flushTemporaryWrites();
       status.textContent = (result.restoredAreas ? "Loaded the picnic recovery copy. Other play was kept." : "Loaded the backup.") +
         (!storage.persistent ? " Storage is temporary. Keep this page open, save a backup, and retry storage before closing it." : result.reloadRecommended ? " Reopening the game…" : "");
-      refreshers.forEach((fn) => fn());
+      if (result.refreshFailed && !storage.persistent) {
+        reopening = true;
+        recoverCommittedPlay();
+      } else if (result.refreshFailed) {
+        status.textContent = "Loaded the backup. Some rooms could not be refreshed. Reopening the game…";
+      } else if (!result.refreshFailed) refreshers.forEach((fn) => fn());
       if (storage.persistent && result.reloadRecommended && typeof location !== "undefined") {
         reopening = true;
-        setTimeout(() => location.reload(), 500);
+        setTimeout(() => location.reload(), result.refreshFailed ? 4000 : 500);
       }
     } catch (error) {
       // Keep diagnostics local. A generic message cannot distinguish a bad file
@@ -1838,7 +2030,14 @@ function dataSection(refreshers) {
         'letters-full': 'This picture-message backup has too many sent envelopes.',
         capacity: 'This picnic backup is too large.',
       };
-      if (error?.code === "backup-world-mismatch" && Object.prototype.hasOwnProperty.call(SAVED_WORLDS, error.world)) {
+      if (committed) {
+        status.textContent = "Loaded the backup. Keep this page open until the game can confirm storage.";
+        if (db.status().persistent && typeof location !== "undefined") {
+          reopening = true;
+          status.textContent = "Loaded the backup. Reopening the game…";
+          setTimeout(() => location.reload(), 4000);
+        } else { reopening = true; recoverCommittedPlay(); }
+      } else if (error?.code === "backup-world-mismatch" && Object.prototype.hasOwnProperty.call(SAVED_WORLDS, error.world)) {
         status.textContent = `This backup is from ${SAVED_WORLDS[error.world].label}, and ${savedWorld.label} is open here. Nothing was changed.`;
         offerWorld(error.world);
       } else {
@@ -1874,12 +2073,26 @@ function dataSection(refreshers) {
         wipeWrap.textContent = "";
         wipeWrap.appendChild(h("span", { class: "rv-confirm-text", text: "Really erase all saved play and creations?" }));
         wipeWrap.appendChild(btn("yes, erase it all", async () => {
-          await eraseSavedPlay();
-          const storage = await db.flushTemporaryWrites();
-          wipeReset();
-          wipeStatus.textContent = storage.persistent ? "Saved play and creations were erased. Recorded voices and parent choices were kept. Reopening the game…" : "Start over is temporary because storage is unavailable. Keep this page open and retry storage before closing it. Recorded voices and parent choices were kept.";
-          refreshers.forEach((fn) => fn());
-          if (storage.persistent && typeof location !== "undefined") setTimeout(() => location.reload(), 700);
+          rootEl?.setAttribute('inert', '');
+          let erased = false, reopening = false;
+          try {
+            const result = await eraseSavedPlay();
+            erased = true;
+            const storage = await db.flushTemporaryWrites();
+            wipeStatus.textContent = storage.persistent ? "Saved play and creations were erased. Recorded voices and parent choices were kept. Reopening the game…" : "Start over is temporary because storage is unavailable. Keep this page open and retry storage before closing it. Recorded voices and parent choices were kept.";
+            if (storage.persistent && typeof location !== "undefined") {
+              reopening = true;
+              setTimeout(() => location.reload(), 700);
+            } else if (result.refreshFailed) {
+              reopening = true;
+              recoverCommittedPlay();
+            }
+          } catch {
+            wipeStatus.textContent = erased ? "Start over finished. Keep this page open until storage can be confirmed." : "Could not erase saved play. Nothing was erased.";
+          } finally {
+            wipeReset();
+            if (!reopening) rootEl?.removeAttribute('inert');
+          }
         }, "rv-btn-warn"));
         wipeWrap.appendChild(btn("cancel", wipeReset, "rv-btn-soft"));
       }, "rv-btn-warn"));
@@ -1887,24 +2100,39 @@ function dataSection(refreshers) {
     }, "rv-btn-soft"));
   };
   wipeReset();
-  // Shown only while this browser is keeping play in memory instead of on the device.
-  const temporary = h("div", { class: "rv-storage-temporary", attrs: { hidden: "" } }, [
-    note("Saving on this device is not working right now, so new play is only kept while this page stays open. Save a backup, then try storage again."),
-  ]);
+  // A blocked room can coexist with healthy persistent storage in the others.
+  const readWarning = note("Some saved play could not be read. Those rooms are resting. Close and reopen the game to keep saving.");
+  const isolatedWarning = note("This is temporary play. The game could not open her saves. They are safe. Close the game all the way and open it again. Anything made just now won't be kept.");
+  const quotaWarning = note("Saving on this device is not working right now, so new play is only kept while this page stays open. Save a backup, then try storage again.");
+  const temporary = h("div", { class: "rv-storage-temporary", attrs: { hidden: "" } }, [readWarning, isolatedWarning, quotaWarning]);
   const temporaryStatus = h("p", { class: "rv-note", attrs: { role: "status" } });
   const retryStorage = btn("retry storage", async () => {
     const storage = await db.flushTemporaryWrites();
     temporaryStatus.textContent = status.textContent = storage.persistent ? "Temporary changes are now saved on this device." : "Storage is still unavailable. Keep this page open and save a backup before closing it.";
     refreshers.forEach(fn => fn());
   }, "rv-btn-soft");
-  temporary.append(h("div", { class: "rv-btn-row" }, [btn("save a backup", doExport, "rv-btn-go"), retryStorage]), temporaryStatus);
-  const paintStorage = () => { try { temporary.hidden = db.status().persistent !== false; } catch (_) { temporary.hidden = true; } };
+  const saveNow = btn("save a backup", doExport, "rv-btn-go");
+  const saveFile = btn("save a backup", doExport, "rv-btn-go");
+  const quickSave = btn("Save a backup", doExport, "rv-btn-go rv-save-private");
+  temporary.append(h("div", { class: "rv-btn-row" }, [saveNow, retryStorage]), temporaryStatus);
+  const paintStorage = () => {
+    const storage = db.status();
+    readWarning.hidden = !storage.blockedReads;
+    const away = storage.isolated || storage.lost;
+    isolatedWarning.hidden = !away;
+    saveNow.hidden = quickSave.hidden = saveFile.hidden = away;
+    if (away) temporaryStatus.textContent = '';
+    quotaWarning.hidden = storage.persistent || away;
+    retryStorage.hidden = away || storage.persistent;
+    temporary.hidden = storage.persistent && !storage.blockedReads;
+  };
   refreshers.push(paintStorage);
+  cleanups.push(busOn("storage:dropped", paintStorage));
   paintStorage();
 
   const backups = card("Backups", [
     h("p", { class: "rv-value", text: `Open now: ${savedWorld.label}.` }),
-    h("div", { class: "rv-btn-row" }, [btn("save a backup", doExport, "rv-btn-go"), importBtn]),
+    h("div", { class: "rv-btn-row" }, [saveFile, importBtn]),
     loadRow, file, status, offer,
     note("The .json file includes this world’s play history, drawings, drafts, parent choices and family recordings. In Safari tap Download and look in Files → Downloads. Save a private copy somewhere safe off this device. The game uploads nothing."),
     homeScreenMoveCard({ today: session.today() }),
@@ -1913,7 +2141,6 @@ function dataSection(refreshers) {
     wipeWrap, wipeStatus,
     note("Erases this saved world’s play history and creations. Recorded voices and parent choices stay. Save a backup first if you might want them back."),
   ]);
-  const quickSave = btn("Save a backup", doExport, "rv-btn-go rv-save-private");
   quickSave.appendChild(h("span", { class: "rv-row-hint", text: "Includes family recordings" }));
   return { backups, startOver, temporary, quickSave, topStatus, comeToLoad };
 }
@@ -2106,9 +2333,10 @@ export function unmount() {
   backFn = null;
 }
 
-export function onBack() { goBack(); }
+export function onBack() { if (!rootEl?.hasAttribute('inert')) goBack(); }
+export function beforeLeave() { return !rootEl?.hasAttribute('inert'); }
 
-export const screen = { id: "parent", mount, unmount, onBack };
+export const screen = { id: "parent", mount, unmount, onBack, beforeLeave };
 
 // The router is written by the world lane. Register when it is there; never throw if it
 // is not (dev pages mount this screen directly).

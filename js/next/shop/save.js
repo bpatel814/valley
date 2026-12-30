@@ -44,14 +44,17 @@ export function cleanMarks(value, budget = OPEN_POINTS) {
   return out;
 }
 
+// R48 and R49 read counts with |0. Keep their full nonnegative range, but
+// never let a last sale, payment or hint turn a counter negative on reopen.
+const count = n => Math.max(0, Math.min(0x7fffffff, Math.trunc(Number(n)) || 0));
 const okLine = line => GOODS.includes(line?.good) && Number.isInteger(line.count) && line.count > 0 && line.count <= 20;
 export function cleanOrder(order) {
-  if (!order || !GUESTS[order.who] || !Array.isArray(order.lines) || !order.lines.length || !order.lines.every(okLine)) return null;
+  if (!order || !GUEST_IDS.includes(order.who) || !Array.isArray(order.lines) || !order.lines.length || !order.lines.every(okLine)) return null;
   if (order.job && !cleanJob(order.job, order)) return null;
   const lines = order.lines.map(({ good, count }) => ({ good, count })), plain = tagsFor(lines, 1), cost = Object.fromEntries(lines.map(l => [l.good, [1, 2, 3].includes(order.cost?.[l.good]) ? order.cost[l.good] : plain[l.good]]));
   return { who: order.who, star: GOODS.includes(order.star) ? order.star : lines[0].good, lines, cost, by: order.by === 'card' || totalOf({ lines, cost }) > MOST ? 'card' : 'coins',
     sneak: order.sneak && GOODS.includes(order.sneak.good) ? { ...order.sneak } : null, mark: order.mark === 'word' ? 'word' : 'draw', skill: SKILLS.includes(order.skill) ? order.skill : 'list', job: cleanJob(order.job, order),
-    level: Math.max(0, Math.min(LEVELS.length - 1, order.level | 0)) };
+    level: Math.min(LEVELS.length - 1, count(order.level)) };
 }
 
 // 'mark' comes after paying: the sale has counted, and her bag is still to be drawn on.
@@ -63,18 +66,18 @@ export function restoredShop(raw) {
   const s = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
   const now = s.now && cleanOrder(s.now.order) && PHASES.includes(s.now.phase) ? {
     order: cleanOrder(s.now.order), phase: phaseNow(s.now), sold: s.now.phase === 'mark' && s.now.sold === true, bag: (Array.isArray(s.now.bag) ? s.now.bag : []).filter(g => GOODS.includes(g)).slice(0, 20),
-    marks: cleanMarks(s.now.marks), word: s.now.word && typeof s.now.word === 'object' ? s.now.word : null, sneakDone: s.now.sneakDone === true, shown: s.now.shown | 0, missed: s.now.missed | 0,
+    marks: cleanMarks(s.now.marks), word: s.now.word && typeof s.now.word === 'object' ? s.now.word : null, sneakDone: s.now.sneakDone === true, shown: count(s.now.shown), missed: count(s.now.missed),
     trays: (Array.isArray(s.now.trays) ? s.now.trays : []).slice(0, 3).map(t => (Array.isArray(t) ? t : []).filter(g => GOODS.includes(g)).slice(0, 20)),
-    price: s.now.price?.skill === 'price' ? cleanJob(s.now.price) : null, coins: (Array.isArray(s.now.coins) ? s.now.coins : []).filter(c => c === 1 || c === 5).slice(0, 12), peeks: s.now.peeks | 0,
+    price: s.now.price?.skill === 'price' ? cleanJob(s.now.price) : null, coins: (Array.isArray(s.now.coins) ? s.now.coins : []).filter(c => c === 1 || c === 5).slice(0, 12), peeks: count(s.now.peeks),
   } : null;
   return {
-    v: 1, served: Math.max(0, s.served | 0), level: Math.max(0, Math.min(LEVELS.length - 1, s.level | 0)), clean: Math.max(0, s.clean | 0), helped: Math.max(0, s.helped | 0),
-    line: (Array.isArray(s.line) ? s.line : []).filter(id => GUESTS[id]).slice(-12),
-    stars: s.stars && typeof s.stars === 'object' ? Object.fromEntries(Object.entries(s.stars).filter(([id, g]) => GUESTS[id] && GOODS.includes(g))) : {},
+    v: 1, served: count(s.served), level: Math.min(LEVELS.length - 1, count(s.level)), clean: count(s.clean), helped: count(s.helped),
+    line: (Array.isArray(s.line) ? s.line : []).filter(id => GUEST_IDS.includes(id)).slice(-12),
+    stars: s.stars && typeof s.stars === 'object' ? Object.fromEntries(Object.entries(s.stars).filter(([id, g]) => GUEST_IDS.includes(id) && GOODS.includes(g))) : {},
     toys: (Array.isArray(s.toys) ? s.toys : []).filter(t => ['spider', 'kitty', 'bear', 'chellar'].includes(t)),
-    coins: Math.max(0, s.coins | 0),
-    bags: (Array.isArray(s.bags) ? s.bags : []).filter(b => GUESTS[b?.who]).slice(-MAX_BAGS).map(b => ({ who: b.who, marks: cleanMarks(b.marks, BAG_POINTS), word: typeof b.word === 'string' ? b.word.slice(0, 8) : '', at: Number(b.at) || 0 })),
-    sign: signOnOval(cleanMarks(s.sign), s.signBox), signBox: 2, waiting: GUESTS[s.waiting] ? s.waiting : null, now,
+    coins: count(s.coins),
+    bags: (Array.isArray(s.bags) ? s.bags : []).filter(b => GUEST_IDS.includes(b?.who)).slice(-MAX_BAGS).map(b => ({ who: b.who, marks: cleanMarks(b.marks, BAG_POINTS), word: typeof b.word === 'string' ? b.word.slice(0, 8) : '', at: Number(b.at) || 0 })),
+    sign: signOnOval(cleanMarks(s.sign), s.signBox), signBox: 2, waiting: GUEST_IDS.includes(s.waiting) ? s.waiting : null, now,
   };
 }
 
@@ -83,23 +86,31 @@ export function restoredShop(raw) {
 export const SIGN_BOX = Object.freeze({ x: .196, y: .092, w: .602, h: .478 });
 const signOnOval = (marks, box) => (box === 2 ? marks : marks.map(m => ({ ...m, w: Math.max(4, Math.round(m.w * .552 / SIGN_BOX.w)), p: m.p.map(([x, y]) => [Math.round((x / 1000 * .552 + .224 - SIGN_BOX.x) / SIGN_BOX.w * 1000), Math.round((y / 1000 * .38 + .132 - SIGN_BOX.y) / SIGN_BOX.h * 1000)]) })));
 
+// Follows copies made by {...state}, never enters JSON or an exported backup.
+const origin = Symbol('shop visit');
 export async function loadShop() {
   try {
     await writing; const s = restoredShop(await db.get('kv', SHOP_SAVE)), owed = s.now?.phase === 'joke' && s.now;
+    s[origin] = db.rowVersion('kv', SHOP_SAVE);
     if (owed) { closeSale(s, { who: owed.order.who, star: owed.order.star, marks: owed.marks }); void saveShop(s); void import('../asks.js').then(m => m.bring('bag', { who: owed.order.who, good: owed.order.star, marks: owed.marks })).catch(() => {}); }
     return s;
   } catch { return restoredShop(null); }
 }
 export function saveShop(state) {
   const copy = JSON.parse(JSON.stringify(state));
-  writing = writing.then(() => db.put('kv', SHOP_SAVE, copy)).catch(e => console.info('[shop] save skipped', e?.name));
+  for (const key of ['served', 'clean', 'helped', 'coins']) if (Object.hasOwn(copy, key)) copy[key] = count(copy[key]);
+  if (copy.now) for (const key of ['shown', 'missed', 'peeks']) if (Object.hasOwn(copy.now, key)) copy.now[key] = count(copy.now[key]);
+  const version = state[origin] ?? db.rowVersion('kv', SHOP_SAVE);
+  writing = writing.then(() => db.put('kv', SHOP_SAVE, copy, version)).catch(e => console.info('[shop] save skipped', e?.name));
   return writing;
 }
+export const flushShop = () => writing;
 
 /** The sale is hers the moment it is paid: customer, bag and count together, in one save. What
  * they do with it afterwards is a show she may miss (a paid sale once waited for the joke). */
 export function closeSale(s, { who, star, marks = [], word = '', at = Date.now() }) {
-  s.served++; s.line = [...s.line, who].slice(-12); s.stars[who] = star; s.clean = s.helped = 0;
+  s.served = count(s.served + 1); s.coins = count(s.coins);
+  s.line = [...s.line, who].slice(-12); s.stars[who] = star; s.clean = s.helped = 0;
   s.bags = [...s.bags, { who, marks, word, at }].slice(-MAX_BAGS); s.now = null; s.waiting = null; return s;
 }
 

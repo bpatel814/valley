@@ -1,6 +1,5 @@
 // Home: the valley itself. Five places, one tap to play, no words (see valley-places.js).
 import { Character, glyphSVG } from '../characters.js';
-import { keepsakeGarden } from '../keepsake-tree.js';
 import { christmasActive, snowySeason, uttarayanActive } from '../../data/season.js';
 import router, { tapify, muteButton, iconSVG } from '../router.js';
 import { paintArrow, paintClose } from '../way-back.js';
@@ -243,8 +242,10 @@ export const map = {
     }
 
     const registered = new Set(router.registered());
-    const isOpen = route => route === 'piano' ? settings.isActivityEnabled('next-music')
-      : registered.has(route) && isPreviewRouteEnabled(route) && settings.isActivityEnabled(route);
+    const isOpen = route => {
+      const room = route === 'piano' ? 'next-music' : route;
+      return registered.has(room) && isPreviewRouteEnabled(route) && isPreviewRouteEnabled(room) && settings.isActivityEnabled(room);
+    };
     const places = valleyLayout(isOpen);
     const meadow = root.querySelector('.valley-places');
     meadow.dataset.count = String(places.length);
@@ -264,16 +265,17 @@ export const map = {
 
     });
     const buttons = [...meadow.querySelectorAll('[data-destination]')];
-    this._offs.push(keepsakeGarden({ root, field, items:this._items, doors:buttons, dailyVisit }));
     this._bigs = BIG_ROUTES.map(id => buttons.find(b => b.dataset.destination === id)).filter(Boolean);
     this._hints = MAP_HINT_ROUTES.map(id => buttons.find(b => b.dataset.destination === id)).filter(Boolean);
     for (const el of buttons) this._items.push({id:el.dataset.destination, el});
-    if (isOpen('stories') && profile.id==='rayna') {
+    if (isOpen('riverlight') && profile.id==='rayna') {
       const boat=paintedButton('assets/art/final/riverlight/door.webp','The Stowaway Picnic');
       boat.className='valley-local river-door';
       boat.addEventListener('click',()=>{ if (!this._leaving) void router.go('riverlight'); });
       field.append(boat);
       this._items.push({id:'stowaway',el:boat,habitat:'pond'});
+    }
+    if (isOpen('moonpath') && profile.id==='rayna') {
       // Once her first sail has come ashore, the little bedroom lantern
       // hangs in the sky. Use the same reserved sky slot on a narrow phone.
       void import('../../state/voyage.js').then(m=>m.readVoyage()).then(v=>{
@@ -281,7 +283,7 @@ export const map = {
         const sky=this._items.find(it=>it.id==='cloud-west');
         if(!sky)return;
         const moon=paintedButton('assets/art/final/riverlight/moon.webp','Walk Bear home');
-        moon.className='valley-sky';moon.dataset.sky='moon';
+        moon.dataset.room='moonpath';moon.className='valley-sky';moon.dataset.sky='moon';
         moon.addEventListener('click',()=>void router.go('moonpath'));
         sky.el.replaceWith(moon);sky.el=moon;this.arrange();
       }).catch(()=>{});
@@ -567,6 +569,7 @@ export const map = {
     button.type = 'button';
     button.className = `valley-thing valley-thing--${big ? 'big' : 'small'} tap`;
     button.dataset.destination = route;
+    button.dataset.room = route;
     button.dataset.region = route;
     button.setAttribute('aria-label', spec.label);
     const body = document.createElement('span');

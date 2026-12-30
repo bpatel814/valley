@@ -131,7 +131,13 @@ export function restoredDraw(raw) {
       .map(k => ({ act: k.act.slice(0, 16), lines: cleanLines(k.lines, KEPT_POINTS), tries: whole(k.tries), ...(k.helped === true ? { helped: true } : {}), at: Number(k.at) || 0 })).filter(k => k.lines.length) };
 }
 
-export async function loadDraw() { try { return restoredDraw(await db.get('kv', DRAW_SAVE)); } catch { return restoredDraw(null); } }
+const origin = Symbol('drawing visit');
+export async function loadDraw() {
+  const version = db.rowVersion('kv', DRAW_SAVE);
+  const state = restoredDraw(await db.get('kv', DRAW_SAVE));
+  state[origin] = version;
+  return state;
+}
 /** Two copies of the game can be open. Neither may write over a drawing the other kept. */
 export function together(mine, stored) {
   const seen = new Set(), key = k => `${k.act}:${k.at}`;
@@ -140,12 +146,13 @@ export function together(mine, stored) {
   return { ...mine, kept, ...(run ? { chase: run } : {}), trips: Math.max(mine.trips, stored.trips), crossed: Math.max(mine.crossed, stored.crossed) };
 }
 let tail = Promise.resolve();
+export const flushDraw = () => tail;
 export function saveDraw(state) {
-  const copy = restoredDraw(state);
+  const copy = restoredDraw(state), version = state[origin] ?? db.rowVersion('kv', DRAW_SAVE);
   const work = tail.then(async () => {
     // If the old record cannot be read, keep hers as it is now rather than nothing.
     let stored = null; try { stored = await db.get('kv', DRAW_SAVE); } catch { /* below */ }
-    try { await db.put('kv', DRAW_SAVE, stored ? together(copy, restoredDraw(stored)) : copy); return true; } catch { return false; }
+    try { return await db.put('kv', DRAW_SAVE, stored ? together(copy, restoredDraw(stored)) : copy, version) !== false; } catch { return false; }
   });
   tail = work;
   return work;

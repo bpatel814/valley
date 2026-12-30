@@ -17,6 +17,7 @@
 //
 // To let a new room call her: one entry in CALLS. `face` is who comes, the first of them who is not
 // already standing about; `wish` is the picture over their head; `line` is said once.
+import { isPreviewRouteEnabled, SHOWN } from '../data/preview-access.js';
 import db from '../state/db.js';
 import { isReady } from './party/plan.js';
 
@@ -64,7 +65,7 @@ export function cleanCalls(raw) {
   return { v: 1, now, at: times(s.at, k => byId.has(k)), went: times(s.went, k => /^[a-z-]{2,24}$/.test(k)), tired: { day: day(s.tired?.day), ids: (Array.isArray(s.tired?.ids) ? s.tired.ids : []).filter(k => typeof k === 'string').slice(-24) }, joke: { at: time(s.joke?.at), times: Math.max(0, Math.min(1e6, s.joke?.times | 0)) } };
 }
 
-const going = p => !p.held && Object.keys(p.made || {}).length > 0;
+const going = p => !p.held && (p.visits > 0 || Object.keys(p.made || {}).length > 0);
 /**
  * Pure. What is worth doing now, as { id, kind: 'place' | 'face' | 'party' | 'moon', call, face, party }.
  *   first      nobody has ever been served in her shop: then it is the shop, unless she has begun a party
@@ -76,7 +77,7 @@ const going = p => !p.held && Object.keys(p.made || {}).length > 0;
  *   patient, iceGuest, buyer  who is really next at the doctor's, the ice cream counter and the toy machine: { who, art }
  */
 export function choose({ state = cleanCalls(null), first = false, parties = [], minutes = 0, guest = false, today = '', open = () => true, free = () => true, patient = null, iceGuest = null, buyer = null } = {}) {
-  const shop = { id: 'shop', kind: 'place', call: byId.get('shop') }; if (first && !parties.some(going)) return shop;
+  const shop = { id: 'shop', kind: 'place', call: byId.get('shop') }; if (first && state.tired.day !== today && !parties.some(going)) return shop;
   const tired = new Set(state.tired.day === today ? state.tired.ids : []), party = p => ({ id: 'party:' + p.id, kind: 'party', party: p.id, call: byId.get('party') });
   if (state.now?.day === today && state.now.seen >= passes(state.now.id)) tired.add(state.now.id);
   const up = parties.filter(p => !p.held && !tired.has('party:' + p.id)), ready = up.find(isReady), begun = up.find(going) || up.find(p => p.season);
@@ -88,7 +89,8 @@ export function choose({ state = cleanCalls(null), first = false, parties = [], 
     return call.face?.find(f => free(f.who)) || null;
   };
   const make = call => {
-    if (tired.has(call.id) || !open(call.route)) return null;
+    if (!call.route || tired.has(call.id) || !isPreviewRouteEnabled(call.route) || !open(call.route)) return null;
+    if (call.params?.story && !SHOWN.includes(call.params.story)) return null;
     if (call.id === 'party') return up[0] ? party(up[0]) : null;
     if (call.place) return { id: call.id, kind: 'place', call };
     const f = guest ? null : face(call); return f ? { id: call.id, kind: 'face', call, face: f } : null;
@@ -97,7 +99,7 @@ export function choose({ state = cleanCalls(null), first = false, parties = [], 
   if (state.now?.day !== today && state.tired.day !== today && open('corner-shop')) return shop;
   // Still the same one, until she has gone there or let it be.
   const same = state.now?.day === today && make(byId.get(state.now.id.split(':')[0]) || {}); if (same && same.id === state.now.id) return same;
-  // A story of its own comes round sooner than a room she was in: the shelf has five of them.
+  // A story of its own comes round sooner than a room she was in: each has its own history.
   // And her two big laughs come round twice as soon as the rest: the time since the last one counts double.
   const newest = Math.max(0, ...Object.values(state.at), ...Object.values(state.went)), since = c => Math.max(state.at[c.id] || 0, c.params ? (state.went[c.route] || 0) - 864e5 : alone(c) ? state.went[c.route] || 0 : 0), last = c => { const at = since(c); return at > 0 && c.laugh ? Math.max(1, newest - (newest - at) * 2) : at; }, lately = Object.entries(state.went).sort((a, b) => b[1] - a[1])[0]?.[0];
   const row = CALLS.map((c, i) => ({ c, i, last: last(c) })).sort((a, b) => (a.c.route === lately) - (b.c.route === lately) || a.last - b.last || a.i - b.i);
@@ -127,7 +129,7 @@ export function changeCalls(change, io = db) {
 
 /** Who is really next at the doctor's, the ice cream counter and the toy machine: the same one she will find there.
  * A new line at the doctor's is made here if nobody is in it, and kept, so it is still true inside. */
-export async function whoIsNext({ winter = false } = {}) {
+export async function whoIsNext({ winter = false, open = isPreviewRouteEnabled } = {}) {
   const patient = async () => {
     const { restoredClinic, lineUp, FRIENDS, CAUSES } = await import('./clinic/plan.js'), save = restoredClinic(await db.get('kv', 'next:clinic:v1')), before = JSON.stringify(save.now), one = lineUp(save);
     if (JSON.stringify(save.now) !== before) await db.put('kv', 'next:clinic:v1', save);
@@ -136,5 +138,11 @@ export async function whoIsNext({ winter = false } = {}) {
   const iceGuest = async () => { const m = await import('../data/ice-cream-shop.js'), save = await db.get('kv', m.SHOP_KEY), who = m.guestFor(Math.max(0, save?.served | 0), winter); return { who, art: m.guestArt(who, 'tasting'), move: 'sway' }; };
   const quiet = work => work().catch(e => { console.info('[calls] nobody there', e?.name); return null; });
   const buyer = async () => { const [{ loadTill }, t] = await Promise.all([import('./till/book.js'), import('./till/toys.js')]), s = await loadTill(), who = s.now?.who || t.customerFor(s.served); return { who, art: t.happyArt(who), move: 'hop' }; };
-  const [a, b, c] = await Promise.all([quiet(patient), quiet(iceGuest), quiet(buyer)]); return { patient: a, iceGuest: b, buyer: c };
+  // An absent door must not start a visit (the clinic can write a waiting patient).
+  const [a, b, c] = await Promise.all([
+    open('clinic') ? quiet(patient) : null,
+    open('ice-cream-shop') ? quiet(iceGuest) : null,
+    open('toy-till') ? quiet(buyer) : null,
+  ]);
+  return { patient: a, iceGuest: b, buyer: c };
 }

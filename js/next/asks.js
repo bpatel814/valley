@@ -24,10 +24,30 @@
 import router, { setHomeRoute } from '../world/router.js';
 import { prefersReducedMotion } from '../world/scene.js';
 import sfx from '../audio/sfx.js';
+import settings from '../state/settings.js';
+import { isPreviewRouteEnabled } from '../data/preview-access.js';
+import { wordInfo } from '../data/words.js';
+import { pictureById } from './along/pictures.js';
+import { errandOrder } from './icecream/errand.js';
 import { nextHomeOn } from './pref.js';
+import { askFor, needsOf } from './party/plan.js';
 import { loadParty, saveParty, take, wantedBy, onItsWay } from './party/save.js';
 
 export const KINDS = Object.freeze(['word', 'picture', 'tune', 'cone', 'bag', 'kite']);
+// Only these old rooms can still deliver an exact request. Retire a case when its
+// room is replaced, even if the new room keeps the route. Music and wind are closed.
+export function canFulfill(need) {
+  const route = need?.route;
+  if (!route || !router.registered().includes(route) || !isPreviewRouteEnabled(route)
+    || !settings.isActivityEnabled(route) || router.roomIsSleeping?.(route)) return false;
+  switch (route) {
+    case 'words-room': return need.kind === 'word' && !!wordInfo(need.word)?.art;
+    case 'draw-along': return need.kind === 'picture' && (need.pick ? need.pick.every(id => !!pictureById(id)) : !!pictureById(need.id));
+    case 'ice-cream-shop': return need.kind === 'cone' && !!errandOrder(need.who);
+    case 'corner-shop': return need.kind === 'bag';
+    default: return false;
+  }
+}
 let line = Promise.resolve();
 const unseen = new Set();          // kept for somebody already, but not flown out yet
 let errand = null, trip = 0;       // what she was sent for: { from, party, kind, host, word, id }
@@ -58,25 +78,37 @@ export const delivered = () => line;
 export function bring(kind, made, { after = 700, quiet = false, still = () => true, from = null } = {}) {
   // One at a time: two quick makings never overwrite each other's save.
   const room = globalThis.document?.querySelector?.('.screen:not(.is-leaving)');
+  const requested = sentFor(kind, made)?.party;
   line = onItsWay(line.then(async () => {
     if (!nextHomeOn()) return false; // the old Valley has no party on its map
-    const party = await loadParty(undefined, { carrying: true }), again = !!wantedBy(party, kind, made)?.made[kind], theirs = take(party, kind, made); if (!theirs) return false;
-    await saveParty(party);
+    const party = await loadParty(undefined, { carrying: true });
+    const again = !!wantedBy(party, kind, made, requested)?.made[kind];
+    const theirs = take(party, kind, made, Date.now(), requested);
+    if (!theirs || !await saveParty(party)) return false;
     // A better one she makes in the same visit takes its place without a second parade.
     // It is theirs from now on; the parade is only the telling of it, and waits for a scene that is still playing.
-    const kept = theirs.made[kind]; if (quiet) { if (!again) unseen.add(kind); return true; }
+    const kept = theirs.made[kind], key = theirs.id + ':' + kind;
+    if (quiet) { if (!again) unseen.add(key); return true; }
     if (sentFor(kind, made)?.party === theirs.id) {
       // Every time she finishes it, not only the first: the last one she makes is the one that goes.
       const sent = errand, here = () => errand === sent && still() && (!room || room.isConnected && !room.classList.contains('is-leaving'));
-      unseen.delete(kind); clearTimeout(trip); trip = setTimeout(() => whenFree(async () => { await flyHome(kind, kept, from?.()).catch(() => {}); whenFree(() => { sfx.play('door'); return goBack(); }, here); }, here), after); return true;
+      unseen.delete(key); clearTimeout(trip); trip = setTimeout(() => whenFree(async () => { await flyHome(kind, kept, from?.()).catch(() => {}); whenFree(() => { sfx.play('door'); return goBack(); }, here); }, here), after); return true;
     }
-    if (unseen.delete(kind) || !again) setTimeout(() => { if (still() && (!room || room.isConnected && !room.classList.contains('is-leaving'))) void flyHome(kind, kept, from?.()).catch(() => {}); }, after); // and only if she is still there to see it
+    if (unseen.delete(key) || !again) setTimeout(() => { if (still() && (!room || room.isConnected && !room.classList.contains('is-leaving'))) void flyHome(kind, kept, from?.()).catch(() => {}); }, after); // and only if she is still there to see it
     return true;
   }).catch(error => { console.info('[asks]', kind, error?.name); return false; }));
   return line;
 }
 
 export async function sendFor(route, params = {}, from = 'party', what = null) {
+  if (from === 'party') {
+    const need = needsOf(what?.party).find(n => n.kind === what?.kind);
+    if (need?.route !== route || !canFulfill(need)
+      || Object.entries(askFor(need)).some(([key, value]) => params[key] !== value)
+      || (need.pick && params.id && !pictureById(params.id))) return false;
+    const { now } = await loadParty();
+    if (router.current() !== from || now?.id !== what.party || now.made[need.kind] || !canFulfill(need)) return false;
+  }
   setHomeRoute(from); clearTimeout(trip); errand = what && { ...what, from }; watchHand();
   const moved = await router.go(route, { ...params, from }, { dir: 'left' });
   if (!moved) backHome();

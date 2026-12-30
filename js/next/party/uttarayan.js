@@ -156,7 +156,7 @@ async function land(p) {
   const bag = p.needs.get('bag'); bag.inner.querySelector('.np-peep')?.remove(); bag.b.style.zIndex = ''; bag.b.style.zIndex = 97; bag.inner.style.transform = ''; p.catEl.style.visibility = ''; p.at(p.catEl, AT.cat); p.cat('roll'); p.play('giggles'); p.everybody(id => p.hop(id, 1.2), 90); await p.wait(900);
   // Chikki for everybody, out of her bag.
   const from = p.box(bag.b); for (const who of ALL) { const to = p.box(p.people.get(who).b), bit = make('i', 'np-chikki'); void p.throwTo(bit, { x: from.x, y: from.top }, { x: to.x, y: to.top + to.h * .3 }, { ms: 520, arc: near(p) * .2, spin: 260, size: near(p) * .055 }).then(() => { bit.remove(); p.play('munch'); p.hop(who, .7); }); await p.wait(210); } for (const c of p.crumbs.splice(0)) c.remove();
-  await p.wait(700); p.landing = false; for (const who of ALL) p.pose(who, who === 'dada' ? 'kite-spool' : 'standing'); p.phase = 'ready'; void nudge(p);
+  await p.wait(700); p.landing = false; for (const who of ALL) p.pose(who, who === 'dada' ? 'kite-spool' : 'standing'); p.phase = 'after';
 }
 async function show(p) { p.phase = 'show'; p.hand.hidden = true; p.kite.classList.remove('is-asked'); p.pose('dada', 'kite-flying'); void p.given(); await (p.now.times % 2 ? catUp(p) : everybodyUp(p)); }
 /**
@@ -202,7 +202,7 @@ export default {
     return p.flying && !p.landing && p.firki ? { key: 'wind' + p.wound, el: p.wound || p.patience.shown % 2 ? p.firki : p.kite } : null;
   },
   /** Once it flies, touching her kite is what starts everything. */
-  tap: { kite: p => { if (p.flying) return true; if (p.phase === 'ready') p.begin(() => show(p)); else if (p.phase === 'build' || p.phase === 'open') return false; return true; } },
+  tap: { kite: p => { if (p.flying) return true; if (p.phase === 'ready') p.begin(() => show(p)); else if (['build', 'open', 'after'].includes(p.phase)) return false; return true; } },
   arrive: {
     async kite(p) { const inner = p.needs.get('kite').inner; inner.style.visibility = 'hidden'; p.pose('dada', 'looking'); await p.wait(250); const at = p.box(p.kite), fly = make('span'); fly.append(thing('kite', p.now.made.kite)); p.play('whoosh'); await p.throwTo(fly, { x: 60, y: 60 }, at, { ms: 900, arc: -at.h * .3, spin: 360, size: at.w }); fly.remove(); inner.style.visibility = ''; p.pose('dada', 'kite-spool'); p.play('wool_flap'); await p.wait(300); await tug(p); },
     async word(p) { for (const [i, f] of p.flags.entries()) { f.style.opacity = 0; p.later(() => { f.style.opacity = ''; p.play(['drip', 'pop', 'bubble', 'boing'][i]); p.move(f.firstElementChild || f, [{ transform: 'scale(.2)' }, { transform: 'scale(1.3)', offset: .6 }, { transform: 'none' }], { duration: 340, easing: 'ease-out' }); }, i * 260); } await p.wait(1250); await p.say('word_DADA'); p.pose('dada', 'laughing', 1500); p.play(laughFor('dada', 'chuckle')); p.hop('dada', 1.4); await p.wait(900); },

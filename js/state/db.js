@@ -18,7 +18,68 @@ export const STORES = ["kv", "gallery", "voices"];
 
 let connection = null;      // live IDBDatabase
 let opening = null;         // in-flight open promise
+let previouslyOpen = false, lost = false;
 let memoryMode = false;     // true once we give up on IndexedDB
+// An unavailable database and a quota error are different. Only a session that
+// could see the originals can ever replay its temporary work into that database.
+let isolated = false;
+const refused = new Map(); // this page and saved world only, keyed by store and row
+const reading = new Map();
+let writerTurn = 0;
+let barrier = null;         // the last clear, restore, reset or retry still on its way
+const flying = new Set();   // every change still on its way
+const rowTails = new Map(); // and the last one to each row
+const rowId = (store, key) => store + '\n' + key;
+const versions = new Map();
+const storeVersions = new Map();
+let serial = 0;
+// The generation belongs to a particular saved row. It changes only after a
+// successful replacement, never for an ordinary stroke or an aborted restore.
+export function rowVersion(store, key) { return versions.get(store)?.get(key) ?? storeVersions.get(store) ?? 0; }
+export function rowTemporary(store, key) { return memory.get(store)?.has(key) === true; }
+function replaced(store, key) {
+  refused.get(store)?.delete(key);
+  storeMap(versions, store).set(key, ++serial);
+}
+function clearedRows(store) {
+  refused.delete(store);
+  versions.delete(store);
+  storeVersions.set(store, ++serial);
+}
+function checkTurn(turn) {
+  if (turn !== writerTurn || (writerGuard && !writerOwned)) throw writerError();
+}
+// A retry must inspect the overlay *after* earlier writes have settled. Checking
+// a revision at transaction completion is too late to prevent a stale replay.
+//
+// Saves to different rows go out side by side, as they always have: she may close the game right
+// after she finishes something, and a save still waiting in line here never reaches the iPad.
+// One row keeps its order. A clear, a restore, a reset or a retry has the line to itself.
+function mutate(operation, row = null) {
+  const turn = writerTurn, before = row === null ? [...flying] : [barrier, rowTails.get(row)].filter(Boolean);
+  const promise = Promise.all(before).then(() => {
+    checkTurn(turn);
+    return operation(turn);
+  });
+  const done = promise.then(() => {}, () => {}).then(() => {
+    flying.delete(done);
+    if (barrier === done) barrier = null;
+    if (row !== null && rowTails.get(row) === done) rowTails.delete(row);
+  });
+  flying.add(done);
+  if (row === null) barrier = done; else rowTails.set(row, done);
+  return promise;
+}
+/** Everything asked for so far has reached the iPad, or failed. */
+export const settled = () => Promise.all([...flying]).then(() => {});
+function storeMap(map, store) {
+  if (!map.has(store)) map.set(store, new Map());
+  return map.get(store);
+}
+export function readLocked(store, key) { return refused.get(store)?.has(key) === true; }
+function readError() {
+  return Object.assign(new Error('Close and reopen the game to keep saving.'), { code: 'saved-read-failed' });
+}
 let toldTheConsole = false;
 let lastFailure = null;
 const memory = new Map();   // store name -> Map(key -> value)
@@ -37,19 +98,62 @@ let leaseUntil = 0;
 let leaseTicker = null;
 let releaseLock = null;
 let releasePolite = null;
+let releaseChecked = null;
+let requestId = null;
 export const WRITER_LOCK = `rayna-valley:${DB_NAME}:writer`;
 // Held beside the writer lock by versions that answer when asked for their turn. An older copy
 // cannot answer, so nobody waits for it.
 const POLITE_LOCK = `rayna-valley:${DB_NAME}:polite`;
+const COMMIT_LOCK = WRITER_LOCK + ':commit';
+const CHECKED_LOCK = WRITER_LOCK + ':checked';
+let submitting;
+// A busy or suspended page may still think it owns a stolen lock until its
+// rejection callback runs. Ask the lock manager which client owns it now.
+// Serialize the check and write together, so even a takeover during this
+// transaction cannot commit its newer work before the old one finishes.
+// Saves made together share one answer, so the last of them goes out as soon as the first.
+let joining = null;
+async function withWriteTurn(turn, work) {
+  checkTurn(turn);
+  if (writerGuard !== 'lock') return work();
+  const batch = joining || askOnce();
+  return new Promise((resolve, reject) => { batch.push({ turn, work, resolve, reject }); });
+}
+function askOnce() {
+  const manager = globalThis.navigator.locks, batch = joining = [];
+  const asking = submitting = manager.request(COMMIT_LOCK, { mode: 'exclusive' }, async () => {
+    let held;
+    try { ({ held } = await manager.query()); }
+    catch { throw writerError(); }
+    const client = held.find(item => item.name === COMMIT_LOCK)?.clientId;
+    if (!client || ![WRITER_LOCK, CHECKED_LOCK].every(name =>
+      held.some(item => item.name === name && item.clientId === client))) throw lostWriter();
+    joining = null; // whoever comes now asks again
+    // IDB orders overlapping transactions at creation time. Do not hold a
+    // document lock waiting for another tab's pending transaction to finish.
+    for (const job of batch) { try { checkTurn(job.turn); job.resolve(job.work()); } catch (error) { job.reject(error); } }
+  }).catch(error => {
+    if (joining === batch) joining = null;
+    for (const job of batch) job.reject(error);
+  }).finally(() => { if (submitting === asking) submitting = null; });
+  return batch;
+}
 const writerToken = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}-${Math.random()}`;
 
 function writerError() {
   return Object.assign(new Error(`${savedWorld.label} is open in another tab. Close the other tab, then reopen this one. Your saved play was kept.`), { code: 'saved-world-busy' });
 }
+function releaseWebLocks() {
+  requestId = null;
+  releasePolite?.(); releasePolite = null;
+  releaseChecked?.(); releaseChecked = null;
+  releaseLock?.(); releaseLock = null;
+}
 function lostWriter() {
   const wasOwned = writerOwned;
+  if (wasOwned) writerTurn++;
   writerOwned = false;
-  releasePolite?.(); releasePolite = null;
+  releaseWebLocks();
   if (leaseTicker) { clearInterval(leaseTicker); leaseTicker = null; }
   if (wasOwned) emit('saved-world:blocked', { world: savedWorld.id });
   return writerError();
@@ -61,7 +165,7 @@ export function hasWriteAccess() {
 function changed(store) { revisions.set(store, (revisions.get(store) || 0) + 1); }
 function removedKeys(store) { if (!removed.has(store)) removed.set(store, new Set()); return removed.get(store); }
 function recovered() {
-  if (connection && !cleared.size && [...memory.values()].every(m => !m.size) && [...removed.values()].every(s => !s.size)) {
+  if (!isolated && connection && !cleared.size && [...memory.values()].every(m => !m.size) && [...removed.values()].every(s => !s.size)) {
     memoryMode = false; lastFailure = null;
   }
 }
@@ -84,18 +188,28 @@ function fallback(why, preserveConnection = false) {
 }
 
 function hasIDB() {
-  return typeof indexedDB !== "undefined" && indexedDB !== null;
+  try { return globalThis.indexedDB != null; } catch { return false; }
 }
 
 /** Open (or reuse) the one shared connection. Resolves to a db or null (memory mode). */
-function open() {
-  if (temporaryDemo) { memoryMode = true; return Promise.resolve(null); }
+function open(retry = previouslyOpen) {
+  if (temporaryDemo || isolated) { memoryMode = true; return Promise.resolve(null); }
   if (connection) return Promise.resolve(connection);
   if (opening) return opening;
-  if (!hasIDB()) { fallback("indexedDB is not available"); return Promise.resolve(null); }
+  // Retry a transient disconnect once. After a successful open we know there
+  // is a library behind this failure. No room can treat it as a fresh start.
+  function unavailable(reason) {
+    opening = null;
+    if (retry) return open(false);
+    fallback(reason);
+    if (!previouslyOpen) isolated = true;
+    else if (!lost) { lost = true; emit('storage:dropped', { why: reason }); }
+    return Promise.resolve(null);
+  }
+  if (!hasIDB()) return unavailable("indexedDB is not available");
   let req;
   try { req = indexedDB.open(DB_NAME, DB_VERSION); }
-  catch (e) { fallback("open threw: " + (e && e.name)); return Promise.resolve(null); }
+  catch (e) { return unavailable("open threw: " + (e && e.name)); }
 
   opening = new Promise((resolve) => {
     req.onupgradeneeded = () => {
@@ -110,15 +224,22 @@ function open() {
     };
     req.onsuccess = () => {
       const db = req.result;
-      db.onversionchange = () => { try { db.close(); } catch (_) {} connection = null; };
-      db.onclose = () => { connection = null; };
+      db.onversionchange = () => { try { db.close(); } catch (_) {} if (connection === db) connection = null; };
+      // An involuntary close can strand a Safari page. Check immediately
+      // instead of waiting for another stroke. Ignore an older connection.
+      db.onclose = () => {
+        if (connection !== db) return;
+        connection = null;
+        // Newer iPads give it back a moment later: write down at once what could not be saved.
+        void open().then(back => back && flushTemporaryWrites()).catch(() => {});
+      };
+      previouslyOpen = true; lost = false;
       connection = db;
       opening = null;
       resolve(db);
     };
     req.onerror = () => {
-      fallback("open failed: " + (req.error && req.error.name));
-      resolve(null);
+      resolve(unavailable("open failed: " + (req.error && req.error.name)));
     };
   });
   return opening;
@@ -126,16 +247,16 @@ function open() {
 
 /** Run one transaction; on any IndexedDB failure fall back to memory rather than throw. */
 function run(store, mode, work, { strict = false } = {}) {
+  const turn = writerTurn;
   return open().then(async (db) => {
     if (mode === 'readwrite' && writerGuard && !writerOwned) throw writerError();
     if (!db) {
-      // When IndexedDB exists but could not open, a critical read cannot
-      // distinguish an empty store from inaccessible saved data.
-      if (strict && !temporaryDemo && hasIDB()) throw new Error('Saved data could not be opened.');
+      if (lost && strict) throw new Error('Saved play is out of reach.');
+      // Isolated play never promotes a blank fallback over the inaccessible originals.
       return work(null);
     }
-    if (mode === 'readwrite' && writerGuard === 'memory') await ensurePersistentOwnership();
-    return new Promise((resolve, reject) => {
+    if (mode === 'readwrite' && writerGuard === 'memory') throw writerError();
+    const submit = () => new Promise((resolve, reject) => {
       let tx;
       try {
         tx = db.transaction(mode === 'readwrite' && writerGuard === 'lease' ? [...new Set([store, 'kv'])] : store, mode);
@@ -150,7 +271,7 @@ function run(store, mode, work, { strict = false } = {}) {
         catch (e) { try { tx.abort(); } catch (_) {} reject(e); return false; }
       };
       tx.oncomplete = () => { if (renewedUntil) leaseUntil = renewedUntil; resolve(result && result.__box ? result.value : result); };
-      tx.onerror = () => reject(tx.error);
+      tx.onerror = () => reject(tx.error || new Error("Saved-play request failed"));
       tx.onabort = () => reject(tx.error || new Error("aborted"));
       if (mode === 'readwrite' && writerGuard === 'lease') {
         const leases = tx.objectStore('kv');
@@ -167,6 +288,7 @@ function run(store, mode, work, { strict = false } = {}) {
         };
       } else perform();
     });
+    return mode === 'readwrite' ? withWriteTurn(turn, submit) : submit();
   }).catch((e) => {
     if (e?.code === 'saved-world-busy' || strict) throw e;
     fallback("transaction failed: " + (e && (e.name || e.message)), true);
@@ -181,30 +303,75 @@ function boxed(req) {
   return box;
 }
 
-function read(store, key, strict = false) {
+function read(store, key) {
   if (memStore(store).has(key)) return Promise.resolve(memStore(store).get(key));
   if (cleared.has(store) || removedKeys(store).has(key)) return Promise.resolve(undefined);
   return run(store, "readonly", (os) => {
     if (!os) return memStore(store).get(key);
     return boxed(os.get(key));
-  }, { strict });
+  }, { strict: true });
 }
-export function get(store, key) { return read(store, key); }
-// Critical bootstrap reads must distinguish an empty record from a failed read.
-export function getStrict(store, key) { return read(store, key, true); }
+// Only a transaction abort is retried. A successful absent row is a new save.
+// Keep pending writes behind *both* attempts, including a queued autosave.
+const RETRY_MS = 250;
+export function getStrict(store, key) {
+  if (readLocked(store, key)) return Promise.reject(readError());
+  const pending = storeMap(reading, store);
+  if (pending.has(key)) return pending.get(key);
+  const ahead = [barrier, rowTails.get(rowId(store, key))].filter(Boolean);
+  const first = ahead.length ? Promise.all(ahead).then(() => read(store, key)) : read(store, key);
+  // The second try waits a moment: the storage may be on its way back, and a row that fails twice
+  // stays shut until a refresh.
+  const check = first.catch(async () => {
+    await new Promise(done => setTimeout(done, RETRY_MS));
+    try { return await read(store, key); }
+    catch (error) {
+      if (error?.name !== 'InvalidStateError') throw error;
+      connection = null; // Safari let go of this one and has not said so yet
+      return read(store, key);
+    }
+  }).catch(() => {
+    storeMap(refused, store).set(key, true);
+    emit('saved-row:blocked', { store, key });
+    throw readError();
+  }).finally(() => { if (pending.get(key) === check) pending.delete(key); });
+  pending.set(key, check);
+  return check;
+}
+// Optional previews can still disappear independently. A fallback is never writable.
+export function get(store, key) { return getStrict(store, key).catch(() => undefined); }
 
-export function put(store, key, val) {
+function writeRow(store, key, version, operation) {
+  const check = reading.get(store)?.get(key);
+  return mutate(async turn => {
+    if (check) await check;
+    checkTurn(turn);
+    if (readLocked(store, key)) throw readError();
+    if (version !== rowVersion(store, key)) return false;
+    return operation();
+  }, rowId(store, key));
+}
+export function put(store, key, val, version = rowVersion(store, key)) {
+  return writeRow(store, key, version, () => putNow(store, key, val));
+}
+function putNow(store, key, val) {
   changed(store);
   let persistent = false;
   return run(store, "readwrite", (os) => {
     persistent = !!os;
-    if (!os) { removedKeys(store).delete(key); memStore(store).set(key, val); return val; }
+    if (!os || cleared.has(store)) {
+      persistent = false;
+      removedKeys(store).delete(key); memStore(store).set(key, val); return val;
+    }
     os.put(val, key);
     return val;
   }).then(result => { if (persistent) { memStore(store).delete(key); removedKeys(store).delete(key); recovered(); } return result; });
 }
 
 export function del(store, key) {
+  return writeRow(store, key, rowVersion(store, key), () => deleteNow(store, key));
+}
+function deleteNow(store, key) {
   changed(store);
   let persistent = false;
   return run(store, "readwrite", (os) => {
@@ -236,6 +403,14 @@ export function keys(store) { return listKeys(store); }
 export function keysStrict(store) { return listKeys(store, true); }
 
 export function clear(store) {
+  const checks = [...(reading.get(store)?.values() || [])];
+  return mutate(async turn => {
+    if (checks.length) await Promise.allSettled(checks);
+    checkTurn(turn);
+    return clearNow(store);
+  });
+}
+function clearNow(store) {
   changed(store);
   let persistent = false;
   return run(store, "readwrite", (os) => {
@@ -243,7 +418,11 @@ export function clear(store) {
     if (!os) { memStore(store).clear(); removedKeys(store).clear(); cleared.add(store); return true; }
     os.clear();
     return true;
-  }).then(result => { if (persistent) { memStore(store).clear(); removedKeys(store).clear(); cleared.delete(store); recovered(); } return result; });
+  }).then(result => {
+    if (persistent) { memStore(store).clear(); removedKeys(store).clear(); cleared.delete(store); recovered(); }
+    clearedRows(store);
+    return result;
+  });
 }
 
 /** Key/value pairs from one transaction, preserving the pairing. */
@@ -280,12 +459,21 @@ export function status() {
     reason: lastFailure,
     world: savedWorld.id,
     writable: hasWriteAccess(),
+    isolated,
+    lost,
+    blockedReads: [...refused.values()].reduce((sum, keys) => sum + keys.size, 0),
   };
 }
 
-async function claimLease({ renew = false, take = false } = {}) {
+async function claimLease({ renew = false } = {}) {
   const database = await open();
-  if (!database) { writerGuard = 'memory'; writerOwned = true; return true; }
+  if (!database) {
+    // A storage interruption never converts an existing owner into a new
+    // writer. Keep the original token until it can be checked again.
+    if (renew || !isolated) throw new Error('Storage is out of reach.');
+    writerGuard = 'memory';
+    return true;
+  }
   return new Promise((resolve, reject) => {
     const tx = database.transaction('kv', 'readwrite');
     const store = tx.objectStore('kv');
@@ -293,7 +481,9 @@ async function claimLease({ renew = false, take = false } = {}) {
     const req = store.get(WRITER_LEASE_KEY);
     req.onsuccess = () => {
       const lease = req.result;
-      if (renew ? lease?.token !== writerToken : !take && lease?.token !== writerToken && Number(lease?.until) > Date.now()) return;
+      // A live owner may still be saving a stroke. Even after the polite
+      // timeout it keeps its turn until it releases or its lease expires.
+      if (renew ? lease?.token !== writerToken : lease?.token !== writerToken && Number(lease?.until) > Date.now()) return;
       renewedUntil = Date.now() + LEASE_MS;
       store.put({ token: writerToken, until: renewedUntil }, WRITER_LEASE_KEY);
       owned = true;
@@ -315,48 +505,62 @@ function beginLeaseRenewal() {
   leaseTicker?.unref?.();
 }
 
-async function ensurePersistentOwnership() {
-  if (writerGuard !== 'memory') return;
-  // IDB can recover during a private-mode or temporary-storage session. Claim
-  // ownership before promoting any overlay back to persistent storage.
-  writerGuard = 'lease';
-  try { writerOwned = await claimLease(); }
-  catch (error) { writerGuard = 'memory'; writerOwned = true; throw error; }
-  if (!writerOwned) throw lostWriter();
-  if (writerGuard === 'lease') beginLeaseRenewal();
-}
-
 /** One writable document per saved world. Rayna and Veer may play concurrently.
  * Web Locks remain held while a tab sleeps. Safari 14 uses an atomic IDB lease;
  * every write rechecks its token so a resumed stale tab cannot replace new play.
- * `take`: this is the copy in front of her, so it gets the turn whoever has it (js/state/take-turns.js).
+ * `take`: this is the copy in front. A version without commit checks must
+ * yield first. Its busy main thread could otherwise write after a takeover.
  */
 export async function acquireWritableSession({ take = false } = {}) {
   if (temporaryDemo) { writerGuard = 'demo'; writerOwned = true; memoryMode = true; return true; }
   if (writerGuard && (writerOwned || !take)) return hasWriteAccess();
   writerOwned = false;
-  if (globalThis.navigator?.locks?.request) {
-    const request = options => new Promise(resolve => {
-      globalThis.navigator.locks.request(WRITER_LOCK, { mode: 'exclusive', ...options }, async lock => {
-        if (!lock) { writerGuard = 'lock'; resolve(false); return; }
-        writerGuard = 'lock'; writerOwned = true;
-        await new Promise(release => { releaseLock = release; resolve(true); });
+  const locks = globalThis.navigator?.locks;
+  if (locks?.request && locks.query) {
+    // The older game takes WRITER_LOCK exclusively. Hold it shared for the
+    // whole turn, and never steal it, even after a successful query. An old
+    // writer could arrive between the query and the request. Only copies that
+    // check ownership at commit compete for the second, exclusive lock.
+    writerGuard = 'lock';
+    const id = requestId = Symbol();
+    const hold = (name, options, keep) => new Promise(resolve => {
+      locks.request(name, options, lock => {
+        if (!lock || requestId !== id) { resolve(false); return; }
+        return new Promise(release => { keep(release); resolve(true); });
       }).catch(() => {
-        // Another copy took this turn: stop writing at once, before anything newer is covered.
-        if (releaseLock) { releaseLock = null; lostWriter(); }
-        resolve(null);
+        if (requestId === id) lostWriter();
+        resolve(false);
       });
     });
-    let obtained = await request({ ifAvailable: true });
-    if (obtained === false && take) obtained = await request({ steal: true });
-    if (obtained) globalThis.navigator.locks.request(POLITE_LOCK, { mode: 'shared' }, () => new Promise(release => { releasePolite = release; })).catch(() => {});
-    if (obtained !== null) return obtained;
+    if (take) {
+      // Do not even queue a handoff against a known older owner. The
+      // shared request below also excludes an owner arriving later.
+      try {
+        const { held } = await locks.query();
+        if (held.some(l => l.name === WRITER_LOCK && l.mode === 'exclusive')) return false;
+      } catch { releaseWebLocks(); return false; }
+    }
+    const shared = await hold(WRITER_LOCK, { ifAvailable: true, mode: 'shared' }, release => { releaseLock = release; });
+    if (!shared || requestId !== id) return false;
+    const got = await hold(CHECKED_LOCK, take ? { steal: true } : { ifAvailable: true }, release => { releaseChecked = release; });
+    if (!got || requestId !== id) { if (requestId === id) releaseWebLocks(); return false; }
+    writerOwned = true;
+    void hold(POLITE_LOCK, { mode: 'shared' }, release => { releasePolite = release; });
+    return true;
   }
   writerGuard = 'lease';
-  try { writerOwned = await claimLease({ take }); }
+  // No room has opened yet. Retry a failed ownership transaction before
+  // reading even one saved row. A definite "in use" is never a retry.
+  try { writerOwned = await claimLease().catch(() => claimLease()); }
   catch (error) {
-    writerGuard = 'memory'; writerOwned = true;
-    fallback('writer ownership unavailable: ' + (error?.name || error?.message), true);
+    if (writerTurn || lost) return false;
+    // A page without a turn cannot see or later replace an older copy's
+    // work. The normal boot retries get a fresh document before play.
+    isolated = true;
+    close();
+    fallback('writer ownership unavailable: ' + (error?.name || error?.message));
+    writerGuard = 'memory';
+    writerOwned = true;
   }
   if (writerOwned && writerGuard === 'lease') beginLeaseRenewal();
   return writerOwned;
@@ -375,12 +579,24 @@ export async function holderNotices() {
 
 export async function releaseWritableSession() {
   if (!writerGuard) return;
+  // A new owner can give up its turn in the same tick as the first put.
+  // Let that job enter run(), including opening the cold connection. Then
+  // wait only for creation of its transaction. Waiting for completion here
+  // would deadlock behind a transaction held by the tab asking to play.
+  if (flying.size) {
+    await Promise.resolve();
+    if (opening) await opening.catch(() => {});
+    // In lease mode the release is another write in the same database.
+    // Enqueue it only after all preceding edits have used their token.
+    if (writerGuard === 'lease' && flying.size) await settled();
+  }
+  if (submitting) await submitting.catch(() => {});
+  writerTurn++;
   writerOwned = false;
-  releasePolite?.(); releasePolite = null;
+  releaseWebLocks();
   if (leaseTicker) { clearInterval(leaseTicker); leaseTicker = null; }
-  releaseLock?.(); releaseLock = null;
   if (writerGuard !== 'lease') return;
-  const database = await open();
+  const database = connection || await open().catch(() => null);
   if (!database) return;
   await new Promise(resolve => {
     const tx = database.transaction('kv', 'readwrite'), store = tx.objectStore('kv');
@@ -392,7 +608,12 @@ export async function releaseWritableSession() {
 
 /** Consistent multi-store snapshot, including temporary work without private rows. */
 export async function snapshot(stores = STORES) {
+  if (flying.size) await settled();
   const database = await open();
+  // A full replacement made in temporary play could erase all the originals.
+  if (!database && !temporaryDemo && (writerGuard || previouslyOpen || hasIDB())) {
+    throw new Error('Her saved play cannot be opened right now, so a backup would be nearly empty. Close the game all the way, open it again, then save the backup.');
+  }
   const base = Object.fromEntries(stores.map(store => [store, []]));
   if (database) {
     await new Promise((resolve, reject) => {
@@ -423,16 +644,28 @@ export async function snapshot(stores = STORES) {
  * leaves all originals and every live cache intact, rather than partially mixing
  * two backups. Ordinary drawing writes still use their recoverable overlay.
  */
-export async function atomicWrite({ put: puts = [], del: deletes = [], clear: clears = [] } = {}) {
+export function atomicWrite({ put: puts = [], del: deletes = [], clear: clears = [], update = false } = {}) {
   const stores = [...new Set([...puts.map(([store]) => store), ...deletes.map(([store]) => store), ...clears])];
+  const checks = stores.flatMap(store => [...(reading.get(store)?.values() || [])]);
+  const prior = update && [...puts, ...deletes].map(([store, key]) => [store, key, rowVersion(store, key)]);
+  return mutate(turn => replaceNow({ puts, deletes, clears, stores, checks, turn, prior }));
+}
+async function replaceNow({ puts, deletes, clears, stores, checks, turn, prior }) {
   if (!stores.length) return status();
   if (stores.some(store => !STORES.includes(store)) || puts.some(([store, key]) => store === 'kv' && key === WRITER_LEASE_KEY) || deletes.some(([store, key]) => store === 'kv' && key === WRITER_LEASE_KEY)) throw new Error('Invalid saved-play transaction');
   if (writerGuard && !writerOwned) throw writerError();
+  if (checks.length) await Promise.allSettled(checks);
+  checkTurn(turn);
+  // A partial edit (today's tally, a pumpkin) depends on the old row. Only an
+  // explicit restore or an all-play reset may replace unreadable work.
+  if (prior && prior.some(([store, key, v]) => readLocked(store, key) || rowVersion(store, key) !== v)) throw readError();
   const database = await open();
+  checkTurn(turn);
   if (database) {
     try {
-      if (writerGuard === 'memory') await ensurePersistentOwnership();
-      await new Promise((resolve, reject) => {
+      if (writerGuard === 'memory') throw writerError();
+      checkTurn(turn);
+      await withWriteTurn(turn, () => new Promise((resolve, reject) => {
         const names = writerGuard === 'lease' ? [...new Set([...stores, 'kv'])] : stores;
         const tx = database.transaction(names, 'readwrite');
         let refusal = null, renewedUntil = 0;
@@ -456,7 +689,7 @@ export async function atomicWrite({ put: puts = [], del: deletes = [], clear: cl
             apply();
           };
         } else apply();
-      });
+      }));
     } catch (error) {
       if (error?.code === 'saved-world-busy') throw error;
       throw Object.assign(new Error('The backup could not be saved. Existing play was kept. Free some device storage, then try again.'), { code: 'backup-storage', cause: error });
@@ -466,7 +699,14 @@ export async function atomicWrite({ put: puts = [], del: deletes = [], clear: cl
   // atomic too, and persistence continues to be reported truthfully as temporary.
   for (const store of clears) { memStore(store).clear(); removedKeys(store).clear(); if (database) cleared.delete(store); else cleared.add(store); }
   for (const [store, key] of deletes) { memStore(store).delete(key); if (database) removedKeys(store).delete(key); else removedKeys(store).add(key); }
-  for (const [store, key, value] of puts) { removedKeys(store).delete(key); if (database) memStore(store).delete(key); else memStore(store).set(key, value); }
+  for (const [store, key, value] of puts) {
+    removedKeys(store).delete(key);
+    // A prior temporary clear will be replayed before any newer work.
+    if (database && !cleared.has(store)) memStore(store).delete(key);
+    else memStore(store).set(key, value);
+  }
+  for (const store of clears) clearedRows(store);
+  for (const [store, key] of [...deletes, ...puts]) replaced(store, key);
   stores.forEach(changed);
   recovered();
   return status();
@@ -477,9 +717,12 @@ export async function atomicWrite({ put: puts = [], del: deletes = [], clear: cl
  * If another action changes it during the retry, leave its overlay for a later
  * retry rather than mistakenly discarding a newer edit.
  */
-export async function flushTemporaryWrites() {
+export function flushTemporaryWrites() { return mutate(replayOverlay); }
+async function replayOverlay() {
+  if (isolated) return status();
   for (const store of STORES) {
     if (!cleared.has(store) && !removedKeys(store).size && !memStore(store).size) continue;
+    if ([...removedKeys(store), ...memStore(store).keys()].some(key => readLocked(store, key))) continue;
     let persistent = false, revision;
     await run(store, "readwrite", os => {
       if (!os) return false;
@@ -505,5 +748,5 @@ export function close() {
   opening = null;
 }
 
-export const db = { get, getStrict, put, del, all, keys, keysStrict, entries, entriesStrict, clear, isMemory, status, flushTemporaryWrites, close, snapshot, atomicWrite, acquireWritableSession, releaseWritableSession, holderNotices, WRITER_LOCK, hasWriteAccess, writerGuardKind, STORES };
+export const db = { get, getStrict, settled, readLocked, rowVersion, rowTemporary, put, del, all, keys, keysStrict, entries, entriesStrict, clear, isMemory, status, flushTemporaryWrites, close, snapshot, atomicWrite, acquireWritableSession, releaseWritableSession, holderNotices, WRITER_LOCK, hasWriteAccess, writerGuardKind, STORES };
 export default db;

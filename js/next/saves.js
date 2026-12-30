@@ -1,7 +1,9 @@
 // Every save the new Valley writes. Grown-ups > backup carries these with the rest, so a
 // new iPad gets her shop, her bags and her drawings too, and Start over clears them.
 // A new `next:` key belongs here (tests/next-home.test.js finds any that is missing).
-export const NEXT_SAVE_KEYS = Object.freeze([
+// Backups written before savedKeys may replace only the rows known in R48.
+// Keep this historical list fixed. Append new rows to NEXT_SAVE_KEYS below.
+export const RELEASE_48_KEYS = Object.freeze([
   'next:home',
   'next:shop',
   'next:writing:v1',
@@ -30,4 +32,9 @@ export const NEXT_SAVE_KEYS = Object.freeze([
   'next:paint-stars:v1',
   'next:word-places:v1',
   'next:calls:v1',
+]);
+export const NEXT_SAVE_KEYS = Object.freeze([
+  ...RELEASE_48_KEYS,
+  'next:party-kept:v1',
+  'next:party-spare:v1',
 ]);

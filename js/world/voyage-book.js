@@ -1,4 +1,5 @@
 // A picnic kept on the Stories shelf. No writes to Stories, the trip or learning records.
+import { isPreviewRouteEnabled } from '../data/preview-access.js';
 import settings from "../state/settings.js";
 import { readVoyage } from "../state/voyage.js";
 import { personPose } from "../data/people.js";
@@ -364,7 +365,7 @@ export function openPicnicBook(main, shelf, { tap, active, sail }) {
     replay.innerHTML = iconSVG("replay");
     cloth(replay, page, "vb-kept", false, !page.invitation);
     replay.hidden = !state.finished;
-    if (settings.isActivityEnabled("riverlight")) {
+    if (isPreviewRouteEnabled("riverlight") && settings.isActivityEnabled("riverlight")) {
       const launch = button(actions, "more-pill vb-launch", "sail again with this drawing", () => sail(trip));
       picture(river + "door.webp", "", launch);
       launch.append(arrowArt("next"));

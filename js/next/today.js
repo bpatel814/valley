@@ -35,7 +35,7 @@ export function newToday(rows = {}, today = localDay(Date.now())) {
   const home = list(row('next:caterpillar:v1').flock).filter(now).length; if (home) lines.push(`Walked the caterpillar all the way home${times(home)}.`);
   const rides = row('next:paint-stars:v1').log; if (rides?.day === today && rides.rides) lines.push(`Drew ${some(rides.rides, 'ride')} to the stars in Paint${rides.best > 1 ? `, up to ${rides.best} stars with one line` : ''}.`);
   const rangoli = list(row('next:rangoli:v1').kept).filter(now).length; if (rangoli) lines.push(`Made ${some(rangoli, 'rangoli', 'rangolis')} on Ba’s step.`);
-  const party = row('next:party:v1'); if ([party.now?.held, party.also?.held, ...list(party.past).map(p => p?.day)].includes(today)) lines.push('Gave the party she had made things for.');
+  const party = row('next:party:v1'); if ([party.now?.held, party.also?.held, ...list(party.past).map(p => p?.day)].includes(today)) lines.push('Gave a party.');
   return { words, lines };
 }
 

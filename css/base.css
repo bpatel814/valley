@@ -92,6 +92,19 @@ canvas {
   isolation: isolate;
 }
 
+.sleeping-door {
+  position: absolute;
+  pointer-events: none;
+  top: 4%;
+  right: 4%;
+  width: clamp(44px, 6vmin, 64px);
+  aspect-ratio: 1;
+  z-index: 8;
+  background: #fff5d7 url('../assets/art/final/characters/pip_sleepy.webp') center / 86% auto no-repeat;
+  border: 3px solid #74533f;
+  border-radius: 50%;
+  box-shadow: 0 3px 4px #482d342b;
+}
 .screen {
   position: absolute;
   inset: 0;

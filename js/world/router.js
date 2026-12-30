@@ -9,6 +9,7 @@ import art from './art.js';
 import session from '../state/session.js';
 import resume from '../state/resume.js';
 import { isPreviewRouteEnabled } from '../data/preview-access.js';
+import { roomIsReadable, roomIsSleeping, markSleepingDoors } from '../next/room-saves.js';
 import { paintWayBack, noteWayBackTap, inviteWayBack } from './way-back.js';
 
 const screens = new Map();
@@ -152,6 +153,16 @@ export async function go(id, params = {}, opts = {}) {
   moving = true;
   parent.setAttribute('aria-busy', 'true');
   const old = entry;
+  // Read before even asking the current room to close its paper. A party may
+  // be acting as home during an errand. Always keep a real way home in that case.
+  if (!await roomIsReadable(id)) {
+    parent.removeAttribute('aria-busy');
+    moving = false;
+    markSleepingDoors(old?.host);
+    if (id === homeRoute && id !== 'map') setHomeRoute(screens.has('next-home') ? 'next-home' : 'map');
+    else if (old) return false;
+    return go('map', {}, { keepResume: true });
+  }
   if (opts.checkpointDone !== old?.screen && !await checkpointBeforeLeave(old?.screen, id, params)) {
     parent.removeAttribute('aria-busy');
     moving = false;
@@ -190,8 +201,9 @@ export async function go(id, params = {}, opts = {}) {
     // Retire the previous route's checkpoint even before the first action.
     // Reinstall a boot snapshot with its strokes intact after resume.take().
     if (opts.restoreSnapshot?.screen === id) await resume.save(opts.restoreSnapshot);
-    else await resume.enterRoute(id, params);
+    else if (!opts.keepResume) await resume.enterRoute(id, params);
     await screen.mount(el, params || {});
+    markSleepingDoors(el);
     mounted = true;
     doneWaiting();
     const dist = reduced() ? 0 : 16;
@@ -231,6 +243,7 @@ export async function go(id, params = {}, opts = {}) {
     moving = false;
   }
   if (toMap) return go('map', {}, { force: true });
+  if (roomIsSleeping(id)) return go('map', {}, { keepResume: true });
   bus.emit('screen:enter', { id, params, mounted });
   return mounted;
 }
@@ -333,5 +346,11 @@ export function homeButton() {
   button.destroy = offCue;
   return button;
 }
-export const router = { init, register, go, back, current, currentScreen, registered, isMoving };
+// A lazy room can read again after its first frame. An abort then must not
+// leave a blank replacement in play. The row is already write-locked in db.
+bus.on('saved-row:blocked', () => {
+  markSleepingDoors(entry?.host);
+  if (!moving && entry && roomIsSleeping(entry.id)) void go('map', {}, { keepResume: true });
+});
+export const router = { init, register, go, back, current, currentScreen, registered, isMoving, roomIsSleeping };
 export default router;

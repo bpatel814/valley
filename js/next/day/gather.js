@@ -63,7 +63,15 @@ export function things(raw = {}, own = 'RAYNA') {
   const kite = raw[KITE_SAVE]; if (kite?.at) { const marks = box(cleanKite(kite)); if (marks.length) add('kite', kite.at, Number(kite.at), 3, { marks }); }
   for (const p of raw.gallery || []) add('picture', p.key, p.at, 6, { ref: String(p.key) });
   const floor = restoredRangoli(raw[RANGOLI_SAVE]); for (const r of [...floor.kept, floor.now]) if (r?.done && r.marks.some(m => m.k === 'line')) add('rangoli', r.at, r.at, 7, { rangoli: r });
-  for (const party of [raw[PARTY_SAVE]?.now, raw[PARTY_SAVE]?.also]) if (party?.held && Number(party.heldAt) > 0) { const marks = box(party.made?.picture?.lines); if (marks.length) add('party', party.heldAt, Number(party.heldAt), 8, { id2: party.id === 'newyear' ? 'newyear' : 'bear', marks }); }
+  const parties = raw[PARTY_SAVE] || {}, pictures = new Set();
+  for (const party of [parties.now, parties.also, ...[parties.waiting, parties.resting, raw['next:party-kept:v1']?.held, raw['next:party-spare:v1']?.held].filter(Array.isArray).flat()]) {
+    if (!party?.held || !(Number(party.heldAt) > 0) || party.made?.picture?.theirs) continue;
+    const key = JSON.stringify([party.id, party.heldAt, party.made?.picture?.lines]);
+    if (pictures.has(key)) continue;
+    pictures.add(key);
+    const marks = box(party.made?.picture?.lines);
+    if (marks.length) add('party', party.heldAt, Number(party.heldAt), 8, { id2: party.id === 'newyear' ? 'newyear' : 'bear', marks });
+  }
   for (const n of cleanNotes(raw[CLINIC_SAVE]?.done, n => FRIENDS[n.who] && CAUSES[n.cause] ? { who: n.who, cause: n.cause, tool: String(n.tool || ''), claws: n.who === 'kitten' ? cleanMarks(n.marks) : [] } : null)) add('clinic', n.at, n.at, { spider: 8, bell: 8, flower: 7, claws: 8 }[n.cause] || 5, { who: n.who, cause: n.cause, tool: n.tool, claws: n.claws });
   for (const n of cleanNotes(raw[BOAT_SAVE]?.found, n => PLACES.includes(n.place) ? { place: n.place } : null)) add('boat', n.at, n.at, 5, { place: n.place });
   const written = normaliseWriting(raw[WRITING_KEY]).words, ofBa = restoredBa(raw[BA_SAVE]).did, inkOf = e => light(e.marks.strokes.map(q => ({ c: COLOR.test(q.color) ? q.color : '#873860', p: q.points.map(p => { const [x, y] = Array.isArray(p) ? p : [p.x, p.y]; return [Math.round(x / e.marks.h * 1000), Math.round(y / e.marks.h * 1000)]; }) })));
@@ -109,7 +117,7 @@ export function only(raw = {}, want) {
   return out;
 }
 
-export const SAVES = Object.freeze([SHOP_SAVE, ALONG_SAVE, CRAWL_SAVE, CAT_SAVE, DRAW_SAVE, FIRE_SAVE, STORY_SAVE, WRITING_KEY, KITE_SAVE, PARTY_SAVE, RANGOLI_SAVE, CLINIC_SAVE, BOAT_SAVE, BA_SAVE]);
+export const SAVES = Object.freeze([SHOP_SAVE, ALONG_SAVE, CRAWL_SAVE, CAT_SAVE, DRAW_SAVE, FIRE_SAVE, STORY_SAVE, WRITING_KEY, KITE_SAVE, PARTY_SAVE, 'next:party-kept:v1', 'next:party-spare:v1', RANGOLI_SAVE, CLINIC_SAVE, BOAT_SAVE, BA_SAVE]);
 export async function load(io = db) { const raw = {}; await Promise.all(SAVES.map(async key => { try { raw[key] = await io.get('kv', key); } catch { /* that room has nothing to tell tonight */ } }));
   try { raw.gallery = await newestTimes(40, io); } catch { raw.gallery = []; } return raw;
 }

@@ -279,7 +279,7 @@ async function choosePicture() {
   if (!alive || visit !== mountSerial || ticket !== pickerSerial || sourcePicker !== panel) return;
   if (!pictures.length) {
     explanation.textContent = 'Make a picture in the Studio, then bring it here. Your bridge will stay safe.';
-    grid.append(button('Make a picture in Rainbow Studio', 'Draw a picture', () => { closePicturePicker(); void state.flush().then(() => { if (alive && visit === mountSerial) void router.go('studio'); }); }));
+    if (settings.isActivityEnabled('draw-along')) grid.append(button('Make a picture in Drawing', 'Draw a picture', () => { closePicturePicker(); void state.flush().then(() => { if (alive && visit === mountSerial) void router.go('draw-along'); }); }));
     return;
   }
   pictures.forEach(parcel => {

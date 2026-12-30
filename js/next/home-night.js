@@ -22,9 +22,9 @@ export function openNight(home) {
     stops.push(() => { clearTimeout(first); root.removeEventListener('pointerdown', touch); sparks.destroy(); canvas.remove(); });
   }).catch(() => {});
   void import('./day/save.js').then(async ({ tonight }) => {
-    const book = await tonight(); if (!book || !here() || !router.registered().includes('day-book')) return;
+    const book = await tonight(); if (!book || !here() || !home._open('day-book')) return;
     const { emblem, PAPER } = await import('./day/book.js'); if (!here()) return;
-    const el = document.createElement('button'), body = document.createElement('span'), cover = document.createElement('span'); el.type = 'button'; el.className = 'next-daybook'; el.setAttribute('aria-label', 'The book of my day'); body.className = 'next-body';
+    const el = document.createElement('button'), body = document.createElement('span'), cover = document.createElement('span'); el.type = 'button'; el.className = 'next-daybook'; el.dataset.room = 'day-book'; el.setAttribute('aria-label', 'The book of my day'); body.className = 'next-body';
     cover.className = 'next-daybook-cover'; const [x, y, rx, ry] = PAPER.shut; Object.assign(cover.style, { left: (x - rx) * 100 + '%', top: (y - ry) * 100 + '%', width: rx * 200 + '%', height: ry * 200 + '%' });
     const name = book.name, page = book.pages[book.silly], best = page?.marks?.length || page?.own?.length ? page : book.pages.find(p => p.marks.length), marks = name ? name.marks : best ? emblem(best) : [];
     if (marks.length) cover.innerHTML = coverSVG(marks, name ? Math.max(.6, name.wide || 3) : 0);

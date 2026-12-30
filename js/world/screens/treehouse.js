@@ -11,6 +11,7 @@ import { addScenery } from "../scene.js";
 import bus from "../bus.js";
 import art from "../art.js";
 import progress from "../../state/progress.js";
+import { isPreviewRouteEnabled } from '../../data/preview-access.js';
 import settings from "../../state/settings.js";
 import { drawingSVG } from "../../data/drawings.js";
 import * as gallery from "../../parent/gallery.js";
@@ -142,7 +143,7 @@ const EMPTY_ALBUM_ART = '<svg viewBox="0 0 620 350" aria-hidden="true"><path d="
 const MAKE_PICTURE_ART = '<svg viewBox="0 0 96 96" aria-hidden="true"><path d="M50 9C27 8 10 25 10 46c0 23 22 38 40 34 12-3-3-15 8-20h14C94 55 87 12 50 9Z" fill="#ffe4a1" stroke="#634c45" stroke-width="5"/><circle cx="31" cy="31" r="7" fill="#ef9ab6"/><circle cx="50" cy="23" r="7" fill="#83bfd8"/><circle cx="70" cy="33" r="7" fill="#a88ed8"/><circle cx="28" cy="55" r="7" fill="#7ac89f"/><path d="m67 67 15 15" stroke="#634c45" stroke-width="7" stroke-linecap="round"/></svg>';
 
 function firstCreationDestination() {
-  return ["studio", "bridge", "garden"].find((id) => settings.isRegionEnabled(id)) || null;
+  return ["studio", "bridge", "garden"].find((id) => isPreviewRouteEnabled(id) && settings.isRegionEnabled(id)) || null;
 }
 
 function emptyAlbumInvite() {
@@ -559,7 +560,7 @@ export async function mount(el, params = {}) {
   if (playStageAvailable()) tabData.splice(3, 0, ["play-stage", "continue my current story room"]);
   if (router.registered().includes("picnic") && settings.isActivityEnabled("picnic")) tabData.splice(3, 0, ["picnic", "prepare and share our family picnic"], ["garden-cafe", "arrange and play in Our Garden Café"]);
   if (router.registered().includes("picture-post") && settings.isActivityEnabled("picture-post")) tabData.splice(3, 0, ["picture-post", "make and deliver a picture message"]);
-  if (router.registered().includes("music-band") && settings.isActivityEnabled("music-band")) tabData.splice(3, 0, ["music-band", "make a music pattern with Mama and Veer"]);
+  if (isPreviewRouteEnabled("music-band") && router.registered().includes("music-band") && settings.isActivityEnabled("music-band")) tabData.splice(3, 0, ["music-band", "make a music pattern with Mama and Veer"]);
   const regions = (settings.get() && settings.get().regions) || {};
   if (regions.grandma !== false) tabData.push(["grandma", "visit Ba for storytime", ""]);
   for (const [kind, label] of tabData) {

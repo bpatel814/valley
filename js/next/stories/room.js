@@ -1,13 +1,12 @@
-// The story room, route story-room. Five stories, told by what her hand does in
-// them. The covers are hers: each shows what she made in it last time. Her old storybook is
-// still on the shelf.
+// Keep every story she has made, but offer only today's covers.
+import { SHOWN } from '../../data/preview-access.js';
 import router, { homeButton, muteButton, tapify, iconSVG } from '../../world/router.js';
 import settings from '../../state/settings.js';
 import sfx from '../../audio/sfx.js';
 import bus from '../../world/bus.js';
 import { beckon } from '../beckon.js';
 import { Stage, Brush, pictures, forget, A } from './stage.js';
-import { loadStories, saveStories, TALES } from './save.js';
+import { loadStories, saveStories } from './save.js';
 import { paintCover, COVER_FILES, LABELS } from './covers.js';
 
 const LOAD = { birthday: () => import('./birthday.js'), doorway: () => import('./doorway.js'), glasses: () => import('./glasses.js'), rain: () => import('./rain.js'), rocket: () => import('./rocket.js') };
@@ -26,26 +25,30 @@ class StoryRoom {
     const [save, , images] = await Promise.all([loadStories(), dress(), pictures({ ...COVER_FILES, shut: 'next/day/shut' })]); if (!this.alive) return; this.save = save; this.images = images;
     const root = this.root = el('sr'); root.dataset.ready = 'false';
     this.shelf = el('sr-shelf'); this.wall = el('sr-wall'); for (const cls of ['is-wide', 'is-tall']) this.wall.append(pic('next/stories/' + (cls === 'is-wide' ? 'lookroom' : 'lookroom-tall'), cls));
-    this.grid = el('sr-grid'); this.old = press('sr-old', 'My old storybook', () => { sfx.play('pop'); void router.go('stories'); }); this.old.append(pic('home/storybook-door')); this.shelf.append(this.wall, this.grid);
+    this.grid = el('sr-grid'); this.shelf.append(this.wall, this.grid);
     this.scene = el('sr-scene'); this.scene.hidden = true;
     this.undo = press('sr-undo', 'Take back my last line', () => { if (this.tale?.undo?.()) this.tools(); }); this.undo.append(pic('ui/undo')); this.book = press('sr-book', 'All the stories', () => { sfx.play('pop'); void this.toShelf(); }); this.book.append(pic('home/storybook-door'));
     this.again = press('sr-again', 'Tell it another way', () => { sfx.play('pop'); void this.open(this.id, true); }); this.again.innerHTML = iconSVG('next'); this.again.hidden = this.undo.hidden = true; this.book.hidden = true;
     this.home = homeButton(); this.mute = muteButton(); root.append(this.shelf, this.scene, this.undo, this.book, this.again, this.home, this.mute); this.host.append(root);
     root.classList.toggle('is-left', settings.get().handedness === 'left');
-    root.classList.toggle('is-upright', root.clientWidth / Math.max(1, root.clientHeight) < .92); this.layDay(); this.fill(); this.watch = new ResizeObserver(() => { root.classList.toggle('is-upright', root.clientWidth / Math.max(1, root.clientHeight) < .92); if (!this.shelf.hidden) this.paintCovers(); requestAnimationFrame(() => this.placeAgain()); }); this.watch.observe(root);
-    void this.standDay();
+    root.classList.toggle('is-upright', root.clientWidth / Math.max(1, root.clientHeight) < .92); this.layDay();
+    // The empty day book opens Draw. Keep it off the shelf when that door is shut.
+    const canDraw = settings.isActivityEnabled('draw-along');
+    if (!canDraw) { await this.standDay(); if (!this.alive) return; this.day.b.hidden = !this.day.book; }
+    this.fill(); this.watch = new ResizeObserver(() => { root.classList.toggle('is-upright', root.clientWidth / Math.max(1, root.clientHeight) < .92); if (!this.shelf.hidden) this.paintCovers(); requestAnimationFrame(() => this.placeAgain()); }); this.watch.observe(root);
+    if (canDraw) void this.standDay();
     // A story helps by itself while it is being told. On the shelf, and when it is over, this does.
     this.beckoning = beckon(root, { next: turn => !this.shelf.hidden ? this.covers[turn % this.covers.length]?.b : this.over && !this.again.hidden ? this.again : null, key: () => (this.id || 'shelf') + !!this.over, first: 9000, again: 9000 });
-    if (TALES.includes(params?.story)) await this.open(params.story); root.dataset.ready = 'true';
+    if (SHOWN.includes(params?.story)) await this.open(params.story); root.dataset.ready = 'true';
   }
   // ------------------------------------------------------------------ the shelf
   fill() {
-    this.covers = TALES.map(id => { const b = press('sr-cover', LABELS[id], () => { sfx.play('chime'); void this.open(id); }); b.dataset.story = id; const c = el('', 'canvas'); b.append(c); if (this.save.now[id]) b.append(el('sr-ribbon', 'span')); return { id, b, c }; });
-    this.grid.replaceChildren(this.day.b, ...this.covers.map(x => x.b), this.old); this.paintCovers();
+    this.covers = SHOWN.map(id => { const b = press('sr-cover', LABELS[id], () => { sfx.play('chime'); void this.open(id); }); b.dataset.story = id; const c = el('', 'canvas'); b.append(c); if (this.save.now[id]) b.append(el('sr-ribbon', 'span')); return { id, b, c }; });
+    this.grid.replaceChildren(this.day.b, ...this.covers.map(x => x.b)); this.paintCovers();
   }
   /** The book of her own day stands first, in its place before anything can be tapped, so no cover
    *  ever moves under her finger. What is on its front comes when it is ready. */
-  layDay() { const b = press('sr-day-book', 'The book of my day', () => { sfx.play('chime'); void router.go('day-book'); }), c = el('', 'canvas'); b.append(c); this.day = { b, c }; }
+  layDay() { const b = press('sr-day-book', 'The book of my day', () => { sfx.play('chime'); void router.go('day-book'); }), c = el('', 'canvas'); b.append(c); b.dataset.room = 'day-book'; this.day = { b, c }; }
   async standDay() {
     try {
       const [{ openShelf }, { paintShut }] = await Promise.all([import('../day/save.js'), import('../day/book.js')]), shelf = await openShelf(); if (!this.alive) return;
@@ -59,11 +62,11 @@ class StoryRoom {
       paintCover(id, new Brush(g, this.images, h), w / h, this.save.pages[id].at(-1) || null, w, h);
     }
   }
-  async toShelf() { if (this.busyNow) return; this.keep(); this.stage?.destroy(); this.stage = null; this.tale = null; this.id = null; forget(); this.scene.replaceChildren(); this.scene.hidden = true; this.shelf.hidden = false; this.again.hidden = this.undo.hidden = this.book.hidden = true; this.root.classList.remove('is-over'); this.fill(); }
+  async toShelf() { if (this.busyNow) return; this.keep(); this.stage?.destroy(); this.stage = null; this.tale = null; this.id = null; delete this.root.dataset.story; forget(); this.scene.replaceChildren(); this.scene.hidden = true; this.shelf.hidden = false; this.again.hidden = this.undo.hidden = this.book.hidden = true; this.root.classList.remove('is-over'); this.fill(); }
 
   // ------------------------------------------------------------------- a story
   async open(id, fresh = false) {
-    if (this.busyNow) return; this.busyNow = true;
+    if (this.busyNow || !SHOWN.includes(id)) return; this.busyNow = true;
     try {
       const [{ default: Tale }] = await Promise.all([LOAD[id](), new Promise(r => setTimeout(r, 60))]); if (!this.alive) return;
       this.stage?.destroy(); if (this.id && this.id !== id) forget(); this.scene.replaceChildren(); this.scene.hidden = false; this.id = id; this.root.dataset.story = id; this.over = this.told = false; this.root.classList.remove('is-over'); this.again.hidden = true; this.again.style.cssText = '';

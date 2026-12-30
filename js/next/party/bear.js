@@ -163,6 +163,7 @@ async function present(p) {
 async function finale(p) {
   await p.wait(450); for (const one of p.loose || []) { void mend(p, one); await p.wait(260); } await p.wait(650);
   p.play('cheer'); confetti(p); p.root.classList.add('is-dancing'); for (const [id, pose] of Object.entries(LAUGH)) p.pose(id, pose); void p.tell('done', 'success'); await letters(p); await p.wait(900);
+  p.root.classList.remove('is-dancing');
 }
 function confetti(p) { if (p.calm) return; const rain = p.rain = make('div', 'np-rain'); for (let i = 0; i < 46; i++) { const bit = make('i'); bit.style.cssText = `left:${(i * 37 + 5) % 100}%;background:${['#f2645a', '#ffd34d', '#22b89a', '#8fb8ff', '#ff8fd0'][i % 5]};--late:${(i * 53 % 26) / 10}s;--long:${2.3 + (i * 29 % 14) / 10}s;--side:${(i * 31 % 90) - 45}px`; rain.append(bit); } p.air.append(rain); p.later(() => rain.remove(), 7000); }
 
@@ -174,13 +175,6 @@ async function show(p) {
     for (const id of [...ALL, 'hiralba']) p.pose(id, 'looking'); await p.wait(1300); await splat(p);
   }
   await lickUp(p); await p.held(); for (const [id, pose] of Object.entries(LAUGH)) { p.pose(id, pose); p.later(() => p.hop(id, 1.1), Math.random() * 400); } await p.wait(1500); await present(p); void p.yourTurn(500);
-}
-/** Everything back where it was, for once more. */
-async function reset(p) {
-  p.crumbs?.forEach(c => c.el.remove()); p.loose?.forEach(l => { l.fly.remove(); l.el.style.visibility = ''; }); p.crumbs = p.loose = null; p.catOn?.remove(); p.catOn = null; p.bear.classList.remove('has-cat'); p.catEl.style.visibility = ''; p.word.classList.remove('is-torn'); p.half?.remove(); p.half = null; p.runaway = null; p.root.classList.remove('is-dancing'); p.rain?.remove();
-  const cake = p.needs.get('picture').inner; p.needs.get('picture').b.style.visibility = '';  p.needs.get('bag').inner.querySelector('.np-peep')?.remove(); p.catEl.getAnimations?.().forEach(a => a.cancel()); p.cat('sit'); p.needs.get('bag').b.classList.remove('is-loose'); p.at(p.needs.get('bag').b, AT.bag); p.at(p.bear, AT.bear); p.bear.getAnimations?.().forEach(a => a.cancel()); asleep(p); p.play('sleep_yawn'); p.hop(cake, .8);
-  for (const who of Object.keys(AT.apart)) p.at(p.people.get(who).b, AT[who]);
-  for (const id of [...ALL, 'hiralba']) { p.pose(id, id === 'hiralba' ? 'shh' : 'standing'); duck(p, id); } await p.wait(600); p.play('wall_snore'); await p.wait(500);
 }
 
 export default {
@@ -199,8 +193,13 @@ export default {
       if (p.phase === 'ready' || p.sneaking) { p.begin(() => show(p)); return; }
       // Even in the hush a touch is answered: a nod, and not a sound.
       if (p.busy) { if (p.phase !== 'show') p.hop(p.bear, .25); return; }
-      // Afterwards, touching him puts everything back and he pretends to be asleep again.
-      if (p.phase === 'after') { if (p.runaway) { p.play('baby_laugh'); p.hop(p.bear, 1); p.point(p.needs.get('bag').b); } else void p.once(async () => { await reset(p); hide(p); }); return; } void p.once(async () => { p.play('cat_hold'); p.hop(p.bear, .4); await p.wait(500); await nearlyAwake(p); });
+      // His present can still run away. His surprise only happens once.
+      if (p.phase === 'after') {
+        p.play('baby_laugh'); p.hop(p.bear, 1);
+        if (p.runaway) p.point(p.needs.get('bag').b);
+        return;
+      }
+      void p.once(async () => { p.play('cat_hold'); p.hop(p.bear, .4); await p.wait(500); await nearlyAwake(p); });
     });
   },
   dress(p, kind, made, inner) {

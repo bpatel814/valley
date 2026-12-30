@@ -1,6 +1,6 @@
 // What stands in the new home and where. Pure data and arithmetic, no page needed.
 //
-// The valley is one road with four stops. The first has four places and no more: her shop, Ba's
+// The valley is one road with three stops. The first has four places and no more: her shop, Ba's
 // house, the drawing board and the unicorn with her name. Whatever is worth doing today comes to
 // her there by itself (calls.js), so the first page never has to show everything at once. The
 // rest stands along the road, a few at a time and always in the same place, because she finds
@@ -15,18 +15,18 @@ export const HOME_PLACES = Object.freeze([
   { id: 'ba', route: 'ba-house', looks: 'grandma', label: 'Aarti with Ba · મંદિર', sound: 'mandir_bell', params: Object.freeze({ visit: 'mandir' }) },
 ].map(Object.freeze));
 
-// Down the road, by the water: Bear and his bridge, the cat, the book and the band.
+// Down the road, by the water: Bear and his bridge, the cat, the book and the ice cream shop.
 export const CREEK_PLACES = Object.freeze([
   { id: 'way', route: 'draw-room', label: 'Draw a way for Bear', sound: 'pop', line: 'way_draw', art: 'assets/art/final/next/way-bridge.webp' },
   { id: 'cat', route: 'cat-mystery', was: 'animal-friends', label: 'Chellar', sound: 'meow', line: 'cat_missing' },
   { id: 'stories', route: 'story-room', was: 'stories', label: 'Stories', sound: 'chime', line: 'play_stage_invite', art: 'assets/art/final/next/storybook.webp' },
-  { id: 'music', route: 'next-music', label: 'Music treehouse', sound: 'sparkle', art: 'assets/art/final/home/music-house.webp' },
+  { id: 'icecream', route: 'ice-cream-shop', label: 'Ice cream shop', sound: 'chime', line: 'object_icecream' },
 ].map(Object.freeze));
 
-// Over the bridge.
+// Doors kept for their route metadata and art. The lane is no longer a page.
 export const LANE_PLACES = Object.freeze([
+  { id: 'music', route: 'next-music', label: 'Music treehouse', sound: 'sparkle', art: 'assets/art/final/home/music-house.webp' },
   { id: 'doctor', route: 'clinic', label: 'Doctor Rayna', sound: 'chime' },
-  { id: 'icecream', route: 'ice-cream-shop', label: 'Ice cream shop', sound: 'chime', line: 'object_icecream' },
   { id: 'boat', route: 'riverlight', label: 'The Stowaway Picnic', sound: 'splash' },
   { id: 'garden', route: 'caterpillar', was: 'garden', label: 'Caterpillar garden', sound: 'nibble', line: 'ui_lets_feed' },
   { id: 'paint', route: 'studio', label: 'Paint and stamp', sound: 'pop', line: 'family_mural_intro' },
@@ -55,20 +55,16 @@ export const PAGES = Object.freeze({
   wide: { w: 1180, h: 820,
     home: {
       shop: { x: 562, foot: 579, w: 434, h: 412 }, customer: { x: 798, foot: 550, w: 126, h: 174, flip: true },
-      ba: { x: 168, foot: 435, w: 273, h: 259 }, tree: { x: 318, foot: 215, w: 90, h: 118 }, hers: { x: 954, foot: 402, w: 142, h: 172 },
+      ba: { x: 168, foot: 435, w: 273, h: 259 }, hers: { x: 954, foot: 402, w: 142, h: 172 },
       draw: { x: 166, foot: 747, w: 279, h: 218 }, names: { x: 834, foot: 786, w: 214, h: 203 },
       caller: { x: 578, foot: 805, w: 177, h: 207 }, party3: { x: 976, foot: 565, w: 132, h: 122 }, visitor: { x: 968, foot: 600, w: 128, h: 176 },
       moon: { x: 930, foot: 208, w: 98, h: 117 }, party: { x: 556, foot: 812, w: 214, h: 200 }, party2: { x: 379, foot: 810, w: 132, h: 122 }, nap: { x: 770, foot: 650, w: 104, h: 84 },
     },
     creek: {
-      way: { x: 196, foot: 530, w: 262, h: 232 }, music: { x: 590, foot: 486, w: 284, h: 268 },
+      way: { x: 196, foot: 530, w: 262, h: 232 }, icecream: { x: 595, foot: 466, w: 206, h: 247 },
       cat: { x: 300, foot: 786, w: 230, h: 204 }, stories: { x: 700, foot: 786, w: 262, h: 186 },
-      line: { x: 938, foot: 522, w: 262, h: 114 }, daddy: { x: 500, foot: 660, w: 104, h: 170 }, visitor: { x: 1010, foot: 776, w: 118, h: 162 },
+      line: { x: 938, foot: 522, w: 262, h: 114 }, daddy: { x: 500, foot: 660, w: 104, h: 170 }, visitor: { x: 1018, foot: 776, w: 118, h: 162 },
       'again-chase': { x: 388, foot: 566, w: 92, h: 92 }, 'again-doorway': { x: 896, foot: 786, w: 118, h: 172 },
-    },
-    lane: {
-      doctor: { x: 224, foot: 474, w: 240, h: 243 }, icecream: { x: 568, foot: 486, w: 178, h: 214 }, boat: { x: 990, foot: 540, w: 212, h: 208 },
-      garden: { x: 266, foot: 780, w: 170, h: 230 }, paint: { x: 640, foot: 790, w: 288, h: 243 }, tree: { x: 890, foot: 770, w: 190, h: 128 },
     },
     bend: { fire: { x: 252, foot: 690, w: 440, h: 412 }, till: { x: 832, foot: 700, w: 292, h: 272 } },
     grid: { columns: 3, top: 360, w: 170, h: 170 } },
@@ -76,61 +72,46 @@ export const PAGES = Object.freeze({
     home: {
       // Upright there is a lot of ground: the four places come well down it, so on a quiet day it is not half empty.
       shop: { x: 420, foot: 766, w: 462, h: 438 }, customer: { x: 706, foot: 774, w: 172, h: 238, flip: true },
-      ba: { x: 101, foot: 520, w: 194, h: 176 }, tree: { x: 94, foot: 748, w: 142, h: 187 }, hers: { x: 734, foot: 482, w: 134, h: 162 },
+      ba: { x: 101, foot: 520, w: 194, h: 176 }, hers: { x: 734, foot: 482, w: 134, h: 162 },
       draw: { x: 162, foot: 1016, w: 268, h: 210 }, names: { x: 610, foot: 1024, w: 222, h: 214 },
       caller: { x: 396, foot: 1168, w: 185, h: 226 }, party3: { x: 716, foot: 1168, w: 148, h: 134 }, visitor: { x: 712, foot: 1162, w: 116, h: 152 },
       moon: { x: 596, foot: 236, w: 100, h: 119 }, party: { x: 396, foot: 1168, w: 232, h: 216 }, party2: { x: 122, foot: 1168, w: 148, h: 134 }, nap: { x: 388, foot: 866, w: 120, h: 92 },
     },
     creek: {
-      way: { x: 182, foot: 540, w: 272, h: 241 }, music: { x: 584, foot: 562, w: 330, h: 312 },
+      way: { x: 182, foot: 540, w: 272, h: 241 }, icecream: { x: 572, foot: 558, w: 222, h: 266 },
       line: { x: 212, foot: 738, w: 290, h: 126 }, daddy: { x: 500, foot: 772, w: 104, h: 170 },
-      cat: { x: 214, foot: 1060, w: 268, h: 238 }, stories: { x: 560, foot: 1070, w: 296, h: 210 }, visitor: { x: 394, foot: 1168, w: 116, h: 158 },
+      cat: { x: 214, foot: 1060, w: 268, h: 238 }, stories: { x: 586, foot: 1070, w: 296, h: 210 }, visitor: { x: 384, foot: 1168, w: 102, h: 158 },
       'again-chase': { x: 366, foot: 590, w: 96, h: 96 }, 'again-doorway': { x: 656, foot: 796, w: 126, h: 183 },
-    },
-    lane: {
-      doctor: { x: 210, foot: 520, w: 250, h: 253 }, icecream: { x: 566, foot: 540, w: 188, h: 226 },
-      boat: { x: 540, foot: 790, w: 220, h: 216 }, garden: { x: 214, foot: 850, w: 180, h: 242 },
-      paint: { x: 300, foot: 1130, w: 296, h: 249 }, tree: { x: 596, foot: 1072, w: 210, h: 142 },
     },
     bend: { fire: { x: 256, foot: 632, w: 450, h: 410 }, till: { x: 524, foot: 984, w: 322, h: 302 } },
     grid: { columns: 2, top: 520, w: 190, h: 190 } },
   phone: { w: 390, h: 844,
     home: {
       shop: { x: 206, foot: 482, w: 264, h: 251 }, customer: { x: 342, foot: 508, w: 92, h: 128, flip: true },
-      ba: { x: 72, foot: 246, w: 128, h: 116 }, tree: { x: 206, foot: 238, w: 76, h: 100 }, hers: { x: 340, foot: 254, w: 78, h: 94 },
+      ba: { x: 72, foot: 246, w: 128, h: 116 }, hers: { x: 340, foot: 254, w: 78, h: 94 },
       draw: { x: 92, foot: 668, w: 146, h: 115 }, names: { x: 274, foot: 676, w: 126, h: 121 },
       caller: { x: 190, foot: 818, w: 112, h: 144 }, party3: { x: 346, foot: 522, w: 74, h: 68 }, visitor: { x: 224, foot: 800, w: 84, h: 116 },
       moon: { x: 268, foot: 158, w: 66, h: 78 }, party: { x: 92, foot: 806, w: 128, h: 120 }, party2: { x: 40, foot: 520, w: 74, h: 68 }, nap: { x: 182, foot: 560, w: 72, h: 72 },
     },
     creek: {
-      way: { x: 90, foot: 300, w: 148, h: 131 }, music: { x: 280, foot: 312, w: 172, h: 163 },
-      line: { x: 116, foot: 430, w: 206, h: 90 }, cat: { x: 96, foot: 610, w: 150, h: 133 }, stories: { x: 282, foot: 584, w: 160, h: 114 }, visitor: { x: 150, foot: 780, w: 84, h: 116 },
-      'again-chase': { x: 340, foot: 430, w: 74, h: 74 }, 'again-doorway': { x: 262, foot: 796, w: 76, h: 111 },
-    },
-    lane: {
-      doctor: { x: 96, foot: 316, w: 146, h: 148 }, icecream: { x: 276, foot: 326, w: 110, h: 132 },
-      boat: { x: 280, foot: 500, w: 136, h: 134 }, garden: { x: 96, foot: 530, w: 108, h: 146 },
-      paint: { x: 116, foot: 730, w: 176, h: 148 }, tree: { x: 300, foot: 640, w: 118, h: 80 },
+      way: { x: 90, foot: 300, w: 148, h: 131 }, icecream: { x: 280, foot: 312, w: 123, h: 148 },
+      line: { x: 116, foot: 430, w: 206, h: 90 }, cat: { x: 96, foot: 610, w: 150, h: 133 }, stories: { x: 282, foot: 584, w: 160, h: 114 }, visitor: { x: 138, foot: 780, w: 84, h: 116 },
+      'again-chase': { x: 340, foot: 430, w: 74, h: 74 }, 'again-doorway': { x: 250, foot: 796, w: 76, h: 111 },
     },
     bend: { fire: { x: 150, foot: 430, w: 250, h: 230 }, till: { x: 236, foot: 700, w: 210, h: 196 } },
     grid: { columns: 2, top: 260, w: 124, h: 124 } },
   short: { w: 844, h: 390,
     home: {
       shop: { x: 406, foot: 275, w: 249, h: 236 }, customer: { x: 546, foot: 264, w: 72, h: 100, flip: true },
-      ba: { x: 139, foot: 197, w: 158, h: 149 }, tree: { x: 245, foot: 100, w: 72, h: 94 }, hers: { x: 702, foot: 178, w: 74, h: 90 },
+      ba: { x: 139, foot: 197, w: 158, h: 149 }, hers: { x: 702, foot: 178, w: 74, h: 90 },
       draw: { x: 134, foot: 368, w: 159, h: 125 }, names: { x: 600, foot: 378, w: 131, h: 124 },
       caller: { x: 408, foot: 386, w: 92, h: 101 }, party3: { x: 710, foot: 270, w: 78, h: 74 }, visitor: { x: 704, foot: 294, w: 72, h: 96 },
       moon: { x: 552, foot: 84, w: 64, h: 76 }, party: { x: 404, foot: 388, w: 96, h: 90 }, party2: { x: 266, foot: 388, w: 80, h: 74 }, nap: { x: 498, foot: 372, w: 64, h: 60 },
     },
     creek: {
-      way: { x: 156, foot: 246, w: 144, h: 128 }, music: { x: 400, foot: 236, w: 150, h: 142 },
+      way: { x: 156, foot: 246, w: 144, h: 128 }, icecream: { x: 405, foot: 236, w: 112, h: 135 },
       cat: { x: 220, foot: 380, w: 132, h: 117 }, stories: { x: 476, foot: 380, w: 146, h: 104 }, line: { x: 630, foot: 236, w: 176, h: 78 }, visitor: { x: 716, foot: 376, w: 74, h: 100 },
       'again-chase': { x: 276, foot: 254, w: 72, h: 72 }, 'again-doorway': { x: 610, foot: 378, w: 74, h: 108 },
-    },
-    lane: {
-      doctor: { x: 180, foot: 226, w: 124, h: 126 }, icecream: { x: 396, foot: 232, w: 96, h: 115 },
-      boat: { x: 640, foot: 262, w: 110, h: 108 }, garden: { x: 190, foot: 380, w: 92, h: 124 },
-      paint: { x: 420, foot: 382, w: 148, h: 125 }, tree: { x: 600, foot: 376, w: 112, h: 76 },
     },
     bend: { fire: { x: 200, foot: 326, w: 220, h: 200 }, till: { x: 570, foot: 330, w: 184, h: 172 } },
     grid: { columns: 6, top: 200, w: 96, h: 96 } },

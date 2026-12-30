@@ -453,6 +453,7 @@ html:not(.reduced-motion) .next-daddy.is-stepping .next-body { animation:next-st
 }
 .next-place--shop .next-customer .next-art { transform:scaleX(-1); }
 .next-place--shop .next-wish { left:auto; right:-9%; border-radius:50% 50% 50% 10%; transform:translateY(-8%); }
+.next-home[data-page=phone] .next-place--shop .next-wish { right:15%; top:-27%; }
 .next-place--ba .next-sanctum { filter:drop-shadow(0 5px 3px #53302755); }
 .next-place--ba .next-host {
   position:absolute; left:83%; top:49%; width:28%; height:55%; object-fit:contain;

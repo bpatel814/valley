@@ -43,7 +43,7 @@ async function onStage(io = db) { try { return !!(await io.get('kv', 'next:word-
 export async function readHome(name = 'RAYNA') {
   const [shop, pictures, written, party] = await Promise.all([loadShop(), newestPictures(), ownName(name), loadParty()]), stage = await onStage();
   // Nobody gives a party on her very first day here: first there is one obvious thing to do.
-  const begun = shop.served > 0 || pictures.length > 0 || !!written || [party.now, party.also].some(p => p && Object.keys(p.made).length > 0) || stage || party.past.length > 0;
+  const begun = shop.served > 0 || pictures.length > 0 || !!written || [party.now, party.also].some(p => p && (p.visits > 0 || Object.keys(p.made).length > 0)) || stage || party.past.length > 0;
   return { shop, pictures, written, wentHome: whoWentHome(shop), stage, party: begun ? party : null };
 }
 

@@ -8,6 +8,7 @@ import sfx from '../../audio/sfx.js';
 import speech from '../../audio/speech.js';
 import { personPose } from '../../data/people.js';
 import { loopPip, onPaintedTouch, paintReaction, touchTheScene } from '../pip.js';
+import { isPreviewRouteEnabled } from '../../data/preview-access.js';
 import settings from '../../state/settings.js';
 import { valleyProfile } from '../../data/valley-profiles.js';
 import { mountNextSign } from '../../next/entry.js';
@@ -106,7 +107,7 @@ export const welcome = {
       enter: () => {
         if (!this._alive || router.isMoving()) return false;
         sfx.play('chime');
-        if (location.hash==='#stowaway' && profile.id==='rayna' && settings.enabledActivities().includes('stories')) {
+        if (location.hash==='#stowaway' && isPreviewRouteEnabled('riverlight') && profile.id==='rayna' && settings.enabledActivities().includes('stories')) {
           return router.go('riverlight', {}, { dir: 'up' });
         }
         return router.go('map', {}, { dir: 'up' });

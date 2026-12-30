@@ -351,12 +351,10 @@ export const meadow = {
     root.appendChild(this._home);
     root.appendChild(this._mute);
     this._home.addEventListener('click', event => { if (this._blocked() || this._visit !== visit) { event.preventDefault(); event.stopImmediatePropagation(); } }, true);
-    if (config.regions?.stories !== false && router.registered().includes("stories")) {
+    if (isPreviewRouteEnabled("stories") && config.regions?.stories !== false && router.registered().includes("stories")) {
       const book = document.createElement("button");
       book.type = "button";
       book.className = "meadow-storybook tap";
-      book.disabled = !isPreviewRouteEnabled('stories');
-      book.classList.toggle('preview-disabled', book.disabled);
       book.setAttribute("aria-label", "make a picture story");
       book.innerHTML = iconSVG("book");
       tapify(book, () => { if (this._blocked() || this._visit !== visit) return; sfx.play("tap"); router.go("stories", {}, { dir: "left" }); });

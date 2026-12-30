@@ -15,6 +15,7 @@
 //   Chellar with Bear's blanket, looking back   -> Draw the Way
 //   a friend holding an empty frame             -> draw that friend
 //   a clean sheet with a crayon on it           -> free drawing
+import { isPreviewRouteEnabled } from '../../data/preview-access.js';
 import settings from '../../state/settings.js';
 import sfx from '../../audio/sfx.js';
 import router from '../../world/router.js';
@@ -36,7 +37,7 @@ export const USES = Object.freeze({ kite: 'wind', balloon: 'wind', umbrella: 'ra
  * `log` is the rooms she finished something in, newest last.
  */
 export function whereNext(from, { log = [], subject = '', met = [] } = {}) {
-  const others = Object.keys(ROOMS).filter(room => room !== from);
+  const others = Object.keys(ROOMS).filter(room => room !== from && isPreviewRouteEnabled(ROOMS[room]));
   const last = room => log.lastIndexOf(room);
   // Draw the Way comes first where nothing has been tried: it is what drawing is for.
   const to = others.sort((a, b) => last(a) - last(b) || (a === 'way' ? -1 : b === 'way' ? 1 : 0))[0];
@@ -64,9 +65,10 @@ export function offerOnward(host, { from, subject = '', met = [], after = 1800, 
     log.push(from); void db.put('kv', ONWARD_SAVE, log).catch(() => {});
     if (gone) return;
     const next = whereNext(from, { log, subject, met });
+    if (!settings.isActivityEnabled(next.route) || !router.registered().includes(next.route)) return;
     timers.push(setTimeout(() => {
       if (gone || !host.isConnected) return;
-      button = document.createElement('button'); button.type = 'button'; button.dataset.to = next.to;
+      button = document.createElement('button'); button.type = 'button'; button.dataset.to = next.to; button.dataset.room = next.route;
       button.className = 'onward onward-' + next.picture + (settings.get().handedness === 'left' ? ' is-left' : '') + (calm() ? ' is-calm' : '');
       button.setAttribute('aria-label', { chellar: 'Go after Chellar', friend: 'Draw this friend', sheet: 'A clean sheet of paper' }[next.picture]);
       if (next.picture === 'chellar') button.append(img('next/draw/blanket', 'onward-blanket'), img('riverlight/cat-peek', 'onward-who'));
@@ -76,7 +78,7 @@ export function offerOnward(host, { from, subject = '', met = [], after = 1800, 
       button.addEventListener('click', async () => {
         if (leaving) return; leaving = true;
         if (await onGo?.(next) === false) { leaving = false; return; }
-        sfx.play(next.picture === 'chellar' ? 'meow' : 'pop'); if (await router.go(next.route, next.params) === false && next.to === 'along') void router.go('bridge', next.params);   // until the new room is in
+        sfx.play(next.picture === 'chellar' ? 'meow' : 'pop'); if (!await router.go(next.route, next.params)) leaving = false;
       });
       host.append(button); sfx.play(next.picture === 'chellar' ? 'meow' : 'place');
       timers.push(setTimeout(() => { button.classList.add('is-going'); timers.push(setTimeout(destroy, 700)); }, stay));
