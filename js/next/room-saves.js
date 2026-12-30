@@ -6,7 +6,7 @@ const writing = ['next:writing:v1', 'next:word-places:v1'];
 const prayer = ['mandir:flowers:v1', 'mandir:puja:v1'];
 const pictures = ['drawing-ladder:v1', 'drawing-gags:v1'];
 const rooms = new Map(Object.entries({
-  'corner-shop': ['next:shop', 'next:shop-numbers:v1', ...writing],
+  'corner-shop': ['next:shop-day:v1','next:own-hand:v1'],
   'draw-along': ['next:draw-along:v1', ...pictures],
   'draw-room': ['next:road:v1', 'next:draw:v1'],
   'words-room': ['next:her-words:v1', 'next:words-room:v1', 'meadow_word_labels:v1', ...writing, 'next:own-hand:v1'],
@@ -36,12 +36,24 @@ const rooms = new Map(Object.entries({
 
 // The old painting is a dependency only until the first save on the green.
 const needsOldPainting = new WeakSet();
+const hasShopDay = new WeakSet();
 export function roomIsSleeping(id, io = db) {
+  if (id === 'corner-shop' && !hasShopDay.has(io) &&
+      ['next:shop','next:shop-numbers:v1'].some(key=>io.readLocked('kv',key))) return true;
   if (id === 'kitten' && needsOldPainting.has(io) && io.readLocked('kv', 'next:clinic:v1')) return true;
   return rooms.get(id)?.some(key => io.readLocked('kv', key)) ?? false;
 }
 export async function roomIsReadable(id, io = db) {
   if (!rooms.has(id)) return true;
+  if (id === 'corner-shop') {
+    try {
+      const { readableDay } = await import('./business/save-day.js');
+      if (!await readableDay(io,exists=>exists ? hasShopDay.add(io) : hasShopDay.delete(io))) return false;
+      if (roomIsSleeping(id,io)) return false;
+      await io.getStrict('kv','next:own-hand:v1');
+      return !roomIsSleeping(id,io);
+    } catch { return false; }
+  }
   if (id === 'kitten') needsOldPainting.delete(io);
   if (roomIsSleeping(id, io)) return false;
   try {

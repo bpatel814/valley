@@ -130,7 +130,7 @@ export function nextAfter(s,result,day) {
   s.cards[actual] = {marks:result.sheet,day,at:Date.now(),backwards:result.draft.cells.map(c=>c.backwards),play:t.play || t.swap || !correct};
   s.played[actual] = (s.played[actual] || 0)+1;
   if (!correct) {
-    // Practice.decide already recorded this letter as one slip.
+    // A different real word leaves the original invitation open.
     // Her own A and T still belong to this whole request. Keep a real
     // change-one-letter job separate even after several different words.
     t.repair = true;

@@ -12,6 +12,8 @@ export const style = `
 .hw-actor[data-pose=BAT]::before { opacity:.4; }
 .hw-actor[data-pose=BAT]::after { content:""; position:absolute; left:-62.5%; width:225%; top:-30%; height:32%;
   border-bottom:.55vmin solid #946039; box-shadow:0 .23vmin 0 #63391f; border-radius:0 0 50% 50%; }
+.hw-yard:not(.hw-tall,.hw-left) .hw-actor[data-pose=BAT]::after { clip-path:inset(0 17% -8% 0); }
+.hw-yard.hw-left:not(.hw-tall) .hw-actor[data-pose=BAT]::after { clip-path:inset(0 0 -8% 17%); }
 .hw-change { animation:hw-change .55s ease-out; transform-origin:50% 98%; }
 .hw-actor[data-pose=BAT] .hw-change { animation:hw-swing .88s ease-out; }
 .hw-worn { position:relative; width:fit-content; height:100%; margin:auto; }

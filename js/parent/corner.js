@@ -1,6 +1,8 @@
 import { NEXT_SAVE_KEYS, RELEASE_48_KEYS } from '../next/saves.js';
 import { KITTEN_SAVE, validKitten } from '../next/kitten/save.js';
 import { ROAD_SAVE, recoverChase, validRoad } from '../next/road/book.js';
+import { SHOP_DAY, flushDay } from '../next/business/save-day.js';
+import { validDay } from '../next/business/valid.js';
 import { PAPER, validPaper } from '../next/family/paper.js';
 import { LEGACY_KEY, validLegacyWords } from '../next/words/legacy.js';
 import { ROOM_KEY as WORD_SHELF, validWords } from '../next/words/valid.js';
@@ -299,6 +301,7 @@ function validRoomInk(key, row) {
   switch (key) {
     case KITTEN_SAVE: return validKitten(row);
     case ROAD_SAVE: return validRoad(row);
+    case SHOP_DAY: return validDay(row);
     case PAPER: return validPaper(row);
     case WORD_SHELF: return validWords(row);
     case LEGACY_KEY: return validLegacyWords(row);
@@ -554,7 +557,7 @@ export async function flushSavedPlayWrites() {
   // A finished circle journals the turn, then writes the old puja, flowers,
   // Ba's plate and finally the receipt. Wait for that whole chain first.
   await Promise.all([flushRoof(), flushMandir(), flushBa(), flushHands()]);
-  await Promise.all([progress.flushProgressWrites(), flushWriting(), flushShop(), flushDraw(), flushStudioWrites(), flushParties(), flushBooks()]);
+  await Promise.all([progress.flushProgressWrites(), flushWriting(), flushShop(), flushDay(), flushDraw(), flushStudioWrites(), flushParties(), flushBooks()]);
   await flushToyPhotos();
   await flushBooHollowWrites();
   await flushMandirVisits();
@@ -584,6 +587,9 @@ export async function buildBackup() {
       if (savedKv.has(key) ? !validRoomInk(key, value) : db.readLocked('kv', key)) {
         throw backupImportError("backup-format", "Her writing could not be read. Existing play was kept.");
       }
+    }
+    if (key === SHOP_DAY && (savedKv.has(key) ? !validDay(value) : db.readLocked('kv',key))) {
+      throw backupImportError("backup-format", "Her shop could not be read. Existing play was kept.");
     }
     if (key === ROAD_SAVE && (savedKv.has(key) ? !validRoad(value) : db.readLocked('kv',key))) {
       throw backupImportError("backup-format", "Bear’s Road could not be read. Existing play was kept.");

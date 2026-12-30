@@ -14,7 +14,8 @@ import { blankCell, crossedKnot, guideParts, onlyStems, pendingPart, restoreCard
 
 const cream = '#fff6d2';
 const beat = 680;
-const slideTime = 460;
+const slideTime = 700;
+const lookAtInk = 1000;
 export const LOOK_MS = 3000;
 const reduced = () => document.documentElement.classList.contains('reduced-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clip = x => Math.max(1,Math.min(99,x));
@@ -162,6 +163,7 @@ export class WordCard {
     if (this.done) return;
     const i=writingCell(this.cells,p.x,this.stone);
     if (i<0) return;
+    this.pendingP = null;
     this.slides.delete(i);
     this.kept = null;
     this.elapsed = 0;
@@ -252,8 +254,20 @@ export class WordCard {
       if (this.flash && this.elapsed >= this.flash.end) {
         const {i,clear} = this.flash;
         this.flash = null;
-        if (clear) this.clear(i);
+        if (clear) {
+          this.clear(i);
+          this.afterMiss(i);
+        }
         else this.paint();
+      }
+      if (this.pendingP != null && this.elapsed >= SHAPE_AFTER) {
+        const i = this.pendingP;
+        this.pendingP = null;
+        if (!this.cells[i].char && this.cells[i].paths.length) {
+          this.o.onOther?.(i,'P');
+          this.flash = {i,clear:true,end:this.elapsed + NOTICE};
+          this.paint();
+        }
       }
       if (this.piece && !this.piece.lit && this.elapsed >= PEN_PAUSE+NOTICE) {
         this.piece.lit = true;
@@ -278,9 +292,27 @@ export class WordCard {
   }
 
   // A word can be unfamiliar even when she has already made a good start.
+  // Count only the clear letters that got a shrug, in this particular box.
+  misses(i) { return this.stone || this.o.free ? 0 : this.o.misses?.(i) || 0; }
+  afterMiss(i) {
+    const tries = this.misses(i);
+    if (tries === 2) {
+      this.bright = i;
+      this.o.onQuiet?.(i);
+      this.o.onPiece?.(i,'hint');
+    } else if (tries === 3) {
+      this.replay(i,false);
+    } else if (tries >= 4) {
+      this.dots = i;
+      this.o.onPiece?.(i,'shown');
+    }
+    this.paint();
+  }
+
   // The demonstration is a different paint layer. It never enters her ink.
   waitForHand() {
     const i = this.active, c = this.cells[i];
+    if (this.misses(i) >= 4) return;
     if (this.elapsed >= QUIET && this.bright !== i) {
       this.bright = i;
       this.o.onQuiet?.(i);
@@ -329,7 +361,10 @@ export class WordCard {
     // A clear *different word* has already won above.
     const piece = this.o.free ? null : almost(ink,expected);
     if (piece) { this.piece = { i, ...piece }; return; }
-    if (options.includes('B') && result.value === 'P' && almost(ink,'B')) return;
+    if (options.includes('B') && result.value === 'P' && almost(ink,'B')) {
+      if (this.o.free) this.pendingP = i;
+      return;
+    }
     // Held-out pen letters often needed a second look. Offer just the two readings,
     // never the requested letter as a third guess or a replacement for either.
     if (!this.stone && result.status === 'choice' && result.choices.some(ch => options.includes(ch))) {
@@ -424,11 +459,13 @@ export class WordCard {
   }
 
   slide(i,paths) {
-    if (!reduced()) this.slides.set(i,{paths,age:0});
+    this.o.onScribble?.(i);
+    this.slides.set(i,{paths,age:-lookAtInk,still:reduced()});
     this.paint();
   }
 
   clear(i,erased = false) {
+    if (this.pendingP === i) this.pendingP = null;
     this.queue.delete(i);
     this.cells[i] = blankCell();
     if (erased) this.cells[i].erased = true;
@@ -487,7 +524,7 @@ export class WordCard {
       square(g,i);
       const focus = i === next || this.flash?.i === i;
       g.strokeStyle = this.stone ? (focus ? '#fff0bd' : '#fff4ce99') : c.char ? '#c9b17d88' : focus ? '#bd6d28' : '#a28963aa';
-      if ((this.bright === i && i === next) || this.flash?.i === i) {
+      if ((this.bright === i && !c.char) || this.flash?.i === i) {
         g.strokeStyle = this.stone ? '#ffde77' : '#e18920';
         g.lineWidth = 3;
       } else g.lineWidth = focus ? 1.9 : 1.2;
@@ -508,7 +545,7 @@ export class WordCard {
           paintPlain(g,part,{color:this.stone ? '#ffdf61' : '#c88418',width:5.2});
           if (part.length && j === Math.floor(progress)) paintPlain(g,part.slice(-1),{color:this.stone ? cream : '#884413',width:8});
         });
-      } else if (this.dots === i && i === next) {
+      } else if ((this.dots === i && i === next) || (!c.char && this.misses(i) >= 4)) {
         g.save();
         g.setLineDash([.1,7]);
         for (const path of this.parts(i)) strokePath(g,path,{x:i*100,y:0,w:100,h:100},'#bd843f',3.6);
@@ -536,11 +573,11 @@ export class WordCard {
       g.restore();
       const slide = this.slides.get(i);
       if (slide) {
-        const progress = slide.age/slideTime;
+        const progress = Math.max(0,slide.age/slideTime);
         g.save();
         square(g,i);
         g.clip();
-        g.translate(0,100*progress*progress);
+        if (!slide.still) g.translate(0,100*progress*progress);
         g.globalAlpha = 1-progress;
         slide.paths.forEach((pts,k)=>this.drawLine(i,pts,k));
         g.restore();

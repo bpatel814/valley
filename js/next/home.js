@@ -25,7 +25,7 @@ import speech from '../audio/speech.js';
 import music from '../audio/music.js';
 import { lantern } from '../audio/night.js';
 import { HOME_PLACES, CREEK_PLACES, BEND_PLACES, ALL_PLACES, doorNow, EXTRA_ROUTES, EXTRAS_PER_PAGE, pageFor, placeOn, gridSpot } from './places.js';
-import { waitingAtShop } from './shop/save.js';
+import { waitingAtShop } from './business/save-day.js';
 import { GUESTS, goodArt } from './shop/plan.js';
 import { BAG_FACE } from './shop/layout.js';
 import { figure } from './shop/figures.js';
@@ -186,8 +186,8 @@ export const home = {
   /** Nobody stands in two places at once (whereabouts.js), and one thing is plainly next (calls.js). */
   whoIsHere(state, next) {
     const all = this._now.party ? stages(this._now.party) : [], season = now => inSeason(now.id, seasonNow()), today = session.today();
-    const days = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000), guest = this._waiting && GUESTS[this._waiting.who];
-    this._asked = guest ? [this._waiting.who, guest.art(guest.ask).replace(ART, ''), this._waiting.good] : customerFor(days);
+    const guest = this._waiting && GUESTS[this._waiting.who];
+    this._asked = guest ? [this._waiting.who, guest.art(guest.ask).replace(ART, ''), this._waiting.good] : [''];
     const who = this._now.wentHome?.who, out = new Set([who].filter(Boolean)); this._guest = this._asked[0];
     // stages() returns only the parties still standing. Most days there are none.
     for (const now of all) if (now.id !== 'newyear') out.add(HOSTS[now.id]);
@@ -195,7 +195,7 @@ export const home = {
       guest: !!who && cameFrom === 'corner-shop', today, open: route => route === 'party' ? all.length > 0 : route === 'corner-shop' || this._open(route), free: id => !out.has(id), patient: next.patient, iceGuest: next.iceGuest, buyer: next.buyer });
     this._stages = all.sort((a, b) => (b.id === it.party) - (a.id === it.party)); // the one to do is the big one
     // One caller at a time: her customer stands at the counter while the shop is the thing to do. Else he has gone in out of the cold.
-    this._waits = it.id === 'shop'; this._here = { customer: this._waits ? this._guest : '', guest: who || '', caller: it.face?.who || '', party: this._stages[0]?.id || '', also: this._stages[1]?.id || '' };
+    this._waits = !!guest && it.id === 'shop'; this._here = { customer: this._waits ? this._guest : '', guest: who || '', caller: it.face?.who || '', party: this._stages[0]?.id || '', also: this._stages[1]?.id || '' };
     this._cast = cast({ ...this._here, january: this._open('ba-roof') && uttarayanActive() });
   },
   /** The painted ones who come and go: whose party it is, Chellar in his basket, Bear on his bridge. */
@@ -525,7 +525,7 @@ export const home = {
       const first = missing(now).find(canFulfill);
       return first ? `party_${now.id}_${Object.keys(now.made).length ? first.kind : 'start'}` : 'party_bring';
     }
-    return it.id !== 'shop' ? it.call?.line : greeted === this._guest ? '' : this._now.shop.served ? `mkt_${this._guest}_hello` : 'call_shop';
+    return it.id !== 'shop' ? it.call?.line : !this._guest || greeted === this._guest ? '' : this._now.shop.served ? `mkt_${this._guest}_hello` : 'call_shop';
   },
   /** Whoever calls her makes a move with it, so it is plain who is speaking. */
   wave() { if (!prefersReducedMotion()) this.lit()?.querySelector('.next-body')?.animate?.([{ transform: 'none' }, { transform: 'scale(1.05,.93)', offset: .2 }, { transform: 'translateY(-10%) scale(.97,1.05)', offset: .45 }, { transform: 'scale(1.03,.96)', offset: .7 }, { transform: 'none' }], { duration: 760, iterations: 2, easing: 'ease-in-out' }); },

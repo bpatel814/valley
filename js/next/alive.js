@@ -6,7 +6,7 @@ import db from '../state/db.js';
 import session from '../state/session.js';
 import { GUESTS, shopArt } from './shop/plan.js';
 import { JOKES } from './shop/jokes.js';
-import { loadShop } from './shop/save.js';
+import { loadShopView as loadShop } from './business/save-day.js';
 import { growth } from './writing-memory.js';
 import { loadParty } from './party/save.js';
 

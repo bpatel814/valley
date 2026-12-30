@@ -197,6 +197,7 @@ class Courtyard extends Yard {
     newStep();
     this.card = new WordCard(this.strip,{
       word:t.word, resume:t.draft, swap:FAMILY.includes(t.word), free:t.play, kept,
+      misses:i=>t.letters[i]?.misses,
       onChange:d=>{
         if (t.play && d.cells[0].paths.length) t.began = true;
         this.practice.update(d);
@@ -223,6 +224,13 @@ class Courtyard extends Yard {
         this.save();
       },
       onLetter:(i,c,result)=>this.practice.decide(i,c,result),
+      onScribble:()=>{
+        const pose=this.actor.dataset.pose;
+        if (this.temporary || !['ready','reading','writingName','happy'].includes(pose)) return;
+        this.temporary=pose;
+        this.pose('reading');
+        this.update(); this.age=0;
+      },
       onUnclear:()=>{
         if (this.temporary || !['ready','reading'].includes(this.actor.dataset.pose)) return;
         this.temporary = this.actor.dataset.pose;
@@ -257,7 +265,7 @@ class Courtyard extends Yard {
 
   showFirst() {
     const i = this.card.active, t = this.t;
-    if (i<0 || t.play) return;
+    if (i<0 || t.play || t.letters[i]?.misses >= 4) return;
     const char = t.word[i];
     if (t.step === TRACE && !t.swap) {
       const stuck = this.s.words[t.word]?.stuck ?? 0;

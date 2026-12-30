@@ -18,6 +18,7 @@ import { GLYPHS, UPPER, LOWER, DIGITS } from "./letters.js";
 import { SHOW_AND_TELL_PHRASES } from "./show-and-tell-phrases.js";
 import { STUDIO_PHRASES } from "./studio-phrases.js";
 import { SHOP_PHRASES } from "./shop-phrases.js";
+import { BUSINESS_LINES } from '../next/business/lines.js';
 import { STORY_PHRASES } from "./story-phrases.js";
 import { VOYAGE_PHRASES } from "./voyage-phrases.js";
 import { DISCOVERY_PHRASES } from "./discovery-phrases.js";
@@ -75,6 +76,7 @@ export const PHRASES = {
   ...STORY_PHRASES,
   ...VOYAGE_PHRASES,
   ...SHOP_PHRASES,
+  ...BUSINESS_LINES,
   ...DISCOVERY_PHRASES,
   ...PLAY_STAGE_PHRASES,
   ...LIVING_PLAY_PHRASES,

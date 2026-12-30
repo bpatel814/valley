@@ -47,6 +47,12 @@ export class Practice {
   decide(i,value,result = null) {
     const {s,t} = this;
     const record = t.letters[i];
+    // An accepted alternate makes its own word. It neither earns the
+    // requested letter nor adds a miss to this box or the retry count.
+    if (result && value !== t.word[i]) {
+      delete this.starts[i];
+      return;
+    }
     if (result?.picked) this.assist(i,'shown',true);
     const miss = !t.play && value !== t.word[i];
     if (miss) { t.slips++; record.misses = (record.misses || 0)+1; }

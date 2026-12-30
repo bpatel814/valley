@@ -9,6 +9,7 @@ import db from '../../state/db.js';
 import { newestTimes } from '../../state/gallery-newest.js';
 import { today } from '../../state/session.js';
 import { restoredShop, cleanMarks, SHOP_SAVE } from '../shop/save.js';
+import { projectedShop, SHOP_DAY } from '../business/save-day.js';
 import { restoredAlong, ALONG_SAVE } from '../along/save.js';
 import { pictureById } from '../along/pictures.js';
 import { restoredCrawl, CRAWL_SAVE } from '../crawl/save.js';
@@ -47,6 +48,10 @@ const share = list => light(clean(list).map(m => ({ c: m.c, p: m.p.map(([x, y]) 
 const HOSE = '#d8443a';
 
 /** Everything with a date, oldest first. `raw` holds the saves as they lie in the store. */
+// Project both generations of bags before filtering. Trimming the real
+// ledger would break its balance checks and lose the new drawings.
+const selectedBags = Symbol('selected bags');
+const shopView = raw => raw[selectedBags] ?? projectedShop(restoredShop(raw[SHOP_SAVE]), raw[SHOP_DAY]);
 export function things(raw = {}, own = 'RAYNA') {
   const out = [], add = (kind, id, at, silly, more) => { if (at > 0 && Number.isFinite(at)) out.push({ kind, id: String(id), at, silly, marks: [], ...more }); };
   const s = restoredStories(raw[STORY_SAVE]);
@@ -57,7 +62,7 @@ export function things(raw = {}, own = 'RAYNA') {
   s.pages.rocket.forEach(p => add('rocket', p.at, p.at, 7, { who: p.who, marks: box(p.marks) }));
   for (const k of restoredFire(raw[FIRE_SAVE]).kept) { const line = k.hoses.map(h => h.reduce((a, b) => b.length > a.length ? b : a, [])).reduce((a, b) => b.length > a.length ? b : a, []); if (line.length > 1) add('fire', k.at, k.at, 8, { who: k.who, used: k.used, marks: share([{ c: HOSE, p: line }]) }); }
   for (const c of restoredCat(raw[CAT_SAVE]).caught) add('cat', c.at, c.at, 6, { who: c.who, joke: c.joke, marks: box(c.marks, .75) });
-  const shop = restoredShop(raw[SHOP_SAVE]); for (const b of shop.bags) if (!b.word || cardWord(b.word)) add('shop', b.at, b.at, 5, { who: b.who, good: shop.stars?.[b.who] || '', word: b.word, marks: box(b.marks, 1.4) });
+  const shop = shopView(raw); for (const b of shop.bags) if (!b.word || cardWord(b.word)) add('shop', b.at, b.at, 5, { who: b.who, good: b.star || shop.stars?.[b.who] || '', word: b.word, marks: box(b.marks, 1.4) });
   for (const [id, list] of Object.entries(restoredAlong(raw[ALONG_SAVE]).made)) for (const m of list) add('along', id + '-' + m.at, m.at, id === 'spider' ? 7 : id === 'own' ? 6 : 4, { what: id, who: pictureById(id)?.who || 'bear', marks: box(m.ink) });
   for (const k of restoredDraw(raw[DRAW_SAVE]).kept) if (PROBLEMS.includes(k.act)) add('way', k.act + '-' + k.at, k.at, k.act === 'wind' ? 6 : 4, { act: k.act, marks: box(k.lines) });
   for (const k of restoredDraw(raw[DRAW_SAVE]).kept) if (k.act === CHASE) add('chase', k.at, k.at, 8, { marks: box(k.lines) });
@@ -143,11 +148,15 @@ export function only(raw = {}, want) {
   trim(FIRE_SAVE, s => ({ kept: kept(s.kept) })); trim(DRAW_SAVE, s => ({ kept: kept(s.kept) })); trim(CAT_SAVE, s => ({ caught: kept(s.caught) }));
   trim(ROAD_SAVE, s => ({ kept: kept(s.kept) }));
   trim(SHOP_SAVE, s => ({ bags: kept(s.bags) })); trim(CRAWL_SAVE, s => ({ flock: kept(s.flock) })); if (raw.gallery) out.gallery = kept(raw.gallery);
+  if (raw[SHOP_DAY]) {
+    const shop = shopView(raw);
+    out[selectedBags] = { ...shop, bags: kept(shop.bags) };
+  }
   trim(WRITING_KEY, s => ({ words: each(s.words, w => ({ ...w, recent: (Array.isArray(w?.recent) ? w.recent : []).filter((e, i, all) => i === all.length - 1 || want(e?.day)) })) }));
   return out;
 }
 
-export const SAVES = Object.freeze([SHOP_SAVE, ALONG_SAVE, CRAWL_SAVE, CAT_SAVE, DRAW_SAVE, ROAD_SAVE, FIRE_SAVE, STORY_SAVE, WRITING_KEY, KITE_SAVE, PARTY_SAVE, 'next:party-kept:v1', 'next:party-spare:v1', RANGOLI_SAVE, CLINIC_SAVE, BOAT_SAVE, BA_SAVE]);
+export const SAVES = Object.freeze([SHOP_SAVE, SHOP_DAY, ALONG_SAVE, CRAWL_SAVE, CAT_SAVE, DRAW_SAVE, ROAD_SAVE, FIRE_SAVE, STORY_SAVE, WRITING_KEY, KITE_SAVE, PARTY_SAVE, 'next:party-kept:v1', 'next:party-spare:v1', RANGOLI_SAVE, CLINIC_SAVE, BOAT_SAVE, BA_SAVE]);
 export async function load(io = db) { const raw = {}; await Promise.all(SAVES.map(async key => { try { raw[key] = await io.get('kv', key); } catch { /* that room has nothing to tell tonight */ } }));
   try { raw.gallery = await newestTimes(40, io); } catch { raw.gallery = []; } return raw;
 }

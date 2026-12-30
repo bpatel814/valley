@@ -6,6 +6,8 @@ import { listed, localDay } from './growth.js';
 import { pictureById } from './along/pictures.js';
 import { ROAD_SAVE, ROAD_WAYS, crossings } from './day/road.js';
 import { cardWord } from './words/showable.js';
+import { SHOP_DAY, projectedShop } from './business/save-day.js';
+import { restoredShop } from './shop/save.js';
 
 const PEOPLE = { ba: 'Ba', dada: 'Dada', daddy: 'Daddy', mama: 'Mama', veer: 'Veer', hiralba: 'Hiralba', ishan: 'Ishan', bear: 'Bear', chellar: 'Chellar' };
 const WAYS = { gap: 'a bridge', wall: 'a way up a wall', rain: 'a cover from the rain', wind: 'a kite', dark: 'light in a tunnel', cart: 'a wheel for a cart', door: 'a name on a door' };
@@ -33,7 +35,8 @@ export function newToday(rows = {}, today = localDay(Date.now())) {
     .map(e => ROAD_WAYS[e.stop]).filter(way => !ways.includes(way)));
   if (tried.length) lines.push(`Worked on ${listed(tried)} with Bear.`);
   if (list(row('next:draw:v1').kept).some(k => k.act === 'chase' && now(k))) lines.push('Ran away from Daddy along her own line, and wound him up in her loops.');
-  const bags = list(row('next:shop').bags).filter(now), who = only(bags.map(b => PEOPLE[b.who]));
+  const shop = rows[SHOP_DAY] ? projectedShop(restoredShop(row('next:shop')),rows[SHOP_DAY]) : row('next:shop');
+  const bags = list(shop.bags).filter(now), who = only(bags.map(b => PEOPLE[b.who]));
   if (bags.length) lines.push(`Packed ${some(bags.length, 'bag')} in her shop, for ${listed(who)}.`);
   const sums = list(row('next:shop-numbers:v1').log).filter(e => now(e) && e.skill !== 'list' && e.skill !== 'price'), first = sums.filter(e => !e.missed && !e.shown).length;
   if (sums.length) lines.push(`Worked out ${some(sums.length, 'number job')} in the shop, ${first === sums.length ? (first === 1 ? 'right first time' : 'all right first time') : `${first || 'none'} right first time`}.`);
@@ -49,7 +52,7 @@ export function newToday(rows = {}, today = localDay(Date.now())) {
   return { words, lines };
 }
 
-const KEYS = ['next:writing:v1', 'next:draw-along:v1', 'next:draw:v1', ROAD_SAVE, 'next:shop', 'next:shop-numbers:v1', 'next:till:v1', 'next:fire:v1', 'next:cat-mystery:v1', 'next:stories:v1', 'next:caterpillar:v1', 'next:rangoli:v1', 'next:party:v1', 'next:paint-stars:v1'];
+const KEYS = ['next:writing:v1', 'next:draw-along:v1', 'next:draw:v1', ROAD_SAVE, 'next:shop', SHOP_DAY, 'next:shop-numbers:v1', 'next:till:v1', 'next:fire:v1', 'next:cat-mystery:v1', 'next:stories:v1', 'next:caterpillar:v1', 'next:rangoli:v1', 'next:party:v1', 'next:paint-stars:v1'];
 export async function gatherToday({ io = db, today } = {}) {
   const rows = {}; await Promise.all(KEYS.map(async key => { try { rows[key] = await io.get('kv', key); } catch { /* one unreadable row hides only itself */ } }));
   return newToday(rows, today);

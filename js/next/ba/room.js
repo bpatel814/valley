@@ -27,7 +27,7 @@ import session from '../../state/session.js';
 import sfx from '../../audio/sfx.js';
 import speech, { hasLocalLine, hasOwnLine, useFamilyLine } from '../../audio/speech.js';
 import { marksSVG } from '../ink-paint.js';
-import { loadShop } from '../shop/save.js';
+import { loadShopView as loadShop } from '../business/save-day.js';
 import { goodArt, shopArt } from '../shop/plan.js';
 import { BAG_FACE } from '../shop/layout.js';
 import { printMarks } from '../shop/paper.js';

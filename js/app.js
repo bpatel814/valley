@@ -56,7 +56,7 @@ const musicBand = lazyScreen('music-band', () => import('./world/screens/music-b
 const animalFriends = lazyScreen('animal-friends', () => import('./world/screens/animal-friends.js'));
 const riverRun = lazyScreen('river-run', () => import('./world/screens/river-run.js'));
 const booHollow = lazyScreen('boo-hollow', () => import('./world/screens/boo-hollow.js'));
-const cornerShop = lazyScreen('corner-shop', () => import('./next/shop/shop.js'));
+const cornerShop = lazyScreen('corner-shop', () => import('./next/business/room.js'));
 const catMystery = lazyScreen('cat-mystery', () => import('./next/cat/cat.js'));
 const toyTill = lazyScreen('toy-till', () => import('./next/till/till.js'));
 const kitten = lazyScreen('kitten', () => import('./next/kitten/room.js'));
