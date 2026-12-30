@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "e5bf615e9eb1";
+const CACHE_VERSION = "48012fb93097";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -6996,7 +6996,7 @@ const PRECACHE_REVISIONS = {
   "./assets/art/final/next/kitten/paw-long.webp": "56b5d3bebf61",
   "./assets/art/final/next/kitten/paw-longer.webp": "270ab44e1979",
   "./assets/art/final/next/kitten/shake.webp": "7c3442ee52ae",
-  "./assets/art/final/next/kitten/squeeze.webp": "b3c66581e6f0",
+  "./assets/art/final/next/kitten/squeeze.webp": "905ac7f37f7b",
   "./assets/art/final/next/kitten/up.webp": "af5d3b85c0b0",
   "./assets/art/final/next/mandir/ba-receive.webp": "e39a29bedd03",
   "./assets/art/final/next/mandir/dada-receive.webp": "a5e01ae95496",
@@ -9915,8 +9915,8 @@ const PRECACHE_REVISIONS = {
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/way-back.css": "300993586389",
   "./css/word-alive.css": "3d0370737445",
-  "./demo.html": "507947760740",
-  "./index.html": "6992be5168b2",
+  "./demo.html": "7f00d3e61dbb",
+  "./index.html": "a095f5dad9d3",
   "./js/app.js": "06dc2de837e4",
   "./js/audio/ending-sounds.js": "440e239d6aac",
   "./js/audio/music.js": "3ef7b5a58faa",
@@ -10118,7 +10118,7 @@ const PRECACHE_REVISIONS = {
   "./js/next/cat/plan.js": "b86f21f67cfe",
   "./js/next/cat/prints.js": "d06bee43a020",
   "./js/next/cat/save.js": "9239fcf42df2",
-  "./js/next/changes.js": "9269e78e50a8",
+  "./js/next/changes.js": "b3e1fb462ae6",
   "./js/next/clinic/claws.js": "ac718d879cd5",
   "./js/next/clinic/plan.js": "db1b16f81e19",
   "./js/next/clinic/room.js": "1be3a68adb21",
