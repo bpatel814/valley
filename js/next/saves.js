@@ -37,4 +37,6 @@ export const NEXT_SAVE_KEYS = Object.freeze([
   ...RELEASE_48_KEYS,
   'next:party-kept:v1',
   'next:party-spare:v1',
+  'next:kites:v1',
+  'next:mandir:v1',
 ]);

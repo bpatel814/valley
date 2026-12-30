@@ -12,7 +12,7 @@ export const HOME_PLACES = Object.freeze([
   { id: 'shop', route: 'corner-shop', label: 'Rayna’s shop', sound: 'chime' },
   { id: 'draw', route: 'draw-along', was: 'bridge', looks: 'bridge', label: 'Draw a picture', sound: 'pop', line: 'ui_lets_draw' },
   { id: 'names', route: 'words-room', label: 'Write a name with the unicorn', sound: 'sparkle', line: 'ui_write_your_name' },
-  { id: 'ba', route: 'ba-house', looks: 'grandma', label: 'Aarti with Ba · મંદિર', sound: 'mandir_bell', params: Object.freeze({ visit: 'mandir' }) },
+  { id: 'ba', route: 'ba-house', looks: 'grandma', label: "Ba's house", sound: 'door' },
 ].map(Object.freeze));
 
 // Down the road, by the water: Bear and his bridge, the cat, the book and the ice cream shop.
@@ -58,6 +58,7 @@ export const PAGES = Object.freeze({
       ba: { x: 168, foot: 435, w: 273, h: 259 }, hers: { x: 954, foot: 402, w: 142, h: 172 },
       draw: { x: 166, foot: 747, w: 279, h: 218 }, names: { x: 834, foot: 786, w: 214, h: 203 },
       caller: { x: 578, foot: 805, w: 177, h: 207 }, party3: { x: 976, foot: 565, w: 132, h: 122 }, visitor: { x: 968, foot: 600, w: 128, h: 176 },
+      roof: { x: 920, foot: 263, w: 244, h: 244 }, winterMoon: { x: 632, foot: 148, w: 96, h: 112 },
       moon: { x: 930, foot: 208, w: 98, h: 117 }, party: { x: 556, foot: 812, w: 214, h: 200 }, party2: { x: 379, foot: 810, w: 132, h: 122 }, nap: { x: 770, foot: 650, w: 104, h: 84 },
     },
     creek: {
@@ -75,6 +76,7 @@ export const PAGES = Object.freeze({
       ba: { x: 101, foot: 520, w: 194, h: 176 }, hers: { x: 734, foot: 482, w: 134, h: 162 },
       draw: { x: 162, foot: 1016, w: 268, h: 210 }, names: { x: 610, foot: 1024, w: 222, h: 214 },
       caller: { x: 396, foot: 1168, w: 185, h: 226 }, party3: { x: 716, foot: 1168, w: 148, h: 134 }, visitor: { x: 712, foot: 1162, w: 116, h: 152 },
+      roof: { x: 366, foot: 309, w: 262, h: 262 },
       moon: { x: 596, foot: 236, w: 100, h: 119 }, party: { x: 396, foot: 1168, w: 232, h: 216 }, party2: { x: 122, foot: 1168, w: 148, h: 134 }, nap: { x: 388, foot: 866, w: 120, h: 92 },
     },
     creek: {
@@ -91,6 +93,7 @@ export const PAGES = Object.freeze({
       ba: { x: 72, foot: 246, w: 128, h: 116 }, hers: { x: 340, foot: 254, w: 78, h: 94 },
       draw: { x: 92, foot: 668, w: 146, h: 115 }, names: { x: 274, foot: 676, w: 126, h: 121 },
       caller: { x: 190, foot: 818, w: 112, h: 144 }, party3: { x: 346, foot: 522, w: 74, h: 68 }, visitor: { x: 224, foot: 800, w: 84, h: 116 },
+      roof: { x: 227, foot: 208, w: 143, h: 158 }, winterMoon: { x: 86, foot: 98, w: 66, h: 78 },
       moon: { x: 268, foot: 158, w: 66, h: 78 }, party: { x: 92, foot: 806, w: 128, h: 120 }, party2: { x: 40, foot: 520, w: 74, h: 68 }, nap: { x: 182, foot: 560, w: 72, h: 72 },
     },
     creek: {
@@ -106,6 +109,7 @@ export const PAGES = Object.freeze({
       ba: { x: 139, foot: 197, w: 158, h: 149 }, hers: { x: 702, foot: 178, w: 74, h: 90 },
       draw: { x: 134, foot: 368, w: 159, h: 125 }, names: { x: 600, foot: 378, w: 131, h: 124 },
       caller: { x: 408, foot: 386, w: 92, h: 101 }, party3: { x: 710, foot: 270, w: 78, h: 74 }, visitor: { x: 704, foot: 294, w: 72, h: 96 },
+      roof: { x: 627, foot: 124, w: 121, h: 117 }, winterMoon: { x: 259, foot: 90, w: 64, h: 76 },
       moon: { x: 552, foot: 84, w: 64, h: 76 }, party: { x: 404, foot: 388, w: 96, h: 90 }, party2: { x: 266, foot: 388, w: 80, h: 74 }, nap: { x: 498, foot: 372, w: 64, h: 60 },
     },
     creek: {

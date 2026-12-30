@@ -308,11 +308,9 @@ export function openMandir(host, onBack, { from, after = null, pending = null } 
     const key = gujarati.has(moment) ? family : narrator;
     if (family && MANDIR_LINES[family]?.text && !singing()) caption(moment === 'yourself' && key === narrator ? 'આજે તું જાતે પૂજા કરીશ?' : MANDIR_LINES[family].text);
     if (!key) return Promise.resolve();
-    speech.cancel();
     return speech.say(key);
   }
   function sayDigit(n) {
-    speech.cancel();
     void speech.say(recorded.has('digit_' + n) ? 'digit_' + n : 'gu_count_' + n);
   }
   // Under the Chalisa, and inside a surprise, the things she touches freely answer

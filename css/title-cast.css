@@ -90,3 +90,11 @@
 @media (orientation:portrait) {
   .play-entry-cover.is-valley-road .play-entry-play { top:9%; }
 }
+/* Save the January sky for the kite, its string and the moon. */
+body:has(.next-patang) .play-entry-cover.is-valley-road .play-entry-play { left:35%; }
+@media (orientation:portrait) {
+  body:has(.next-patang) .play-entry-cover.is-valley-road .play-entry-play { left:18%; top:4%; }
+}
+@media (min-aspect-ratio:7/4) {
+  body:has(.next-patang) .play-entry-cover.is-valley-road .play-entry-play { left:86%; top:3%; width:70px; height:70px; }
+}

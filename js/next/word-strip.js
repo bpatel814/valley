@@ -441,7 +441,7 @@ export class WordStrip {
     // Let the brief repair acknowledgement finish. A new stroke still hushes a prompt.
     this._talking = about === 'found' ? null : key;
     const spare = STANDS_IN[key], still = () => this.el && !this._live && this._saidAt === t;
-    try { speech.cancel?.(); if (!spare) void speech.say(key); else void hasOwnLine(key).then(own => { if (still()) { this._talking &&= own ? key : spare; void speech.say(own ? key : spare); } }, () => {}); } catch { /* quiet is fine */ }
+    try { if (!spare) void speech.say(key); else void hasOwnLine(key).then(own => { if (still()) { this._talking &&= own ? key : spare; void speech.say(own ? key : spare); } }, () => {}); } catch { /* quiet is fine */ }
   }
   /** She has started: whatever was being said has done its work. */
   _hush() { if (!this._talking) return; speech.hushHint(this._talking); this._talking = null; }
@@ -458,7 +458,7 @@ export class WordStrip {
       if (this._live) return;
       const sound = 'ink_sound_' + l.char;
       this._talking = false; this._saidAt = clock();
-      try { speech.cancel?.(); void (Object.hasOwn(PHRASES, sound) ? speech.say(sound) : speech.letter(l.char)); } catch { /* quiet */ }
+      try { void (Object.hasOwn(PHRASES, sound) ? speech.say(sound) : speech.letter(l.char)); } catch { /* quiet */ }
     });
     this.onLetter({ index, char: l.char, ...result });
   }

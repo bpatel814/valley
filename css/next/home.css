@@ -123,6 +123,16 @@ canvas.next-shop-sign { border-radius:50%; }
 
 /* ---- Good night --------------------------------------------------------------------- */
 .next-moon[hidden] { display:none; }
+.next-patang { position:absolute; border:0; background:none; padding:0; cursor:pointer; touch-action:none; -webkit-tap-highlight-color:transparent; }
+.next-patang > * { position:absolute; pointer-events:none; object-fit:contain; }
+.next-patang > svg { inset:0; width:100%; height:100%; }
+.next-patang .next-flyer { bottom:0; left:0; width:33%; height:51%; object-position:50% 100%; filter:drop-shadow(0 3px 2px #6e413332); }
+.next-patang .next-sail { top:0; right:0; width:55%; height:57%; transform:rotate(14deg); filter:drop-shadow(0 4px 2px #6e41332c); }
+.is-night .next-patang { visibility:hidden; }
+@media (prefers-reduced-motion:no-preference) {
+  html:not(.reduced-motion) .next-patang .next-sail { animation:next-patang-sway 4s ease-in-out infinite alternate; }
+}
+@keyframes next-patang-sway { from { transform:rotate(4deg) translateY(2%); } to { transform:rotate(20deg) translateY(-2%); } }
 .next-moon img, .next-bear img { width:100%; height:100%; object-fit:contain; pointer-events:none; } .next-moon img { clip-path:inset(0 6% 0 0); }
 .next-moon { filter:drop-shadow(0 0 10px #fff0b8) drop-shadow(0 0 22px #ffd76a99); }
 .next-stars { position:absolute; inset:0; pointer-events:none; opacity:0; background:linear-gradient(#12184ad9, #26276ab8 55%, #3b2f6ca8); }

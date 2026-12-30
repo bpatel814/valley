@@ -32,6 +32,9 @@ export function followAarti(stage) {
   const calm = prefersReducedMotion();
   const dots = [], petals = [];
   let alive = true, raf = 0, last = 0, start = 0, dusk = 0, was = null;
+  const handLed = stage.classList.contains('aarti-room');
+  const painting = handLed && stage.querySelector('.mandir-scene');
+  let restingSince = 0;
   let leaning = 0, inHand = false, hint = null, known = '', crossing = null;
   const sticks = stage.querySelector('.mandir-sticks');
   let w = 0, h = 0, shortest = 0, scale = 1;
@@ -41,7 +44,7 @@ export function followAarti(stage) {
   function size() {
     w = stage.clientWidth; h = stage.clientHeight;
     shortest = Math.min(w, h);
-    scale = Math.min(2, devicePixelRatio || 1, 2200 / (Math.max(w, h) || 1));
+    scale = Math.min(2, devicePixelRatio || 1, (handLed ? 1400 : 2200) / (Math.max(w, h) || 1));
     if (canvas.width !== Math.round(w * scale) || canvas.height !== Math.round(h * scale)) {
       canvas.width = Math.round(w * scale); canvas.height = Math.round(h * scale);
       dots.length = 0; was = null;
@@ -158,25 +161,33 @@ export function followAarti(stage) {
   function guide(now, strength) {
     const t = calm ? .13 : ((now - start) / 3900) % 1;
     const k = Math.max(3.05, shortest * .0072);
+    // Portrait crops the sides of the room, leaving both faces farther
+    // apart on screen. Widen only the petals and finger, around the same
+    // centre. The child's plate and the stroke reader stay independent.
+    const spread = painting ? Math.max(1, painting.clientWidth * .8 / w) : 1;
+    const point = phase => {
+      const p = orbitAt(w, h, phase);
+      return { x:w/2 + (p.x-w/2)*spread, y:p.y };
+    };
     g.save(); g.globalAlpha = strength;
     // A garland around the shrine. Its leading petal turns the
     // corner slowly enough to copy, without a hand covering either face.
     g.beginPath();
     for (let i = 0; i <= 68; i++) {
-      const p = orbitAt(w, h, i / 68);
+      const p = point(i / 68);
       if (i) g.lineTo(p.x,p.y); else g.moveTo(p.x,p.y);
     }
     g.strokeStyle = '#65300f80'; g.lineWidth = k * 1.42; g.stroke();
     g.strokeStyle = '#ffe9a4cc'; g.lineWidth = k * .55; g.stroke();
     for (let i = 0; i < 34; i++) {
-      const a = i / 34, p = orbitAt(w, h, a);
+      const a = i / 34, p = point(a);
       const light = calm ? .7 : Math.max(0, 1 - ((t - a + 1) % 1) * 4.7);
       petal(p.x, p.y, k * (.95 + light), a * TAU + Math.PI / 2, light > .12 ? '#fffbd4' : '#ffb933', .88 + light * .12);
     }
     // Keep the whole shape visible behind the travelling thali. A second
     // moving arrow would compete with the demonstration.
     if (has('aarti-show') && !calm) { g.restore(); return; }
-    const p = orbitAt(w, h, t);
+    const p = point(t);
     if (!has('circling')) guidingHand(p, t);
     glow(p.x, p.y, k * 6.7, '255,192,59', .7);
     g.translate(p.x, p.y); g.rotate(t * TAU); g.scale(1.21,1.21);
@@ -213,6 +224,10 @@ export function followAarti(stage) {
     const circling = has('circling'), active = circling || has('aarti') || has('aarti-show') || has('aarti-lit');
     const guiding = has('show-circle'), lit = has('is-lit');
     const state = [active, guiding, lit, circling, stage.dataset.step, stage.dataset.circles].join('/');
+    if (handLed) {
+      if (state !== known || active || guiding || crossing || dots.length || w !== stage.clientWidth || h !== stage.clientHeight) restingSince = now;
+      if (now - restingSince > 2400) return;
+    }
     if (document.hidden || (state === known && now - last < (active ? 14 : guiding || dots.length || petals.length ? 31 : 70))) return;
     known = state;
     const dt = Math.min(1, Math.max(0, (now - last) / 240)); last = now;
@@ -236,7 +251,7 @@ export function followAarti(stage) {
       glow(wick.x, wick.y, h * .47, '0,0,0', .99);
       g.globalCompositeOperation = 'source-over';
     }
-    if (lit) {
+    if (lit && !plate.parentNode.hidden) {
       glow(wick.x, wick.y, wick.w * 1.1, '255,180,48', (active ? .105 : .19) + pulsing * .032);
       if (active || aarti) glow(wick.x, wick.y, h * .52, '255,203,78', active ? .17 : .1);
       embers(room, now);

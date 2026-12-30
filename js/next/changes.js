@@ -4,9 +4,13 @@
 // BUILT_AT is stamped by `node tools/stamp-build.mjs` just before the release build
 // (then run tools/build_precache.py as always). To add a line, put a new entry on top:
 //   { at: '2026-12-25T09:30:00-05:00', title: 'Short name', play: 'One sentence a parent can act on.' }
-export const BUILT_AT = '2026-12-29T19:18:00-05:00';
+export const BUILT_AT = '2026-12-29T19:38:00-05:00';
 
 export const CHANGES = [
+  { at: '2026-12-29T19:04:00-05:00', title: 'Fly a kite from the roof',
+    play: "Take the stairs in Ba’s house. Draw on the white kite or choose the red one. Pull the string down and let it out. Hang five kites and see who goes up." },
+  { at: '2026-12-29T19:04:00-05:00', title: 'Take turns with the thali',
+    play: "In Ba’s house, tap the bell. Light the diya, carry the plate around twice and share its warmth. She can leave a circle unfinished and come back to it." },
   { at: '2026-12-29T17:37:00-05:00', title: 'Ice cream by the creek',
     play: "Look beside Bear's bridge for ice cream. She can finish a party she started, even when a room is closed. If a door is sleeping, close and reopen the game to keep saving." },
   { at: '2026-12-29T17:04:00-05:00', title: 'Time to think',
@@ -302,4 +306,4 @@ export const CHANGES = [
 ];
 
 /** The sign's one line: what to try right now. */
-export const TRY_FIRST = 'Play first: Rayna’s shop';
+export const TRY_FIRST = 'Fly a kite upstairs at Ba’s';

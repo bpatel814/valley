@@ -25,6 +25,11 @@ import * as gallery from "./gallery.js";
 import { growthSection } from "../next/growth.js";
 import { growth, letterStages, flush as flushWriting, forget as forgetWriting, ready as loadWriting } from "../next/writing-memory.js";
 import { flushDraw } from "../next/draw/save.js";
+import { flushRoof, ROOF_SAVE, restore as restoredRoof } from "../next/kites/save.js";
+import { BA_SAVE, flushBa } from "../next/ba/save.js";
+import { flushMandir, MANDIR_SAVE } from "../next/mandir/aarti/save.js";
+import { interrupted, resumeAarti } from "../next/mandir/aarti/puja.js";
+import { KEEP as NOTE_LIMIT } from "../next/notes.js";
 import { flushShop, SHOP_SAVE, restoredShop as restoredCornerShop } from "../next/shop/save.js";
 import * as partySaves from "../next/party/save.js";
 import { flushBooks } from "../next/day/save.js";
@@ -306,6 +311,60 @@ function validRoomInk(key, row) {
   }
 }
 
+const savedDay = day => typeof day === 'string' && /^\d{4}-\d\d-\d\d$/.test(day);
+const countField = n => Number.isSafeInteger(n) && n >= 0;
+const records = (list, check) => Array.isArray(list) && list.every(item => isBackupRecord(item) && check(item));
+
+// The room sorts kites and can thin long strokes. Check by id and validate
+// every point first. Store the original ink, including newer fields and tags.
+function validRoof(row) {
+  if (row.v !== 1 || !isBackupRecord(row.now) || !isBackupRecord(row.rope) ||
+      !isBackupRecord(row.days) || !isBackupRecord(row.wear) || !validInk(row.draft) ||
+      !records(row.kites, k => typeof k.id === 'string' && k.id && k.id !== 'new' &&
+        countField(k.at) && countField(k.patches) && validInk(k.marks) &&
+        (!Object.hasOwn(k, 'lines') || validInk(k.lines) && k.lines.length)) ||
+      !records(row.lifts, l => savedDay(l.day) && countField(l.n) && typeof l.where === 'string')) return false;
+  const clean = restoredRoof(row);
+  const { now, rope, ladder, goes } = row;
+  if (new Set(row.kites.map(k => k.id)).size !== row.kites.length ||
+      !keepsLists(row, clean, ['kites','lifts','draft']) ||
+      !keepsFields(row, clean, ['last','visits','sky','cuts','losses','rematches','redPatches']) ||
+      row.active !== clean.active || rope.who !== clean.rope.who || rope.goal !== clean.rope.goal ||
+      !keepsList(rope.got, clean.rope.got) ||
+      !keepsFields(now, clean.now, ['lost','won','tugs']) ||
+      !['draw','hold','fly','falling','lost','lift','rest','tag','delivered'].includes(now.phase) ||
+      (Object.hasOwn(now, 'lift') && (!isBackupRecord(now.lift) || !clean.now.lift ||
+        now.lift.who !== clean.now.lift.who || now.lift.replay !== clean.now.lift.replay)) ||
+      !Object.values(row.wear).every(n => Number.isFinite(n) && n >= 0 && n <= 1)) return false;
+  if (ladder !== undefined && (!isBackupRecord(ladder) || !countField(ladder.level) ||
+      !records(ladder.evidence, e => savedDay(e.day) && typeof e.problem === 'string'))) return false;
+  if (goes !== undefined && (!isBackupRecord(goes) || !isBackupRecord(goes.open) ||
+      !Object.values(goes.open).every(isBackupRecord) || !records(goes.recent, e => typeof e.problem === 'string'))) return false;
+  const tag = t => isBackupRecord(t) && validInk(t.marks) && countField(t.target) && countField(t.n);
+  return Object.entries(row.days).every(([day, d]) => savedDay(day) && isBackupRecord(d) &&
+    keepsFields(d, clean.days[day], ['air','cut','lost','again','made','helped','high']) &&
+    (!Object.hasOwn(d,'draft') || validInk(d.draft)) && (!Object.hasOwn(d,'tag') || tag(d.tag)) &&
+    (!Object.hasOwn(d,'earlier') || records(d.earlier, tag)));
+}
+
+// Replay the partial turn through the actual reader. A closing or completed
+// turn also needs the timestamp used to recover its receipt exactly once.
+function validAarti(row) {
+  const p = row.today;
+  if (row.v !== 1 || !isBackupRecord(p) || !savedDay(p.day) || !countField(p.turn) || !p.turn ||
+      !isBackupRecord(p.flowers) || !Array.isArray(p.arc) || !Array.isArray(p.trail)) return false;
+  const finished = ['closing','done'].includes(p.stage);
+  const copy = finished ? { ...p, stage:'closing' } : p;
+  if (finished && !interrupted(copy, p.turn)) return false;
+  const clean = resumeAarti({ today:copy }, { done:p.turn - 1 }, p.day);
+  return (finished || p.stage === clean.stage) && (p.plate === null || clean.plate !== null) &&
+    keepsFields(p, clean, ['why','bell']) && p.circles === clean.circles &&
+    keepsLists(p, clean, ['arc','trail']) &&
+    ['lit','gave','offered','bhog','shared'].every(key => keepsList(p[key], clean[key])) &&
+    Object.keys(p.flowers).length === Object.keys(clean.flowers).length &&
+    Object.entries(p.flowers).every(([id,n]) => clean.flowers[id] === n);
+}
+
 function validCornerShop(row) {
   const clean = restoredCornerShop(row);
   return hasRoomData(row, clean) && keepsFields(row, clean, ['v', 'served', 'level', 'clean', 'helped', 'coins', 'waiting']) &&
@@ -367,6 +426,9 @@ function validWorkshop(row, clean) {
 }
 
 function normaliseBackupKv(key, value) {
+  if ((key === ROOF_SAVE && !validRoof(value)) || (key === MANDIR_SAVE && !validAarti(value))) {
+    throw backupImportError('backup-format', 'The kite or prayer save is incomplete. Existing play was kept.');
+  }
   if (key === SHOP_KEY) return restoredShop(value,value?.winter===true);
   if (key === SHOP_MEMORY_KEY) return cleanMemory(value);
   if (key === SHOP_VISIT_KEY) return cleanShopVisit(value);
@@ -472,6 +534,9 @@ async function flushArtWrites() {
 
 /** Build a local-only backup of settings, play history, drafts, and creations. */
 export async function flushSavedPlayWrites() {
+  // A finished circle journals the turn, then writes the old puja, flowers,
+  // Ba's plate and finally the receipt. Wait for that whole chain first.
+  await Promise.all([flushRoof(), flushMandir(), flushBa()]);
   await Promise.all([progress.flushProgressWrites(), flushWriting(), flushShop(), flushDraw(), flushStudioWrites(), flushParties(), flushBooks()]);
   await flushToyPhotos();
   await flushBooHollowWrites();
@@ -497,6 +562,10 @@ export async function buildBackup() {
   const kv = {};
   for (const key of BACKUP_KV_KEYS) {
     const value = savedKv.get(key);
+    if ((key === MANDIR_SAVE || key === ROOF_SAVE) && value == null &&
+        (savedKv.has(key) || db.readLocked('kv', key))) {
+      throw new Error('A saved room could not be read. Reopen the game and try the backup again.');
+    }
     const clean = value == null ? null : normaliseBackupKv(key, value);
     if (clean != null) kv[key] = clean;
   }
@@ -556,6 +625,38 @@ async function restoreBackupPaused(obj) {
   finally { restoringBackup = false; }
 }
 
+// The new turn is only resumable against its own puja counter. An older file
+// knows about that counter, but not about the unfinished circle or the plate.
+// Restore its other house choices without rolling back those linked records.
+async function prayerScope(scope, rows) {
+  if (scope.includes(MANDIR_SAVE)) {
+    const p = rows.get(MANDIR_SAVE)?.today;
+    if (!p) return scope;
+    const old = scope.includes(MANDIR_PUJA_KEY) ? rows.get(MANDIR_PUJA_KEY) : await db.getStrict('kv', MANDIR_PUJA_KEY);
+    const done = pujaRecord(old).done;
+    const valid = p.stage === 'closing' ? interrupted(p, done) :
+      p.stage === 'done' ? p.turn <= done : p.turn === done + 1;
+    if (!valid) throw backupImportError('backup-format', 'The prayer does not match its saved turn.');
+    return scope;
+  }
+  if (![MANDIR_KEY, MANDIR_PUJA_KEY, BA_SAVE].some(key => scope.includes(key)) ||
+      !(await db.getStrict('kv', MANDIR_SAVE))?.today) return scope;
+  rows.delete(MANDIR_KEY);
+  rows.delete(MANDIR_PUJA_KEY);
+  if (scope.includes(BA_SAVE)) {
+    const current = await db.getStrict('kv', BA_SAVE);
+    const notes = Array.isArray(current?.did) ? current.did.filter(n => n?.what === 'aarti') : [];
+    if (current?.prasad || notes.length) {
+      const house = rows.get(BA_SAVE) || { v:1 };
+      if (current.prasad) house.prasad = current.prasad;
+      const others = Array.isArray(house.did) ? house.did.filter(n => n?.what !== 'aarti') : [];
+      house.did = [...others, ...notes].sort((a,b) => a?.at - b?.at).slice(-NOTE_LIMIT);
+      rows.set(BA_SAVE, house);
+    }
+  }
+  return scope.filter(key => key !== MANDIR_KEY && key !== MANDIR_PUJA_KEY);
+}
+
 async function restoreCheckedBackup(obj) {
   const backup = checkedBackupEnvelope(obj);
   await flushSavedPlayWrites();
@@ -575,8 +676,8 @@ async function restoreCheckedBackup(obj) {
   // settings or progress. Valid neighboring records are still normalized below.
   const savedKv = backup.kv;
   const cleanKv = new Map();
-  const scope = replacedKeys(obj);
-  for (const key of scope) {
+  const known = replacedKeys(obj);
+  for (const key of known) {
     if ((key.startsWith('next:') || key === BUILD_LAB_KEY) && Object.hasOwn(savedKv, key)) {
       const row = savedKv[key];
       const valid = key === 'next:onward:v1' ? Array.isArray(row) : isBackupRecord(row);
@@ -596,6 +697,7 @@ async function restoreCheckedBackup(obj) {
       if (clean != null) cleanKv.set(key, clean);
     }
   }
+  const scope = await prayerScope(known, cleanKv);
   const rawGallery = backup.gallery;
   if (rawGallery.length > MAX_BACKUP_GALLERY_RECORDS) throw new Error("This backup contains too many gallery records. Your current play has not been changed.");
   const galleryRows = checkedGallery(rawGallery);

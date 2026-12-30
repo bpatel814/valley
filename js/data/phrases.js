@@ -30,6 +30,7 @@ import { LIVING_PLAY_PHRASES } from "./living-play-phrases.js";
 import { MESSAGE_DAY_PHRASES } from "./message-day-phrases.js";
 import { HALLOWEEN_PHRASES } from './halloween-phrases.js';
 import { KITE_PHRASES } from './kite-phrases.js';
+import { ROOF_PHRASES } from '../next/kites/lines.js';
 import { TREE_PHRASES } from './tree-phrases.js';
 
 // Example word per uppercase letter, used by the phonic line "A says ah, like apple."
@@ -83,6 +84,7 @@ export const PHRASES = {
   ...MESSAGE_DAY_PHRASES,
   ...HALLOWEEN_PHRASES,
   ...KITE_PHRASES,
+  ...ROOF_PHRASES,
   ...TREE_PHRASES,
   ...GAG_PHRASES,
   christmas_hello: P("Merry Christmas, little star!", "guide", "Rayna taps her Christmas portrait on the title page"),

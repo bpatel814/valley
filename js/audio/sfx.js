@@ -69,13 +69,14 @@ function stageVolume() {
 function endingTrack(play, picture = false) {
   // The separate Mandir visit sequences have their own desktop timing.
   if (!picture && !appleTouch && AC) return null;
+  if (soundtrack?.play === play && soundtrack?.picture === picture) return soundtrack;
   soundtrack?.stop();
   if (muted || currentSettings().muted || hidden() || !effectsGain() || !/^[a-z]+[0-9]*$/i.test(play)) return null;
   primePlayer();
   const a = player;
   if (!a) return null;
   let timer, lastTime = 0, advanced = performance.now();
-  const track = soundtrack = { active: true, position() {
+  const track = soundtrack = { play, picture, active: true, position() {
     const time = a.currentTime * 1000;
     if (time > lastTime) {
       lastTime = time;
@@ -119,7 +120,7 @@ let ctx = null;
 let master = null;   // sum -> soft clip -> ceiling -> destination
 let limiter = null;
 let ceiling = null;
-let bellMaster = null, bellCeiling = null;
+let bellMaster = null, bellCeiling = null, softBell = null;
 let muted = false;
 let noiseBuf = null;
 let pinkBuf = null;
@@ -195,6 +196,9 @@ function createGraph() {
     bellMaster = ctx.createGain();
     bellMaster.gain.value = 0.5;
     bellMaster.connect(bellLimiter);
+    softBell = ctx.createGain();
+    softBell.gain.value = REPEAT_GAIN;
+    softBell.connect(bellMaster);
     syncMuteFromSettings();
     if (typeof performance !== "undefined") {
       checkClock();
@@ -1153,9 +1157,25 @@ let hands, fetchingHands, nextAttempt = 0, contactIndex = 0;
 const contacts = ['bead','pit','snap'];
 const playingHands = new Set();
 const lastTouch = new Map();
+const repeats = new Map();
+const REPEAT_GAIN = .35;
+// These contacts carry beats or actual quantities. Keep the scanner's own
+// duplicate-contact guard, and leave authored song and show timings alone.
+const rhythmic = new Set(['market_scan', 'shop_count', 'shop_coin',
+  'mandir_dhol', 'mandir_dandiya', 'mandir_trumpet', 'doctor_beat',
+  'doctor_note1', 'doctor_note2', 'doctor_note3', 'doctor_note4', 'doctor_note5']);
+function tapGain(name, scene) {
+  if (scene === 'instrument' || scene === 'song' || scene === 'ending' || rhythmic.has(name)) return 1;
+  const now = ctx.currentTime, last = repeats.get(name);
+  // Count even the quiet taps. A held button stays quiet until a real pause.
+  const gain = !last || now - last.at >= .5 ? 1 : last.gain === 1 ? REPEAT_GAIN : 0;
+  repeats.set(name, { at: now, gain });
+  return gain;
+}
 function clearHands() {
   stopRooms();
   lastTouch.clear();
+  repeats.clear();
   for (const src of playingHands) {
     try { src.stop(); src.disconnect(); } catch {}
   }
@@ -1256,7 +1276,7 @@ const gestures = {
   way_tug: ['unwrap', 420, ['cloth',.50,0,1.13]],
   way_mend: ['place', 250, ['fold',.65,0,1.28], ['wood',.93,.135,.94]],
 };
-function gesture(key, scene) {
+function gesture(key, scene, level) {
   const [fallback, gap, ...layers] = gestures[key];
   // The bag lands on the last consonant of ek. The drawer opens on the final coin.
   const scale = scene === 'ending' ? .83 : scene !== 'counting' ? 1 : key === 'market_bag' ? .42 : key === 'market_pay' ? .60 : 1;
@@ -1265,20 +1285,20 @@ function gesture(key, scene) {
   lastTouch.set(key, now);
   if (!hands) {
     warmHands();
-    return play(fallback);
+    return playCue(fallback, scene, level);
   }
   for (const [cut, gain, wait = 0, rate = 1] of layers) {
     const wood = cut === 'wood';
     const [at, length] = cuts[wood ? contacts[contactIndex++ % 3] : cut];
-    const src = ctx.createBufferSource(), level = ctx.createGain();
+    const src = ctx.createBufferSource(), levelNode = ctx.createGain();
     src.buffer = hands.buffer;
     src.playbackRate.value = rate * (wood ? variation() : 1);
-    level.gain.value = gain * scale;
-    src.connect(level).connect(bellMaster);
+    levelNode.gain.value = gain * scale * level;
+    src.connect(levelNode).connect(bellMaster);
     src.onended = () => {
       playingHands.delete(src);
       src.disconnect();
-      level.disconnect();
+      levelNode.disconnect();
     };
     src.start(now + wait, at + hands.offset, length);
     playingHands.add(src);
@@ -1287,6 +1307,7 @@ function gesture(key, scene) {
 
 /** Names play() accepts. */
 export const NAMES = [...Object.keys(SOUNDS), ...Object.keys(gestures), ...LAUGH_NAMES];
+const knownCues = new Set(NAMES);
 
 function readyForEffect() {
   if (muted || effectsGain() === 0 || hidden()) return false;
@@ -1301,25 +1322,31 @@ function readyForEffect() {
 
 /** Play a one-shot sound effect by name. Never throws, never blocks. */
 export function play(name, scene) {
-  if (!readyForEffect()) return;
+  if (!knownCues.has(name) || !readyForEffect()) return;
+  const level = tapGain(name, scene);
+  if (level) playCue(name, scene, level);
+}
+
+function playCue(name, scene, level) {
+  const recorded = level === 1 ? bellMaster : softBell;
   if (typeof name === 'string' && name.startsWith('laugh_')) {
     const [key, fallback = 'giggle'] = name.split(':');
-    try { if (familyLaugh(key, ctx, bellMaster, clamp01(currentSettings().voiceVolume, 1))) return; }
+    try { if (familyLaugh(key, ctx, recorded, clamp01(currentSettings().voiceVolume, 1))) return; }
     catch { /* use the room's original cue */ }
     name = fallback;
   }
   if (Object.hasOwn(gestures, name)) {
-    try { gesture(name, scene); } catch { /* feedback must never block input */ }
+    try { gesture(name, scene, level); } catch { /* feedback must never block input */ }
     return;
   }
   const fn = SOUNDS[name];
   if (!fn) return;
   try {
-    if (roomSound(name, ctx, bellMaster, scene === 'ending' ? scene : BELLS.has(name))) return;
+    if (roomSound(name, ctx, recorded, scene === 'ending' ? scene : BELLS.has(name))) return;
   } catch { /* the live fallback is still available */ }
   const trim = ctx.createGain();
   const onStage = scene === "ending";
-  trim.gain.value = (TRIM[name] || 1) * (onStage ? Math.min(1.55, STAGE_TRIM[name] ?? 1.35) : 1);
+  trim.gain.value = level * (TRIM[name] || 1) * (onStage ? Math.min(1.55, STAGE_TRIM[name] ?? 1.35) : 1);
   const out = (onStage || BELLS.has(name)) && bellMaster ? bellMaster : master;
   // Offline synthesis should sit at the same soft edge as the recorded effects.
   if (onStage && ctx.createBiquadFilter) {

@@ -14,7 +14,8 @@ const rooms = new Map(Object.entries({
   'fire-rescue': ['next:fire:v1'],
   'story-room': ['next:stories:v1'],
   'day-book': ['next:daybooks:v1'],
-  'ba-house': ['next:ba:v1', ...prayer],
+  'ba-house': ['next:ba:v1', ...prayer, 'next:mandir:v1', 'next:rangoli:v1'],
+  'ba-roof': ['next:kites:v1', 'next:kite:v1', 'next:wind-kite:v1'],
   rangoli: ['next:rangoli:v1'],
   party: ['next:party:v1', 'next:party-kept:v1', 'next:party-spare:v1'],
   'ice-cream-shop': [

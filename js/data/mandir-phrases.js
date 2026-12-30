@@ -211,7 +211,20 @@ const NARRATOR = {
 
 /** Every mandir line, family and narrator, merged into PHRASES by js/data/phrases.js.
  * Grown-ups lists only the family ones (speaker grandma/grandpa) for recording. */
-export const MANDIR_LINES = { ...FAMILY, ...NARRATOR };
+// Only one small explanation on a visit. Each can have a local recording.
+const AARTI = {
+  diya: "We light the diya so there's light in our home.",
+  circles: "Aarti is how we say thank you, and we love you.",
+  bell: "We ring the bell to say, we're here.",
+  sweet: "We give God the first sweet. Then everybody shares.",
+  ganpati: "Ganpati helps us start new things.",
+  hanuman: "Hanuman is so strong, and he uses it to help.",
+  adult: "A grown-up lights the real one.",
+};
+export const MANDIR_LINES = {
+  ...FAMILY, ...NARRATOR,
+  ...Object.fromEntries(Object.entries(AARTI).map(([id, text]) => ['aarti_why_' + id, { text, speaker: 'grandma', meaning: 'Ba explains the aarti' }])),
+};
 
 /** Each moment pairs the Gujarati line with its English alternative. */
 export const MANDIR_SAY = Object.freeze({

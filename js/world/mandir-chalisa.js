@@ -6,7 +6,7 @@
 // chaupai, then fades.
 
 import { ensure, isMuted } from '../audio/sfx.js';
-import { volumeGain } from '../audio/speech.js';
+import speech, { volumeGain } from '../audio/speech.js';
 import settings from '../state/settings.js';
 import bus from './bus.js';
 import { CHALISA } from './mandir-scene.js';
@@ -46,15 +46,25 @@ export function openChalisa() {
     startedAt = 0,
     token = 0,
     loading = false;
+  let release = null, ending = null;
+  // A planned ending still fades. On a hard exit, detach even a suspended
+  // source before another room can speak, and invalidate a pending decode.
   const stopNow = () => {
-    if (!source) return;
-    const ctx = ensure();
-    try {
-      gain.gain.cancelScheduledValues(ctx.currentTime);
-      gain.gain.setTargetAtTime(0, ctx.currentTime, 0.06);
-      source.stop(ctx.currentTime + 0.3);
-    } catch {}
-    source = null;
+    token++;
+    loading = false;
+    if (source) {
+      source.onended = null;
+      try { source.stop(); } catch {}
+      try { source.disconnect(); gain?.disconnect(); } catch {}
+      source = gain = null;
+    }
+    release?.();
+    release = null;
+    if (ending) {
+      clearTimeout(ending.timer);
+      ending.resolve();
+      ending = null;
+    }
   };
   const offMute = bus.on?.('mute:changed', () => {
     if (isMuted()) stopNow();
@@ -75,6 +85,7 @@ export function openChalisa() {
     },
     /** Start today's excerpt (on her first touch of the thali). */
     start(day) {
+      if (loading || source) return starting;
       starting = this._start(day);
       return starting;
     },
@@ -87,25 +98,27 @@ export function openChalisa() {
       const s = settings.get();
       const level = s?.muted || isMuted() ? 0 : volumeGain(s);
       const ctx = level ? ensure() : null;
-      if (!ctx) return;
-      if (loading) return;
+      if (!ctx || loading || document.hidden) return;
+      release = speech.beginSong(stopNow);
+      if (!release) return;
       const my = ++token;
       clip = chalisaFor(day);
       loading = true;
-      const buffer = await load(ctx, clip.file).catch(() => null);
-      if (my === token) loading = false;
-      if (!buffer || my !== token || source) return;
-      source = ctx.createBufferSource();
-      source.buffer = buffer;
-      gain = ctx.createGain();
-      gain.gain.value = level;
-      source.connect(gain).connect(ctx.destination);
-      startedAt = ctx.currentTime;
-      const mine = source;
-      mine.onended = () => {
-        if (source === mine) source = null;
-      };
-      source.start();
+      try {
+        const buffer = await load(ctx, clip.file);
+        if (my !== token) return;
+        loading = false;
+        source = ctx.createBufferSource();
+        source.buffer = buffer;
+        gain = ctx.createGain();
+        gain.gain.value = volumeGain(settings.get());
+        source.connect(gain).connect(ctx.destination);
+        startedAt = ctx.currentTime;
+        source.onended = () => { if (my === token) stopNow(); };
+        source.start();
+      } catch {
+        if (my === token) stopNow();
+      }
     },
     get playing() {
       return !!source;
@@ -117,39 +130,26 @@ export function openChalisa() {
     /** Let it reach the end of the line (and at least `atLeast` seconds in), then
      * fade; resolves when it is quiet. */
     finish(atLeast = 0) {
-      return new Promise((resolve) => {
-        // Still loading: drop it, so it cannot start singing into the next step.
-        if (!source) {
-          token++;
-          loading = false;
-          return resolve();
-        }
-        const ctx = ensure();
-        const at = ctx.currentTime - startedAt;
-        const end = nextPhraseEnd(clip, at, 0.4, atLeast);
-        const when = ctx.currentTime + Math.max(0, end - at);
-        const mine = source;
-        try {
-          gain.gain.setValueAtTime(gain.gain.value, when);
-          gain.gain.linearRampToValueAtTime(0.0001, when + 1.5);
-          mine.stop(when + 1.6);
-        } catch {}
-        mine.onended = () => {
-          if (source === mine) source = null;
-          resolve();
-        };
-        // A suspended clock never ends the source: never wait on it for long.
-        setTimeout(resolve, (end - at + 2.5) * 1000);
-      });
+      if (ending) return ending.promise;
+      if (!source) { stopNow(); return Promise.resolve(); }
+      const ctx = source.context;
+      const at = ctx.currentTime - startedAt;
+      const end = nextPhraseEnd(clip, at, 0.4, atLeast);
+      const wait = Math.max(0, end - at);
+      const when = ctx.currentTime + wait;
+      // A suspended clock may never end the source. Detach it on timeout,
+      // instead of letting it start again under the next line.
+      ending = { timer: setTimeout(stopNow, (wait + 2.5) * 1000) };
+      const promise = ending.promise = new Promise(resolve => { ending.resolve = resolve; });
+      try {
+        gain.gain.setValueAtTime(gain.gain.value, when);
+        gain.gain.linearRampToValueAtTime(0.0001, when + 1.5);
+        source.stop(when + 1.6);
+      } catch { stopNow(); }
+      return promise;
     },
-    stop() {
-      token++;
-      loading = false;
-      stopNow();
-    },
+    stop: stopNow,
     close() {
-      token++;
-      loading = false;
       stopNow();
       offMute?.();
       document.removeEventListener('visibilitychange', onHidden);

@@ -48,10 +48,17 @@ export function restoredBa(raw) {
 }
 export async function loadBa(io = db) { try { if (io === db) await tail; return restoredBa(await io.get('kv', BA_SAVE)); } catch { return restoredBa(null); } }
 let tail = Promise.resolve();
-export function saveBa(state) {
+export const flushBa = () => tail;
+export function saveBaStrict(state) {
   const copy = restoredBa(state);
-  tail = tail.then(() => db.put('kv', BA_SAVE, copy)).catch(e => console.info('[ba] save skipped', e?.name));
-  return tail;
+  const next = tail.then(async () => {
+    if (await db.put('kv', BA_SAVE, copy) === false) throw new Error('House was replaced');
+  });
+  tail = next.catch(() => {});
+  return next;
+}
+export function saveBa(state) {
+  return saveBaStrict(state).catch(e => console.info('[ba] save skipped', e?.name));
 }
 
 /** Fresh flowers: a finished toran is taken down the next day, an unfinished one waits for her. */

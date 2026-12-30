@@ -30,13 +30,14 @@ export const FRIENDS = Object.freeze({
   kitty: { id: 'cat', art: 'hide/plush_unicorn_kitty_idle' }, cat: { id: 'chellarfriend', art: 'riverlight/cat-wow' }, bear: { id: 'bearfriend', art: 'riverlight/bear-wow' },
 });
 /** What a finished picture is good for on the way after Chellar. */
-export const USES = Object.freeze({ kite: 'wind', balloon: 'wind', umbrella: 'rain', rainbow: 'rain', moon: 'dark', sun: 'dark', star: 'dark', candle: 'dark', diya: 'dark', ladder: 'wall', tree: 'wall', house: 'door', car: 'cart', truck: 'cart', train: 'cart', paperboat: 'gap', fish: 'gap' });
+export const USES = Object.freeze({ umbrella: 'rain', rainbow: 'rain', moon: 'dark', sun: 'dark', star: 'dark', candle: 'dark', diya: 'dark', ladder: 'wall', tree: 'wall', house: 'door', car: 'cart', truck: 'cart', train: 'cart', paperboat: 'gap', fish: 'gap' });
 
 /**
  * Pure. Where next? The room she has been in least lately, never the one she is in.
  * `log` is the rooms she finished something in, newest last.
  */
 export function whereNext(from, { log = [], subject = '', met = [] } = {}) {
+  if (subject === 'kite') return { to: 'roof', route: 'ba-roof', params: {}, picture: 'kite' };
   const others = Object.keys(ROOMS).filter(room => room !== from && isPreviewRouteEnabled(ROOMS[room]));
   const last = room => log.lastIndexOf(room);
   // Draw the Way comes first where nothing has been tried: it is what drawing is for.
@@ -70,8 +71,9 @@ export function offerOnward(host, { from, subject = '', met = [], after = 1800, 
       if (gone || !host.isConnected) return;
       button = document.createElement('button'); button.type = 'button'; button.dataset.to = next.to; button.dataset.room = next.route;
       button.className = 'onward onward-' + next.picture + (settings.get().handedness === 'left' ? ' is-left' : '') + (calm() ? ' is-calm' : '');
-      button.setAttribute('aria-label', { chellar: 'Go after Chellar', friend: 'Draw this friend', sheet: 'A clean sheet of paper' }[next.picture]);
-      if (next.picture === 'chellar') button.append(img('next/draw/blanket', 'onward-blanket'), img('riverlight/cat-peek', 'onward-who'));
+      button.setAttribute('aria-label', { kite: 'Fly a kite', chellar: 'Go after Chellar', friend: 'Draw this friend', sheet: 'A clean sheet of paper' }[next.picture]);
+      if (next.picture === 'kite') button.append(img('january/patang-red', 'onward-who'));
+      else if (next.picture === 'chellar') button.append(img('next/draw/blanket', 'onward-blanket'), img('riverlight/cat-peek', 'onward-who'));
       else if (next.picture === 'friend') { const frame = Object.assign(document.createElement('span'), { className: 'onward-frame' }); frame.append(img(next.friend.art, 'onward-ghost')); button.append(img(next.friend.art, 'onward-who'), frame); }
       else { const sheet = Object.assign(document.createElement('span'), { className: 'onward-sheet' }); button.append(sheet, img('riverlight/red', 'onward-crayon')); }
       let leaving = false;

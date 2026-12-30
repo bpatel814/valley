@@ -60,7 +60,7 @@ export function volumeGain(s) {
 function voiceGain() {
   const s = currentSettings();
   if (s && s.muted) return 0;
-  return volumeGain(s);
+  return volumeGain(s) * (line?.soft ? .35 : 1);
 }
 
 const VOICES_ROOT = (() => {
@@ -73,13 +73,12 @@ const VOICES_ROOT = (() => {
 let unlocked = false;
 let audioEl = null;            // one reusable element for clips and recordings
 let token = 0;                 // bumped by cancel(); every await checks it
-let queue = [];
-let pumping = false;
+let line = null;               // includes lookup and decode, before active exists
+let song = null;               // foreground singing on a separate Web Audio source
 let active = null;             // { key, stop() }
 let lastPraiseKey = null;
 let lastRetryKey = null;
 let lastResolutionInfo = { key: null, path: null, speaker: null, voice: null };
-let sayingDepth = 0;
 let primeNeeded = true, returned = false;
 
 // ------------------------------------------------------------------ unlock
@@ -88,7 +87,7 @@ let primeNeeded = true, returned = false;
 export function unlock() {
   try { sfx.unlock(); } catch { /* no WebAudio on this device */ }
   if (!unlocked) { unlocked = true; narratorIndexOnce(); }
-  if (!primeNeeded || active || sayingDepth) return;
+  if (!primeNeeded || isSpeaking()) return;
   primeNeeded = false;
   try {
     const a = el();
@@ -349,26 +348,63 @@ function startedSaying(key, speaker, path, voice, text) {
 /** How the last line was resolved: { key, path:'idb'|'neural'|'silent', speaker, voice }. */
 export function lastResolution() { return { ...lastResolutionInfo }; }
 
-// ------------------------------------------------------------------ the queue
+// ------------------------------------------------------------------ one speaker
 
-function pump() {
-  if (pumping) return;
-  pumping = true;
-  (async () => {
-    while (queue.length) {
-      const item = queue.shift();
-      const my = item.token;
-      if (my !== token) { item.resolve(); continue; }
-      sayingDepth++;
-      try { await resolveAndPlay(item.key, item.vars, my); }
-      catch (e) { /* a broken clip must never break the game */ }
-      active = null;
-      sayingDepth--;
-      bus.emit("say:end", { key: item.key });
-      item.resolve();
+function finish(item) {
+  if (line !== item) return;
+  line = active = null;
+  bus.emit("say:end", { key: item.key });
+  item.resolve();
+}
+
+function available(key, owner) {
+  return (!foreground?.open || foreground === owner) && !song && !!PHRASES[key] &&
+    voiceGain() > 0 && (typeof document === "undefined" || !document.hidden);
+}
+
+// Reserve the speaker during lookup as well as playback. Abandoning a
+// slow lookup must release it immediately, even if it never settles.
+// Return null when a cue was declined so it spends no hint allowance.
+function request(key, vars, kind, owner) {
+  if (!available(key, owner)) return null;
+  if (key === 'mandir_chalisa') kind = 'song';
+  if (line) {
+    if (kind === 'hint') return null;
+    if (line.key === key) {
+      if (line.kind === 'hint' || line.kind === 'plain') line.kind = kind;
+      return line.promise;
     }
-    pumping = false;
-  })();
+    if (line.kind !== 'hint' && !(kind === 'plain' && line.kind === 'plain')) return null;
+    cancel();
+    if (line || song) return null; // a synchronous say:end listener took its turn
+  }
+  const item = line = { key, kind };
+  item.promise = new Promise(resolve => { item.resolve = resolve; });
+  resolveAndPlay(key, vars, token).catch(() => {}).finally(() => finish(item));
+  return item.promise;
+}
+
+function handDown() {
+  if (line?.kind === 'hint') cancel();
+  else if (line?.kind === 'tell' && !line.soft) {
+    line.soft = true;
+    refreshVoiceVolume();
+  }
+}
+
+// A separate singing source takes the same turn as a spoken line. Its old
+// onended callback must never release a later song.
+function beginSong(stop) {
+  if (song || line?.kind === 'song' || foreground?.open) return null;
+  const claim = song = { stop };
+  cancel();
+  return () => { if (song === claim) song = null; };
+}
+
+function leave() {
+  song?.stop?.();
+  song = null;
+  cancel();
 }
 
 let foreground = null;
@@ -388,20 +424,13 @@ export function dialogSpeaker(dialog) {
  * vars interpolate {name} and friends: say('ui_hi_rayna', {name:'Rayna'}).
  */
 export function say(key, vars, owner) {
-  if (foreground?.open && foreground !== owner) return Promise.resolve();
-  if (!PHRASES[key] || voiceGain() === 0 || (typeof document !== "undefined" && document.hidden)) return Promise.resolve();
-  // New guidance replaces stale speech instead of building a queue of old prompts.
-  cancel();
-  return new Promise((resolve) => {
-    queue.push({ key, vars, token, resolve });
-    pump();
-  });
+  return request(key, vars, 'plain', owner) || Promise.resolve();
 }
 
 /** A returning pen can dismiss a long clue. Finish a short phrase already
  * underway, and leave a newer line (a letter, count or name) alone. */
 export function hushHint(key) {
-  if (active && lastResolutionInfo.key !== key) return;
+  if (!line || line.key !== key || (line.kind !== 'hint' && line.kind !== 'plain')) return;
   if (active) {
     const { currentTime, duration } = active.key === "clip" ? audioEl : active;
     if (currentTime > 0 && (duration <= 1.65 || duration - currentTime <= 0.45)) return;
@@ -409,25 +438,25 @@ export function hushHint(key) {
   cancel();
 }
 
-/** Stop everything and empty the queue. */
+/** Release even a line still looking for its recording. */
 export function cancel() {
   token++;
-  const pending = queue;
-  queue = [];
+  const item = line;
   const a = active;
   active = null;
   if (a) { try { a.stop(); } catch { /* fine */ } }
   if (audioEl) { try { audioEl.pause(); } catch { /* fine */ } }
-  for (const p of pending) p.resolve();
+  bus.emit('say:cancel');
+  if (item) finish(item);
 }
 
 // A new screen never talks over the old one.
-bus.on("screen:leave", () => cancel());
+bus.on("screen:leave", leave);
 
 // A hidden tab (or the parent stepping away) must never leave a line playing where
 // no one can hear it end: stop outright, same as leaving a screen.
 function restVoice() {
-  cancel();
+  leave();
   primeNeeded = returned = true;
   audioEl = null;
 }
@@ -448,7 +477,7 @@ function refreshVoiceVolume() {
   const g = voiceGain();
   if (audioEl && active && active.key === "clip") audioEl.volume = g;
   if (active?.key === "buffer") active.level.gain.value = g;
-  if (g === 0) cancel();
+  if (g === 0) leave();
 }
 
 bus.on("mute:changed", refreshVoiceVolume);
@@ -489,10 +518,13 @@ export function object(id) {
 }
 
 /** True while a line is playing. */
-export function isSpeaking() { return sayingDepth > 0 || queue.length > 0; }
+export function isSpeaking() { return !!(line || song); }
 
 export const speech = {
   say, praise, retry, letter, word, object, cancel, hushHint,
+  request, available, handDown, beginSong, leave,
+  get kind() { return song ? 'song' : line?.kind; },
+  get current() { return line?.promise; },
   unlock, isUnlocked, isSpeaking, lastResolution, voiceName,
 };
 export default speech;

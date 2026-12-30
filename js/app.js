@@ -5,6 +5,7 @@ import bus from './world/bus.js';
 import art from './world/art.js';
 import { Particles } from './world/fx.js';
 import pip from './world/pip.js';
+import { handDown } from './next/voice.js';
 import welcome from './world/screens/welcome.js';
 import map from './world/screens/map.js';
 import mamaBreak from './world/screens/mama-break.js';
@@ -75,6 +76,7 @@ const nextHome = lazyScreen('next-home', () => import('./next/home.js'));
 const musicRoom = lazyScreen('next-music', () => import('./next/music-room.js'));
 const rangoli = lazyScreen('rangoli', () => import('./next/rangoli/room.js'));
 const baHouse = lazyScreen('ba-house', () => import('./next/ba/room.js'));
+const baRoof = lazyScreen('ba-roof', () => import('./next/kites/room.js'));
 const nextClinic = lazyScreen('clinic', () => import('./next/clinic/room.js'));
 const nextParty = lazyScreen('party', () => import('./next/party/place.js'));
 const LAZY_ACTIVITIES = [doctor, garden, meadow, bridge, studio, stories, discovery, treehouse, playStage, animalFriends, grandma,
@@ -113,7 +115,7 @@ function watchLastTouch() {
       session.tick(); queueSessionCheck();
       return;
     }
-    if (event.isPrimary) touching.add(event.pointerId);
+    if (event.isPrimary) { touching.add(event.pointerId); handDown(); }
   }, true);
   for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, event => {
     if (frozen.delete(event.pointerId)) { event.preventDefault(); event.stopImmediatePropagation(); }
@@ -279,7 +281,7 @@ function updateChrome({ id } = {}) {
   else uninstallParentEntry();
 
   startIfPlaying(id);
-  if (['welcome', 'parent', 'moonpath', 'riverlight', 'doctor', 'grandma', 'treehouse', 'play-stage', 'toy-workshop', 'rolling-run', 'town-tracks', 'music-band', 'animal-friends', 'river-run', 'mama-break', 'corner-shop', 'toy-till', 'draw-room', 'words-room', 'draw-along', 'caterpillar', 'fire-rescue', 'story-room', 'day-book', 'cat-mystery', 'ba-house', 'rangoli', 'clinic', 'party'].includes(id)) {
+  if (['welcome', 'parent', 'moonpath', 'riverlight', 'doctor', 'grandma', 'treehouse', 'play-stage', 'toy-workshop', 'rolling-run', 'town-tracks', 'music-band', 'animal-friends', 'river-run', 'mama-break', 'corner-shop', 'toy-till', 'draw-room', 'words-room', 'draw-along', 'caterpillar', 'fire-rescue', 'story-room', 'day-book', 'cat-mystery', 'ba-house', 'ba-roof', 'rangoli', 'clinic', 'party'].includes(id)) {
     pip.cancelOnboard();
     pip.hide();
   } else if (!progress.get().firstRunDone) {
@@ -409,7 +411,7 @@ async function boot() {
     window.addEventListener(type, unlockAudio, { capture: true, passive: true });
   }
   router.init(document.getElementById('app'));
-  for (const screen of [welcome, map, nextHome, musicRoom, baHouse, rangoli, nextClinic, nextParty, moonpath, riverlight, doctor, garden, meadow, bridge, studio, stories, discovery, treehouse, playStage, picnic, shop, buildLab, waterGarden, picturePost, toyWorkshop, rollingRun, townTracks, riverRun, musicBand, animalFriends, booHollow, grandma, cornerShop, toyTill, drawRoom, wordsRoom, drawAlong, caterpillar, fireRescue, storyRoom, dayBook, catMystery, mamaBreak, parent]) { if (!temporaryDemo || screen !== parent) router.register(screen); }
+  for (const screen of [welcome, map, nextHome, musicRoom, baHouse, baRoof, rangoli, nextClinic, nextParty, moonpath, riverlight, doctor, garden, meadow, bridge, studio, stories, discovery, treehouse, playStage, picnic, shop, buildLab, waterGarden, picturePost, toyWorkshop, rollingRun, townTracks, riverRun, musicBand, animalFriends, booHollow, grandma, cornerShop, toyTill, drawRoom, wordsRoom, drawAlong, caterpillar, fireRescue, storyRoom, dayBook, catMystery, mamaBreak, parent]) { if (!temporaryDemo || screen !== parent) router.register(screen); }
   if (!temporaryDemo) for (const type of ['pointerdown', 'click']) {
     document.getElementById('parent-entry')?.addEventListener(type, () => void parent.preload(), { passive: true });
   }

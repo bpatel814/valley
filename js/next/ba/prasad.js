@@ -4,6 +4,7 @@ import { laughFor } from '../../audio/room-sounds.js';
 // comes back for another with a hat and a big moustache. If she lets him have it there is none left
 // for her, so he breaks his in half. If she touches him instead, he is caught.
 import sfx from '../../audio/sfx.js';
+import { count } from '../voice.js';
 import speech from '../../audio/speech.js';
 import { pictureOf } from '../entry.js';
 import { prefersReducedMotion } from '../../world/scene.js';
@@ -76,7 +77,7 @@ export function sharePrasad(room, turn, done) {
     // Count the gifts she actually delivered. Leave the first invitation
     // and the little disguise scene their own space.
     if (at < eat.length && !speech.isSpeaking() && !document.hidden) {
-      void speech.say('gu_count_' + (at + 1), { counter: turn % 2 ? 'ba' : 'dada' });
+      void count(at + 1, { counter: turn % 2 ? 'ba' : 'dada' });
     }
     room.show(p, who === 'daddy' ? HERE + 'daddy-full.webp' : ART + 'people/' + who + '/tasting.webp', p.small);
     room.hop(who, .7); await room.wait(calm ? 150 : 430);

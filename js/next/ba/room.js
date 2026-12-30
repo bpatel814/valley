@@ -7,18 +7,17 @@ import { laughFor } from '../../audio/room-sounds.js';
 //  - She threads marigolds onto the toran and Ba counts with her, ek, be, tran, to twenty.
 // One thing at a time (wish.js): Ba or Dada thinks of something, it shows in a cloud beside them, and
 // only what it takes lies on the rug. Everything else of hers waits in the basket, one tap away.
-// The mandir is the one the old room has (js/world/mandir.js); when a puja is over she is brought back for prasad. Everybody is
+// The new mandir keeps her plate waiting until she chooses to share it. Everybody is
 // themselves for puja: tags come off before it opens and before anything is offered.
 import router, { homeButton, muteButton } from '../../world/router.js';
-import { openMandir } from '../../world/mandir.js';
+import { openMandir } from '../mandir/aarti/room.js';
+import { recoverAarti } from '../mandir/aarti/save.js';
+import * as voice from '../voice.js';
 import { paintWayBack } from '../../world/way-back.js';
-import { addChristmasRoom } from '../../world/family-christmas.js';
 import { prefersReducedMotion } from '../../world/scene.js';
 import { personPose, PEOPLE } from '../../data/people.js';
-import { christmasActive } from '../../data/season.js';
 import { BA_SAY, baVoice } from '../../data/ba-phrases.js';
 import { newestWith } from '../../state/gallery-newest.js';
-import settings from '../../state/settings.js';
 import session from '../../state/session.js';
 import sfx from '../../audio/sfx.js';
 import speech, { hasLocalLine, hasOwnLine, useFamilyLine } from '../../audio/speech.js';
@@ -51,7 +50,7 @@ let room = null, dreamt = null;
 const dreamMat = () => dreamt ||= { fold: PATTERNS[0].fold, lit: false, marks: PATTERNS[0].rings.slice(0, 2).flatMap((ring, i) => [{ k: 'line', c: ['pink', 'blue'][i], w: 26, p: pathThrough(ringDots(ring, PATTERNS[0].fold), 8, PATTERNS[0].fold).map(q => [q.x, q.y]) }, ...(i ? [] : [{ k: 'fill', c: 'yellow', of: 0 }])]) };
 
 class BaRoom {
-  constructor(host, params) { this.host = host; this.direct = params?.visit === 'mandir'; this.fresh = String(params?.fresh || '').toUpperCase(); this.alive = true; this.timers = new Set(); this.urls = []; this.people = new Map(); this.turn = 0; this.busyUntil = 0; this.recorded = new Set(); this.told = new Map(); this.wish = null; this.open = false; }
+  constructor(host, params) { this.host = host; this.shareNow = params?.visit === 'prasad'; this.direct = params?.visit === 'mandir'; this.fresh = String(params?.fresh || '').toUpperCase(); this.alive = true; this.timers = new Set(); this.urls = []; this.people = new Map(); this.turn = 0; this.busyUntil = 0; this.recorded = new Set(); this.told = new Map(); this.wish = null; this.open = false; }
   later(fn, ms) { const id = setTimeout(() => { this.timers.delete(id); if (this.alive) fn(); }, ms); this.timers.add(id); return id; }
   wait(ms) { return new Promise(done => this.later(done, ms)); }
   get calm() { return prefersReducedMotion(); }
@@ -60,13 +59,15 @@ class BaRoom {
   /** Start with the family's recording, then the matching guide in Gujarati or English. */
   say(moment) {
     // One calm voice: any one thing is said twice at most in a visit, then it stays quiet.
+    if (this.mandir) return Promise.resolve();
     const times = this.told.get(moment) || 0; if (times >= 2) return Promise.resolve(); this.told.set(moment, times + 1);
     const key = baVoice(moment, this.recorded);
-    return key ? speech.say(key) : Promise.resolve();
+    return key ? voice.answer(key) : Promise.resolve();
   }
 
   async start() {
     loadStyles();
+    await recoverAarti();
     const ba = loadBa();
     const [state, words, shop, mat, pictures] = await Promise.all([ba, herWords(), loadShop(), loadRangoli().then(s => onTheStep(s, session.today(), at => session.today(at))).catch(() => null), ba.then(s => newestWith(s.wall.map(p => p.id), 10)).catch(() => null),
       ...Object.entries(BA_SAY).map(async ([moment, [key, english]]) => {
@@ -82,7 +83,6 @@ class BaRoom {
     this.pictures = (pictures || []).map(row => ({ id: String(row.key), src: this.sourceOf(row.png), page: row.kind === 'studio' ? row.document : null })); // newest first
     if (pictures) this.state.wall = this.state.wall.filter(p => this.pictures.some(q => q.id === p.id));
     this.state.visits++;
-    if (this.state.prasad?.day !== session.today()) delete this.state.prasad;
     const root = this.root = make('main', 'fh-room next-ba');
     root.append(pictureOf(ART + 'family-home/room.webp', 'nb-paint is-wide'), pictureOf(ART + 'next/ba-room-tall.webp', 'nb-paint is-tall'));
     this.wall = make('div', 'nb-wall'); this.toran = make('div', 'nb-toran'); this.floor = make('div', 'nb-floor'); this.rug = make('div', 'nb-rug');
@@ -91,7 +91,16 @@ class BaRoom {
     this.hand = pictureOf(ART + 'ui/hand.webp', 'next-hand'); this.hand.hidden = true;
     this.home = homeButton(); this.mute = muteButton(); this.basket = this.makeBasket();
     this.step = this.stepDoor(); root.append(this.wall, this.step, this.shrine, this.toran, this.floor, this.rug, this.basket, this.hand);
-    if (christmasActive(settings.get())) addChristmasRoom(root, false);
+    this.step.style.minHeight = '88px';
+    if (router.registered().includes('ba-roof')) {
+      const roof = press('nb-roof', 'Go upstairs to fly kites');
+      roof.dataset.room = 'ba-roof';
+      roof.append(pictureOf(ART + 'next/kites/stairs.webp'));
+      roof.addEventListener('click', () => {
+        if (!this.offering && !router.isMoving()) void router.go('ba-roof', { from:'ba-house' });
+      });
+      root.append(roof);
+    }
     this.host.classList.add('family-home', 'next-ba-host'); this.host.append(root, this.home, this.mute);
     const touch = e => { if (e.type === 'pointerdown' || e.buttons) { this.patience?.touch(); this.hand.hidden = true; } };
     for (const type of ['pointerdown', 'pointermove']) root.addEventListener(type, touch, { capture: true });
@@ -103,9 +112,10 @@ class BaRoom {
     this.freshWord = this.words.has(this.fresh) ? this.fresh : null; const sent = nextWish({ ...this.facts(), fresh: null, rangoli: false })?.kind, made = sent === 'rangoli' && this.facts().rangoli, wrote = sent === 'write' && !!this.freshWord;
     if (made || wrote) this.state.asked.done.push(sent);
     if (made) this.later(() => { this.step.classList.add('is-new'); this.thank('ba'); this.later(() => this.step.classList.remove('is-new'), 2600); }, 500);
-    if (this.state.prasad && !this.freshWord && !made) this.waitingPlate();
+    if (this.shareNow && this.state.prasad) this.bringPlate();
+    else if (!this.direct && this.state.prasad && !this.freshWord && !made) this.waitingPlate();
     else if (this.direct && !this.freshWord && !made) {
-      // From the painted mandir on the road. Back reveals Ba's living room.
+      // An explicit aarti invitation or return from the story box. Back reveals Ba's living room.
       this.later(() => void this.toMandir(), this.calm ? 0 : 95);
     } else this.ask({ first: true, quiet: this.freshWord ? 700 : made ? 3000 : this.hello() });
     void saveBa(this.state);
@@ -166,7 +176,7 @@ class BaRoom {
     if (this.dragged && performance.now() - this.dragged < 350) return;
     const worn = this.state.worn[who], did = worn && whatHappens(worn.word, who);
     if (did) { sfx.play(did.sound); this.hop(who, 1.4); return; }
-    sfx.play(sfx.familyCue(who)); this.hop(who); void speech.say('word_' + PEOPLE.find(p => p.id === who).word);
+    sfx.play(sfx.familyCue(who)); this.hop(who); void voice.answer('word_' + PEOPLE.find(p => p.id === who).word);
     const heart = pictureOf(ART + 'ui/heart.webp', 'nb-heart'); this.people.get(who).b.append(heart);
     this.move(heart, [{ transform: 'translateY(10px) scale(.7)', opacity: .8 }, { transform: 'translateY(-60px)', opacity: 0 }], { duration: 950 }); this.later(() => heart.remove(), 900);
   }
@@ -194,7 +204,7 @@ class BaRoom {
     // They read it, it sinks in, and then it happens. The word is heard before the joke.
     sfx.play('pop'); this.move(tag, [{ scale: '1.5' }, { scale: '.92' }, { scale: '1' }], { duration: 260 });
     if (who === 'dada' || who === 'ba') this.pose(who, who === 'dada' ? 'squint' : 'huh', 1600);
-    void speech.say('word_' + word);
+    void voice.answer('word_' + word);
     this.later(() => {
       if (this.state.worn[who]?.word !== word) return;
       clearTimeout(p.back); this.puff(p.body); turn(); sfx.play(did.sound);
@@ -227,20 +237,20 @@ class BaRoom {
     const did = whatHappens(word, who);
     if (did.kind === 'become') { this.become(who, word); this.lay(); return; }
     if (did.kind === 'comes') { void this.comeIn(word, did.guest); return; }
-    if (did.kind === 'theirs') { this.lay(word); this.pose(who, 'cheer', 1500); this.hop(who, 1.5); sfx.play('cheer'); void speech.say('word_' + word); return; }
+    if (did.kind === 'theirs') { this.lay(word); this.pose(who, 'cheer', 1500); this.hop(who, 1.5); sfx.play('cheer'); void voice.answer('word_' + word); return; }
     // DADA on Ba: she reads it, points across, and the tag goes to the right person.
-    this.pose(who, who === 'ba' ? 'huh' : 'squint', 800); void speech.say('word_' + word);
+    this.pose(who, who === 'ba' ? 'huh' : 'squint', 800); void voice.answer('word_' + word);
     this.later(() => { this.pose(who, 'ordering', 1200); sfx.play(laughFor(who)); }, 800);
     this.later(() => { this.pose(did.to, 'cheer', 1500); this.hop(did.to, 1.4); }, 1500);
     this.lay(word);
   }
   /** She wrote MAMA, so Mama comes. One visitor at a time. */
   async comeIn(word, who) {
-    if (this.state.guest?.who === who) { this.pose(who, 'cheer', 1400); this.hop(who, 1.4); void speech.say('word_' + word); this.lay(word); return; }
+    if (this.state.guest?.who === who) { this.pose(who, 'cheer', 1400); this.hop(who, 1.4); void voice.answer('word_' + word); this.lay(word); return; }
     this.sendHome(); this.state.guest = { word, who }; this.state.did = note(this.state.did, { what: 'word', who, word }); void saveBa(this.state); this.lay();
     sfx.play('knock'); for (const h of HOSTS) if (!this.state.worn[h]) this.pose(h, 'looking', 900);
     await this.wait(750); if (this.state.guest?.who !== who) return;
-    sfx.play('door'); this.addPerson(who, { here: false }); void speech.say('word_' + word);
+    sfx.play('door'); this.addPerson(who, { here: false }); void voice.answer('word_' + word);
     await this.wait(900); if (this.state.guest?.who !== who) return;
     this.pose(who, 'cheer', 1500); this.hop(who); sfx.play(sfx.familyCue(who)); for (const h of HOSTS) if (!this.state.worn[h]) this.hop(h);
   }
@@ -373,8 +383,8 @@ class BaRoom {
   /** Said twice at most, like everything here. */
   async sayWish() {
     const w = this.wish; if (!w) return; const key = w.kind === 'food' ? 'ba_say_offer' : w.kind === 'word' ? 'find_' + w.word : w.kind === 'write' ? 'wr_' + w.word : 'ba_ask_' + w.kind, times = this.told.get(key) || 0; if (times >= 2) return; this.told.set(key, times + 1);
-    const own = await hasOwnLine(key); if (!this.alive || this.wish !== w) return;
-    if (own) void speech.say(key); else if (w.word) void speech.say('word_' + w.word);
+    const own = await hasOwnLine(key); if (!this.alive || this.mandir || this.wish !== w) return;
+    if (own) void voice.answer(key); else if (w.word) void voice.answer('word_' + w.word);
   }
   /** Did she do what they wanted? Then a moment to enjoy it, and only then the next thing. */
   granted(kind, after = 2600) {
@@ -552,7 +562,7 @@ class BaRoom {
     // Ba counts. The number stands up where the flower landed; her own voice when it is recorded.
     const num = Object.assign(make('b', 'nb-count'), { textContent: String(n) }); const at = this.box(slot); Object.assign(num.style, { left: at.x + at.w / 2 + 'px', top: at.y + at.h + 'px' }); this.root.append(num);
     this.root.querySelectorAll('.nb-count').forEach(old => { if (old !== num) old.remove(); }); this.later(() => num.remove(), 1100);
-    void speech.say('gu_count_' + n, { counter: 'ba' });
+    void voice.count(n, { counter: 'ba' });
     this.setCount('ba');
     this.toran.setAttribute('aria-label', n + ' of 20 marigolds');
     if (n === TEN) { this.later(() => { this.toran.classList.add('is-done'); this.petals(0, 50); this.pose('ba', 'garba', 2600); this.hop('ba', 1.2); sfx.play('cheer'); void this.say('ten'); }, 1000); this.later(() => this.toran.classList.remove('is-done'), 4000); this.granted('flowers', 4200); }
@@ -615,7 +625,7 @@ class BaRoom {
     if (this.mandir) return this.waitingPlate();
     this.savedPlate?.remove(); this.root.classList.remove('has-prasad'); this.dream?.remove(); this.dream = null;
     this.basket.hidden = true; this.hand.hidden = true;
-    speech.cancel(); clearTimeout(this.asking);
+    voice.leave(); clearTimeout(this.asking);
     this.prasad = sharePrasad(this, pending.turn, () => {
       this.prasad = null;
       if (!this.granted('puja', 1600)) this.ask();
@@ -624,24 +634,19 @@ class BaRoom {
   async toMandir() {
     if (this.mandir || this.offering || !this.alive) return;
     for (const who of [...this.people.keys()]) this.setDown(who);
-    speech.cancel(); clearTimeout(this.asking); clearInterval(this.idling); this.hand.hidden = true;
-    const from = this.shrine.getBoundingClientRect(); this.mandir = openMandir(this.host, () => this.fromMandir(), { from, after: () => this.toPrasad(), pending: turn => this.plateFor(turn) });
+    voice.leave(); clearTimeout(this.asking); clearInterval(this.idling); this.hand.hidden = true;
+    const from = this.shrine.getBoundingClientRect(); this.mandir = openMandir(this.host, () => this.fromMandir(), { from, after: () => this.toPrasad(), pending: turn => this.plateFor(turn), waiting: () => this.state.prasad?.turn });
     const stage = this.host.querySelector('.mandir-room'); paintWayBack(stage?.querySelector('.mandir-back'), 'ba-room'); this.hers = herMandir(stage);
-    // A plate is waiting even if a break falls between the end of aarti and the door.
+    // Completed only after the journal, puja, garland and house agree.
     stage?.addEventListener('puja-finished', e => {
-      this.state.prasad = { day: session.today(), turn: e.detail.turn, guest: this.state.guest?.who || null, at: 0, last: '' };
-      const day = session.today(), prior = this.state.did.find(n => n.what === 'aarti' && session.today(n.at) === day);
-      if (!prior) this.state.did = note(this.state.did, { what: 'aarti', trail: e.detail.trail });
-      else if (!prior.trail?.length && e.detail.trail?.length) prior.trail = e.detail.trail;
-      void saveBa(this.state);
-    });
-    // The aarti is finished: once a day it goes in her book.
-    if (stage && !stage.classList.contains('mandir-complete')) new MutationObserver((_, eye) => { if (!stage.classList.contains('mandir-complete')) return; eye.disconnect(); if ((this.state.did || []).some(n => n.what === 'aarti' && session.today(n.at) === session.today())) return; this.state.did = note(this.state.did, { what: 'aarti' }); void saveBa(this.state); }).observe(stage, { attributes: true, attributeFilter: ['class'] });
+      this.state.prasad = e.detail.state.prasad;
+      this.state.did = e.detail.state.did;
+    }, { once:true });
     this.later(() => { if (this.mandir) this.root.hidden = true; }, this.calm ? 0 : 560);
   }
   /** Puja and its surprises are over and there is prasad: they go back for it together, once her hand is off the glass. */
   plateFor(turn) {
-    return plateReady(this.state.prasad, turn, session.today());
+    return plateReady(this.state.prasad, turn, this.state.prasad?.day);
   }
   toPrasad() {
     if (!this.plateFor(Number(this.host.querySelector('.mandir-room')?.dataset.done))) return false;
@@ -651,15 +656,15 @@ class BaRoom {
     const go = () => {
       if (!current || this.mandir !== current) return;
       if (current.holding()) this.later(go, 260);
-      else this.fromMandir();
+      else this.fromMandir(true);
     };
     this.later(go, 650); return true;
   }
-  fromMandir() {
+  fromMandir(share = false) {
     if (!this.mandir || this.mandir.holding()) return; sfx.play('door'); const finished = Number(this.host.querySelector('.mandir-room')?.dataset.done) || 0; this.root.hidden = false; if (this.plateFor(finished)) { this.dream?.remove(); this.dream = null; this.basket.hidden = true; } this.hers?.stop();
     this.mandir.close({ to: this.shrine.getBoundingClientRect() }); this.mandir = this.bringing = null; this.idle(); if (!this.plateFor(finished)) { this.slots = null; this.lay(); } // she came back before it was done: the thali lies there again
-    // The aarti is done, so there is prasad, once for each puja.
-    if (this.plateFor(finished)) {
+    // The back door keeps the plate on the rug, even after a story.
+    if (share && this.plateFor(finished)) {
       this.later(() => this.bringPlate(), this.calm ? 30 : 460);
     } else if (this.state.prasad) this.waitingPlate();
     else if (this.direct && !this.wish) this.ask({ first: true, quiet: 1200 });
@@ -701,12 +706,11 @@ class BaRoom {
 
   back() {
     if (this.mandir) { this.fromMandir(); return; }
-    const christmas = this.root?.querySelector('.fh-xmas-back'); if (christmas) { christmas.click(); return; }
     void router.go('map', {}, { dir: 'right' });
   }
   stop() {
     this.alive = false; clearInterval(this.idling); this.rider?.destroy(); this.rider = null; removeEventListener('resize', this.turned); for (const id of this.timers) clearTimeout(id); this.hers?.stop(); this.mandir?.close(); this.mandir = null; for (const url of this.urls) URL.revokeObjectURL(url);
-    this.home?.destroy?.(); this.mute?.destroy?.(); speech.cancel(); this.host.classList.remove('family-home', 'next-ba-host');
+    this.home?.destroy?.(); this.mute?.destroy?.(); voice.leave(); this.host.classList.remove('family-home', 'next-ba-host');
   }
 }
 

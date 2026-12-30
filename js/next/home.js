@@ -10,7 +10,7 @@ import { addScenery, prefersReducedMotion } from '../world/scene.js';
 import { touchTheScene } from '../world/pip.js';
 import { openValleyDoor, paintingsDecoded } from '../world/screens/map.js';
 import { VALLEY_DOORS, VALLEY_THINGS } from '../world/valley-places.js';
-import { christmasActive, halloweenActive, seasonNow, snowySeason, valleyLandscape } from '../data/season.js';
+import { christmasActive, halloweenActive, seasonNow, snowySeason, uttarayanActive, valleyLandscape } from '../data/season.js';
 import { isPreviewRouteEnabled } from '../data/preview-access.js';
 import { valleyProfile } from '../data/valley-profiles.js';
 import { PHRASES } from '../data/phrases.js';
@@ -132,6 +132,7 @@ export const home = {
     this.addCaller();
     this.addParty();
     this.addMoon();
+    this.addKite();
     this.hangPictures();
     if (made || this._open('draw-along') || BEND_PLACES.some(p => this._open(p.route))) this.buildScene('bend', BEND_PLACES);
     // Her actual drawing also lives on the board, the line, and the green.
@@ -195,7 +196,7 @@ export const home = {
     this._stages = all.sort((a, b) => (b.id === it.party) - (a.id === it.party)); // the one to do is the big one
     // One caller at a time: her customer stands at the counter while the shop is the thing to do. Else he has gone in out of the cold.
     this._waits = it.id === 'shop'; this._here = { customer: this._waits ? this._guest : '', guest: who || '', caller: it.face?.who || '', party: this._stages[0]?.id || '', also: this._stages[1]?.id || '' };
-    this._cast = cast(this._here); // Neither the retired garden nor the old roof gets a visitor.
+    this._cast = cast({ ...this._here, january: this._open('ba-roof') && uttarayanActive() });
   },
   /** The painted ones who come and go: whose party it is, Chellar in his basket, Bear on his bridge. */
   seat() {
@@ -394,6 +395,38 @@ export const home = {
     // The customer and the counter are one doorway, including the first tap
     // through the cover and switch navigation.
     shop.append(button); this._customer = button;
+  },
+  // January's way in is visible even before the first visit to Ba's house.
+  // The moon still has its own sky. Nothing is perched on the mandir.
+  addKite() {
+    const who = this._cast.roof;
+    if (!who) return;
+    const scene = this._scenes[0], door = node('button', 'next-patang');
+    door.type = 'button'; door.setAttribute('aria-label', 'Fly a kite on the roof');
+    const spool = who === 'dada' ? 'kite-spool' : 'kite-cheer';
+    const flyer = pictureOf(ART + 'people/' + who + '/' + spool + '.webp', 'next-flyer');
+    const paper = pictureOf(ART + 'january/patang-red.webp', 'next-sail');
+    const thread = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    thread.setAttribute('viewBox', '0 0 100 100'); thread.setAttribute('preserveAspectRatio', 'none');
+    thread.setAttribute('aria-hidden', 'true');
+    const string = document.createElementNS(thread.namespaceURI, 'path');
+    string.setAttribute('d', 'M 27 63 Q 56 56 72 25');
+    string.setAttribute('fill', 'none'); string.setAttribute('stroke', '#633b27');
+    string.setAttribute('stroke-width', '1.6'); string.setAttribute('vector-effect', 'non-scaling-stroke');
+    thread.append(string); door.append(thread, flyer, paper);
+    scene.field.append(door); scene.doors.push(door);
+    this._spots.push({ scene: 'home', id: 'roof', el: door });
+    this.answerTaps(door, { id: 'roof', route: 'ba-roof', sound: 'whoosh' }, null, paper);
+    // The preview is optional. Keep the red sail until all the paper has loaded.
+    void import('./kites/save.js').then(async ({ loadRoof }) => {
+      const latest = (await loadRoof()).kites[0];
+      if (!latest || !paper.isConnected) return;
+      const white = pictureOf(ART + 'next/kites/white.webp');
+      const [{ kiteImage }] = await Promise.all([import('./kites/studio.js'), white.decode()]);
+      if (!paper.isConnected) return;
+      const sail = kiteImage({ white }, latest); sail.className = 'next-sail';
+      paper.replaceWith(sail);
+    }).catch(() => {});
   },
   /** Somebody who lives at Ba's and is not already standing about outside. */
   atBasWindow() { return { ba: 'characters/family_grandma_idle.webp', dada: 'characters/family_grandpa_idle.webp', hiralba: 'people/hiralba/wave.webp' }[this._cast.window]; },
@@ -643,7 +676,8 @@ export const home = {
     root.dataset.page = pageName; const aside = this._caller && !root.classList.contains('is-night') || this._stages?.length === 1 && this._today?.kind !== 'party'; // only the stage that is the thing to do stands in the middle
     for (const spot of this._spots) {
       const sheet = page[spot.scene] || null;
-      const wanted = sheet ? sheet[(aside && ASIDE[spot.id]) || STANDS_FOR[spot.id] || spot.id] : gridSpot(page, spot.index);
+      const sky = spot.id === 'moon' && this._cast.roof && sheet?.winterMoon;
+      const wanted = sky || (sheet ? sheet[(aside && ASIDE[spot.id]) || STANDS_FOR[spot.id] || spot.id] : gridSpot(page, spot.index));
       if (!wanted) { spot.el.hidden = true; continue; }
       const { x, y, w, h } = placeOn(page, wanted, width, height);
       Object.assign(spot.el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px', zIndex: String(2 + Math.round(wanted.foot / page.h * 100)) });

@@ -1,6 +1,6 @@
 // A rangoli on Ba's step (route `rangoli`). She pours one petal and it goes all the way round,
 // so her own wobbly line is what the whole flower is made of. Ba starts with dots and she joins
-// them; later there are none. Then diyas, the evening, everybody walking round it, and a cat.
+// them; later just a few. On her own day they are only an invitation. Then diyas, the evening, everybody walking round it, and a cat.
 // Nothing is ever right or wrong here. The broom takes a line back, or sweeps the step clean.
 import router, { homeButton, muteButton } from '../../world/router.js';
 import { paintWayBack } from '../../world/way-back.js';
@@ -8,6 +8,8 @@ import { whenFree } from '../asks.js';
 import settings from '../../state/settings.js';
 import bus from '../../world/bus.js';
 import session from '../../state/session.js';
+import * as voice from '../voice.js';
+import { joinedDots } from './join.js';
 import speech from '../../audio/speech.js';
 import sfx from '../../audio/sfx.js';
 import { Patience } from '../patience.js';
@@ -42,7 +44,7 @@ class Step {
   /** One calm voice, at most once for any one thing, never while her hand is moving. */
   async say(key) {
     if (this.said.has(key) || this.live || performance.now() < this.busyUntil || speech.isSpeaking?.()) return;
-    this.said.set(key, true); await speech.say(key);
+    this.said.set(key, true); await (key === 'rg_round' ? voice.answer(key) : voice.hint(key));
   }
 
   async start() {
@@ -101,33 +103,47 @@ class Step {
 
   begin() {
     const p = nextPattern(this.s.made); this.now = { v: 1, at: Date.now(), fold: p.fold, own: p.own, pattern: p.n, done: false, lit: false, ring: 0, marks: [] }; this.s.now = this.now; this.asked = 0; this.repaint(); this.setLamps(); this.setNight(0); this.lamp.hidden = true;
-    this.later(() => { if (p.own) { this.dots = []; this.say('rg_own'); this.hopBa(); } else { this.layRing(); this.later(() => this.say('rg_dots'), 900); } }, 600); this.save();
+    this.later(() => { if (p.own) { this.offerDots(); this.say('rg_own'); } else { this.layRing(); this.later(() => this.say('rg_dots'), 900); } }, 600); this.save();
   }
   /** She is back: it is still here. The lamps have gone out, and it can be lit, mended, or swept. */
-  back() { this.now.lit = false; this.setLamps(); if (this.now.done) return; if (!this.now.own) this.layRing(); this.lampReady(); }
+  back() { this.now.lit = false; this.setLamps(); if (this.now.done) { this.mend(); return; } if (!this.now.own) this.layRing(); else this.offerDots(); this.lampReady(); }
+  offerDots() {
+    this.dots = [];
+    const far = reachOf(this.now);
+    if (far < 420 && !this.live) this.setDots(ringOnAsk(far, this.s.made % 8));
+  }
   rings() { return this.now.own ? [] : this.pattern.rings; }
   layRing() {
     const ring = this.rings()[this.now.ring]; if (!ring) { this.dots = []; this.lampReady(); return; } this.setDots(ring);
   }
   setDots(ring, slices = null) {
-    const all = ringDots(ring, this.now.fold), rung = slices ? 0 : this.s.rung; this.ring = ring; this.full = all;
+    const all = ringDots(ring, this.now.fold), rung = slices || ['snail','curl'].includes(ring[0]) ? 0 : Math.min(3,this.s.rung);
+    // Even the last petal needs three distinct points to be a shape.
+    this.isLoop = Math.hypot(all[0].x-all.at(-1).x,all[0].y-all.at(-1).y)<4;
+    this.joinStart = this.now.own || slices ? this.now.marks.length : 0; this.ring = ring; this.full = all;
     this.dots = dotsShown(all, rung).filter((d, i, a) => i === 0 || Math.hypot(d.x - a[0].x, d.y - a[0].y) > 4).map((d, i) => ({ ...d, at: performance.now() + i * 90, on: false })); this.only = slices; this.note = 0;
-    this.dots.forEach((_, i) => this.later(() => pluck(i, .35), i * 90)); this.hopBa();
+    this.checkLine();
+    this.dots.forEach((_, i) => this.later(() => { if (!this.live) pluck(i, .35); }, i * 90));
+    if (!this.live) this.hopBa();
   }
-  onto(p, dot, reach = 38) { const list = this.only || Array.from({ length: this.now.fold }, (_, k) => k); return list.some(k => { const d = turn(dot, k, this.now.fold); return Math.hypot(p.x - d.x, p.y - d.y) <= reach; }); }
 
   // ------------------------------------------------------------------ her hand
   at(pt) { const d = this.L.round.d; let x = pt.x / d * 1000, y = pt.y / d * 1000; const r = Math.hypot(x - MID, y - MID); if (r > RIM) { x = MID + (x - MID) * RIM / r; y = MID + (y - MID) * RIM / r; } return { x, y, out: r - RIM }; }
   down(pt) {
-    this.stir(); const p = this.at(pt); if (p.out > 60 || this.busy) return; speech.cancel?.();
-    this.busyUntil = 0; this.live = { k: 'line', c: this.colour, w: WIDTH, p: [[p.x, p.y]] }; this.handTurn = (this.handTurn || 0) + 1; this.play('colour_trail'); this.touch(p); this.pourAt(p);
+    this.stir(); const p = this.at(pt); if (p.out > 60 || this.busy) return; voice.handDown();
+    this.busyUntil = 0; this.live = { k: 'line', c: this.colour, w: WIDTH, p: [[p.x, p.y]] }; this.handTurn = (this.handTurn || 0) + 1; this.play('colour_trail'); this.pourAt(p);
   }
   move(pt) {
     if (!this.live) return; const p = this.at(pt), l = this.live.p.at(-1); if (Math.hypot(p.x - l[0], p.y - l[1]) < 3.5) return;
-    this.live.p.push([p.x, p.y]); this.ink(); this.touch(p); this.pourAt(p); this.play('colour_trail');
+    this.live.p.push([p.x, p.y]); this.ink(); this.pourAt(p); this.play('colour_trail');
   }
   ink() { const p = this.live.p.slice(-3); if (p.length > 1) paintLine(this.units(this.ng), { ...this.live, p }, this.live.p.length); }
-  touch(p) { for (const d of this.dots) if (!d.on && this.onto(p, d)) { d.on = true; d.lit = performance.now(); pluck(this.note++, .7); } }
+  checkLine() {
+    if (!this.dots.length) return false;
+    const {joined,seen} = joinedDots(this.dots,this.now.marks.slice(this.joinStart),this.now.fold,this.isLoop,this.only);
+    this.dots.forEach((d,i) => { d.on = seen.includes(i); });
+    return joined;
+  }
   up(info = {}) {
     sfx.stopScratch?.(); const live = this.live; if (!live) return; this.live = null; this.clear(this.ng); if (info.discarded) return;
     const first = { x: live.p[0][0], y: live.p[0][1] }, long = lengthOf(live.p);
@@ -135,7 +151,7 @@ class Step {
     const inside = this.rubbed(live, long); if (inside) { this.pour(inside, { x: live.p.at(-1)[0], y: live.p.at(-1)[1] }); return; }
     if (this.now.marks.length >= MAX_MARKS) { this.play('shop_thunk'); this.wiggle(this.broom); return; }
     const mark = { k: 'line', c: live.c, w: live.w, p: thin(live.p.map(q => [Math.round(q[0]), Math.round(q[1])])) }; if (this.mending(live.p)) mark.one = true;
-    this.now.marks.push(mark); this.wallsToo(mark); paintLine(this.units(this.g), mark, this.now.marks.length * 31); this.save(); if (!mark.one) this.bloom(mark); else this.play('ink_step'); this.closed(); this.after();
+    this.now.marks.push(mark); this.wallsToo(mark); paintLine(this.units(this.g), mark, this.now.marks.length * 31); this.save(); if (!mark.one) this.bloom(mark); else this.play('ink_step'); this.closed(); this.after(mark);
   }
   /** Rubbing back and forth inside a shape is pouring colour, the way everybody does it. */
   rubbed(live, long) {
@@ -170,11 +186,10 @@ class Step {
         this.burst(turn({ x: mid[0], y: mid[1] }, k, fold), mark.c, counting ? 16 : 8);
         if (audible) pluck(counting ? k : k % 8, counting ? .24 : .5);
       }
-      // Pace only the animation by the voice. Her next stroke cancels speech
-      // immediately and lets the old round finish quietly at normal speed.
+      // Her next stroke leaves the current count intact, then the petals finish quietly.
       if (counting && audible) {
         this.busyUntil = performance.now() + 2400;
-        await Promise.all([this.wait(630), Promise.race([speech.say('gu_count_' + (k + 1)), this.wait(2400)])]);
+        await Promise.all([this.wait(630), Promise.race([voice.count(k + 1, {counter:'ba'}), this.wait(2400)])]);
         if (turnId === this.handTurn) this.busyUntil = performance.now() + 250;
       } else await this.wait(85);
     }
@@ -203,8 +218,11 @@ class Step {
   /** She closed it, so the colour she wanted goes in. */
   closed() { const g = this.gap; if (!g) return; const r = this.region(g.p.x, g.p.y); if (r.closed) { this.gap = null; this.later(() => { if (!this.live) this.pour(r, g.p, g.c); }, this.now.fold * 85 + 120); } }
   /** After anything she does: is Ba's ring joined? Are the lamps ready? */
-  after() {
-    if (this.dots.length && this.dots.every(d => d.on)) {
+  after(mark) {
+    const joined = !!mark && this.checkLine();
+    if (mark && this.now.own && !joined && !this.dots.some(d => d.on)) this.dots = [];
+    if (joined) {
+      voice.newStep();
       const mend = this.only; this.dots = []; this.only = null; this.play('chime'); if (mend) { this.cheer(); return; }
       if (this.ring === this.rings()[this.now.ring]) { this.now.ring++; this.joined = (this.joined || 0) + 1; } this.save(); this.say('rg_round');
       this.later(() => { if (!this.dots.length && !this.now.done) this.layRing(); }, this.poured ? 1700 : 5200); if (!this.poured) this.later(() => this.showPour(), 2600);
@@ -240,7 +258,7 @@ class Step {
   }
   handAt(frames, ms) { this.hand.hidden = false; const f = frames.map(([x, y, down, offset]) => ({ transform: `translate(${x}px,${y}px) scale(${down ? .86 : 1})`, opacity: 1, ...(offset != null ? { offset } : {}) })); f[0].opacity = 0; f.at(-1).opacity = 0; if (calm()) { this.hand.style.transform = f[1].transform; this.later(() => { this.hand.hidden = true; }, 1200); return; } const a = this.hand.animate(f, { duration: ms, easing: 'linear' }); a.finished.then(() => { this.hand.hidden = true; }).catch(() => {}); }
   showJoin() {
-    const from = Math.max(0, this.dots.findIndex(d => !d.on)), start = this.dots[from]?.i ?? 0, k = this.only?.[0] || 0, path = pathThrough(this.full, 10, ringRuns(this.ring) ? this.now.fold : 0).slice(start * 10).map(p => this.page(turn(p, k, this.now.fold)));
+    const start = 0, k = this.only?.[0] || 0, path = pathThrough(this.full, 10, ringRuns(this.ring) ? this.now.fold : 0).slice(start * 10).map(p => this.page(turn(p, k, this.now.fold)));
     if (path.length > 3) this.handAt([[path[0].x, path[0].y, false], ...path.filter((_, i) => i % 3 === 0).map(p => [p.x, p.y, true]), [path.at(-1).x, path.at(-1).y, false]], 1500 + path.length * 16); this.dots.forEach(d => { if (!d.on) d.lit = performance.now(); });
   }
   /** A first petal on an empty floor, poured by the hand from the middle out and back. */
@@ -265,14 +283,14 @@ class Step {
       move: (p, h) => { const l = h.path.at(-1); if (Math.hypot(p.x - MID, p.y - MID) > 580 || (l && Math.hypot(p.x - l[0], p.y - l[1]) < 12)) return; h.path.push([Math.round(p.x), Math.round(p.y)]); for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) h.seen.add(Math.floor(p.x / 70 + x * .8) + ',' + Math.floor(p.y / 70 + y * .8)); this.brush(h.path.slice(-2)); if (h.path.length % 5 === 1) this.play('broom'); },
       end: (p, h, cancelled) => {
         if (!h.far) { this.undo(); return; } if (!h.path?.length || cancelled) { this.repaint(); return; }
-        if (h.seen.size > 62) { this.sweepAway(); return; } this.now.marks.push({ k: 'wipe', w: 130, p: thin(h.path, 6) }); this.save(); this.repaint();
+        if (h.seen.size > 62) { this.sweepAway(); return; } this.now.marks.push({ k: 'wipe', w: 130, p: thin(h.path, 6) }); this.checkLine(); this.save(); this.repaint();
       } });
   }
   brush(p) { for (const g of [this.cg, this.g]) { this.units(g); g.save(); g.globalCompositeOperation = 'destination-out'; g.lineCap = 'round'; g.lineWidth = 125; g.strokeStyle = 'rgba(0,0,0,.72)'; g.beginPath(); g.moveTo(...p[0]); g.lineTo(...p.at(-1)); g.stroke(); g.restore(); } const last = this.now.marks.filter(m => m.c); if (last.length) this.burst({ x: p.at(-1)[0], y: p.at(-1)[1] }, last[Math.floor(Math.random() * last.length)].c, 4); }
   /** One tap takes back the last thing she poured. */
   undo() {
     if (this.now.done && !this.now.marks.some((m, i) => m.k === 'line' && m.one)) { this.showSweep(); return; } const i = this.now.marks.findLastIndex(m => ['line', 'fill', 'patch', 'wipe', 'flower'].includes(m.k)); if (i < 0) { this.wiggle(this.broom); return; }
-    const m = this.now.marks[i]; this.now.marks = this.now.marks.slice(0, i).concat(this.now.marks.slice(i + 1).filter(x => x.k === 'diya')); if (m.c && m.p) this.burst({ x: m.p[0][0], y: m.p[0][1] }, m.c, 12); this.play('broom'); this.repaint(m.k === 'patch' ? 'colour' : m.k === 'wipe' ? 'all' : 'lines'); this.save(); this.lampReady();
+    const m = this.now.marks[i]; this.now.marks = this.now.marks.slice(0, i).concat(this.now.marks.slice(i + 1).filter(x => x.k === 'diya')); if (m.c && m.p) this.burst({ x: m.p[0][0], y: m.p[0][1] }, m.c, 12); this.play('broom'); this.repaint(m.k === 'patch' ? 'colour' : m.k === 'wipe' ? 'all' : 'lines'); this.checkLine(); this.save(); this.lampReady();
   }
   sweepAway() {
     const old = this.now; if (old.done || linesIn(old) >= 3) this.s.kept = [...this.s.kept, { ...old }].slice(-KEPT); const all = old.marks.filter(m => m.c); for (let i = 0; i < 90 && !calm(); i++) this.burst({ x: MID + (Math.random() - .5) * 800, y: MID + (Math.random() - .5) * 800 }, all.length ? all[i % all.length].c : 'white', 2);
@@ -292,7 +310,7 @@ class Step {
   }
   async keepFlower(n) {
     n.classList.remove('is-held'); const to = this.L.pile, x = parseFloat(n.style.left), y = parseFloat(n.style.top), more = this.s.flowers < MOST_FLOWERS; if (more) { this.s.flowers++; this.save(); }
-    await this.anim(n, [{ translate: '0 0' }, { translate: `${(to.x - x) / 2}px ${(to.y - y) / 2 - 50}px`, offset: .5 }, { translate: `${to.x - x}px ${to.y - y}px`, scale: '.7' }], 420, 'ease-in-out'); n.remove(); if (!this.alive) return; this.showPile(); this.play('place'); if (more && !this.live) void speech.say('gu_count_' + this.s.flowers); else this.play('giggle');
+    await this.anim(n, [{ translate: '0 0' }, { translate: `${(to.x - x) / 2}px ${(to.y - y) / 2 - 50}px`, offset: .5 }, { translate: `${to.x - x}px ${to.y - y}px`, scale: '.7' }], 420, 'ease-in-out'); n.remove(); if (!this.alive) return; this.showPile(); this.play('place'); if (more && !this.live) void voice.count(this.s.flowers, {counter:'ba'}); else this.play('giggle');
   }
   layFlower(p, r) {
     if (r > 462) { p = { x: MID + (p.x - MID) * 462 / r, y: MID + (p.y - MID) * 462 / r }; } const mark = { k: 'flower', x: Math.round(p.x), y: Math.round(p.y) }; this.now.marks.push(mark); this.save(); const run = this.run, i = this.now.marks.length - 1; paintFlower(this.units(this.g), mark.x, mark.y, 31, i); this.play('place'); pluck(0, .5);
@@ -401,12 +419,12 @@ class Step {
   // ------------------------------------------------------------------ dots, falling powder, flicker
   tick(now) {
     if (!this.alive) return; this.frame = requestAnimationFrame(t => this.tick(t)); if (document.hidden) return; const g = this.ag, dt = Math.min(40, now - (this.last || now)); this.last = now; const busy = this.bits.length || this.dots.length || this.gap || this.wasBusy; if (busy) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.air.width, this.air.height); this.units(g, 1); }
-    for (const d of this.dots) { if (now < d.at) continue; const pop = Math.min(1, (now - d.at) / 180), first = d === this.dots.find(x => !x.on); for (const k of this.only || Array.from({ length: this.now.fold }, (_, i) => i)) { const p = turn(d, k, this.now.fold), front = k === (this.only?.[0] ?? 0); if (d.on) continue; const beat = first && front ? 1 + Math.sin(now / 190) * .22 : 1; g.globalAlpha = front ? 1 : .5; g.fillStyle = first && front ? '#ffe37a' : '#fff8ee'; g.beginPath(); g.arc(p.x, p.y, (front ? 12.5 : 8) * pop * beat, 0, TAU); g.fill(); } } g.globalAlpha = 1;
+    for (const d of this.dots) { if (now < d.at) continue; const pop = Math.min(1, (now - d.at) / 180), first = d === this.dots.find(x => !x.on); for (const k of this.only || Array.from({ length: this.now.fold }, (_, i) => i)) { const p = turn(d, k, this.now.fold), front = k === (this.only?.[0] ?? 0); if (d.on) continue; const beat = first && front && !calm() && now-d.at<4000 ? 1 + Math.sin(now / 190) * .22 : 1; g.globalAlpha = front ? 1 : .5; g.fillStyle = first && front ? '#ffe37a' : '#fff8ee'; g.beginPath(); g.arc(p.x, p.y, (front ? 12.5 : 8) * pop * beat, 0, TAU); g.fill(); } } g.globalAlpha = 1;
     if (this.gap && now > this.gap.at) for (const e of this.gap.ends) { g.fillStyle = '#ffe37a'; g.strokeStyle = '#7d3f2f'; g.lineWidth = 4; g.beginPath(); g.arc(e.x, e.y, 15 * (1 + Math.sin(now / 170) * .22), 0, TAU); g.fill(); g.stroke(); }
     this.bits = this.bits.filter(b => now - b.born < b.life); for (const b of this.bits) { b.x += b.vx * dt; b.y += b.vy * dt; g.globalAlpha = Math.max(0, 1 - (now - b.born) / b.life); g.fillStyle = POWDERS[b.c][0]; g.fillRect(b.x, b.y, b.s, b.s); } g.globalAlpha = 1; this.wasBusy = this.bits.length || this.dots.length || this.gap;
     if (this.dark > .02 && this.lamps.some(l => l.lit) && now - (this.flick || 0) > 95 && !calm()) { this.flick = now; this.drawShade(now); }
   }
-  stop() { this.alive = false; cancelAnimationFrame(this.frame); clearInterval(this.idle); for (const t of this.timers) clearTimeout(t); this.observer?.disconnect(); this.offPen?.(); this.pen?.destroy?.(); this.home?.destroy?.(); this.mute?.destroy?.(); sfx.stopScratch?.(); speech.cancel?.(); if (this.now) this.save(); this.root?.remove(); this.host.classList.remove('rg-host'); }
+  stop() { this.alive = false; cancelAnimationFrame(this.frame); clearInterval(this.idle); for (const t of this.timers) clearTimeout(t); this.observer?.disconnect(); this.offPen?.(); this.pen?.destroy?.(); this.home?.destroy?.(); this.mute?.destroy?.(); sfx.stopScratch?.(); voice.leave(); if (this.now) this.save(); this.root?.remove(); this.host.classList.remove('rg-host'); }
 }
 
 let step = null;
