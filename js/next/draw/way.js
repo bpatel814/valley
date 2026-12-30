@@ -105,21 +105,32 @@ class Heap {
  *   crosses    Bear can get all the way over
  *   path       where his feet go, from his edge; ends on the far bank, or where it stops
  *   tip        the end of that path when it stops short
- *   gap        [from, to]: the piece still missing, as short as it can be
+ *   gap        [from, to]: the piece still missing on the attempted path
+ *   bestGap    with newest, the shortest gap if he tried a different path
  *   why        '' | 'blank' | 'short' | 'near' (it holds on the far side only) | 'middle'
  *              | 'wet' | 'loose' | 'knot'
  */
-export function readWay(lines) {
+export function readWay(lines, { newest = false } = {}) {
   const read = (lines || []).map(readLine);
   const kinds = read.map(r => r.tap ? 'tap' : r.knot ? 'knot' : 'loose');
   const solid = read.map((r, i) => kinds[i] === 'loose' ? i : -1).filter(i => i >= 0);
+  const last = read.length - 1;
+  let independent = newest && last > 0 && kinds[last] === 'loose' &&
+    read[last].pts.some(p => toBank(p, 0) <= WAY.reach);
   // Pieces that touch each other, joined where they come nearest and at their ends.
   const links = new Map(), at = (s, i) => s * 100000 + i;
   const link = (a, b, cost) => { (links.get(a) || links.set(a, []).get(a)).push([b, cost]); (links.get(b) || links.set(b, []).get(b)).push([a, cost]); };
   for (let m = 0; m < solid.length; m++) for (let n = m + 1; n < solid.length; n++) {
     const s = solid[m], t = solid[n], A = read[s].pts, B = read[t].pts;
     let best = [Infinity, 0, 0];
-    A.forEach((p, i) => B.forEach((q, j) => { const d = far(p, q); if (d < best[0]) best = [d, i, j]; }));
+    A.forEach((p, i) => B.forEach((q, j) => {
+      const d = far(p, q);
+      if (d < best[0]) best = [d, i, j];
+      // Two ways can start at the same bank. Keep them together once
+      // they join out over the river, even if they also meet at his feet.
+      if (independent && t === last && d <= WAY.join &&
+        toBank(p, 0) > WAY.reach && toBank(q, 0) > WAY.reach) independent = false;
+    }));
     if (best[0] > WAY.join) continue;
     link(at(s, best[1]), at(t, best[2]), best[0]);
     for (const [P, Q, ps, qs] of [[A, B, s, t], [B, A, t, s]]) for (const end of [0, P.length - 1]) {
@@ -166,10 +177,22 @@ export function readWay(lines) {
     const to = others.reduce((best, id) => { const d = toBank(spot(id), 0); return d < best[0] ? [d, id] : best; }, [Infinity, 0])[1];
     return { ...base, why: 'near', gap: [[0, 0], spot(to)] };
   }
-  let best = [Infinity, ends[0], [1, 0]];
   const thin = (list, n) => list.length > n ? list.filter((_, i) => i % Math.ceil(list.length / n) === 0) : list;
-  for (const id of ends) { const p = spot(id), d = far(p, [1, 0]); if (d < best[0]) best = [d, id, [1, 0]]; }
-  for (const id of thin(ends, 400)) for (const other of thin(others, 400)) { const d = far(spot(id), spot(other)); if (d < best[0]) best = [d, id, spot(other)]; }
+  const farSide = thin(others, 400);
+  function closest(choices) {
+    let best = [Infinity, choices[0], [1, 0]];
+    for (const id of choices) { const d = far(spot(id), [1, 0]); if (d < best[0]) best = [d, id, [1, 0]]; }
+    for (const id of thin(choices, 400)) for (const other of farSide) { const d = far(spot(id), spot(other)); if (d < best[0]) best = [d, id, spot(other)]; }
+    return best;
+  }
+  let best = closest(ends);
+  if (independent && Math.floor(best[1] / 100000) !== last) {
+    const fresh = ends.filter(id => Math.floor(id / 100000) === last);
+    if (fresh.some(id => spot(id)[0] > WAY.tap)) {
+      base.bestGap = [spot(best[1]), best[2]];
+      best = closest(fresh);
+    }
+  }
   const tip = spot(best[1]), path = [[0, 0], ...steps(best[1])];
   // Did it stop, or did it go under? Look just past where he had to stop.
   const s = Math.floor(best[1] / 100000), i = best[1] % 100000;

@@ -51,6 +51,8 @@
   margin-top: -16px;
   background: linear-gradient(180deg, #e6f4ff 85%, rgba(230, 244, 255, 0));
 }
+/* Keep Home beside the iPad fullscreen exit and above the scrolling rows. */
+html[data-ipad-chrome="fullscreen"] .rv-head { padding-left: 96px; }
 /* The game's own Home button: mint circle, house, "Home" under it. */
 .rv-parent .rv-home-back { --btn: 84px; flex: none; grid-template-rows: minmax(0, 1fr) auto; padding: 6px 4px 8px; gap: 1px; color: var(--ink); border: 0; cursor: pointer; touch-action: manipulation; }
 .rv-parent .rv-home-back > svg { width: 42px; height: 100%; max-height: 42px; min-height: 0; }

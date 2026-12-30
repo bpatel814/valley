@@ -6,14 +6,16 @@ import { today } from '../../state/session.js';
 import { cleanRangoli } from '../rangoli/keep.js';
 import { cleanMarks } from '../shop/save.js';
 import { load, only, things, bookOf, byDay, light } from './gather.js';
+import { crossing } from './road.js';
 
 export const DAY_SAVE = 'next:daybooks:v1', MAX_BOOKS = 14;
 const DAY = /^\d{4}-\d{2}-\d{2}$/, COLOR = /^#[0-9a-f]{6}$/i, WORD = /^[A-Za-z0-9-]{1,40}$/, whole = (n, top = 99) => Math.max(0, Math.min(top, Math.floor(Number(n)) || 0));
-const KINDS = ['birthday', 'doorway', 'glasses', 'rain', 'rocket', 'fire', 'cat', 'shop', 'along', 'way', 'butterfly', 'kite', 'word', 'picture', 'party', 'rangoli', 'clinic', 'boat', 'ba', 'chase'];
+const KINDS = ['birthday', 'doorway', 'glasses', 'rain', 'rocket', 'fire', 'cat', 'shop', 'along', 'way', 'road', 'butterfly', 'kite', 'word', 'picture', 'party', 'rangoli', 'clinic', 'boat', 'ba', 'chase'];
 const marks = list => light((Array.isArray(list) ? list : []).map(m => ({ c: COLOR.test(m?.c) ? m.c : '#d7413b', p: (Array.isArray(m?.p) ? m.p : []).filter(q => Array.isArray(q) && Number.isFinite(q[0]) && Number.isFinite(q[1])).map(q => [Math.max(-9000, Math.min(9000, Math.round(q[0]))), Math.max(-9000, Math.min(9000, Math.round(q[1])))]) })).filter(m => m.p.length));
 function cleanThing(t) {
   if (!t || !KINDS.includes(t.kind) || !(Number(t.at) > 0)) return null; const out = { kind: t.kind, id: String(t.id).slice(0, 60), at: Number(t.at), silly: whole(t.silly), marks: marks(t.marks) };
   for (const [k, v] of Object.entries(t)) { if (k in out) continue; if (typeof v === 'boolean') out[k] = v; else if (typeof v === 'number' && Number.isFinite(v)) out[k] = v; else if (typeof v === 'string' && (v === '' || WORD.test(v) || (k === 'ref' && v.length < 80))) out[k] = v; else if (k === 'own') out.own = marks(v); else if (k === 'rangoli') out.rangoli = cleanRangoli(v); else if (k === 'claws') out.claws = cleanMarks(v); else if (k === 'used' && Array.isArray(v)) out.used = v.filter(x => typeof x === 'string' && WORD.test(x)).slice(0, 6); }
+  if (out.kind === 'road' && !crossing({ stop: out.stop, lap: out.lap, lines: out.marks })) return null;
   return out.kind === 'rangoli' && !out.rangoli ? null : out;
 }
 export function restoredBooks(raw) {

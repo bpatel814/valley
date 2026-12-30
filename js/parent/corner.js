@@ -1,5 +1,7 @@
 import { NEXT_SAVE_KEYS, RELEASE_48_KEYS } from '../next/saves.js';
 import { KITTEN_SAVE, validKitten } from '../next/kitten/save.js';
+import { ROAD_SAVE, recoverChase, validRoad } from '../next/road/book.js';
+import { PAPER, validPaper } from '../next/family/paper.js';
 import { isPreviewRouteEnabled } from '../data/preview-access.js';
 import { playStart } from './play-start.js';
 import { recordingHold } from './recording-hold.js';
@@ -292,6 +294,8 @@ function validRoomInk(key, row) {
   const optional = (raw, field, check) => !Object.hasOwn(raw, field) || check(raw[field]);
   switch (key) {
     case KITTEN_SAVE: return validKitten(row);
+    case ROAD_SAVE: return validRoad(row);
+    case PAPER: return validPaper(row);
     case 'next:kite:v1': return validMarks(row);
     case 'next:wind-kite:v1': return optional(row, 'lines', validInk);
     case 'next:shop-numbers:v1': return optional(row, 'wheels', wheels => Array.isArray(wheels) && wheels.every(w => validInk(w)));
@@ -567,7 +571,14 @@ export async function buildBackup() {
   const savedKv = new Map(snapshot.kv);
   const kv = {};
   for (const key of BACKUP_KV_KEYS) {
-    const value = savedKv.get(key);
+    const value = key === ROAD_SAVE ? recoverChase(savedKv.get(key)) : savedKv.get(key);
+    // A missing row in a complete backup can erase that row on restore.
+    if (key === ROAD_SAVE && (savedKv.has(key) ? !validRoad(value) : db.readLocked('kv',key))) {
+      throw backupImportError("backup-format", "Bear’s Road could not be read. Existing play was kept.");
+    }
+    if (key === PAPER && (savedKv.has(key) ? !validPaper(value) : db.readLocked('kv',key))) {
+      throw backupImportError("backup-format", "The family notes could not be read. Existing play was kept.");
+    }
     if (key === KITTEN_SAVE && (savedKv.has(key) ? !validKitten(value) : db.readLocked('kv', key))) {
       throw backupImportError("backup-format", "The kitten’s painting could not be read. Existing play was kept.");
     }
@@ -683,7 +694,8 @@ async function restoreCheckedBackup(obj) {
   }
   // Reject capacity/format failures before changing any existing child work,
   // settings or progress. Valid neighboring records are still normalized below.
-  const savedKv = backup.kv;
+  const savedKv = { ...backup.kv };
+  if (Object.hasOwn(savedKv, ROAD_SAVE)) savedKv[ROAD_SAVE] = recoverChase(savedKv[ROAD_SAVE]);
   const cleanKv = new Map();
   const known = replacedKeys(obj);
   for (const key of known) {
@@ -2347,7 +2359,7 @@ function build() {
   mirror(time.value, timer.querySelector(".rv-row-hint"));
   const switches = card("Switches", [play.soundOff, timer, ...whereSheLands(), ...play.pens, ...play.hand, h("h3", { class: "rv-h3", text: "Ice cream shop" }), ...play.easy]);
   const top = h("div", { class: "rv-top" }, [
-    h("div", { class: "rv-col" }, [today, growthSection(refreshers), gallerySection(refreshers)]),
+    h("div", { class: "rv-col" }, [growthSection(refreshers), today, gallerySection(refreshers)]),
     h("div", { class: "rv-col" }, [newsSection(), switches]),
   ]);
 

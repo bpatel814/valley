@@ -3,8 +3,8 @@
 // with one drawing gives one page, and a day with nothing gives no book. Pure, except load().
 //
 // A thing: { kind, id, at, silly, who?, marks: [{ c, p: [[x, y]] }], ... }. Marks are whole
-// thousandths. `share` things were drawn across a whole screen and stay in shares of it;
-// everything else is `box`: moved so its middle is 0, 0 and its longer side is 1000.
+// thousandths. `share` things stay in shares of the screen. Road keeps its gap
+// coordinates. Most other pages use a centred box with a longer side of 1000.
 import db from '../../state/db.js';
 import { newestTimes } from '../../state/gallery-newest.js';
 import { today } from '../../state/session.js';
@@ -24,6 +24,7 @@ import { BOAT_SAVE, PLACES } from '../boat-tracks.js';
 import { BA_SAVE, restoredBa } from '../ba/save.js';
 import { COMES } from '../ba/plan.js';
 import { KITE_SAVE, cleanKite } from '../my-kite.js';
+import { ROAD_SAVE, crossings } from './road.js';
 
 const CLINIC_SAVE = 'next:clinic:v1', PARTY_SAVE = 'next:party:v1';      // written by js/next/party; read here as it lies, so either can land first
 export const PAGE_POINTS = 700, MOST = 5;
@@ -59,6 +60,9 @@ export function things(raw = {}, own = 'RAYNA') {
   for (const [id, list] of Object.entries(restoredAlong(raw[ALONG_SAVE]).made)) for (const m of list) add('along', id + '-' + m.at, m.at, id === 'spider' ? 7 : id === 'own' ? 6 : 4, { what: id, who: pictureById(id)?.who || 'bear', marks: box(m.ink) });
   for (const k of restoredDraw(raw[DRAW_SAVE]).kept) if (PROBLEMS.includes(k.act)) add('way', k.act + '-' + k.at, k.at, k.act === 'wind' ? 6 : 4, { act: k.act, marks: box(k.lines) });
   for (const k of restoredDraw(raw[DRAW_SAVE]).kept) if (k.act === CHASE) add('chase', k.at, k.at, 8, { marks: box(k.lines) });
+  for (const { stop, lap, help, lines, at } of crossings(raw[ROAD_SAVE])) {
+    add('road', [stop, lap, at].join('-'), at, 7, { stop, lap, help: help ?? 0, marks: light(lines) });
+  }
   for (const b of restoredCrawl(raw[CRAWL_SAVE]).flock) add('butterfly', b.at, b.at, 3, { c: b.c, marks: box(b.ink.map(p => ({ c: '#4a3b34', p }))) });
   const kite = raw[KITE_SAVE]; if (kite?.at) { const marks = box(cleanKite(kite)); if (marks.length) add('kite', kite.at, Number(kite.at), 3, { marks }); }
   for (const p of raw.gallery || []) add('picture', p.key, p.at, 6, { ref: String(p.key) });
@@ -83,7 +87,8 @@ export function things(raw = {}, own = 'RAYNA') {
   return out.filter(t => t.marks.length || ['picture', 'rangoli', 'clinic', 'boat', 'ba'].includes(t.kind) || (t.kind === 'doorway' && !t.hers)).sort((a, b) => a.at - b.at);
 }
 
-const kin = t => t.kind === 'along' ? 'along-' + t.what : t.kind === 'way' ? 'way-' + t.act : t.kind === 'ba' ? 'ba-' + t.what : t.kind;
+const kin = t => t.kind === 'road' ? ({ 1: 'way-gap', 2: 'way-wall' }[t.stop] || 'road-' + t.stop) :
+  t.kind === 'along' ? 'along-' + t.what : t.kind === 'way' ? 'way-' + t.act : t.kind === 'ba' ? 'ba-' + t.what : t.kind;
 /**
  * The pages of one day: at most five, no two of the same sort, in the order she did them.
  * The silliest always gets in, and so does the best thing she simply drew. Her name goes on
@@ -95,7 +100,7 @@ export function bookOf(list, most = MOST, told = []) {
   const name = list.filter(t => t.kind === 'word' && t.name).at(-1) || null, rest = list.filter(t => !(t.kind === 'word' && t.name)), best = new Map();
   for (const t of rest) { const had = best.get(kin(t)); if (!had || t.silly > had.silly || (t.silly === had.silly && t.at > had.at)) best.set(kin(t), t); }
   if (!best.size) return name ? { pages: [{ ...name }], name, silly: 0 } : null;
-  const order = [...best.values()].sort((a, b) => worth(b) - worth(a) || b.at - a.at), drawn = order.find(t => ['rangoli', 'picture', 'along', 'way', 'kite', 'chase'].includes(t.kind)), taken = [];
+  const order = [...best.values()].sort((a, b) => worth(b) - worth(a) || b.at - a.at), drawn = order.find(t => ['rangoli', 'picture', 'along', 'way', 'road', 'kite', 'chase'].includes(t.kind)), taken = [];
   const prayer = order.find(t => t.kind === 'ba' && t.what === 'aarti');
   for (const t of [order[0], drawn, prayer, ...order]) if (t && !taken.includes(t) && taken.length < most && taken.filter(x => x.kind === t.kind).length < 2) taken.push(t);
   const pages = taken.sort((a, b) => a.at - b.at), silly = pages.reduce((n, p, i) => p.silly > pages[n].silly ? i : n, 0);
@@ -112,12 +117,13 @@ export function only(raw = {}, want) {
   const trim = (key, more) => { if (raw[key] && typeof raw[key] === 'object') out[key] = { ...raw[key], ...more(raw[key]) }; };
   trim(STORY_SAVE, s => ({ pages: each(s.pages, kept) })); trim(ALONG_SAVE, s => ({ made: each(s.made, kept) }));
   trim(FIRE_SAVE, s => ({ kept: kept(s.kept) })); trim(DRAW_SAVE, s => ({ kept: kept(s.kept) })); trim(CAT_SAVE, s => ({ caught: kept(s.caught) }));
+  trim(ROAD_SAVE, s => ({ kept: kept(s.kept) }));
   trim(SHOP_SAVE, s => ({ bags: kept(s.bags) })); trim(CRAWL_SAVE, s => ({ flock: kept(s.flock) })); if (raw.gallery) out.gallery = kept(raw.gallery);
   trim(WRITING_KEY, s => ({ words: each(s.words, w => ({ ...w, recent: (Array.isArray(w?.recent) ? w.recent : []).filter((e, i, all) => i === all.length - 1 || want(e?.day)) })) }));
   return out;
 }
 
-export const SAVES = Object.freeze([SHOP_SAVE, ALONG_SAVE, CRAWL_SAVE, CAT_SAVE, DRAW_SAVE, FIRE_SAVE, STORY_SAVE, WRITING_KEY, KITE_SAVE, PARTY_SAVE, 'next:party-kept:v1', 'next:party-spare:v1', RANGOLI_SAVE, CLINIC_SAVE, BOAT_SAVE, BA_SAVE]);
+export const SAVES = Object.freeze([SHOP_SAVE, ALONG_SAVE, CRAWL_SAVE, CAT_SAVE, DRAW_SAVE, ROAD_SAVE, FIRE_SAVE, STORY_SAVE, WRITING_KEY, KITE_SAVE, PARTY_SAVE, 'next:party-kept:v1', 'next:party-spare:v1', RANGOLI_SAVE, CLINIC_SAVE, BOAT_SAVE, BA_SAVE]);
 export async function load(io = db) { const raw = {}; await Promise.all(SAVES.map(async key => { try { raw[key] = await io.get('kv', key); } catch { /* that room has nothing to tell tonight */ } }));
   try { raw.gallery = await newestTimes(40, io); } catch { raw.gallery = []; } return raw;
 }

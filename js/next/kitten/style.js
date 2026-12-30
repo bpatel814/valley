@@ -90,10 +90,17 @@ html.hand-left .kitten .kpaw-colors { left:1.25vw; right:auto; }
 }
 .kitten .kpaw-friend { position:absolute; height:min(64vh,85vw); aspect-ratio:424/540; bottom:29%; left:50%; translate:-47% 0; transform-origin:center bottom; }
 .kitten .kpaw-cushion { position:absolute; left:50%; bottom:23%; translate:-50% 0; width:min(87vw,67vh); height:21%; }
-.kitten .kpaw-float { position:absolute; width:34%; left:-6%; top:40%; rotate:-43deg; filter:drop-shadow(0 2px 0 #713c27); }
-.kitten .kpaw-raised { translate:20% -21%; }
-.kitten .kpaw-offer { clip-path:polygon(0 0,100% 0,100% 100%,0 100%,0 74%,11% 62%,15% 54%,15% 47%,0 43%); }
-.kitten .kpaw-float .kpaw-small { -webkit-mask-image:none; mask-image:none; clip-path:ellipse(56% 43% at 50% 29%); }
+.kitten .kpaw-float { position:absolute; width:34%; height:26%; left:-5%; top:43%; transform-origin:100% 65%; rotate:-94deg; }
+.kitten .kpaw-raised { rotate:-20deg; }
+.kitten .kpaw-offer { clip-path:polygon(0 0,100% 0,100% 100%,0 100%,0 74%,25% 70%,27.7% 66%,27.7% 54%,30% 52.2%,24% 50.1%,20% 49%,14% 45%,0 41%); }
+/* Move the painted paw and its original sleeve as one, from the shoulder. */
+.kitten .kpaw-float::before { content:''; position:absolute; pointer-events:none; width:294.118%; height:384.615%; left:14.706%; top:-165.385%;
+  background:url(assets/art/final/next/kitten/offer.webp) center / 100% 100% no-repeat;
+  clip-path:polygon(13% 48%,25% 51%,28% 52%,30% 54%,32% 57%,32% 60%,31% 62%,29% 64%,26% 65%,11% 60%); }
+.kitten .kpaw-friend::after { content:''; position:absolute; inset:0; pointer-events:none;
+  background:url(assets/art/final/next/kitten/offer.webp) center / 100% 100% no-repeat;
+  clip-path:polygon(31% 53%,42% 49%,55% 54%,52% 64%,35% 68%,31% 63%,29% 59%); }
+.kitten .kpaw-float .kpaw-small { rotate:-57deg; transform-origin:center; -webkit-mask-image:none; mask-image:none; clip-path:ellipse(56% 43% at 50% 29%); }
 .kitten .kpaw-box { position:absolute; display:flex; gap:2vw; left:50%; translate:-50% 0; bottom:2%; padding:1vmin 2vmin; border:4px solid #88503c; background:#fff1ce; border-radius:34px; box-shadow:0 7px #ba7251,inset 0 5px #fff8; }
 .kitten .kpaw-toy { width:min(26vw, max(88px,17vh)); aspect-ratio:1; }
 .kitten .kpaw-toy img { position:absolute; width:94%; height:94%; }

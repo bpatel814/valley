@@ -2,6 +2,8 @@
 export const NOTICE = 1300;
 export const QUIET = 12000;
 export const TRY = 500;
+export const ROAD_ARRIVAL = 3500;
+export const ROAD_SKIP_AFTER = 1000;
 export const FIRST_LOOK = 15000;
 export const FIRST_NUDGE = 30000;
 export const HELP_AT = Object.freeze([QUIET, 25000, 40000, 70000]);

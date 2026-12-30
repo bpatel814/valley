@@ -1,6 +1,7 @@
 import router, { homeButton, muteButton } from '../../world/router.js';
 import { seasonNow, dayKey } from '../../data/season.js';
 import { newStep, leave } from '../voice.js';
+import { paperTaps } from '../paper-tap.js';
 import { openKitten, keepKitten } from './save.js';
 import { make, kitty } from './pieces.js';
 import { paint } from './studio.js';
@@ -15,6 +16,9 @@ class Room {
     const sheet = make('style', '');
     sheet.textContent = styles;
     host.append(sheet, this.scene, this.home, this.mute);
+    // Keep the paw and its tools on their own handlers, including a two-hand hold.
+    paperTaps(host, () => !this.closed && this.s?.phase === 'paint' && !this.page?.busy()
+      ? this.scene : null, '.home, .mute');
     this.agenda = [];
     this.rest = () => {
       this.previous = null;

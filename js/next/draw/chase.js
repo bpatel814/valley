@@ -323,7 +323,7 @@ export class ChaseAct extends WayScene {
     if (over) { this.stand('leap-r', at, HER, { flip: !right, up: .05 + jump }); return; }
     if (going) { this.stand(Math.floor(beat / 1.5) % 2 ? 'run1-r' : 'run2-r', at, HER, { flip: !right, angle: this.calm ? 0 : Math.sin(beat * 1.3) * .05, up: (this.calm ? 0 : Math.abs(Math.sin(beat * 1.3)) * .016) + jump }); return; }
     const hop = this.calm ? 0 : Math.abs(Math.sin(t / (near ? 95 : 190))) * (glad ? .03 : near ? .022 : .010), back = g.him.at[0] > at[0];
-    if (glad) this.stand(this.phase === 'ball' && !this.ball?.burst && (t % 2600) > 1500 ? 'giggle-r' : 'cheer-r', at, HER, { up: hop }); else if ((this.phase === 'intro' && (this.hidden || this.peekIn) && !this.off_) || (s === 'wait' && (t % 5200) > 4100)) this.stand('giggle-r', at, HER, { up: hop + jump }); else this.stand('look-r', at, HER, { flip: back, up: hop + jump });
+    this.stand('cheer-r', at, HER, { flip: !glad && back, up: hop + jump });
   }
   /** Caught! The two of them come right up close, and fill the picture for as long as he tickles her. */
   hugSpot() {

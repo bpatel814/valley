@@ -15,6 +15,9 @@ import { BAG_FACE } from '../shop/layout.js';
 import { measure } from '../fire/hose.js';
 import { paintRangoli } from '../rangoli/keep.js';
 import { strand, dye } from '../draw/wool.js';
+import { river } from '../road/bridge.js';
+import { bough } from '../road/branch.js';
+import { orchard } from '../road/mango.js';
 
 export { inkBox };
 
@@ -135,6 +138,96 @@ class Chase extends Scene {
     if (her[1] < him[1]) { paintHer(); paintHim(); } else { paintHim(); paintHer(); }
   }
 }
+// A still of the finished job. A book can be opened sideways a month
+// later. Fit both the problem and every stray end, in the same units she
+// drew in. No new attempt, visitor, hint or physics replay on a page turn.
+class Crossing extends Scene {
+  constructor(o) {
+    super(o);
+    const { stop, lap } = o;
+    this.wall = stop === 2 || stop === 3;
+    this.fruit = stop === 7 && orchard(o);
+    this.deep = stop === 5;
+    const path = this.wall ? D + 'wall' : this.fruit ? 'next/road/orchard' :
+      this.deep ? 'next/road/deep' : D + 'gorge';
+    this.back = [[tall => path + (tall ? '-tall' : ''), 1, this.fruit?.mirror]];
+    this.files = { bear: R + 'bear-laugh', wow: R + 'bear-wow' };
+    if (this.fruit) Object.assign(this.files, { basket: 'home/basket', mango: 'next/shop/mango' });
+    else if (this.wall) {
+      this.back = [];
+      this.files.wall = path;
+      this.files.tall = path + '-tall';
+      this.files.friend = stop === 3 ? 'hide/plush_unicorn_kitty_idle' : R + 'cat-laugh';
+      if (stop === 3) this.files.pond = D + 'pond';
+    } else {
+      this.files.bank = D + 'bank';
+      this.files.friend = stop === 1 ? (lap ? 'next/fire/duck' : R + 'cat-laugh') : 'next/fire/engine-laugh';
+      if (this.deep) this.files.branch = 'next/road/branch';
+      if (stop === 4) this.files.stone = 'next/road/stone';
+    }
+  }
+  place(g) {
+    super.place(g);
+    const { marks } = this.thing;
+    const [cx, cy] = this.wall ? [0, -.5] : this.fruit ? [.72, .5] : [.5, 0];
+    const [x, y] = g.at(this.wall ? (g.tall ? .65 : .58) : .5,
+      this.wall ? (g.tall ? .627 : .57) : this.deep ? .64 : !this.fruit && g.tall ? .575 : .5);
+    const margin = g.k * .055;
+    let size = this.wall ? g.h * (g.tall ? .356 : .496) :
+      this.fruit ? Math.min(g.w / 1.44, g.h) : Math.min(g.w * .54, g.h * .72);
+    for (const m of marks) for (const [u, v] of m.p) {
+      const dx = u / 1000 - cx, dy = v / 1000 - cy;
+      if (dx) size = Math.min(size, ((dx < 0 ? x - g.x : g.x + g.w - x) - margin) / Math.abs(dx));
+      if (dy) size = Math.min(size, ((dy < 0 ? y - g.y : g.y + g.h - y) - margin) / Math.abs(dy));
+    }
+    this.size = size;
+    this.at = (a, b) => [x + size * (a - cx), y + size * (b - cy)];
+  }
+  ledge({ ctx, images, S }) {
+    const { g, at } = this, image = g.tall ? images.tall : images.wall;
+    if (!image) return;
+    // Pin the painted lip and grass to her actual climb, even when a long
+    // mark makes us pull back. Only the scenery adjusts to fit the ink.
+    const source = g.tall ? [0, .449, .805, 1] : [0, .322, .818, 1];
+    const edge = [g.y, at(0, -1)[1], at(0, 0)[1], g.y + g.h];
+    const w = (at(0, 0)[0] - g.x) / .579;
+    for (let i = 0; i < 3; i++) ctx.drawImage(image, 0, source[i] * image.height, image.width,
+      (source[i + 1] - source[i]) * image.height, g.x * S, edge[i] * S, w * S, (edge[i + 1] - edge[i]) * S + 1);
+  }
+  paint(b, t) {
+    const { g, size, at, thing, fruit, wall, deep } = this;
+    const bear = this.since(t) < 800 ? 'wow' : 'bear';
+    const h = Math.min(g.tall ? (fruit ? .20 : .185) * g.k : .26 * g.k, size * .44);
+    if (!wall && !fruit) {
+      const w = (g.w - size) / 2 / .775, height = (g.y + g.h - at(0, 0)[1]) / .823;
+      for (const side of [0, 1]) b.put('bank', ...at(side, 0), { u: .775, v: .177, w, h: height, flip: !!side });
+      if (deep) b.put('branch', g.x, at(0, bough(thing).y)[1], { u: 0, v: .87, w: (g.w + size * 1.08) / 2 });
+      if (thing.stop === 4) for (const x of thing.lap ? [.32, .68] : [.5]) {
+        b.put('stone', ...at(x, river(thing).bed), { v: .06, w: size * (thing.lap ? .21 : .26) });
+      }
+    } else if (wall) {
+      this.ledge(b);
+      if (thing.stop === 3) b.put('pond', ...at(-.46, 0), { u: 1, v: .31, w: size });
+    }
+    const [x, y] = at(0, 0);
+    this.draw(b, thing.marks, x, y, size, { width: Math.min(size * .038, g.k * .023) });
+    if (fruit) {
+      const [gx, gy] = at(fruit.goal.x, fruit.goal.y);
+      b.put(bear, gx, gy, { h, flip: !fruit.mirror });
+      b.put('basket', gx, gy, { w: size * .32, v: .40 });
+      b.put('mango', gx, gy, { w: size * .11, v: .46 });
+    } else if (wall) {
+      b.put('friend', ...at(.17, -1), { h: h * .73, flip: true, shade: .3 });
+      b.put(bear, ...at(g.tall ? .41 : .59, -1), { h, flip: true, shade: .3 });
+    } else {
+      const inset = (g.w - size) * .25, foot = y;
+      b.put(bear, g.x + inset, foot, { h, shade: .3 });
+      const friend = thing.stop === 1 ? { h: h * .87 } : { w: Math.min(1.65 * inset, h * 1.45) };
+      b.put('friend', g.x + g.w - inset, foot, { ...friend, flip: true, shade: .3 });
+    }
+  }
+}
+
 /** What she drew on the way after Chellar, still holding. */
 class Way extends Scene {
   constructor(o) {
@@ -192,5 +285,5 @@ class Rangoli extends Scene {
     const beat = n < 2600 ? .05 : .014; [['ba', g.tall ? .20 : .11, .44], ['dada', g.tall ? .80 : .89, .46], ['cat', g.tall ? .5 : .74, .19]].forEach(([who, u, h], i) => { const p = g.at(u, .97); b.put(who, p[0], p[1] - Math.abs(wave(t + i * 90, 210)) * (who === 'cat' ? .006 : beat), { h: g.k * h, shade: .3, flip: who === 'dada' }); });
   }
 }
-const KIND = { doorway: Doorway, rocket: Rocket, birthday: Birthday, glasses: Glasses, rain: Rain, fire: Fire, cat: Cookie, shop: Shop, along: Drawing, way: Way, butterfly: Butterfly, kite: Kite, word: Word, picture: Picture, party: Party, rangoli: Rangoli, clinic: Clinic, boat: Picnic, ba: BaHouse, chase: Chase };
+const KIND = { doorway: Doorway, rocket: Rocket, birthday: Birthday, glasses: Glasses, rain: Rain, fire: Fire, cat: Cookie, shop: Shop, along: Drawing, way: Way, road: Crossing, butterfly: Butterfly, kite: Kite, word: Word, picture: Picture, party: Party, rangoli: Rangoli, clinic: Clinic, boat: Picnic, ba: BaHouse, chase: Chase };
 export const sceneFor = thing => new (KIND[thing.kind] || Drawing)(thing);

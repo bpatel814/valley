@@ -37,7 +37,7 @@ export function show(room, {resume}) {
   function raise() {
     room.offeredThisVisit = true;
     active = true;
-    lifted = move(paw,[{translate:'0 0'}, {translate:'20% -21%'}],3000);
+    lifted = move(paw,[{rotate:'-94deg'}, {rotate:'-20deg'}],3000);
     if (!lifted) paw.classList.add('kpaw-raised');
     room.after(3000, () => {
       if (!active) return;
@@ -45,7 +45,7 @@ export function show(room, {resume}) {
       room.after(450, () => {
         if (!active) return;
         look();
-        move(paw,[{translate:'20% -21%'},{translate:'0 0'}],560);
+        move(paw,[{rotate:'-20deg'},{rotate:'-94deg'}],560);
         room.after(720, toys);
       });
     });

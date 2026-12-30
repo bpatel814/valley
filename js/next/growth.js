@@ -6,6 +6,10 @@ import { marksSVG } from './ink-paint.js';
 import { loadAlong } from './along/save.js';
 import { pictureById } from './along/pictures.js';
 import { loadCrawl } from './crawl/save.js';
+import db from '../state/db.js';
+import { roadView, ROAD } from './family/road.js';
+import { openPaper, paperFold } from './family/paper.js';
+import { style } from './family/style.js';
 import settings from '../state/settings.js';
 
 const NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
@@ -78,20 +82,76 @@ export async function gather({ today } = {}) {
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 function dress() { if (!document.querySelector('link[href*="css/next/growth.css"]')) document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: './css/next/growth.css' })); }
 function paper(side, label, title) {
-  const box = el('figure', 'gr-paper'), sheet = el('div', 'gr-sheet' + (side.marks.w > side.marks.h * 1.7 ? ' is-wide' : '')); sheet.innerHTML = marksSVG(side.marks, { className: 'gr-ink', label: `${title}, ${label}` }); const cap = el('figcaption'); cap.append(el('b', '', label), el('span', '', [side.when, side.how].filter(Boolean).join(', '))); box.append(sheet, cap); return box;
+  const box = el('figure', 'gr-paper'), sheet = el('div', 'gr-sheet' + (side.marks.w > side.marks.h * 1.7 ? ' is-wide' : ''));
+  const marks = side.marks;
+  if (![marks.w,marks.h].every(Number.isFinite) || !Array.isArray(marks.strokes) ||
+      !marks.strokes.every(s => Array.isArray(s?.points) && s.points.length &&
+        s.points.every(p => Number.isFinite(p?.[0]) && Number.isFinite(p?.[1])))) {
+    sheet.textContent = 'Ink unavailable';
+  } else sheet.innerHTML = marksSVG(marks,{className:'gr-ink',label:title + ', ' + label});
+  const cap = el('figcaption');
+  // Early saves don't say whether a model was visible. Their "alone" counter
+  // can't establish memory, or who else was in the room.
+  const how = side.how?.replace('by herself','no extra hint recorded')
+    .replace('fixed it herself','after a correction').replace('with some help','with a guide or hint');
+  cap.append(el('b','',label),el('span','',[side.when,how].filter(Boolean).join(', ')));
+  box.append(sheet,cap);
+  return box;
 }
-export function paint(host, r) {
-  host.replaceChildren(); const none = !r.pairs.length && !r.alone.length;
-  if (none) { host.append(el('p', 'rv-note', 'Nothing to show yet. After she writes a name or draws a picture in the new Valley, her own marks stand here side by side.')); return host; }
-  for (const p of r.pairs) { const row = el('div', 'gr-pair'); row.append(el('h3', 'rv-h3', p.title)); const two = el('div', 'gr-two'); two.append(paper(p.then, p.now ? 'Then' : 'So far', p.title)); if (p.now) two.append(paper(p.now, 'Now', p.title)); else two.append(el('p', 'rv-note gr-wait', 'The next one will stand here beside it.')); row.append(two); host.append(row); }
-  const list = (title, items) => { if (!items.length) return; host.append(el('h3', 'rv-h3', title)); const ul = el('ul', 'gr-list'); for (const t of items) ul.append(el('li', '', t)); host.append(ul); };
-  list('On her own', r.alone); list('Working on', r.working); if (r.tryThis) { host.append(el('h3', 'rv-h3', 'To try on paper')); host.append(el('p', 'gr-try', r.tryThis)); }
-  host.append(el('p', 'rv-note', 'From the new Valley on this iPad only. “On her own” means she finished with no hint. What was on the page to follow is said beside it.')); return host;
+
+function pair(p) {
+  const row = el('div','gr-pair'), two = el('div','gr-two');
+  two.append(paper(p.then,p.now ? 'Then' : 'So far',p.title));
+  if (p.now) two.append(paper(p.now,'Now',p.title));
+  else two.append(el('p','rv-note gr-wait','The next one will stand here beside it.'));
+  row.append(el('h3','rv-h3',p.title),two);
+  return row;
 }
+
+function paintRoad(host,r) {
+  if (!r) return host.append(el('p','rv-note','Bear’s Road couldn’t be read just now.'));
+  if (r.pictures.length) {
+    const row = el('div','gr-road');
+    for (const p of r.pictures) row.append(paper(p,p.label,r.title));
+    host.append(el('p','gr-kicker',r.title || 'Bear’s Road'),row);
+  }
+  if (r.facts.length) {
+    const dl = el('dl');
+    for (const [key,value] of r.facts) {
+      const fact = el('div');
+      fact.append(el('dt','',key),el('dd','',value));
+      dl.append(fact);
+    }
+    host.append(el('h3','rv-h3','Last time on Bear’s Road' + (r.day ? ' · ' + when(r.day,localDay(Date.now())) : '')),dl);
+  } else if (!r.pictures.length) host.append(el('p','rv-note','After she tries a crossing on Bear’s Road, look here for her lines.'));
+}
+
+export function paint(host,r,{road = roadView(),editor} = {}) {
+  host.replaceChildren();
+  paintRoad(host,road);
+  if (!r) host.append(el('p','rv-note','Her marks couldn’t be read just now.'));
+  else if (!r.pairs.length) host.append(el('p','rv-note','Her first word or drawing will go here.'));
+  else for (const p of r.pairs) host.append(pair(p));
+  if (editor !== undefined) host.append(paperFold(editor,el,when));
+  host.append(el('p','rv-note','From this iPad. The game can record its own hints, but it can’t tell who helped at home.'));
+  return host;
+}
+
 /** One card for the grown-ups' page. */
 export function growthSection(refreshers = []) {
-  dress(); const card = el('section', 'rv-card gr-card'), body = el('div', 'gr-body'); card.append(el('h2', 'rv-h2', 'Her marks, then and now'), body); let turn = 0;
-  const fill = async () => { const t = ++turn; try { const r = await gather(); if (t === turn) paint(body, r); } catch { if (t === turn) { body.replaceChildren(el('p', 'rv-note', 'Her marks could not be read just now. They are still saved.')); } } };
+  dress(); style();
+  const card = el('section','rv-card gr-card'), body = el('div','gr-body');
+  card.append(el('h2','rv-h2','What she tried'),body);
+  let turn = 0;
+  const fill = async () => {
+    const t = ++turn;
+    const [r,road,editor] = await Promise.all([
+      gather().catch(() => null),
+      db.getStrict('kv',ROAD).then(roadView).catch(() => null),
+      openPaper().catch(() => null)
+    ]);
+    if (t === turn) paint(body,r,{road,editor});
+  };
   refreshers.push(() => void fill()); void fill(); return card;
 }
 export default growthSection;

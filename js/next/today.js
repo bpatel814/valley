@@ -4,6 +4,7 @@
 import db from '../state/db.js';
 import { listed, localDay } from './growth.js';
 import { pictureById } from './along/pictures.js';
+import { ROAD_SAVE, ROAD_WAYS, crossings } from './day/road.js';
 
 const PEOPLE = { ba: 'Ba', dada: 'Dada', daddy: 'Daddy', mama: 'Mama', veer: 'Veer', hiralba: 'Hiralba', ishan: 'Ishan', bear: 'Bear', chellar: 'Chellar' };
 const WAYS = { gap: 'a bridge', wall: 'a way up a wall', rain: 'a cover from the rain', wind: 'a kite', dark: 'light in a tunnel', cart: 'a wheel for a cart', door: 'a name on a door' };
@@ -20,8 +21,15 @@ export function newToday(rows = {}, today = localDay(Date.now())) {
   if (words.length) lines.push(`Wrote ${listed(words)}.`);
   const made = Object.entries(row('next:draw-along:v1').made || {}).filter(([, l]) => list(l).some(now)).map(([id]) => id === 'own' ? 'a picture of her own' : pictureById(id) && `${/^[aeiou]/i.test(pictureById(id).label) ? 'an' : 'a'} ${pictureById(id).label}`);
   if (only(made).length) lines.push(`Drew ${listed(only(made))}.`);
-  const ways = only(list(row('next:draw:v1').kept).filter(now).map(k => WAYS[k.act]));
+  const ways = only([...list(row('next:draw:v1').kept).filter(now).map(k => WAYS[k.act]),
+    ...crossings(row(ROAD_SAVE), now).map(k => ROAD_WAYS[k.stop])]);
   if (ways.length) lines.push(`Drew what Bear needed: ${listed(ways)}.`);
+  const road = row(ROAD_SAVE);
+  const tried = only([...list(road.archive), ...list(road.goes?.recent)]
+    .filter(e => e?.type === 'go' && e.miss === true && e.day === today &&
+      !e.tap && !e.scribble && e.why !== 'knot' && Number.isInteger(e.stop))
+    .map(e => ROAD_WAYS[e.stop]).filter(way => !ways.includes(way)));
+  if (tried.length) lines.push(`Worked on ${listed(tried)} with Bear.`);
   if (list(row('next:draw:v1').kept).some(k => k.act === 'chase' && now(k))) lines.push('Ran away from Daddy along her own line, and wound him up in her loops.');
   const bags = list(row('next:shop').bags).filter(now), who = only(bags.map(b => PEOPLE[b.who]));
   if (bags.length) lines.push(`Packed ${some(bags.length, 'bag')} in her shop, for ${listed(who)}.`);
@@ -39,7 +47,7 @@ export function newToday(rows = {}, today = localDay(Date.now())) {
   return { words, lines };
 }
 
-const KEYS = ['next:writing:v1', 'next:draw-along:v1', 'next:draw:v1', 'next:shop', 'next:shop-numbers:v1', 'next:till:v1', 'next:fire:v1', 'next:cat-mystery:v1', 'next:stories:v1', 'next:caterpillar:v1', 'next:rangoli:v1', 'next:party:v1', 'next:paint-stars:v1'];
+const KEYS = ['next:writing:v1', 'next:draw-along:v1', 'next:draw:v1', ROAD_SAVE, 'next:shop', 'next:shop-numbers:v1', 'next:till:v1', 'next:fire:v1', 'next:cat-mystery:v1', 'next:stories:v1', 'next:caterpillar:v1', 'next:rangoli:v1', 'next:party:v1', 'next:paint-stars:v1'];
 export async function gatherToday({ io = db, today } = {}) {
   const rows = {}; await Promise.all(KEYS.map(async key => { try { rows[key] = await io.get('kv', key); } catch { /* one unreadable row hides only itself */ } }));
   return newToday(rows, today);

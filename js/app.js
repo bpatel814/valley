@@ -66,7 +66,7 @@ const dayBook = lazyScreen('day-book', () => import('./next/day/room.js'));
 const wordsRoom = lazyScreen('words-room', () => import('./next/words-room.js'));
 const drawAlong = lazyScreen('draw-along', () => import('./next/along/room.js'));
 const caterpillar = lazyScreen('caterpillar', () => import('./next/crawl/room.js'));
-const drawRoom = lazyScreen('draw-room', () => import('./next/draw/room.js'));
+const drawRoom = lazyScreen('draw-room', () => import('./next/road/room.js'));
 const doctor = lazyScreen('doctor', () => import('./world/screens/doctor.js'));
 const grandma = lazyScreen('grandma', () => import('./world/screens/grandma.js'));
 // Grown-ups loads on first use too (perf, Dec 9): it pulled 57 of the boot's 128

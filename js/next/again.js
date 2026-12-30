@@ -15,7 +15,10 @@ const A = 'assets/art/final/', WOOL = '#e2463f';
 const node = (tag, cls) => { const n = document.createElement(tag); n.className = cls; return n; };
 /** Which of the two she has had, and the colour of her last ball of wool. Only read. */
 export async function laughedAt(io = db) {
-  const row = async key => { try { return await io.get('kv', key) || {}; } catch { return {}; } }, [draw, tales, calls] = await Promise.all([row('next:draw:v1'), row('next:stories:v1'), row('next:calls:v1')]), run = draw.chase || {}, ball = Array.isArray(run.balls) ? run.balls.at(-1) : null;
+  const row = async key => { try { return await io.get('kv', key) || {}; } catch { return {}; } };
+  const [road,draw,tales,calls] = await Promise.all([
+    row('next:road:v1'),row('next:draw:v1'),row('next:stories:v1'),row('next:calls:v1')]);
+  const run = road.chase || draw.chase || {}, ball = Array.isArray(run.balls) ? run.balls.at(-1) : null;
   return { chase: run.won > 0 || run.caught > 0 || calls.at?.chase > 0, doorway: tales.visits?.doorway > 0 || calls.at?.doorway > 0, wool: /^#[0-9a-f]{6}$/i.test(ball?.c) ? ball.c : WOOL };
 }
 function ballOf(colour) {

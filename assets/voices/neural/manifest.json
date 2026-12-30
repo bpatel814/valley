@@ -1967,7 +1967,16 @@
     "kitten_shake",
     "kitten_squeeze",
     "kitten_together",
-    "kitten_up"
+    "kitten_up",
+    "road_again",
+    "road_open_1",
+    "road_open_2",
+    "road_open_3",
+    "road_open_4",
+    "road_open_5",
+    "road_open_7",
+    "road_open_duck",
+    "road_return"
   ],
   "entries": {
     "beach_picnic_choose": {
@@ -32855,6 +32864,151 @@
       "model": "gemini-3.8-flash-tts",
       "voice": "Sulafat",
       "source": "Generated guide, no personal recordings"
+    },
+    "road_again": {
+      "file": "pack/road_again.mp3",
+      "text": "ફરીથી કર",
+      "textHash": "328580c976caf0688f8aa47060333f7f4ff4a4160b8934d3bf91b6b05463f030",
+      "synthesisText": "ફરીથી કર",
+      "synthesisTextHash": "328580c976caf0688f8aa47060333f7f4ff4a4160b8934d3bf91b6b05463f030",
+      "audioHash": "42a2bb56d70525cd2c109cd5f1029204493ea4bf840663265bce6cbf319da573",
+      "durationMs": 820,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -4.2,
+      "rmsDbfs": -20.5,
+      "engine": "Gemini TTS",
+      "voice": "Puck",
+      "source": "Generated guide, no personal recordings"
+    },
+    "road_open_1": {
+      "file": "pack/road_open_1.mp3",
+      "text": "Bear wants to get over there.",
+      "textHash": "773615eec1a0fe2886749fb6ad2f4978d71332c1e3411feb646282e09b11b1b6",
+      "synthesisText": "Bear wants to get over there.",
+      "synthesisTextHash": "773615eec1a0fe2886749fb6ad2f4978d71332c1e3411feb646282e09b11b1b6",
+      "audioHash": "e34cbe01ed59f22d7eeeef3e5a689d14729e92e4883d573d464c2efc8c374194",
+      "durationMs": 1780,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -3.9,
+      "rmsDbfs": -21.5,
+      "engine": "Gemini TTS",
+      "voice": "Puck",
+      "source": "Generated guide, no personal recordings"
+    },
+    "road_open_2": {
+      "file": "pack/road_open_2.mp3",
+      "text": "That's a tall wall.",
+      "textHash": "f5c2470956c11426c90c8baa2adfea056d3e44a113b5237ea16b508c2c61229e",
+      "synthesisText": "That's a tall wall.",
+      "synthesisTextHash": "f5c2470956c11426c90c8baa2adfea056d3e44a113b5237ea16b508c2c61229e",
+      "audioHash": "3ce8ffd57d55ac978641326202a18c32641145e69bc6ca807c68476ff82150e5",
+      "durationMs": 1442,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -4.6,
+      "rmsDbfs": -21.0,
+      "engine": "Gemini TTS",
+      "voice": "Puck",
+      "source": "Generated guide, no personal recordings"
+    },
+    "road_open_3": {
+      "file": "pack/road_open_3.mp3",
+      "text": "Kitty has little legs.",
+      "textHash": "ce7ccf639e1603e9e394bbb77b3f7d3cd01b5a09dffe7adbacf57a53f9d62d31",
+      "synthesisText": "Kitty has little legs.",
+      "synthesisTextHash": "ce7ccf639e1603e9e394bbb77b3f7d3cd01b5a09dffe7adbacf57a53f9d62d31",
+      "audioHash": "67bfdd9d8a0968efb0824dc0c6e1ad8b8c83005d57ad44bd331872ebde003af4",
+      "durationMs": 1930,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -3.1,
+      "rmsDbfs": -20.7,
+      "engine": "Gemini TTS",
+      "voice": "Puck",
+      "source": "Generated guide, no personal recordings"
+    },
+    "road_open_4": {
+      "file": "pack/road_open_4.mp3",
+      "text": "Elephant wants to come too.",
+      "textHash": "c4077ad7725cdbcc3b9eba53806f6032f61ae1fdff12a92ec19e896607f0dc0b",
+      "synthesisText": "Elephant wants to come too.",
+      "synthesisTextHash": "c4077ad7725cdbcc3b9eba53806f6032f61ae1fdff12a92ec19e896607f0dc0b",
+      "audioHash": "96b8bff972db7cc2b043c9226c60a6f522bb1e8d15d1bb73f8d0f300e4ddf486",
+      "durationMs": 1690,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -5.2,
+      "rmsDbfs": -20.8,
+      "engine": "Gemini TTS",
+      "voice": "Puck",
+      "source": "Generated guide, no personal recordings"
+    },
+    "road_open_5": {
+      "file": "pack/road_open_5.mp3",
+      "text": "It's too deep to stand in.",
+      "textHash": "0ea5d16666068b3231c46834260bb74957001788ea35e4d0521f8101a7b7957a",
+      "synthesisText": "It's too deep to stand in.",
+      "synthesisTextHash": "0ea5d16666068b3231c46834260bb74957001788ea35e4d0521f8101a7b7957a",
+      "audioHash": "b7d4f44e8eaae583b4a4ee9f93df7c474daebfc6ad5b4bb305854db2d08949a8",
+      "durationMs": 2200,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -4.8,
+      "rmsDbfs": -23.1,
+      "engine": "Gemini TTS",
+      "voice": "Puck",
+      "source": "Generated guide, no personal recordings"
+    },
+    "road_open_7": {
+      "file": "pack/road_open_7.mp3",
+      "text": "Bear loves mangoes.",
+      "textHash": "2ce277d0a3f4807262913d0e8523cf90c06985d463bdb3be1fb6dd6c79b13bbd",
+      "synthesisText": "Bear loves mangoes.",
+      "synthesisTextHash": "2ce277d0a3f4807262913d0e8523cf90c06985d463bdb3be1fb6dd6c79b13bbd",
+      "audioHash": "cdd602ef29512687f4294c26efe5e1e4c1635b6efe5eb427e0a476fc0fb797cd",
+      "durationMs": 2162,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -4.6,
+      "rmsDbfs": -20.9,
+      "engine": "Gemini TTS",
+      "voice": "Puck",
+      "source": "Generated guide, no personal recordings"
+    },
+    "road_open_duck": {
+      "file": "pack/road_open_duck.mp3",
+      "text": "Duck wants to cross, too.",
+      "textHash": "8ab7abba3effd2d654f94f3c3ff5480ee55c43249be9fe911872993bd6585672",
+      "synthesisText": "Duck wants to cross, too.",
+      "synthesisTextHash": "8ab7abba3effd2d654f94f3c3ff5480ee55c43249be9fe911872993bd6585672",
+      "audioHash": "c4b670c8c20f1a1aef42cfac0c437608e07bffea718c926eddda81abcb9ce10f",
+      "durationMs": 1690,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -3.1,
+      "rmsDbfs": -21.1,
+      "engine": "Gemini TTS",
+      "voice": "Puck",
+      "source": "Generated guide, no personal recordings"
+    },
+    "road_return": {
+      "file": "pack/road_return.mp3",
+      "text": "It's still here.",
+      "textHash": "6a2a5dfc2f4dc169c6f50f483b55ebe3b53e118290956956b53452df7bf07e6b",
+      "synthesisText": "It's still here.",
+      "synthesisTextHash": "6a2a5dfc2f4dc169c6f50f483b55ebe3b53e118290956956b53452df7bf07e6b",
+      "audioHash": "594c45536e3589b1fbfa328ac4147f2f887085071bb851d5888bf799a0df2826",
+      "durationMs": 1778,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -5.3,
+      "rmsDbfs": -22.4,
+      "engine": "Gemini TTS",
+      "model": "gemini-3.1-flash-tts-preview",
+      "voice": "Puck",
+      "source": "Generated guide, no personal recordings"
     }
   },
   "errors": {},
@@ -35992,6 +36146,27 @@
       ],
       "at": "2026-12-29",
       "reason": "Care and the paws game on the green"
+    },
+    {
+      "keys": [
+        "road_again",
+        "road_open_1",
+        "road_open_2",
+        "road_open_3",
+        "road_open_4",
+        "road_open_5",
+        "road_open_7",
+        "road_open_duck"
+      ],
+      "at": "2026-12-29",
+      "reason": "Road crossings and a Gujarati invitation to retry"
+    },
+    {
+      "keys": [
+        "road_return"
+      ],
+      "at": "2026-12-29",
+      "reason": "A drawing left for another visit"
     }
   ]
 }

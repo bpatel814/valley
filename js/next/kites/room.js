@@ -4,6 +4,7 @@ import { seasonNow, dayKey, uttarayanActive } from '../../data/season.js';
 import { answer, hint, count, newStep } from '../voice.js';
 import { QUIET } from '../timing.js';
 import { Patience } from '../patience.js';
+import { paperTaps } from '../paper-tap.js';
 import { Sky } from './flight.js';
 import { layout, flyOut, travel, prize, nearRope, wallSlots, launchLength } from './plan.js';
 import { attempt, away, help, level, rival, won } from './progress.js';
@@ -24,6 +25,11 @@ class Roof {
     this.canvas.setAttribute('aria-label', 'Pull down on the string');
     this.home = homeButton(); this.mute = muteButton();
     this.root.append(this.canvas,this.home,this.mute);
+    // The crayons, Undo and spool already act on lift. Only these two wait for a click.
+    paperTaps(this.root, () => {
+      const paper = this.studio?.paper || this.tag?.paper;
+      return this.gone || this.grip || this.studio?.held != null || paper?.live ? null : paper;
+    }, '.home, .mute');
     Object.assign(this.root.style,{ position:'absolute', inset:'0', touchAction:'none', overflow:'hidden', background:'#aee4ff' });
     Object.assign(this.canvas.style,{ position:'absolute', inset:'0', width:'100%', height:'100%', touchAction:'none' });
     host.append(this.root);

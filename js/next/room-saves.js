@@ -8,7 +8,7 @@ const pictures = ['drawing-ladder:v1', 'drawing-gags:v1'];
 const rooms = new Map(Object.entries({
   'corner-shop': ['next:shop', 'next:shop-numbers:v1', ...writing],
   'draw-along': ['next:draw-along:v1', ...pictures],
-  'draw-room': ['next:draw:v1', 'next:wind-kite:v1'],
+  'draw-room': ['next:road:v1', 'next:draw:v1'],
   'words-room': ['next:words-room:v1', 'meadow_word_labels:v1', ...writing, 'drawing-gags:v1'],
   'cat-mystery': ['next:cat-mystery:v1'],
   'fire-rescue': ['next:fire:v1'],

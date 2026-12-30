@@ -44,6 +44,9 @@ export function watchIpadCorner({ doc = globalThis.document, win = globalThis.wi
     frame = 0;
     if (html.dataset.ipadChrome !== 'fullscreen') return;
     for (const el of doc.querySelectorAll('button, a[href], [role="button"]')) {
+      // Grown-ups reserves the corner in its sticky header. Moving individual
+      // scrolling buttons can put a paper answer over the next question.
+      if (el.closest('.rv-parent[data-screen="parent"]')) continue;
       const rect = el.getBoundingClientRect();
       if (SIDE_ROOMS.has(el.closest('.screen')?.dataset.screen)) {
         const by = el.classList.contains('steps-aside') ? IPAD_CORNER_DROP : 0;

@@ -22,7 +22,11 @@ const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), far = (a, b) => 
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** What a piece of line goes round: how much, how round it is, and its middle. */
-export function around(pts) {
+export function around(raw) {
+  // Way samples by distance. Measure larger rings every five steps so
+  // small hand tremors don't turn a round loop into a long jagged one.
+  // Keep every point on small rings, and always keep the actual drawing.
+  const pts = raw.length > 25 ? raw.filter((_, i) => i % 5 === 0) : raw;
   let area = 0, long = 0, x = 0, y = 0;
   for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; area += a[0] * b[1] - b[0] * a[1]; long += far(a, b); x += a[0]; y += a[1]; }
   area = Math.abs(area) / 2; return { area, round: long ? 4 * Math.PI * area / (long * long) : 0, mid: [x / pts.length, y / pts.length], r: Math.sqrt(area / Math.PI) };
@@ -54,7 +58,11 @@ export class Way {
     let t = this.turn.at(-1); if (k > look * 2) { const b = this.p[k - look], c = this.p[k - look * 2], h = Math.atan2(p[1] - b[1], p[0] - b[0]), g = Math.atan2(b[1] - c[1], b[0] - c[0]), w = this.head === undefined ? wrap(h - g) : wrap(h - this.head); t += w; this.head = h; }
     this.p.push(p); this.s.push(s); this.turn.push(t);
     if (t < this.low.t) this.low = { t, s }; if (t > this.high.t) this.high = { t, s };
-    const from = this.crossed(a, p) ?? this.coiled(p, t, s); if (from !== null) this.found(from, s); if (s - (this.looked || this.mark) > .2) { this.looked = s; this.scribbled(s); }
+    const cross = this.crossed(a, p), from = cross ?? this.coiled(p, t, s);
+    // An open spiral can go nearly twice round before it comes back
+    // close enough. Its extra length makes it a little less round.
+    if (from !== null) this.found(from, s, cross === null ? .48 : .5);
+    if (s - (this.looked || this.mark) > .2) { this.looked = s; this.scribbled(s); }
   }
   /** Back and forth over the same bit of grass: no loop in it, only a tangle. */
   scribbled(s) {
@@ -75,9 +83,9 @@ export class Way {
     for (const was of [this.low, this.high]) if (Math.abs(t - was.t) >= Math.PI * 1.96 && was.s >= this.mark) { const ring = around(this.part(was.s, s)); if (far(this.at(was.s), p) < Math.max(.03, ring.r * .95)) return was.s; }
     return null;
   }
-  found(from, to) {
+  found(from, to, minRound = .5) {
     const long = to - from; if (long < .10) return false;
-    const pts = this.part(from, to), { area, round, mid, r } = around(pts); if (area < RUN.curl || round < .28) return false;
+    const pts = this.part(from, to), { area, round, mid, r } = around(pts); if (area < RUN.curl || round < minRound) return false;
     // The same turn of a coil is one loop, whichever older turn it touches.
     let old = 0; for (const l of this.loops) old += Math.max(0, Math.min(to, l.to) - Math.max(from, l.from)); if (old > long * .28) return false;
     const big = area >= this.least, knot = big && this.full(from, pts, mid, r), loop = { from, to, pts, mid, r, big: big && !knot, knot, id: (this.made = (this.made || 0) + 1) };
@@ -95,7 +103,7 @@ export class Way {
   close() {
     const e = this.end, s = this.total; let best = null;
     for (let j = this.p.length - 12; j > 0 && this.s[j] > this.mark; j--) { const d = far(this.p[j], e); if (d < .075 && s - this.s[j] > .2 && (!best || d < best.d)) best = { d, s: this.s[j] }; }
-    if (!best) return false; const ring = around(this.part(best.s, s)); return ring.round > .4 && this.found(best.s, s);
+    return !!best && this.found(best.s, s);
   }
 }
 

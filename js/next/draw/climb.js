@@ -34,8 +34,31 @@ export function tangled(read) { return (read.corners >= CLIMB.corners && read.ov
  *   pole     { from, to } when the ink above him is too steep to stand on
  *   why      '' | 'blank' | 'loose' | 'steep' | 'rung' (the next one is too far up) | 'short' | 'away'
  *   gap      the piece still to draw
+ *   bestY    when trying a new independent piece, the highest footing on the whole page
  */
-export function readClimb(lines, { stand = CLIMB.stand, reach = CLIMB.reach, from = CLIMB.from } = {}) {
+export function readClimb(lines, options = {}) {
+  const all = route(lines, options);
+  const last = all.read.length - 1;
+  if (!options.newest || all.up || last < 1 || all.kinds[last] !== 'holds' || all.pole?.line === last) return all;
+
+  // Preserve an existing climb that uses her new rung, or ink joined
+  // above the grass. Two slopes can start at the same patch of grass.
+  const points = all.read[last].pts;
+  if (all.path.some(({ p }) => points.includes(p))) return all;
+  const raised = points.filter(p => p[1] < -CLIMB.hold);
+  if (all.read.some(({ pts }, i) => i !== last && all.kinds[i] === 'holds' &&
+    pts.some(p => p[1] < -CLIMB.hold && raised.some(q => far(p, q) < CLIMB.join)))) return all;
+
+  // Ask the same reader whether she made another start he can try
+  // from the ground. Keep the original line indices for scuffs and falls.
+  const attempt = route([lines[last]], options);
+  const y = attempt.path.at(-1).p[1];
+  if (y > -CLIMB.least && attempt.why !== 'steep') return all;
+  if (attempt.pole) attempt.pole.line = last;
+  return { ...attempt, kinds: all.kinds, read: all.read, bestY: Math.min(y, all.path.at(-1).p[1]) };
+}
+
+function route(lines, { stand = CLIMB.stand, reach = CLIMB.reach, from = CLIMB.from }) {
   const read = (lines || []).map(line => ({ ...readLine(line), pts: evenly(line, CLIMB.step) }));
   const kinds = read.map(r => r.tap ? 'tap' : tangled(r) ? 'knot' : 'loose');
   // What holds.
