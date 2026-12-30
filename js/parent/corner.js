@@ -26,6 +26,7 @@ import { growthSection } from "../next/growth.js";
 import { growth, letterStages, flush as flushWriting, forget as forgetWriting, ready as loadWriting } from "../next/writing-memory.js";
 import { flushDraw } from "../next/draw/save.js";
 import { flushRoof, ROOF_SAVE, restore as restoredRoof } from "../next/kites/save.js";
+import { flushHands, HAND_SAVE, validHands } from "../next/hand-samples.js";
 import { BA_SAVE, flushBa } from "../next/ba/save.js";
 import { flushMandir, MANDIR_SAVE } from "../next/mandir/aarti/save.js";
 import { interrupted, resumeAarti } from "../next/mandir/aarti/puja.js";
@@ -426,6 +427,9 @@ function validWorkshop(row, clean) {
 }
 
 function normaliseBackupKv(key, value) {
+  if (key === HAND_SAVE && !validHands(value)) {
+    throw backupImportError('backup-format', 'This backup has an incomplete handwriting record. Existing play was kept.');
+  }
   if ((key === ROOF_SAVE && !validRoof(value)) || (key === MANDIR_SAVE && !validAarti(value))) {
     throw backupImportError('backup-format', 'The kite or prayer save is incomplete. Existing play was kept.');
   }
@@ -536,7 +540,7 @@ async function flushArtWrites() {
 export async function flushSavedPlayWrites() {
   // A finished circle journals the turn, then writes the old puja, flowers,
   // Ba's plate and finally the receipt. Wait for that whole chain first.
-  await Promise.all([flushRoof(), flushMandir(), flushBa()]);
+  await Promise.all([flushRoof(), flushMandir(), flushBa(), flushHands()]);
   await Promise.all([progress.flushProgressWrites(), flushWriting(), flushShop(), flushDraw(), flushStudioWrites(), flushParties(), flushBooks()]);
   await flushToyPhotos();
   await flushBooHollowWrites();
@@ -562,7 +566,7 @@ export async function buildBackup() {
   const kv = {};
   for (const key of BACKUP_KV_KEYS) {
     const value = savedKv.get(key);
-    if ((key === MANDIR_SAVE || key === ROOF_SAVE) && value == null &&
+    if ((key === MANDIR_SAVE || key === ROOF_SAVE || key === HAND_SAVE) && value == null &&
         (savedKv.has(key) || db.readLocked('kv', key))) {
       throw new Error('A saved room could not be read. Reopen the game and try the backup again.');
     }

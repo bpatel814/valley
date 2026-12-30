@@ -1,6 +1,8 @@
 import { crossing } from './flight.js';
 import { ropeVisible } from './invitation.js';
 import { lineOfPegs, ropeTop, pullGuide, PULL_PIXELS } from './plan.js';
+import { giftTarget, bagAt, carrier, overRoof, festivalPlates } from './festival.js';
+import { stamp } from './tag.js';
 // All geometry here is in flight units. Paper, the door and sound stay DOM controls.
 const pictures = {
   dada:'people/dada/kite-spool', ray:'people/rayna/kite-cheer',
@@ -9,8 +11,14 @@ const pictures = {
   watch:'next/kites/rayna-watch', leaves:'next/kites/daddy-leaves', sheet:'next/kites/daddy-flop',
   rope:'next/kites/rope', peg:'next/kites/peg',
   spool:'january/firki',
-  plate:'people/ba/carrying-tray', baBite:'people/ba/tasting', rayBite:'people/rayna/tasting',
+  tag:'next/shop/tag',
+  plate:'next/mandir/ba-receive', giggle:'people/rayna/giggle', rayBite:'people/rayna/tasting',
   laddu:'january/tal-na-ladu',
+  jalebi:'january/jalebi', undhiyu:'january/undhiyu',
+  hiralba:'next/kites/hiralba-fly', ba:'next/kites/ba-fly',
+  catch:'next/kites/hiralba-catch', bag:'next/kites/laddu-bag',
+  sun:'home/sun', prayDada:'people/dada/namaste', prayBa:'people/ba/namaste',
+  ishan:'people/ishan/kite-cheer', hWave:'people/hiralba/cheer', mWave:'people/mama/kite-cheer',
   ...Object.fromEntries(['ring','tuft','puff','knot','neighbor','neighbor-tall','dada-sheet','dada-dangle','dada-cloud','white'].map(k => [k,'next/kites/'+k])),
   chikki:'january/chikki', dadFly:'people/daddy/kite-cheer', tasting:'people/dada/tasting',
   ...Object.fromEntries(Array.from({length:6},(_,i)=>['patch'+i,'next/kites/patch-'+(i+1)])),
@@ -121,7 +129,7 @@ function snap(room, from) {
   const to = lost ? [L.wide*.945,L.other[1]+.108] : [L.daddy[0],L.daddy[1]-.36];
   const p = between(loose,to,u);
   p[1] -= Math.sin(Math.PI*u)*.058;
-  p[0] += Math.sin(Math.PI*u)*Math.sin(4*Math.PI*u)*.083;
+  if (!room.still) p[0] += Math.sin(Math.PI*u)*Math.sin(4*Math.PI*u)*.083;
   const lean = room.still ? 0 : Math.sin(5*Math.PI*u)*.48;
   if (lost) {
     if (!comingHome) herKite(room,p,.145-.09*u,lean);
@@ -154,7 +162,8 @@ function snap(room, from) {
 }
 
 function rivalHand(L,name,lean=0) {
-  const [x,y] = name === 'bear' ? [-.054,-.094] : name === 'mama' ? [-.04,-.124] : [-.043,-.106];
+  const [x,y] = name === 'bear' ? [-.054,-.094] : name === 'ba' ? [-.043,-.139] :
+    ['mama','hiralba'].includes(name) ? [-.04,-.124] : [-.043,-.106];
   return [L.wide*.93+x*Math.cos(lean)-y*Math.sin(lean), L.other[1]+.104+x*Math.sin(lean)+y*Math.cos(lean)];
 }
 function neighbor(room,name,lean=0) {
@@ -232,6 +241,17 @@ function wall(room) {
 
 function company(room) {
   const {L,art,g,s,phase} = room;
+  const tags = Object.entries(s.days).filter(([key,d])=>key!==s.last && d.tag).sort().slice(-4);
+  if (room.today.cut || tags.length) {
+    const x = L.wide*.178, y=L.high*.349;
+    thread(g,[x-.08,y-.087],[x+.48,y-.09],GOLD,.004,.032);
+    if (room.today.cut) {
+      const tag = room.today.tag?.target === room.today.cut ? room.today.tag : null;
+      picture(g,stamp(art,tag),[x,y],.179);
+      room.choices.push({id:'tag',x,y});
+    }
+    tags.forEach(([,d],i)=>picture(g,stamp(art,d.tag),[x+.12+i*.099,y-.007],.139));
+  }
   if (room.riders && phase === 'rest') {
     for (const [id,x,image,num] of [['daddy',.664,art.dadFly,7],['bear',.837,art.bear,8]]) {
       const p = [x*L.wide,L.floor-.057];
@@ -243,6 +263,79 @@ function company(room) {
       room.choices.push({id,x:p[0],y:p[1]-.085});
     }
   }
+  if (phase === 'hold' && !s.now.retry) {
+    const x = L.wide*.721, y = L.high*.362;
+    thread(g,[x,y-.064],[L.wide,y-.125],GOLD,.004,.03);
+    picture(g,art.peg,[x,y-.065],.04,.13);
+    if (s.now.gift) {
+      picture(g,art.white,[x,y],.118);
+      room.choices.push({id:'bag',x,y});
+      neighbor(room,'catch');
+      return;
+    }
+    picture(g,art.bag,[x,y],.142);
+    room.choices.push({id:'bag',x,y});
+  }
+  if (!room.today.ate && (s.launched || phase === 'rest' || room.plan.festival) && room.landing?.where !== 'far' && !s.now.retry) {
+    const x = L.wide*.924, y = L.other[1]+.104;
+    neighbor(room,null);
+    picture(g,art.plate,[x,y],.216,0,true);
+    if (room.plan.festival) {
+      const plates = festivalPlates(L);
+      const [first,last] = plates;
+      // Ba holds the two dishes on one brass tray.
+      g.save();
+      g.lineCap='round';
+      thread(g,[first.x-.048,first.y+.031],[last.x+.048,last.y+.031],GOLD,.009,.004);
+      g.restore();
+      for (const plate of plates) {
+        picture(g,art[plate.food],[plate.x,plate.y],.087);
+        room.choices.push(plate);
+      }
+    } else {
+      const food = ['laddu','chikki','jalebi','undhiyu'][(s.visits-1)%4];
+      ring(g,[x-.042,y-.078],true,art);
+      picture(g,art[food],[x-.042,y-.078],.079);
+      room.choices.push({id:'plate',x:x-.026,y:y-.1,food});
+    }
+  }
+}
+
+function uttarayan(room) {
+  const {L,g,art,phase} = room;
+  const sun = [L.wide*(L.tall ? .49 : .275),L.high*(L.tall ? .115 : .19)];
+  picture(g,art.sun,sun,L.tall ? .098 : .129);
+  for (let i=0;i<12;i++) {
+    const x = L.wide*(.29+.052*i), y = .051+.032*(i%3);
+    if (Math.hypot(sun[0]-x,sun[1]-y)<.092 || (L.tall && L.W < 500 && x>L.wide*.76)) continue;
+    picture(g,art[['red','yellow','blue','green','pink','orange'][i%6]],[x,y],.027+.009*(i%3),.13*(i%4-2));
+  }
+  if (phase !== 'draw' && !room.greeting) return;
+  const family = ['dadFly','mWave','veer','ishan','hWave',room.morning ? 'prayBa' : 'plate'];
+  const rows = room.greeting ? 0 : Math.min(L.tall ? 2 : 1,Math.ceil(room.s.kites.length/3));
+  const wall = rows ? Math.max(.07,46/L.U)+Math.max(.112,92/L.U)*(rows-.5) : 0;
+  const short = !L.tall && L.H < 600;
+  const h = L.tall ? .203 : short ? .174 : rows ? .134 : .215;
+  const width = L.wide*(short ? .053 : .095);
+  family.forEach((who,i)=>{
+    const x = L.wide*(short ? .687 : .425)+i*width;
+    const y = L.floor-wall-(L.tall ? .107 : 0);
+    picture(g,art[who],[x,y],h*(i===2 || i===3 ? .73 : 1),0,true);
+  });
+}
+
+function gift(room,kite) {
+  const {L,g,art,sky,settling} = room;
+  const to = giftTarget(L);
+  const hanging = room.grip?.lowered || [kite[0],kite[1]+.131];
+  const bag = room.phase === 'fly' ? between(hanging,to,settling || room.bounce || 0) : [kite[0]+.116,kite[1]-.079];
+  thread(g,kite,bag,'#faba52',.003);
+  const [x,y] = bagAt(L,sky.kite);
+  if (room.phase === 'fly' && overRoof(L,sky)) {
+    if (!settling) ring(g,[to[0]-.027,to[1]+.01],true,art);
+    if (!room.grip && !settling) picture(g,art.hand,[x-.025,y+.087],.101);
+  }
+  picture(g,art.bag,bag,.089);
 }
 
 function landed(room) {
@@ -256,17 +349,50 @@ function landed(room) {
   } else picture(g,art[image],L.daddy,.34,0,true);
 }
 
+function countKites(room) {
+  const {g,L,art,tag} = room;
+  const n = tag.target, guess = tag.result?.value;
+  const shown = Math.min(99,Math.max(n,guess || 0));
+  const cols = Math.min(10,shown), rows = Math.ceil(shown/cols);
+  const gap = Math.min(.094,L.wide*.65/cols,(L.tall?.19:.13)*L.high/rows);
+  for (let i=0;i<shown;i++) {
+    const k = i%cols, row = Math.floor(i/cols);
+    const x = L.wide*.5 + (k-(cols-1)/2)*gap;
+    const y = L.high*(L.tall ? .135 : .075)+(row-(rows-1)/2)*gap;
+    const color = i < n ? ['blue','green','orange','pink','yellow'][i%5] : 'white';
+    g.globalAlpha = Number.isInteger(guess) && i>=guess ? .42 : 1;
+    picture(g,art[color],[x,y],gap*.94);
+  }
+  g.globalAlpha = 1;
+  picture(g,art.plate,[L.wide*(L.tall ? .82 : .877),L.floor],.33,0,true);
+}
+
 export function paint(room) {
   const { L, g, art, sky:s, phase, grip, age, opponent } = room;
   const { wide, high, tall, hand, dada, ray, daddy, launch, other } = L;
   g.clearRect(0,0,wide,high);
   room.choices = [];
   g.lineJoin = g.lineCap = 'round';
-  for (let i=0;i<Math.min(15,room.s.sky);i++) {
+  if (phase==='tag') { countKites(room); return; }
+  if (room.plan.festival) uttarayan(room);
+  for (let i=0;i<Math.min(room.plan.festival ? 0 : 15,room.s.sky);i++) {
     const p = [wide*(.28+(i%8)*.065),Math.max(.071,high*(L.W < 720 ? .157 : .062))+.077*Math.floor(i/8)+.018*Math.sin(i)];
     picture(g,art[room.s.lifts.length ? ['blue','green','orange','pink','yellow'][i%5] : 'red'],p,.046,i%2?.16:-.1);
   }
   const hold = phase === 'hold', flop = phase === 'flop', flying = phase === 'fly';
+  if (room.snack) {
+    // Keep all four people in the moment. Only the stew needs a spoon.
+    const food = room.today.food, y = L.floor-.034;
+    picture(g,art.cheer,[wide*.119,y],.35,0,true);
+    picture(g,art.dadFly,[wide*.78,y],.38,0,true);
+    picture(g,art.plate,[wide*.535,y],.418,0,true);
+    picture(g,art[food],[wide*.535,y-.208],.126);
+    picture(g,food==='undhiyu' ? art.rayBite : art.giggle,[wide*.315,y+.019],.33,0,true);
+    const x=wide*.47;
+    picture(g,art.spool,[x,y-.018],.114);
+    ring(g,[x,y-.018],true,art);
+    return;
+  }
   const effort = grip ? clamp(grip.far / 130) : 0;
   const size = tall ? .38 : .335;
   const r = s.rival;
@@ -276,9 +402,15 @@ export function paint(room) {
   const dadaH = tall ? .31 : .368;
   const tiptoe = room.s.rope.got.length*.007;
   const spool = [dada[0]-.022,dada[1]-dadaH*.45-tiptoe];
-  if ((room.lift?.state.who || room.landing?.who) !== 'dada') picture(g,art.dada,[dada[0],dada[1]-tiptoe],dadaH,-tiptoe,true);
+  if ((room.lift?.state.who || room.landing?.who) !== 'dada') picture(g,room.morning ? art.prayDada : art.dada,[dada[0],dada[1]-tiptoe],dadaH,-tiptoe,true);
   if (['draw','fly','hold','flop'].includes(phase)) thread(g,spool,from,RED,.003,.044);
   picture(g,who,ray,size,0,true);
+  if (room.greeting) {
+    const kite = [wide*.55,high*.35];
+    thread(g,from,kite,RED,.004,.05);
+    herKite(room,kite,.29);
+    return;
+  }
   if (phase === 'rest' || hold) company(room);
   if (phase === 'draw') {
     wall(room);
@@ -292,6 +424,17 @@ export function paint(room) {
   }
   if (hold) wall(room);
   if (phase === 'lift') return flyingFamily(room,from);
+  if (phase === 'delivered') {
+    const caught = age < .92 && !room.still;
+    const [x,y] = giftTarget(L);
+    thread(g,from,carrier(L,s.kite),RED,.005,.03);
+    picture(g,art.dadFly,daddy,size*.98,0,true);
+    neighbor(room,caught ? 'catch' : 'hWave');
+    picture(g,art.laddu,caught ? [x,y-.012] : [x-.004,other[1]+.083],.052);
+    herKite(room,carrier(L,s.kite),.145);
+    pegs(room);
+    return;
+  }
   if (phase === 'rest') { landed(room); if (!room.riders) pegs(room); return; }
   if (phase === 'lost' || phase === 'falling') { snap(room,from); pegs(room); return; }
   const height = size*1.12;
@@ -310,9 +453,13 @@ export function paint(room) {
     herKite(room,p,.197,.18);
   }
   if (hold && room.loose && room.s.now.tugs) stray(room,from,launch);
-  if (hold) herKite(room,[launch[0],launch[1]-.022*effort],.207,-.1*effort);
+  if (hold) {
+    if (room.s.now.gift) gift(room,launch);
+    herKite(room,[launch[0],launch[1]-.022*effort],.207,-.1*effort);
+  }
   if (flying) {
-    const kite = between(launch,project(L,s.kite),clamp(age/.23));
+    const kite = between(launch,room.s.now.gift ? carrier(L,s.kite) : project(L,s.kite),clamp(age/.23));
+    if (room.s.now.gift) { neighbor(room,'catch'); gift(room,kite); }
     if (opponent && age > .35) {
       const pos = project(L,r?.kite || opponent.kite), warn = r?.phase === 'warn', yank = r?.phase === 'yank';
       const lean = warn ? .18 : yank ? .1 : 0;
@@ -323,7 +470,7 @@ export function paint(room) {
       picture(g,art[room.color],pos,.116,warn ? .62 : -.14);
     }
     thread(g,from,kite,RED,.006*(1-.78*s.wear),r ? 0 : .035*(1-s.moving));
-    thread(g,from,ringAt,RED,.004,.044*(1-effort));
+    if (!grip?.bag) thread(g,from,ringAt,RED,.004,.044*(1-effort));
     // He steps in front of the trailing string. Keep his head the same size
     // as when his arms were up, even as the line sinks back to the roof.
     picture(g,age < .45 ? art.daddy : art.flop,daddy,age < .45 ? height : size*.98,0,true);
@@ -339,8 +486,8 @@ export function paint(room) {
   pegs(room);
   // The first-time flyer reaches for this loop again. Keep it in the same
   // place even when a neighbour arrives. A white line means let go.
-  if (flying && !grip && (!r || r.phase === 'rest') &&
+  if (flying && !grip && !(room.s.now.gift && overRoof(L,s)) && (!r || r.phase === 'rest') &&
       (!room.s.cuts || !s.worked || s.still > 1.2)) pullHere(g,ringAt,Math.min(PULL_PIXELS/L.U,Math.max(.17,112/L.U)));
-  if (hold || flying) ring(g,ringAt,effort>=1,art);
+  if (hold || (flying && !grip?.bag)) ring(g,ringAt,effort>=1,art);
   if (room.showHand) picture(g,art.hand,[ringAt[0]+.032,ringAt[1]+.058+.145*(room.still ? .65 : room.showHand)],.116);
 }

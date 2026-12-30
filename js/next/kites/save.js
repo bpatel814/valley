@@ -53,7 +53,8 @@ export function restore(raw, white, wind) {
   const got = list(s.rope?.got).filter(isPrize).slice(0,goal);
   const active = has(s.active) ? s.active : 'red';
   const now = {...obj(s.now)};
-  if (!['draw','hold','fly','falling','lost','lift','rest'].includes(now.phase)) now.phase = 'draw';
+  if (now.phase === 'delivered') now.phase = 'hold';
+  if (!['draw','hold','fly','falling','lost','lift','rest','tag'].includes(now.phase)) now.phase = 'draw';
   if (!isPrize(now.won)) delete now.won;
   if (![1,2].includes(now.tugs)) delete now.tugs;
   if (!has(now.lost) && now.lost !== 'red') delete now.lost;

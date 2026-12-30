@@ -33,7 +33,14 @@ export class Lift {
     const east = clamp(Math.cos(sky.angle)*sky.string/1.02);
     const landing = L.floor-.25;
     const pos = [L.wide*(.307+.59*east), landing-(landing-.393)*up];
-    return mix([L.dada[0],L.dada[1]-.29],pos,clamp((this.t-.32)/.72));
+    // Take his feet clear of the two people below before swinging east.
+    // On a narrow roof a straight diagonal used to pass across her eyes.
+    const u = clamp((this.t-.32)/.95);
+    const eastward = clamp((u-.28)/.72);
+    const glide = eastward*eastward*(3-2*eastward);
+    const [x,y] = mix([L.dada[0],L.dada[1]-.29],pos,glide);
+    const rise = Math.sin(Math.PI*.5*Math.min(1,u/.43, (1-u)/.26));
+    return [x, y - Math.max(0,y-Math.max(.321,L.floor-.695))*rise];
   }
   balloons() {
     const [x,y] = this.at;

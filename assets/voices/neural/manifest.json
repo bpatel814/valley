@@ -1954,7 +1954,14 @@
     "roof_more_9",
     "roof_pull",
     "roof_try_again",
-    "roof_who"
+    "roof_who",
+    "roof_ba_win",
+    "roof_chikki",
+    "roof_how_many",
+    "roof_jalebi",
+    "roof_sun",
+    "roof_undhiyu",
+    "roof_hiralba_win"
   ],
   "entries": {
     "beach_picnic_choose": {
@@ -32628,6 +32635,118 @@
       "engine": "Gemini TTS",
       "voice": "Sulafat",
       "source": "Generated guide, no personal recordings"
+    },
+    "roof_ba_win": {
+      "file": "pack/roof_ba_win.mp3",
+      "text": "કાઈ પો છે!",
+      "textHash": "3a4f301dbf8125b0d76cfb972e78736ee3ba8819e671e32c344106b03f84a51a",
+      "synthesisText": "કાઈ પો છે!",
+      "synthesisTextHash": "3a4f301dbf8125b0d76cfb972e78736ee3ba8819e671e32c344106b03f84a51a",
+      "audioHash": "9ffd28417a1d18ea50a834193466b4437c4de00860f7fbd3a855df556559c144",
+      "durationMs": 1070,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -8.6,
+      "rmsDbfs": -20.6,
+      "engine": "Gemini TTS",
+      "voice": "Gacrux",
+      "source": "Generated guide, no personal recordings"
+    },
+    "roof_chikki": {
+      "file": "pack/roof_chikki.mp3",
+      "text": "ચીકી",
+      "textHash": "ac3113aa5508894fd234073041ee84ae9757833ad9c2d6d6c90cef127896bcc7",
+      "synthesisText": "ચીકી",
+      "synthesisTextHash": "ac3113aa5508894fd234073041ee84ae9757833ad9c2d6d6c90cef127896bcc7",
+      "audioHash": "662ddb3967681f76a9bd46026247b245da92371edda5aacdfb0e06c3b2b477ef",
+      "durationMs": 585,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -1.9,
+      "rmsDbfs": -19.3,
+      "engine": "Gemini TTS",
+      "voice": "Gacrux",
+      "source": "Generated guide, no personal recordings"
+    },
+    "roof_how_many": {
+      "file": "pack/roof_how_many.mp3",
+      "text": "How many did you get?",
+      "textHash": "489fee8169980ad43a2da09b2b83de20bfc3790a743f6b2b2b3a2752f3930534",
+      "synthesisText": "How many did you get?",
+      "synthesisTextHash": "489fee8169980ad43a2da09b2b83de20bfc3790a743f6b2b2b3a2752f3930534",
+      "audioHash": "f2fe0a677994f727b190917747dea2ed50b9be7c8fd0e8db92227ee0a2e84d26",
+      "durationMs": 1339,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -7.4,
+      "rmsDbfs": -21.2,
+      "engine": "Gemini TTS",
+      "voice": "Sulafat",
+      "source": "Generated guide, no personal recordings"
+    },
+    "roof_jalebi": {
+      "file": "pack/roof_jalebi.mp3",
+      "text": "જલેબી",
+      "textHash": "d23a694adba80bdf486668690b64bb24e442a9cac62dec79d2ae2a19ae69d84c",
+      "synthesisText": "જલેબી",
+      "synthesisTextHash": "d23a694adba80bdf486668690b64bb24e442a9cac62dec79d2ae2a19ae69d84c",
+      "audioHash": "f507273a993ddb559995671fd16f96173b3f027eccdf75ba7e849dbc1879ca17",
+      "durationMs": 866,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -8.5,
+      "rmsDbfs": -21.5,
+      "engine": "Gemini TTS",
+      "voice": "Gacrux",
+      "source": "Generated guide, no personal recordings"
+    },
+    "roof_sun": {
+      "file": "pack/roof_sun.mp3",
+      "text": "Today the sun turns north. The days get longer now!",
+      "textHash": "4218f86ba5a271858c2bfd7d0bf0f36c33e8aeb52051bb68a6f4289d2bd6be84",
+      "synthesisText": "Today the sun turns north. The days get longer now!",
+      "synthesisTextHash": "4218f86ba5a271858c2bfd7d0bf0f36c33e8aeb52051bb68a6f4289d2bd6be84",
+      "audioHash": "33bb2dae78303d151febae6b06be0e3426fbf52b5ac9c966a17546f96b676019",
+      "durationMs": 5370,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -6.9,
+      "rmsDbfs": -21.4,
+      "engine": "Gemini TTS",
+      "voice": "Sulafat",
+      "source": "Generated guide, no personal recordings"
+    },
+    "roof_undhiyu": {
+      "file": "pack/roof_undhiyu.mp3",
+      "text": "ઊંધિયું",
+      "textHash": "2a5b1a3b5bd5add2ff88b8f11a6a54ba92c0ff438622c9ee844a0685375f2325",
+      "synthesisText": "ઊંધિયું",
+      "synthesisTextHash": "2a5b1a3b5bd5add2ff88b8f11a6a54ba92c0ff438622c9ee844a0685375f2325",
+      "audioHash": "0df7aaba559b89bbe6ee96bed0ab0999a83b72862433cedc24c312a860ba7020",
+      "durationMs": 800,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -9.0,
+      "rmsDbfs": -19.6,
+      "engine": "Gemini TTS",
+      "voice": "Gacrux",
+      "source": "Generated guide, no personal recordings"
+    },
+    "roof_hiralba_win": {
+      "file": "pack/roof_ba_win.mp3",
+      "text": "કાઈ પો છે!",
+      "textHash": "3a4f301dbf8125b0d76cfb972e78736ee3ba8819e671e32c344106b03f84a51a",
+      "synthesisText": "કાઈ પો છે!",
+      "synthesisTextHash": "3a4f301dbf8125b0d76cfb972e78736ee3ba8819e671e32c344106b03f84a51a",
+      "audioHash": "9ffd28417a1d18ea50a834193466b4437c4de00860f7fbd3a855df556559c144",
+      "durationMs": 1070,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -8.6,
+      "rmsDbfs": -20.6,
+      "engine": "Gemini TTS",
+      "voice": "Gacrux",
+      "source": "Generated guide, no personal recordings"
     }
   },
   "errors": {},
@@ -35740,6 +35859,19 @@
       ],
       "at": "2026-12-29",
       "reason": "Kite launch, counting and aarti explanations"
+    },
+    {
+      "keys": [
+        "roof_ba_win",
+        "roof_chikki",
+        "roof_how_many",
+        "roof_jalebi",
+        "roof_sun",
+        "roof_undhiyu",
+        "roof_hiralba_win"
+      ],
+      "at": "2026-12-29",
+      "reason": "Uttarayan kite visitors, sunlight and treats"
     }
   ]
 }

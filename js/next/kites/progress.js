@@ -1,17 +1,22 @@
 import { makeLadder, stronger } from '../ladder.js';
 import { go, left, helped } from '../goes.js';
-import { STEPS, againMama, eased } from './plan.js';
+import { STEPS, eased } from './plan.js';
 
-const ladder = makeLadder({max:5});
+const ladder = makeLadder({max:9});
 export function level(s) {
   s.ladder ||= ladder.start();
   return ladder.next(s.ladder);
 }
 export function rival(s,step) {
-  const base = step === 5 ? againMama(Math.min(5,s.rematches)) : STEPS[step];
+  const base = step === 9 && s.rematches > 1 ? rematch(s.rematches) : STEPS[step];
   // Veer waves and Bear dozes before the child's string can go. Mama
   // is the first to finish a counterpull. She brings the patch herself.
   return { ...eased(base,s.losses), gentle: !s.mended && step < 4 };
+}
+function rematch(n) {
+  const r = STEPS[1+2*((n-2)%5)];
+  const factor = 1.08 ** Math.min(6,Math.floor((n-2)/5)+1);
+  return {...r,tough:r.tough*factor,strong:Math.min(1.6,r.strong*factor)};
 }
 export function help(s,kind) {
   s.now.help = stronger(s.now.help,kind);
@@ -37,7 +42,7 @@ export function won(s,step,who) {
   s.ladder = ladder.done(s.ladder,{slips,help:assisted,day:s.last,problem:who+'-'+step});
   if (!s.now.yanked) s.ladder.evidence = previous;
   if (!s.cuts && !slips && assisted === 'none') s.ladder.level = 1;
-  if (step === 5) s.rematches++;
+  if (step === 9) s.rematches++;
   s.wear[who] = s.losses = 0;
   s.cuts++; d.cut++;
   delete s.now.help; delete s.now.slips; delete s.now.yanked;

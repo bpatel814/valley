@@ -156,3 +156,4 @@ export function almost(strokes, char, { kind = 0 } = {}) {
   return { without: best.without, score: best.score, frame: { x: at(0), y: up(0), w: 100 / best.sx / k, h: 100 / best.sy / k } };
 }
 export default { readings, readsAs, almost, HAND };
+export { readLetter, readNumber, keepSample } from './reader.js';

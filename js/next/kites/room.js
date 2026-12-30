@@ -12,6 +12,8 @@ import { Invitation } from './invitation.js';
 import { draw, loadRoof, saveRoof, recover, gather, peg, land, visit } from './save.js';
 import { Lift } from './lift.js';
 import { Studio, kiteImage } from './studio.js';
+import { dayPlan, newSeason, settle, canLower, overRoof } from './festival.js';
+import { DayTag } from './tag.js';
 import { paint, loadArt } from './paint.js';
 
 class Roof {
@@ -39,21 +41,37 @@ class Roof {
     this.art = art; this.s = s;
     const day = dayKey(seasonNow()), another = !!s.last && s.last !== day;
     visit(s,day);
+    newSeason(s);
+    this.plan = dayPlan(day);
+    this.morning = this.plan.festival && !this.today.sun;
+    if (this.morning) { this.today.sun = true; hint('roof_sun'); }
+    this.root.addEventListener('pointerdown',()=>{
+      if (this.morning) { this.morning = false; this.dirty = true; }
+    },true);
     this.images = new Map();
     this.step = level(s);
     this.offered = false;
     this.arrange();
     const returned = recover(s);
-    if (s.now.lift) this.beginLift();
-    else if (s.now.phase === 'rest' && s.lifts.length) {
-      const {who,where} = s.lifts.at(-1);
-      this.landing = {who,where};
-      this.phaseTo('rest');
-    } else if (s.now.won) {
-      this.phaseTo('falling');
-      this.age = 2;
-    } else if (!returned && (s.now.phase === 'draw' || another && s.now.phase === 'hold')) this.openPaper();
-    else this.phaseTo('hold');
+    // A tag, an unpegged prize or a lift from yesterday still belongs to her.
+    // Give the family its quiet moment without writing over the saved phase.
+    const resume = () => {
+      this.greeting = null;
+      if (s.now.lift) this.beginLift();
+      else if (s.now.phase === 'rest' && s.lifts.length) {
+        const {who,where} = s.lifts.at(-1);
+        this.landing = {who,where};
+        this.phaseTo('rest');
+      } else if (s.now.won) {
+        this.phaseTo('falling');
+        this.age = 2;
+      } else if (s.now.tag && s.days[s.now.tag]?.cut) this.openTag(s.now.tag);
+      else if (!returned && (s.now.phase === 'draw' || another && s.now.phase === 'hold')) this.openPaper();
+      else this.phaseTo('hold');
+    };
+    if (this.morning && (returned || s.now.lift || s.now.won || s.now.tag ||
+        !['draw','hold'].includes(s.now.phase))) this.greeting = resume;
+    else resume();
     this.save();
     this.observer = new ResizeObserver(() => this.arrange());
     this.observer.observe(this.root);
@@ -79,6 +97,7 @@ class Roof {
     this.root.style.background = 'center / 100% 100% no-repeat url(assets/art/final/next/party/roof' + (L.tall ? '-tall' : '') + '.webp)';
     this.canvas.width = W*k; this.canvas.height = H*k;
     this.studio?.arrange();
+    this.tag?.arrange();
     this.g.setTransform(k*L.U,0,0,k*L.U,0,0);
     if (this.lift) this.lift.resize(L);
     else if (!this.sky) this.sky = new Sky(L);
@@ -107,7 +126,7 @@ class Roof {
   openPaper() {
     this.phaseTo('draw');
     this.studio = new Studio(this);
-    if (this.s.visits === 1 && !this.s.draft.length && !this.askedDraw) {
+    if (!this.morning && this.s.visits === 1 && !this.s.draft.length && !this.askedDraw) {
       this.askedDraw = true; hint('roof_draw');
     }
     this.save();
@@ -119,6 +138,19 @@ class Roof {
     this.studio = null;
     this.s.active = id;
     newStep();
+    this.phaseTo('hold');
+    this.save();
+  }
+  openTag(day) {
+    this.s.now.tag = day;
+    this.tag = new DayTag(this,this.s.days[day]);
+    this.phaseTo('tag');
+    this.save();
+  }
+  closeTag() {
+    this.tag.stop();
+    this.tag = null; this.landing = null;
+    delete this.s.now.tag;
     this.phaseTo('hold');
     this.save();
   }
@@ -135,14 +167,35 @@ class Roof {
     if (this.grip || this.studio?.paper.live || this.studio?.held != null || e.button > 0 || !['draw','hold','fly','falling','lift','rest'].includes(this.phase)) return;
     if (e.pointerType === 'touch' && Math.max(e.width,e.height) >= handWidth()) return;
     e.preventDefault();
+    if (this.greeting) { this.greeting(); return; }
     try { this.canvas.setPointerCapture(e.pointerId); } catch { /* synthetic pointer */ }
-    this.grip = { id:e.pointerId, point:this.point(e), start:this.point(e), far:0, started:Date.now() };
+    this.grip = { id:e.pointerId, point:this.point(e), start:this.point(e), far:0, started:Date.now(), anchor:this.point(e) };
     this.patience.touch(); this.showHand = 0;
+    if (this.snack) { this.snack = false; this.release(); return; }
+    // A pull left over from Dada's flight isn't a choice of the next rider.
+    if (this.phase === 'rest') { this.grip.landing = true; return; }
+    this.take();
+  }
+  take() {
     if (this.phase === 'hold' || this.phase === 'rest') {
       const [x,y] = this.grip.point;
-      const choice = this.choices?.find(p=>Math.abs(p.x-x)<.112 && Math.abs(p.y-y)<.164);
+      const choice = this.choices?.find(p=>Math.abs(p.x-x)<(p.half || .112) && Math.abs(p.y-y)<.164);
       if (choice) {
         this.release();
+        if (choice.id === 'tag') { this.openTag(this.s.last); return; }
+        if (choice.id === 'bag') {
+          this.s.now.gift = !this.s.now.gift;
+          this.settling = 0;
+          this.save(); return;
+        }
+        if (choice.id === 'plate') {
+          this.today.ate = true; this.today.food = choice.food;
+          this.snack = true;
+          this.choices = [];
+          answer(choice.food === 'laddu' ? 'kite_gu_tal_na_ladu' : 'roof_'+choice.food);
+          this.save();
+          return;
+        }
         this.s.rope = {who:choice.id,goal:choice.id === 'daddy' ? 7 : 8,got:[]};
         this.s.picked = true; this.landing = null;
         this.phaseTo('hold'); this.save();
@@ -193,13 +246,30 @@ class Roof {
       } else this.release();
       return;
     }
+    if (this.phase === 'fly' && this.s.now.gift) {
+      this.grip.bag = canLower(this.L,this.sky,this.grip.start);
+      this.bounce = 0;
+    }
     this.sky.grab(); this.dirty = true;
   }
   move(e) {
     const p = this.grip;
     if (!p || p.id !== e.pointerId) return;
     const [x,y] = this.point(e), [a,b] = p.start;
+    if (p.landing) {
+      p.far = Math.max(p.far, Math.hypot(x-a,y-b)*this.L.U);
+      return;
+    }
     if (p.prize) { p.point = [x,y]; this.dirty = true; return; }
+    if (p.bag && (p.lowered || Math.hypot(x-a,y-b)*this.L.U > 19)) {
+      if (!p.lowered) this.settling = 0;
+      p.lowered = p.point = [x,y];
+      this.dirty = true;
+      return;
+    }
+    if (Math.hypot(x-p.anchor[0],y-p.anchor[1])*this.L.U > 12) {
+      p.anchor = [x,y]; this.settling = 0;
+    }
     const k = this.phase === 'hold' ? this.L.launch : this.sky.kite;
     p.far = Math.max(0, travel(x-a,y-b,this.L.hand,k) * this.L.U);
     p.farthest = Math.max(p.farthest || 0,p.far);
@@ -210,12 +280,22 @@ class Roof {
   }
   release() {
     this.sky?.letGo(); this.grip = null;
+    this.settling = 0;
     this.dirty = true;
   }
   up(e) {
     if (e.pointerId !== this.grip?.id) return;
     this.move(e);
     const { far, point, start, prize, started, turned } = this.grip;
+    if (this.grip.landing) {
+      if (far <= 34) this.take();
+      else this.release();
+      return;
+    }
+    // A quick touch should show what a steady hand would do. The bag
+    // comes back up with the string, without credit for a tap.
+    if (this.phase === 'fly' && this.s.now.gift && !this.grip.lowered &&
+        overRoof(this.L,this.sky) && !this.still) this.bounce = Math.max(.14,this.settling || 0);
     this.release();
     if (prize && nearRope(this.L,point)) return this.hang();
     if (this.phase === 'fly') {
@@ -286,7 +366,7 @@ class Roof {
 
   get opponent() {
     const day = seasonNow();
-    if (!this.offered || !this.sky?.worked || day.getMonth() !== 0 || day.getDate() < 2) return null;
+    if (this.s?.now.gift || !this.offered || !this.sky?.worked || day.getMonth() !== 0 || day.getDate() < 2) return null;
     if (!this.s.cuts) return this.invitation.visitor(this.s,this.sky,this.L,this.still);
     const spec = rival(this.s,this.step);
     if (this.invitation.waiting) return this.invitation.visitor(this.s,this.sky,this.L,this.still,spec);
@@ -301,6 +381,18 @@ class Roof {
     s.step(dt);
     if (!this.loose && !this.s.now.gift &&
         this.invitation.step(s,this.grip,dt,!!this.s.cuts) && this.opponent) s.meet(this.opponent);
+    if (this.loose && s.still < .8 && s.worked) s.k.sinkFree = .048;
+    if (this.s.now.gift) {
+      this.bounce = Math.max(0,(this.bounce || 0)-dt*.57);
+      this.settling = settle(this.L,s,!!this.grip,dt,this.settling || 0,this.grip?.lowered);
+      if (this.settling >= 1) {
+        this.today.delivered = (this.today.delivered || 0)+1;
+        this.s.now.gift = false;
+        this.release(); this.sound.cue('catch'); answer('ba_wah');
+        this.phaseTo('delivered'); this.save();
+        return;
+      }
+    }
     if (this.opponent && !this.called && !this.grip) {
       this.called = true; hint('kite_gu_jo_patang');
     }
@@ -333,6 +425,10 @@ class Roof {
         this.s.now.retry = true;
       }
       this.phaseTo(s.cut === 'his' ? 'falling' : 'lost');
+      if (s.cut === 'his' && this.plan.festival && !this.today.cheered) {
+        this.today.cheered = true;
+        this.sound.cue('shine');
+      }
       this.save();
     } else {
       if (flyOut(s,this.s.cuts ? this.opponent : null) === 'left') {
@@ -353,6 +449,14 @@ class Roof {
     if (document.hidden || !this.L) return;
     const dt = Math.min(.06,(now-(this.last || now))/1000);
     this.last = now; this.age += dt;
+    if (this.greeting) {
+      if (this.age < 2.6) {
+        if (this.dirty) { paint(this); this.dirty = false; }
+        return;
+      }
+      this.morning = false;
+      this.greeting();
+    }
     this.studio?.tick(dt);
     if (this.phase === 'fly') this.fly(dt);
     if (this.phase === 'lift') this.carry(dt);
@@ -363,7 +467,8 @@ class Roof {
     }
     this.sound.step(this);
     if (this.phase === 'flop' && this.age > 1.15) this.phaseTo('hold');
-    if (this.phase === 'rest' && this.riders && !this.askedWho && this.age > 2 && !this.grip) {
+    if (this.phase === 'delivered' && this.age > 1.9) this.phaseTo('hold');
+    if (this.phase === 'rest' && this.riders && !this.askedWho && this.age > 2 && !this.grip && !this.snack) {
       this.askedWho = true; hint('roof_who');
     }
     if (this.phase === 'lost' && this.age > 2) {
@@ -384,7 +489,7 @@ class Roof {
       this.showHand += dt/.98;
       if (this.showHand > 1.3) this.showHand = 0;
     }
-    const busy = !['hold','rest','draw'].includes(this.phase) && !(this.phase === 'falling' && this.age > 2.2)
+    const busy = !['hold','rest','draw','tag'].includes(this.phase) && !(this.phase === 'falling' && this.age > 2.2)
       && !(this.lift && !this.lift.active && this.age > 2.5);
     if (busy || this.dirty) { paint(this); this.dirty = false; }
   }
@@ -392,6 +497,7 @@ class Roof {
     this.gone = true;
     this.sound.stop();
     if (this.s) away(this.s);
+    this.tag?.stop();
     this.studio?.stop();
     this.save();
     cancelAnimationFrame(this.frame);
@@ -408,8 +514,8 @@ export const screen = {
   async mount(host) { roof = new Roof(host); roof.phaseTo('hold'); await roof.start(); },
   unmount() { roof?.stop(); roof = null; },
   onBack() { void router.go('map',{}, { dir:'right' }); },
-  busy:() => !!(roof?.grip || roof?.studio?.paper.live),
-  breakBusy:() => !!(roof?.grip || roof?.studio?.paper.live),
+  busy:() => !!(roof?.grip || roof?.studio?.paper.live || roof?.tag?.paper.live),
+  breakBusy:() => !!(roof?.grip || roof?.studio?.paper.live || roof?.tag?.paper.live),
   get _roof() { return roof; },
 };
 export default screen;
