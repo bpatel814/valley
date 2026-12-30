@@ -1,12 +1,15 @@
 import { NEXT_SAVE_KEYS, RELEASE_48_KEYS } from '../next/saves.js';
 import { KITTEN_SAVE, validKitten } from '../next/kitten/save.js';
 import { ROAD_SAVE, recoverChase, validRoad } from '../next/road/book.js';
-import { SHOP_DAY, flushDay } from '../next/business/save-day.js';
+import { SHOP_DAY, flushDay, recoverDay } from '../next/business/save-day.js';
+import { STORY_KEY } from '../next/mandir/stories/stone.js';
+import { validBook } from '../next/mandir/stories/teller.js';
+import { TINU_SAVE, validBunny, recoverBunny } from '../next/tinu.js';
 import { validDay } from '../next/business/valid.js';
-import { PAPER, validPaper } from '../next/family/paper.js';
-import { LEGACY_KEY, validLegacyWords } from '../next/words/legacy.js';
-import { ROOM_KEY as WORD_SHELF, validWords } from '../next/words/valid.js';
-import { WRITING_KEY, validWriting } from '../next/writing-memory.js';
+import { PAPER, validPaper, recoverPaper } from '../next/family/paper.js';
+import { LEGACY_KEY, validLegacyWords, recoverLegacyWords } from '../next/words/legacy.js';
+import { ROOM_KEY as WORD_SHELF, validWords, recoverWords } from '../next/words/valid.js';
+import { WRITING_KEY, validWriting, normaliseWriting } from '../next/writing-memory.js';
 import { isPreviewRouteEnabled } from '../data/preview-access.js';
 import { playStart } from './play-start.js';
 import { recordingHold } from './recording-hold.js';
@@ -302,6 +305,8 @@ function validRoomInk(key, row) {
     case KITTEN_SAVE: return validKitten(row);
     case ROAD_SAVE: return validRoad(row);
     case SHOP_DAY: return validDay(row);
+    case STORY_KEY: return validBook(row);
+    case TINU_SAVE: return validBunny(row);
     case PAPER: return validPaper(row);
     case WORD_SHELF: return validWords(row);
     case LEGACY_KEY: return validLegacyWords(row);
@@ -575,46 +580,90 @@ export async function flushSavedPlayWrites() {
   await flushDecorations();
 }
 
+const roomLabels = {
+  [WORD_SHELF]:'word cards', [LEGACY_KEY]:'old name tags or drafts', [WRITING_KEY]:'writing history',
+  [PAPER]:'family notes', [SHOP_DAY]:'shop records', [SHOP_SAVE]:'old shop records',
+  [ROAD_SAVE]:'road drawings', [KITTEN_SAVE]:'kitten paintings', [HAND_SAVE]:'handwriting samples',
+  [STORY_KEY]:'story pages', [TINU_SAVE]:'play on the green', [ROOF_SAVE]:'kites', [MANDIR_SAVE]:'prayers',
+};
+
+// A backup only reads. Give a damaged room the same second chance it gets
+// during play. Never let an empty replacement claim work we couldn't read.
+async function readableCopy(key, raw) {
+  if (!isBackupRecord(raw) || (raw.v!==undefined && raw.v!==1)) return null;
+  switch (key) {
+    case PAPER: return recoverPaper(raw);
+    case LEGACY_KEY: return recoverLegacyWords(raw);
+    case ROAD_SAVE: return recoverChase(raw);
+    case SHOP_DAY: return recoverDay(structuredClone(raw));
+    case WORD_SHELF: {
+      const s=recoverWords(raw);
+      return s.current || s.latestFamily || s.visits || s.seen.length || s.paper.done.length ||
+        [s.words,s.cards,s.pending].some(map=>Object.keys(map).length) ? s : null;
+    }
+    case WRITING_KEY: {
+      const s=normaliseWriting(raw);
+      return Object.keys(s.letters).length || Object.keys(s.words).length ? s : null;
+    }
+    case TINU_SAVE: {
+      const s=recoverBunny(raw);
+      return Object.keys(s.beats).length || Object.keys(s.played).length || Object.keys(s).length>2 ? s : null;
+    }
+    case STORY_KEY: {
+      const { recoverBook }=await import('../next/mandir/stories/save.js');
+      const s=recoverBook(raw);
+      return s.stories.squirrel || s.stories.stones.told || s.stories.stones.play ||
+        s.stories.stones.now.step!=='plain' ? s : null;
+    }
+    default: return null;
+  }
+}
+
+function checkedRoomCopy(key, value) {
+  if (!(key==='next:onward:v1' ? Array.isArray(value) : isBackupRecord(value)) ||
+      !validRoomInk(key,value) || (key===SHOP_SAVE && !validCornerShop(value)) ||
+      ([PARTY_SAVE,PARTY_KEPT,PARTY_SPARE].includes(key) && !validPartyRow(value,key!==PARTY_SAVE))) return null;
+  return normaliseBackupKv(key,value);
+}
+
 export async function buildBackup() {
   await flushSavedPlayWrites();
   const snapshot = await db.snapshot(['kv', 'gallery', 'voices']);
   const savedKv = new Map(snapshot.kv);
-  const kv = {};
+  const kv = {}, omitted = new Set(), leftOut = new Set();
   for (const key of BACKUP_KV_KEYS) {
-    const value = key === ROAD_SAVE ? recoverChase(savedKv.get(key)) : savedKv.get(key);
-    // A missing row in a complete backup can erase that row on restore.
-    if (key === WORD_SHELF || key === WRITING_KEY || key === LEGACY_KEY) {
-      if (savedKv.has(key) ? !validRoomInk(key, value) : db.readLocked('kv', key)) {
-        throw backupImportError("backup-format", "Her writing could not be read. Existing play was kept.");
-      }
+    const value = savedKv.get(key);
+    if (!NEXT_SAVE_KEYS.includes(key)) {
+      const clean = value == null ? null : normaliseBackupKv(key,value);
+      if (clean != null) kv[key]=clean;
+      continue;
     }
-    if (key === SHOP_DAY && (savedKv.has(key) ? !validDay(value) : db.readLocked('kv',key))) {
-      throw backupImportError("backup-format", "Her shop could not be read. Existing play was kept.");
+    // A truly absent room can be restored as absent. A failed read cannot.
+    const locked=!savedKv.has(key) && db.readLocked('kv',key);
+    if (!savedKv.has(key) && !locked) continue;
+    let clean=null;
+    if (!locked) {
+      try { clean=checkedRoomCopy(key,value); } catch { /* Try the readable parts below. */ }
+      if (clean!==null) { kv[key]=clean; continue; }
+      try { clean=checkedRoomCopy(key,await readableCopy(key,value)); } catch { /* Keep the original here. */ }
     }
-    if (key === ROAD_SAVE && (savedKv.has(key) ? !validRoad(value) : db.readLocked('kv',key))) {
-      throw backupImportError("backup-format", "Bear’s Road could not be read. Existing play was kept.");
-    }
-    if (key === PAPER && (savedKv.has(key) ? !validPaper(value) : db.readLocked('kv',key))) {
-      throw backupImportError("backup-format", "The family notes could not be read. Existing play was kept.");
-    }
-    if (key === KITTEN_SAVE && (savedKv.has(key) ? !validKitten(value) : db.readLocked('kv', key))) {
-      throw backupImportError("backup-format", "The kitten’s painting could not be read. Existing play was kept.");
-    }
-    if ((key === MANDIR_SAVE || key === ROOF_SAVE || key === HAND_SAVE) && value == null &&
-        (savedKv.has(key) || db.readLocked('kv', key))) {
-      throw new Error('A saved room could not be read. Reopen the game and try the backup again.');
-    }
-    const clean = value == null ? null : normaliseBackupKv(key, value);
-    if (clean != null) kv[key] = clean;
+    leftOut.add(roomLabels[key] || 'other saved play');
+    if (clean!==null) kv[key]=clean;
+    else omitted.add(key);
   }
+  // The party spare and its main copy are replaced together on restore.
+  if (omitted.has(PARTY_KEPT) || omitted.has(PARTY_SPARE)) {
+    for (const key of [PARTY_KEPT,PARTY_SPARE]) { delete kv[key]; omitted.add(key); }
+  }
+
   const creations = checkedGallery(snapshot.gallery);
   return {
     kind: "rainbow-valley-backup",
     version: 2,
     savedWorld: { v: 1, id: savedWorld.id },
-    // Every save this version knows how to carry, so a restore can tell "she had none" from
-    // "the game that wrote this had never heard of it" (see replacedKeys).
-    savedKeys: [...BACKUP_KV_KEYS],
+    // A row missing from both lists stays on the receiving device.
+    savedKeys: BACKUP_KV_KEYS.filter(key=>!omitted.has(key)),
+    ...(leftOut.size ? {leftOut:[...leftOut]} : {}),
     exportedAt: new Date().toISOString(),
     progress: jsonCopy(progress.normaliseImportedProgress(savedKv.get('progress') || progress.exportJSON().progress)),
     settings: jsonCopy(settings.normaliseSettings(savedKv.get('settings') || settings.get())),
@@ -2101,7 +2150,8 @@ function dataSection(refreshers) {
     document.body.appendChild(a);
     a.click();
     setTimeout(() => { if (a.parentNode) a.parentNode.removeChild(a); URL.revokeObjectURL(url); }, 4000);
-    status.textContent = "Backup download started. Check that the JSON file finished downloading." +
+    status.textContent = (backup.leftOut?.length ? "The backup left out unreadable parts of " + backup.leftOut.join(", ") + ". The originals are still here. " : "") +
+      "Backup download started. Check that the JSON file finished downloading." +
       (backup.voices?.length ? ` It includes ${backup.voices.length} family recording${backup.voices.length === 1 ? "" : "s"}. Keep it private and save a copy off this device.` : "");
     } catch (error) {
       status.textContent = "A complete backup could not be prepared. Keep the game open. " + (error?.message || "Please retry.");

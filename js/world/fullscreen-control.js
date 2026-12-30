@@ -72,10 +72,10 @@ export function mountFullscreenControl({ doc = globalThis.document, win = global
     const mute = muteEl?.getBoundingClientRect();
     // Other controls: never on top of one. A canvas as big as the screen is the room itself, not paper in it.
     const W = win.innerWidth, H = win.innerHeight, boxes = sel => mute ? [...app.querySelectorAll('.screen:not(.is-leaving) :is(' + sel + ')')]
-      .filter(el => el !== muteEl && !el.hidden && win.getComputedStyle(el).pointerEvents !== 'none')
+      .filter(el => el !== muteEl && !el.hidden && (el.classList?.contains('ss-teller') || win.getComputedStyle(el).pointerEvents !== 'none'))
       .map(el => el.getBoundingClientRect()) : [];
     const papers = boxes('canvas').filter(r => r.width * r.height < W * H * .7);
-    const spot = mute ? placeBeside(mute, W, boxes('button, [role="button"]'), GAP, papers)
+    const spot = mute ? placeBeside(mute, W, boxes('button, [role="button"], .ss-teller'), GAP, papers)
       : blocked ? null : { left: win.innerWidth - 18 - 64, top: 18, size: 64 };
     button.hidden = !spot;
     if (!spot) return;

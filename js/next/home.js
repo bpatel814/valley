@@ -173,6 +173,7 @@ export const home = {
     this._timers.push(setTimeout(() => { if (this._page) void this.wordsAbout(); void this.homecoming(); }, 900), setTimeout(() => { void this.stepRangoli(); void this.ourToran(); }, 1200));
     if (this._opening) await settledWithin(this._opening, REVEAL_WAIT_MS);
     if (!this._alive) return;
+    void import('./green/entry.js').then(m=>m.addEars(this)).catch(()=>{});
     await settledWithin(paintingsDecoded(this._scenes[this._page].el), REVEAL_WAIT_MS);
   },
   /** Where she went out from, if that was a moment ago. A new visit, or a new day, begins at her shop. */

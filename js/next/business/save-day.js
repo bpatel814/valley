@@ -4,9 +4,9 @@ import { restoredShop, SHOP_SAVE, MAX_BAGS } from '../shop/save.js';
 import { LEVELS } from '../shop/plan.js';
 import { restoredNumbers, NUMBERS_SAVE } from '../shop/save-numbers.js';
 import { firstDay } from './day.js';
-import { capacity, projects } from './economy.js';
+import { capacity, projects, sweep } from './economy.js';
 import { planDay } from './plan.js';
-import { validDay, savedJar } from './valid.js';
+import { validDay, savedJar, savedHistory, sameRecovery } from './valid.js';
 
 export const SHOP_DAY = 'next:shop-day:v1';
 let owner, tail = Promise.resolve();
@@ -54,14 +54,41 @@ function recover(raw) {
   }
   s.day=Math.max(whole(raw?.day,0x7fffffff),s.big.at(-1)?.day||0,1)+1;
   s.jar=savedJar(raw);
-  s.recovery={day:s.day,jar:s.jar};
   s.tray=capacity(s);
+  const {seq,bags,sales,slips,best}=savedHistory(raw,s.tray,s.served);
+  s.oldJar.at=whole(raw?.oldJar?.at);
+  s.recovery={day:s.day,jar:s.jar,seq,sales};
+  Object.assign(s,{seq,bags,slips,best});
   planDay(s,s.rec.plan.level);
   return s;
 }
 
+// Preview the same repair for export. No legacy bank lookup, archive
+// write or change of ownership. Imports still require validDay as-is.
+export function recoverDay(raw) {
+  if (!record(raw)) return null;
+  const day=current(raw);
+  if (!validDay(day) || !(whole(raw.day,0x7fffffff) || day.jar || day.served || day.best ||
+      day.bags.length || day.slips.length || day.big.length || day.toys.length || day.sign.length ||
+      day.things.length)) return null;
+  return structuredClone(day);
+}
+
 function current(raw) {
   if (!validDay(raw)) return recover(raw);
+  // Only an unanswered question from the two-tray version changes.
+  // Old slips and partial sweeps keep their actual numbers. Keep her
+  // marks too, but never accept an old reading for a different problem.
+  if (raw.step==='ten') {
+    const d=raw.draft, r=d?.read, fill=raw.needed>10;
+    if (fill || d?.guide?.n>10 || r?.value>10 || (r?.status==='choice' && r.choices.some(n=>n>10))) {
+      raw={...raw,draft:d?.ink.length ? {ink:d.ink,read:{status:'unsure'},uncertain:true} : null};
+      if (fill) {
+        sweep(raw,10);
+        raw.needed-=10;
+      }
+    }
+  }
   if (raw.oldJar.credited) return raw;
   // Before the change to the jar, oldJar.spent was consumed at opening.
   const credit=raw.oldJar.spent;
@@ -105,13 +132,16 @@ async function open(visit) {
       if (visit !== owner || before !== version(SHOP_DAY)) throw changed();
     }
     Object.assign(visit,{day:copy,version:before,last:day});
-    if (replacing) await saveDay(copy);
+    if (replacing) {
+      await saveDay(copy);
+      if (day.step==='ten' && raw.needed>10) visit.onRefill?.();
+    }
   }
   return copy;
 }
 
-export function loadDay() {
-  owner={};
+export function loadDay(onRefill) {
+  owner={onRefill};
   return open(owner);
 }
 
@@ -160,7 +190,7 @@ export async function saveDay(day) {
       (day.day===prev.day && day.jarAtOpen!==prev.jarAtOpen) ||
       day.oldJar.spent !== prev.oldJar.spent || day.oldJar.at !== prev.oldJar.at ||
       day.oldJar.credited !== prev.oldJar.credited ||
-      day.recovery?.day !== prev.recovery?.day || day.recovery?.jar !== prev.recovery?.jar ||
+      !sameRecovery(day.recovery,prev.recovery) ||
       day.big.length<prev.big.length || prev.things.some(t=>!day.things.includes(t)) ||
       prev.choices.some((x,i)=>['day','id','price','at','jar','added'].some(k=>x[k]!==day.choices[i]?.[k]))) throw damaged();
   // Freeze each lift immediately. db.put orders writes on this key, and

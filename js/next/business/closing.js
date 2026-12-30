@@ -138,11 +138,18 @@ function drawer(root) {
 // side of that one change, even if she bought extra or returned stock.
 function showRefill(ui) {
   const {root,s,refilled,tall}=ui, still=calm(), cap=capacity(s);
+  const ten=s.step==='ten';
   const scene=node(root,'inset:0');
   drawer(scene);
   const total=s.till+refilled;
   const columns=tall ? 5 : Math.min(10,Math.max(5,s.till,refilled));
-  const money=grid(scene,total,columns,28,10,44,24);
+  const money=ten ? grid(scene,s.till,Math.ceil(s.till/4),28,10,19,23) : grid(scene,total,columns,28,10,44,24);
+  let group;
+  if (ten) {
+    // This whole group goes in together, just as it sits on the tray.
+    group=node(scene,fits(48,10,25,23)+';border:3px solid #ffdd65;background:#fff8bc36;border-radius:2vmin');
+    money.push(...grid(group,10,5,2,3,96,94));
+  }
   for(const cell of money) image(cell,shopArt('coin1'));
   const amount=number(scene,total,16,18,11,9);
   amount.style.cssText+=';'+frame;
@@ -159,33 +166,45 @@ function showRefill(ui) {
   const position=cap===20 ? (tall?[4,55,58,39]:[25,51,38,44]) : (tall?[4,58,58,20]:[12,58,52,34]);
   trayOfCoins.el.style.cssText+=';'+fits(...position);
   const start=s.tray-refilled;
-  for(const cell of trayOfCoins.slots.slice(0,start)) image(cell,shopArt('coin1'));
+  const offset=ten ? 10 : 0;
+  for(const cell of trayOfCoins.slots.slice(offset,offset+start)) image(cell,shopArt('coin1'));
   move(delivery,[{transform:'translateX(105%)'},{transform:'none'}],390);
   const line=ui.say('order_tray');
   const arrow=still && node(scene,fits(37,44,10,11));
   if (arrow) arrow.innerHTML=downArrow;
   for(let i=0;i<refilled;i++) {
-    const target=trayOfCoins.slots[start+i], source=money[s.till+i];
-    ui.after(still ? 1050 : 850+i*630/Math.max(1,refilled-1),()=>{
+    const target=trayOfCoins.slots[ten?i:start+i], source=money[s.till+i];
+    ui.after(still ? 1050 : ten ? 900 : 850+i*630/Math.max(1,refilled-1),()=>{
       if(!scene.parentNode) return;
       const coin=source.firstChild;
       const a=source.getBoundingClientRect(), b=target.getBoundingClientRect();
       target.append(coin);
       const x=a.x-b.x+(a.width-b.width)/2, y=a.y-b.y+(a.height-b.height)/2;
       const scale=Math.min(a.width,a.height)/Math.min(b.width,b.height);
-      move(coin,[{transform:`translate(${x}px,${y}px) scale(${scale})`},{transform:'none'}],400);
+      move(coin,[{transform:`translate(${x}px,${y}px) scale(${scale})`},{transform:'none'}],ten?670:400);
       amount.textContent=total-i-1;
       if(arrow) arrow.hidden=true;
     });
   }
+  if (ten) {
+    // Pair each badge with its own tray before the full ten goes away.
+    ui.after(1650,()=>{
+      group.remove();
+      number(scene,10,tall?63:13,tall?60:58,11,9).style.cssText+=';'+frame;
+    });
+    ui.after(2150,()=>{
+      number(scene,'?',tall?63:13,80,11,9).style.cssText+=';'+frame+';filter:'+glow;
+    });
+  }
   const finish=()=>{
     if(!scene.parentNode) return;
+    if(ten) return ui.finishTrip();
     scene.remove();
     sweepDrawer(ui,line);
   };
   // A deliberate skip ends the tray hint as well as the picture.
-  tap(scene,'Show my coins',null,()=>{if(scene.parentNode) ui.finishTrip();},0,0,100,100);
-  ui.after(2300,finish);
+  tap(scene,ten?'Show the other tray':'Show my coins',null,()=>{if(scene.parentNode) ui.finishTrip();},0,0,100,100);
+  ui.after(ten?3250:2300,finish);
 }
 
 function sweepDrawer(ui,line) {

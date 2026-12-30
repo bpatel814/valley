@@ -48,10 +48,10 @@ class Shop {
       this.save();
     }).catch(()=>{});
   }
-  open() {
+  open(refilled) {
     this.ready=true;
     this.meet();
-    this.paint('resume');
+    this.paint(refilled?'refill':'resume');
   }
   clear() {
     const ui=this.ui;
@@ -65,9 +65,10 @@ class Shop {
   paint(action,jarGain=0) {
     this.clear();
     const root=this.root, s=this.s, revision=s.seq;
-    // closeTray already moved the coins. Only the transition into the
-    // first three closings gets a picture of that exact drawer change.
-    const refilled=s.step==='closing' && s.day<=3 && (action==='next' || action==='delivered')
+    // The ledger already moved the coins, including on a one-time
+    // upgrade of an old question. A repaint never moves any money.
+    const closing=s.step==='ten' || (s.step==='closing' && s.day<=3);
+    const refilled=action==='refill' ? 10 : closing && (action==='next' || action==='delivered')
       ? Math.max(0,this.ui.tillAtEntry-s.till) : 0;
     this.size=root.clientWidth+'/'+root.clientHeight;
     this.home.style.filter='';
@@ -111,7 +112,8 @@ class Shop {
       finishTrip:()=>{ui.trip=null;this.paint('delivered');},
     };
     root.dataset.step=s.step;
-    if(['order','arrived','ten'].includes(s.step)) morning(ui);
+    if(refilled) closeUI(ui);
+    else if(['order','arrived','ten'].includes(s.step)) morning(ui);
     else if(['shut','closed','goods','closing','choose','built'].includes(s.step)) closeUI(ui);
     else sell(ui);
   }
@@ -147,11 +149,16 @@ export function shopRoom(visitor) {
   let shop;
   return {
     id:'corner-shop',
-    async mount(host) { shop=new Shop(host,await loadDay(),visitor); shop.open(); },
+    async mount(host) {
+      let refilled=false;
+      shop=new Shop(host,await loadDay(()=>{refilled=true;}),visitor);
+      shop.open(refilled);
+    },
     async beforeLeave() { return shop ? shop.checkpoint(true) : true; },
     async beforeBreak() { return shop ? shop.checkpoint(false) : true; },
     busy() { return !!shop?.busy(); },
     unmount() { shop?.destroy(); shop=null; },
   };
 }
-export default shopRoom();
+import * as visitor from '../tinu.js';
+export default shopRoom(visitor);

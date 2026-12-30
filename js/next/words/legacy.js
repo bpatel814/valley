@@ -50,3 +50,15 @@ export function validLegacyWords(row) {
   return record(row) && row.v === 1 &&
     entries(row.drafts,draft) && entries(row.labels,label);
 }
+
+// The older room still owns its originals. Only the outgoing copy changes.
+export function recoverLegacyWords(row) {
+  if (!record(row) || row.v!==1) return null;
+  const kept={...row};
+  for (const [key,check] of [['labels',label],['drafts',draft]]) {
+    if (row[key]===undefined) continue;
+    if (!record(row[key])) { delete kept[key]; continue; }
+    kept[key]=Object.fromEntries(Object.entries(row[key]).filter(([word,item])=>!cardWord(word) || check(word,item)));
+  }
+  return Object.keys(kept.labels || {}).length || Object.keys(kept.drafts || {}).length ? kept : null;
+}

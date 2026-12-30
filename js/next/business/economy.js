@@ -39,6 +39,7 @@ export function closeTray(s) {
   const due = cap-s.tray;
   if (due>s.till) throw new Error('Unsettled stock at closing');
   if (s.day<4) sweep(s,due);
+  else if (s.trayPractice>=2 && due>10) sweep(s,10);
   return cap-s.tray;
 }
 export function sweep(s,n) {

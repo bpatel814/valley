@@ -52,3 +52,41 @@ export const HW_PHRASES = {
   hw_paper_rat: guide('Get real paper. Write rat. Stick it on somebody!'),
   hw_paper_mat: guide('Get real paper. Write mat. Stick it on somebody!'),
 };
+
+// Ba's English telling. The family can supply Gujarati later.
+const ba = text => ({ speaker: 'grandma', text, note: 'Story box · floating stones' });
+export const STONE_LINES = {
+  stone_sea: ba('Sita is across the sea. How will Ram and everyone get there?'),
+  stone_push: ba('They pushed a big stone into the sea.'),
+  stone_write: ba('Hanuman said, “Write Ram’s name on it.”'),
+  stone_floats: ba('It floats!'),
+  stone_more: ba('Then every stone got Ram’s name.'),
+  stone_across: ba('Stone by stone, all the way across.'),
+  box_choose: { speaker:'guide', text:'Which story today?', note:'Story box' },
+  box_next: ba('And then?'),
+  box_order: ba('Which picture comes first?'),
+  stone_why: ba('What made the stone float?'),
+  stone_cat: ba('And then the cat wrote Ram’s name?'),
+  squirrel_try: ba('A tiny squirrel wanted to help too. She tried a big stone.'),
+  squirrel_sand: ba('So she rolled in the sand, and shook it out on the bridge.'),
+  squirrel_little: ba('A little. And a little more.'),
+  squirrel_laugh: ba('The monkeys laughed. “You’re too small!”'),
+  squirrel_hold: ba('But Ram said, “Your little pebbles hold the big stones together.”'),
+  squirrel_stroke: ba('And he stroked her back.'),
+  squirrel_stripes: ba('That’s how the squirrel got her stripes.'),
+  squirrel_why: ba('Why did Ram say thank you to the squirrel?'),
+  squirrel_gap: ba('What would happen without the little pebbles?'),
+  squirrel_wrong: ba('And then the squirrel carried the biggest stone?'),
+  squirrel_show: ba('Can you show my puppet how the smallest helper made the bridge work?'),
+  bridge_both: ba('Tell me the whole story of the bridge.'),
+  bridge_job: ba('Your turn to help. Bring me my glasses, or put the shoes in a row?'),
+};
+
+// A public, nameless model. The local recording slot can contain her own greeting.
+export const GREEN_LINES = {
+  green_ask: { text: 'Hi! Can I play?', speaker: 'guide', note: 'The child waves on the green' },
+  green_no: { text: 'Not right now.', speaker: 'guide', note: 'A soft, friendly reply' },
+  green_later: { text: 'That’s fine. You can play with someone else.', speaker: 'papa', note: 'Other friends are free' },
+  green_join: { text: 'Can I play now?', speaker: 'guide', note: 'The bunny comes over' },
+  green_yes: { text: 'Yes! Let’s roll!', speaker: 'guide', note: 'A friend rolls the ball' },
+};

@@ -8,7 +8,7 @@ const list = xs => Array.isArray(xs) ? xs : [];
 const seconds = s => s < 1 ? 'under a second' : Math.round(s) + (Math.round(s) === 1 ? ' second' : ' seconds');
 const ink = e => list(e?.lines).filter(l => Array.isArray(l?.p) && l.p.length &&
   l.p.every(p => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1])));
-const actual = e => e?.type === 'go' && typeof e.miss === 'boolean' && e.problem &&
+export const actual = e => e?.type === 'go' && typeof e.miss === 'boolean' && e.problem &&
   !e.tap && !e.scribble && e.why !== 'knot' && inkLength(ink(e).at(-1)?.p || []) >= WAY.tap*1000;
 
 // Preserve the axes across every attempt. Cropping each line to its own box
@@ -22,6 +22,7 @@ function views(goes) {
   }
   const h = Math.max(400,bottom-top+52), offset = (h-top-bottom)/2;
   return goes.map(e => ({
+    day:e.day,
     label:e.miss ? 'Try ' + e.number : 'It worked',
     how:e.most >= 2 ? aid[e.most] : '',
     marks:{w:right-left+52,h,strokes:ink(e).map(l => ({

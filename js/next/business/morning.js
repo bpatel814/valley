@@ -18,11 +18,13 @@ function line(s,t) {
 }
 function balance(s) { return Math.min(capacity(s),available(s)); }
 export function morning(ui) {
-  const {root,s,doIt}=ui, t=s.plan[0], ten=s.step==='ten', cap=capacity(s);
+  // The other ten is already put away. Only this tray belongs on the
+  // slip, in the number picker and in the handwriting comparison.
+  const {root,s,doIt}=ui, t=s.plan[0], ten=s.step==='ten', cap=ten?10:capacity(s);
   const good=ten?'coin1':t.good;
   const list=ten?[{who:'ba',n:10}]:t.people;
   const stage=counter(root,list,good,cap,!!t?.box);
-  const have=ten?s.tray:quantity(s,good);
+  const have=ten?10-s.needed:quantity(s,good);
   if(s.step==='order') {
     // Leave her writing space clear. The two trays come out with the
     // delivery, or earlier if there's actual stock left to count.
@@ -38,7 +40,7 @@ export function morning(ui) {
     ui.save();
   }
   const slip=ui.slip=new Slip(root,stage,{
-    good,max:cap,draft,guide:draft.guide,line:ten?(cap===10?'order_tray_question':'order_missing'):line(s,t),
+    good,max:cap,draft,guide:draft.guide,line:ten?'order_tray_question':line(s,t),
     save:()=>ui.save(),
     hint:s.step==='order' && !t.silent && demand-have>1 ? ()=>{
       s.usedHelp=true;

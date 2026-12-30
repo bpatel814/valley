@@ -19,7 +19,7 @@ export function layout(W, H) {
   const hand = [wide * .29, high * .66];
   const other = [wide * .911, high * (tall ? .55 : .451)];
   return { W, H, U, wide, high, tall, floor, hand, other,
-    ray: [wide * .235, floor], dada: [wide * .098, floor],
+    ray: [wide * (tall ? .283 : .235), floor], dada: [wide * (tall ? .12 : .098), floor],
     daddy: [wide * .465, floor - .014],
     launch: [wide * .465, floor - (tall ? .513 : .459)],
     invite: [wide * .816, hand[1] - .401] };

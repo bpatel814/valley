@@ -99,9 +99,9 @@ export function nearBed(L, point) {
   return Math.hypot((point.x - L.bed.x) / .222, (point.y - L.bed.y) / .196) < L.unit;
 }
 
-export function bedtime(L, point, roof, looked) {
+export function bedtime(L, point, placedAny, looked) {
   if (!nearBed(L, point)) return 'wait';
-  return roof || looked ? 'sleep' : 'look';
+  return placedAny || looked ? 'sleep' : 'look';
 }
 
 // A wobble can lift a piece in the cart. Only carrying it away places it.

@@ -17,6 +17,36 @@ const only = values => [...new Set(values.filter(Boolean))];
 const times = n => n === 1 ? '' : n === 2 ? ' twice' : ` ${n} times`;
 const some = (n, one, many = one + 's') => n === 1 ? `${/^[aeiou]/.test(one) ? 'an' : 'a'} ${one}` : `${n} ${many}`;
 
+// Story ink stays in the story box. Date the writing separately from the
+// last stone, which can go into the sea the following day.
+function mandirStories(book, today, lines) {
+  const wrote = new Set(), shared = new Set(), played = [];
+  function writing(page, completed) {
+    if ((page?.writtenDay ?? completed) !== today) return false;
+    const {word, cells} = page?.draft || {};
+    if (!['RAM','SITA','SAND'].includes(word) || list(cells).length !== word.length ||
+        ![...word].every((ch,i) => cells[i]?.char === ch && list(cells[i].paths).some(path => list(path).length))) return false;
+    (page.together || cells.some(c => c.picked) ? shared : wrote).add(word);
+    return true;
+  }
+  for (const [id, name] of [['stones','the bridge'],['squirrel','the squirrel']]) {
+    const s = book.stories?.[id];
+    if (!s) continue;
+    let active = list(s.days).includes(today) || [s.firstOrder, ...list(s.latestOrders)].some(o => o?.day === today);
+    for (const page of [s.first, ...list(s.last), s.now]) {
+      if (page?.day === today) active = true;
+      if (writing(page,page?.day)) active = true;
+      if (writing(page?.extra,page?.day)) active = true;
+    }
+    if (writing(s.title) || writing(s.play?.inscription)) active = true;
+    if (active) played.push(name);
+  }
+  if (played.length) lines.push(`Played the Mandir ${played.length === 1 ? 'story' : 'stories'} about ${listed(played)}.`);
+  if (wrote.size) lines.push(`Wrote ${listed([...wrote])} at the Mandir.`);
+  const together = [...shared].filter(word => !wrote.has(word));
+  if (together.length) lines.push(`Wrote ${listed(together)} with Ba at the Mandir.`);
+}
+
 /** Pure. `rows`: the saved rows by key. -> { words, lines } */
 export function newToday(rows = {}, today = localDay(Date.now())) {
   const now = item => Number(item?.at) > 0 && localDay(Number(item.at)) === today, row = key => (rows[key] && typeof rows[key] === 'object' ? rows[key] : {}), lines = [];
@@ -49,10 +79,21 @@ export function newToday(rows = {}, today = localDay(Date.now())) {
   const rides = row('next:paint-stars:v1').log; if (rides?.day === today && rides.rides) lines.push(`Drew ${some(rides.rides, 'ride')} to the stars in Paint${rides.best > 1 ? `, up to ${rides.best} stars with one line` : ''}.`);
   const rangoli = list(row('next:rangoli:v1').kept).filter(now).length; if (rangoli) lines.push(`Made ${some(rangoli, 'rangoli', 'rangolis')} on Ba’s step.`);
   const party = row('next:party:v1'); if ([party.now?.held, party.also?.held, ...list(party.past).map(p => p?.day)].includes(today)) lines.push('Gave a party.');
+  mandirStories(row('next:story-box:v1'),today,lines);
+  if (Object.values(row('next:tinu:v1').played || {}).includes(today)) lines.push('Played the ball game.');
+  const kite = row('next:kites:v1').days?.[today];
+  if (kite?.air > 0) lines.push('Flew a kite.');
+  else if (kite?.made > 0) lines.push('Made a kite.');
+  const prayer = row('next:mandir:v1').today;
+  if (prayer?.day === today) {
+    if (['closing','done'].includes(prayer.stage)) lines.push('Did aarti.');
+    else if (prayer.circles > 0 || list(prayer.lit).length || list(prayer.arc).length > 1) lines.push('Started aarti.');
+  }
   return { words, lines };
 }
 
-const KEYS = ['next:writing:v1', 'next:draw-along:v1', 'next:draw:v1', ROAD_SAVE, 'next:shop', SHOP_DAY, 'next:shop-numbers:v1', 'next:till:v1', 'next:fire:v1', 'next:cat-mystery:v1', 'next:stories:v1', 'next:caterpillar:v1', 'next:rangoli:v1', 'next:party:v1', 'next:paint-stars:v1'];
+const KEYS = ['next:writing:v1', 'next:draw-along:v1', 'next:draw:v1', ROAD_SAVE, 'next:shop', SHOP_DAY, 'next:shop-numbers:v1', 'next:till:v1', 'next:fire:v1', 'next:cat-mystery:v1', 'next:stories:v1', 'next:caterpillar:v1', 'next:rangoli:v1', 'next:party:v1', 'next:paint-stars:v1',
+  'next:story-box:v1','next:tinu:v1','next:kites:v1','next:mandir:v1'];
 export async function gatherToday({ io = db, today } = {}) {
   const rows = {}; await Promise.all(KEYS.map(async key => { try { rows[key] = await io.get('kv', key); } catch { /* one unreadable row hides only itself */ } }));
   return newToday(rows, today);

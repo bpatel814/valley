@@ -4,7 +4,8 @@ import { NOTICE, FIRST_LOOK, FIRST_NUDGE, HELP_AT } from '../timing.js';
 import { go, helped, left } from '../goes.js';
 import { ROAD_SAVE, begin, loadBook, pack, unpack, page, ladder } from './book.js';
 import { recordEvent } from './history.js';
-import { originalBridge, problem, skipRepeat } from './itinerary.js';
+import { canMake, originalBridge, problem, skipRepeat } from './itinerary.js';
+import { emptyRiver } from './make-model.js';
 export { ROAD_SAVE, validRoad } from './book.js';
 
 function fresh(stop, lap, lines = []) {
@@ -20,6 +21,8 @@ export async function openRoad({ io = db, now = Date.now, day = today, rooms = {
   const visit = () => book.visits.at(-1);
   function interlude(name) {
     s = { interlude:name, visit:book.visit, house:book.house, sticks:book.sticks, chase:book.chase };
+    // Keep their shared picture with this outing, apart from her own attempts.
+    if (name === 'make') s.make = visit().make ??= emptyRiver();
   }
   function keepInterlude() {
     if (s.interlude === 'chase') book.chase = s.chase;
@@ -82,6 +85,8 @@ export async function openRoad({ io = db, now = Date.now, day = today, rooms = {
       keepInterlude();
       if (parked) { s = parked; parked = null; }
       else openNext();
+    } else if (s.interlude === 'make') {
+      interlude('house');
     } else if (s.interlude === 'house') {
       if (book.house.asleep !== book.visit) return;
       s = { done:true };
@@ -104,11 +109,11 @@ export async function openRoad({ io = db, now = Date.now, day = today, rooms = {
           if (s.stop === 2 && book.queue[0]?.stop === 3) book.queue.shift();
         }
       } else if (s.returning) book.house.flags = Math.min(2,book.house.flags+1);
-      interlude(book.queue.length ? 'chase' : 'house');
+      interlude(book.queue.length ? 'chase' : canMake(book) ? 'make' : 'house');
     }
     save();
   }
-  if (!book.now || book.now.done) {
+  if (!book.now || book.now.done || (book.now.interlude === 'house' && book.house.asleep === book.visit)) {
     book.visit++;
     begin(book,day());
     openNext();

@@ -8,6 +8,8 @@ import { wall, climb } from './wall.js';
 export const wallPictures = {
   wall: 'next/draw/wall', wallTall: 'next/draw/wall-tall', pond: 'next/draw/pond',
   kitty: 'hide/plush_unicorn_kitty_idle', snail: 'next/road/snail', blanket: 'next/draw/blanket',
+  bunny: 'gags/more/snow/ears3', hop: 'gags/more/snow/ears5',
+  sit: 'next/green/tinu-sit', run: 'next/green/tinu-run',
   'bear-leap': 'riverlight/bear-leap',
 };
 
@@ -88,7 +90,24 @@ export class StairScene extends WayScene {
     super({ ctx, images, calm });
     this.state = state;
     this.spec = wall(state);
+    if (this.spec.small && state.lap) void this.visitor();
   }
+  async visitor() {
+    try {
+      const bunny = await import('../tinu.js');
+      if (!await bunny.canMeet('road')) return;
+      const book = await bunny.visitBunny();
+      if (!book) return;
+      // A first glimpse uses the early bunny. After a visit elsewhere she
+      // sees the same scarf and long ears as on the green.
+      const known = Object.values(book.beats).some(Boolean);
+      const pair = known ? ['sit', 'run'] : ['bunny', 'hop'];
+      if (!pair.every(name => this.images[name])) return;
+      this.visitorPoses = pair;
+      this.tinu = bunny;
+    } catch { /* Duck can always come. */ }
+  }
+  crossedWithHer() { if (this.tinu) void this.tinu.met('road'); }
   place(w, h) { return stairLayout(w, h, this.state); }
   backdrop(g) {
     const { H, tall, w, h, width, grass, toPage } = this.L;
@@ -208,8 +227,13 @@ export class StairScene extends WayScene {
           ? L.toPage([.25, -1])
           : trying && !sliding && progress > .22
             ? L.toPage(this.steps.point(progress - .22))
-            : L.toPage([-.57, .01]);
-        kit.draw('duck', dx, dy, null, size * .80, 0, .5, .99);
+            : L.toPage([this.tinu ? -.54 : -.57, this.tinu ? 0 : .01]);
+        if (this.tinu) {
+          const hopping = trying && !calm && progress > .22 && !sliding;
+          kit.draw(this.visitorPoses[hopping ? 1 : 0], dx, dy, null, size * (hopping ? .70 : .96), 0, .5, .99);
+        } else {
+          kit.draw('duck', dx, dy, null, size * .80, 0, .5, .99);
+        }
       }
       if (!climbing && !stretch && !(trying && p[1] < 0)) kit.shadow(x, foot, size * .43);
       kit.draw('kitty', x, foot, null, size, trying && !calm ? -.08 : 0, .5, .98, true);

@@ -205,7 +205,7 @@ export function house({ host, plan, onward, clearingArt }) {
       if (d.moved && !cancelled) sfx.play('place');
       changed = true;
     } else if (d.bear && d.moved && !cancelled) {
-      const choice = bedtime(L, d.point, roof, looked);
+      const choice = bedtime(L, d.point, built.length > 0, looked);
       if (choice === 'look') {
         // He sits up to look at the cart once. The next trip to bed can
         // always be under the stars, even if she leaves every stick there.

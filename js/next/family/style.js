@@ -5,7 +5,10 @@ export function style() {
   s.id = 'gr-style';
   s.textContent = `
 .gr-card {overflow-wrap:anywhere}
-.gr-card .gr-kicker {color:#166761;font-weight:650;font-size:16px;margin:0 0 4px}
+.gr-card .gr-kicker {color:#166761;font-weight:650;font-size:16px;margin:12px 0 4px}
+.gr-card .rv-note+.gr-two {margin-top:10px}
+.gr-card .gr-sum {margin:4px 0}
+.gr-card .gr-sum::first-letter {text-transform:uppercase}
 .gr-card .gr-road {display:grid;gap:6px;grid-template-columns:repeat(auto-fit,minmax(78px,1fr))}
 .gr-card .gr-road .gr-sheet {height:88px;padding:3px;background:#fffcf0}
 .gr-card .gr-road figcaption {font-size:15px}

@@ -2,7 +2,8 @@
 // (which can be negative). Only an active page uses fractional coordinates.
 import { DRAW_SAVE, chaseOf } from '../draw/save.js';
 import { validChase } from './chase-run.js';
-import { STOPS, problem, itinerary, originalBridge } from './itinerary.js';
+import { STOPS, canMake, problem, itinerary, originalBridge } from './itinerary.js';
+import { validMake } from './make-model.js';
 import { FOREGROUND, placed } from './house-model.js';
 import { hasExamples, trimHistory } from './history.js';
 import { makeLadder } from '../ladder.js';
@@ -73,6 +74,7 @@ const history = a => a === null || (record(a) && list(a.recent,event) &&
   Object.entries(a.open).every(([k,e]) => key(k) && openGo(e)) &&
   integer(a.misses) && integer(a.retries) && integer(a.returns));
 const visit = v => integer(v?.visit) && day(v.day) && stop(v.stop) && aid(v.most) && integer(v.misses) &&
+  (v.make === undefined || validMake(v.make)) &&
   (v.slow === undefined || bool(v.slow)) && (v.keptTrying === undefined || bool(v.keptTrying)) &&
   integer(v.retries) && list(v.waits,elapsed) && list(v.left,key) && list(v.returned,key);
 
@@ -171,6 +173,8 @@ export function validRoad(b) {
   if (s.done !== undefined || s.interlude !== undefined) {
     if (Object.keys(s).length !== 1) return false;
     if (s.done === true) return !waiting && b.house.asleep === b.visit;
+    if (s.interlude === 'make') return !waiting && canMake(b) && b.visits.at(-1).make !== undefined &&
+      b.house.asleep < b.visit;
     return s.interlude === 'house' ? !waiting : s.interlude === 'chase' && !!waiting;
   }
   return paper(s,deck) && s.visit === b.visit && b.visits.at(-1).stop === s.stop &&

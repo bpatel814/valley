@@ -183,7 +183,8 @@ class Courtyard extends Yard {
     this.pencil.classList.toggle('hw-mystery',!!kept);
     this.root.classList.toggle('hw-finished',!!kept);
     this.pose(wearer);
-    this.dream.hidden = !!kept;
+    this.waitingCat = name;
+    this.dream.hidden = !!kept || name;
     this.dream.replaceChildren();
     if (name) {
       const cat = button('hw-go-cat','Write about a cat',()=>this.skipToCat());
@@ -214,6 +215,7 @@ class Courtyard extends Yard {
         if (this.temporary) this.restorePose();
       },
       onUp:()=>this.update(),
+      onMissGone:()=>this.offerCat(),
       onQuiet:i=>{
         if (t.play) return;
         if (name && !t.nameGiven) this.revealName = true;
@@ -369,6 +371,12 @@ class Courtyard extends Yard {
     this.nextJob(draft);
   }
 
+  offerCat() {
+    if (!this.waitingCat || this.result) return;
+    this.waitingCat = false;
+    this.dream.hidden = false;
+  }
+
   tick() {
     const dt = this.time(this.card?.busy);
     this.age += dt;
@@ -378,6 +386,7 @@ class Courtyard extends Yard {
     }
     if (this.temporary && this.age > NOTICE) this.restorePose();
     if (this.card) {
+      if (this.age >= 10000) this.offerCat();
       if (this.result) {
         const s = this.s;
         const name=!FREE_WORDS.includes(this.result.word);

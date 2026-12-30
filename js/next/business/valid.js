@@ -99,32 +99,83 @@ const steps = [...opening,...counter,...closing];
 const actions = ['open','choose','send','return','more','defer','serve','next','strip','scan',
   'undo','ring','pay','give','sweep','spend','save','tomorrow'];
 const sale = x => bool(x?.eligible) && person(x?.who) && count(x.at) && ink(x.marks) && positive(x.n) && x.n<=20 && good(x.star);
+const oldBag = x => GUEST_IDS.includes(x?.who) && count(x.at) && ink(x.marks);
+const dated = (x,day) => positive(x?.day) && x.day<=day;
+const recorded = (x,day,seq) => dated(x,day) && count(x.id) && x.id<seq;
+function sameBag(b,sold) {
+  return ['id','day','who','star','at','n','eligible'].every(k=>b[k]===sold[k]) &&
+    b.marks.length===sold.marks.length && b.marks.every((m,j)=>{
+      const original=sold.marks[j];
+      return m.c===original.c && m.w===original.w && m.p.length===original.p.length &&
+        m.p.every(([x,y],k)=>x===original.p[k][0] && y===original.p[k][1]);
+    });
+}
+
+export function sameRecovery(a,b) {
+  return a?.day===b?.day && a?.jar===b?.jar && a?.seq===b?.seq &&
+    a?.sales?.length===b?.sales?.length && (!a?.sales || a.sales.every((x,i)=>sameBag(x,b.sales[i])));
+}
+
+// Recover finished pieces independently. The receipt for each newer bag
+// stays outside the fresh ledger. A saved drawing can never pay her twice.
+export function savedHistory(raw,cap,served) {
+  const recent=(a,n)=>Array.isArray(a) ? a.slice(-n) : [];
+  const seq=count(raw?.seq) && raw.seq<Number.MAX_SAFE_INTEGER ? raw.seq : 0;
+  const day=amount(raw?.day,0x7fffffff) ? raw.day : 0;
+  const seen=new Set(), events=recent(raw?.events,96);
+  const r=raw?.recovery;
+  const start=amount(r?.seq,seq) && positive(r.day) && r.day<=day ? r.seq : 0;
+  const matches=(x,action)=>{
+    if (!recorded(x,day,seq) || seen.has(x.id)) return false;
+    if (x.id<start) return x.day<r.day;
+    if (start && x.day<r.day) return false;
+    if (seq-x.id>96) return true;
+    const e=events.find(event=>event?.id===x.id+1);
+    return e?.day===x.day && e.action===action && steps.includes(e.step);
+  };
+  const archived=start ? recent(r.sales,12).filter(x=>recorded(x,r.day-1,start)) : [];
+  const receipts=[...archived,...recent(raw?.sales,12).filter(x=>count(x?.id) && x.id>=start)].slice(-12);
+  const sales=[];
+  const bags=recent(raw?.bags,12).filter(b=>{
+    if (b?.id===undefined) return oldBag(b);
+    if (!matches(b,'give') || !sale(b) || sales.length>=served) return false;
+    const sold=receipts.find(x=>x?.id===b.id && sale(x) && sameBag(b,x));
+    if (!sold) return false;
+    seen.add(b.id);
+    sales.push(sold);
+    return true;
+  });
+  const slips=recent(raw?.slips,60).filter(x=>{
+    if (!matches(x,'send') || !slip(x,cap)) return false;
+    seen.add(x.id);
+    return true;
+  });
+  return {seq,bags,sales,slips,best:amount(raw?.best,cap) ? raw.best : undefined};
+}
+
 function history(s,cap) {
-  const inDay = x => positive(x?.day) && x.day <= s.day;
-  const entry = x => inDay(x) && count(x.id) && x.id < s.seq;
+  // A repair starts a new event log at the old revision. Earlier slips
+  // and receipts retain their IDs and must predate this new morning.
+  const r=s.recovery, start=r?.seq ?? 0, archived=r?.sales ?? [];
+  if ((r?.seq!==undefined || r?.sales!==undefined) &&
+      (!amount(r.seq,s.seq) || !positive(r.day) || !list(r.sales,x=>recorded(x,r.day-1,start) && sale(x)) ||
+        archived.length>12)) return false;
+  const entry = x => recorded(x,s.day,s.seq) && (!r || (x.id<start)===(x.day<r.day));
   if (s.slips?.length>60 || s.sales?.length>60 || s.bags?.length>12 ||
-      !list(s.events,x=>inDay(x) && steps.includes(x.step) && actions.includes(x.action) &&
+      !list(s.events,x=>dated(x,s.day) && (!r || x.day>=r.day) && steps.includes(x.step) && actions.includes(x.action) &&
         (x.jar===undefined || (s.oldJar?.credited===true && count(x.jar)))) ||
-      s.events.length !== Math.min(96,s.seq) ||
+      s.events.length !== Math.min(96,s.seq-start) ||
       (s.events.at(-1)?.jar!==undefined && s.events.at(-1).jar!==s.jar) ||
       !s.events.every((x,i)=>x.id === s.seq-s.events.length+i+1) ||
       !list(s.sales,x=>entry(x) && sale(x)) || !list(s.slips,x=>entry(x) && slip(x,cap)) ||
-      !unique([...s.sales,...s.slips].map(x=>x.id)) || s.served < s.sales.length ||
+      !unique([...archived,...s.sales,...s.slips].map(x=>x.id)) || s.served < archived.length+s.sales.length ||
       s.salesToday !== s.sales.filter(x=>x.day === s.day).length ||
-      !list(s.bags,x=>x?.id === undefined ? GUEST_IDS.includes(x?.who) && count(x.at) && ink(x.marks) :
-        entry(x) && sale(x))) return false;
+      !list(s.bags,x=>x?.id === undefined ? oldBag(x) : entry(x) && sale(x))) return false;
   // Old bags have no transaction id. Every newer one must still have
   // its matching sale, including the same customer, quantity and ink.
   const bags=s.bags.filter(b=>b.id!==undefined);
-  if (bags.length!==Math.min(12,s.sales.length) || bags.some((b,i)=>{
-    const sale=s.sales.at(i-bags.length);
-    return ['id','day','who','star','at','n','eligible'].some(k=>b[k]!==sale[k]) ||
-      b.marks.length!==sale.marks.length || b.marks.some((m,j)=>{
-        const original=sale.marks[j];
-        return m.c!==original.c || m.w!==original.w || m.p.length!==original.p.length ||
-          m.p.some(([x,y],k)=>x!==original.p[k][0] || y!==original.p[k][1]);
-      });
-  })) return false;
+  const sold=[...archived,...s.sales].slice(-12);
+  if (bags.length!==sold.length || bags.some((b,i)=>!sameBag(b,sold[i]))) return false;
   // A give or send records the revision *before* its event. Both logs
   // roll over, so compare the intersection, never assume a zero offset.
   for (const [action,rows] of [['give',s.sales],['send',s.slips]]) {
@@ -133,7 +184,7 @@ function history(s,cap) {
     if (s.events.some(e=>e.id>first && (e.action===action) !== ids.has(e.id-1))) return false;
   }
   const order=s.order, latest=s.slips.at(-1);
-  return order === null || (entry(order) && slip(order,cap) && order.id === latest?.id &&
+  return order === null || (entry(order) && order.id>=start && slip(order,cap) && order.id === latest?.id &&
     ['day','good','read','need','got','before','how','eligible'].every(k=>order[k]===latest[k]) &&
     order.good === s.plan[0]?.good && list(order.taken,good) && order.held === order.read-order.got);
 }

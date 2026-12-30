@@ -21,6 +21,7 @@ const outline = id => { const all = targetStrokes(pictureById(id).glyph).map(s =
 const dotted = id => { const lines = outline(id), draw = (extra, some = lines) => some.map(s => `<path d="${s.d}" stroke-linecap="round" stroke-linejoin="round" ${extra}/>`).join(''); return `<svg viewBox="0 0 100 100" aria-hidden="true">${draw('fill="#fffdf6" stroke="#fffdf6" stroke-width="11"', lines.filter(s => Math.min(s.b[2] - s.b[0], s.b[3] - s.b[1]) > 20))}${draw('fill="none" stroke="#fffdf6" stroke-width="10"')}${draw('fill="none" stroke="#8a5a3c" stroke-width="5" stroke-dasharray=".1 9.6"')}</svg>`; };
 
 export async function openSquare(home, scene) {
+  void import('./green/entry.js').then(m=>m.addGreen(home,scene)).catch(()=>{});
   const [along, words] = await Promise.all([loadAlong().catch(() => null), loadPlaces().catch(() => null)]), { here, door, cake, statue } = standing(along?.made, words), named = door ? await houseOf(door).catch(() => null) : null; if (!home._alive) return null;
   const canDraw = home._open('draw-along'), things = new Map(), spots = [], timers = new Set(), calm = prefersReducedMotion(); let alive = true, peeps = 0;
   const later = (fn, ms) => { const t = setTimeout(() => { timers.delete(t); if (alive) fn(); }, ms); timers.add(t); }, wait = ms => new Promise(done => later(done, ms));

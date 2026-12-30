@@ -107,7 +107,7 @@ function write(s,order) {
     (tenQuestion || received.got===need);
   const entry = { ...order,day:s.day,date:day,need,good:tenQuestion?'coin1':t.good,help,eligible,
     before:received?.before,got:received?.got,
-    slips:s.missed,parts:tenQuestion?[capacity(s)-need]:t.people.map(p=>p.n),id:s.seq };
+    slips:s.missed,parts:tenQuestion?[10-need]:t.people.map(p=>p.n),id:s.seq };
   s.slips=keep(s.slips,entry);
   if (tenQuestion) s.draft=null;
   if (order.how!=='card' && !tenQuestion) s.goes=go(s.goes,{problem,miss:!match,day,help,why:match?'amount':'quantity',started:order.started,waited:order.waited});
@@ -205,7 +205,7 @@ function advance(s, action, value) {
     case 'ten':
       if (s.step==='ten' && action==='sweep') { s.step='closing'; return advance(s,action,value); }
       if (action==='return' && s.step==='order' && value!==g && !later(s).includes(value)) return returnOne(s,value);
-      if (action!=='send' || !Number.isInteger(value?.read) || value.read<0 || value.read>capacity(s)) return false;
+      if (action!=='send' || !Number.isInteger(value?.read) || value.read<0 || value.read>(s.step==='ten'?10:capacity(s))) return false;
       write(s,value);
       break;
     case 'arrived':

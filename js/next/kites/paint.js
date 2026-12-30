@@ -190,7 +190,7 @@ function pegs(room) {
   const pegs = lineOfPegs(L,goal), a = pegs[0], b = pegs.at(-1);
   if (phase === 'falling' && !got.length && !room.still && room.age < .9) {
     const u=clamp(room.age/.9);
-    const start=[L.dada[0],L.dada[1]-.16];
+    const start=L.tall ? [L.dada[0]-.029,L.dada[1]-.202] : [L.dada[0],L.dada[1]-.16];
     const end=between(start,b,u);
     thread(g,between(start,a,u*u),end,'#f3cf8a',.008,.036*u);
     picture(g,art.peg,end,.048,.18);
@@ -419,9 +419,9 @@ export function paint(room) {
   const [pose, hx, hy] = effort > .8 ? ['lean',.931,.622] : effort > .3 ? ['pull',.898,.419] : ['reach',.944,.238];
   const who = (['lost','rest'].includes(phase) && art.watch) || art[pose] || art.ray;
   const from = [ray[0] + (hx-.5)*size*who.width/who.height, ray[1] - size*(1-hy)];
-  const dadaH = tall ? .31 : .368;
+  const dadaH = tall ? .43 : .368;
   const tiptoe = room.s.rope.got.length*.007;
-  const spool = [dada[0]-.022,dada[1]-dadaH*.45-tiptoe];
+  const spool = [dada[0]-(tall ? .029 : .022),dada[1]-dadaH*(tall ? .47 : .45)-tiptoe];
   if ((room.lift?.state.who || room.landing?.who) !== 'dada') picture(g,room.morning ? art.prayDada : art.dada,[dada[0],dada[1]-tiptoe],dadaH,-tiptoe,true);
   if (['draw','fly','hold','flop'].includes(phase)) thread(g,spool,from,RED,.003,.044);
   picture(g,who,ray,size,0,true);

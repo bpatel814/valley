@@ -101,10 +101,7 @@ export function choose({ state = cleanCalls(null), first = false, parties = [], 
   const due = state.turn == null || (state.turn === 0 && state.tired.day !== today);
   if (due || (state.now?.id === 'kitten' && state.now.day === today)) {
     const kitten = make(byId.get('kitten'));
-    if (kitten) {
-      if (!state.at.kitten) kitten.face = { ...kitten.face, art: A + 'next/clinic/kitten-nibble.webp' };
-      return kitten;
-    }
+    if (kitten) return kitten;
   }
   if (first && state.tired.day !== today && !parties.some(going)) return shop;
   if (begun) return party(begun);

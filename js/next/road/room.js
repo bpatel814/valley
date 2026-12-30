@@ -12,6 +12,7 @@ import { openRoad } from './plan.js';
 import { chase, chasePaintings } from './chase.js';
 import { loadClearing } from './house-paint.js';
 import { house } from './house.js';
+import { makeOne } from './make.js';
 import { RiverScene, pictures } from './scene.js';
 import { StairScene, wallPictures } from './stair.js';
 import { MangoScene, fruitPictures } from './orchard.js';
@@ -93,7 +94,7 @@ class RoadRoom {
 
   async start(params) {
     const [plan, images, clearingArt] = await Promise.all([
-      openRoad({rooms:{chase,house}, chaseFirst:params?.act === 'chase'}), loadArt(), loadClearing()]);
+      openRoad({rooms:{chase,house,make:makeOne}, chaseFirst:params?.act === 'chase'}), loadArt(), loadClearing()]);
     if (!this.alive) { await plan.leave(); return; }
     this.plan = plan;
     this.images = images;

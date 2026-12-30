@@ -8,8 +8,9 @@ import { loadAlong } from './along/save.js';
 import { pictureById } from './along/pictures.js';
 import { loadCrawl } from './crawl/save.js';
 import db from '../state/db.js';
-import { roadView, ROAD } from './family/road.js';
 import { openPaper, paperFold } from './family/paper.js';
+import { roadView } from './family/road.js';
+import { date as dateKey, readBooks, memory, retries, shopFacts, storyFacts, tonight } from './family/evidence.js';
 import { style } from './family/style.js';
 import settings from '../state/settings.js';
 
@@ -110,11 +111,11 @@ function pair(p) {
   return row;
 }
 
-function paintRoad(host,r) {
+function paintRoad(host,r,today) {
   if (!r) return host.append(el('p','rv-note','Bear’s Road couldn’t be read just now.'));
   if (r.pictures.length) {
     const row = el('div','gr-road');
-    for (const p of r.pictures) row.append(paper(p,p.label,r.title));
+    for (const p of r.pictures) row.append(paper({...p,when:when(p.day,today)},p.label,r.title));
     host.append(el('p','gr-kicker',r.title || 'Bear’s Road'),row);
   }
   if (r.facts.length) {
@@ -124,17 +125,98 @@ function paintRoad(host,r) {
       fact.append(el('dt','',key),el('dd','',value));
       dl.append(fact);
     }
-    host.append(el('h3','rv-h3','Last time on Bear’s Road' + (r.day ? ' · ' + when(r.day,localDay(Date.now())) : '')),dl);
+    const fold = el('details','gr-fold');
+    fold.append(el('summary','','Last time on Bear’s Road' + (r.day ? ' · ' + when(r.day,localDay(Date.now())) : '')),dl);
+    host.append(fold);
   } else if (!r.pictures.length) host.append(el('p','rv-note','After she tries a crossing on Bear’s Road, look here for her lines.'));
 }
 
-export function paint(host,r,{road = roadView(),editor} = {}) {
+const note = text => el('p','rv-note',text);
+function week(host,books,today) {
+  const w = retries(books,today);
+  const missing = [books.road,books.shop,books.words,books.stories,books.kites].includes(null);
+  if (!w.misses) return host.append(note(missing ? 'Some tries couldn’t be read just now.' : 'No missed tries saved in the last seven days.'));
+  const tries = w.misses === 1 ? 'one miss' : w.misses + ' misses';
+  const retry = w.retries ? ' She tried again ' + times(w.retries) + ' before a new hint.' : '';
+  const returned = w.returns ? ' She came back to try again ' + times(w.returns) + '.' : '';
+  const changed = w.further ? ' Her bridge reached farther ' + times(w.further) + '.' : '';
+  host.append(note('The past seven days show ' + tries + '.' + retry + returned + changed));
+  if (missing || [books.road,books.shop,books.words,books.kites].some(b => b?.goes?.recent?.length >= 120) ||
+      Object.values(books.stories?.stories || {}).some(s => s?.goes?.recent?.length >= 120))
+    host.append(note('Only recent tries that could be read are included.'));
+}
+
+function writing(host,books,r,today) {
+  const drawings = [], writing = [];
+  for (const p of r?.pairs || []) (p.title.startsWith('Her ') && p.title !== 'Her name' ? drawings : writing).push(p);
+  for (const p of writing) host.append(pair(p));
+  if (!writing.length) host.append(el('h3','rv-h3','Her words'),note(r && books.words !== null ? 'Her first saved word will go here.' : 'Her marks couldn’t be read just now.'));
+  const remembered = memory(books.words,today);
+  if (remembered.length) {
+    const proof = el('details','gr-fold');
+    proof.append(el('summary','','From memory · ' + listed(remembered.map(p => p.word))),
+      note('She wrote each word for two different pictures on two days with no model or game hint.'));
+    for (const p of remembered) proof.append(note(p.word + ' · ' + when(p.first,today) + ' and ' + when(p.day,today)));
+    host.append(proof);
+  } else if (writing.length) host.append(note(books.words === null ? 'Word practice couldn’t be read.' :
+    'Look here for words she writes without a model or game hint for different pictures on two days.'));
+  return drawings;
+}
+const sumText = p => p.parts.join(' and ') + ' made ' + p.need;
+function numbers(host,shop,today) {
+  host.append(el('h3','rv-h3','At the shop'));
+  if (!shop) return host.append(note('The shop record couldn’t be read just now.'));
+  const {pair:two,order,slip,recent,saved} = shopFacts(shop,today);
+  if (two.length) host.append(note('On two days, she ordered the right total for different customers without a game hint.'),
+    ...two.map(p => el('p','rv-note gr-sum',when(p.day,today) + ' · ' + sumText(p) + '.')));
+  else if (order) host.append(note('One order with no game hint · ' + sumText(order) + '.'));
+  else if (!slip && !recent.length) host.append(note('Her handwritten orders will appear here.'));
+  for (const {slip,text} of recent) {
+    const marks = {w:520,h:330,strokes:slip.ink.filter(l => l?.p?.length).map(l => ({
+      color:l.c || '#146d71',width:9,points:l.p.map(([x,y]) => [x*.5+10,y*.31+10])
+    }))};
+    const row = el('div','gr-two');
+    row.append(paper({marks,when:when(dateKey(slip.date),today)},'Her order','Shop'),el('p','rv-note gr-wait',text));
+    host.append(row);
+  }
+  if (saved) host.append(note('She chose to save coins on ' + (saved === 1 ? 'one day.' : saved + ' different days.')));
+}
+function stories(host,source,today) {
+  host.append(el('h3','rv-h3','Stories'));
+  if (!source) return host.append(note('The story record couldn’t be read just now.'));
+  const facts = storyFacts(source,today);
+  if (!facts.length) host.append(note('No finished story scene here yet.'));
+  for (const story of facts) {
+    const row = note('');
+    row.append(el('b','',story.name + '. '),story.text);
+    host.append(row);
+  }
+  if (facts.length) host.append(note('The game can’t hear her retell a story. Ask her to tell you.'));
+}
+
+export function paint(host,r,{books = {},editor,today = localDay(Date.now())} = {}) {
   host.replaceChildren();
-  paintRoad(host,road);
-  if (!r) host.append(el('p','rv-note','Her marks couldn’t be read just now.'));
-  else if (!r.pairs.length) host.append(el('p','rv-note','Her first word or drawing will go here.'));
-  else for (const p of r.pairs) host.append(pair(p));
-  if (editor !== undefined) host.append(paperFold(editor,el,when));
+  const idea = tonight(books,today);
+  const quiet = !idea && r && !r.pairs.length && !Object.values(books).some(b => !b || Object.keys(b).length);
+  if (quiet) {
+    host.append(note('Her first word, drawing or bridge will go here. Look for her tries side by side as she plays.'));
+    if (editor !== undefined) host.append(paperFold(editor,el,when));
+    return host;
+  }
+  if (idea) {
+    const task = el('div','gr-try');
+    task.append(el('h3','rv-h3','Try this tonight'),el('p','',idea.text));
+    host.append(task);
+  }
+  host.append(el('h3','rv-h3','Trying again'));
+  week(host,books,today);
+  paintRoad(host,books.road === null ? null : roadView(books.road),today);
+  const drawings = writing(host,books,r,today);
+  numbers(host,books.shop,today);
+  stories(host,books.stories,today);
+  if (drawings.length) for (const p of drawings) host.append(pair(p));
+  else host.append(el('h3','rv-h3','Drawing'),note(r ? 'Her first saved picture from a drawing lesson will go here.' : 'Drawing couldn’t be read just now.'));
+  if (editor !== undefined) host.append(paperFold(editor,el,when,idea?.word));
   host.append(el('p','rv-note','From this iPad. The game can record its own hints, but it can’t tell who helped at home.'));
   return host;
 }
@@ -147,12 +229,12 @@ export function growthSection(refreshers = []) {
   let turn = 0;
   const fill = async () => {
     const t = ++turn;
-    const [r,road,editor] = await Promise.all([
+    const [r,books,editor] = await Promise.all([
       gather().catch(() => null),
-      db.getStrict('kv',ROAD).then(roadView).catch(() => null),
+      readBooks(db),
       openPaper().catch(() => null)
     ]);
-    if (t === turn) paint(body,r,{road,editor});
+    if (t === turn) paint(body,r,{books,editor});
   };
   refreshers.push(() => void fill()); void fill(); return card;
 }

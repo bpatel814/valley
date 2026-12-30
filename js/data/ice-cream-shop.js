@@ -50,7 +50,8 @@ export const TOPPINGS = ['cherry', 'star', 'sprinkles', 'fish', 'sauce'];
 /** What a customer may want on top, the one she draws herself first (the fish cookie is only Chellar's). */
 export const WANTED = ['sauce', 'cherry', 'star', 'sprinkles'];
 export const guestName = (id) => names[id] || 'Santa';
-export const shopArt = (id) => (id === 'cocoa' ? christmasArt('shop-cocoa') : ROOT + id + '.webp');
+export const shopArt = id => id === 'undo' ? 'assets/art/final/ui/undo.webp' :
+  id === 'cocoa' ? christmasArt('shop-cocoa') : ROOT + id + '.webp';
 export const swirlArt = (flavor, coils) => ROOT + 'swirl-' + flavor + '-' + Math.max(1, Math.min(MAX_COILS, coils)) + '.webp';
 const validSwirl = (s) => !!s && typeof s === 'object' && SWIRLS.includes(s.flavor) && Number.isSafeInteger(s.coils) && s.coils >= 1 && s.coils <= MAX_COILS;
 // Dada's own tasting picture is a brain freeze, which reads as not liking it.

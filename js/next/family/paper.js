@@ -1,10 +1,13 @@
 import db from '../../state/db.js';
 import { today } from '../../state/session.js';
+import { words } from './evidence.js';
+import { setAside } from '../recovery.js';
 
 export const PAPER = 'next:paper:v1';
 export const activities = {word:'Write MAMA', number:'Write 4', count:'Count out 7 things', story:'Tell a story', person:'Draw a person'};
 export const choices = ['By herself','With help','Not yet'];
 const record = x => x && typeof x === 'object' && !Array.isArray(x);
+const valid = key => Object.hasOwn(activities,key) || words.includes(key);
 
 function day(s) {
   if (typeof s !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(s)) return false;
@@ -13,29 +16,39 @@ function day(s) {
 }
 export function validPaper(data) {
   return !!(record(data) && data.v === 1 && record(data.answers) &&
-    Object.entries(data.answers).every(([key,a]) => Object.hasOwn(activities,key) &&
+    Object.entries(data.answers).every(([key,a]) => valid(key) &&
       record(a) && choices.includes(a.choice) && day(a.day)));
+}
+
+export function recoverPaper(row) {
+  if (row?.v!==1 || !record(row.answers)) return null;
+  const answers=Object.entries(row.answers).filter(([key,a])=>validPaper({v:1,answers:{[key]:a}}));
+  return answers.length ? {...row,answers:Object.fromEntries(answers)} : null;
 }
 
 export async function openPaper(io = db) {
   const version = io.rowVersion('kv',PAPER);
   const raw = await io.getStrict('kv',PAPER);
-  const data = raw === undefined ? {v:1, answers:{}} : raw;
+  const data = raw === undefined ? {v:1, answers:{}} : validPaper(raw) ? raw : recoverPaper(raw);
   if (!validPaper(data)) {
     throw Error('Cannot read paper notes');
   }
   // A restore while the page is open must invalidate this editor. Keep an
   // attempted answer separate until put completes, including in memory mode.
-  let notes = data, pending = false;
+  let notes = data, pending = false, damaged = raw!==undefined && data!==raw;
   return {
     get answers() { return notes.answers; },
     get temporary() { return io.isMemory() || io.rowTemporary('kv',PAPER); },
     async choose(key,choice) {
-      if (pending || !Object.hasOwn(activities,key) || !choices.includes(choice)) return false;
+      if (pending || !valid(key) || !choices.includes(choice)) return false;
       if (notes.answers[key]?.choice === choice) return true;
       pending = true;
       const next = {...notes, answers:{...notes.answers,[key]:{choice,day:today()}}};
       try {
+        if (damaged) {
+          await setAside(PAPER,raw,version,io);
+          damaged=false;
+        }
         if (await io.put('kv',PAPER,next,version) === false) return false;
         notes = next;
         return true;
@@ -44,7 +57,7 @@ export async function openPaper(io = db) {
   };
 }
 
-export function paperFold(editor, el, when) {
+export function paperFold(editor, el, when, word) {
   const fold = el('details','gr-fold');
   const summary = el('summary');
   fold.append(summary);
@@ -69,7 +82,10 @@ export function paperFold(editor, el, when) {
     }
     status.textContent = editor.temporary ? 'Temporary play. Notes may disappear when you close the game.' : '';
   }
-  for (const [key,task] of Object.entries(activities)) {
+  const invited = words.filter(w => w === word || editor.answers[w]);
+  const tasks = [...invited.map(w => [w,'On paper · ' + w]), ...Object.entries(activities)];
+  for (const [key,task] of tasks) {
+    if (invited.length && key === 'word') fold.append(el('h3','rv-h3','Before we start'));
     const label = el('legend','',task), date = el('small');
     label.append(' ',date);
     const row = el('fieldset'), buttons = el('div','gr-choices');

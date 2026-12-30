@@ -257,6 +257,7 @@ export class WordCard {
         if (clear) {
           this.clear(i);
           this.afterMiss(i);
+          this.o.onMissGone?.(i);
         }
         else this.paint();
       }
@@ -353,6 +354,16 @@ export class WordCard {
       this.accept(i,result.value,result);
       return;
     }
+    // Her letter can sit on top of a stray line or an older try. Read the
+    // newest strokes by themselves before giving up on the whole square.
+    // A clear N in its usual three strokes is an N, never a V on a stick.
+    const other = result.status === 'clear' && ink.length <= (GLYPHS[result.value]?.strokes.length || 0);
+    const under = this.o.free || other ? 0 : this.under(ink,expected,options);
+    if (under) {
+      this.setAside(i,under);
+      this.read(i);
+      return;
+    }
     if (result.status === 'choice' && result.choices.every(ch => options.includes(ch))) {
       this.ask(i,result.choices);
       return;
@@ -382,6 +393,32 @@ export class WordCard {
     if (!definite && !this.stone) this.o.onUnclear?.(i);
     this.flash = {i,clear:!this.stone && definite,end:this.elapsed + NOTICE};
     this.paint();
+  }
+
+  under(ink,expected,options) {
+    const all = bounds(ink.flat()), size = Math.max(all.w,all.h);
+    let stray=0;
+    // Only reconsider the last few strokes even on a very full page.
+    for (let k = Math.max(1,ink.length-6); k < ink.length; k++) {
+      const top = ink.slice(k), b = bounds(top.flat());
+      if (Math.max(b.w,b.h) < .6*size || onlyStems(top)) continue;
+      const r = readLetter(top,{expected,options});
+      // The same rule applies after a stray mark. A clear T remains a T.
+      if (k===1 && pathLength(ink[0])<.8*size && r.status==='clear' && !options.includes(r.value) &&
+          top.length === GLYPHS[r.value]?.strokes.length) break;
+      if (r.status !== 'clear' || !options.includes(r.value) || pendingPart(top,r.value)) continue;
+      // A leg of an earlier N can fit the new M. Prefer the complete N
+      // in the corner, otherwise keep as much of her new ink as possible.
+      const prior = k <= 6 ? readLetter(ink.slice(0,k)) : null;
+      if (prior?.status==='clear' && prior.value!=='I' && prior.value!==r.value) return k;
+      stray ||= k;
+    }
+    return stray;
+  }
+  setAside(i,count) {
+    const paths = this.cells[i].paths.splice(0,count);
+    this.slides.set(i,{paths,age:0,still:reduced()});
+    this.changed();
   }
 
   ask(i,choices) {

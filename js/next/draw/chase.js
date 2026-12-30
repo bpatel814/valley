@@ -15,7 +15,7 @@ import { strand, dye } from './wool.js';
 
 const TAU = Math.PI * 2, C = 'next/chase/', F = 'next/fire/', P = 'people/', far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 export const CHASE_FILES = Object.freeze({
-  'run1-r': C + 'rayna-run1', 'run2-r': C + 'rayna-run2', 'leap-r': C + 'rayna-leap', 'giggle-r': C + 'rayna-giggle', 'look-r': C + 'rayna-look', 'cheer-r': C + 'rayna-cheer',
+  'run1-r': C + 'rayna-run1', 'run2-r': C + 'rayna-run2', 'leap-r': C + 'rayna-leap', 'giggle-r': C + 'rayna-cheer', 'look-r': C + 'rayna-look', 'cheer-r': C + 'rayna-cheer',
   run1: C + 'daddy-run1', run2: C + 'daddy-run2', dive: C + 'daddy-dive', sneak: C + 'daddy-sneak', stiff: C + 'daddy-stiff', stifflaugh: C + 'daddy-stiff-laugh', flop: C + 'daddy-flop', caught: C + 'caught', yarn: C + 'yarn', dizzy: C + 'daddy-dizzy', feet: C + 'daddy-feet', hidden: C + 'daddy-blanket',
   back: 'next/stories/walk-back', walk1: 'next/stories/walk-a', walk2: 'next/stories/walk-b', front: P + 'daddy/tada', eyes: P + 'daddy/counting', cow: P + 'daddy/cow', duck: P + 'daddy/duck', wet: F + 'daddy-wet', boo: 'next/stories/pop-tongue', tickle: P + 'daddy/tickle', proud: P + 'daddy/proud',
   pool: F + 'pond', flowers: F + 'flowerbed', 'flowers-used': F + 'flowerbed-empty', wash: F + 'laundry', 'wash-used': F + 'laundry-empty', marigold: F + 'marigold', sock: F + 'sock', dada: P + 'dada/gallop', ba: P + 'ba/purse', mama: P + 'mama/trumpet', veer: P + 'veer/chasing', chellar: 'gags/chellar-trot',
