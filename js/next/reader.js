@@ -101,6 +101,46 @@ function tallies(marks, max) {
   return lines && n === 2 && max >= 11 ? choose('tally', 2, 11) : clear('tally', n);
 }
 
+// Test the drawn segments, not the infinite line or just the bounding boxes.
+// Bound the work even if the pen was down a long time.
+function crossingHeight(bar, slash) {
+  for (let i = 1; i < bar.length; i++) {
+    const a = bar[i - 1], dx = bar[i].x - a.x, dy = bar[i].y - a.y;
+    for (let j = 1; j < slash.length; j++) {
+      const b = slash[j - 1], sx = slash[j].x - b.x, sy = slash[j].y - b.y;
+      const det = dx * sy - dy * sx;
+      if (!det) continue;
+      const t = ((b.x - a.x) * sy - (b.y - a.y) * sx) / det;
+      const u = ((b.x - a.x) * dy - (b.y - a.y) * dx) / det;
+      if (t >= 0 && t <= 1 && u >= 0 && u <= 1) return a.y + t * dy;
+    }
+  }
+  return null;
+}
+
+function crossedFive(parts, marks) {
+  if (parts.length !== 5) return false;
+  const compact = (p) => p.length > 64 ? resampleCount(p, 64) : p;
+  return parts.some((path, i) => {
+    const first = path[0], last = path.at(-1);
+    const span = Math.hypot(last.x - first.x, last.y - first.y);
+    if (Math.abs(last.x - first.x) < 0.3 * span || span < 0.9 * pathLength(path)) return false;
+    const bars = marks.filter((_, j) => i !== j);
+    if (!bars.every((b) => b.line) || !tallies(bars, 4)) return false;
+    const slash = compact(path);
+    let inside = 0;
+    for (let j = 0; j < parts.length; j++) {
+      if (j === i) continue;
+      const y = crossingHeight(compact(parts[j]), slash);
+      if (y === null) return false;
+      const depth = (y - marks[j].y) / marks[j].h;
+      if (depth > 0.1 && depth < 0.9) inside++;
+    }
+    // A diagonal can touch two tips. A line joining all the tops or bottoms isn't five.
+    return inside >= 2;
+  });
+}
+
 // Only split at actual blank space between two full-height symbols.
 // Sorting strokes by their left edges keeps a late crossbar with its digit.
 function twoDigits(parts, max) {
@@ -153,6 +193,7 @@ export function readNumber(strokes, { max = 10 } = {}) {
     }
     const tally = tallies(marks, max);
     if (tally) return tally;
+    if (crossedFive(parts, marks)) return max < 5 ? unsure('tally') : clear('tally', 5);
     const both = twoDigits(parts, max);
     if (both) return both;
   }

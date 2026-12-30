@@ -37,9 +37,12 @@ export const LANE_PLACES = Object.freeze([
 // its room is in the game, so nothing has to be moved to make space for it.
 export const BEND_PLACES = Object.freeze([
   { id: 'fire', route: 'fire-rescue', label: 'The elephant fire engine', sound: 'mandir_trumpet', art: 'assets/art/final/next/fire/engine-calm.webp' },
-  { id: 'till', route: 'toy-till', label: 'The toy machine', sound: 'market_scan', art: 'assets/art/final/next/till/door.webp' },
+  { id: 'kitten', route: 'kitten', label: 'Paint the kitten’s claws', sound: 'meow', art: 'assets/art/final/next/kitten/offer.webp' },
 ].map(Object.freeze));
-export const ALL_PLACES = Object.freeze([...HOME_PLACES, ...CREEK_PLACES, ...LANE_PLACES, ...BEND_PLACES]);
+// The toy machine still has its old address but no spot on the green.
+export const ALL_PLACES = Object.freeze([...HOME_PLACES, ...CREEK_PLACES, ...LANE_PLACES, ...BEND_PLACES,
+  Object.freeze({ id: 'till', route: 'toy-till', label: 'The toy machine', sound: 'market_scan', art: 'assets/art/final/next/till/door.webp' }),
+]);
 
 /** The room behind a door today: the new one once it is in the game, else the one it replaces. */
 export function doorNow(place, open) { return open(place.route) ? place : place.was && open(place.was) ? { ...place, route: place.was } : null; }
@@ -67,7 +70,7 @@ export const PAGES = Object.freeze({
       line: { x: 938, foot: 522, w: 262, h: 114 }, daddy: { x: 500, foot: 660, w: 104, h: 170 }, visitor: { x: 1018, foot: 776, w: 118, h: 162 },
       'again-chase': { x: 388, foot: 566, w: 92, h: 92 }, 'again-doorway': { x: 896, foot: 786, w: 118, h: 172 },
     },
-    bend: { fire: { x: 252, foot: 690, w: 440, h: 412 }, till: { x: 832, foot: 700, w: 292, h: 272 } },
+    bend: { fire: { x: 252, foot: 690, w: 440, h: 412 }, kitten: { x: 825, foot: 668, w: 221, h: 223 } },
     grid: { columns: 3, top: 360, w: 170, h: 170 } },
   tall: { w: 820, h: 1180,
     home: {
@@ -85,7 +88,7 @@ export const PAGES = Object.freeze({
       cat: { x: 214, foot: 1060, w: 268, h: 238 }, stories: { x: 586, foot: 1070, w: 296, h: 210 }, visitor: { x: 384, foot: 1168, w: 102, h: 158 },
       'again-chase': { x: 366, foot: 590, w: 96, h: 96 }, 'again-doorway': { x: 656, foot: 796, w: 126, h: 183 },
     },
-    bend: { fire: { x: 256, foot: 632, w: 450, h: 410 }, till: { x: 524, foot: 984, w: 322, h: 302 } },
+    bend: { fire: { x: 256, foot: 632, w: 450, h: 410 }, kitten: { x: 512, foot: 928, w: 248, h: 252 } },
     grid: { columns: 2, top: 520, w: 190, h: 190 } },
   phone: { w: 390, h: 844,
     home: {
@@ -101,7 +104,7 @@ export const PAGES = Object.freeze({
       line: { x: 116, foot: 430, w: 206, h: 90 }, cat: { x: 96, foot: 610, w: 150, h: 133 }, stories: { x: 282, foot: 584, w: 160, h: 114 }, visitor: { x: 138, foot: 780, w: 84, h: 116 },
       'again-chase': { x: 340, foot: 430, w: 74, h: 74 }, 'again-doorway': { x: 250, foot: 796, w: 76, h: 111 },
     },
-    bend: { fire: { x: 150, foot: 430, w: 250, h: 230 }, till: { x: 236, foot: 700, w: 210, h: 196 } },
+    bend: { fire: { x: 150, foot: 430, w: 250, h: 230 }, kitten: { x: 238, foot: 676, w: 158, h: 160 } },
     grid: { columns: 2, top: 260, w: 124, h: 124 } },
   short: { w: 844, h: 390,
     home: {
@@ -117,7 +120,7 @@ export const PAGES = Object.freeze({
       cat: { x: 220, foot: 380, w: 132, h: 117 }, stories: { x: 476, foot: 380, w: 146, h: 104 }, line: { x: 630, foot: 236, w: 176, h: 78 }, visitor: { x: 716, foot: 376, w: 74, h: 100 },
       'again-chase': { x: 276, foot: 254, w: 72, h: 72 }, 'again-doorway': { x: 610, foot: 378, w: 74, h: 108 },
     },
-    bend: { fire: { x: 200, foot: 326, w: 220, h: 200 }, till: { x: 570, foot: 330, w: 184, h: 172 } },
+    bend: { fire: { x: 200, foot: 326, w: 220, h: 200 }, kitten: { x: 555, foot: 320, w: 124, h: 126 } },
     grid: { columns: 6, top: 200, w: 96, h: 96 } },
 });
 
@@ -133,7 +136,8 @@ export function placeOn(page, spot, width, height) {
   const scale = Math.min(width / page.w, height / page.h);
   // Never below a comfortable finger, whatever the screen.
   const grow = Math.max(1, 72 / (Math.min(spot.w, spot.h) * scale));
-  const w = spot.w * scale * grow, h = spot.h * scale * grow;
+  const min = spot === page.home?.caller ? 88 : 72;
+  const w = Math.max(min, spot.w * scale * grow), h = Math.max(min, spot.h * scale * grow);
   const x = Math.min(width - w - 4, Math.max(4, spot.x / page.w * width - w / 2));
   const y = Math.min(height - h - 4, Math.max(4, spot.foot / page.h * height - h));
   return { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) };

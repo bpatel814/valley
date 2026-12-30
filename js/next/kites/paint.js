@@ -172,7 +172,16 @@ function neighbor(room,name,lean=0) {
   const roof = art[L.tall ? 'neighbor-tall' : 'neighbor'];
   const h = L.tall ? .231 : .18;
   picture(g,roof,[L.wide*.936,ledge+h*.47],h);
-  if (name) picture(g,art[name],[L.wide*.93,ledge],.17,lean,true);
+  // The open palms face left. Step to the right of the landing spot as
+  // the kite approaches, and stay there through the handoff and wave.
+  const receiving = name === 'catch' || name === 'hWave';
+  let x = L.wide*.93;
+  if (receiving) {
+    const gap = giftTarget(L)[0]-carrier(L,room.sky.kite)[0];
+    const step = room.still || room.phase === 'delivered' ? 1 : clamp((.315-gap)/.18);
+    x += .021*step;
+  }
+  if (name) picture(g,art[name],[x,ledge],.17,lean,true);
 }
 
 function pegs(room) {
@@ -329,13 +338,19 @@ function gift(room,kite) {
   const to = giftTarget(L);
   const hanging = room.grip?.lowered || [kite[0],kite[1]+.131];
   const bag = room.phase === 'fly' ? between(hanging,to,settling || room.bounce || 0) : [kite[0]+.116,kite[1]-.079];
+  // Guide the last stretch of string down the palm side of her glasses,
+  // even when a wide phone lets the kite fly past her. Keep the real
+  // finger position for the pause and hit test.
+  const clearance = Math.max(0,Math.abs(bag[1]-to[1]+.03)-.087);
+  if (room.phase === 'fly') bag[0] = Math.min(bag[0],to[0]+clearance*3);
   thread(g,kite,bag,'#faba52',.003);
-  const [x,y] = bagAt(L,sky.kite);
-  if (room.phase === 'fly' && overRoof(L,sky)) {
-    if (!settling) ring(g,[to[0]-.027,to[1]+.01],true,art);
-    if (!room.grip && !settling) picture(g,art.hand,[x-.025,y+.087],.101);
-  }
+  const ready = room.phase === 'fly' && !settling && overRoof(L,sky);
+  if (ready) ring(g,[to[0]-.027,to[1]+.01],true,art);
   picture(g,art.bag,bag,.089);
+  if (!room.grip && ready) {
+    const [x,y] = bagAt(L,sky.kite);
+    return y>to[1]-.19 ? [x-.1,y-.056] : [x-.025,y+.087];
+  }
 }
 
 function landed(room) {
@@ -381,13 +396,18 @@ export function paint(room) {
   }
   const hold = phase === 'hold', flop = phase === 'flop', flying = phase === 'fly';
   if (room.snack) {
-    // Keep all four people in the moment. Only the stew needs a spoon.
     const food = room.today.food, y = L.floor-.034;
-    picture(g,art.cheer,[wide*.119,y],.35,0,true);
-    picture(g,art.dadFly,[wide*.78,y],.38,0,true);
+    // Stagger the morning crowd so each face has a gap in the front row.
+    const back = y-.107;
+    picture(g,art.mWave,[wide*.197,back],.316,0,true);
+    picture(g,art.veer,[wide*.418,back],.226,0,true);
+    picture(g,art.ishan,[wide*.65,back],.198,0,true);
+    picture(g,art.hWave,[wide*.906,back],.312,0,true);
+    picture(g,art.cheer,[wide*.081,y],.35,0,true);
+    picture(g,art.dadFly,[wide*.778,y],.38,0,true);
     picture(g,art.plate,[wide*.535,y],.418,0,true);
     picture(g,art[food],[wide*.535,y-.208],.126);
-    picture(g,food==='undhiyu' ? art.rayBite : art.giggle,[wide*.315,y+.019],.33,0,true);
+    picture(g,food==='undhiyu' ? art.rayBite : art.giggle,[wide*.292,y+.019],.33,0,true);
     const x=wide*.47;
     picture(g,art.spool,[x,y-.018],.114);
     ring(g,[x,y-.018],true,art);
@@ -459,7 +479,8 @@ export function paint(room) {
   }
   if (flying) {
     const kite = between(launch,room.s.now.gift ? carrier(L,s.kite) : project(L,s.kite),clamp(age/.23));
-    if (room.s.now.gift) { neighbor(room,'catch'); gift(room,kite); }
+    let bagHint;
+    if (room.s.now.gift) { neighbor(room,'catch'); bagHint = gift(room,kite); }
     if (opponent && age > .35) {
       const pos = project(L,r?.kite || opponent.kite), warn = r?.phase === 'warn', yank = r?.phase === 'yank';
       const lean = warn ? .18 : yank ? .1 : 0;
@@ -476,6 +497,7 @@ export function paint(room) {
     picture(g,age < .45 ? art.daddy : art.flop,daddy,age < .45 ? height : size*.98,0,true);
     if (room.loose) stray(room,from,kite);
     herKite(room,kite,.145,room.still ? 0 : -s.spin*.29);
+    if (bagHint) picture(g,art.hand,bagHint,.101);
     const p = r?.crossed && crossing(from,kite,rivalHand(L,r.who,r.phase === 'warn' ? .18 : r.phase === 'yank' ? .1 : 0),project(L,r.kite))?.at;
     if (p) {
       picture(g,art.puff,p,.034+.016*s.moving);

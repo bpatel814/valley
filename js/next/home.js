@@ -97,7 +97,7 @@ function trails(host, pageName, page, width, height, snowy, first) {
 export const home = {
   id: 'next-home',
   async mount(host, params = {}) {
-    this._alive = true; this._leaving = this._bringing = this._joking = this._homeSeen = this._wordsUp = this._going = false;
+    this._alive = true; this._leaving = this._bringing = this._joking = this._homeSeen = this._callRecorded = this._wordsUp = this._going = false;
     this._offs = []; this._timers = []; this._chars = []; this._urls = [];
     this._spots = []; this._pageName = '';
     backHome(); // wherever she had been sent, she is home now
@@ -160,7 +160,7 @@ export const home = {
     this._back.type = 'button'; paintWayBack(this._back, 'valley'); this._back.setAttribute('aria-label', 'Back to my shop');
     this._hand = pictureOf(ART + 'ui/hand.webp', 'next-hand'); this._hand.hidden = true;
     root.append(this._next, this._prev, this._back, this._hand);
-    this._offs.push(touchTheScene(root));
+    this._offs.push(touchTheScene(root), bus.on('play:ready', () => this.noteCaller()));
 
     this.lit()?.classList.add('is-lit');
     this.turnTo(Math.min(this._scenes.length - 1, Math.max(0, Number(params.page) || this.pageLeft())), { quiet: true });
@@ -260,13 +260,14 @@ export const home = {
     const has = id => scene.field.querySelector('.next-place--' + id);
     let src, label;
     if (scene.name === 'creek') {
-      if (has('cat')) [src, label] = ['stories/black-cat.webp', 'Chellar'];
-      else if (has('way')) [src, label] = ['next/way-bear.webp', 'Bear’s bridge'];
+      if (has('way')) [src, label] = ['next/way-bridge.webp', 'Bear’s bridge'];
+      else if (has('cat')) [src, label] = ['stories/black-cat.webp', 'Chellar'];
       else if (has('stories')) [src, label] = ['next/storybook.webp', 'Stories'];
       else if (has('icecream')) [src, label] = ['ice-cream-shop/door.webp', 'Ice cream'];
       else [src, label] = ['home/drawing-door.webp', 'By the water'];
     } else if (scene.name === 'bend') {
       [src, label] = has('fire') ? ['next/fire/engine-calm.webp', 'The elephant fire engine']
+        : has('kitten') ? ['next/kitten/offer.webp', 'The kitten']
         : ['stickers/draw_house.webp', 'The village green'];
     } else {
       const door = scene.doors[0];
@@ -277,10 +278,19 @@ export const home = {
     }
     const preview = node('span', 'next-signpost');
     preview.append(pictureOf(ART + src));
+    if (src === 'next/way-bridge.webp') {
+      preview.classList.add('has-bridge');
+      preview.append(pictureOf(ART + 'next/way-bear.webp', 'next-sign-bear'));
+    }
     if (scene.name === 'creek' && has('icecream') && label !== 'Ice cream') {
       preview.classList.add('has-cone');
       preview.append(pictureOf(ART + 'stickers/draw_icecream.webp', 'next-sign-cone'));
       label += ' and ice cream';
+    }
+    if (scene.name === 'bend' && has('kitten') && has('fire')) {
+      preview.classList.add('has-kitten');
+      preview.append(pictureOf(ART + 'next/kitten/offer.webp', 'next-sign-kitten'));
+      label += ' and the kitten';
     }
     this._next.prepend(preview);
     this._next.setAttribute('aria-label', 'Further along the road. ' + label);
@@ -366,6 +376,7 @@ export const home = {
     for (const layer of spec.layers || []) body.append(pictureOf(layer, 'next-art'));
     if (place.id === 'draw' && this._now.pictures[0]) { const paper = node('span', 'next-clip'); paper.append(this.pictureImage(this._now.pictures[0])); body.append(paper); }
     if (place.id === 'paint') { const row = this._now.pictures[1] || this._now.pictures[0]; if (row) { const easel = node('span', 'next-easel'); easel.append(this.pictureImage(row)); body.append(easel); } }
+    if (place.id === 'kitten') body.prepend(pictureOf(ART + 'next/kitten/cushion.webp', 'next-art next-cushion'));
     if (place.id === 'fire') body.prepend(pictureOf(ART + 'next/square/firehouse.webp', 'next-firehouse'));
     if (place.id === 'till') this.addStall(body);
     if (place.id === 'way') add('next/way-bear.webp', 'next-art next-way-bear');
@@ -477,12 +488,22 @@ export const home = {
     const it = this._today, root = this.root; if (!it || !root) return null;
     return it.kind === 'moon' ? this._moon.hidden ? null : this._moon : it.kind === 'party' ? root.querySelector(`[data-stage="${it.party}"]`) : it.kind === 'face' ? this._caller : root.querySelector('.next-scene--home .next-place--' + it.call.place);
   },
+  // A quick touch can open a room before the homecoming speech. Count the
+  // day when the path actually appears, just once even if she turns back.
+  noteCaller() {
+    if (this._callRecorded || !this._today || this._page || document.hidden ||
+        this.root.classList.contains('is-night') || document.querySelector('#boot-cover:not(.is-ready), .play-entry-cover')) return;
+    this._callRecorded = true;
+    const it = this._today, today = session.today();
+    void changeCalls(was => shown(was, it, today));
+  },
   /** She is on her first page again. What she made arrives first; then, on some day or other, Daddy;
    * and then the one thing worth doing says so, once. One after the other, never two at a time. */
   async homecoming() {
     const here = () => this._alive && !this._leaving && this.root && !this.root.classList.contains('is-night');
     await this.bringIn(); if (here() && playedPart === 'chase') { playedPart = ''; await rollAway(this); } if (!here() || this._page || this._homeSeen) return;
-    this._homeSeen = true; const it = this._today, today = session.today(); void changeCalls(was => shown(was, it, today));
+    this._homeSeen = true; const it = this._today;
+    this.noteCaller();
     try { if (await this.daddyComes(this._calls)) { await new Promise(done => this._timers.push(setTimeout(done, 900))); if (!here()) return; } } catch (e) { console.info('[home] no joke today', e?.name); }
     if (!here() || this._today !== it) return; // She can leave during the joke lookup.
     void this.wordsAbout();
@@ -630,6 +651,7 @@ export const home = {
     if (!this.root || this._leaving) return;
     this.hint(null);
     this.root.classList.toggle('is-night', on);
+    if (!on) this.noteCaller();
     this._moon.setAttribute('aria-label', on ? 'Good morning, valley' : 'Good night, valley');
     this._endDusk?.();
     this._endNight?.(); this._endNight = null;
@@ -695,7 +717,9 @@ export const home = {
   turnTo(index, { quiet = false, dx = 0, carried = false } = {}) {
     if (!this._alive || index < 0 || index >= this._scenes.length || (index === this._page && !quiet)) return;
     const from = quiet ? -1 : this._page;
-    this._page = index; this.root.dataset.at = index; this.root.dataset.stop = this._scenes[index].name;
+    this._page = index;
+    if (!fromTheMoon) this.noteCaller();
+    this.root.dataset.at = index; this.root.dataset.stop = this._scenes[index].name;
     this.hint(null);
     if (!quiet && index) sfx.play('whoosh');
     this._scenes.forEach((scene, i) => { scene.el.classList.toggle('is-here', i === index); scene.el.inert = i !== index; });

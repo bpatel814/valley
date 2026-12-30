@@ -31,7 +31,7 @@ export function cornerControl(rect, zone = IPAD_CORNER) {
 // her paper, paints and shutters right under it. There the door steps sideways, past the X,
 // and stays on its own layer: nothing below it moves, and nothing can lie over it.
 // Paint too: one step down, the door stood on her first crayon, and choosing white went home.
-export const SIDE_ROOMS = new Set(['next-home', 'corner-shop', 'toy-till', 'cat-mystery', 'fire-rescue', 'story-room', 'day-book',
+export const SIDE_ROOMS = new Set(['next-home', 'corner-shop', 'toy-till', 'cat-mystery', 'fire-rescue', 'kitten', 'story-room', 'day-book',
   'words-room', 'draw-along', 'caterpillar', 'draw-room', 'next-music', 'rangoli', 'ba-house', 'ba-roof', 'clinic', 'party', 'studio']);
 export function topLineControl(rect) {
   return rect.width > 1 && rect.width <= 130 && rect.height <= 130 && rect.right > 0 && rect.bottom > 0 && rect.left < IPAD_CORNER * 2 && rect.top < 60;

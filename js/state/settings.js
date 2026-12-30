@@ -204,7 +204,7 @@ export function activityRegion(route) {
   if (route === "doctor") return "grandma";
   if (route === "words-room") return "meadow";
   if (route === "caterpillar") return "garden";
-  if (route === "draw-room" || route === "draw-along") return "bridge";
+  if (route === "draw-room" || route === "draw-along" || route === "kitten") return "bridge";
   if (["ba-house", "ba-roof", "clinic", "rangoli"].includes(route)) return "grandma";
   if (route === "cat-mystery") return "discovery";
   if (route === "story-room" || route === "day-book") return "stories";

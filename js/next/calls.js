@@ -6,7 +6,7 @@
 // shivering, Daddy cannot find his glasses, a cookie is gone. Touch them and she is there. So the
 // rooms down the road come to her by turns, and nobody has to show her all the doors at once.
 //
-//   a new day      her shop, where somebody is waiting
+//   a new day      the kitten every third play day, otherwise her shop
 //   a party        once she has put something in it, or its days have come, until it has been held
 //   played long    the moon lantern
 //   else           whatever she has not had for longest
@@ -36,6 +36,7 @@ export const CALLS = Object.freeze([
   { id: 'draw', place: 'draw', route: 'draw-along', line: 'ui_lets_draw' },
   { id: 'way', route: 'draw-room', line: 'way_blanket', wish: A + 'next/draw/blanket.webp', face: [{ who: 'bear', art: A + 'next/clinic/bear-poorly.webp', move: 'sigh' }] },
   { id: 'glasses', route: 'story-room', params: { story: 'glasses' }, line: 'call_glasses', wish: A + 'stories/everyday/glasses.webp', face: [{ who: 'daddy', art: A + 'people/daddy/missing-glasses.webp', move: 'look' }] },
+  { id: 'kitten', route: 'kitten', line: 'kitten_hold', face: [{ who: 'kitten', art: A + 'next/kitten/offer.webp', move: 'still' }] },
   { id: 'clinic', route: 'clinic', line: 'call_doctor', face: 'patient' },
   { id: 'fire', route: 'fire-rescue', line: 'call_fire', wish: A + 'next/fire/engine-calm.webp', face: [{ who: 'spark', art: A + 'next/fire/spark-jump.webp', move: 'hop' }] },
   { id: 'ba', place: 'ba', route: 'ba-house', line: 'halloween_ba_knock' },
@@ -62,13 +63,14 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/, day = v => (DAY.test(v) ? v : ''), time = v =
 const times = (raw, ok) => Object.fromEntries(Object.entries(raw && typeof raw === 'object' ? raw : {}).filter(([k, v]) => ok(k) && time(v)));
 export function cleanCalls(raw) {
   const s = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}, now = s.now && typeof s.now.id === 'string' && day(s.now.day) ? { id: s.now.id.slice(0, 24), day: s.now.day, seen: Math.max(1, Math.min(99, s.now.seen | 0)) } : null;
-  return { v: 1, now, at: times(s.at, k => byId.has(k)), went: times(s.went, k => /^[a-z-]{2,24}$/.test(k)), tired: { day: day(s.tired?.day), ids: (Array.isArray(s.tired?.ids) ? s.tired.ids : []).filter(k => typeof k === 'string').slice(-24) }, joke: { at: time(s.joke?.at), times: Math.max(0, Math.min(1e6, s.joke?.times | 0)) } };
+  const turn = [0, 1, 2].includes(s.turn) ? s.turn : null;
+  return { v: 1, now, turn, at: times(s.at, k => byId.has(k)), went: times(s.went, k => /^[a-z-]{2,24}$/.test(k)), tired: { day: day(s.tired?.day), ids: (Array.isArray(s.tired?.ids) ? s.tired.ids : []).filter(k => typeof k === 'string').slice(-24) }, joke: { at: time(s.joke?.at), times: Math.max(0, Math.min(1e6, s.joke?.times | 0)) } };
 }
 
 const going = p => !p.held && (p.visits > 0 || Object.keys(p.made || {}).length > 0);
 /**
  * Pure. What is worth doing now, as { id, kind: 'place' | 'face' | 'party' | 'moon', call, face, party }.
- *   first      nobody has ever been served in her shop: then it is the shop, unless she has begun a party
+ *   first      no sales yet: keep the shop ahead of an unstarted party
  *   parties    those that could stand on the page: { id, made, held, season }
  *   minutes    how long she has been playing
  *   guest      today's customer has only just come out with her bag, and stands where a caller would
@@ -77,13 +79,12 @@ const going = p => !p.held && (p.visits > 0 || Object.keys(p.made || {}).length 
  *   patient, iceGuest, buyer  who is really next at the doctor's, the ice cream counter and the toy machine: { who, art }
  */
 export function choose({ state = cleanCalls(null), first = false, parties = [], minutes = 0, guest = false, today = '', open = () => true, free = () => true, patient = null, iceGuest = null, buyer = null } = {}) {
-  const shop = { id: 'shop', kind: 'place', call: byId.get('shop') }; if (first && state.tired.day !== today && !parties.some(going)) return shop;
+  const shop = { id: 'shop', kind: 'place', call: byId.get('shop') };
   const tired = new Set(state.tired.day === today ? state.tired.ids : []), party = p => ({ id: 'party:' + p.id, kind: 'party', party: p.id, call: byId.get('party') });
   if (state.now?.day === today && state.now.seen >= passes(state.now.id)) tired.add(state.now.id);
   const up = parties.filter(p => !p.held && !tired.has('party:' + p.id)), ready = up.find(isReady), begun = up.find(going) || up.find(p => p.season);
   if (ready) return party(ready);
   if (minutes >= LONG_PLAY && !tired.has('moon')) return { id: 'moon', kind: 'moon' };
-  if (begun) return party(begun);
   const face = call => {
     if (typeof call.face === 'string') { const one = { patient, guest: iceGuest, buyer }[call.face]; return one && free(one.who) ? { move: 'sigh', ...one } : null; }
     return call.face?.find(f => free(f.who)) || null;
@@ -95,7 +96,18 @@ export function choose({ state = cleanCalls(null), first = false, parties = [], 
     if (call.place) return { id: call.id, kind: 'place', call };
     const f = guest ? null : face(call); return f ? { id: call.id, kind: 'face', call, face: f } : null;
   };
-  // Every day begins at her shop, unless a party is waiting for her.
+  // One opening in three, regardless of time away. A save from before the
+  // kitten has no turn yet, even if she was here earlier today.
+  const due = state.turn == null || (state.turn === 0 && state.tired.day !== today);
+  if (due || (state.now?.id === 'kitten' && state.now.day === today)) {
+    const kitten = make(byId.get('kitten'));
+    if (kitten) {
+      if (!state.at.kitten) kitten.face = { ...kitten.face, art: A + 'next/clinic/kitten-nibble.webp' };
+      return kitten;
+    }
+  }
+  if (first && state.tired.day !== today && !parties.some(going)) return shop;
+  if (begun) return party(begun);
   if (state.now?.day !== today && state.tired.day !== today && open('corner-shop')) return shop;
   // Still the same one, until she has gone there or let it be.
   const same = state.now?.day === today && make(byId.get(state.now.id.split(':')[0]) || {}); if (same && same.id === state.now.id) return same;
@@ -103,12 +115,17 @@ export function choose({ state = cleanCalls(null), first = false, parties = [], 
   // And her two big laughs come round twice as soon as the rest: the time since the last one counts double.
   const newest = Math.max(0, ...Object.values(state.at), ...Object.values(state.went)), since = c => Math.max(state.at[c.id] || 0, c.params ? (state.went[c.route] || 0) - 864e5 : alone(c) ? state.went[c.route] || 0 : 0), last = c => { const at = since(c); return at > 0 && c.laugh ? Math.max(1, newest - (newest - at) * 2) : at; }, lately = Object.entries(state.went).sort((a, b) => b[1] - a[1])[0]?.[0];
   const row = CALLS.map((c, i) => ({ c, i, last: last(c) })).sort((a, b) => (a.c.route === lately) - (b.c.route === lately) || a.last - b.last || a.i - b.i);
-  for (const { c } of row) { const it = make(c); if (it) return it; }
+  for (const { c } of row) {
+    if (c.id === 'kitten') continue; // between calls she stays on the green
+    const it = make(c); if (it) return it;
+  }
   return shop;
 }
 /** Pure. She has come home and this is what stands in the light. */
 export function shown(state, it, today, now = Date.now()) {
-  const s = cleanCalls(state); if (s.tired.day !== today) s.tired = { day: today, ids: [] };
+  const s = cleanCalls(state);
+  if (s.turn == null || s.tired.day !== today) s.turn = ((s.turn ?? 0) + 1) % 3;
+  if (s.tired.day !== today) s.tired = { day: today, ids: [] };
   if (s.now && s.now.id !== it.id && s.now.day === today && s.now.seen >= passes(s.now.id)) { s.tired.ids.push(s.now.id); const id = s.now.id.split(':')[0]; if (byId.has(id)) s.at[id] = now; }
   s.now = { id: it.id, day: today, seen: s.now?.id === it.id && s.now.day === today ? s.now.seen + 1 : 1 }; return s;
 }

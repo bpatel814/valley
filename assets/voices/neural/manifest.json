@@ -1961,7 +1961,13 @@
     "roof_jalebi",
     "roof_sun",
     "roof_undhiyu",
-    "roof_hiralba_win"
+    "roof_hiralba_win",
+    "kitten_grew",
+    "kitten_hold",
+    "kitten_shake",
+    "kitten_squeeze",
+    "kitten_together",
+    "kitten_up"
   ],
   "entries": {
     "beach_picnic_choose": {
@@ -32747,6 +32753,108 @@
       "engine": "Gemini TTS",
       "voice": "Gacrux",
       "source": "Generated guide, no personal recordings"
+    },
+    "kitten_grew": {
+      "file": "pack/kitten_grew.mp3",
+      "text": "They grew!",
+      "textHash": "40b15daae612564c0f536b6e835c8eedc6c1c5c84c4b7e82b60fe5d7fa4a943f",
+      "synthesisText": "They grew!",
+      "synthesisTextHash": "40b15daae612564c0f536b6e835c8eedc6c1c5c84c4b7e82b60fe5d7fa4a943f",
+      "audioHash": "2518f2f23ae6148b89df05863c9bbe3865f66e0a68abea51bec38deed3b13351",
+      "durationMs": 1628,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -9.0,
+      "rmsDbfs": -20.3,
+      "engine": "Gemini TTS",
+      "model": "gemini-3.1-flash-tts-preview",
+      "voice": "Sulafat",
+      "source": "Generated guide, no personal recordings"
+    },
+    "kitten_hold": {
+      "file": "pack/kitten_hold.mp3",
+      "text": "Hold her paw.",
+      "textHash": "95735700336a89f125defeeaf6496f0f9cd5bcfb0dde2aeae2f863b2179463be",
+      "synthesisText": "Hold her paw.",
+      "synthesisTextHash": "95735700336a89f125defeeaf6496f0f9cd5bcfb0dde2aeae2f863b2179463be",
+      "audioHash": "bae8a370ae222bddb2a5a491b08da0eb1393fc9d7955fe5dde9174debfadeb2d",
+      "durationMs": 1334,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -5.9,
+      "rmsDbfs": -20.8,
+      "engine": "Gemini TTS",
+      "model": "gemini-3.8-flash-tts",
+      "voice": "Sulafat",
+      "source": "Generated guide, no personal recordings"
+    },
+    "kitten_shake": {
+      "file": "pack/kitten_shake.mp3",
+      "text": "Shake, shake, shake!",
+      "textHash": "bb33432b181e493b10299b42d3455ff47d4e650500db653ff54a7ef99d4961da",
+      "synthesisText": "Shake, shake, shake!",
+      "synthesisTextHash": "bb33432b181e493b10299b42d3455ff47d4e650500db653ff54a7ef99d4961da",
+      "audioHash": "6c5f72b520601c6b0592d1dc5456d136f954fa5d503bb1775253cb35305b14f4",
+      "durationMs": 1745,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -7.7,
+      "rmsDbfs": -22.7,
+      "engine": "Gemini TTS",
+      "model": "gemini-3.8-flash-tts",
+      "voice": "Sulafat",
+      "source": "Generated guide, no personal recordings"
+    },
+    "kitten_squeeze": {
+      "file": "pack/kitten_squeeze.mp3",
+      "text": "Squeeze, squeeze, squeeze!",
+      "textHash": "a03264fbff467d35e95c18e488cdb879350ed85f75a5a17dc28c267fc6f92114",
+      "synthesisText": "Squeeze, squeeze, squeeze!",
+      "synthesisTextHash": "a03264fbff467d35e95c18e488cdb879350ed85f75a5a17dc28c267fc6f92114",
+      "audioHash": "e4a739aacd0db433b24b193a4a106144b03019400b17e2f27e6f1ba3c62a1f74",
+      "durationMs": 2273,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -7.4,
+      "rmsDbfs": -21.3,
+      "engine": "Gemini TTS",
+      "model": "gemini-3.8-flash-tts",
+      "voice": "Sulafat",
+      "source": "Generated guide, no personal recordings"
+    },
+    "kitten_together": {
+      "file": "pack/kitten_together.mp3",
+      "text": "Do it with her!",
+      "textHash": "db92240c7d95dadcd553d0be9c41fc040dfdf7ca446a7bb4410eb713ad5948de",
+      "synthesisText": "Do it with her!",
+      "synthesisTextHash": "db92240c7d95dadcd553d0be9c41fc040dfdf7ca446a7bb4410eb713ad5948de",
+      "audioHash": "83ac48ac448ba9e7dc78375ec70ba125ca1a3a5132329af1701103408d548352",
+      "durationMs": 1675,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -8.8,
+      "rmsDbfs": -20.8,
+      "engine": "Gemini TTS",
+      "model": "gemini-3.1-flash-tts-preview",
+      "voice": "Sulafat",
+      "source": "Generated guide, no personal recordings"
+    },
+    "kitten_up": {
+      "file": "pack/kitten_up.mp3",
+      "text": "Paws up!",
+      "textHash": "f6cc2dd8564d2334c633fedb5f05e0890c92b9319b9014844f0a82dc689c21d7",
+      "synthesisText": "Paws up!",
+      "synthesisTextHash": "f6cc2dd8564d2334c633fedb5f05e0890c92b9319b9014844f0a82dc689c21d7",
+      "audioHash": "60a198da865db1a0f6e43e6d817e753073b51a11bb044f68025c1b39cff1ac6c",
+      "durationMs": 1028,
+      "sampleRate": 24000,
+      "channels": 1,
+      "peakDbfs": -7.6,
+      "rmsDbfs": -21.5,
+      "engine": "Gemini TTS",
+      "model": "gemini-3.8-flash-tts",
+      "voice": "Sulafat",
+      "source": "Generated guide, no personal recordings"
     }
   },
   "errors": {},
@@ -35872,6 +35980,18 @@
       ],
       "at": "2026-12-29",
       "reason": "Uttarayan kite visitors, sunlight and treats"
+    },
+    {
+      "keys": [
+        "kitten_grew",
+        "kitten_hold",
+        "kitten_shake",
+        "kitten_squeeze",
+        "kitten_together",
+        "kitten_up"
+      ],
+      "at": "2026-12-29",
+      "reason": "Care and the paws game on the green"
     }
   ]
 }

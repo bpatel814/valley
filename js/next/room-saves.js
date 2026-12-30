@@ -12,6 +12,7 @@ const rooms = new Map(Object.entries({
   'words-room': ['next:words-room:v1', 'meadow_word_labels:v1', ...writing, 'drawing-gags:v1'],
   'cat-mystery': ['next:cat-mystery:v1'],
   'fire-rescue': ['next:fire:v1'],
+  kitten: ['next:kitten:v1'],
   'story-room': ['next:stories:v1'],
   'day-book': ['next:daybooks:v1'],
   'ba-house': ['next:ba:v1', ...prayer, 'next:mandir:v1', 'next:rangoli:v1'],
@@ -33,14 +34,22 @@ const rooms = new Map(Object.entries({
   'animal-friends': ['animal-friends:v1'], 'river-run': ['river-run:v1'],
 }));
 
+// The old painting is a dependency only until the first save on the green.
+const needsOldPainting = new WeakSet();
 export function roomIsSleeping(id, io = db) {
+  if (id === 'kitten' && needsOldPainting.has(io) && io.readLocked('kv', 'next:clinic:v1')) return true;
   return rooms.get(id)?.some(key => io.readLocked('kv', key)) ?? false;
 }
 export async function roomIsReadable(id, io = db) {
   if (!rooms.has(id)) return true;
+  if (id === 'kitten') needsOldPainting.delete(io);
   if (roomIsSleeping(id, io)) return false;
   try {
-    await Promise.all(rooms.get(id).map(key => io.getStrict('kv', key)));
+    const [row] = await Promise.all(rooms.get(id).map(key => io.getStrict('kv', key)));
+    if (id === 'kitten' && row === undefined) {
+      needsOldPainting.add(io);
+      await io.getStrict('kv', 'next:clinic:v1');
+    }
     return !roomIsSleeping(id, io);
   } catch { return false; }
 }

@@ -1,4 +1,5 @@
 import { NEXT_SAVE_KEYS, RELEASE_48_KEYS } from '../next/saves.js';
+import { KITTEN_SAVE, validKitten } from '../next/kitten/save.js';
 import { isPreviewRouteEnabled } from '../data/preview-access.js';
 import { playStart } from './play-start.js';
 import { recordingHold } from './recording-hold.js';
@@ -290,6 +291,7 @@ function validRoomInk(key, row) {
   const byId = (map, check) => isBackupRecord(map) && Object.values(map).every(value => check(value));
   const optional = (raw, field, check) => !Object.hasOwn(raw, field) || check(raw[field]);
   switch (key) {
+    case KITTEN_SAVE: return validKitten(row);
     case 'next:kite:v1': return validMarks(row);
     case 'next:wind-kite:v1': return optional(row, 'lines', validInk);
     case 'next:shop-numbers:v1': return optional(row, 'wheels', wheels => Array.isArray(wheels) && wheels.every(w => validInk(w)));
@@ -566,6 +568,9 @@ export async function buildBackup() {
   const kv = {};
   for (const key of BACKUP_KV_KEYS) {
     const value = savedKv.get(key);
+    if (key === KITTEN_SAVE && (savedKv.has(key) ? !validKitten(value) : db.readLocked('kv', key))) {
+      throw backupImportError("backup-format", "The kitten’s painting could not be read. Existing play was kept.");
+    }
     if ((key === MANDIR_SAVE || key === ROOF_SAVE || key === HAND_SAVE) && value == null &&
         (savedKv.has(key) || db.readLocked('kv', key))) {
       throw new Error('A saved room could not be read. Reopen the game and try the backup again.');
