@@ -11,6 +11,10 @@ const pictures = {
   ...Object.fromEntries([2, 3, 4, 6, 7, 8].map(n => ['sleep' + n, 'riverlight/bear-sleep' + n])),
 };
 
+export const nightPictures = Object.fromEntries(
+  ['wide','tall','cloth','log','flag','bed','curled','sleep6'].map(key => [key,pictures[key]])
+);
+
 export async function loadClearing() {
   const images = {};
   await Promise.all(Object.entries(pictures).map(async ([key, file]) => {

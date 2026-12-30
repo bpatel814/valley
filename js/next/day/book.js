@@ -5,8 +5,10 @@ import { laughFor } from '../../audio/room-sounds.js';
 // all of it hung up in the sky, and then it shuts.
 import { clamp, ease, lerp, far, pop, Patience, TAU } from '../stories/stage.js';
 import { sceneFor, inkBox } from './scenes.js';
-import { box } from './gather.js';
+import { box, displayBook } from './gather.js';
+import { showPage } from '../words/showable.js';
 import { drawLines, lookOf } from './ink.js';
+import { bedtimeHouse, nightFiles, nightScene } from './bedtime.js';
 
 const F = 'next/day/', LISTEN = ['mama', 'ba', 'dada', 'daddy'];
 /** Who reads with her: somebody else each night. */
@@ -14,7 +16,7 @@ export const listenerOn = day => LISTEN[Math.floor(Date.parse(day + 'T12:00:00Z'
 /** The blank paper inside each painted book, in shares of its picture. */
 export const PAPER = Object.freeze({ wide: [.046, .052, .954, .925], tall: [.098, .040, .934, .945], shut: [.504, .43, .356, .34] });
 /** What stands for a thing when it is small: her lines, whole and centred. */
-export const emblem = thing => thing.own?.length ? thing.own : thing.kind === 'word' ? box(thing.marks) : ['doorway', 'fire', 'rain'].includes(thing.kind) ? box(thing.marks, 1.35) : thing.kind === 'glasses' ? box(thing.marks, .75) : box(thing.marks);
+export const emblem = thing => !showPage(thing) ? [] : thing.own?.length ? thing.own : thing.kind === 'word' ? box(thing.marks) : ['doorway', 'fire', 'rain'].includes(thing.kind) ? box(thing.marks, 1.35) : thing.kind === 'glasses' ? box(thing.marks, .75) : box(thing.marks);
 const TURN = 620;
 
 // A highlight can be a quiet achievement. Only an actual joke invites a laugh.
@@ -35,6 +37,9 @@ export function shelfRow(length, active, sheet, wide) {
 const labelOf = day => new Date(day + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 /** A shut book with what she made on the front: her name if she wrote it, else the silliest thing. */
 export function paintShut(b, book, x, y, h, t = 0, alive = false) {
+  paintCover(b, displayBook(book), x, y, h, t, alive);
+}
+function paintCover(b, book, x, y, h, t, alive) {
   const img = b.images.shut, w = h * (img ? img.width / img.height : .86), P = PAPER.shut; b.put('shut', x, y, { h, shade: .42 }); const cx = x - w / 2 + P[0] * w, cy = y - h + P[1] * h, rx = P[2] * w; if (!book) return;
   if (!book.name && book.pages[book.silly]?.what === 'aarti' && b.images.diya) {
     b.put('diya', cx, cy + h * .14, { h: h * .30 }); return;
@@ -45,11 +50,12 @@ export function paintShut(b, book, x, y, h, t = 0, alive = false) {
 
 
 export default class DayBook {
-  constructor({ shelf, need, tools = () => {}, read = () => {}, goodnight = () => {}, draw = () => {}, gallery = async () => null }) {
-    Object.assign(this, { shelf, need, tools, read, goodnight, draw, gallery }); this.books = [...shelf.books].reverse(); this.sheet = 0; this.pick(0); this.phase = 'shut'; this.i = 0; this.patience = new Patience(5200, 9000); this.night = 0;
+  constructor({ shelf, road, need, tools = () => {}, read = () => {}, goodnight = () => {}, draw = () => {}, gallery = async () => null }) {
+    this.clearing = bedtimeHouse(road);
+    Object.assign(this, { shelf, need, tools, read, goodnight, draw, gallery }); this.books = shelf.books.map(displayBook).filter(Boolean).reverse(); this.sheet = 0; this.pick(0); this.phase = 'shut'; this.i = 0; this.patience = new Patience(5200, 9000); this.night = 0;
   }
-  files() { return { ...Object.fromEntries(['night', 'night-tall', 'book', 'book-tall', 'shut'].map(f => [f, F + f])), ...Object.fromEntries(LISTEN.flatMap(w => ['listen', 'laugh', 'sleep'].map(m => [w + '-' + m, F + w + '-' + m]))), diya: 'family-home/mandir-diya-lit', star: 'riverlight/star', hand: 'ui/hand', sky: 'riverlight/night', bear: 'riverlight/bear-sleep4', cat: 'riverlight/cat-sleep4' }; }
-  pick(n) { this.at = n; this.book = this.books[n] || null; this.who = this.book ? listenerOn(this.book.day) : 'mama'; this.date = this.book && labelOf(this.book.day); this.pages = []; this.darkAt = 0; this.laughAt = 0; }
+  files() { return { ...nightFiles, ...Object.fromEntries(['night', 'night-tall', 'book', 'book-tall', 'shut'].map(f => [f, F + f])), ...Object.fromEntries(LISTEN.flatMap(w => ['listen', 'laugh', 'sleep'].map(m => [w + '-' + m, F + w + '-' + m]))), diya: 'family-home/mandir-diya-lit', star: 'riverlight/star', hand: 'ui/hand' }; }
+  pick(n) { this.hung = []; this.at = n; this.book = this.books[n] || null; this.who = this.book ? listenerOn(this.book.day) : 'mama'; this.date = this.book && labelOf(this.book.day); this.pages = []; this.darkAt = 0; this.laughAt = 0; }
   get last() { return this.book.pages.length; }                                  // the night page comes after hers
 
   // ------------------------------------------------------------------- where things are
@@ -139,7 +145,13 @@ export default class DayBook {
     const s = this.s, g = this.g, u = (p[0] - g.x) / g.w, [cx, cy] = g.at(1, 1);
     // The outer edges turn the page, as in any book. Everything between them is her drawing.
     if (p[1] > g.y - .02 && (u > .87 || (Math.abs(p[0] - cx) < .15 && Math.abs(p[1] - cy) < .15))) { this.turn(1); return; } if (p[1] > g.y - .02 && this.i > 0 && u < .13) { this.turn(-1); return; }
-    if (p[1] < g.y - .04) { this.answer(); return; } const page = this.pages[this.i]; if (page?.night) { const o = this.hung?.find(q => far(p, [q.x, q.y]) < .13); if (o) { o.hit = s.clock; s.play('twinkle'); } else s.play('tap'); return; }
+    if (p[1] < g.y - .04) { this.answer(); return; } const page = this.pages[this.i]; if (page?.night) {
+      let o, nearest = .13;
+      for (const q of this.hung) {
+        const distance = far(p,[q.x,q.y]);
+        if (distance < nearest) { nearest = distance; o = q; }
+      }
+      if (o) { o.hit = s.clock; s.play('twinkle'); } else s.play('tap'); return; }
     if (page?.scene) { page.scene.touch(p, s.clock - this.shownAt, s); this.answer(); }
   }
   update(dt) {
@@ -165,11 +177,12 @@ export default class DayBook {
   }
   /** Everything she did, small, hung up in the dark. */
   sky(b, t) {
-    const g = this.g, { ctx } = b, S = b.S, img = this.s.images.sky; if (img) { const k = Math.max(g.w / img.width, g.h / img.height); ctx.drawImage(img, (g.x + (g.w - img.width * k) / 2) * S, (g.y + (g.h - img.height * k) * .2) * S, img.width * k * S, img.height * k * S); }
-    const list = [...this.book.pages.filter(p => p.marks.length || p.own?.length), ...(this.book.name && !this.book.pages.includes(this.book.name) ? [this.book.name] : [])], n = list.length, cols = g.tall ? 2 : Math.min(3, n); this.hung ||= []; const size = g.k * (g.tall ? .30 : .27);
-    list.forEach((thing, i) => { const row = Math.floor(i / cols), inRow = Math.min(cols, n - row * cols), [x, y] = g.at((i % cols + .5) / inRow * .84 + .08, (g.tall ? .15 : .24) + row * (g.tall ? .22 : .36) + (i % 2) * .05), o = this.hung[i] ||= {}; const wob = this.s.calm ? 0 : Math.sin(t / 900 + i * 2) * .05, q = o.hit ? clamp((t - o.hit) / 700) : 1, up = q < 1 ? Math.sin(Math.PI * q) : 0; Object.assign(o, { x, y });
-      ctx.beginPath(); ctx.moveTo(x * S, g.y * S); ctx.lineTo(x * S, (y - size * .3) * S); ctx.strokeStyle = 'rgba(255,240,200,.5)'; ctx.lineWidth = S * .003; ctx.stroke(); const l = ctx.createRadialGradient(x * S, y * S, 0, x * S, y * S, size * S * .8); l.addColorStop(0, `rgba(255,236,170,${.62 + .3 * up})`); l.addColorStop(1, 'rgba(255,220,130,0)'); ctx.fillStyle = l; ctx.fillRect((x - size) * S, (y - size) * S, size * 2 * S, size * 2 * S); inkBox(b, thing.emblem ||= emblem(thing), x, y, size * (.86 + .2 * up), { angle: wob + up * .3, look: lookOf(thing.kind), width: lookOf(thing.kind) === 'wax' ? .010 : 0 }); });
-    const [x, y] = g.at(.5, .99); b.put('bear', x - .07, y, { h: g.k * .20 }); b.put('cat', x + .13, y, { h: g.k * .13 });
+    const g = this.g, { ctx } = b, S = b.S, page = this.pages[this.last];
+    page.back ||= nightScene(this.s.images,this.clearing,g.w*S,g.h*S,this.s.ratio || 1);
+    ctx.drawImage(page.back,g.x*S,g.y*S,g.w*S,g.h*S);
+    const list = [...this.book.pages.filter(p => p.marks.length || p.own?.length), ...(this.book.name && !this.book.pages.includes(this.book.name) ? [this.book.name] : [])], n = list.length, cols = g.tall ? 2 : Math.min(4, n); this.hung ||= []; const size = g.k * (g.tall ? .22 : .21);
+    list.forEach((thing, i) => { const row = Math.floor(i / cols), inRow = Math.min(cols, n - row * cols), [x, y] = g.at((i % cols + .5) / inRow * .78 + .11, (g.tall ? .12 : .165) + row * (g.tall ? .145 : .195) + (i % 2) * .025), o = this.hung[i] ||= {}; const wob = this.s.calm ? 0 : Math.sin(t / 900 + i * 2) * .05, q = o.hit ? clamp((t - o.hit) / 700) : 1, up = q < 1 ? Math.sin(Math.PI * q) : 0; Object.assign(o, { x, y });
+      ctx.beginPath(); ctx.moveTo(x * S, g.y * S); ctx.lineTo(x * S, (y - size * .3) * S); ctx.strokeStyle = 'rgba(255,240,200,.5)'; ctx.lineWidth = S * .003; ctx.stroke(); const l = ctx.createRadialGradient(x * S, y * S, 0, x * S, y * S, size * S * .8); l.addColorStop(0, `rgba(255,236,170,${.62 + .3 * up})`); l.addColorStop(1, 'rgba(255,220,130,0)'); ctx.fillStyle = l; ctx.fillRect((x - size) * S, (y - size) * S, size * 2 * S, size * 2 * S); inkBox(b, thing.emblem ||= emblem(thing), x, y, size * (.86 + .12 * up), { angle: wob + up * .17, look: lookOf(thing.kind), width: lookOf(thing.kind) === 'wax' ? .010 : 0 }); });
   }
   photo() { const s = this.s, S = s.S, g = this.g, c = document.createElement('canvas'); c.width = Math.round(g.w * S * s.ratio); c.height = Math.round(g.h * S * s.ratio); c.getContext('2d').drawImage(s.top, g.x * S * s.ratio, g.y * S * s.ratio, c.width, c.height, 0, 0, c.width, c.height); return c; }
   /** One leaf goes over, the way she turned it. */
@@ -185,7 +198,7 @@ export default class DayBook {
     const s = this.s, f = this.frame, top = f.y - f.h, h = Math.min(.30, top - .002), laughing = this.laughAt && t - this.laughAt < 1800, asleep = this.night && this.pages[this.i]?.night && t - this.night > 1100, nod = this.nod ? clamp((t - this.nod) / 420) : 1, key = this.who + '-' + (asleep ? 'sleep' : laughing ? 'laugh' : 'listen'), in_ = this.phase === 'opening' ? ease((t - this.openAt - 250) / 400) : this.phase === 'closing' ? 1 - ease((t - this.closeAt) / 300) : 1;
     b.put(key, f.x, top + .018 + (1 - in_) * h * .8 + (laughing && !s.calm ? Math.abs(Math.sin(t / 85)) * -.016 : 0) - (nod < 1 ? .02 * Math.sin(Math.PI * nod) : 0) + (asleep && !s.calm ? Math.sin(t / 900) * .005 : 0), { h, angle: laughing && !s.calm ? Math.sin(t / 120) * .05 : 0 });
   }
-  cover(b, book, x, y, h, t, alive) { paintShut(b, book, x, y, h, t, alive && !this.s.calm); }
+  cover(b, book, x, y, h, t, alive) { paintCover(b, book, x, y, h, t, alive && !this.s.calm); }
   shelfDetails({ ctx, S }) {
     if (!this.book || !this.old.length) return;
     ctx.save(); ctx.scale(S,S); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';

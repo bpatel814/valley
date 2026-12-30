@@ -186,7 +186,8 @@ class RoadRoom {
     const scene = new Scene(this.g, this.images, state, this.calm);
     this.act = new Stop(this.plan, scene, {
       sound: name => sfx.play(name),
-      say: key => voice.hint(key),
+      // A count waits for an answer. It would cancel a hint immediately.
+      say: key => key === 'road_kept' ? voice.answer(key) : voice.hint(key),
       endHint: () => voice.newStep(),
       count: n => {
         if (n > 0 && n <= 10) {

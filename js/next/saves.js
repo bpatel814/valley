@@ -43,4 +43,5 @@ export const NEXT_SAVE_KEYS = Object.freeze([
   'next:kitten:v1',
   'next:road:v1',
   'next:paper:v1',
+  'next:her-words:v1',
 ]);

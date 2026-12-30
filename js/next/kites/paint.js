@@ -12,7 +12,7 @@ const pictures = {
   rope:'next/kites/rope', peg:'next/kites/peg',
   spool:'january/firki',
   tag:'next/shop/tag',
-  plate:'next/mandir/ba-receive', giggle:'people/rayna/giggle', rayBite:'people/rayna/tasting',
+  plate:'next/mandir/ba-receive', rayBite:'people/rayna/tasting',
   laddu:'january/tal-na-ladu',
   jalebi:'january/jalebi', undhiyu:'january/undhiyu',
   hiralba:'next/kites/hiralba-fly', ba:'next/kites/ba-fly',
@@ -407,7 +407,7 @@ export function paint(room) {
     picture(g,art.dadFly,[wide*.778,y],.38,0,true);
     picture(g,art.plate,[wide*.535,y],.418,0,true);
     picture(g,art[food],[wide*.535,y-.208],.126);
-    picture(g,food==='undhiyu' ? art.rayBite : art.giggle,[wide*.292,y+.019],.33,0,true);
+    picture(g,food==='undhiyu' ? art.rayBite : art.ray,[wide*.292,y+.019],.33,0,true);
     const x=wide*.47;
     picture(g,art.spool,[x,y-.018],.114);
     ring(g,[x,y-.018],true,art);

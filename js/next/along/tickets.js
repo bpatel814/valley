@@ -3,7 +3,7 @@
 import { DRAWING_GAGS } from '../../data/drawing-gags.js';
 
 const cast = {
-  rayna: 'people/rayna/giggle', mama: 'people/mama/kite-cheer', daddy: 'people/daddy/ordering',
+  rayna: 'people/rayna/kite-cheer', mama: 'people/mama/kite-cheer', daddy: 'people/daddy/ordering',
   dada: 'people/dada/ordering', chellar: 'riverlight/cat-reach',
   ishan: 'people/ishan/ordering', veer: 'people/veer/kite-cheer',
 };

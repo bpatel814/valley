@@ -14,7 +14,7 @@ export const CAST = Object.freeze([
   one('mama', 'Mama', 'people/mama/drive', 'people/mama/drive', 'people/mama/kite-cheer', { big: 1.12, dizzy: 'people/mama/crosseyed', faces: 'sit go', wait: 'people/mama/kite-cheer' }),
   one('dog', 'the dog', 'stickers/meadow_dog', 'stickers/meadow_dog', 'stickers/meadow_dog', { voice: 'woof' }),
   one('veer', 'Veer', 'people/veer/looking', 'people/veer/kite-cheer', 'people/veer/jumprope', { big: 1.15 }),
-  one('rayna', 'Rayna', 'people/rayna/giggle', 'people/rayna/kite-cheer', 'people/rayna/kite-cheer', { big: 1.12 }),
+  one('rayna', 'Rayna', 'characters/family_child1_idle', 'people/rayna/kite-cheer', 'people/rayna/kite-cheer', { big: 1.12 }),
 ]);
 /** Pictures with empty paper round them: [how much bigger to show it, how much is empty underneath]. */
 export const FIT = Object.freeze({ 'people/ishan/reach': [1.3, 0], 'people/dada/balance': [1.16, 0], 'people/daddy/tada': [1.12, 0], 'people/veer/jumprope': [1.12, 0], 'stickers/meadow_dog': [1.1, .08] });

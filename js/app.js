@@ -63,7 +63,7 @@ const kitten = lazyScreen('kitten', () => import('./next/kitten/room.js'));
 const fireRescue = lazyScreen('fire-rescue', () => import('./next/fire/room.js'));
 const storyRoom = lazyScreen('story-room', () => import('./next/stories/room.js'));
 const dayBook = lazyScreen('day-book', () => import('./next/day/room.js'));
-const wordsRoom = lazyScreen('words-room', () => import('./next/words-room.js'));
+const wordsRoom = lazyScreen('words-room', () => import('./next/words/room.js'));
 const drawAlong = lazyScreen('draw-along', () => import('./next/along/room.js'));
 const caterpillar = lazyScreen('caterpillar', () => import('./next/crawl/room.js'));
 const drawRoom = lazyScreen('draw-room', () => import('./next/road/room.js'));

@@ -403,6 +403,13 @@ export class PenInput {
   /** How long the pointer that owns the paper has said nothing. */
   _silence() { return this._now() - (this._heardAt ?? -Infinity); }
 
+  // A control overlapping the edge of the paper can defer its decision
+  // until a press turns into a drag. Apply the normal palm and pen guards.
+  beginDrag(down, moves) {
+    this._onDown(down);
+    for (const move of moves) this._onMove(move);
+  }
+
   _onDown(e) {
     // Not heard since the page lost the front, and now a new contact of the same kind: that one
     // has gone. (A second finger may land beside the first; a pen or a mouse is only ever one.)

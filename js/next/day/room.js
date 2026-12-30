@@ -15,9 +15,10 @@ function dress() { if (sheet?.isConnected) return sheet.ready; sheet = Object.as
 class DayRoom {
   constructor(host) { this.host = host; this.alive = true; }
   async start() {
-    const [shelf] = await Promise.all([openShelf(), dress()]); if (!this.alive) return; this.shelf = shelf;
+    let road;
+    const [shelf] = await Promise.all([openShelf({onRoad:row=>{ road=row; }}), dress()]); if (!this.alive) return; this.shelf = shelf;
     const root = this.root = el('sr sr-day'); root.dataset.ready = 'false'; this.scene = el('sr-scene'); this.home = homeButton(); this.mute = muteButton(); root.append(this.scene, this.home, this.mute); this.host.append(root);
-    this.stage = new Stage(this.scene); this.tale = new DayBook({ shelf, need: async files => { const got = await pictures(files); if (this.alive) Object.assign(this.stage.images, got); }, read: book => { const b = this.shelf.books.find(x => x.day === book.day); if (b) b.read++; void saveBooks(this.shelf); bus.emit('day:read', { day: book.day }); }, goodnight: () => { const h = this.root?.querySelector('.home'); if (h) { h.classList.remove('is-calling'); void h.offsetWidth; h.classList.add('is-calling'); } }, draw: () => void router.go('draw-along'), gallery: async key => await db.get('gallery', key) || (Number.isFinite(Number(key)) ? db.get('gallery', Number(key)) : null) });
+    this.stage = new Stage(this.scene); this.tale = new DayBook({ shelf, road, need: async files => { const got = await pictures(files); if (this.alive) Object.assign(this.stage.images, got); }, read: book => { const b = this.shelf.books.find(x => x.day === book.day); if (b) b.read++; void saveBooks(this.shelf); bus.emit('day:read', { day: book.day }); }, goodnight: () => { const h = this.root?.querySelector('.home'); if (h) { h.classList.remove('is-calling'); void h.offsetWidth; h.classList.add('is-calling'); } }, draw: () => void router.go('draw-along'), gallery: async key => await db.get('gallery', key) || (Number.isFinite(Number(key)) ? db.get('gallery', Number(key)) : null) });
     await this.stage.open(this.tale); if (!this.alive) return; root.dataset.ready = 'true';
     // One quiet line while the book still lies shut. After that it is her pages that talk.
     this.hello = setTimeout(() => { if (this.alive && this.tale.phase === 'shut') void speech.say('day_open'); }, 900);

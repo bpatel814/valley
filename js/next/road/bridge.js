@@ -142,6 +142,18 @@ export function bend([x, y], { left, right, depth }, amount = 1) {
   return [x, y + 4 * t * (1 - t) * depth * amount];
 }
 
+// Her first crossing can include a hanging leg as well as the route.
+// Compress the ink under the route toward the riverbed. Ink already
+// below the bed stays where she drew it, even at the deepest dip.
+export function bendInk(point, curve, amount, bed) {
+  const y = point[1];
+  const [u,v] = bend(point, curve, amount);
+  if (!curve.depth || v === y) return point;
+  const room = Math.max(0, bed - y);
+  const share = clamp(room / (curve.depth + .04));
+  return [u, y + (v - y) * share];
+}
+
 function bendMark(path, span, bed, shortPosts) {
   const mid = (span.left + span.right) / 2;
   const deck = evenly(path);

@@ -9,7 +9,7 @@ const rooms = new Map(Object.entries({
   'corner-shop': ['next:shop', 'next:shop-numbers:v1', ...writing],
   'draw-along': ['next:draw-along:v1', ...pictures],
   'draw-room': ['next:road:v1', 'next:draw:v1'],
-  'words-room': ['next:words-room:v1', 'meadow_word_labels:v1', ...writing, 'drawing-gags:v1'],
+  'words-room': ['next:her-words:v1', 'next:words-room:v1', 'meadow_word_labels:v1', ...writing, 'next:own-hand:v1'],
   'cat-mystery': ['next:cat-mystery:v1'],
   'fire-rescue': ['next:fire:v1'],
   kitten: ['next:kitten:v1'],

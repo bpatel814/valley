@@ -1,5 +1,9 @@
 // Milliseconds of foreground, hands-up time. A room advances its clock, not a wall timer.
 export const NOTICE = 1300;
+export const WORD_REACTION = 1000;
+export const FIRST_WORD_REACTION = 2000;
+export const NAME_REACTION = 3000;
+export const WORD_SLIDE = 250;
 export const QUIET = 12000;
 export const TRY = 500;
 export const ROAD_ARRIVAL = 3500;

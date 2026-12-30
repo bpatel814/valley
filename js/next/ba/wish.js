@@ -16,10 +16,20 @@ export const wishesOf = turn => { const k = turn % EVERY_DAY.length; return [...
 export const cleanAsked = raw => ({ day: typeof raw?.day === 'string' ? raw.day.slice(0, 10) : '', turn: Math.max(0, Math.min(1e6, Number(raw?.turn) | 0)), done: (Array.isArray(raw?.done) ? raw.done : []).filter(k => EVERY_DAY.includes(k) || AFTER.includes(k)).slice(-12), words: (Array.isArray(raw?.words) ? raw.words : []).filter(w => typeof w === 'string').slice(-24) });
 export function askedToday(asked, today) { return asked?.day === today ? asked : { day: today, turn: asked?.day ? asked.turn + 1 : 0, done: [], words: [] }; }
 
+// The trip may have made several new tags. Only the request she carried
+// out, not a guess from the cards she brought back, finishes this errand.
+export function errandDone(f,asked) {
+  if (f.fresh) return f.fresh === asked && !f.asked.done.includes('write') ? 'write' : null;
+  return f.rangoli && nextWish({...f,rangoli:false})?.kind === 'rangoli' ? 'rangoli' : null;
+}
+
 /** Who dreams: Dada if he is just himself, else Ba. A person is always missed by Ba. */
 const dreamer = (word, dressed) => (COMES[word] ? 'ba' : HERE[word] || HOSTS.find(h => !dressed.includes(h)) || 'dada');
 function reading(word, f) {
-  const others = [...f.own, ...(f.own.length ? [] : ['CAT'])].filter(w => w !== word && !f.worn.includes(w)).slice(0, 2), at = (word.length + f.asked.done.length) % (others.length + 1);
+  const available = f.own.filter(w => !f.worn.includes(w));
+  const similar = f.lesson?.tagsFor(available,3) || [];
+  const others = [...new Set([...similar,...available])].filter(w => w !== word).slice(0, 2);
+  const at = (word.length + f.asked.done.length) % (others.length + 1);
   return { kind: 'word', word, who: dreamer(word, f.dressed), words: [...others.slice(0, at), word, ...others.slice(at)] };
 }
 /** f: { asked, food, picture, fresh, toran, own, worn, dressed, rangoli, puja }. The wish, or null: they have all they want. */
@@ -34,11 +44,14 @@ export function nextWish(f) {
     if (kind === 'rangoli' && !f.rangoli || kind === 'puja' && !f.puja) return { kind, who: 'ba' };
     if (kind === 'word') {
       // Her own words, her name last. The very first time Ba lends her one.
-      const own = f.own.length ? [...f.own.filter(w => w !== 'RAYNA'), ...f.own.filter(w => w === 'RAYNA')] : ['CAT'];
-      const word = own.find(w => !f.worn.includes(w) && !f.asked.words.includes(w) && !HERE[w] && whatHappens(w, dreamer(w, f.dressed)));
+      const own = f.own.length ? [...f.own.filter(w => w !== 'RAYNA'), ...f.own.filter(w => w === 'RAYNA')] : f.lesson ? [] : ['CAT'];
+      const word = own.find(w => !f.worn.includes(w) && !f.asked.words.includes(w) && (f.lesson || !HERE[w]) && whatHappens(w, dreamer(w, f.dressed)));
       if (word) return reading(word, f);
     }
-    if (kind === 'write') { const word = nextWord(f.own); if (word) return { kind, word, who: dreamer(word, f.dressed) }; }
+    if (kind === 'write') {
+      const word = f.lesson ? f.lesson.askFor({place:'ba',written:f.own,max:5}) : nextWord(f.own);
+      if (word) return { kind, word, who: dreamer(word, f.dressed) };
+    }
   }
   return null;
 }

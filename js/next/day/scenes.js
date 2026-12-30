@@ -8,6 +8,7 @@ import { FACE } from '../stories/glasses.js';
 import { HOLES } from '../stories/doorway.js';
 import { SOURCES } from '../fire/plan.js';
 import { GUESTS, goodArt } from '../shop/plan.js';
+import { showPage } from '../words/showable.js';
 import { drawLines } from './ink.js';
 import { Scene, inkBox, wave, hopOf, bare, T, P, R, D } from './scene.js';
 import { Clinic, Picnic, BaHouse } from './visits.js';
@@ -286,4 +287,4 @@ class Rangoli extends Scene {
   }
 }
 const KIND = { doorway: Doorway, rocket: Rocket, birthday: Birthday, glasses: Glasses, rain: Rain, fire: Fire, cat: Cookie, shop: Shop, along: Drawing, way: Way, road: Crossing, butterfly: Butterfly, kite: Kite, word: Word, picture: Picture, party: Party, rangoli: Rangoli, clinic: Clinic, boat: Picnic, ba: BaHouse, chase: Chase };
-export const sceneFor = thing => new (KIND[thing.kind] || Drawing)(thing);
+export const sceneFor = thing => showPage(thing) ? new (KIND[thing.kind] || Drawing)(thing) : null;

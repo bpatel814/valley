@@ -139,6 +139,26 @@ export async function openRoad({ io = db, now = Date.now, day = today, rooms = {
     // The automatic look uses this turn's cue. It is never a request by her.
     if (!s.asks && !s.offered && !(s.repeated >= 3 && s.help === 1)) moreHelp();
     s.offered = true;
+    if (!visit().slow) {
+      visit().slow = true;
+      return 'road_slow';
+    }
+  }
+  function encouraged() {
+    if (visit().keptTrying) return;
+    // Count the first real go too. A look is still independent. Don't
+    // borrow tries from a different crossing or a previous outing.
+    const recent = book.goes.recent;
+    let own = 0;
+    for (let i = recent.length - 1; i >= 0; i--) {
+      const e = recent[i];
+      if (e.type !== 'go') continue;
+      if (e.visit !== book.visit || e.problem !== problem(s) || (i < recent.length - 1 && !e.miss)) break;
+      if (e.help <= 1 && ++own === 3) {
+        visit().keptTrying = true;
+        return 'road_kept';
+      }
+    }
   }
   function miss(r, changed) {
     const better = r.reach >= s.best + .06;
@@ -196,6 +216,7 @@ export async function openRoad({ io = db, now = Date.now, day = today, rooms = {
     },
     judged(r, comparison, keptLines) {
       if (!s.pending || s.solved) return;
+      let cue;
       s.pending = false;
       s.mark = true;
       s.gradedHelp = s.contact.help;
@@ -207,7 +228,7 @@ export async function openRoad({ io = db, now = Date.now, day = today, rooms = {
         s.missed = true;
         s.notice = false;
         s.why = 'knot';
-        if (s.knots === 3) frustrated();
+        if (s.knots === 3) cue = frustrated();
       } else {
         s.knots = 0;
         // An Undo after every landing is the same plea for a way out as
@@ -216,7 +237,7 @@ export async function openRoad({ io = db, now = Date.now, day = today, rooms = {
         s.undid = false;
         const evidence = comparison || r;
         const event = record(evidence,s.contact);
-        if (r.solved) win();
+        if (r.solved) { win(); cue = encouraged(); }
         else miss({ ...r, reach:evidence.reach },event.changed);
       }
       if (!r.solved && keptLines) {
@@ -227,6 +248,7 @@ export async function openRoad({ io = db, now = Date.now, day = today, rooms = {
         s.mark = false;
       }
       save();
+      return cue;
     },
     tick(ms) {
       if (s.solved || s.pending || !(ms > 0)) return;
@@ -249,8 +271,9 @@ export async function openRoad({ io = db, now = Date.now, day = today, rooms = {
       s.wait = 0;
       s.notice = false;
       s.pending = s.pending && lines.length > s.fresh;
-      if (s.undos === 3) frustrated();
+      const cue = s.undos === 3 ? frustrated() : undefined;
       save();
+      return cue;
     },
     async leave() {
       if (!leftHere && s.stop && !s.solved) noteLeft();

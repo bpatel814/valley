@@ -5,8 +5,14 @@ import { GLYPHS, UPPER, DIGITS } from '../data/letters.js';
 import { flattenPath, bounds, pathLength, resampleCount, smoothPolyline } from '../engine/geom.js';
 
 import {
-  HIDDEN, OUTPUT, LABELS,
-  ORIGINAL as FOLDED_LABELS, FIRST as FOLDED_HIDDEN, LAST as FOLDED_OUTPUT
+  HIDDEN,
+  OUTPUT,
+  LABELS,
+  PRINT_HIDDEN,
+  PRINT_OUTPUT,
+  ORIGINAL as FOLDED_LABELS,
+  FIRST as FOLDED_HIDDEN,
+  LAST as FOLDED_OUTPUT,
 } from './reader-weights.js';
 
 // Additional ways to print a symbol. All shapes are drawn here or in letters.js.
@@ -160,6 +166,64 @@ const extra = {
   v: ['M19 33Q29 112 53 70Q64 13 76 33L95 27', 'M24 13L36 81L74 20L92 21'],
   z: ['M17 16Q91 5 55 49L19 79L81 70|M19 48L78 48'],
 };
+// Joined paths, overshoots and displaced bars used by the print classifier.
+const printForms = {
+  A: ['M15 90Q36 -40 62 86L85 95|M4 67L80 54', 'M12 85L52 11L84 84|M7 59L96 59', 'M11 85L43 14L74 89L64 56L14 56'],
+  B: ['M23 86L23 16C75 -2 85 47 34 48C96 44 84 98 19 86', 'M20 18L20 88|M11 18Q95 -15 49 44Q112 91 15 88'],
+  C: ['M78 10C10 -5 -17 115 78 80'],
+  D: ['M19 88L19 12C99 12 89 94 9 88', 'M24 10L24 78|M12 12C93 4 101 75 9 90'],
+  E: [
+    'M70 11L16 11L16 86L85 86|M7 54L54 47',
+    'M87 8Q-8 14 34 55Q-8 98 81 88|M9 53L65 45',
+    'M79 8L21 12Q1 107 86 84|M9 54L58 44',
+    'M80 10L20 10L20 49L63 49L20 49L20 88L85 88',
+  ],
+  F: ['M79 13L21 13L21 90|M5 48L58 49', 'M26 90L26 21L80 10|M11 51L65 44'],
+  G: [
+    'M75 13C7 -1 -4 119 73 77L69 55L39 58',
+    'M70 13C9 -9 -13 101 53 91Q85 74 71 48L71 90|M41 53L90 53',
+    'M80 17C8 -26 -9 101 42 88Q114 51 41 58',
+  ],
+  H: ['M24 11L24 93|M77 7L77 86|M6 61L81 46', 'M15 10L15 88Q15 52 42 52L75 52L75 16L75 89'],
+  I: [
+    'M55 15L50 87|M21 20L74 10|M14 88L85 81',
+    'M20 15L72 10L42 15L38 88|M10 89L91 80',
+    'M18 12L77 10L41 11L41 90L87 85L15 89',
+  ],
+  J: [
+    'M67 10L67 59Q67 110 13 74',
+    'M67 11Q82 128 12 79',
+    'M22 14L92 11L62 13L62 64Q63 106 12 76',
+    'M15 14L80 14|M69 14L69 76Q55 97 16 84',
+    'M74 10C72 94 83 95 13 87',
+  ],
+  K: [
+    'M27 10L27 91|M82 10L10 60L31 50L87 87',
+    'M29 10L29 90|M83 10L19 60|M38 45L81 90',
+    'M22 90L22 10L22 65L82 10L32 54L89 90',
+  ],
+  L: ['M20 11L20 88L86 87', 'M23 10L20 87L86 77'],
+  M: ['M13 83L22 13L49 46L65 16L87 88', 'M16 86Q23 -32 44 51Q70 -28 80 83', 'M19 89L22 13L50 77L76 10L80 75'],
+  N: ['M23 86L23 12L68 75L68 6', 'M25 77Q8 -44 61 74Q82 114 71 10', 'M24 82L24 10L72 87L72 11L75 86'],
+  P: ['M27 86L27 19C45 -1 123 17 16 58', 'M31 10L31 89|M9 26C44 -8 114 31 23 50'],
+  Q: ['M45 11C12 11 0 89 50 89C104 89 90 10 45 11|M51 68L87 97'],
+  R: [
+    'M25 90L25 12Q130 -1 31 54L89 85',
+    'M25 9L25 85|M9 22Q108 -3 31 58L87 90',
+    'M20 10L20 90L20 10Q117 10 23 56L87 84',
+  ],
+  S: [
+    'M75 14Q-18 11 47 47Q116 85 13 89',
+    'M76 13C-23 8 58 54 67 57Q92 90 15 88',
+    'M74 16C40 -2 -7 26 33 47C110 70 79 103 15 84',
+  ],
+  T: ['M29 13L86 13|M46 10L46 87', 'M10 16L80 7|M42 9L41 87'],
+  U: ['M20 10L20 73Q49 119 76 64L76 10', 'M23 11C-1 124 98 105 70 11'],
+  V: ['M12 13L41 87L83 8', 'M15 7Q40 128 80 10', 'M22 19Q28 61 43 90L91 11'],
+  W: ['M15 18L28 87L49 32L60 90L85 7', 'M10 10C33 171 46 10 49 43Q57 152 90 12'],
+  Y: ['M14 10L52 53L79 11L21 89', 'M11 13Q33 66 57 45L80 11L40 90', 'M20 10L50 53|M80 10L43 90'],
+  Z: ['M15 17L72 10L19 90L86 83|M8 58L77 46', 'M20 14L78 10L22 83L89 83|M28 50L66 50', 'M14 16L82 10L20 88L86 76'],
+};
 const ALSO = {
   1: [
     'M33 30L56 10L56 90L23 90L84 90',
@@ -197,9 +261,9 @@ const ALSO = {
   Z: ['M24 12L76 12L24 88L76 88|M27 50L73 50'],
 };
 
-function smooth(strokes) {
+function smooth(strokes, resolution = 27) {
   const { w, h } = bounds(strokes.flat()),
-    step = Math.max(w, h) / 27;
+    step = Math.max(w, h) / resolution;
   return strokes.map((p) =>
     smoothPolyline(resampleCount(p, Math.max(2, Math.min(150, 1 + Math.round(pathLength(p) / step)))), 1)
   );
@@ -267,6 +331,7 @@ function models(nums) {
       }
     };
     add(glyph.strokes);
+    for (const d of printForms[char] || []) add(d.split('|'));
     for (const p of extra[char] || []) add(p.split('|'));
     for (const p of extra[char.toLowerCase()] || []) if (!nums) add(p.split('|'), true);
     for (const g of glyph.recognitionVariants || []) add(g.strokes);
@@ -276,8 +341,30 @@ function models(nums) {
   return list;
 }
 
+// A high or low crossbar still has to be a bar. A shallow V between
+// the uprights could be M. Keep the ordinary close-pair test for that.
+function hasBar(strokes) {
+  if (strokes.length !== 2 && strokes.length !== 3) return false;
+  const { w, h } = bounds(strokes.flat());
+  return strokes.some((path) => {
+    const a = path[0], b = path.at(-1), dx = b.x - a.x, dy = b.y - a.y;
+    if (Math.abs(dx) < 0.18 * w || Math.abs(dy) > Math.min(0.18 * h, 0.45 * Math.abs(dx))) return false;
+    return path.every((p) => Math.abs((p.y - a.y) * dx - (p.x - a.x) * dy) <= 0.085 * h * Math.abs(dx));
+  });
+}
+
+let barred;
 function rank(strokes, nums = false) {
-  const list = nums ? (numbers ||= models(true)) : (letters ||= models(false));
+  let list = nums ? (numbers ||= models(true)) : (letters ||= models(false));
+  if (!nums && hasBar(strokes)) {
+    barred ||= [
+      ['A', 'M50 10L15 90|M50 10L85 90|M40 32L60 32'],
+      ['A', 'M50 10L15 90|M50 10L85 90|M21 76L79 76'],
+      ['H', 'M20 10L20 90|M80 10L80 90|M20 32L80 32'],
+      ['H', 'M20 10L20 90|M80 10L80 90|M20 74L80 74'],
+    ].map(([char, d]) => ({ char, small: false, backwards: false, ...feature(smooth(d.split('|').map(flattenPath))) }));
+    list = list.concat(barred);
+  }
   const p = strokes,
     best = new Map();
   for (const lean of [0, 0.18, -0.18, 0.36, -0.36]) {
@@ -439,8 +526,21 @@ function extraStroke(r, paths, forms) {
   // a densely drawn letter keeps the average distance low.
   if (paths.length < 2 || r.score < 1.35) return false;
   const same = forms.filter((m) => m.char === r.char);
+  const full = forms === letters && bounds(paths.flat());
   for (let i = 0; i < paths.length; i++) {
     const less = feature(paths.filter((_, k) => k !== i));
+    // A diagonal through a complete letter may suggest a different letter.
+    // Require a long straight slash and a close match after lifting it.
+    if (full && r.score > 2.2) {
+      const s = paths[i],
+        x = Math.abs(s.at(-1).x - s[0].x),
+        y = Math.abs(s.at(-1).y - s[0].y);
+      if (x > 0.53 * full.w && y > 0.53 * full.h && Math.hypot(x, y) > 0.93 * pathLength(s)) {
+        for (const model of forms) {
+          if (!model.small && difference(less, model) < 1.2) return true;
+        }
+      }
+    }
     for (const model of same) {
       if (less.length < 0.82 * model.length || less.length > 1.25 * model.length) continue;
       if (difference(less, model) < Math.min(2.75, r.score - 1.2)) return true;
@@ -463,25 +563,91 @@ function layer(input, weights) {
   return out;
 }
 
-function votes(q, LABELS, HIDDEN, OUTPUT) {
+// In addition to local line direction, record stroke ends and changes of
+// direction on two 4 x 4 grids. Weight each bend by 1 - cos(turn).
+function detail(q) {
+  const { x, y, w, h } = bounds(q.ink.flat());
+  const sx = 1 / Math.max(w, 0.29 * h),
+    sy = 1 / Math.max(h, 0.5 * w);
+  const values = Array.from(q.grid, (v) => 10 * v);
+  const ends = new Float32Array(16),
+    bends = new Float32Array(16);
+  function add(grid, p, weight) {
+    const u = (p.x - x - w / 2) * sx * 3 + 1.5,
+      v = (p.y - y - h / 2) * sy * 3 + 1.5;
+    const i = Math.max(0, Math.min(2, Math.floor(u))),
+      j = Math.max(0, Math.min(2, Math.floor(v)));
+    const a = u - i,
+      b = v - j,
+      k = i + j * 4;
+    grid[k] += weight * (1 - a) * (1 - b);
+    grid[k + 1] += weight * a * (1 - b);
+    grid[k + 4] += weight * (1 - a) * b;
+    grid[k + 5] += weight * a * b;
+  }
+  for (const s of q.ink) {
+    add(ends, s[0], 1);
+    add(ends, s.at(-1), 1);
+    const p = s.map((z) => ({ x: (z.x - x) * sx, y: (z.y - y) * sy }));
+    const segment = resampleCount(p, Math.min(80, Math.max(2, Math.round(pathLength(p) * 9))));
+    for (let i = 1; i < segment.length - 1; i++) {
+      const a = segment[i - 1],
+        b = segment[i],
+        c = segment[i + 1];
+      const dot = (b.x - a.x) * (c.x - b.x) + (b.y - a.y) * (c.y - b.y);
+      const len = Math.hypot(b.x - a.x, b.y - a.y) * Math.hypot(c.x - b.x, c.y - b.y);
+      if (len) add(bends, { x: x + b.x / sx, y: y + b.y / sy }, 1 - dot / len);
+    }
+  }
+  values.push(...ends, ...bends, Math.min(2, w / h) - 0.75, q.length / 4 - 0.75, (q.ink.length - 3) / 4);
+  for (const z of trace(q.ink)) values.push(z * 0.85);
+  return values;
+}
+
+function penFeatures(q) {
   const { w, h } = bounds(q.ink.flat());
   const input = Array.from(q.grid, (x) => 10 * x);
   input.push(Math.min(2, w / h) - 0.75, q.length / 4 - 0.75, (q.ink.length - 3) / 4);
   for (const v of trace(q.ink)) input.push(v * 0.65);
-  const hidden = layer(input, HIDDEN);
+  return input;
+}
+
+function votes(input, labels, hiddenWeights, outputWeights, reversePenalty = 3.3, flipped = false) {
+  const hidden = layer(input, hiddenWeights);
   const values = layer(
     hidden.map((x) => Math.max(0, x)),
-    OUTPUT
+    outputWeights
   );
   const result = new Map();
   result.small = new Map();
-  for (let i = 0; i < LABELS.length; i++) {
-    const c = LABELS[i].at(-1).toUpperCase(),
-      value = values[i] - (LABELS[i].length === 2 ? 3.3 : 0);
-    if (/[a-z]/.test(LABELS[i])) result.small.set(c, value);
+  for (let i = 0; i < labels.length; i++) {
+    if (flipped && /[a-z]/.test(labels[i])) continue;
+    const c = labels[i].at(-1).toUpperCase();
+    const inverted = flipped && !'AHIMOTUVWXY08'.includes(c);
+    const backwards = labels[i].startsWith('~') !== inverted;
+    const value = values[i] - (backwards ? reversePenalty : 0);
+    if (/[a-z]/.test(labels[i])) result.small.set(c, value);
     if (value > (result.get(c) ?? -Infinity)) result.set(c, value);
   }
   return result;
+}
+
+// A second pass directly over a letter can turn D into B. Compare each
+// stroke in page coordinates, never two independently centered symbols.
+function overlaid(strokes, size) {
+  const cut = strokes.length / 2;
+  for (let i = 0; i < cut; i++) {
+    const a = resampleCount(strokes[i], 16);
+    const b = resampleCount(strokes[i + cut], 16);
+    let total = 0;
+    for (let j = 0; j < a.length; j++) {
+      const d = Math.hypot(a[j].x - b[j].x, a[j].y - b[j].y);
+      if (d > 0.15 * size) return false;
+      total += d;
+    }
+    if (total > 0.095 * size * a.length) return false;
+  }
+  return true;
 }
 
 export function identify(strokes, nums) {
@@ -489,8 +655,16 @@ export function identify(strokes, nums) {
   const { w, h } = bounds(strokes.flat());
   if (h < 4 || w > 2.5 * h || strokes.reduce((n, p) => n + pathLength(p), 0) > 6.4 * Math.max(w, h)) return null;
   if (strokes.some((s) => tangled(s, Math.max(w, h)))) return null;
+  if (!nums && strokes.length % 2 === 0 && overlaid(strokes, Math.max(w, h))) {
+    // Every point is accounted for and each half must pass independently.
+    const a = identify(strokes.slice(0, strokes.length / 2), false);
+    const b = identify(strokes.slice(strokes.length / 2), false);
+    if (a && b && !a.second && !b.second && a.first.char === b.first.char && a.first.backwards === b.first.backwards)
+      return a;
+    return null;
+  }
 
-  const p = smooth(strokes);
+  const p = smooth(strokes, nums ? 27 : 20);
   if (w >= 0.4 * h && rectangular(p)) return null;
   if (p.length === 1 && w < 0.5 * h && pathLength(p[0]) < (nums ? 1.19 : 1.25) * h) {
     const path = p[0];
@@ -504,13 +678,26 @@ export function identify(strokes, nums) {
       return { first: { char: nums ? '1' : 'I', backwards: false }, second: null };
     }
   }
-  const desc = feature(p),
-    predictions = votes(desc, LABELS, HIDDEN, OUTPUT);
+  const desc = feature(p);
+  const input = penFeatures(desc);
+  const predictions = votes(input, LABELS, HIDDEN, OUTPUT);
   // One model separates upper/lower forms, the other pools both cases.
   // Both were made entirely from synthetic variations of game paths.
-  const secondPass = votes(desc, FOLDED_LABELS, FOLDED_HIDDEN, FOLDED_OUTPUT);
+  const secondPass = votes(input, FOLDED_LABELS, FOLDED_HIDDEN, FOLDED_OUTPUT);
   const likelySmall = new Set([...predictions].filter(([k, v]) => predictions.small.get(k) === v).map(([k]) => k));
   for (const [c, v] of predictions) predictions.set(c, (v + secondPass.get(c)) / 2);
+  const prior = nums ? predictions : new Map(predictions);
+  if (!nums) {
+    // Check print in both directions with the same network. A reflected
+    // lowercase letter can be a different letter, e.g. b and d.
+    const direct = votes(detail(desc), LABELS, PRINT_HIDDEN, PRINT_OUTPUT, 1.6);
+    const reflection = feature(p.map((s) => s.map((q) => ({ x: -q.x, y: q.y }))));
+    const flipped = votes(detail(reflection), LABELS, PRINT_HIDDEN, PRINT_OUTPUT, 1.6, true);
+    for (const [c, v] of prior) {
+      const b = direct.get(c);
+      predictions.set(c, v * 0.4 + b * 0.35 + 0.25 * (likelySmall.has(c) ? b : flipped.get(c)));
+    }
+  }
   const ranked = rank(p, nums);
   for (const r of ranked) {
     r.total = 3 * r.score - predictions.get(r.char);
@@ -518,7 +705,9 @@ export function identify(strokes, nums) {
   }
   ranked.sort((a, b) => a.total - b.total);
   const [first, second] = ranked;
+  const priorGap = 3 * (second.score - first.score) + prior.get(first.char) - prior.get(second.char);
   const gap = second.total - first.total;
+
   const { ink, line, lack, stray, fari, farl } = coverage(first);
 
   const lower = likelySmall.has(first.char);
@@ -531,10 +720,13 @@ export function identify(strokes, nums) {
     first.score < 6.5 &&
     first.score < second.score &&
     predictions.get(first.char) > predictions.get(second.char);
-  const margin = nums ? 4 : first.score < 1 ? 1.8 : first.model.small && lower ? 12 : consistent ? 1 : 1.75;
+  // Ask when case and shape disagree or the shape fit is weak. An exact
+  // drawing keeps its own margin even if its pen order suggests another case.
+  const uncertain = first.score > 5 || first.model.small !== lower;
+  const margin = nums ? 4 : first.score < 1 ? 1.8 : first.model.small && lower ? 13 : uncertain ? 3 : consistent ? 1 : 1.75;
   // Allow displaced ends on strong print matches. A stray vertical
   // through X is a scribble even when all four tips line up.
-  const displaced = print && gap > 2 && first.char !== 'X';
+  const displaced = (print || (!nums && first.backwards && !lower)) && gap > 2 && first.char !== 'X';
   const other = Math.max(...(nums ? UPPER : DIGITS).map((c) => predictions.get(c))) - predictions.get(first.char);
   if (
     first.score > (nums ? 8 : 8.2) ||
@@ -546,7 +738,7 @@ export function identify(strokes, nums) {
     lack > 0.34 ||
     fari > (displaced ? 0.5 : 0.44) ||
     farl > 0.42 ||
-    (other > 4 &&
+    (other > (nums || (first.score < 4 && !lower) ? 4 : 3) &&
       first.score > 1.4 &&
       !(
         'O0'.includes(first.char) &&
@@ -557,16 +749,42 @@ export function identify(strokes, nums) {
   )
     return null;
   if (first.score > 3 && first.ratio > 1.25 && ink > 0.085 && (!displaced || p.length === 1)) return null;
+  // A single shaky stroke can have many fine wiggles. Count only turns
+  // through more than a right angle at the scale of a letter part.
+  if (!nums && first.score > 3 && p.length === 1) {
+    if (first.model.small && other > 0) return null;
+    const stroke = resampleCount(p[0], Math.max(3, Math.round(pathLength(p[0]) / (0.17 * Math.max(w, h)))));
+    let turns = 0;
+    for (let i = 2; i < stroke.length; i++) {
+      const a = stroke[i - 2],
+        b = stroke[i - 1],
+        c = stroke[i];
+      if ((a.x - b.x) * (c.x - b.x) + (a.y - b.y) * (c.y - b.y) > 0) turns++;
+    }
+    if (gap < 16 && turns >= 3 && ink > 0.075) return null;
+  }
   if (first.score > 1.6 && missingPart(desc, nums)) return null;
   if (unfinished(first) || (first.score > 1.6 && extraStroke(first, p, nums ? numbers : letters))) return null;
   // Two joined lowercase arches can be either printed M or cursive n.
   if (!nums && first.char === 'M' && p.length === 1 && first.score > 1 && (first.model.small || lower)) {
     return { first, second: ranked.find((r) => r.char === 'N'), canResolve: false };
   }
-  if (gap >= margin) return { first, second: null };
+  // Without a visible upturn, J and a backwards L can be the same stroke.
+  if (!nums && first.char === 'J' && second.char === 'L' && p.length === 1) {
+    const a = p[0][0],
+      b = p[0].at(-1);
+    const box = bounds(p[0]);
+    const hook = box.y + box.h - Math.max(a.y, b.y);
+    if (hook < 0.13 * h && gap < 12) return { first, second, canResolve: false };
+  }
+  // Don't let the print network settle a close pair if both geometry
+  // and the original classifiers favor the other reading (e.g. H/M).
+  const disputed =
+    !nums && p.length > 1 && first.score < 4.5 && second.score < 4.5 && priorGap < 0 && first.score > second.score;
+  if (!disputed && gap >= margin) return { first, second: null };
   const canResolve =
     !nums &&
-    gap < 2 &&
+    (gap < 2 || (disputed && Math.abs(priorGap) < 2)) &&
     !lower &&
     !first.model.small &&
     second.score < 6 &&

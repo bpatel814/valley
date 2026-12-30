@@ -2,6 +2,7 @@
 // what she is working on. Real lines from her saves, plain counts, nothing invented: where
 // there is only one example it says so, and help is called help.
 import { ready, growth, written } from './writing-memory.js';
+import { cardWord } from './words/showable.js';
 import { marksSVG } from './ink-paint.js';
 import { loadAlong } from './along/save.js';
 import { pictureById } from './along/pictures.js';
@@ -47,7 +48,7 @@ export function read({ words = [], letters = {}, along = null, crawl = null, own
   const pair = (title, a, b) => { if (!a?.marks && !b?.marks) return null; const same = !a?.marks || !b?.marks || a === b || JSON.stringify(a.marks) === JSON.stringify(b.marks); return { title, then: side(a?.marks ? a : b), now: same ? null : side(b), days: same ? -1 : between(a, b) }; };
 
   // Her name first, then whatever word has the longest story.
-  const rows = words.filter(w => w && (w.first || w.latest)), name = rows.find(w => w.word === own), rest = rows.filter(w => w !== name).map(w => [w, pair(w.word, w.first, w.latest)]).filter(e => e[1]).sort((a, b) => far(b[1]) - far(a[1]) || b[0].times - a[0].times);
+  const rows = words.filter(w => cardWord(w?.word) && (w.first || w.latest)), name = rows.find(w => w.word === own), rest = rows.filter(w => w !== name).map(w => [w, pair(w.word, w.first, w.latest)]).filter(e => e[1]).sort((a, b) => far(b[1]) - far(a[1]) || b[0].times - a[0].times);
   if (name) { const p = pair('Her name', name.first, name.latest); if (p) pairs.push(p); } if (rest[0]) pairs.push(rest[0][1]);
   const drawn = Object.entries(along?.made || {}).filter(([id, list]) => id !== 'own' && pictureById(id) && list.length).map(([id, list]) => { const e = m => ({ day: localDay(m.at), how: m.how, page: SHORT[m.level], marks: inkMarks(m.ink) }); return { id, list, p: pair('Her ' + pictureById(id).label, e(list[0]), e(list.at(-1))) }; }).filter(d => d.p);
   const best = [...drawn].sort((a, b) => far(b.p) - far(a.p) || b.list.length - a.list.length)[0]; if (best) pairs.push(best.p);
@@ -55,7 +56,8 @@ export function read({ words = [], letters = {}, along = null, crawl = null, own
   // By herself: finished with no clue and no second go. What was on the page is said too.
   const by = rows.filter(w => w.alone > 0).sort((a, b) => (b.word === own) - (a.word === own) || b.alone - a.alone);
   if (by.length) alone.push(`Wrote ${listed(by.slice(0, 4).map(w => w.word))} without needing a hint${by[0].alone > 1 ? `, ${by.length > 1 ? by[0].word + ' ' : ''}${times(by[0].alone)}` : ''}.`);
-  const known = Object.entries(letters).filter(([, l]) => l.alone > 0), blank = known.filter(([, l]) => l.stage >= 4).map(([c]) => c).sort(), dots = known.filter(([, l]) => l.stage === 3).map(([c]) => c).sort();
+  const capitals = Object.entries(letters).filter(([char]) => /^[A-Z]$/.test(char));
+  const known = capitals.filter(([, l]) => l.alone > 0), blank = known.filter(([, l]) => l.stage >= 4).map(([c]) => c).sort(), dots = known.filter(([, l]) => l.stage === 3).map(([c]) => c).sort();
   if (blank.length) alone.push(`${listed(blank)} on blank paper.`); if (dots.length) alone.push(`${listed(dots)} from the starting ${dots.length > 1 ? 'dots' : 'dot'} only.`);
   const free = drawn.flatMap(d => d.list.filter(m => m.how === 'alone' && m.level >= 3).map(m => ({ label: pictureById(d.id).label, level: m.level }))).sort((a, b) => b.level - a.level);
   const seen = [...new Map(free.reverse().map(f => [f.label, f])).values()].reverse(); for (const level of [4, 3]) { const l = [...new Set(seen.filter(f => f.level === level).map(f => f.label))].slice(0, 4); if (l.length) alone.push(`Drew ${listed(l.map(x => (/^[aeiou]/i.test(x) ? 'an ' : 'a ') + x))} ${PAGE[level]}.`); }
@@ -63,7 +65,7 @@ export function read({ words = [], letters = {}, along = null, crawl = null, own
   if (crawl?.count) alone.push(`Walked the caterpillar all the way home ${times(crawl.count)}.`);
 
   // Working on: where help was needed, most of it first. Three things at most.
-  const hard = Object.entries(letters).map(([c, l]) => ({ c, l, need: l.helped * 2 + l.mended - l.alone * 0.5 })).filter(e => e.need > 0 && e.l.stage < 4).sort((a, b) => b.need - a.need).slice(0, 3).map(e => e.c);
+  const hard = capitals.map(([c, l]) => ({ c, l, need: l.helped * 2 + l.mended - l.alone * 0.5 })).filter(e => e.need > 0 && e.l.stage < 4).sort((a, b) => b.need - a.need).slice(0, 3).map(e => e.c);
   if (hard.length) working.push(`${hard.length > 1 ? 'The letters' : 'The letter'} ${listed(hard)}. The game shows a bit more of ${hard.length > 1 ? 'those' : 'that one'} and takes it away as she manages alone.`);
   if (along && (along.count || drawn.length) && along.level < 4) working.push(`Pictures ${PAGE[along.level]}. When she can do ${along.level < 2 ? 'two' : 'it on two different days'} alone, ${NEXT_PAGE[along.level]}.`);
   if (crawl && (crawl.leg || crawl.count || crawl.at) && crawl.level < 3) working.push(`Hills, loops, corners and a spiral for the caterpillar, ${PAGE[crawl.level]}. Next, ${NEXT_WAY[crawl.level]}.`);
@@ -74,7 +76,7 @@ export function read({ words = [], letters = {}, along = null, crawl = null, own
 
 export async function gather({ today } = {}) {
   const [shelf, names, along, crawl] = await Promise.all([ready(), written(), loadAlong().catch(() => null), loadCrawl().catch(() => null)]);
-  const own = settings.get()?.valleyProfile === 'veer' ? 'VEER' : 'RAYNA', ids = [...new Set([own, ...names])];
+  const own = settings.get()?.valleyProfile === 'veer' ? 'VEER' : 'RAYNA', ids = [...new Set([own, ...names.filter(cardWord)])];
   return read({ words: (await Promise.all(ids.map(w => growth(w).catch(() => null)))).filter(Boolean), letters: shelf.letters, along, crawl, own, ...(today ? { today } : {}) });
 }
 

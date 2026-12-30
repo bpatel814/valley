@@ -7,6 +7,9 @@ const ART = 'assets/art/final/', FAMILY = Object.freeze(['dada', 'ba', 'mama', '
 // How each person does it. `all` is for anybody without a pose of their own.
 // `ride`: the picture stands in front and carries them. `over`: above the head. `beside`: next to them.
 const DO = {
+  BAT: { sound:'whoosh', move:'float', all:'looking', prop:['next/words/bat','beside'] },
+  RAT: { sound:'patter', move:'wobble', all:'looking', prop:['next/words/rat','beside'] },
+  MAT: { sound:'whoosh', move:'ride', all:'looking', prop:['next/words/mat','ride'] },
   CAT: { sound: 'meow', move: 'prowl', dada: 'cat', ba: 'scratch', mama: 'lion', daddy: 'lick', all: 'counting', prop: ['stories/black-cat', 'beside'] },
   CHELLAR: { sound: 'purr', move: 'prowl', dada: 'cat', ba: 'scratch', mama: 'lion', daddy: 'lick', all: 'looking', prop: ['stories/black-cat', 'beside'] },
   DOG: { sound: 'woof', move: 'wag', dada: 'cat', ba: 'scratch', mama: 'leash', daddy: 'cow', veer: 'chasing', all: 'looking', prop: ['stickers/meadow_dog', 'beside'] },

@@ -5,8 +5,8 @@ import settings from '../../state/settings.js';
 import { today } from '../../state/session.js';
 import { cleanRangoli } from '../rangoli/keep.js';
 import { cleanMarks } from '../shop/save.js';
-import { load, only, things, bookOf, byDay, light } from './gather.js';
-import { crossing } from './road.js';
+import { load, only, things, bookOf, byDay, light, displayBook } from './gather.js';
+import { crossing, ROAD_SAVE } from './road.js';
 
 export const DAY_SAVE = 'next:daybooks:v1', MAX_BOOKS = 14;
 const DAY = /^\d{4}-\d{2}-\d{2}$/, COLOR = /^#[0-9a-f]{6}$/i, WORD = /^[A-Za-z0-9-]{1,40}$/, whole = (n, top = 99) => Math.max(0, Math.min(top, Math.floor(Number(n)) || 0));
@@ -49,17 +49,19 @@ export function missing(shelf, now = Date.now()) {
   return d => d === day || (d > oldest && d < day && !have.has(d));
 }
 /** Her books, tonight's included if she did anything today. */
-export async function openShelf({ io = db, now = Date.now() } = {}) {
+export async function openShelf({ io = db, now = Date.now(), onRoad } = {}) {
   // Scanning the gallery can take longer than a whole restore. Bind even
   // later read-count callbacks to the shelf we actually started with.
   const version = io.rowVersion?.('kv', DAY_SAVE);
   const raw = await (io.getStrict || io.get).call(io, 'kv', DAY_SAVE);
   const own = settings.get()?.valleyProfile === 'veer' ? 'VEER' : 'RAYNA', books = restoredBooks(raw);
-  const shelf = shelve(books, things(only(await load(io), missing(books, now)), own), now);
+  const rows = await load(io);
+  const shelf = shelve(books, things(only(rows, missing(books, now)), own), now);
   versions.set(shelf, version);
   if (version !== io.rowVersion?.('kv', DAY_SAVE)) return restoredBooks(null);
+  onRoad?.(rows[ROAD_SAVE]);
   void saveBooks(shelf, io);
   return shelf;
 }
 /** For the home at night: is there anything to read? The day of tonight's book, or null. */
-export async function tonight(io = db, now = Date.now()) { try { const s = await openShelf({ io, now }), b = s.books.at(-1); return b?.day === today(now) ? b : null; } catch { return null; } }
+export async function tonight(io = db, now = Date.now()) { try { const s = await openShelf({ io, now }), b = s.books.at(-1); return b?.day === today(now) ? displayBook(b) : null; } catch { return null; } }

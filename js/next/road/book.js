@@ -73,6 +73,7 @@ const history = a => a === null || (record(a) && list(a.recent,event) &&
   Object.entries(a.open).every(([k,e]) => key(k) && openGo(e)) &&
   integer(a.misses) && integer(a.retries) && integer(a.returns));
 const visit = v => integer(v?.visit) && day(v.day) && stop(v.stop) && aid(v.most) && integer(v.misses) &&
+  (v.slow === undefined || bool(v.slow)) && (v.keptTrying === undefined || bool(v.keptTrying)) &&
   integer(v.retries) && list(v.waits,elapsed) && list(v.left,key) && list(v.returned,key);
 
 // Only the old shared rolling log could have discarded earlier events.

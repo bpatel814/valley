@@ -2,6 +2,9 @@ import { NEXT_SAVE_KEYS, RELEASE_48_KEYS } from '../next/saves.js';
 import { KITTEN_SAVE, validKitten } from '../next/kitten/save.js';
 import { ROAD_SAVE, recoverChase, validRoad } from '../next/road/book.js';
 import { PAPER, validPaper } from '../next/family/paper.js';
+import { LEGACY_KEY, validLegacyWords } from '../next/words/legacy.js';
+import { ROOM_KEY as WORD_SHELF, validWords } from '../next/words/valid.js';
+import { WRITING_KEY, validWriting } from '../next/writing-memory.js';
 import { isPreviewRouteEnabled } from '../data/preview-access.js';
 import { playStart } from './play-start.js';
 import { recordingHold } from './recording-hold.js';
@@ -26,6 +29,7 @@ import * as resume from "../state/resume.js";
 import * as perf from "../state/perf.js";
 import * as gallery from "./gallery.js";
 import { growthSection } from "../next/growth.js";
+import { RECOVERY_KEY } from "../next/recovery.js";
 import { growth, letterStages, flush as flushWriting, forget as forgetWriting, ready as loadWriting } from "../next/writing-memory.js";
 import { flushDraw } from "../next/draw/save.js";
 import { flushRoof, ROOF_SAVE, restore as restoredRoof } from "../next/kites/save.js";
@@ -296,6 +300,9 @@ function validRoomInk(key, row) {
     case KITTEN_SAVE: return validKitten(row);
     case ROAD_SAVE: return validRoad(row);
     case PAPER: return validPaper(row);
+    case WORD_SHELF: return validWords(row);
+    case LEGACY_KEY: return validLegacyWords(row);
+    case WRITING_KEY: return validWriting(row);
     case 'next:kite:v1': return validMarks(row);
     case 'next:wind-kite:v1': return optional(row, 'lines', validInk);
     case 'next:shop-numbers:v1': return optional(row, 'wheels', wheels => Array.isArray(wheels) && wheels.every(w => validInk(w)));
@@ -573,6 +580,11 @@ export async function buildBackup() {
   for (const key of BACKUP_KV_KEYS) {
     const value = key === ROAD_SAVE ? recoverChase(savedKv.get(key)) : savedKv.get(key);
     // A missing row in a complete backup can erase that row on restore.
+    if (key === WORD_SHELF || key === WRITING_KEY || key === LEGACY_KEY) {
+      if (savedKv.has(key) ? !validRoomInk(key, value) : db.readLocked('kv', key)) {
+        throw backupImportError("backup-format", "Her writing could not be read. Existing play was kept.");
+      }
+    }
     if (key === ROAD_SAVE && (savedKv.has(key) ? !validRoad(value) : db.readLocked('kv',key))) {
       throw backupImportError("backup-format", "Bear’s Road could not be read. Existing play was kept.");
     }
@@ -774,7 +786,7 @@ async function eraseSavedPlayPaused() {
   await flushSavedPlayWrites();
   // One transaction owns the entire reset, even when a room had refused reads.
   // A second clear could otherwise overtake a drawing made after the reset.
-  await progress.resetAll(["resume", ...BACKUP_KV_KEYS]);
+  await progress.resetAll(["resume", RECOVERY_KEY, ...BACKUP_KV_KEYS]);
   return refreshCommitted({ cleared: true }, async () => {
     forgetWriting();
     await Promise.all([loadWriting(), reloadRoomCaches()]);
@@ -2358,8 +2370,12 @@ function build() {
   const timer = h("div", { class: "rv-row" }, [h("span", { class: "rv-row-label" }, [document.createTextNode("Break timer"), h("span", { class: "rv-row-hint" })]), btn("change", () => openFold("time"), "rv-btn-soft rv-btn-small")]);
   mirror(time.value, timer.querySelector(".rv-row-hint"));
   const switches = card("Switches", [play.soundOff, timer, ...whereSheLands(), ...play.pens, ...play.hand, h("h3", { class: "rv-h3", text: "Ice cream shop" }), ...play.easy]);
+  const growth=growthSection(refreshers);
+  void db.getStrict('kv',RECOVERY_KEY).then(rows=>{
+    if (rows?.length) growth.prepend(h('p',{class:'rv-note',text:'Some earlier play could not be read. The original is still saved on this device.'}));
+  }).catch(()=>{});
   const top = h("div", { class: "rv-top" }, [
-    h("div", { class: "rv-col" }, [growthSection(refreshers), today, gallerySection(refreshers)]),
+    h("div", { class: "rv-col" }, [growth, today, gallerySection(refreshers)]),
     h("div", { class: "rv-col" }, [newsSection(), switches]),
   ]);
 

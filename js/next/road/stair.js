@@ -49,19 +49,25 @@ function route(path, calm) {
 
 // A complete rung, or the first part of a slope. Anchor it to something
 // that holds even when the fourth hint lengthens it. Work in pixels.
-function chalk(L, spec, result, help) {
+export function chalk(L, spec, result, help) {
   const start = !result || ['knot', 'blank', 'loose'].includes(result.why);
   const [x, y] = start ? [spec.stand, 0] : result.path.at(-1).p;
   const pole = !start && result.why !== 'short' && result.pole;
   if ((!spec.small && start) || (!start && !pole && (x < -.4 || result.why === 'away'))) {
     const a = L.toPage([x, y]);
-    if (start) a[0] += L.size * .56;
+    if (start) a[0] += Math.min(L.size * .56,L.width * .19);
     const b = L.toPage([0, -1]);
-    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    const portion = Math.max(96 / length, 1 / 3) * (help === 4 ? 1.5 : 1);
-    return [a, a.map((v, i) => lerp(v, b[i], portion))];
+    // Leave a little wobble room under the climb reader's 1-radian limit.
+    // Close to the wall, a step works where a line to the lip would slip.
+    if (Math.atan2(a[1] - b[1], b[0] - a[0]) <= 50 * Math.PI / 180) {
+      const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const portion = Math.max(96 / length, 1 / 3) * (help === 4 ? 1.5 : 1);
+      return [a, a.map((v, i) => lerp(v, b[i], portion))];
+    }
   }
-  const [a, b] = pole ? result.gap : [[-.21, y - spec.reach * .7], [.03, y - spec.reach * .7]];
+  // The new rung needs to reach back to within one step of his feet.
+  const back = Math.min(-.21,x + .16);
+  const [a, b] = pole ? result.gap : [[back, y - spec.reach * .7], [.03, y - spec.reach * .7]];
   const width = Math.max(96, L.width * (b[0] - a[0]));
   const [end, height] = L.toPage(b);
   const step = help === 4 ? width * 1.45 : width;

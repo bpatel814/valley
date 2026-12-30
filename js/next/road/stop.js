@@ -75,21 +75,22 @@ export class Stop {
   undo() {
     if (!this.canUndo) return;
     this.lines = this.lines.slice(0, -1);
-    this.plan.undo(this.lines);
+    const cue = this.plan.undo(this.lines);
     this.result = null;
     this.preview = false;
     this.set(this.state.pending ? 'waiting' : 'quiet');
     this.sound('ink_undo');
-    this.checkHelp();
+    this.checkHelp(cue);
   }
-  checkHelp() {
+  checkHelp(cue) {
+    if (cue) this.say(cue);
     const step = this.state.help || 0;
     if (this.help === step) return;
     this.help = step;
     this.helpTime = 0;
     if (step === 3 && !this.steered) {
       this.steered = true;
-      this.say('road_again');
+      if (!cue) this.say('road_again');
     }
   }
   startTry(preview = false) {
@@ -109,11 +110,12 @@ export class Stop {
   paintFalling(scene) { paintFall(scene,this.fallen); }
   land() {
     const r = this.result;
+    let cue;
     if (!this.preview) this.endHint?.();
     if (this.preview) this.plan.preview(r);
     else {
       this.fallen = separate(this.lines,this.state,r);
-      this.plan.judged(r, this.comparison, this.fallen?.kept);
+      cue = this.plan.judged(r, this.comparison, this.fallen?.kept);
       if (this.fallen) {
         this.lines = this.fallen.kept;
         if (this.calm) settle(this.fallen,1400,this.sound);
@@ -125,11 +127,11 @@ export class Stop {
     }
     if (r.solved) {
       this.sound('success');
-      if (r.rungs > 1) this.count?.(r.rungs);
       this.scene.crossedWithHer?.();
     }
     this.set(r.solved ? 'through' : 'quiet');
-    this.checkHelp();
+    this.checkHelp(cue);
+    if (r.solved && r.rungs > 1) this.count?.(r.rungs);
   }
   update(ms) {
     if (this.live) return;

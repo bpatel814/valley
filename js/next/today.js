@@ -5,6 +5,7 @@ import db from '../state/db.js';
 import { listed, localDay } from './growth.js';
 import { pictureById } from './along/pictures.js';
 import { ROAD_SAVE, ROAD_WAYS, crossings } from './day/road.js';
+import { cardWord } from './words/showable.js';
 
 const PEOPLE = { ba: 'Ba', dada: 'Dada', daddy: 'Daddy', mama: 'Mama', veer: 'Veer', hiralba: 'Hiralba', ishan: 'Ishan', bear: 'Bear', chellar: 'Chellar' };
 const WAYS = { gap: 'a bridge', wall: 'a way up a wall', rain: 'a cover from the rain', wind: 'a kite', dark: 'light in a tunnel', cart: 'a wheel for a cart', door: 'a name on a door' };
@@ -17,7 +18,8 @@ const some = (n, one, many = one + 's') => n === 1 ? `${/^[aeiou]/.test(one) ? '
 /** Pure. `rows`: the saved rows by key. -> { words, lines } */
 export function newToday(rows = {}, today = localDay(Date.now())) {
   const now = item => Number(item?.at) > 0 && localDay(Number(item.at)) === today, row = key => (rows[key] && typeof rows[key] === 'object' ? rows[key] : {}), lines = [];
-  const words = Object.entries(row('next:writing:v1').words || {}).filter(([, w]) => [w?.first, ...list(w?.recent)].some(e => e?.day === today)).map(([word]) => word);
+  const words = Object.entries(row('next:writing:v1').words || {}).filter(([word, w]) =>
+    cardWord(word) && [w?.first, ...list(w?.recent)].some(e => e?.day === today)).map(([word]) => word);
   if (words.length) lines.push(`Wrote ${listed(words)}.`);
   const made = Object.entries(row('next:draw-along:v1').made || {}).filter(([, l]) => list(l).some(now)).map(([id]) => id === 'own' ? 'a picture of her own' : pictureById(id) && `${/^[aeiou]/i.test(pictureById(id).label) ? 'an' : 'a'} ${pictureById(id).label}`);
   if (only(made).length) lines.push(`Drew ${listed(only(made))}.`);

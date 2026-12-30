@@ -3,7 +3,7 @@
 import { WayScene, clamp, ease, lerp, soles } from '../draw/scene.js';
 import { evenly, measure } from '../draw/way.js';
 import { NOTICE } from '../timing.js';
-import { BED, bend, bridge, river } from './bridge.js';
+import { BED, bend, bendInk, bridge, river } from './bridge.js';
 import { bough, gust, hang, tug } from './branch.js';
 
 const poses = ['sit', 'crouch', 'peek', 'reach', 'wow', 'laugh'];
@@ -263,7 +263,7 @@ export class RiverScene extends WayScene {
     // part joined to the road moves with it and the loose end stays wet.
     for (let i = 0; i < lines.length; i++) {
       if ((deckBends || creased) && i < state.base) {
-        this.ink(ctx, this.deck[i], p => L.toPage(bend(creased ? crease(p) : p, r, arc)), L.ink);
+        this.ink(ctx, this.deck[i], p => L.toPage(bendInk(creased ? crease(p) : p, r, arc, this.deep ? BED : bed)), L.ink);
       } else if (creased && r.drip && !stop.fallen && i === lines.length - 1) {
         this.ink(ctx,lines[i],p => {
           const [x,y] = crease(p);

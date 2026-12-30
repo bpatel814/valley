@@ -11,6 +11,11 @@ import { laughFor } from '../../audio/room-sounds.js';
 // themselves for puja: tags come off before it opens and before anything is offered.
 import router, { homeButton, muteButton } from '../../world/router.js';
 import { openMandir } from '../mandir/aarti/room.js';
+import { herCards } from '../words/save.js';
+import { askFor, tagsFor } from '../words/word-ladder.js';
+import { PICTURES, wordKey } from '../words/book.js';
+import { FAMILY as CHANGES } from '../words/hand.js';
+import { idleClock, QUIET } from '../timing.js';
 import { recoverAarti } from '../mandir/aarti/save.js';
 import * as voice from '../voice.js';
 import { paintWayBack } from '../../world/way-back.js';
@@ -27,11 +32,11 @@ import { goodArt, shopArt } from '../shop/plan.js';
 import { BAG_FACE } from '../shop/layout.js';
 import { printMarks } from '../shop/paper.js';
 import { pictureOf } from '../entry.js';
-import { whatHappens, tagsOut, nextWord, HOSTS, COMES, TORAN, toranSpot, poseArt, poseFor, POSE_SIZE } from './plan.js';
+import { canDo, whatHappens, tagsOut, nextWord, HOSTS, COMES, TORAN, toranSpot, poseArt, poseFor, POSE_SIZE } from './plan.js';
 import { note } from '../notes.js';
 import { Patience } from '../patience.js';
 import { loadBa, saveBa, plateReady, freshToran, herWords, foodFrom, MAX_WALL } from './save.js';
-import { nextWish, askedToday, TEN } from './wish.js';
+import { nextWish, askedToday, errandDone, TEN } from './wish.js';
 import { wordPicture, readyPicture } from '../word-picture.js';
 import { loadRangoli, onTheStep, paintRangoli } from '../rangoli/keep.js';
 import { PATTERNS, ringDots, pathThrough, turn } from '../rangoli/plan.js';
@@ -50,7 +55,7 @@ let room = null, dreamt = null;
 const dreamMat = () => dreamt ||= { fold: PATTERNS[0].fold, lit: false, marks: PATTERNS[0].rings.slice(0, 2).flatMap((ring, i) => [{ k: 'line', c: ['pink', 'blue'][i], w: 26, p: pathThrough(ringDots(ring, PATTERNS[0].fold), 8, PATTERNS[0].fold).map(q => [q.x, q.y]) }, ...(i ? [] : [{ k: 'fill', c: 'yellow', of: 0 }])]) };
 
 class BaRoom {
-  constructor(host, params) { this.host = host; this.shareNow = params?.visit === 'prasad'; this.direct = params?.visit === 'mandir'; this.fresh = String(params?.fresh || '').toUpperCase(); this.alive = true; this.timers = new Set(); this.urls = []; this.people = new Map(); this.turn = 0; this.busyUntil = 0; this.recorded = new Set(); this.told = new Map(); this.wish = null; this.open = false; }
+  constructor(host, params) { this.host = host; this.shareNow = params?.visit === 'prasad'; this.direct = params?.visit === 'mandir'; this.requestedWord = params?.requestedWord; this.fresh = String(params?.fresh || '').toUpperCase(); this.alive = true; this.timers = new Set(); this.urls = []; this.people = new Map(); this.turn = 0; this.busyUntil = 0; this.recorded = new Set(); this.told = new Map(); this.wish = null; this.open = false; }
   later(fn, ms) { const id = setTimeout(() => { this.timers.delete(id); if (this.alive) fn(); }, ms); this.timers.add(id); return id; }
   wait(ms) { return new Promise(done => this.later(done, ms)); }
   get calm() { return prefersReducedMotion(); }
@@ -79,7 +84,14 @@ class BaRoom {
         if (await useFamilyLine(key, moment === 'come' ? 'grandma_hello' : english)) this.recorded.add(key);
       })]);
     if (!this.alive) return;
-    this.state = freshToran(state); this.words = words; this.shop = shop; this.mat = mat; this.state.asked = askedToday(this.state.asked, session.today());
+    this.lesson = router.registered().includes('words-room') ? { askFor,tagsFor } : null;
+    // A newer shelf can stay closed. Her old cards, the shrine and the step still work.
+    const cards = this.lesson ? await herCards().catch(() => new Map()) : new Map();
+    if (!this.alive) return;
+    this.state = freshToran(state);
+    this.words = new Map([...cards].filter(([word]) => canDo(word)));
+    for (const [word, ink] of words) if (!this.words.has(word)) this.words.set(word, ink);
+    this.shop = shop; this.mat = mat; this.state.asked = askedToday(this.state.asked, session.today());
     this.pictures = (pictures || []).map(row => ({ id: String(row.key), src: this.sourceOf(row.png), page: row.kind === 'studio' ? row.document : null })); // newest first
     if (pictures) this.state.wall = this.state.wall.filter(p => this.pictures.some(q => q.id === p.id));
     this.state.visits++;
@@ -109,8 +121,9 @@ class BaRoom {
     for (const [who, worn] of Object.entries(this.state.worn)) this.become(who, worn.word, { quiet: true });
     this.hangAll(); this.drawToran();
     // She was sent for something and here she is with it: a word she wrote, or a rangoli on the step.
-    this.freshWord = this.words.has(this.fresh) ? this.fresh : null; const sent = nextWish({ ...this.facts(), fresh: null, rangoli: false })?.kind, made = sent === 'rangoli' && this.facts().rangoli, wrote = sent === 'write' && !!this.freshWord;
-    if (made || wrote) this.state.asked.done.push(sent);
+    this.freshWord = this.words.has(this.fresh) ? this.fresh : null;
+    const sent = errandDone(this.facts(),this.requestedWord), made = sent === 'rangoli';
+    if (sent) this.state.asked.done.push(sent);
     if (made) this.later(() => { this.step.classList.add('is-new'); this.thank('ba'); this.later(() => this.step.classList.remove('is-new'), 2600); }, 500);
     if (this.shareNow && this.state.prasad) this.bringPlate();
     else if (!this.direct && this.state.prasad && !this.freshWord && !made) this.waitingPlate();
@@ -190,6 +203,11 @@ class BaRoom {
   /** They wear it. `quiet` is for walking in on somebody she left like this. */
   become(who, word, { quiet = false } = {}) {
     const p = this.people.get(who), did = whatHappens(word, who); if (!p || did?.kind !== 'become') return;
+    if (this.lesson && (who === 'dada' && word === 'BEAR' || who === 'daddy' && CHANGES.includes(word))) {
+      did.art = ART + 'next/words/' + who + '-' + word.toLowerCase() + '.webp';
+      did.prop = null;
+      did.size = 1;
+    }
     this.undress(who, { keep: true });
     this.state.worn[who] = { word, day: quiet ? this.state.worn[who]?.day || '' : session.today() };
     if (this.empty?.classList.contains('nb-worn--' + who)) { this.empty.remove(); this.empty = null; }
@@ -204,7 +222,7 @@ class BaRoom {
     // They read it, it sinks in, and then it happens. The word is heard before the joke.
     sfx.play('pop'); this.move(tag, [{ scale: '1.5' }, { scale: '.92' }, { scale: '1' }], { duration: 260 });
     if (who === 'dada' || who === 'ba') this.pose(who, who === 'dada' ? 'squint' : 'huh', 1600);
-    void voice.answer('word_' + word);
+    void voice.answer(this.lesson ? wordKey(word) : 'word_' + word);
     this.later(() => {
       if (this.state.worn[who]?.word !== word) return;
       clearTimeout(p.back); this.puff(p.body); turn(); sfx.play(did.sound);
@@ -237,20 +255,20 @@ class BaRoom {
     const did = whatHappens(word, who);
     if (did.kind === 'become') { this.become(who, word); this.lay(); return; }
     if (did.kind === 'comes') { void this.comeIn(word, did.guest); return; }
-    if (did.kind === 'theirs') { this.lay(word); this.pose(who, 'cheer', 1500); this.hop(who, 1.5); sfx.play('cheer'); void voice.answer('word_' + word); return; }
+    if (did.kind === 'theirs') { this.lay(word); this.pose(who, 'cheer', 1500); this.hop(who, 1.5); sfx.play('cheer'); void voice.answer(this.lesson ? wordKey(word) : 'word_' + word); return; }
     // DADA on Ba: she reads it, points across, and the tag goes to the right person.
-    this.pose(who, who === 'ba' ? 'huh' : 'squint', 800); void voice.answer('word_' + word);
+    this.pose(who, who === 'ba' ? 'huh' : 'squint', 800); void voice.answer(this.lesson ? wordKey(word) : 'word_' + word);
     this.later(() => { this.pose(who, 'ordering', 1200); sfx.play(laughFor(who)); }, 800);
     this.later(() => { this.pose(did.to, 'cheer', 1500); this.hop(did.to, 1.4); }, 1500);
     this.lay(word);
   }
   /** She wrote MAMA, so Mama comes. One visitor at a time. */
   async comeIn(word, who) {
-    if (this.state.guest?.who === who) { this.pose(who, 'cheer', 1400); this.hop(who, 1.4); void voice.answer('word_' + word); this.lay(word); return; }
+    if (this.state.guest?.who === who) { this.pose(who, 'cheer', 1400); this.hop(who, 1.4); void voice.answer(this.lesson ? wordKey(word) : 'word_' + word); this.lay(word); return; }
     this.sendHome(); this.state.guest = { word, who }; this.state.did = note(this.state.did, { what: 'word', who, word }); void saveBa(this.state); this.lay();
     sfx.play('knock'); for (const h of HOSTS) if (!this.state.worn[h]) this.pose(h, 'looking', 900);
     await this.wait(750); if (this.state.guest?.who !== who) return;
-    sfx.play('door'); this.addPerson(who, { here: false }); void voice.answer('word_' + word);
+    sfx.play('door'); this.addPerson(who, { here: false }); void voice.answer(this.lesson ? wordKey(word) : 'word_' + word);
     await this.wait(900); if (this.state.guest?.who !== who) return;
     this.pose(who, 'cheer', 1500); this.hop(who); sfx.play(sfx.familyCue(who)); for (const h of HOSTS) if (!this.state.worn[h]) this.hop(h);
   }
@@ -293,7 +311,7 @@ class BaRoom {
       row.push(this.blankThing()); if (words.filter(x => !this.worn().includes(x)).length > 3) row.push(this.moreThing());
       const next = this.nextPicture(), food = this.food(); if (next) row.push(this.pictureThing(next)); if (food) row.push(this.foodThing(food)); if (this.state.toran.n < TORAN) row.push(this.flowersThing());
     } else if (!w) { /* a moment to enjoy it: the rug is clear */ }
-    else if (w.kind === 'word') { for (const word of w.words) if (!this.worn().includes(word)) row.push(this.tagThing(word, word === fresh)); }
+    else if (w.kind === 'word') { for (const word of w.words) if (!this.worn().includes(word)) row.push(this.tagThing(word, !!fresh)); }
     else if (w.kind === 'write') row.push(this.blankThing(w.word));
     else if (w.kind === 'picture') { const pic = this.pictures.find(p => p.id === w.picture); if (pic && !this.state.wall.some(p => p.id === pic.id)) row.push(this.pictureThing(pic)); }
     else if (w.kind === 'food') { const food = this.food(); if (food) row.push(this.foodThing(food)); }
@@ -344,12 +362,12 @@ class BaRoom {
   // ------------------------------------------------------------------ what they want
   facts() {
     const s = this.state;
-    return { asked: s.asked, food: !!this.food(), picture: this.newPicture()?.id || null, fresh: this.freshWord, toran: s.toran.n, own: [...this.words].filter(([, ink]) => ink).map(([w]) => w), worn: this.worn(), dressed: Object.keys(s.worn),
+    return { lesson:this.lesson, asked: s.asked, food: !!this.food(), picture: this.newPicture()?.id || null, fresh: this.freshWord, toran: s.toran.n, own: [...this.words].filter(([, ink]) => ink).map(([w]) => w), worn: this.worn(), dressed: Object.keys(s.worn),
       rangoli: this.mat?.day === session.today(), puja: (s.did || []).some(n => n.what === 'aarti' && session.today(n.at) === session.today()) };
   }
   /** The next thing one of them would like, or nothing: then everything of hers lies out and she plays. */
   ask({ first = false, quiet = 700 } = {}) {
-    clearTimeout(this.asking); if (!this.alive || this.offering || this.mandir || this.prasad) return; this.thinks(null);
+    clearTimeout(this.asking); if (!this.alive || this.offering || this.mandir || this.prasad) return; this.thinks(null); voice.newStep();
     const w = this.wish = nextWish(this.facts()); this.between = false; this.wrong = 0; if (!this.open) this.slots = null;
     if (w?.kind === 'word' && !this.words.has(w.word)) { this.words.set(w.word, null); this.lent = true; } // Ba lends her one to start with
     this.root.dataset.wish = w?.kind || ''; this.cloud(first); this.tagPlace(); this.markToran(); this.lay(w?.fresh ? w.word : null);
@@ -361,7 +379,8 @@ class BaRoom {
   cloud(first = false) {
     this.dream?.remove(); this.dream = null; const w = this.wish; if (!w) return;
     const b = this.dream = press('nb-wish nb-wish--' + w.who, 'What ' + (w.who === 'ba' ? 'Ba' : 'Dada') + ' wants'), pic = make('span', 'nb-wish-pic'); b.dataset.kind = w.kind; b.append(make('i', 'nb-wish-puff'), make('i', 'nb-wish-puff is-small'), pic);
-    if (w.word) { pic.append(wordPicture(w.word)); void readyPicture(w.word).then(() => { if (this.dream === b) pic.replaceChildren(wordPicture(w.word)); }); }
+    if (this.lesson && CHANGES.includes(w.word)) pic.append(pictureOf(ART + PICTURES[w.word][0]+'.webp'));
+    else if (w.word) { pic.append(wordPicture(w.word)); void readyPicture(w.word).then(() => { if (this.dream === b) pic.replaceChildren(wordPicture(w.word)); }); }
     else if (w.kind === 'picture') pic.append(pictureOf(this.pictures.find(p => p.id === w.picture)?.src, 'nb-wish-hung'));
     else if (w.kind === 'food') pic.append(pictureOf(ART + 'family-home/ba-room-mandir.webp', 'nb-wish-shrine'), pictureOf(goodArt(this.food().good), 'nb-wish-good'));
     else if (w.kind === 'puja') pic.append(pictureOf(ART + 'family-home/ba-room-mandir.webp', 'nb-wish-shrine'), pictureOf(ART + 'family-home/mandir-thali.webp', 'nb-wish-good is-thali'));
@@ -384,7 +403,7 @@ class BaRoom {
   async sayWish() {
     const w = this.wish; if (!w) return; const key = w.kind === 'food' ? 'ba_say_offer' : w.kind === 'word' ? 'find_' + w.word : w.kind === 'write' ? 'wr_' + w.word : 'ba_ask_' + w.kind, times = this.told.get(key) || 0; if (times >= 2) return; this.told.set(key, times + 1);
     const own = await hasOwnLine(key); if (!this.alive || this.mandir || this.wish !== w) return;
-    if (own) void voice.answer(key); else if (w.word) void voice.answer('word_' + w.word);
+    if (own) void voice.hint(key); else if (w.word) void voice.hint(this.lesson ? wordKey(w.word) : 'word_' + w.word);
   }
   /** Did she do what they wanted? Then a moment to enjoy it, and only then the next thing. */
   granted(kind, after = 2600) {
@@ -397,7 +416,9 @@ class BaRoom {
   /** She put a word on somebody. The one in the dream, or another: then she sees what that one says, and the dream is still there. */
   gave(word) {
     const w = this.wish; if (w?.kind !== 'word') return; if (word === w.word) { this.granted('word', 3600); return; }
-    this.wrong++; this.later(() => { if (this.wish !== w) return; this.move(this.dream, [{ scale: '1' }, { scale: '1.16' }, { scale: '1' }], { duration: 380 }); void this.sayWish(); this.rug.querySelector(`[data-word="${w.word}"]`)?.classList.add('is-wanted'); }, 3000);
+    clearTimeout(this.asking);
+    this.wrong++;
+    this.rethink = { wish:w, left:QUIET };
   }
   /** The places of this ten are waiting; the rest of the string is only string. */
   markToran() { const n = this.state.toran.n, upto = this.wish?.kind === 'flowers' ? this.wish.upto : 0; this.toran.querySelectorAll('.nb-slot').forEach((s, i) => { s.classList.toggle('is-waiting', i >= n && i < upto); s.classList.toggle('is-next', i === n && i < upto); }); }
@@ -414,7 +435,13 @@ class BaRoom {
     const key = words.join() + (pic?.id || ''); if (key === this.basketKey) return; this.basketKey = key;
     this.inBasket.replaceChildren(...[pic && pictureOf(pic.src, 'nb-basket-pic'), ...words.map(w => this.tagFace(w))].filter(Boolean));
   }
-  toWords(asked = '') { if (router.isMoving()) return; sfx.play('sparkle'); const word = asked || nextWord([...this.words].filter(([, ink]) => ink).map(([w]) => w)); void router.go('words-room', { from: 'ba-house', ...(word ? { word } : {}) }, { dir: 'left' }); }
+  toWords(asked = '') {
+    if (router.isMoving()) return;
+    sfx.play('sparkle');
+    const written = this.facts().own;
+    const word = asked || (this.lesson ? askFor({ place:'ba', written, max:5 }) : nextWord(written));
+    void router.go('words-room', { from:'ba-house', requestedWord:asked, ...(word ? { word } : {}) }, { dir:'left' });
+  }
 
   box(el) { const a = this.root.getBoundingClientRect(), b = el.getBoundingClientRect(); return { x: b.left - a.left, y: b.top - a.top, w: b.width, h: b.height }; }
   inside(el, x, y, grow = 0) { const r = el.getBoundingClientRect(); return x > r.left - grow && x < r.right + grow && y > r.top - grow && y < r.bottom + grow; }
@@ -672,10 +699,20 @@ class BaRoom {
 
   // --------------------------------------------------------- nobody touching: a hand shows, less and less often
   idle() {
-    clearInterval(this.idling); let was = performance.now(); const p = this.patience ||= new Patience(FIRST_HINT_MS, HINT_EVERY_MS); p.touch();
+    clearInterval(this.idling); const tick = idleClock(), p = this.patience ||= new Patience(FIRST_HINT_MS, HINT_EVERY_MS); p.touch();
     this.idling = setInterval(() => {
-      if (!this.alive) return; const now = performance.now(), dt = Math.min(900, now - was); was = now;
-      const busy = document.hidden || !!this.mandir || !!this.offering || !!document.querySelector('.play-entry-cover, [role="dialog"]') || router.isMoving() || !!speech.isSpeaking?.() || !!this.rug.querySelector('.is-held');
+      if (!this.alive) return;
+      const busy = document.hidden || !!this.mandir || !!this.offering || !!document.querySelector('.play-entry-cover, [role="dialog"]') || router.isMoving() || !!speech.isSpeaking?.() || !!this.root.querySelector('.is-held');
+      const dt = tick(busy);
+      // A different tag still does its trick. Let her try again before the hand gives it away.
+      if (this.rethink && this.rethink.wish === this.wish) {
+        p.touch();
+        if ((this.rethink.left -= dt) > 0) return;
+        this.rethink = null;
+        this.move(this.dream, [{ scale: '1' }, { scale: '1.1' }, { scale: '1' }], { duration: 380 });
+        void this.sayWish();
+        return;
+      }
       // Anything given, hung, eaten or threaded is a step on: the hand has something new to show.
       const { worn, wall, toran, guest } = this.state, key = [Object.values(worn).map(w => w.word), guest?.who, wall.length, toran.n, this.blessed, this.bites, this.words.size, this.wish?.kind, this.wish?.word].join(':');
       if (p.tick(dt, key, busy)) this.hint();

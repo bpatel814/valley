@@ -17,6 +17,7 @@ import { restoredDraw, CHASE, DRAW_SAVE, PROBLEMS } from '../draw/save.js';
 import { restoredFire, FIRE_SAVE } from '../fire/save.js';
 import { restoredStories, STORY_SAVE } from '../stories/save.js';
 import { normaliseWriting, WRITING_KEY } from '../writing-memory.js';
+import { cardWord, showPage } from '../words/showable.js';
 import { RANGOLI_SAVE, restoredRangoli } from '../rangoli/keep.js';
 import { cleanNotes } from '../notes.js';
 import { CAUSES, FRIENDS } from '../clinic/plan.js';
@@ -56,7 +57,7 @@ export function things(raw = {}, own = 'RAYNA') {
   s.pages.rocket.forEach(p => add('rocket', p.at, p.at, 7, { who: p.who, marks: box(p.marks) }));
   for (const k of restoredFire(raw[FIRE_SAVE]).kept) { const line = k.hoses.map(h => h.reduce((a, b) => b.length > a.length ? b : a, [])).reduce((a, b) => b.length > a.length ? b : a, []); if (line.length > 1) add('fire', k.at, k.at, 8, { who: k.who, used: k.used, marks: share([{ c: HOSE, p: line }]) }); }
   for (const c of restoredCat(raw[CAT_SAVE]).caught) add('cat', c.at, c.at, 6, { who: c.who, joke: c.joke, marks: box(c.marks, .75) });
-  const shop = restoredShop(raw[SHOP_SAVE]); for (const b of shop.bags) add('shop', b.at, b.at, 5, { who: b.who, good: shop.stars?.[b.who] || '', word: b.word, marks: box(b.marks, 1.4) });
+  const shop = restoredShop(raw[SHOP_SAVE]); for (const b of shop.bags) if (!b.word || cardWord(b.word)) add('shop', b.at, b.at, 5, { who: b.who, good: shop.stars?.[b.who] || '', word: b.word, marks: box(b.marks, 1.4) });
   for (const [id, list] of Object.entries(restoredAlong(raw[ALONG_SAVE]).made)) for (const m of list) add('along', id + '-' + m.at, m.at, id === 'spider' ? 7 : id === 'own' ? 6 : 4, { what: id, who: pictureById(id)?.who || 'bear', marks: box(m.ink) });
   for (const k of restoredDraw(raw[DRAW_SAVE]).kept) if (PROBLEMS.includes(k.act)) add('way', k.act + '-' + k.at, k.at, k.act === 'wind' ? 6 : 4, { act: k.act, marks: box(k.lines) });
   for (const k of restoredDraw(raw[DRAW_SAVE]).kept) if (k.act === CHASE) add('chase', k.at, k.at, 8, { marks: box(k.lines) });
@@ -78,13 +79,36 @@ export function things(raw = {}, own = 'RAYNA') {
   }
   for (const n of cleanNotes(raw[CLINIC_SAVE]?.done, n => FRIENDS[n.who] && CAUSES[n.cause] ? { who: n.who, cause: n.cause, tool: String(n.tool || ''), claws: n.who === 'kitten' ? cleanMarks(n.marks) : [] } : null)) add('clinic', n.at, n.at, { spider: 8, bell: 8, flower: 7, claws: 8 }[n.cause] || 5, { who: n.who, cause: n.cause, tool: n.tool, claws: n.claws });
   for (const n of cleanNotes(raw[BOAT_SAVE]?.found, n => PLACES.includes(n.place) ? { place: n.place } : null)) add('boat', n.at, n.at, 5, { place: n.place });
-  const written = normaliseWriting(raw[WRITING_KEY]).words, ofBa = restoredBa(raw[BA_SAVE]).did, inkOf = e => light(e.marks.strokes.map(q => ({ c: COLOR.test(q.color) ? q.color : '#873860', p: q.points.map(p => { const [x, y] = Array.isArray(p) ? p : [p.x, p.y]; return [Math.round(x / e.marks.h * 1000), Math.round(y / e.marks.h * 1000)]; }) })));
+  const written = normaliseWriting(raw[WRITING_KEY]).words;
+  const ofBa = restoredBa(raw[BA_SAVE]).did.filter(n => n.what !== 'word' || cardWord(n.word));
+  const inkOf = e => light(e.marks.strokes.map(q => ({ c: COLOR.test(q.color) ? q.color : '#873860', p: q.points.map(p => { const [x, y] = Array.isArray(p) ? p : [p.x, p.y]; return [Math.round(x / e.marks.h * 1000), Math.round(y / e.marks.h * 1000)]; }) })));
   // A word she gave somebody at Ba's house, on the tag she wrote herself.
   for (const n of ofBa) { const ink = n.word && written[n.word]?.recent.at(-1); add('ba', n.at, n.at, n.what === 'word' ? COMES[n.word] ? 6 : 8 : 4, { what: n.what, who: n.who || '', word: n.word || '', ...(n.trail?.length ? { marks: [{ c: '#ffbb39', p: n.trail }] } : {}), ...(ink ? { wide: ink.marks.w / ink.marks.h, marks: inkOf(ink) } : {}) }); }
   // Her words only know their day, not their hour. They stand at the start of it.
   const worn = new Set(ofBa.filter(n => n.word).map(n => n.word + today(n.at)));
-  for (const [word, w] of Object.entries(written)) for (const e of w.recent) if (word === own || !worn.has(word + e.day)) add('word', word + '-' + e.day, Date.parse(e.day + 'T00:01:00'), 2, { word, name: word === own, wide: e.marks.w / e.marks.h, marks: inkOf(e) });
+  for (const [word, w] of Object.entries(written)) {
+    if (!cardWord(word)) continue;
+    for (const e of w.recent) if (word === own || !worn.has(word + e.day)) {
+      add('word', word + '-' + e.day, Date.parse(e.day + 'T00:01:00'), 2,
+        { word, name: word === own, wide: e.marks.w / e.marks.h, marks: inkOf(e) });
+    }
+  }
   return out.filter(t => t.marks.length || ['picture', 'rangoli', 'clinic', 'boat', 'ba'].includes(t.kind) || (t.kind === 'doorway' && !t.hers)).sort((a, b) => a.at - b.at);
+}
+
+// Earlier books can contain pages we would no longer make. Filter a view,
+// never the shelf passed back to saveBooks when the listener closes the book.
+export function displayBook(book) {
+  if (!book) return null;
+  const name = book.name?.kind === 'word' && cardWord(book.name.word) ? { ...book.name } : null;
+  const kept = book.pages.filter(showPage);
+  const pick = kept.indexOf(book.pages[book.silly]);
+  // Keep the renderer's cached emblems off the stored objects too.
+  const pages = kept.map(p => name && p === book.name ? name : { ...p });
+  if (!pages.length && name) pages.push(name);
+  if (!pages.length) return null;
+  const silly = pick >= 0 ? pick : pages.reduce((n,p,i) => p.silly > pages[n].silly ? i : n, 0);
+  return { ...book, pages, name, silly };
 }
 
 const kin = t => t.kind === 'road' ? ({ 1: 'way-gap', 2: 'way-wall' }[t.stop] || 'road-' + t.stop) :
