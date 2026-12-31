@@ -10,7 +10,7 @@ import settings from '../../state/settings.js';
 import bus from '../../world/bus.js';
 import sfx from '../../audio/sfx.js';
 import speech from '../../audio/speech.js';
-import { PHRASES } from '../../data/phrases.js';
+import { PHRASES, textFor } from '../../data/phrases.js';
 import { GUJARATI_COLOR } from '../../data/kite-phrases.js';
 import { saveBridgePicture } from '../../state/bridge.js';
 import { drawingById } from '../../data/drawings.js';
@@ -74,7 +74,7 @@ class Along {
     this.next = el('da-next'); this.next.hidden = true; this.ring = el('da-ring'); this.ring.hidden = true; this.tally = el('da-tally'); this.tally.setAttribute('aria-hidden', 'true');
     this.home = homeButton(); this.mute = muteButton();
     root.append(this.canvas, this.wish, this.sheet, this.go, this.next, this.ring, this.tally, this.home, this.mute); this.host.append(root);
-    this.note = el('da-note'); this.note.lang = 'gu'; this.note.hidden = true; this.note.setAttribute('role', 'status'); root.append(this.note);
+    this.note = el('da-note'); this.note.lang = 'en'; this.note.hidden = true; this.note.setAttribute('role', 'status'); root.append(this.note);
     paperTaps(root, () => this.phase === 'draw' ? this.strip : null, '.da-album-book, .da-wish, .way-back, .mute');
     this.album = attachAlbum(this, pic => wishOf(pic, CRAYONS[pic.pen || 0]));
     this.beckoning = beckon(root, { next: turn => this.waiting(turn), key: () => [this.turn, this.phase, this.next.hidden, this.go.hidden].join(':') });
@@ -194,7 +194,7 @@ class Along {
     if (speech.isSpeaking() || !speech.available(key)) return;
     clearTimeout(this.noteTimer);
     const said = speech.say(key, { character: 'mama', was }), mine = this.telling = {};
-    this.note.lang = 'gu'; this.note.textContent = PHRASES[key].text.replace(/\.$/, '');
+    this.note.lang = 'en'; this.note.textContent = textFor(key, { character: 'mama' }).replace(/\.$/, '');
     if (showPen) this.note.prepend(crayon(CRAYONS[this.pen]));
     this.note.setAttribute('aria-label', english);
     this.note.hidden = false;

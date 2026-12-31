@@ -2,22 +2,22 @@
 export const BREAK_REMINDERS = {
   "manual": {
     "file": "assets/audio/mama-break-heart.mp3",
-    "text": "ચાલો બેટા, સાથે ધીમેથી શ્વાસ લઈએ.",
+    "text": "Come on, beta. Let's take a slow breath together.",
     "voice": "Vindemiatrix",
-    "model": "gemini-3.1-flash-tts-preview",
-    "language": "gu",
-    "durationMs": 3417,
-    "rmsDbfs": -20.8,
-    "audioHash": "6e4f4c7cb3f8a09c7da4394563dcdd2032a423d703a95cbf1844389b8a94b2fa"
+    "model": "gemini-3.8-flash-tts",
+    "language": "en",
+    "durationMs": 3470,
+    "rmsDbfs": -20.6,
+    "audioHash": "7610b27fd955abd889db80dbe7579c002cb4d42a99524c1f22e76e226688b52f"
   },
   "timed": {
     "file": "assets/audio/mama-timer-heart.mp3",
-    "text": "ચાલો, થોડો આરામ કરીએ. ધીમેથી શ્વાસ લઈએ.",
+    "text": "Time for a little break. Let's take a slow breath together.",
     "voice": "Vindemiatrix",
-    "model": "gemini-3.1-flash-tts-preview",
-    "language": "gu",
-    "durationMs": 4778,
-    "rmsDbfs": -21.4,
-    "audioHash": "bdc344eb9e273eb15be47ee9b085c50a8b4c64492cb82c41e9bdeafc544b32ce"
+    "model": "gemini-3.8-flash-tts",
+    "language": "en",
+    "durationMs": 4830,
+    "rmsDbfs": -21.7,
+    "audioHash": "4e0edb42053b764ac2db8d394ec02fc6bcacd8e61c610b4080f2455220e2cb5b"
   }
 };

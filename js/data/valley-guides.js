@@ -1,26 +1,26 @@
 // These guides share one boot request. Room code and pictures still load on demand.
 export const KITTEN_PHRASES = {
-  kitten_hold: { text: 'એનો પંજો પકડ ને.', speaker: 'guide', note: 'Painting on the cushion' },
-  kitten_up: { text: 'બંને હાથ ઉપર!', speaker: 'guide', note: 'Paws up' },
-  kitten_squeeze: { text: 'મુઠ્ઠી વાળ, ને હવે છોડ!', speaker: 'guide', note: 'Paws together' },
-  kitten_shake: { text: 'હાથ હલાવ, હલાવ!', speaker: 'guide', note: 'Paws loose' },
-  kitten_together: { text: 'તું પણ એની સાથે કર ને!', speaker: 'guide', note: 'Play with the kitten' },
-  kitten_grew: { text: 'જો, પાછા મોટા થયા!', speaker: 'guide', note: 'The next day' },
+  kitten_hold: { text: 'Hold her paw.', speaker: 'guide', note: 'Painting on the cushion' },
+  kitten_up: { text: 'Paws up!', speaker: 'guide', note: 'Paws up' },
+  kitten_squeeze: { text: 'Squeeze, and let go!', speaker: 'guide', note: 'Paws together' },
+  kitten_shake: { text: 'Shake, shake, shake!', speaker: 'guide', note: 'Paws loose' },
+  kitten_together: { text: 'Let\'s do it together!', speaker: 'guide', note: 'Play with the kitten' },
+  kitten_grew: { text: 'Look! They grew back!', speaker: 'guide', note: 'The next day' },
 };
 
 // Daddy's opening questions. A steer is heard only after two quieter steps.
 export const ROAD_PHRASES = {
-  road_kept: { text: 'તું ફરી ફરી કરતી રહી, ને થઈ ગયું!', speaker: 'papa', note: 'Through after three independent tries' },
-  road_slow: { text: 'ધીમેથી, ધીમેથી', reading: 'Dhimethi, dhimethi', meaning: 'Slowly, slowly.', speaker: 'papa', note: 'Three scribbles or undos in a row' },
-  road_return: { text: 'જો, તારું ચિત્ર અહીં જ છે!', speaker: 'papa', note: 'Her flagged drawing on the next visit' },
-  road_open_1: { text: 'રીંછને પેલી બાજુ જવું છે!', speaker: 'papa', note: 'Bear at the river' },
+  road_kept: { text: 'You kept trying, and you did it!', speaker: 'papa', note: 'Through after three independent tries' },
+  road_slow: { text: 'Nice and slow.', speaker: 'papa', note: 'Three scribbles or undos in a row' },
+  road_return: { text: 'Look! Your drawing\'s still here!', speaker: 'papa', note: 'Her flagged drawing on the next visit' },
+  road_open_1: { text: 'Bear wants to get across the river.', speaker: 'papa', note: 'Bear at the river' },
   road_open_duck: { text: 'Duck wants to cross, too.', speaker: 'papa', note: 'The wider crossing' },
   road_open_2: { text: "That's a tall wall.", speaker: 'papa', note: 'The wall' },
-  road_open_3: { text: 'બિલાડીના પગ તો કેટલા નાના!', speaker: 'papa', note: 'The pond' },
+  road_open_3: { text: 'Kitty has such little legs!', speaker: 'papa', note: 'The pond' },
   road_open_4: { text: 'Elephant wants to come too.', speaker: 'papa', note: 'Elephant at her bridge' },
   road_open_5: { text: "It's too deep to stand in.", speaker: 'papa', note: 'The deep river' },
   road_open_7: { text: 'Bear loves mangoes.', speaker: 'papa', note: 'The orchard' },
-  road_again: { text: 'ફરીથી કર', reading: 'Farithi kar', meaning: 'Try again.', speaker: 'papa', note: 'Road help step three' },
+  road_again: { text: 'Let\'s try again!', speaker: 'papa', note: 'Road help step three' },
 };
 
 // Whole words only. Individual phonemes wait for a listener.
@@ -37,10 +37,10 @@ export const HW_PHRASES = {
   hw_make_cat: guide('Now make it cat.'),
   hw_make_rat: guide('Now make it rat.'),
   hw_make_mat: guide('Now make it mat.'),
-  hw_name: guide('ચાલ, તારું નામ લખીએ!'),
+  hw_name: guide('Let\'s write your name!'),
   hw_more: guide('Can you write it?'),
-  hw_free: guide('બીજું શું બનાવીએ?'),
-  hw_paper_ask: guide('કોઈને ચોંટાડ્યું કે નહીં?'),
+  hw_free: guide('What else can you turn me into?'),
+  hw_paper_ask: guide('Did you stick it on someone?'),
   hw_remember_cat: guide('Can you write cat?'),
   hw_remember_hat: guide('Can you write hat?'),
   hw_remember_bat: guide('Can you write bat?'),
@@ -105,8 +105,8 @@ export const GREEN_LINES = {
   green_yes: { text: 'Yes! Let\'s roll!', speaker: 'guide', note: 'A friend rolls the ball' },
 };
 
-// ------------------------------------------------------------------ the family in Gujarati
-// How Ba, Dada, Hiral Ba, Mama and Daddy talk to her: short, everyday, village Gujarati.
+// Family recording IDs stay stable across languages. Gujarati lines include
+// a reading guide and translation. English lines need only the spoken text.
 // Every line can be recorded in Grown-ups, and a recording wins over the bundled voice.
 // `speaker` is whose recording slot it is. Hiral Ba's lines are kept in Ba's list, under her name.
 const line = (speaker, place) => (text, reading, meaning) => ({ speaker, place, text, reading, meaning });
@@ -168,10 +168,10 @@ const SHOP_TALK = {
   gu_hiral_count_them: shopHiral('કેમ છે, બેટા? મને ગણીને આપ!', 'Kem chhe, beta? Mane gani ne aap!', 'How are you, sweetheart? Count them out for me!'),
   gu_hiral_bag: shopHiral('મને ફૂલ દોરી આપ ને!', 'Mane phool dori aap ne!', 'Draw me a flower, please!'),
   gu_hiral_thanks: shopHiral('બહુ સરસ! આવજે, બેટા!', 'Bahu saras! Aavje, beta!', 'Very nice! Bye, sweetheart!'),
-  gu_mama_please: shopMama('મને પણ આપ ને, બેટા!', 'Mane pan aap ne, beta!', 'Some for me too, please, sweetheart!'),
-  gu_mama_thanks: shopMama('વાહ, સરસ! થેન્ક યુ, બેટા!', 'Vaah, saras! Thank you, beta!', 'Lovely! Thank you, sweetheart!'),
-  gu_daddy_hungry: shopDaddy('ચાલો, ચાલો! મને ભૂખ લાગી છે!', 'Chalo, chalo! Mane bhookh laagi chhe!', "Come on, come on! I'm hungry!"),
-  gu_daddy_thanks: shopDaddy('વાહ, સરસ! થેન્ક યુ, બેટા!', 'Vaah, saras! Thank you, beta!', 'Lovely! Thank you, sweetheart!'),
+  gu_mama_please: shopMama('Can I have some too, beta?'),
+  gu_mama_thanks: shopMama('Oh, lovely! Thank you, beta!'),
+  gu_daddy_hungry: shopDaddy('Ooh, I\'m hungry! Can I have some?'),
+  gu_daddy_thanks: shopDaddy('Just what I wanted! Thank you!'),
 };
 
 // The ice cream counter. Whoever is waiting does the talking.
@@ -242,7 +242,7 @@ const HOUSE_TALK = {
   gu_prasad_all: homeBa('બધાને એક એક લાડુ આપ!', 'Badha ne ek ek laadu aap!', 'Give everybody one ladoo each!'),
   gu_prasad_who: homeBa('અરે, આ કોણ આવ્યું?', 'Are, aa kon aavyu?', "Well, who's this?"),
   gu_prasad_caught: homeDada('પકડાઈ ગયો!', 'Pakdai gayo!', 'Caught him!'),
-  gu_prasad_half: homeDaddy('અડધો તારો, અડધો મારો!', 'Addho taaro, addho maaro!', 'Half for you, half for me!'),
+  gu_prasad_half: homeDaddy('Here you go!'),
   gu_prasad_yours: homeBa('લે, હવે તારો!', 'Le, have taaro!', 'Here, now one for you!'),
   gu_prasad_liked: homeBa('ભાવ્યો, બેટા?', 'Bhaavyo, beta?', 'Did you like it, sweetheart?'),
   gu_rangoli_dots: homeBa('ટપકાં જોડ!', 'Tapka jod!', 'Join the dots!'),
@@ -262,34 +262,34 @@ const HOUSE_TALK = {
 const roadDaddy = line('papa', 'Bear’s Road'), wordDaddy = line('papa', 'Her Words'), doorDaddy = line('papa', 'Mystery House');
 const drawMama = line('mama', 'Drawing'), nightDada = line('grandpa', 'Mystery House');
 const PLACE_TALK = {
-  gu_road_duck: roadDaddy('બતકને પણ આવવું છે!', 'Batak ne pan aavvu chhe!', 'Duck wants to come too!'),
-  gu_road_wall: roadDaddy('બાપ રે, કેટલી ઊંચી દીવાલ!', 'Baap re, ketli unchi deevaal!', 'Oh boy, what a tall wall!'),
-  gu_road_elephant: roadDaddy('હાથીને પણ આવવું છે!', 'Haathi ne pan aavvu chhe!', 'Elephant wants to come too!'),
-  gu_road_deep: roadDaddy('પાણી તો બહુ ઊંડું છે!', 'Paani to bahu undu chhe!', 'The water is so deep!'),
-  gu_road_mango: roadDaddy('રીંછને કેરી બહુ ભાવે!', 'Reenchh ne keri bahu bhaave!', 'Bear loves mangoes!'),
-  gu_road_yes: roadDaddy('વાહ, સરસ! ચાલો!', 'Vaah, saras! Chalo!', "Lovely! Let's go!"),
-  gu_chase_get: roadDaddy('હું તને પકડી લઈશ!', 'Hu tane pakdi laish!', "I'm going to catch you!"),
-  gu_chase_tied: roadDaddy('અરે, હું તો બંધાઈ ગયો!', 'Are, hu to bandhai gayo!', "Oh no, I'm all tied up!"),
-  gu_draw_come: drawMama('ચાલ, દોરીએ!', 'Chaal, doriye!', "Come, let's draw!"),
-  gu_draw_again: drawMama('ફરીથી કર, બેટા.', 'Farithi kar, beta.', 'Try it again, sweetheart.'),
-  gu_draw_nice: drawMama('વાહ, સરસ!', 'Vaah, saras!', 'Lovely!'),
-  gu_draw_done: drawMama('અરે વાહ! કેટલું સરસ દોર્યું!', 'Are vaah! Ketlu saras doryu!', 'Oh wow! You drew that so nicely!'),
-  gu_draw_your_turn: drawMama('હવે તારો વારો!', 'Have taaro vaaro!', 'Now your turn!'),
-  gu_draw_their_turn: drawMama('હવે એનો વારો!', 'Have eno vaaro!', 'Now the other one gets a turn!'),
-  gu_draw_together: drawMama('તમે બંનેએ સાથે દોર્યું!', 'Tame banne e saathe doryu!', 'You two drew it together!'),
+  gu_road_duck: roadDaddy('Duck wants to cross, too.'),
+  gu_road_wall: roadDaddy('Wow, that\'s a tall wall!'),
+  gu_road_elephant: roadDaddy('Elephant wants to come too.'),
+  gu_road_deep: roadDaddy('It\'s too deep to stand in.'),
+  gu_road_mango: roadDaddy('Bear loves mangoes!'),
+  gu_road_yes: roadDaddy('You did it! Let\'s go!'),
+  gu_chase_get: roadDaddy('I\'m going to catch you!'),
+  gu_chase_tied: roadDaddy('Oh no, I\'m all tied up!'),
+  gu_draw_come: drawMama('Let\'s draw together!'),
+  gu_draw_again: drawMama('Let\'s try that again, beta.'),
+  gu_draw_nice: drawMama('Oh, I love it!'),
+  gu_draw_done: drawMama('Wow! Look what you drew!'),
+  gu_draw_your_turn: drawMama('Now it\'s your turn!'),
+  gu_draw_their_turn: drawMama('Now it\'s their turn!'),
+  gu_draw_together: drawMama('You two drew that together!'),
   gu_purple: nightDada('જાંબલી', 'Jaambli', 'Purple'),
   gu_brown: nightDada('કથ્થઈ', 'Kaththai', 'Brown'),
-  gu_words_come: wordDaddy('ચાલ, લખીએ!', 'Chaal, lakhiye!', "Come, let's write!"),
-  gu_words_cat: wordDaddy('અરે! હું તો બિલાડી બની ગયો!', 'Are! Hu to bilaadi bani gayo!', "Hey! I turned into a cat!"),
-  gu_words_hat: wordDaddy('મારી ટોપી કેવી લાગે છે?', 'Maari topi kevi laage chhe?', 'How does my hat look?'),
-  gu_words_bat: wordDaddy('જો, હું તો ઊંધો લટકું છું!', 'Jo, hu to undho latku chhu!', "Look, I'm hanging upside down!"),
-  gu_words_rat: wordDaddy('અરે! હું તો ઉંદર બની ગયો!', 'Are! Hu to undar bani gayo!', "Hey! I turned into a rat!"),
-  gu_words_mat: wordDaddy('અરે, મારા પર કોણ ઊંઘે છે?', 'Are, maara par kon unghe chhe?', "Hey, who's asleep on me?"),
-  gu_words_more: wordDaddy('હવે મને શું બનાવીશ?', 'Have mane shu banaavish?', 'What will you turn me into now?'),
-  gu_words_mama: line('mama', 'Her Words')('વાહ! તેં મારું નામ લખ્યું!', 'Vaah! Te maaru naam lakhyu!', 'Wow! You wrote my name!'),
+  gu_words_come: wordDaddy('Let\'s write together!'),
+  gu_words_cat: wordDaddy('Whoa! I turned into a cat!'),
+  gu_words_hat: wordDaddy('How do I look in my hat?'),
+  gu_words_bat: wordDaddy('Look! I\'m hanging upside down!'),
+  gu_words_rat: wordDaddy('Hey! I turned into a rat!'),
+  gu_words_mat: wordDaddy('Hey, who\'s sleeping on me?'),
+  gu_words_more: wordDaddy('What will you turn me into now?'),
+  gu_words_mama: line('mama', 'Her Words')('Wow! You wrote my name!'),
   gu_words_ba: line('grandma', 'Her Words')('વાહ બેટા! મારું નામ લખ્યું!', 'Vaah beta! Maaru naam lakhyu!', 'Wow, sweetheart! You wrote my name!'),
   gu_words_dada: line('grandpa', 'Her Words')('અરે વાહ! મારું નામ લખ્યું!', 'Are vaah! Maaru naam lakhyu!', 'Oh wow! You wrote my name!'),
-  gu_words_hers: wordDaddy('વાહ! તેં તારું નામ લખ્યું!', 'Vaah! Te taaru naam lakhyu!', 'Wow! You wrote your name!'),
+  gu_words_hers: wordDaddy('You wrote your name!'),
   gu_night_gone: nightDada('અરે! બિસ્કીટ કોણ ખાઈ ગયું?', 'Are! Biskit kon khai gayu?', 'Hey! Who ate the cookie?'),
   gu_night_dark: nightDada('લાઈટ બંધ!', 'Light bandh!', 'Lights out!'),
   gu_night_who: nightDada('શ્શ્શ! કોણ છે?', 'Shhh! Kon chhe?', "Shhh! Who's there?"),

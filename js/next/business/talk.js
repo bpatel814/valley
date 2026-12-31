@@ -28,8 +28,8 @@ export const asksForPicture = who => !!GUEST[who]?.bag;
 const visiting = who => who==='hiralba' || who==='mama' || who==='daddy';
 export function countFor(who) {
   if (who==='ba') return {counter:'ba'};
-  if (who==='dada') return {speaker:'grandpa'};
-  return visiting(who) ? {character:who} : {language:'en'};
+  // Dada counts for guests who do not have their own recorded numbers.
+  return visiting(who) ? {character:who} : {speaker:'grandpa'};
 }
 
 function gujarati(line,{who,good,day}) {
@@ -39,10 +39,10 @@ function gujarati(line,{who,good,day}) {
   if (line==='mkt_scan') return GUEST[who]?.ask;
   if (line==='mkt_bag_draw') return GUEST[who]?.bag;
   const cost=/^(?:mkt_total|order_price)_(\d+)$/.exec(line)?.[1];
-  if (cost) return who==='ba' ? 'gu_ba_rs_'+cost : who==='dada' || visiting(who) ? 'gu_dada_rs_'+cost : null;
+  if (cost) return who==='ba' ? 'gu_ba_rs_'+cost : 'gu_dada_rs_'+cost;
   return DADA[line];
 }
-/** The line for this moment, as [key, vars] for voice.js. English where nobody at the counter speaks Gujarati. */
+/** The line for this moment, as [key, vars] for voice.js. Mama and Daddy use their English variants. */
 export function talk(line,scene={}) {
   const key=gujarati(line,scene);
   if (line==='mkt_bag_draw' && !key && visiting(scene.who)) return [line,{character:scene.who}];

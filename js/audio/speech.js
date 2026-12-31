@@ -24,7 +24,7 @@ import * as dbMod from "../state/db.js";
 import * as settingsMod from "../state/settings.js";
 import * as sfx from "./sfx.js";
 import { guideInstead } from "../data/valley-lines.js";
-import { PHRASES, fill, pickPraise, pickRetry } from "../data/phrases.js";
+import { PHRASES, fill, textFor, pickPraise, pickRetry } from "../data/phrases.js";
 
 // ------------------------------------------------------------------ module plumbing
 
@@ -279,7 +279,10 @@ export async function hasOwnLine(key, vars) {
   const phrase = PHRASES[key];
   if (!phrase) return false;
   if (await hasLocalLine(key)) return true;
-  return (await narratorIndexOnce()).get(key)?.text === fill(phrase.text, vars);
+  const index = await narratorIndexOnce();
+  const who = vars?.character || vars?.counter;
+  const variant = who && index.get(key + '__' + who);
+  return variant ? variant.text === textFor(key, vars) : index.get(key)?.text === fill(phrase.text, vars);
 }
 
 // Prefer either real recording to a bundled guide. Only an exact take can
@@ -338,8 +341,11 @@ async function resolveAndPlay(key, vars, my) {
   // Keep the original key for local recordings, subtitles and replay.
   const who = vars?.character || counter;
   const character = who && narrated.get(key + '__' + who);
-  if (character?.text === text) narrator = character;
-  if (narrator?.text !== text) {
+  if (character) {
+    spoken = textFor(key, vars);
+    narrator = character;
+  }
+  if (narrator?.text !== spoken) {
     const other = guideInstead(key, vars);
     if (other && PHRASES[other]) {
       narrator = narrated.get(other);
