@@ -22,14 +22,14 @@ import { loadAnimalFriends, animalFriendsView, changeAnimalFriends, undoAnimalFr
   keepAnimalFriends, reopenAnimalFriends, flushAnimalFriends, animalFriendsStatus } from '../../state/animal-friends.js';
 
 export const ANIMAL_ART = Object.freeze({
-  cat: ['stories/black-cat', 'assets/art/final/stories/black-cat.png'], rest: ['props/wg-cat-resting-v1', 'assets/art/final/props/wg-cat-resting-v1.png'],
+  cat: ['stories/black-cat', 'assets/art/final/stories/black-cat.webp'], rest: ['props/wg-cat-resting-v1', 'assets/art/final/props/wg-cat-resting-v1.png'],
   bed: ['animal-friends/cozy-bed-v1', 'assets/art/final/animal-friends/cozy-bed-v1.png'], leaf: ['animal-friends/leafy-screen-v1', 'assets/art/final/animal-friends/leafy-screen-v1.png'],
   basket: ['animal-friends/hiding-basket-v1', 'assets/art/final/animal-friends/hiding-basket-v1.png'], shelter: ['animal-friends/blanket-shelter-v1', 'assets/art/final/animal-friends/blanket-shelter-v1.png'],
   curtain: ['animal-friends/blanket-cover-v1', 'assets/art/final/animal-friends/blanket-cover-v1.png'],
   canopy: ['animal-friends/shade-canopy-v1', 'assets/art/final/animal-friends/shade-canopy-v1.png'],
-  ishan: ['characters/family_ishan_idle', 'assets/art/final/characters/family_ishan_idle.png'],
-  ba: ['characters/family_grandma_idle', 'assets/art/final/characters/family_grandma_idle.png'],
-  dada: ['characters/family_grandpa_idle', 'assets/art/final/characters/family_grandpa_idle.png'],
+  ishan: ['characters/family_ishan_idle', 'assets/art/final/characters/family_ishan_idle.webp'],
+  ba: ['characters/family_grandma_idle', 'assets/art/final/characters/family_grandma_idle.webp'],
+  dada: ['characters/family_grandpa_idle', 'assets/art/final/characters/family_grandpa_idle.webp'],
 });
 // Contact points are authored visible ground/surface lines, not alpha bounds.
 export const ANIMAL_CONTACT = Object.freeze({

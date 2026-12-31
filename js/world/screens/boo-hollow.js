@@ -42,7 +42,7 @@ function svgNode(tag, attrs = {}) {
 function image(key, className = '', alt = '') {
   const source = art.get(key);
   const node = source?.cloneNode() || document.createElement('img');
-  if (!source) node.src = `assets/art/final/${key}.png`;
+  if (!source) node.src = art.sourceFor(key) || `assets/art/final/${key}.png`;
   node.className = className; node.alt = alt; node.draggable = false;
   return node;
 }

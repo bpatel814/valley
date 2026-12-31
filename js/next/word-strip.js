@@ -111,7 +111,7 @@ export class WordStrip {
     this._byWord = !this.drawing;
     if (this.turns && card) this.coach.setCard(true);
     this._build(tools, paper);
-    this.look = strokeLook.attach(this.page, { toPage: p => this.toPage(p), hand: this._hand(), bus: false, trail: lights && !this._byWord, start: 'crayon', ...(this._byWord ? { lampFor: id => this._lamps.get(id), keepOff: () => this._label } : {}) });
+    this.look = strokeLook.attach(this.page, { toPage: p => this.toPage(p), hand: this._hand(), bus: false, trail: lights && !this._byWord, start: 'crayon', wax: this.ink.pen || this.color(0), ...(this._byWord ? { lampFor: id => this._lamps.get(id), keepOff: () => this._label } : {}) });
     this.pen = new PenInput(this.liveCanvas, {
       allowFinger: !settings.get()?.penOnly, restingTouch: true, whenPaperMoves: 'hold', laidOut: () => [this.W, this.H],
       onStrokeStart: (pt, e) => this._start(pt, e), onStrokeMove: pt => this._move(pt), onStrokeEnd: (_pts, info) => this._end(info),
@@ -441,7 +441,7 @@ export class WordStrip {
     // Let the brief repair acknowledgement finish. A new stroke still hushes a prompt.
     this._talking = about === 'found' ? null : key;
     const spare = STANDS_IN[key], still = () => this.el && !this._live && this._saidAt === t;
-    try { if (!spare) void speech.say(key); else void hasOwnLine(key).then(own => { if (still()) { this._talking &&= own ? key : spare; void speech.say(own ? key : spare); } }, () => {}); } catch { /* quiet is fine */ }
+    try { if (!spare) void speech.say(key, this.drawing ? { character: 'mama' } : undefined); else void hasOwnLine(key).then(own => { if (still()) { this._talking &&= own ? key : spare; void speech.say(own ? key : spare); } }, () => {}); } catch { /* quiet is fine */ }
   }
   /** She has started: whatever was being said has done its work. */
   _hush() { if (!this._talking) return; speech.hushHint(this._talking); this._talking = null; }
@@ -538,6 +538,7 @@ export class WordStrip {
   _frame(t) {
     this._raf = requestAnimationFrame(this._tick);
     if (!this.el || !this.frames) return;
+    if (this.drawing && this.ink.pen) this.look.setWax(this.ink.pen);
     const now = clock();
     if (this._live) this._paintLive();
     if (this._move_ && !this._live) {
@@ -636,7 +637,7 @@ export class WordStrip {
     if (/^coach:(guide|next|letter|help|miss|done|step)$/.test(name)) { this._placeModels(); if (name === 'coach:help' && detail?.quiet && detail.level === 1 && !this._peeking) this._peeked = null; this._peek(); }
     if (this.coach) {
       this.el?.classList.toggle('is-recalling', this.coach.recalling);
-      if (this._byWord && name === 'coach:guide') this.el?.style.setProperty('--nx-wax', this.color(this.coach.active || 0));
+      if (this._byWord && name === 'coach:guide') this.look?.setWax(this.color(this.coach.active || 0));
     }
   }
 

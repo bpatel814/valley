@@ -76,7 +76,7 @@ export function rollingPropGeometry(width, ground, kind) {
 }
 function propImage(kind) {
   const contact = ROLL_PROP_CONTACT[kind], image = document.createElement('img');
-  image.className = 'rolling-prop-art'; image.src = art.get(contact.art)?.src || `assets/art/final/${contact.art}.png`;
+  image.className = 'rolling-prop-art'; image.src = art.get(contact.art)?.src || art.sourceFor(contact.art) || `assets/art/final/${contact.art}.png`;
   image.alt = ''; image.draggable = false; return image;
 }
 function placeProp(element, kind, width, ground) {

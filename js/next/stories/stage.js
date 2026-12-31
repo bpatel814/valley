@@ -102,8 +102,8 @@ export class Stage {
   say(key, { button = false, character } = {}) {
     if (key && this.alive && (!this.hand || (button && this.hand.button))) {
       this.knockCue = this.knockLine = null;
-      const own = HOME_VOICE[key], first = own && STEERS.includes(key) && !this.story?.visits;
-      void speech.say(own || key, own ? { was: key, ...(first ? { then: key } : {}) } : { character });
+      const own = HOME_VOICE[key];
+      void speech.say(own || key, own ? { was: key } : { character });
     }
   }
   /** A number out loud. The story settles the language once for the whole count (counting.js). */
@@ -154,8 +154,6 @@ const HOME_VOICE = {
   story_door_open: 'gu_door_open', story_door_treat: 'gu_door_give', story_door_knock: 'gu_door_knock', story_door_over: 'gu_door_high', story_door_way: 'gu_door_path',
   story_rain_ba: 'gu_rain_ba', story_rain_dada: 'gu_rain_dada', story_rain_more: 'gu_rain_all', story_rain_nap_bear: 'gu_rain_sleep', story_rain_nap_cat: 'gu_rain_sleep',
 };
-// Her very first time, the guide adds these in English if nobody has touched the glass.
-const STEERS = ['story_door_knock', 'story_door_way', 'story_rain_ba', 'story_rain_dada'];
 /** A short line at a new moment: twice at most in one telling, and never over her moving hand. */
 export function tell(s, key, options) { const said = s.told ||= {}; if (s.hand || (said[key] || 0) >= 2) return; said[key] = (said[key] || 0) + 1; s.say(key, options); }
 /** Marks as whole thousandths of a box, and back. Never drops a line. */

@@ -191,7 +191,7 @@ class Courtyard extends Yard {
     this.dream.replaceChildren();
     if (name) {
       const cat = button('hw-go-cat','Write about a cat',()=>this.skipToCat());
-      cat.append(picture(PICTURES.CAT[0]),picture('ui/showme','hw-choose'));
+      cat.append(picture(PICTURES.CAT[0]),picture('ui/arrow_right','hw-switch'));
       this.dream.append(cat);
     } else if (t.play) {
       this.dream.append(Object.assign(el('span','hw-question'),{textContent:'?'}));
@@ -222,7 +222,8 @@ class Courtyard extends Yard {
       onQuiet:i=>{
         if (t.play) return;
         if (name && !t.nameGiven) this.revealName = true;
-        hint(this.card.piece?.lit && ['A','H'].includes(t.word[i]) ? 'ink_bar' : wordKey(t.word));
+        if (this.card.piece?.lit && ['A','H'].includes(t.word[i])) hint('ink_bar',{character:'daddy'});
+        else hint(wordKey(t.word));
       },
       onPiece:(i,kind,asked)=>{
         this.practice.assist(i,kind || 'piece',asked);
@@ -257,9 +258,7 @@ class Courtyard extends Yard {
       const w = t.word.toLowerCase();
       const key = name ? 'hw_name' : t.swap ? 'hw_make_'+w :
         t.step === REMEMBER && FAMILY.includes(t.word) ? 'hw_remember_'+w : wordKey(t.word);
-      if (this.invited) hint(key);
-      else hint('gu_words_come',{then:key});
-      this.invited = true;
+      hint(key);
       this.showFirst();
     } else if (t.play && !t.began && !this.heart) hint('gu_words_more');
     this.save();
@@ -340,6 +339,7 @@ class Courtyard extends Yard {
     this.firstReaction=s.cards[result.word]?.day!==day;
     const {correct,whole} = nextAfter(s,result,day);
     const ending = this.heart ? t.play || t.word === 'BAT' : !s.queue?.length && !s.from;
+    if (this.root.classList.contains('hw-name')) this.dream.hidden = true;
     if (correct && ending) {
       this.dream.hidden = true;
       this.root.classList.add('hw-finished');
@@ -394,6 +394,7 @@ class Courtyard extends Yard {
 
   tick() {
     const dt = this.time(this.card?.busy);
+    this.cat?.advance(dt);
     this.age += dt;
     if (this.returnFresh && !router.isMoving()) {
       this.returnFresh = false;

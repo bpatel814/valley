@@ -411,8 +411,8 @@ export function openMandir(host, onBack, { from, after, pending, waiting } = {})
       waitForWhy -= dt;
       if (waitForWhy <= 0) {
         readyToSay = false;
-        const said = voice.answer('aarti_why_'+p.why);
-        if (p.why === 'adult') void said.then(() => { if (active()) void voice.answer('aarti_safe'); });
+        // Ba's adult line already explains who can light a real lamp.
+        void voice.answer('aarti_why_'+p.why);
       }
     }
     if (p.stage === 'done') return;

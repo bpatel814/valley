@@ -81,7 +81,10 @@ function describeOrder(p) {
   const asked = p.help === 'shown' ? ' (she traced it)' : p.help === 'hint' ? ' (after an example)' : '';
   const line = p.how === 'tally' ? 'Made ' + p.read + (p.read===1 ? ' mark' : ' marks') :
     p.read === p.need ? 'Wrote ' + p.read : 'The shop read ' + p.read;
-  return line + ' for ' + forWhom + asked + '.';
+  if (p.read !== p.need) return line + ' for ' + forWhom + asked + '.';
+  const task = more ? 'Needed ' + p.need + ' more' :
+    sum(p) ? parts.join(' + ') : 'Order of ' + p.need;
+  return task + ' · ' + line + asked + '. Correct.';
 }
 export function shopFacts(book,today) {
   const orders = newest(list(book?.pairs).filter(p => cleanSum(p,today)).map(p => ({...p,day:date(p.day)})));
@@ -126,7 +129,17 @@ export function tonight(books,today) {
       e.stop === 7 ? 'Put a toy just out of reach. Ask her to make a tool to bring it closer.' :
       'Lay a piece of paper across two books. Can she make it hold a toy?');
   }
-  if (books.green?.played?.tinu) offer(books.green.played.tinu,'Roll a ball to her and let her invite someone else to play.');
+  const game = books.green;
+  const tips = [
+    'Roll a ball between two toys. A third wants to play. Ask her, “What could he do first?”',
+    'Let her pick one friend to invite over. Put a ball where they can both reach it.',
+    'Arrive a little early at the park. Watch together and ask, “What are they playing?”',
+    'Give her something that fits the game, like chalk or a ball. Stay close and let her do the talking.',
+    'Try this with two toys. One is busy. The other says, “That’s fine.” Who else can play?',
+    'Offer a high five and say what you saw. “You went over and rolled it back.”',
+  ];
+  const tip = game?.later ? 4 : Math.max(0,(game?.games || 1)-1) % tips.length;
+  for (const day of Object.values(game?.played || {})) offer(day,tips[tip]);
   for (const [day,entry] of Object.entries(books.kites?.days || {})) {
     if (entry?.made > 0) offer(day,'Ask her to draw a kite on paper. What would she put on its tail?');
   }

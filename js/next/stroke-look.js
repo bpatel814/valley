@@ -26,6 +26,7 @@
 // demonstrations (comet, crayon), and the frame loop stops when they do.
 
 import bus from '../world/bus.js';
+import { crayon } from './crayon-box.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 export const EVENTS = Object.freeze(['coach:guide', 'coach:track', 'coach:lift', 'coach:step', 'coach:miss',
@@ -216,8 +217,11 @@ class StrokeLook {
     this.bead = html('sl-bead'); this.bead.append(html('sl-bead-core', 'i')); this.bead.hidden = true; this.over.append(this.bead);
     this.thread = this._s('path', 'sl-thread'); this.lines.append(this.thread);
     // `start: 'crayon'`: a crayon waits where she can begin, and nods the way to go. (Else the ring and its star.)
-    this.pointer = html('sl-here'); this.nod = html('sl-here-nod', 'i'); this.nod.append(this._crayonArt()); this.pointer.append(html('sl-here-dot', 'i'), this.nod); this.pointer.hidden = true;
-    if (opts.start === 'crayon') this.over.append(this.pointer);
+    this.pointer = html('sl-here'); this.nod = html('sl-here-nod', 'i'); this.pointer.append(html('sl-here-dot', 'i'), this.nod); this.pointer.hidden = true;
+    if (opts.start === 'crayon') {
+      this.setWax(opts.wax || '#9a7fe0');
+      this.over.append(this.pointer);
+    }
     this.trail = html('stroke-look-trail');
     this._applyHand();
     // A painted scene has no page: nothing is "to do" there, so only a hint ever shows,
@@ -324,6 +328,7 @@ class StrokeLook {
     this._measure();
     for (const part of this.parts.values()) this._paintPart(part);
     this._placeStart({ instant: true });
+    this._demo?.resize();
   }
 
   clear() {
@@ -924,7 +929,8 @@ class StrokeLook {
 
   /** A light (or a crayon) draws the piece once, at a pace she can follow. */
   _comet(part, { hold = false, crayon = false } = {}) {
-    const g = part.missed && part.gap ? part.gap : part.u > 0.05 && part.u < 0.97 ? geometry(sliceOf(part.g, part.u * part.g.len, part.g.len)) : part.g;
+    const route = () => part.missed && part.gap ? part.gap : part.u > 0.05 && part.u < 0.97 ? geometry(sliceOf(part.g, part.u * part.g.len, part.g.len)) : part.g;
+    let g = route(), progress = 0;
     if (!g.len) return;
     // On a page the shown line may stay to be drawn over. In a scene it would pass for a
     // line of hers that nobody will walk on, so it always leaves.
@@ -938,6 +944,7 @@ class StrokeLook {
     this.over.append(head);
     const ms = clamp((g.len / (crayon ? 150 : 250)) * 1000, crayon ? 900 : 600, crayon ? 3200 : 1900);
     const place = k => {
+      progress = k;
       const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
       const at = pointAt(g, e * g.len);
       head.style.transform = `translate(${r1(at.x)}px,${r1(at.y)}px)`;
@@ -952,18 +959,34 @@ class StrokeLook {
       this._later(() => head.remove(), 380);
       if (!hold) { tail.classList.add('is-leaving'); this._later(() => tail.remove(), 900); }
     } };
-    this._demo = { job, head, tail };
+    // A turn of the tablet can move the paper during a demonstration,
+    // or while its trace is waiting for the next stroke.
+    this._demo = { job, head, tail, resize: () => {
+      const next = route();
+      if (!next.len) return;
+      g = next;
+      tail.setAttribute('d', pathD(g.pts));
+      if (head.classList.contains('is-led')) head.style.setProperty('--sl-lean', (this._lean || 0) + 'deg');
+      place(progress);
+    } };
     this._jobs.push(job);
     this._wake();
   }
 
+  setWax(colour) {
+    if (colour === this._wax) return;
+    this._wax = colour;
+    this.nod.replaceChildren(this._crayonArt());
+    const head = this._demo?.head;
+    if (head?.classList.contains('sl-crayon')) head.replaceChildren(this._crayonArt());
+  }
+
   _crayonArt() {
-    const svg = this._svg('sl-crayon-art'); svg.setAttribute('viewBox', '0 0 60 60');
-    // Tip at 0,0; the body leans down and toward the writing hand (CSS mirrors it for a left hand).
-    svg.append(this._s('path', 'sl-crayon-body', { d: 'M12.5 5.5L19.5 12.5L52 45Q56.5 49.5 52.5 53.5Q48.5 57.5 44 53L11.5 20.5L5 13.5Z' }),
-      this._s('path', 'sl-crayon-tip', { d: 'M0 0L12.5 5.5L5 13.5Z' }),
-      this._s('path', 'sl-crayon-wrap', { d: 'M22 15L15 22L27 34L34 27Z' }));
-    return svg;
+    const face = crayon(this._wax || '#9a7fe0');
+    // The tray's crayon-face style stands every pencil upright. The
+    // guide must instead keep its tip on the dot and follow --sl-lean.
+    face.className = 'sl-crayon-art';
+    return face;
   }
 
   /** Stepping stones along the piece; each one lights as she reaches it. */

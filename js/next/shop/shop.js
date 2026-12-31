@@ -2,7 +2,7 @@ import { laughFor } from '../../audio/room-sounds.js';
 // Rayna's shop. She pulls the shutter up, somebody comes with what they chose, and she runs it:
 // scan it, catch the toy who is not a mango, ring it up, take their money, make the bag theirs,
 // and see what they do with what she sold them. The sale itself is in sale.js.
-import router, { homeButton, muteButton, iconSVG } from '../../world/router.js';
+import router, { homeButton, muteButton } from '../../world/router.js';
 import settings from '../../state/settings.js';
 import speech, { hasOwnLine } from '../../audio/speech.js';
 import sfx from '../../audio/sfx.js';
@@ -34,7 +34,6 @@ const calm = () => settings.get().reducedMotion || document.documentElement.clas
 const mid = r => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
 const INKS = ['#e2463f', '#fffaf0', '#2f9e62', '#2f7fd0', '#8a4fd0', '#3a2b28'];   // each shows on brown paper
 
-const HAND = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M24 58c-7-8-13-16-14-21-1-4 4-6 7-2l5 6V11c0-6 9-6 9 0v17c1-5 9-5 9 1 1-5 9-4 9 2 1-4 8-3 8 3 0 12-3 18-6 24Z" fill="#fffaf0" stroke="#4b3730" stroke-width="4" stroke-linejoin="round"/></svg>';
 
 class Shop {
   constructor(host, params) { this.host = host; this.params = params || {}; this.alive = true; this.timers = new Set(); this.offs = []; this.phase = 'shut'; this.bag = []; this.held = null; this.stops = new Set(); }
@@ -105,7 +104,7 @@ class Shop {
     this.bagEl.append(pic(shopArt('bag'), 'mk-bag-back'), this.bagIn, pic(shopArt('bag'), 'mk-bag-front'), this.bagInk);
     this.ledge = el('mk-ledge'); this.buildSale(); this.drawer.addEventListener('pointerdown', () => { if (this.drawer.classList.contains('is-out')) this.tillPressed(); }); // the front of the open drawer shuts it, like the till above it
     this.deskBell = press('mk-bell', 'All done', () => this.ring()); this.deskBell.append(pic('assets/art/final/ice-cream-shop/bell.webp'));
-    this.air = el('mk-air'); this.hand = el('mk-hand'); this.hand.innerHTML = HAND; this.hand.hidden = true;
+    this.air = el('mk-air'); this.hand = pic('assets/art/final/next/shared/hand.webp', 'mk-hand'); this.hand.hidden = true;
     root.append(this.room, this.things.layer, this.street, this.slip, this.receipt, this.till, this.reader, this.drawer, this.basket, this.ledge, this.scanner, this.beltEl, this.bagEl, this.jar.el, this.jar.goal, this.keeper, this.card, this.deskBell, this.air, this.hand);
     this.home = homeButton(); this.mute = muteButton(); root.append(this.home, this.mute);
     this.host.append(root);
@@ -424,8 +423,8 @@ class Shop {
     this.setPhase('mark'); this.keep('mark'); this.pose('happy');
     const sheet = el('mk-sheet'), big = el('mk-big'), face = el('mk-face', 'canvas'), pots = el('mk-pots'), who = this.order.who; big.append(pic(shopArt('bag')), face);
     let paper; const inks = INKS.map(c => { const b = press('mk-pot', 'color', () => { paper.color = c; for (const o of inks) o.classList.toggle('is-on', o === b); this.play('tap'); }); b.style.setProperty('--c', c); return b; }); pots.append(...inks);
-    const undo = press('mk-undo', 'Undo', () => paper.undo()); undo.innerHTML = iconSVG('undo');
-    const give = press('mk-give', 'Give the bag to ' + who, () => this.giving?.()); give.append(pic(GUESTS[who].art(GUESTS[who].happy))); const arrow = el('mk-give-arrow', 'span'); arrow.innerHTML = iconSVG('next'); give.append(arrow);
+    const undo = press('mk-undo', 'Undo', () => paper.undo());
+    const give = press('mk-give', 'Give the bag to ' + who, () => this.giving?.()); give.append(pic(GUESTS[who].art(GUESTS[who].happy))); const arrow = el('mk-give-arrow', 'span'); arrow.append(pic('assets/art/final/ui/page-arrow-right.webp')); give.append(arrow);
     sheet.append(big, pots, undo, give); this.root.append(sheet); this.sheet = sheet;
     this.bigPlace = () => { const b = this.L.big; put(big, b); Object.assign(face.style, { left: BAG_FACE.x * 100 + '%', top: BAG_FACE.y * 100 + '%', width: BAG_FACE.w * 100 + '%', height: BAG_FACE.h * 100 + '%' }); };
     this.bigPlace(); if (!speech.isSpeaking()) this.say('mkt_bag_draw'); this.play('unwrap');
@@ -444,7 +443,7 @@ class Shop {
     let WordStrip; try { ({ WordStrip } = await import('../word-strip.js')); } catch { return false; }
     if (!this.alive || !WordStrip) return false;
     this.setPhase('mark'); this.keep('mark'); const word = GUESTS[this.order.who].word;
-    const sheet = el('mk-sheet mk-sheet--tag'), tag = el('mk-tag'), host = el('mk-tag-host'), face = pic(GUESTS[this.order.who].art(GUESTS[this.order.who].happy), 'mk-tag-face'); tag.append(el('mk-tag-hole'), host); sheet.append(face, tag); let enough = () => {}; const give = press('mk-give', 'That is enough', () => enough()); give.append(pic(face.src)); const arrow = el('mk-give-arrow', 'span'); arrow.innerHTML = iconSVG('next'); give.append(arrow); sheet.append(give); this.root.append(sheet); this.sheet = sheet; this.say('mkt_tag_name'); const wrote = () => (this.strip?.getMarks?.() || []).length > 0;
+    const sheet = el('mk-sheet mk-sheet--tag'), tag = el('mk-tag'), host = el('mk-tag-host'), face = pic(GUESTS[this.order.who].art(GUESTS[this.order.who].happy), 'mk-tag-face'); tag.append(el('mk-tag-hole'), host); sheet.append(face, tag); let enough = () => {}; const give = press('mk-give', 'That is enough', () => enough()); give.append(pic(face.src)); const arrow = el('mk-give-arrow', 'span'); arrow.append(pic('assets/art/final/ui/page-arrow-right.webp')); give.append(arrow); sheet.append(give); this.root.append(sheet); this.sheet = sheet; this.say('mkt_tag_name'); const wrote = () => (this.strip?.getMarks?.() || []).length > 0;
     const ok = await new Promise(done => { this.stops.add(() => done(false)); enough = () => { this.play('tap'); done(wrote() ? 'enough' : false); }; try { this.strip = new WordStrip(host, { word, purpose: 'tag', paper: false, resume: this.word || null, readsWord: true, onLetter: () => { if (this.strip?.done) this.readName(word); }, onChange: state => { this.word = state; this.keep('mark'); give.classList.toggle('is-ready', wrote()); }, onDone: () => done(true) }); } catch (e) { console.info('[shop] tag', e); done(false); } });
     if (!this.alive) return false;
     // Her finished word stays in sight while they enjoy it, and rides out on the tag.
@@ -516,7 +515,7 @@ class Shop {
     this.root.append(row); this.today = row; this.play('market_stamp');
     // Her sign: she can draw right on the shutter. It is there the next time she comes.
     this.shutterSign.classList.add('is-open'); this.signPaper = new Paper(this.shutterSign, { marks: this.save.sign, color: INKS[3], width: 22, onChange: m => { this.save.sign = m; this.emblem.hidden = m.length > 0; saveShop(this.save); } });
-    const again = press('mk-reopen', 'Open again', () => { if (this.again !== again) return; this.again = null; this.closeSign(); again.remove(); row.remove(); this.today = null; }); again.innerHTML = iconSVG('undo'); again.replaceChildren(pic('assets/art/final/ice-cream-shop/sign-open.webp')); this.root.append(again); this.again = again;
+    const again = press('mk-reopen', 'Open again', () => { if (this.again !== again) return; this.again = null; this.closeSign(); again.remove(); row.remove(); this.today = null; }); again.append(pic('assets/art/final/ice-cream-shop/sign-open.webp')); this.root.append(again); this.again = again;
   }
   closeSign() { this.signPaper?.destroy(); this.signPaper = null; this.shutterSign.classList.remove('is-open'); this.paintSign(); this.phase = 'opening'; this.liftShutter(); this.shutter.classList.add('is-up'); this.play('market_open'); void this.choose(); }
 

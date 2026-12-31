@@ -13,6 +13,7 @@ const rooms = new Map(Object.entries({
   'cat-mystery': ['next:cat-mystery:v1'],
   'fire-rescue': ['next:fire:v1'],
   kitten: ['next:kitten:v1'],
+  clinic: ['next:clinic:v1'],
   'story-room': ['next:stories:v1'],
   'day-book': ['next:daybooks:v1'],
   'bridge-story':['next:story-box:v1'],

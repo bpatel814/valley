@@ -49,7 +49,6 @@ export const GUIDE_REUSE = Object.freeze({
   // Keep the family's recording keys intact. These stock takes already say
   // the same number, greeting or invocation in the room's language.
   ...Object.fromEntries(Array.from({ length: 20 }, (_, i) => ['ba_ginti_' + (i + 1), 'gu_count_' + (i + 1)])),
-  rg_cat: 'word_CHELLAR',
 });
 
 export function guideInstead(key) {

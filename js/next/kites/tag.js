@@ -62,7 +62,7 @@ export class DayTag {
       if (day.tag && JSON.stringify(day.tag.marks)===JSON.stringify(day.draft)) this.show({status:'clear',value:day.tag.n});
       else this.changed(day.draft);
     }
-    newStep(); hint('gu_kite_many',{was:'roof_how_many',then:'roof_how_many'});
+    newStep(); hint('gu_kite_many',{was:'roof_how_many'});
   }
   beginDraft() {
     const day = this.day;

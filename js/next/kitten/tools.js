@@ -1,8 +1,65 @@
-import { shortClaws as CLAWS } from './plan.js';
-const HIGH=901, TABLE = '#d5f2e9', INK='#4b2c1a';
-const svg = (inside, more = '') => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 ${HIGH}" ${more}>${inside}</svg>`;
-export const soreSVG = () => svg(CLAWS.map(([x, y, rx, ry]) => [[34, .28], [18, .42]].map(([w, o]) => `<path d="M${x - rx - 14} ${y + 18}A${rx + 14} ${ry + 14} 0 0 0 ${x + rx + 14} ${y + 18}" fill="none" stroke="#f0466a" stroke-width="${w}" stroke-opacity="${o}" stroke-linecap="round"/>`).join('')).join(''), 'class="kpaw-sore" aria-hidden="true"');
-export const tips = () => svg(CLAWS.map(([x, y, rx, ry], i) => { const e = y - ry * .42, at = [[-1, 4], [-.72, 26], [-.46, -10], [-.18, 30], [.1, -6], [.36, 28], [.66, -8], [1, 6]].map(([u, v]) => [Math.round(x + u * rx * .95), Math.round(e + v)]); return `<clipPath id="kpaw-claw-${i}"><ellipse cx="${x}" cy="${y}" rx="${rx + 19}" ry="${ry + 26}"/></clipPath><g clip-path="url(#kpaw-claw-${i})"><g class="kpaw-tip" data-i="${i}"><path d="M${x - rx - 22} ${y - ry - 28}H${x + rx + 22}V${at.at(-1)[1]}L${[...at].reverse().map(q => q.join(' ')).join('L')}L${x - rx - 22} ${at[0][1]}Z" fill="${TABLE}"/><path d="M${at.map(q => q.join(' ')).join('L')}" fill="none" stroke="${INK}" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/></g></g>`; }).join(''), 'aria-hidden="true"');
-export const BOWL = '<svg viewBox="0 0 200 160" aria-hidden="true"><path d="M14 62h172q-6 86-86 90Q20 148 14 62Z" fill="#7cc7de" stroke="#3b3a55" stroke-width="7" stroke-linejoin="round"/><ellipse cx="100" cy="62" rx="86" ry="24" fill="#c9f1f7" stroke="#3b3a55" stroke-width="7"/><g fill="#fff" stroke="#6fb3c8" stroke-width="4"><circle cx="66" cy="50" r="17"/><circle cx="98" cy="40" r="22"/><circle cx="132" cy="50" r="16"/></g></svg>';
-export const FILE = '<svg viewBox="0 0 240 90" aria-hidden="true"><rect x="8" y="12" width="224" height="66" rx="33" fill="#f6a5bd" stroke="#4a2f3a" stroke-width="7"/><path d="M62 26v38M86 26v38M110 26v38M134 26v38M158 26v38M182 26v38" stroke="#4a2f3a" stroke-opacity=".3" stroke-width="5"/></svg>';
-export const bottle = c => `<svg viewBox="0 0 80 120" aria-hidden="true"><rect x="27" y="6" width="26" height="48" rx="8" fill="#4a3a55" stroke="#3a2a35" stroke-width="5"/><path d="M14 64q0-12 12-12h28q12 0 12 12v38q0 12-12 12H26q-12 0-12-12Z" fill="${c}" stroke="#3a2a35" stroke-width="6"/><path d="M26 66v30" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".6"/></svg>`;
+import { shortClaws } from './plan.js';
+import { kitty } from './pieces.js';
+
+export const colors = ['Pink', 'Purple', 'Blue', 'Orange', 'Green'];
+
+// Only the paint is masked. Keep the whole paper touchable so a stroke can
+// start on the fur and carry across two nails in a single sweep.
+const masks = new Map();
+export function maskInk(canvas, { height, claws }) {
+  if (!masks.has(height)) {
+    const matte = document.createElement('canvas');
+    matte.width = 1000;
+    matte.height = height;
+    const g = matte.getContext('2d');
+    for (const [x, y, rx, ry] of claws) {
+      const cap = claws === shortClaws ? ry : Math.min(ry, rx + 6);
+      const straight = ry - cap;
+      g.beginPath();
+      g.ellipse(x, y - straight, rx, cap, 0, Math.PI, 2 * Math.PI);
+      g.ellipse(x, y + straight, rx, cap, 0, 0, Math.PI);
+      g.fill();
+    }
+    masks.set(height, 'url(' + matte.toDataURL() + ')');
+    matte.width = matte.height = 0;
+  }
+  canvas.style.webkitMaskImage = canvas.style.maskImage = masks.get(height);
+}
+
+// The paint takes the light of the curved paw, even on a single thin stroke.
+// A still layer leaves the original colour and all the saved points alone.
+export function sheen(design) {
+  const layer = document.createElement('span');
+  Object.assign(layer.style, {
+    position:'absolute', inset:'0', pointerEvents:'none',
+    webkitMaskSize:'100% 100%', maskSize:'100% 100%',
+  });
+  maskInk(layer, design);
+  for (const [x,y,rx,ry] of design.claws) {
+    const gloss = document.createElement('span');
+    Object.assign(gloss.style, {
+      position:'absolute', left:(x-rx)/10+'%', top:100*(y-ry)/design.height+'%',
+      width:rx/5+'%', height:200*ry/design.height+'%',
+      background:[
+        'radial-gradient(ellipse 5% 4% at 40% 14%,#fffdea9e,transparent)',
+        'radial-gradient(ellipse 27% 16% at 32% 22%,#fffce25c,transparent)',
+        'radial-gradient(ellipse 56% 60% at 42% 34%,transparent 54%,#77323020 91%,#74312239 115%)',
+      ].join(','),
+    });
+    layer.append(gloss);
+  }
+  return layer;
+}
+
+// A rough tip sits over the smooth painting, under her own ink. Filing
+// takes just that tip away, leaving even a freshly painted design in place.
+export function roughTips() {
+  return shortClaws.map(([x,y,rx,ry]) => {
+    const tip = kitty('rough-tip', 'kpaw-tip');
+    Object.assign(tip.style, {
+      left: (x - rx - 20) / 10 + '%', width: (2*rx + 40) / 10 + '%',
+      top: (y - ry - 38) / 9.01 + '%', height: (2*ry + 53) / 9.01 + '%',
+    });
+    return tip;
+  });
+}

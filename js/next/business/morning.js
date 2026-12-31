@@ -8,6 +8,7 @@ import { capacity,quantity,available } from './economy.js';
 import { guest,later,sum } from './plan.js';
 import { Slip } from './slip.js';
 import { stock,deliver } from './delivery.js';
+import { count } from '../voice.js';
 
 function line(s,t) {
   if (t.silent) return null;
@@ -164,5 +165,6 @@ export function morning(ui) {
     if (short) ui.say(s.order?.line||'order_short',true);
     else if(t.people.length>1) ui.say('order_start');
     else if (have===demand) ui.say('order_exact',true);
+    else if (ui.action==='delivered' && s.order?.got) count(s.order.got,{speaker:'grandpa'});
   }
 }

@@ -106,7 +106,7 @@ function cancelTransient() {
 }
 function partImage(behavior = 'rolling', alt = '') {
   const key = WORKSHOP_PARTS[behavior]?.key || WORKSHOP_WHEELS;
-  const image = document.createElement('img'); image.src = art.get(key)?.src || `assets/art/final/${key}.png`; image.alt = alt; image.draggable = false; return image;
+  const image = document.createElement('img'); image.src = art.get(key)?.src || art.sourceFor(key) || `assets/art/final/${key}.png`; image.alt = alt; image.draggable = false; return image;
 }
 function toyPicture(png, pattern = [], assembled = true, behavior = 'rolling') {
   const figure = document.createElement('div'); figure.className = `workshop-toy workshop-toy-${behavior}`; figure.classList.toggle('is-assembled', assembled);
@@ -300,7 +300,7 @@ function paintBasket() {
   if (snapshot.draft.assembled && isPreviewRouteEnabled('music-band') && router.registered().includes('music-band') && settings.isActivityEnabled('music-band')) {
     const take = button('Keep this exact picture toy and play its pattern with the Music Band', 'Play this toy’s pattern', () => takeToyToPlace('music-band', 'treehouse', 'the band'));
     take.classList.add('workshop-take-to-hill');
-    const drum = document.createElement('img'); drum.src = 'assets/art/final/music-band/drum-v1.png'; drum.alt = ''; drum.draggable = false;
+    const drum = document.createElement('img'); drum.src = 'assets/art/final/music-band/drum-v1.webp'; drum.alt = ''; drum.draggable = false;
     take.prepend(drum); sheet.append(take);
   }
   if (!page.items.length) { const empty = document.createElement('p'); empty.textContent = 'Keep your picture toy here when it is ready.'; sheet.append(empty); }

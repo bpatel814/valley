@@ -1,17 +1,27 @@
 import router, { homeButton, muteButton } from '../../world/router.js';
+import { paintWayBack } from '../../world/way-back.js';
 import { seasonNow, dayKey } from '../../data/season.js';
 import { newStep, leave } from '../voice.js';
 import { paperTaps } from '../paper-tap.js';
 import { openKitten, keepKitten } from './save.js';
-import { make, kitty } from './pieces.js';
+import { make, kitty, press, pic } from './pieces.js';
 import { paint } from './studio.js';
 import { show, paws } from './show.js';
 import { styles } from './style.js';
 
-class Room {
-  constructor(host) {
+export class KittenRoom {
+  constructor(host, { back, fromExam = false, onHelped } = {}) {
+    this.host = host;
+    this.fromExam = fromExam;
+    this.onHelped = onHelped;
     this.scene = make('main', 'kitten');
-    this.home = homeButton();
+    if (back) {
+      this.home = paintWayBack(press('btn home', 'Back to the clinic'), 'clinic');
+      const view = this.home.querySelector('.way-back-view');
+      view.style.backgroundImage = 'url(assets/art/final/doctor/room.webp)';
+      view.append(pic('doctor/rayna-welcome','way-back-place'));
+      this.home.addEventListener('click', back);
+    } else this.home = homeButton();
     this.mute = muteButton();
     const sheet = make('style', '');
     sheet.textContent = styles;
@@ -84,6 +94,10 @@ class Room {
       job.doIt?.();
     }
   }
+  async checkpoint() {
+    this.keep();
+    return await this.saved !== false;
+  }
   stop() {
     this.closed = true;
     this.agenda.length = 0;
@@ -91,6 +105,7 @@ class Room {
     document.removeEventListener('visibilitychange', this.rest);
     window.removeEventListener('blur', this.blur);
     this.page?.close?.();
+    for (const c of this.scene.querySelectorAll('canvas')) c.width = c.height = 0;
     this.home.destroy?.();
     this.mute.destroy?.();
     leave();
@@ -100,10 +115,10 @@ class Room {
 let room;
 export const screen = {
   id: 'kitten',
-  async mount(host) { room = new Room(host); await room.start(); },
+  async mount(host) { room = new KittenRoom(host); await room.start(); },
   unmount() { room?.stop(); room = null; },
-  async beforeLeave() { room?.keep(); return await room?.saved !== false; },
-  async beforeBreak() { room?.keep(); return await room?.saved !== false; },
+  beforeLeave: () => room?.checkpoint(),
+  beforeBreak: () => room?.checkpoint(),
   onBack() { void router.go('map', {}, { dir: 'right' }); },
   busy: () => !!room?.page?.busy?.(),
 };

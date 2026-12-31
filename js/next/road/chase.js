@@ -166,7 +166,7 @@ export function chase({ host, plan, onward, paintings = chasePaintings() }) {
         if (!busy()) voice.hint(own || key, own && { was: key });
       },
       play: key => sfx.play(key),
-      count: n => voice.count(n, n < 10 && state.visit % 2 ? { language: 'en' } : undefined),
+      count: n => voice.count(n, { character: 'daddy', language: n < 10 && state.visit % 2 ? 'en' : 'gu' }),
     });
     layout();
     last = performance.now();

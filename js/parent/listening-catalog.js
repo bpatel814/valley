@@ -9,12 +9,14 @@ import { BA_LINES } from '../data/ba-phrases.js';
 const groups = [
   ['Cookie mystery', /^cat_/],
   ['Fire rescue', /^fire_/],
-  ['Shop', /^mkt_/],
+  ['Shop', /^(mkt_|order_)/],
   ['Rangoli', /^rg_/],
   ['Mandir', /^(mandir_)/],
   ['Ba’s house', /^ba_/],
   ['Ice cream shop', /^shop_/],
-  ['Doctor', /^doctor_/],
+  ['Doctor', /^(dr_|doctor_)/],
+  ['Kitten', /^kitten_/],
+  ['Ball game', /^green_/],
   ['Hide and seek', /^(hide_|beach_picnic_)/],
   [
     'Family at home',

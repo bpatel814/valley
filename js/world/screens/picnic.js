@@ -726,7 +726,7 @@ export default {
   chooseCafePlayday() {
     const overlay = this.dialog('Welcome to My Café: choose a situation or just play');
     for (const phase of CAFE_PHASES) {
-      const picture = phase.id === 'welcome' ? img(CAFE_ART.chair) : phase.id === 'share' ? img('assets/art/final/stories/basket.webp') : phase.id === 'music' ? img('assets/art/final/music-band/drum-v1.png') : iconSVG('save');
+      const picture = phase.id === 'welcome' ? img(CAFE_ART.chair) : phase.id === 'share' ? img('assets/art/final/stories/basket.webp') : phase.id === 'music' ? img('assets/art/final/music-band/drum-v1.webp') : iconSVG('save');
       const choice = button(phase.label + '. ' + phase.invitation, picture, () => {
         if (this.overlay !== overlay) return;
         this.change({ type: 'cafe-phase', phase: phase.id }); this.closeDialog();

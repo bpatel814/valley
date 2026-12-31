@@ -1,22 +1,22 @@
 // These guides share one boot request. Room code and pictures still load on demand.
 export const KITTEN_PHRASES = {
-  kitten_hold: { text: 'Hold her paw.', speaker: 'guide', note: 'Painting on the cushion' },
-  kitten_up: { text: 'Paws up!', speaker: 'guide', note: 'Paws up' },
-  kitten_squeeze: { text: 'Squeeze, squeeze, squeeze!', speaker: 'guide', note: 'Paws together' },
-  kitten_shake: { text: 'Shake, shake, shake!', speaker: 'guide', note: 'Paws loose' },
-  kitten_together: { text: 'Do it with her!', speaker: 'guide', note: 'Play with the kitten' },
-  kitten_grew: { text: 'They grew!', speaker: 'guide', note: 'The next day' },
+  kitten_hold: { text: 'એનો પંજો પકડ ને.', speaker: 'guide', note: 'Painting on the cushion' },
+  kitten_up: { text: 'બંને હાથ ઉપર!', speaker: 'guide', note: 'Paws up' },
+  kitten_squeeze: { text: 'મુઠ્ઠી વાળ, ને હવે છોડ!', speaker: 'guide', note: 'Paws together' },
+  kitten_shake: { text: 'હાથ હલાવ, હલાવ!', speaker: 'guide', note: 'Paws loose' },
+  kitten_together: { text: 'તું પણ એની સાથે કર ને!', speaker: 'guide', note: 'Play with the kitten' },
+  kitten_grew: { text: 'જો, પાછા મોટા થયા!', speaker: 'guide', note: 'The next day' },
 };
 
 // Daddy's opening questions. A steer is heard only after two quieter steps.
 export const ROAD_PHRASES = {
-  road_kept: { text: 'You kept trying.', speaker: 'papa', note: 'Through after three independent tries' },
+  road_kept: { text: 'તું ફરી ફરી કરતી રહી, ને થઈ ગયું!', speaker: 'papa', note: 'Through after three independent tries' },
   road_slow: { text: 'ધીમેથી, ધીમેથી', reading: 'Dhimethi, dhimethi', meaning: 'Slowly, slowly.', speaker: 'papa', note: 'Three scribbles or undos in a row' },
-  road_return: { text: "It's still here.", speaker: 'papa', note: 'Her flagged drawing on the next visit' },
-  road_open_1: { text: 'Bear wants to get over there.', speaker: 'papa', note: 'Bear at the river' },
+  road_return: { text: 'જો, તારું ચિત્ર અહીં જ છે!', speaker: 'papa', note: 'Her flagged drawing on the next visit' },
+  road_open_1: { text: 'રીંછને પેલી બાજુ જવું છે!', speaker: 'papa', note: 'Bear at the river' },
   road_open_duck: { text: 'Duck wants to cross, too.', speaker: 'papa', note: 'The wider crossing' },
   road_open_2: { text: "That's a tall wall.", speaker: 'papa', note: 'The wall' },
-  road_open_3: { text: 'Kitty has little legs.', speaker: 'papa', note: 'The pond' },
+  road_open_3: { text: 'બિલાડીના પગ તો કેટલા નાના!', speaker: 'papa', note: 'The pond' },
   road_open_4: { text: 'Elephant wants to come too.', speaker: 'papa', note: 'Elephant at her bridge' },
   road_open_5: { text: "It's too deep to stand in.", speaker: 'papa', note: 'The deep river' },
   road_open_7: { text: 'Bear loves mangoes.', speaker: 'papa', note: 'The orchard' },
@@ -37,10 +37,10 @@ export const HW_PHRASES = {
   hw_make_cat: guide('Now make it cat.'),
   hw_make_rat: guide('Now make it rat.'),
   hw_make_mat: guide('Now make it mat.'),
-  hw_name: guide('Write your name.'),
+  hw_name: guide('ચાલ, તારું નામ લખીએ!'),
   hw_more: guide('Can you write it?'),
-  hw_free: guide('What else could he be?'),
-  hw_paper_ask: guide('Did you stick it on somebody?'),
+  hw_free: guide('બીજું શું બનાવીએ?'),
+  hw_paper_ask: guide('કોઈને ચોંટાડ્યું કે નહીં?'),
   hw_remember_cat: guide('Can you write cat?'),
   hw_remember_hat: guide('Can you write hat?'),
   hw_remember_bat: guide('Can you write bat?'),
@@ -55,7 +55,7 @@ export const HW_PHRASES = {
 
 // Ba tells the bridge stories in Gujarati. A family recording of any line wins over the bundled voice.
 const ba = (text, reading, meaning) => ({ speaker: 'grandma', place: 'Story box', text, reading, meaning, note: 'Story box · ' + reading + ' = ' + meaning });
-// What she has to do or answer, in English as well while it is new to her (mandir/stories/teller.js).
+// Keep the earlier recording slots for the story questions.
 const also = text => ({ speaker: 'grandma', text, note: 'Story box · after Ba says it in Gujarati' });
 export const STONE_LINES = {
   stone_sea: ba('સીતાજી દરિયાની પેલે પાર છે. રામ ભગવાન ત્યાં કેવી રીતે જશે?', 'Sitaji dariya ni pele paar chhe. Ram Bhagwan tya kevi rite jashe?', 'Sita is across the sea. How will Ram get there?'),
@@ -95,13 +95,14 @@ export const STONE_LINES = {
   bridge_job_en: also('Your turn to help. Bring me my glasses, or put the shoes in a row?'),
 };
 
-// A public, nameless model. The local recording slot can contain her own greeting.
+// The greeting can also be recorded in the usual slot.
 export const GREEN_LINES = {
-  green_ask: { text: 'Hi! Can I play?', speaker: 'guide', note: 'The child waves on the green' },
-  green_no: { text: 'Not right now.', speaker: 'guide', note: 'A soft, friendly reply' },
-  green_later: { text: 'That’s fine. You can play with someone else.', speaker: 'papa', note: 'Other friends are free' },
+  green_praise: { text: 'You rolled it back.', speaker: 'papa', note: 'The return pass' },
+  green_ask: { text: 'Hi, I\'m Rayna, can I play?', speaker: 'guide', note: 'The child waves on the green' },
+  green_no: { text: 'Not right now. I\'m eating.', speaker: 'guide', note: 'A soft, friendly reply' },
+  green_later: { text: 'That\'s fine. You can play with someone else.', speaker: 'papa', note: 'Other friends are free' },
   green_join: { text: 'Can I play now?', speaker: 'guide', note: 'The bunny comes over' },
-  green_yes: { text: 'Yes! Let’s roll!', speaker: 'guide', note: 'A friend rolls the ball' },
+  green_yes: { text: 'Yes! Let\'s roll!', speaker: 'guide', note: 'A friend rolls the ball' },
 };
 
 // ------------------------------------------------------------------ the family in Gujarati
@@ -179,7 +180,7 @@ const iceVoice = { ba: line('grandma', ICE), dada: line('grandpa', ICE), hiral: 
 const ICE_ASK = {
   ba: [['મને કોન આપ, બેટા!', 'Mane cone aap, beta!', 'Give me a cone, sweetheart!'], ['મને કપમાં આપ, બેટા!', 'Mane cup ma aap, beta!', 'Give me mine in a cup, sweetheart!']],
   dada: [['મારે કોન ખાવો છે!', 'Maare cone khaavo chhe!', 'I want to eat a cone!'], ['મને કપમાં આપજે!', 'Mane cup ma aapje!', 'Give me mine in a cup!']],
-  hiral: [['એક કોન આપ ને, બેટા!', 'Ek cone aap ne, beta!', 'One cone, please, sweetheart!'], ['મને કપમાં આપજે, બેટા!', 'Mane cup ma aapje, beta!', 'Give me mine in a cup, sweetheart!']],
+  hiral: [['મને એક કોન આપ ને, બેટા.', 'Mane ek cone aap ne, beta.', 'One cone, please, sweetheart!'], ['મને કપમાં આપજે, બેટા!', 'Mane cup ma aapje, beta!', 'Give me mine in a cup, sweetheart!']],
   mama: [['મને પણ કોન આપ ને!', 'Mane pan cone aap ne!', 'A cone for me too, please!'], ['મને કપમાં આપ ને!', 'Mane cup ma aap ne!', 'In a cup for me, please!']],
   daddy: [['મને કોન આપ! જલ્દી, જલ્દી!', 'Mane cone aap! Jaldi, jaldi!', 'Give me a cone! Quick, quick!'], ['મને કપમાં આપ! જલ્દી, જલ્દી!', 'Mane cup ma aap! Jaldi, jaldi!', 'Give me a cup! Quick, quick!']],
 };
@@ -187,7 +188,7 @@ const ICE_NAMES = {
   vanilla: ['વેનિલા.', 'Vanilla.', 'Vanilla.'], strawberry: ['સ્ટ્રોબેરી.', 'Strawberry.', 'Strawberry.'], chocolate: ['ચોકલેટ.', 'Chocolate.', 'Chocolate.'],
   mint: ['મિન્ટ.', 'Mint.', 'Mint.'], blueberry: ['બ્લુબેરી.', 'Blueberry.', 'Blueberry.'], honey: ['મધ.', 'Madh.', 'Honey.'],
   mango: ['કેરી.', 'Keri.', 'Mango.'], kesar: ['કેસર પિસ્તા.', 'Kesar pista.', 'Kesar pista.'], rose: ['ગુલાબ.', 'Gulab.', 'Rose.'],
-  cherry: ['ઉપર ચેરી.', 'Upar cherry.', 'A cherry on top.'], star: ['ઉપર સ્ટાર.', 'Upar star.', 'A star on top.'], sauce: ['ઉપર ચોકલેટ.', 'Upar chocolate.', 'Chocolate on top.'],
+  cherry: ['ઉપર ચેરી.', 'Upar cherry.', 'A cherry on top.'], star: ['ઉપર તારો મૂક ને.', 'Upar taaro mook ne.', 'A star on top.'], sauce: ['ઉપર ચોકલેટ.', 'Upar chocolate.', 'Chocolate on top.'],
 };
 const ICE_HELP = {
   scoop: ['હવે આઈસ્ક્રીમ મૂક!', 'Have ice cream mook!', 'Now put the ice cream on!'],
@@ -196,7 +197,7 @@ const ICE_HELP = {
   squeeze: ['ઉપર થોડી ચોકલેટ!', 'Upar thodi chocolate!', 'A little chocolate on top!'],
   serve: ['ઘંટડી વગાડ!', 'Ghantdi vagaad!', 'Ring the bell!'],
   again: ['ફરીથી કર.', 'Farithi kar.', 'Try again.'],
-  row: ['હવે શું આવે?', 'Have shu aave?', 'What comes next?'],
+  row: ['હવે શું આવશે, બોલ તો?', 'Have shu aavshe, bol to?', 'What comes next?'],
   invent: ['તને ગમે એવો બનાવ!', 'Tane game evo banaav!', 'Make whatever kind you like!'],
 };
 const ICE_LAST = {

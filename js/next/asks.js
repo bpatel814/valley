@@ -80,7 +80,7 @@ export function bring(kind, made, { after = 700, quiet = false, still = () => tr
   const room = globalThis.document?.querySelector?.('.screen:not(.is-leaving)');
   const requested = sentFor(kind, made)?.party;
   line = onItsWay(line.then(async () => {
-    if (!nextHomeOn()) return false; // the old Valley has no party on its map
+    if (!nextHomeOn() || !isPreviewRouteEnabled('party')) return false;
     const party = await loadParty(undefined, { carrying: true });
     const again = !!wantedBy(party, kind, made, requested)?.made[kind];
     const theirs = take(party, kind, made, Date.now(), requested);

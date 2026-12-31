@@ -6,7 +6,7 @@
 .next-ba .nb-paint.is-tall { display:none; }
 :where(.next-ba) button { border:0; padding:0; margin:0; background:none; color:inherit; cursor:pointer; touch-action:none; -webkit-tap-highlight-color:transparent; }
 .next-ba button:focus-visible { outline:4px solid #7656a8; outline-offset:3px; border-radius:14px; }
-.next-ba .next-hand { position:absolute; z-index:40; pointer-events:none; }
+.next-ba .next-hand { position:absolute; z-index:40; object-fit:contain; margin:-2px 0 0 -24px; pointer-events:none; transform-origin:29% 0; }
 .next-ba .fh-xmas-lights, .next-ba .fh-xmas-cookies { display:none !important; }
 .next-ba.fh-room .fh-xmas-gifts { left:1.5%; bottom:3%; width:9.5%; height:13%; }
 
@@ -38,8 +38,10 @@
 
 .nb-toran { position:absolute; left:14%; right:12.5%; top:1.5%; height:12%; z-index:3; pointer-events:none; }
 .nb-thread { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+.nb-toran-pin { position:absolute; top:12%; width:clamp(10px,1.6%,18px); translate:-50% -50%; filter:drop-shadow(0 2px 1px #652f1366); }
 .nb-slot { position:absolute; width:4.6%; aspect-ratio:1; margin-left:-2.3%; margin-top:-1%; }
-.nb-leaf { position:absolute; left:34%; top:42%; width:32%; }
+.nb-leaf { position:absolute; left:30%; top:17%; width:40%; transform-origin:50% 0; rotate:-7deg; filter:drop-shadow(0 2px 1px #652f1344); }
+.nb-slot:nth-child(2n) .nb-leaf { rotate:7deg; }
 .next-ba .nb-flower { position:absolute; inset:-9%; width:118%; height:118%; max-width:none; object-fit:contain; filter:drop-shadow(0 2px 2px #6b3d1450); }
 .nb-toran.is-done { animation:nb-sway 1.1s ease-in-out 3; transform-origin:50% 0; }
 @keyframes nb-sway { 25% { transform:rotate(.9deg) translateY(3px); } 75% { transform:rotate(-.9deg) translateY(3px); } }
@@ -61,6 +63,7 @@
 .nb-prop[data-at=beside] { right:-52%; bottom:-2%; width:62%; height:36%; object-position:center bottom; }
 .nb-prop[data-at=ride] { left:-34%; bottom:-7%; width:168%; height:66%; object-position:center bottom; }
 .nb-person--dada .nb-prop[data-at=beside] { right:auto; left:-56%; }
+.nb-person[data-move=prowl]:not(.nb-person--dada) .nb-prop[data-at=beside] { transform:scaleX(-1); }
 .nb-person[data-move=ride] .nb-body > img:first-child { bottom:17%; }
 .next-ba .nb-heart { position:absolute; width:42px; right:0; top:4%; }
 
@@ -68,16 +71,15 @@
 .nb-worn--ba { left:17.5%; bottom:calc(15.5% + var(--ph) * .27); } .nb-worn--dada { left:73%; bottom:calc(17.5% + var(--ph) * .27); } .nb-worn--guest { left:46%; }
 /* On a cow or a bus it hangs on them, not over the face of what they ride. */
 .nb-person[data-move=ride] + .nb-worn { margin-bottom:9.4vh; } @media (orientation:portrait) { .nb-person[data-move=ride] + .nb-worn { margin-bottom:6.4vh; } }
-.nb-tagface { position:absolute; inset:0; display:grid; place-items:center; padding:8px 10px 8px 24px; box-sizing:border-box; background:linear-gradient(#fffaea,#fbe9c2); border:3px solid #6b4326; border-radius:12px; box-shadow:0 3px 6px #4a2e1840; }
-.nb-tagface::before { content:""; position:absolute; left:8px; top:50%; width:8px; height:8px; margin-top:-5px; border-radius:50%; background:#a5682f; box-shadow:0 0 0 2px #6b4326; }
+.nb-tagface { position:absolute; inset:0; display:grid; place-items:center; padding:8px 10px 8px 24px; box-sizing:border-box; background:url(../../assets/art/final/next/ba/word-tag.webp) center / 106% 124% no-repeat border-box; border:3px solid transparent; filter:drop-shadow(0 3px 3px #4a2e1855); }
 .nb-tagface svg { width:100%; height:100%; overflow:visible; pointer-events:none; }
 .nb-tagface b { font:900 30px/1 ui-rounded, "Nunito", system-ui, sans-serif; letter-spacing:2px; color:#5a3a2c; }
 
 .nb-rug { position:absolute; left:12%; right:2%; bottom:2%; height:18%; z-index:8; display:flex; align-items:center; justify-content:center; gap:1.3%; pointer-events:none; }
 .nb-thing { position:relative; pointer-events:auto; flex:none; transition:scale .14s ease-out; }
 .nb-tag { width:clamp(84px,11vw,150px); height:clamp(50px,6.4vw,84px); rotate:-2deg; } .nb-tag:nth-child(even) { rotate:2.5deg; }
-.nb-tag--blank .nb-tagface { padding:12px 10px 12px 26px; border-style:dashed; } .nb-tag--blank svg { width:58%; }
-.nb-more { width:64px; height:64px; margin-left:-4px; } .nb-more svg { width:100%; }
+.nb-tag--blank .nb-tagface { padding:12px 10px 12px 26px; } .nb-crayon { position:absolute; height:78%; width:58%; object-fit:contain; left:25%; top:11%; filter:drop-shadow(1px 2px 1px #59301b44); pointer-events:none; }
+.nb-more { width:64px; height:64px; margin-left:-4px; } .nb-more img { width:100%; height:100%; object-fit:contain; filter:drop-shadow(0 2px 2px #59301b44); }
 .nb-picture { width:clamp(86px,9.4vw,118px); aspect-ratio:1; rotate:-5deg; }
 .nb-picture img { width:100%; height:100%; object-fit:contain; background:#fffaf0; border:4px solid #fff; border-radius:6px; box-shadow:0 3px 8px #4a2e1866; box-sizing:border-box; }
 .nb-food { width:clamp(88px,9.6vw,120px); height:clamp(98px,11vw,134px); }
@@ -127,7 +129,7 @@
   .next-ba .fh-xmas-tree { left:.5%; bottom:21.8%; width:12.5%; height:15%; }
   .next-ba.fh-room .fh-xmas-gifts { left:auto; right:1%; bottom:26.6%; width:8%; height:6%; }
 }
-@media (max-width:560px), (max-height:480px) { .nb-worn { width:86px; height:46px; margin-left:calc(-43px + var(--step, 0px)); } .nb-tagface { padding:5px 6px 5px 17px; border-width:2px; } .nb-tagface::before { left:5px; width:5px; height:5px; } .nb-tagface b { font-size:20px; } .nb-more { width:48px; height:48px; } .nb-count { font-size:52px; } }
+@media (max-width:560px), (max-height:480px) { .nb-worn { width:86px; height:46px; margin-left:calc(-43px + var(--step, 0px)); } .nb-tagface { padding:5px 6px 5px 17px; border-width:2px; } .nb-tagface b { font-size:20px; } .nb-more { width:48px; height:48px; } .nb-count { font-size:52px; } }
 
 .nb-aarti { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:24; }
 .nb-aarti-on .mandir-murti-paint { filter:brightness(calc(1 + var(--aarti, 0) * .28)) drop-shadow(0 0 calc(var(--aarti, 0) * 22px) #ffd46b); }
@@ -168,7 +170,7 @@ html.reduced-motion .nb-body, html.reduced-motion .nb-toran { animation:none !im
 .nb-more-wall, .nb-more-rug { position:absolute; left:22%; width:56%; pointer-events:none; } .nb-more-wall { top:-12.2%; height:14.16%; } .nb-more-rug { top:98.05%; height:15.72%; }
 
 /* One wish at a time (wish.js). What they think of floats beside them, and what it takes lies alone on the rug. */
-.nb-wish { position:absolute; z-index:7; width:15.5%; aspect-ratio:1.18; left:27.5%; top:50.5%; filter:drop-shadow(0 6px 5px #4a2e1838); animation:nb-dream 3.6s ease-in-out infinite; }
+.nb-wish { position:absolute; z-index:7; width:15.5%; aspect-ratio:1.18; left:27.5%; top:50.5%; filter:drop-shadow(0 6px 5px #4a2e1838); animation:nb-dream 3.6s ease-in-out 2; }
 .nb-wish--dada { left:47%; top:44%; }
 @keyframes nb-dream { 50% { translate:0 -7px; } }
 .nb-wish-pic { position:absolute; inset:0; display:grid; place-items:center; background:#fffdf5; border:4px solid #6b4326; border-radius:50% 50% 50% 50% / 54% 54% 46% 46%; box-sizing:border-box; }
@@ -176,8 +178,7 @@ html.reduced-motion .nb-body, html.reduced-motion .nb-toran { animation:none !im
 .nb-wish-puff { position:absolute; z-index:1; width:17%; aspect-ratio:1; border-radius:50%; background:#fffdf5; border:3.5px solid #6b4326; box-sizing:border-box; left:-9%; top:31%; } .nb-wish-puff.is-small { width:10%; left:-20%; top:25%; }
 .nb-wish--dada .nb-wish-puff { left:auto; right:-10%; top:16%; } .nb-wish--dada .nb-wish-puff.is-small { right:-21%; top:8%; }
 .nb-wish.is-going { animation:none; scale:1.25; opacity:0; transition:scale .36s ease-out, opacity .36s; pointer-events:none; }
-.nb-wish[data-kind=flowers] svg { position:absolute; left:16%; top:28%; width:68%; overflow:visible; } .next-ba .nb-wish[data-kind=flowers] img { position:absolute; width:20%; height:auto; max-width:none; max-height:none; transform:translate(-50%,-50%); scale:1; margin:0; }
-.nb-wish[data-kind=flowers] .nb-wish-pic { display:block; }
+.nb-wish[data-kind=flowers] .nb-wish-pic > img { width:84%; max-width:84%; }
 .next-ba .nb-wish-pic > .nb-wish-hung { width:52%; height:62%; background:#fffaf0; border:5px solid #a9672f; border-radius:7px; box-sizing:border-box; }
 .next-ba .nb-wish-pic > .nb-wish-shrine { position:absolute; left:8%; top:10%; width:66%; height:76%; } .next-ba .nb-wish-pic > .nb-wish-good { position:absolute; right:7%; bottom:9%; width:42%; height:50%; }
 .nb-wish-pic > canvas { width:64%; aspect-ratio:1; }
@@ -185,16 +186,17 @@ html.reduced-motion .nb-body, html.reduced-motion .nb-toran { animation:none !im
 .is-one .nb-rug { left:14%; right:24%; gap:3%; }
 .is-one .nb-tag { width:clamp(110px,15.5vw,190px); height:clamp(64px,8.8vw,108px); } .is-one .nb-tagface b { font-size:44px; }
 .is-one .nb-picture { width:clamp(104px,12.4vw,150px); } .is-one .nb-food { width:clamp(100px,11.4vw,136px); height:clamp(110px,13vw,154px); }
-.nb-places { display:flex; gap:8%; width:58%; position:absolute; left:20%; bottom:24%; } .nb-places i { flex:1; height:6px; border-radius:4px; background:#c9a877; } .nb-tag--blank .nb-places + svg { position:absolute; width:34%; right:9%; top:8%; height:auto; }
+.nb-places { display:flex; gap:8%; width:58%; position:absolute; left:20%; bottom:24%; } .nb-places i { flex:1; height:6px; border-radius:4px; background:#c9a877; } .nb-tag--blank .nb-places + .nb-crayon { width:32%; left:auto; right:9%; top:5%; height:57%; }
 .is-one[data-wish=write] .nb-tag--blank, .nb-tag.is-wanted, .is-one[data-wish=picture] .nb-picture, .is-one[data-wish=food] .nb-food { animation:nb-wanted 1.9s ease-in-out infinite; }
 @keyframes nb-wanted { 50% { transform:translateY(-7px) scale(1.035); filter:drop-shadow(0 0 12px #ffd257); } }
 /* Orange on straw is nothing to find. Ba has laid them on a banana leaf, as flowers for the mandir are laid. */
-.nb-flowers { isolation:isolate; } .nb-flowers::before { content:''; position:absolute; z-index:-1; inset:-6% -13% -10%; background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 190' preserveAspectRatio='none'%3E%3Cpath d='M6 98C34 34 128 8 236 10c84 2 140 34 158 82-10 52-70 88-160 92C122 188 32 162 6 98Z' fill='%232f7d3d' stroke='%231d4f29' stroke-width='5'/%3E%3Cpath d='M14 97C50 48 134 24 236 25c74 2 124 26 144 67-60 8-250 12-366 5Z' fill='%23429a4f'/%3E%3Cg fill='none' stroke='%2377bf6c' stroke-width='2.5' opacity='.8'%3E%3Cpath d='M70 95 96 38M118 96l24-68M168 97l20-73M220 97l16-73M272 96l10-68M322 95l4-55M70 97l22 52M118 98l20 66M168 98l18 74M220 98l12 76M272 97l8 72M322 95v56'/%3E%3C/g%3E%3Cpath d='M4 98C120 104 290 102 396 92' fill='none' stroke='%23a5d98b' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat; filter:drop-shadow(0 6px 5px #4a2e1870); pointer-events:none; }
-.nb-flowers--ten::before { inset:-9% -10% -11%; }
+.nb-flowers { isolation:isolate; }
+.nb-flowers::before { content:''; position:absolute; z-index:-1; inset:-13% -20% -15% -15%; background:url(../../assets/art/final/next/ba/banana-leaf.webp) center / 100% 100% no-repeat; filter:drop-shadow(0 6px 5px #4a2e1870); pointer-events:none; }
+.nb-flowers--ten::before { inset:-18% -21% -13% -13%; }
 .nb-flowers--ten { width:min(38vw,430px); height:min(100%,170px); aspect-ratio:auto; display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); grid-template-rows:repeat(2,minmax(0,1fr)); gap:3px 2px; }
 .next-ba .nb-flowers--ten img:nth-child(n) { position:static; width:100%; height:100%; min-width:0; min-height:0; object-fit:contain; } .nb-flowers--ten img.is-gone { visibility:hidden; }
-.is-one[data-wish=flowers] .nb-flowers--ten img { animation:nb-wanted 2.2s ease-in-out infinite; } .nb-flowers--ten img:nth-child(2n) { animation-delay:.5s !important; }
-.nb-slot.is-waiting::before { content:""; position:absolute; inset:2%; border-radius:50%; background:#ffe9a8a8; box-shadow:0 0 0 3px #f3a53a; } .nb-slot.is-next::before { background:#fff3c4; animation:nb-next 1.1s ease-in-out infinite; }
+.is-one[data-wish=flowers] .nb-flowers--ten img { filter:drop-shadow(0 2px 2px #58371166); }
+.nb-slot.is-waiting::before { content:""; position:absolute; inset:2%; border-radius:50%; background:#ffe9a8a8; box-shadow:0 0 0 3px #f3a53a; } .nb-slot.is-next::before { background:#fff3c4; animation:nb-next 1.1s ease-in-out 2; }
 @keyframes nb-next { 50% { box-shadow:0 0 0 5px #f08a1c, 0 0 18px 6px #ffd257; transform:scale(1.12); } }
 .next-ba[data-wish=picture] .nb-wall { background:#fff6d650; box-shadow:0 0 0 4px #ffe9a8, 0 0 22px 6px #ffd97880; }
 .next-ba[data-wish=puja] .nb-shrine > img:first-child, .next-ba[data-wish=food] .nb-shrine > img:first-child { animation:nb-glow 1.9s ease-in-out infinite; } @keyframes nb-glow { 50% { filter:drop-shadow(0 0 4px #fff6c4) drop-shadow(0 0 22px #ffcf4d); } }
@@ -212,7 +214,7 @@ html.reduced-motion .nb-body, html.reduced-motion .nb-toran { animation:none !im
 .nb-basket { position:absolute; z-index:8; right:3.5%; bottom:2.5%; width:14.5%; aspect-ratio:1.25; } .nb-basket[hidden] { display:none; }
 .next-ba .nb-basket-back, .next-ba .nb-basket-front { position:absolute; left:0; bottom:0; width:100%; height:auto; pointer-events:none; } .nb-basket-back { filter:drop-shadow(0 5px 4px #4a2e1850); }
 .nb-basket-front { clip-path:polygon(0 30%,8% 40%,20% 48%,35% 53%,50% 55%,65% 53%,80% 48%,92% 40%,100% 30%,100% 100%,0 100%); }
-.nb-basket-in { position:absolute; left:14%; right:14%; bottom:26%; height:66%; pointer-events:none; } .nb-basket-in .nb-tagface { inset:auto; width:74%; height:46%; left:2%; bottom:4%; rotate:-14deg; padding:5px 7px 5px 15px; } .nb-basket-in .nb-tagface + .nb-tagface { left:28%; bottom:0; rotate:11deg; } .nb-basket-in .nb-tagface::before { left:5px; width:5px; height:5px; }
+.nb-basket-in { position:absolute; left:14%; right:14%; bottom:26%; height:66%; pointer-events:none; } .nb-basket-in .nb-tagface { inset:auto; width:74%; height:46%; left:2%; bottom:4%; rotate:-14deg; padding:5px 7px 5px 15px; } .nb-basket-in .nb-tagface + .nb-tagface { left:28%; bottom:0; rotate:11deg; }
 .next-ba .nb-basket-pic { position:absolute; width:56%; aspect-ratio:1; left:22%; bottom:14%; object-fit:contain; background:#fffaf0; border:4px solid #fff; border-radius:6px; box-sizing:border-box; box-shadow:0 2px 6px #4a2e1855; rotate:5deg; }
 .nb-basket:active { scale:.95; }
 .is-put-away ~ .nb-basket { visibility:hidden; }
@@ -227,10 +229,16 @@ html.reduced-motion .nb-body, html.reduced-motion .nb-toran { animation:none !im
 }
 @media (max-width:560px), (max-height:480px) { .is-one .nb-tagface b { font-size:26px; } .nb-wish-pic { border-width:3px; } }
 @media (max-height:480px) { .is-one .nb-rug { height:26%; bottom:1%; } .nb-flowers--ten { width:44vw; } }
+/* On a phone held sideways, keep the garland between the shrine and the leaf. */
+@media (orientation:landscape) and (max-height:480px) {
+  .nb-wish[data-kind=flowers] { top:49%; width:min(15.5vw,26vh); aspect-ratio:1.48; }
+}
 /* Somebody has come to visit and stands in the middle: the cloud goes up out of their face. */
 .next-ba:has(.nb-person--guest) .nb-wish { width:12%; left:27%; top:52%; } .next-ba:has(.nb-person--guest) .nb-wish--dada { left:54.5%; top:47%; }
-@media (orientation:portrait) { .next-ba:has(.nb-person--guest) .nb-wish { width:20%; left:29%; top:33.5%; } .next-ba:has(.nb-person--guest) .nb-wish--dada { width:22%; left:52%; top:32%; }
+@media (orientation:portrait) { .next-ba:has(.nb-person--guest) .nb-wish { width:20%; left:49.5%; top:33.5%; } .next-ba:has(.nb-person--guest) .nb-wish--dada { width:22%; left:52%; top:32%; }
   .next-ba:has(.nb-person--guest) .nb-wish .nb-wish-puff { left:0; top:82%; } .next-ba:has(.nb-person--guest) .nb-wish .nb-wish-puff.is-small { left:-7%; top:104%; }
+  .next-ba:has(.nb-person--guest) .nb-wish--ba:not(.is-bite) .nb-wish-puff { left:-27%; top:81%; }
+  .next-ba:has(.nb-person--guest) .nb-wish--ba:not(.is-bite) .nb-wish-puff.is-small { left:-62%; top:98%; }
   .next-ba:has(.nb-person--guest) .nb-wish--dada .nb-wish-puff { left:auto; right:3%; top:82%; } .next-ba:has(.nb-person--guest) .nb-wish--dada .nb-wish-puff.is-small { left:auto; right:-5%; top:104%; } }
 /* Whose turn it is for a bite: a small cloud beside that one, whoever else is here. */
 .next-ba .nb-wish.is-bite.is-bite { width:11.5%; left:27%; top:44%; pointer-events:none; } .next-ba .nb-wish.is-bite.nb-wish--dada { left:54%; top:38%; } .next-ba .nb-wish.is-bite.nb-wish--guest { left:55%; top:42%; } .nb-wish.is-bite .nb-wish-pic > img { width:58%; height:66%; }

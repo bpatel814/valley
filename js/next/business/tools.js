@@ -1,1 +1,2 @@
-export const finger = `<svg viewBox="0 0 64 64" width="100%" height="100%"><path d="M24 58c-7-8-13-16-14-21-1-4 4-6 7-2l5 6V11c0-6 9-6 9 0v17c1-5 9-5 9 1 1-5 9-4 9 2 1-4 8-3 8 3 0 12-3 18-6 24Z" fill="#fffaf0" stroke="#4b3730" stroke-width="4" stroke-linejoin="round"/></svg>`;
+export const finger = 'assets/art/final/next/shared/hand.webp';
+export const onward = 'assets/art/final/ui/page-arrow-right.webp';

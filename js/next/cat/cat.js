@@ -36,9 +36,8 @@ class Mystery {
   wait(ms, hold = false) { return new Promise(done => { const t = setTimeout(() => { this.timers.delete(t); done(this.alive); }, !hold && calm() ? Math.min(ms, 600) : ms); this.timers.add(t); }); }
   // One calm line, twice at most in a visit, then the picture has to carry it (Balk, Dec 24).
   say(key) { this.said ||= {}; if (!this.alive || (this.said[key] = (this.said[key] || 0) + 1) > (key === 'ink_match' ? 99 : 2)) return Promise.resolve();
-    // Dada is the detective. On the first two nights the guide says her own two jobs in English as well.
-    const own = NIGHT[key], both = own && ['cat_try', 'cat_lights_out'].includes(key) && this.save?.solved < 2;
-    return speech.say(own || key, own && { was: key, ...(both ? { then: key } : {}) });
+    const own = NIGHT[key];
+    return speech.say(own || key, own && { was: key });
   }
   play(name) { if (this.alive) { try { sfx.play(name); } catch { /* a missing sound never stops play */ } } }
   until(wire) { return new Promise(done => { const end = v => { this.stops.delete(end); done(v); }; this.stops.add(end); wire(end); }); }

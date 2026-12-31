@@ -287,10 +287,12 @@
   position: absolute;
   left: 0;
   top: 0;
-  width: calc(var(--sl-w) * 3.6);
-  height: calc(var(--sl-w) * 3.6);
-  overflow: visible;
-  transform-origin: 0 0;
+  width: calc(var(--sl-w) * 3.2);
+  height: calc(var(--sl-w) * 3.2);
+  /* On the 150px crayon-box canvas, the painted point is 4–5px in.
+     Keep that point on the stroke through every lean and mirror. */
+  translate: -3% -3%;
+  transform-origin: 3% 3%;
   filter: drop-shadow(0 0 1.5px #fffaf0) drop-shadow(2px 4px 0 rgba(74, 59, 52, .2));
 }
 .stroke-look-over[data-hand="left"] .sl-crayon-art { transform: scaleX(-1); }
@@ -302,9 +304,6 @@
 @keyframes sl-here { 0%, 30%, 100% { transform: none; } 62% { transform: translate(var(--sl-nx, 0px), var(--sl-ny, 0px)); } }
 .sl-here.is-away .sl-crayon-art { opacity: 0; } .sl-crayon.is-led .sl-crayon-art, .stroke-look-over[data-hand="left"] .sl-crayon.is-led .sl-crayon-art { transform: rotate(var(--sl-lean, 0deg)); }
 .sl-here.is-hopping .sl-here-nod { animation: sl-jump .62s var(--sl-over) 2; }
-.sl-crayon-body { fill: #9a7fe0; stroke: var(--sl-ink); stroke-width: 2.4; stroke-linejoin: round; }
-.sl-crayon-tip { fill: #6e4fd0; stroke: var(--sl-ink); stroke-width: 2.4; stroke-linejoin: round; }
-.sl-crayon-wrap { fill: #fff2a8; stroke: var(--sl-ink); stroke-width: 2; stroke-linejoin: round; }
 
 /* ---- The finish: only her ink is left, and one glint runs along it -------------- */
 .sl-finished > .stroke-look-under .sl-roads { opacity: 0; transition: opacity .9s ease-out .55s; }

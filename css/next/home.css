@@ -1,228 +1,63 @@
-/* The new home, its gold sign on the old one, and the grown-up's "What's new".
-   Written for the new Valley only: every rule starts with a next- name. */
-
-/* ---- The scene ---------------------------------------------------------------- */
-.next-home { position:absolute; inset:0; overflow:hidden; background:#cfe6ff; touch-action:none; user-select:none; -webkit-user-select:none; }
-.next-scene { position:absolute; inset:0; overflow:hidden; visibility:hidden; opacity:0; }
-.next-scene.is-here, .next-scene.is-passing { visibility:visible; opacity:1; }
-.next-scene.is-passing { pointer-events:none; }
-.next-scene .scene-backdrop, .next-scene .scene-layer { position:absolute; inset:0; width:100%; height:100%; }
-.next-scene .scene-layer { object-fit:cover; object-position:50% 100%; }
-/* Upright, the painting's ground begins half way down and Ba's house and the bridge would hang over
-   the hills: the road is a step nearer, so there is snow (or grass) under them. Every other page is
-   the painting turned round, and where two pages meet they are one valley. */
-.next-scene .scene-landscape { transform:scale(var(--near,1)); transform-origin:50% 100%; }
-.next-scene .is-turned .scene-landscape { transform:scale(var(--near,1)) scaleX(-1); }
-@media (orientation:portrait) { :is(.next-scene--home, .next-scene--creek, .next-scene--lane) { --near:1.24; } }
-@media (max-aspect-ratio:3/5) { :is(.next-scene--home, .next-scene--creek, .next-scene--lane) { --near:1.46; } }
-.next-field, .next-trails { position:absolute; inset:0; }
-.next-trails { pointer-events:none; }
-.next-trails canvas { position:absolute; inset:0; width:100%; height:100%; }
-
-/* ---- Places ------------------------------------------------------------------- */
-.next-place, .next-customer {
-  position:absolute; display:block; margin:0; padding:0; border:0; background:none; box-shadow:none; cursor:pointer;
-  touch-action:none; -webkit-tap-highlight-color:transparent; outline-offset:4px; border-radius:24px;
+/* The painted road, at rest until someone chooses a place. */
+.next-home, .next-home .next-scene, .next-home .next-field {
+  position:absolute; inset:0; touch-action:none; user-select:none; -webkit-user-select:none;
 }
-.next-body { position:absolute; inset:0; display:block; transform-origin:50% 96%; }
-/* Everything stands on the ground: one soft shadow under its feet. */
-.next-place::before, .next-customer::before, .next-field > .valley-keepsake-tree::before {
-  content:''; position:absolute; left:4%; right:4%; bottom:-3%; height:13%; border-radius:50%;
-  background:radial-gradient(closest-side, #4a3a6652, #4a3a6626 60%, #4a3a6600); pointer-events:none;
+.next-home { overflow:hidden; background:#cbe6f4; --shade:#714a26a6; }
+.next-home[data-season=winter] { --shade:#4537739e; }
+.rv61-landscape { position:absolute; top:0; left:-2.3%; width:104.6%; height:100%; max-width:none; pointer-events:none; }
+.next-home .next-place, .rv61-friends {
+  position:absolute; padding:0; margin:0; background:none; border:0; box-shadow:none; border-radius:26%;
+  touch-action:manipulation; cursor:pointer; color:#57321d; -webkit-tap-highlight-color:transparent; isolation:isolate;
 }
-.next-body img { user-select:none; -webkit-user-drag:none; pointer-events:none; }
-.next-art { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; object-position:50% 100%; }
-.next-place.is-down .next-body, .next-customer.is-down .next-body { transform:scale(1.04,.94); }
-.next-place--garden .char-progress__badge { display:none; }
-.next-place .char { position:absolute; inset:0; width:100%; height:100%; --char-size:100%; }
-.next-place.is-hinted .next-body, .next-customer.is-hinted .next-body, .next-place.is-waiting .next-body, .next-customer.is-waiting .next-body {
-  filter:drop-shadow(0 0 4px #fff6c4) drop-shadow(0 0 14px #ffc83d) drop-shadow(0 0 26px #ffd45aa8);
+.next-home .next-place:focus-visible, .rv61-friends:focus-visible { outline:4px solid #196175; outline-offset:2px; }
+.next-home .next-body { position:absolute; inset:0; transform-origin:50% 98%; display:block; container-type:inline-size; }
+.next-home .next-body, .next-home .next-body *, .rv61-friends > * { pointer-events:none; }
+.next-home .next-body > *, .rv61-friends > * { position:absolute; object-fit:contain; max-width:none; }
+.next-home .next-body img, .rv61-friends img { -webkit-user-drag:none; }
+.rv61-landmark { left:0; bottom:0; width:100%; height:100%; object-position:50% bottom; }
+.next-home .next-place::before, .rv61-friends::before, .rv61-friends::after,
+.next-home .next-place--ba .next-body::before, .next-home .next-place--way .next-body::before {
+  position:absolute; content:""; bottom:-6%; left:-3%; width:113%; height:17%;
+  background:radial-gradient(ellipse closest-side,var(--shade),transparent); pointer-events:none;
 }
-.next-field .valley-keepsake-tree.is-hinted { filter:drop-shadow(0 0 4px #fff6c4) drop-shadow(0 0 14px #ffc83d); }
-.next-place:focus-visible, .next-customer:focus-visible { outline:4px solid #7459a2; }
-
-/* Her shop: she is already behind the counter. */
-.next-shop-keeper { position:absolute; left:20.6%; top:43%; width:25%; height:26.6%; overflow:hidden; clip-path:inset(0); }
-/* All of her face and both her ponytails: nothing is cut off beside the jars. */
-.next-shop-keeper img { position:absolute; left:-1%; top:5%; width:104%; height:auto; }
-.next-shop-keeper.is-plain img { left:1%; top:4%; width:98%; }
-.next-shop-keeper img.is-asleep { left:-24%; top:6%; width:144%; }
-.next-shop-sign { position:absolute; left:81.8%; top:33.6%; width:14.6%; height:14.8%; object-fit:contain; }
-/* One thing at a time stands in the light: what is worth doing now (js/next/calls.js). */
-.is-lit > .next-body::after {
-  content:''; position:absolute; inset:-20% -18% -8%; z-index:-1; border-radius:50%;
-  background:radial-gradient(closest-side, #ffe07a, #ffd257d9 62%, #ffd25700); pointer-events:none;
-}
-/* On snow a pale glow is nothing, so a small thing stands in a pool of gold as well. */
-:is(.next-caller, .next-place--names, .next-place--draw, .next-place--ba, .next-party-door).is-lit > .next-body::after { inset:-24% -36% -14%; border-radius:0; background:radial-gradient(closest-side, #ffe07a, #ffce45d9 44%, #ffce4500) 50% 0/100% 96% no-repeat, radial-gradient(closest-side, #ffbe2ecc, #ffc83d8c 62%, #ffc83d00) 50% 100%/96% 30% no-repeat; }
-.next-customer .next-art { height:100%; }
-.next-customer.is-flipped .next-art { transform:scaleX(-1); }
-.next-wish {
-  position:absolute; left:-15%; top:-20%; width:50%; aspect-ratio:1; display:grid; place-items:center;
-  background:#fffaf0; border:4px solid #6a4a3a; border-radius:50% 50% 12% 50%; box-shadow:0 4px 0 #6a4a3a2e;
-}
-.next-customer.is-flipped .next-wish { left:auto; right:-4%; border-radius:50% 50% 50% 12%; }
-/* Somebody has come to fetch her. */
-.next-caller { position:absolute; display:block; margin:0; padding:0; border:0; background:none; cursor:pointer; touch-action:none; -webkit-tap-highlight-color:transparent; border-radius:24px; }
-.next-caller::before { content:''; position:absolute; left:6%; right:6%; bottom:-3%; height:12%; border-radius:50%; background:radial-gradient(closest-side,#4a3a6652,#4a3a6600); }
-.next-caller:focus-visible { outline:4px solid #7459a2; }
-.next-caller.is-down .next-body { transform:scale(1.04,.94); }
-.next-caller.is-hinted .next-body { filter:drop-shadow(0 0 4px #fff6c4) drop-shadow(0 0 14px #ffc83d); }
-.next-caller .next-wish { left:-34%; top:-6%; width:58%; }
-:is([data-page=tall], [data-page=phone]) .next-caller .next-wish { left:25%; top:-34%; width:50%; }
-.next-caller .next-wish .is-strawberry { position:absolute; width:46%; height:40%; top:16%; z-index:1; } .next-caller .next-wish .is-cone { position:absolute; width:40%; height:48%; top:42%; }
-.next-rain { position:absolute; left:-6%; right:-6%; top:-23%; height:36%; pointer-events:none; } .next-rain img { width:100%; height:auto; display:block; }
-.next-rain i { position:absolute; top:62%; width:4%; height:20%; border-radius:3px; background:#6fb4e8; left:calc(16% + var(--n,0) * 13%); } .next-rain i:nth-of-type(2) { --n:1; } .next-rain i:nth-of-type(3) { --n:2; } .next-rain i:nth-of-type(4) { --n:3; } .next-rain i:nth-of-type(5) { --n:4; } .next-rain i:nth-of-type(6) { --n:5; }
-/* Daddy, going by (js/next/daddy-joke.js). */
-.next-joker { position:absolute; display:block; margin:0; padding:0; border:0; background:none; cursor:pointer; touch-action:none; -webkit-tap-highlight-color:transparent; will-change:transform; }
-.next-joker[hidden] { display:none; } .next-joker img { width:100%; height:100%; object-fit:contain; object-position:50% 100%; pointer-events:none; display:block; }
-.next-joker-hit { position:absolute; z-index:146; touch-action:none; cursor:pointer; -webkit-tap-highlight-color:transparent; } .next-joker-hit[hidden] { display:none; }
-.next-joker.is-near { z-index:145; filter:drop-shadow(0 6px 14px #3a2a4a66); }
-.next-joker.is-flipped img { transform:scaleX(-1); }
-.next-home .is-off { visibility:hidden; } .next-home:is(.is-joking, .is-night) .is-lit > .next-body::after { display:none; }
-.next-nap { position:absolute; pointer-events:none; } .is-night .next-nap { filter:brightness(.8); }
-.next-wish img { width:72%; height:72%; object-fit:contain; }
-
-.next-basket { height:62%; top:38%; }
-.next-cat { position:absolute; left:18%; top:0; width:64%; height:76%; object-fit:contain; object-position:50% 100%; clip-path:inset(0 0 17%); }
-.next-name-sign {
-  position:absolute; left:50%; bottom:-5%; transform:translateX(-50%) rotate(-3deg); display:flex; align-items:center; gap:.18em;
-  padding:.1em .5em .1em .35em; border:4px solid #7b5337; border-radius:.34em; background:#fff3cf; color:#5c3450;
-  font:800 clamp(17px,3.4vmin,30px)/1.15 ui-rounded,system-ui,-apple-system,'Segoe UI',sans-serif; letter-spacing:.07em; box-shadow:0 4px 0 #7b533755; pointer-events:none; white-space:nowrap;
-}
-.next-name-sign svg { width:1.25em; height:1.25em; object-fit:contain; }
-.next-name-sign .next-name-hers { width:auto; height:1.5em; max-width:5.6em; margin:.05em 0; }
-.next-window { position:absolute; left:65%; top:44%; width:19%; height:28%; border-radius:48% 48% 5% 5%; overflow:hidden; pointer-events:none; }
-.next-window img { position:absolute; top:0; left:-20%; width:140%; height:200%; object-fit:contain; object-position:50% 0; transform-origin:50% 85%; }
-/* Whoever is standing somewhere else just now (js/next/whereabouts.js). */
-.next-home .is-out { visibility:hidden; }
-.next-doctor { position:absolute; left:-6%; bottom:-2%; width:56%; height:72%; object-fit:contain; object-position:0 100%; }
-.next-place--paint::before { bottom:9%; }
-.next-easel { position:absolute; left:39.5%; top:25%; width:25.5%; height:23.5%; overflow:hidden; border-radius:2px; }
-.next-easel img { width:100%; height:100%; object-fit:contain; background:#fffdf7; }
-
-/* ---- Hers: a visitor with her bag, her pictures, her sign ------------------------- */
-.next-visitor, .next-moon, .next-bear { position:absolute; margin:0; padding:0; border:0; background:none; cursor:pointer; touch-action:none; -webkit-tap-highlight-color:transparent; }
-.next-visitor::before, .next-bear::before { content:''; position:absolute; left:2%; right:2%; bottom:-3%; height:12%; border-radius:50%; background:radial-gradient(closest-side,#4a3a6652,#4a3a6600); }
-.next-visitor .next-art { bottom:0; }
-.next-bag { position:absolute; right:-24%; bottom:-3%; width:52%; aspect-ratio:326/358; }
-.next-bag > img { width:100%; height:100%; object-fit:contain; }
-.next-bag-ink { position:absolute; }
-canvas.next-shop-sign { border-radius:50%; }
-/* The clipboard shows her own newest picture; the white of its paper melts into the board's. */
-.next-clip { position:absolute; left:15%; top:27%; width:52%; height:56%; transform:rotate(-5deg); background:#fcebd0; border-radius:4%; overflow:hidden; -webkit-mask:linear-gradient(98deg,#000 76%,transparent 88%); mask:linear-gradient(98deg,#000 76%,transparent 88%); }
-.next-clip img { width:100%; height:100%; object-fit:contain; mix-blend-mode:multiply; }
-.next-line { position:absolute; background:url('../../assets/art/final/home/picture-line.webp') center / 100% 100% no-repeat; }
-.next-line-row { position:absolute; left:10%; right:10%; top:16%; bottom:0; display:flex; justify-content:center; align-items:flex-start; gap:4%; }
-.next-pinned { flex:1 1 0; max-width:31%; min-width:0; aspect-ratio:1; padding:0; border:3px solid #a77043; border-radius:4px; background:#fffaf0; box-shadow:0 3px 4px #46362e59; cursor:pointer; overflow:hidden; }
-.next-pinned img { display:block; width:100%; height:100%; object-fit:contain; }
-.next-held { width:100vw; height:100dvh; max-width:none; max-height:none; margin:0; padding:24px; box-sizing:border-box; border:0; background:#fff8eb; cursor:pointer; }
-.next-held > img { width:100%; height:100%; object-fit:contain; }
-.next-held-close { position:absolute; top:16px; right:16px; width:84px; height:84px; padding:0; border:0; background:none; }
-.next-held-close img { width:100%; height:100%; }
-
-/* ---- Good night --------------------------------------------------------------------- */
-.next-moon[hidden] { display:none; }
-.next-patang { position:absolute; border:0; background:none; padding:0; cursor:pointer; touch-action:none; -webkit-tap-highlight-color:transparent; }
-.next-patang > * { position:absolute; pointer-events:none; object-fit:contain; }
-.next-patang > svg { inset:0; width:100%; height:100%; }
-.next-patang .next-flyer { bottom:0; left:0; width:33%; height:51%; object-position:50% 100%; filter:drop-shadow(0 3px 2px #6e413332); }
-.next-patang .next-sail { top:0; right:0; width:55%; height:57%; transform:rotate(14deg); filter:drop-shadow(0 4px 2px #6e41332c); }
-.is-night .next-patang { visibility:hidden; }
-/* A narrow fullscreen window has room between the system exit and the
-   sound and settings buttons. A full 94px step puts the kite behind them. */
-html[data-ipad-chrome="fullscreen"] .next-home[data-page=phone] .next-moon:has(~ .next-patang) {
-  translate:max(0px, calc(145px - 22vw)) 0;
-}
-html[data-ipad-chrome="fullscreen"] .next-home[data-page=phone] .next-patang {
-  left:max(182px, 40vw) !important; width:clamp(72px, calc(100vw - 260px), 143px) !important;
-  translate:none;
-}
-@media (prefers-reduced-motion:no-preference) {
-  html:not(.reduced-motion) .next-patang .next-sail { animation:next-patang-sway 4s ease-in-out infinite alternate; }
-}
-@keyframes next-patang-sway { from { transform:rotate(4deg) translateY(2%); } to { transform:rotate(20deg) translateY(-2%); } }
-.next-moon img, .next-bear img { width:100%; height:100%; object-fit:contain; pointer-events:none; } .next-moon img { clip-path:inset(0 6% 0 0); }
-.next-moon { filter:drop-shadow(0 0 10px #fff0b8) drop-shadow(0 0 22px #ffd76a99); }
-.next-stars { position:absolute; inset:0; pointer-events:none; opacity:0; background:linear-gradient(#12184ad9, #26276ab8 55%, #3b2f6ca8); }
-.next-stars i { position:absolute; width:var(--big); height:var(--big); border-radius:50%; background:#fff8d8; box-shadow:0 0 6px 2px #fff3bf99; }
-.next-home .next-body, .next-home .valley-keepsake-tree { transition:filter 1.4s ease; }
-.next-stars { transition:opacity 1.6s ease .3s; }
-.is-night .next-stars { opacity:1; }
-.next-daybook { position:absolute; border:0; padding:0; background:none; } .next-daybook .next-body { position:absolute; left:50%; bottom:0; height:66%; aspect-ratio:713/1000; translate:-50% 0; filter:drop-shadow(0 0 14px #ffd98aaa) drop-shadow(0 5px 4px #14102e80); animation:next-daybook 3.4s ease-in-out infinite; }
-.next-daybook img { width:100%; height:100%; display:block; } .next-daybook-cover { position:absolute; display:grid; place-items:center; } .next-daybook-cover svg { width:80%; height:62%; } @keyframes next-daybook { 50% { filter:drop-shadow(0 0 22px #ffe6a8) drop-shadow(0 5px 4px #14102e80); } }
-.next-rangoli { position:absolute; left:34%; bottom:-9%; width:62%; aspect-ratio:1; transform:scaleY(.42); transform-origin:50% 100%; }
-.next-sky { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
-.is-night .next-scene--home .next-body, .is-night .valley-keepsake-tree { filter:brightness(.62) saturate(.92); }
-.is-night .next-scene--home .next-place--shop .next-body, .is-night .next-scene--home .next-place--ba .next-body { filter:brightness(.9) saturate(1.04) drop-shadow(0 0 16px #ffca6a99); }
-.is-night .next-moon { filter:drop-shadow(0 0 16px #fff6cf) drop-shadow(0 0 44px #ffe08ccc); }
-.is-night :is(.next-customer, .next-visitor, .next-caller, .valley-family-visitor) { visibility:hidden; }
-/* Nothing on a sleeping valley should be brighter than the lantern: the way on and the grown-up corners dim too. */
-#app .next-home.is-night > .next-more { filter:brightness(.6) saturate(.8) drop-shadow(0 3px 0 #1d163559); animation:none; }
-.next-home.is-night > .mute, #app:has(.next-home.is-night) ~ #parent-entry, :root:has(.next-home.is-night) #parent-entry { filter:brightness(.66) saturate(.8); }
-
-/* What waits under the tree is big enough to see from the path. */
-.next-field .valley-keepsake-tree .keepsake-waiting { width:48%; height:48%; right:-12%; bottom:-6%; }
-
-/* ---- The hand that shows where ------------------------------------------------- */
-.next-hand { position:absolute; z-index:140; pointer-events:none; opacity:1; filter:drop-shadow(0 4px 6px #4a2f4a66); }
-.next-hand[hidden] { display:none; }
-
-/* ---- Chrome -------------------------------------------------------------------- */
+.next-home .next-place--ba .next-body::before { bottom:-2%; left:77%; width:39%; height:11%; }
+.rv61-host { right:-6%; bottom:1%; height:58%; filter:drop-shadow(.65cqw .45cqw .3cqw #56302c57); }
+.rv61-toran { position:absolute; left:6%; width:72%; top:43%; height:11%; }
+.rv61-toran img { position:absolute; width:7%; translate:-50% -50%; }
+.rv61-toran img:nth-child(5n+3) { filter:hue-rotate(-38deg); }
+.rv61-lamp { width:10.2%; bottom:24%; left:66%; }
+.rv61-grandpa { left:35%; bottom:84%; height:31%; }
+.rv61-kite { left:99%; bottom:108%; width:25%; height:34%; transform:rotate(10deg); }
+.next-home .next-body > :is(.rv61-kite,.rv61-grandpa,.rv61-upgrade,.rv61-host) { pointer-events:auto; }
+.rv61-thread { left:51%; bottom:105%; width:57%; height:7%; border-bottom:1.6px solid #85401d; border-radius:50%; transform-origin:left bottom; transform:rotate(-18deg); }
+.rv61-rangoli { width:35%; height:12%; left:17%; bottom:-7%; object-fit:fill !important; }
+.rv61-keeper { width:26.8%; height:31.5%; left:29.4%; bottom:30.8%; }
+.rv61-shop-mark { left:81.1%; top:25.8%; width:14.1%; aspect-ratio:1; border-radius:50%; background:#ffedb4; }
+.rv61-upgrade { width:32%; height:26%; right:-16%; bottom:-2%; object-position:center bottom; }
+.rv61-patient { width:36%; height:42%; bottom:6%; left:31%; filter:drop-shadow(.65cqw 1cqw .5cqw #64382078); }
+.next-home .next-place--way::before { height:15%; bottom:-2%; }
+.next-home .next-place--way .next-body::before { bottom:14%; left:23%; width:56%; height:11%; z-index:1; }
+.next-home .next-body > .rv61-bridge { left:0; width:100%; bottom:0; height:44%; object-fit:fill; }
+.rv61-bear { bottom:19%; left:23%; width:53%; height:80%; object-position:center bottom; z-index:2; }
+.rv61-bunny { width:38%; height:64%; bottom:1%; right:2%; object-position:center bottom; }
+.rv61-daddy { height:100%; width:51%; left:9%; bottom:0; object-position:center bottom; }
+.rv61-ball { bottom:0; left:47%; width:22%; max-height:32%; filter:drop-shadow(0 3px 2px #72432280); }
+.rv61-friends::before { left:5%; width:61%; }
+.rv61-friends::after { bottom:-4%; height:11%; width:55%; left:51%; z-index:-1; }
+.rv61-paper { left:18%; bottom:31%; width:53%; height:48%; transform:rotate(-7deg); }
+.rv61-friend { width:100%; height:88%; bottom:12%; left:0; }
+.rv61-sign { left:3%; width:94%; bottom:0; height:21%; }
+.rv61-name { left:11%; width:79%; bottom:3.6%; height:14.6%; display:grid; place-items:center; font:900 13.5cqw/1 ui-rounded,'Trebuchet MS',sans-serif; letter-spacing:.048em; }
+.rv61-handwriting { width:100%; height:100%; }
 .next-home > .mute { min-width:64px; min-height:64px; z-index:150; }
-.next-home > .next-more, .next-home > .next-back { position:absolute; z-index:150; margin:0; padding:0; border:0; background:none; cursor:pointer; touch-action:manipulation; }
-.next-home > .next-more {
-  /* The shared round-button rule (css/way-back.css) sets the size from --disc-w and out-ranks a width given here. */
-  --disc-w:clamp(84px,10.8vmin,96px);
-  right:max(10px, env(safe-area-inset-right)); top:66%; width:var(--disc-w); height:var(--disc-w); border-radius:50%;
-  filter:drop-shadow(0 0 2px #fffaf0) drop-shadow(0 4px 0 #3a221447);
+body:has(.next-home) #parent-entry .rv-parent-entry.is-compact,
+body:has(.next-home) #parent-entry.rv-parent-entry.is-compact { width:64px; min-width:64px; min-height:64px; }
+body:has(.next-home) .rv-parent-entry.is-compact > span[aria-hidden] { font:30px/1 system-ui; }
+body:has(.next-home dialog[data-green][open]) #parent-entry, .next-home:has(dialog[data-green][open]) > .mute { visibility:hidden; }
+@media (prefers-reduced-motion:no-preference) {
+  html:not(.reduced-motion) .next-home .next-body { transition:transform .14s ease; }
+  html:not(.reduced-motion) .next-place.is-down .next-body { transform:scale(.966); }
 }
-.next-home > .next-more img { width:100%; height:100%; object-fit:contain; }
-.next-home > .next-more.is-down { transform:scale(.94); }
-/* The way back along the valley, across from the way on. On the green the fire house stands there, and it has its own free corner. */
-.next-home > .next-prev { right:auto; left:max(10px, env(safe-area-inset-left)); }
-.next-home[data-stop=bend] > .next-prev { top:86%; }
-@media (orientation:portrait) { .next-home[data-stop=bend] > .next-prev { top:56%; } }
-.next-home > .next-back { top:max(var(--gutter,14px), env(safe-area-inset-top)); left:max(var(--gutter,14px), env(safe-area-inset-left)); }
-.next-home > [hidden] { display:none !important; }
-body:has(.next-home) #parent-entry .rv-parent-entry.is-compact, body:has(.next-home) #parent-entry.rv-parent-entry.is-compact { width:64px; min-width:64px; min-height:64px; }
-#parent-entry.is-set-aside { display:none; }
-
-/* ---- The village green at the end of the path, js/next/square.js ------------------- */
-.next-green { background:none; } .next-green.is-dusk { filter:brightness(.78) sepia(.32) hue-rotate(-14deg) saturate(1.15); }
-/* The elephant looks round the corner of the lane: that is what the arrow is for. */
-.next-peek { --see:clamp(80px,13vmin,130px); position:absolute; z-index:120; right:0; top:calc(66% + clamp(84px,10.8vmin,96px) + 8px); width:var(--see); height:calc(var(--see) * 1.88); margin:0; padding:0; border:0; background:none; overflow:hidden; cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
-.next-peek img { position:absolute; left:0; top:0; width:calc(var(--see) * 2.9); max-width:none; height:auto; transform:scaleX(-1); transform-origin:50% 100%; pointer-events:none; }
-.nsq-hers, .nsq-ghost, .nsq-plinth { position:absolute; margin:0; padding:0; border:0; background:none; cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
-.nsq-body { position:absolute; inset:0; display:block; transform-origin:50% 100%; } .nsq-body > svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; filter:drop-shadow(0 3px 2px #3a2a4a3d); }
-.nsq-hers--sun .nsq-body { transform-origin:50% 50%; } .nsq-hers--sun .nsq-body.is-shining > svg { filter:drop-shadow(0 0 10px #fff3a8) drop-shadow(0 0 26px #ffd23d); }
-.nsq-hers--spider .nsq-body { transform-origin:50% 0; } .nsq-thread { position:absolute; left:calc(50% - 1.5px); bottom:64%; width:3px; height:60vh; border-radius:2px; background:#fffdf6; box-shadow:0 0 0 1px #6a5a7a66; }
-.nsq-hers--spider { overflow:visible; clip-path:inset(-24% -60% -400% -60%); }
-.nsq-peep { position:absolute; left:50%; top:0; width:78%; z-index:-1; clip-path:inset(0 0 52% 0); }
-.nsq-hers--house { isolation:isolate; }
-.nsq-plinth .nsq-body img { position:absolute; left:-15%; bottom:0; width:130%; height:auto; } .nsq-plinth::before { content:''; position:absolute; left:-18%; right:-18%; bottom:-5%; height:16%; border-radius:50%; background:radial-gradient(closest-side,#4a3a6652,#4a3a6600); }
-.nsq-pencil { inset:auto !important; left:32% !important; top:28% !important; width:36% !important; height:36% !important; } .nsq-plinth .nsq-pencil { top:0 !important; }
-.nsq-ghost .nsq-body { animation:nsq-breathe 2.6s ease-in-out infinite; } @keyframes nsq-breathe { 50% { transform:scale(1.07); } } .nsq-ghost.is-hinted .nsq-body { filter:drop-shadow(0 0 4px #fff6c4) drop-shadow(0 0 14px #ffc83d); }
-.nsq-drops { position:absolute; left:50%; bottom:6%; } .nsq-drops i { position:absolute; width:10px; height:13px; border-radius:60% 60% 60% 60%/80% 80% 50% 50%; background:#8fd8f4; border:2px solid #3d8fb5; animation:nsq-drop .75s ease-out both; }
-.nsq-drops i:nth-child(1) { --x:-46px; --y:-52px; } .nsq-drops i:nth-child(2) { --x:-22px; --y:-78px; } .nsq-drops i:nth-child(3) { --x:2px; --y:-60px; } .nsq-drops i:nth-child(4) { --x:26px; --y:-82px; } .nsq-drops i:nth-child(5) { --x:48px; --y:-48px; }
-@keyframes nsq-drop { 0% { transform:none; opacity:0; } 12% { opacity:1; } 60% { transform:translate(var(--x),var(--y)); } 100% { transform:translate(calc(var(--x) * 1.3),20px); opacity:0; } }
-/* On the open green a house needs more than a thin shadow to stand: the ground comes up round its foot. */
-.next-scene--bend .next-place::before { left:-5%; right:-5%; bottom:-4%; height:17%; background:radial-gradient(closest-side,#4a3a667a,#4a3a6640 62%,#4a3a6600); }
-.next-scene--bend .next-place::after { content:''; position:absolute; left:-3%; right:-3%; bottom:-3.2%; height:5.4%; pointer-events:none; border-radius:50%; --turf:#8fbf5a; background:radial-gradient(closest-side,var(--turf) 0 30%,transparent); }
-.is-snowy .next-scene--bend .next-place::after { content:none; } /* on snow it was a white bar across the wheels */
-
-/* The little boat sits in its own bit of water, whichever way up. */
-.next-place--boat::before { left:-7%; right:-7%; bottom:-7%; height:24%; background:radial-gradient(closest-side,#7cc9ec 0 62%,#b9e6f8 63% 78%,#ffffffd9 80% 90%,#fff0); }
-.next-firehouse, .next-stall { position:absolute; left:0; bottom:0; width:100%; height:100%; object-fit:contain; object-position:50% 100%; } .next-stall { height:auto; }
-.next-scene--bend .next-place--fire .next-art { inset:auto; left:12%; bottom:-4%; width:82%; height:auto; } .next-scene--bend .next-place--till .next-art { inset:auto; left:52%; bottom:27%; width:32%; height:auto; }
-.next-place--kitten .next-art:not(.next-cushion) { height:85%; }
-.next-place--kitten .next-cushion { object-position:center bottom; }
-.next-scene--bend .next-place--kitten::after { content:none; }
-.next-stall-toys { position:absolute; left:8%; bottom:26%; width:41%; height:25%; display:flex; align-items:flex-end; justify-content:center; pointer-events:none; } .next-stall-toys img { min-width:0; width:52%; height:100%; margin:0 -3%; object-fit:contain; object-position:50% 100%; } .next-stall-toys canvas { width:52%; min-width:0; margin:0 -2% -4%; }
-.is-night :is(.next-scene--bend, .next-scene--lane, .next-scene--creek) { filter:brightness(.55) saturate(.85); }
-@media (orientation:portrait) and (max-width:600px) { .next-peek { top:auto; bottom:calc(max(16px,env(safe-area-inset-bottom)) + 100px); } }
-@media (max-height:480px) and (orientation:landscape) { .next-peek { top:22%; } }
-
 /* ---- "Try the new Valley", on the usual map and the title ------------------------- */
 .next-sign-wrap { position:absolute; z-index:30; display:flex; flex-direction:column; align-items:flex-end; gap:0; }
 .next-sign-wrap--map { top:max(10px, env(safe-area-inset-top)); left:50%; width:min(520px, 46vw); transform:translateX(-50%); }
@@ -253,7 +88,6 @@ body:has(.next-home) #parent-entry .rv-parent-entry.is-compact, body:has(.next-h
 }
 @media (orientation:portrait) and (max-width:600px) {
   .valley-home:has(.next-sign-wrap) .valley-pan-cue { top:calc(max(var(--gutter),env(safe-area-inset-top)) + 150px); right:max(var(--gutter),env(safe-area-inset-right)); }
-  .next-home > .next-more { top:auto; bottom:max(16px, env(safe-area-inset-bottom)); } .next-home > .next-more .next-post { top:auto; bottom:84%; }
 }
 @media (max-height:480px) and (orientation:landscape) {
   .next-sign-wrap--map { width:min(360px, 46vw); }
@@ -282,357 +116,3 @@ body:has(.next-home) #parent-entry .rv-parent-entry.is-compact, body:has(.next-h
 .next-news-list strong { font-size:18px; }
 .next-news-close { position:absolute; top:-10px; right:-10px; width:64px; height:64px; padding:0; border:0; background:none; cursor:pointer; }
 .next-news-close img { width:100%; height:100%; }
-
-/* ---- Movement (only for those who like it) ---------------------------------------- */
-@media (prefers-reduced-motion:no-preference) {
-  html:not(.reduced-motion) .next-sign { animation:next-sign-in .7s cubic-bezier(.34,1.56,.64,1) .35s both; }
-  html:not(.reduced-motion) .next-sign-shine { animation:next-shine 4.6s ease-in-out 1.4s infinite; }
-  html:not(.reduced-motion) .next-sign-rayna { animation:next-hop 2.3s ease-in-out 1.2s infinite; transform-origin:50% 100%; }
-  html:not(.reduced-motion) .is-lit > .next-body::after { animation:next-glow 3.4s ease-in-out infinite; }
-  html:not(.reduced-motion) .next-caller:not(.is-still) .next-art { animation:next-sway 3.2s ease-in-out infinite; transform-origin:50% 100%; }
-  html:not(.reduced-motion) .next-caller.is-shiver .next-art { animation:next-shiver 2.4s linear infinite; }
-  html:not(.reduced-motion) .next-caller.is-look .next-art { animation:next-look 4.4s ease-in-out infinite; }
-  html:not(.reduced-motion) .next-caller.is-hop .next-art { animation:next-hop 2.3s ease-in-out infinite; }
-  html:not(.reduced-motion) .next-caller.is-sigh .next-art { animation:next-sigh 3.4s ease-in-out infinite; }
-  html:not(.reduced-motion) .next-rain i { animation:next-drip .9s linear calc(var(--n,0) * -.31s) infinite; }
-  @keyframes next-sway { 50% { rotate:2.5deg; translate:0 -2%; } } @keyframes next-sigh { 40%,60% { scale:1.03 .965; } } @keyframes next-look { 0%,30%,100% { transform:none; } 40%,70% { transform:scaleX(-1); } 80% { transform:none; } }
-  @keyframes next-shiver { 0%,60%,100% { translate:0 0; } 64%,72%,80%,88% { translate:1.6% 0; } 68%,76%,84%,92% { translate:-1.6% 0; } } @keyframes next-drip { 0% { transform:none; opacity:0; } 20% { opacity:1; } 100% { transform:translateY(420%); opacity:0; } }
-  html:not(.reduced-motion) .is-lit .next-shop-keeper img { animation:next-bob 2.8s ease-in-out infinite; transform-origin:50% 100%; }
-  html:not(.reduced-motion) .next-wish { animation:next-wish 2.8s ease-in-out infinite; transform-origin:90% 100%; }
-  html:not(.reduced-motion) .is-lit .next-window img { animation:next-wave 5.2s ease-in-out infinite; }
-  html:not(.reduced-motion) .next-more:not(.is-down, .next-prev) { animation:next-nudge 5s ease-in-out 3s infinite; }
-  html:not(.reduced-motion) .next-scene--lane.is-here .next-peek img { animation:next-peek-in .6s cubic-bezier(.3,1.3,.5,1) .7s backwards, next-peek 8s ease-in-out 1.6s infinite; } @keyframes next-peek-in { from { translate:36% 0; } } @keyframes next-peek { 0%,34%,100% { translate:0 0; rotate:0deg; } 6% { rotate:-4deg; } 13% { rotate:4deg; } 20% { rotate:-3deg; } 27% { rotate:0deg; } 44%,88% { translate:9% 0; } }
-  html:not(.reduced-motion) .nsq-hers--balloon .nsq-body > svg { animation:nsq-bob 5s ease-in-out infinite alternate; } @keyframes nsq-bob { from { translate:0 -4%; rotate:-3deg; } to { translate:3% 5%; rotate:4deg; } } html:not(.reduced-motion) .nsq-hers--sun .nsq-body > svg { animation:nsq-turn 40s linear infinite; } @keyframes nsq-turn { to { rotate:360deg; } }
-}
-@keyframes next-sign-in { from { opacity:0; translate:0 -40px; } }
-@keyframes next-shine { 0% { background-position:-160% 0; } 34%,100% { background-position:260% 0; } }
-@keyframes next-hop { 0%,58%,100% { translate:0 0; } 70% { translate:0 -9%; } 82% { translate:0 0; } 90% { translate:0 -4%; } }
-@keyframes next-glow { 50% { opacity:.55; transform:scale(1.05); } }
-@keyframes next-bob { 50% { translate:0 -4%; rotate:2deg; } }
-@keyframes next-wish { 0%,60%,100% { transform:none; } 72% { transform:scale(1.12) rotate(-3deg); } 84% { transform:scale(.98); } }
-@keyframes next-wave { 0%,62%,100% { rotate:0deg; } 72% { rotate:-8deg; } 84% { rotate:6deg; } }
-@keyframes next-nudge { 0%,82%,100% { translate:0 0; } 88% { translate:9px 0; } 94% { translate:-2px 0; } }
-
-/* The music treehouse. A painted room covers the plank walls when it is there. */
-.next-music { position:absolute; inset:0; overflow:hidden; touch-action:none; user-select:none; -webkit-user-select:none;
-  background:
-    radial-gradient(ellipse 70% 60% at 50% 40%, #ffe9b84d, #ffe9b800 70%),
-    repeating-linear-gradient(90deg, #7a4a2622 0 3px, transparent 3px 118px),
-    repeating-linear-gradient(90deg, transparent 0 236px, #8a562c1f 236px 354px),
-    linear-gradient(#c98f56, #b97b45 62%, #a5693a); }
-.next-music-painting { position:absolute; left:50%; bottom:0; width:max(100vw,150vh); aspect-ratio:3/2; transform:translateX(-50%); }
-.next-music-room { position:absolute; inset:0; width:100%; height:100%; }
-.next-music-room.is-tall { display:none; }
-.next-music-piano, .next-music-player { position:absolute; margin:0; padding:0; border:0; background:none; cursor:pointer; touch-action:none; -webkit-tap-highlight-color:transparent; }
-.next-music img { pointer-events:none; -webkit-user-drag:none; }
-.next-music-piano { left:max(8.4%, calc(50% - 50vw + 10px)); bottom:47.4%; width:14.4%; aspect-ratio:1; filter:drop-shadow(0 6px 6px #3b210c66); }
-.next-music-piano img { width:100%; height:100%; object-fit:contain; border-radius:20%; }
-.next-music-piano.is-down { filter:brightness(1.06) drop-shadow(0 0 22px #ffe07a); }
-.next-music-cat { position:absolute; z-index:1; left:50%; bottom:54.2%; transform:translateX(-50%); width:13.5%; height:14%; object-fit:contain; object-position:50% 100%; filter:drop-shadow(0 4px 4px #3b210c55); }
-.next-music-band { position:absolute; inset:0; pointer-events:none; }
-.next-music-player { pointer-events:auto; bottom:2%; width:22%; height:39%; }
-.next-music-player::before { content:''; position:absolute; left:14%; right:14%; bottom:-2%; height:9%; border-radius:50%; background:radial-gradient(closest-side,#3b210c66,#3b210c00); }
-.next-music-player > img:first-child { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; object-position:50% 100%; }
-.next-music-player--ba { left:3%; } .next-music-player--dada { left:27%; } .next-music-player--mama { left:51%; } .next-music-player--veer { left:75%; height:33%; }
-.next-music-prop { position:absolute; left:20%; bottom:-4%; width:60%; height:40%; object-fit:contain; transform-origin:50% 100%; filter:drop-shadow(0 4px 4px #3b210c55); }
-svg.next-music-prop { left:8%; width:84%; height:34%; }
-.next-music-prop--xylophone { left:2%; bottom:-7%; width:96%; height:44%; }
-.next-music-note { position:absolute; left:50%; top:4%; width:42px; height:42px; }
-/* Who is playing: a pool of their own colour opens on the floor under them, every beat the same. */
-.next-music-player { isolation:isolate; }
-.next-music-glow { position:absolute; z-index:-1; left:-17%; right:-17%; bottom:-11%; height:33%; border-radius:50%; opacity:0; pointer-events:none;
-  background:radial-gradient(closest-side, #fffdf0 0 14%, var(--who) 52%, #fff7d6 60%, var(--who) 68%, transparent 100%); }
-.next-music-player.is-playing .next-music-glow { animation:next-music-glow .5s ease-out; }
-@keyframes next-music-glow { 0% { opacity:0; transform:scale(.55); } 16% { opacity:1; transform:scale(1.05); } 62% { opacity:.92; transform:scale(1); } 100% { opacity:0; transform:scale(1.14); } }
-/* Mama's rest and play pictures are the same one, so her trumpet rings instead. */
-.next-music-toot { position:absolute; width:0; height:0; pointer-events:none; }
-.next-music-toot::before, .next-music-toot::after { content:''; position:absolute; left:0; top:0; width:40px; height:40px; margin:-20px; box-sizing:border-box; border-radius:50%; border:6px solid #ffd24a; box-shadow:0 0 0 2px #7a4a1e, inset 0 0 0 2px #7a4a1e; opacity:0; }
-.next-music-player.is-playing .next-music-toot::before { animation:next-music-toot .46s ease-out; }
-.next-music-player.is-playing .next-music-toot::after { animation:next-music-toot .46s ease-out .1s; }
-@keyframes next-music-toot { 0% { opacity:1; transform:scale(.3); } 70% { opacity:.9; } 100% { opacity:0; transform:translate(56px,-22px) scale(2.2); } }
-/* The pictures of one person are framed differently: these keep them one size as they change pose. */
-.next-music-player[data-pose="play"] > img:first-child { inset:auto auto calc(var(--play-drop,0) * -1%) calc((1 - var(--play-grow,1)) * 50%); width:calc(var(--play-grow,1) * 100%); height:calc(var(--play-grow,1) * 100%); }
-.next-music-player[data-pose="happy"] > img:first-child { inset:auto auto calc(var(--happy-drop,0) * -1%) calc((1 - var(--happy-grow,1)) * 50%); width:calc(var(--happy-grow,1) * 100%); height:calc(var(--happy-grow,1) * 100%); }
-.next-music-player--veer { --play-grow:1.38; --play-drop:8; --happy-grow:1.32; --happy-drop:0; }
-/* The board in the middle of the band: whose turn it is, and her tune as a row of their faces. */
-.next-music-board { position:absolute; z-index:3; left:25%; right:2.5%; top:45.5%; height:12.6%; display:flex; align-items:center; justify-content:center; gap:1.6%; pointer-events:none; } .next-music-board[hidden] { display:none; }
-.next-music-badge { position:relative; flex:none; height:118%; aspect-ratio:1; margin:0; padding:0; border-radius:50%; border:5px solid #4b2c1a; background:#bfe6ff; box-shadow:0 6px 0 #4b2c1a; box-sizing:border-box; pointer-events:auto; cursor:pointer; touch-action:none; transition:background .2s; -webkit-tap-highlight-color:transparent; }
-.next-music-badge img { position:absolute; inset:7%; width:86%; height:86%; object-fit:contain; transition:opacity .2s; } .next-music-badge img { opacity:0; } .next-music[data-phase=listen] .is-ear, .next-music:is([data-phase=did],[data-phase=picked],[data-phase=dance]) .is-star { opacity:1; }
-.next-music[data-phase=turn] .next-music-badge, .next-music[data-phase=pick] .next-music-badge { background:#ffd95e; animation:next-music-call .9s ease-in-out infinite; } .next-music[data-phase=turn] .is-hand, .next-music[data-phase=pick] .is-hand { opacity:1; }
-@keyframes next-music-call { 0%,100% { scale:1; } 50% { scale:1.1; } }
-.next-music-row { display:flex; align-items:center; gap:10px; height:100%; min-width:0; padding:0 14px; border-radius:999px; background:#fffaf0; border:5px solid #4b2c1a; box-shadow:0 6px 0 #c98a5a; box-sizing:border-box; } .next-music-row:empty { visibility:hidden; }
-.next-music-token { position:relative; flex:0 1 auto; height:82%; aspect-ratio:1; min-width:0; margin:0; padding:0; border-radius:50%; border:4px dashed #b48a68; background:#f3e6d2; box-sizing:border-box; pointer-events:auto; touch-action:none; cursor:pointer; -webkit-tap-highlight-color:transparent; }
-.next-music-token img { width:100%; height:100%; object-fit:contain; opacity:.62; transition:opacity .15s; } .next-music-token svg { position:absolute; inset:16%; width:68%; height:68%; opacity:0; transition:opacity .15s; }
-.next-music-token.is-shut { background:#e6d2ee; } .next-music-token.is-shut img { opacity:0; } .next-music-token.is-shut svg { opacity:.75; }
-.next-music-token.is-right { background:var(--who); border:4px solid #4b2c1a; box-shadow:0 0 0 4px #ffd95e; } .next-music-token.is-right img, .next-music[data-phase=listen] .next-music-token img { opacity:1; } .next-music[data-phase=listen] .next-music-token.is-shut img { opacity:0; }
-.next-music-token.is-next { border:5px solid #ff9d1f; background:#fff; animation:next-music-next .7s ease-in-out infinite alternate; } .next-music-token.is-next img { opacity:1; } .next-music-token.is-next.is-shut img { opacity:0; } @keyframes next-music-next { from { scale:1; } to { scale:1.16; } }
-.next-music-token.is-plus { background:#ffd95e; border:4px dashed #4b2c1a; animation:next-music-next .6s ease-in-out infinite alternate; } .next-music-token.is-plus img { opacity:.9; }
-.next-music-flying { position:absolute; z-index:6; object-fit:contain; pointer-events:none; } .next-music-star { position:absolute; z-index:7; width:44px; height:44px; pointer-events:none; }
-.next-music-badge.is-again { height:88%; background:#bfe6ff !important; animation:none !important; } .next-music-badge.is-again[hidden] { display:none; } .next-music-badge.is-again .is-ear { opacity:1 !important; }
-.next-music.is-shown[data-phase=turn] .next-music-player:not(.is-wanted) .next-music-glow { opacity:.18; } .next-music.is-shown .next-music-player.is-wanted .next-music-glow { opacity:1; animation:next-music-call .8s ease-in-out infinite; }
-/* While the band plays the room is dim and only whoever plays is in the light. */
-.next-music-painting::after { content:''; position:absolute; inset:0; background:#2b1550; opacity:0; transition:opacity .35s; pointer-events:none; } .next-music[data-phase=listen] .next-music-painting::after { opacity:.42; }
-.next-music[data-phase=listen] .next-music-player { opacity:.55; transition:opacity .16s; } .next-music[data-phase=listen] .next-music-player.is-playing { opacity:1; }
-.next-music[data-phase=turn] .next-music-glow, .next-music[data-phase=pick] .next-music-glow { opacity:.8; }
-.next-music[data-phase=dance] .next-music-painting::after { inset:-60%; opacity:.5; background:repeating-conic-gradient(#ff5fa2 0 15deg,#ffe066 0 30deg,#5fd3ff 0 45deg,#b58cff 0 60deg); animation:next-music-disco 9s linear infinite; } .next-music[data-phase=dance] .next-music-glow { opacity:.95; } @keyframes next-music-disco { to { rotate:360deg; } } @media (prefers-reduced-motion:reduce) { .next-music-painting::after, .next-music-badge, .next-music-token { animation:none !important; } }
-@media (prefers-reduced-motion: reduce) { .next-music-player.is-playing .next-music-glow { animation:none; opacity:.95; } .next-music-toot::before, .next-music-toot::after { animation:none !important; } }
-html.reduced-motion .next-music-player.is-playing .next-music-glow { animation:none; opacity:.95; }
-html.reduced-motion .next-music-toot::before, html.reduced-motion .next-music-toot::after { animation:none !important; }
-@media (orientation:portrait) {
-  .next-music-painting { width:max(100vw,66.667vh); aspect-ratio:2/3; }
-  .next-music-room.is-tall { display:block; } .next-music-room.is-wide { display:none; }
-  .next-music-piano { left:max(7.5%, calc(50% - 50vw + 10px)); bottom:53.2%; width:21%; }
-  .next-music-board { left:29%; right:2%; top:37%; height:8.4%; } .next-music-row { gap:6px; padding:0 9px; }
-  .next-music-cat { left:62%; bottom:63.2%; width:24%; height:9%; }
-  .next-music-player { width:44%; height:26%; }
-  .next-music-player--ba { left:4%; bottom:27%; } .next-music-player--dada { left:52%; bottom:27%; }
-  .next-music-player--mama { left:4%; bottom:.8%; height:25%; } .next-music-player--veer { left:52%; bottom:1.4%; height:22%; }
-}
-
-/* ---- The party she is putting together, small (js/next/party/mini.js) ----------------- */
-.next-party-door { position:absolute; margin:0; padding:0; border:0; background:none; cursor:pointer; touch-action:none; -webkit-tap-highlight-color:transparent; border-radius:18px; }
-.next-party-door::before { content:''; position:absolute; left:2%; right:2%; bottom:-3%; height:13%; border-radius:50%; background:radial-gradient(closest-side,#4a3a6652,#4a3a6600); }
-.next-party-door .next-body { position:absolute; left:50%; bottom:0; height:100%; width:auto; aspect-ratio:640/592; translate:-50% 0; transform-origin:50% 96%; }
-.next-party-door.is-hinted .next-body, .next-party-door:has(.npm.is-ready) .next-body { filter:drop-shadow(0 0 4px #fff6c4) drop-shadow(0 0 14px #ffc83d); }
-.npm, .npm-spot, .npm-row, .npm-lantern, .npm-rocket, .npm-panel, .npm-banner, .npm-empty { position:absolute; display:block; } .npm { inset:0; } .npm-stage { position:absolute; inset:0; width:100%; height:100%; }
-.npm-empty { inset:0; } .npm-empty svg { width:100%; height:100%; display:block; overflow:visible; } .npm-ghost .is-open { fill:none !important; } .npm-ghost path, .npm-ghost circle { fill:#fffaf0cc; stroke:#8a5a3c; stroke-width:6; stroke-dasharray:11 9; stroke-linecap:round; stroke-linejoin:round; }
-.npm-host { position:absolute; object-fit:contain; object-position:50% 100%; } .npm-spot--cone { left:35%; width:28%; bottom:47%; aspect-ratio:1; } .npm-spot--tune { left:9%; right:9%; top:5%; height:21%; } .npm-spot--word { left:15.5%; right:15.5%; top:-13%; aspect-ratio:459/151; }
-.npm-balloons { position:absolute; left:-6%; top:6%; width:22%; transform-origin:50% 100%; } .npm-balloons.is-right { left:auto; right:-6%; top:11%; width:20%; scale:-1 1; } .is-night .npm-balloons { opacity:.85; }
-@media (prefers-reduced-motion:no-preference) { html:not(.reduced-motion) .npm-balloons { animation:npm-sway 3.4s ease-in-out infinite; } html:not(.reduced-motion) .npm-balloons.is-right { animation-delay:-1.5s; } @keyframes npm-sway { 0%,100% { rotate:-5deg; } 50% { rotate:6deg; } } }
-.npm-row { inset:0; display:flex; justify-content:space-around; } .npm-lantern { position:relative; flex:0 1 12%; height:100%; } .npm-lantern:nth-child(even) { top:16%; } .npm-lantern img { width:100%; height:auto; display:block; } .npm-lantern b { position:absolute; left:2%; right:2%; top:12%; width:96%; aspect-ratio:1; border-radius:50%; } .npm-lantern.is-lit b { background:var(--who); mix-blend-mode:multiply; }
-.npm-banner { inset:0; } .npm-banner img { width:100%; height:100%; } .npm-banner .npm-empty { left:42%; right:42%; top:20%; bottom:0; }
-[data-party=newyear] .npm-host { left:-1%; bottom:14%; height:56%; width:32%; } [data-party=newyear] .npm-spot--picture { right:1%; bottom:9%; width:33%; aspect-ratio:332/479; } .npm-rocket, .npm-rocket > img { position:absolute; inset:0; width:100%; height:100%; } .npm-panel { left:22.6%; top:24.5%; width:56.5%; height:51.5%; display:grid; place-items:center; } .npm-panel > .npm-empty { inset:24% 12%; }
-[data-party=chellar] .npm-host { left:16%; bottom:29%; height:34%; width:36%; } [data-party=chellar] .npm-spot--word { left:2%; right:auto; top:auto; bottom:9%; width:66%; aspect-ratio:1.81; } [data-party=chellar] .npm-spot--cone { left:62%; width:30%; bottom:20%; }
-.npm-box, .npm-box > img { position:absolute; inset:0; width:100%; height:100%; display:block; } .npm-letters { position:absolute; left:29%; right:29%; top:43%; bottom:13%; display:flex; justify-content:center; } .npm-letters i { height:100%; aspect-ratio:1; min-width:0; flex:0 1 auto; } .npm-letters svg { height:100%; width:100%; display:block; }
-[data-party=uttarayan] .npm-host { left:4%; bottom:13%; height:58%; width:36%; } [data-party=uttarayan] .npm-spot--kite { right:4%; top:-10%; width:46%; aspect-ratio:1; } [data-party=uttarayan] .npm-spot--word { left:40%; right:6%; top:42%; height:22%; aspect-ratio:auto; } [data-party=uttarayan] .npm-spot--bag { right:4%; width:29%; bottom:12%; aspect-ratio:1; }
-.npm-flags { position:absolute; inset:0; display:flex; justify-content:space-between; } .npm-flag { flex:0 0 23%; aspect-ratio:1; border-radius:16%; background:var(--cloth); border:1.5px solid #6a3a24; box-sizing:border-box; display:block; } .npm-flag:nth-child(even) { translate:0 22%; } .npm-flag svg { width:100%; height:100%; display:block; } .npm-flag.is-blank { background:#fffaf0cc; border:1.5px dashed #8a5a3c; }
-[data-party=bear] .npm-host { right:-2%; bottom:10%; height:46%; width:34%; } [data-party=bear] .npm-spot--picture { left:33%; width:32%; bottom:47%; aspect-ratio:1; } [data-party=bear] .npm-spot--bag { left:3%; width:29%; bottom:12%; aspect-ratio:1; }
-/* What she made (js/next/party/things.js): on the stage here, at the party, and on its way
-   out through a room's door, so these few rules are always loaded. */
-.pt { position:relative; display:block; width:100%; aspect-ratio:1; } .pt svg { display:block; width:100%; height:100%; overflow:visible; }
-.pt--word { aspect-ratio:459/151; } .pt--word > img { position:absolute; inset:0; width:100%; height:100%; } .pt-letters { position:absolute; left:6%; right:6%; top:32%; bottom:10%; display:flex; justify-content:center; } .pt-letters i { height:100%; aspect-ratio:1; min-width:0; flex:0 1 auto; }
-.pt--tune { display:flex; align-items:center; justify-content:center; gap:4%; } .pt--tune i { flex:0 1 16%; aspect-ratio:5/6; border-radius:46% 46% 50% 50%; border:2px solid #4a2f22; background:radial-gradient(circle at 50% 44%,#fffdf2 0 9%,var(--who) 64%); }
-.pt-stack { position:absolute; inset:0; --base-h:42%; --first:33%; } .pt-stack[data-base=cup] { --base-h:29%; --first:21%; } .pt-stack[data-base=cocoa] { --base-h:44%; --first:36%; } .pt-stack[data-base=kulfi] { --base-h:72%; }
-.pt-stack img { position:absolute; left:50%; transform:translateX(-50%); } .pt-base { width:39%; height:var(--base-h); bottom:1%; } .pt-stack:is([data-base=cup],[data-base=cocoa]) .pt-base { width:56%; }
-.pt-scoop { width:49%; height:24%; bottom:calc(var(--first) + var(--level) * 13%); } .pt-top { width:24%; height:18%; bottom:calc(var(--first) + var(--layers) * 13% + 5%); } .pt-swirl { width:58%; height:45%; bottom:calc(var(--first) - 5%); object-fit:contain; object-position:50% 100%; }
-.pt--kite canvas, .pt--kite svg { width:100%; height:100%; display:block; }
-.pt--bag { display:grid; place-items:center; } .pt-bag { position:relative; display:block; height:100%; aspect-ratio:326/358; } .pt-bag img { width:100%; height:100%; } .pt-bag canvas { position:absolute; }
-.next-flying { position:absolute; z-index:160; pointer-events:none; filter:drop-shadow(0 0 3px #fff) drop-shadow(0 6px 8px #4a2f4a55); }
-/* At night her own lanterns stay lit. */
-.is-night .next-party-door .next-body { filter:none; }
-.is-night .npm > :not(.npm-spot--tune) { filter:brightness(.68) saturate(.95); }
-.is-night .npm-lantern.is-lit { filter:brightness(1.12) drop-shadow(0 0 5px var(--who)); }
-
-/* Her words, out in the valley (js/next/words-about.js): on the boat, and on Daddy's back. */
-.next-sign-on { position:absolute; height:auto; transform:translate(-50%,-50%); pointer-events:none; filter:drop-shadow(0 2px 2px #4a3a6640); }
-.next-boat-box { position:absolute; left:50%; bottom:0; height:100%; max-width:100%; aspect-ratio:479/470; transform:translateX(-50%); pointer-events:none; }
-.next-daddy { position:absolute; margin:0; padding:0; border:0; background:none; cursor:pointer; touch-action:none; -webkit-tap-highlight-color:transparent; }
-.next-daddy::before { content:''; position:absolute; left:10%; right:10%; bottom:-3%; height:11%; border-radius:50%; background:radial-gradient(closest-side,#4a3a6652,#4a3a6600); }
-.next-daddy .next-body { left:50%; right:auto; height:100%; aspect-ratio:460/640; translate:-50% 0; } .next-daddy-turn { position:absolute; inset:0; }
-.next-daddy-pic { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; object-position:50% 100%; } .next-daddy-pic[hidden], .next-sign-on[hidden] { display:none; }
-.next-window.is-changed img { left:2%; width:96%; top:auto; bottom:3%; height:92%; object-position:50% 100%; }
-.is-night .next-daddy { visibility:hidden; }
-[data-party=chellar] .next-stage-who { display:none; }
-/* On the stage, and round the bend: whose house it is, what the cake says, and the arrow that tells her there is something of hers there. */
-.next-stage-who { position:absolute; left:49%; translate:-50% 0; bottom:15%; height:34%; width:auto; max-width:42%; object-fit:contain; object-position:50% 100%; filter:drop-shadow(0 2px 2px #4a3a6640); }
-.next-house, .next-cake { position:absolute; margin:0; padding:0; border:0; background:none; cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
-.next-house .next-body, .next-cake .next-body { position:absolute; inset:0; } .next-house-pic, .next-cake-pic { position:absolute; inset:0; width:100%; height:100%; }
-.next-house-who { position:absolute; left:42%; bottom:-6%; height:78%; width:auto; max-width:70%; object-fit:contain; transform-origin:50% 100%; } .next-cake-hole { position:absolute; left:0; right:0; bottom:55%; height:120%; overflow:hidden; pointer-events:none; }
-.next-cake-who { position:absolute; left:50%; bottom:0; height:84%; max-width:80%; object-fit:contain; translate:-50% 0; transform-origin:50% 100%; } .next-house-who[hidden], .next-cake-who[hidden] { display:none; }
-.next-cake::before { content:''; position:absolute; left:4%; right:4%; bottom:-6%; height:18%; border-radius:50%; background:radial-gradient(closest-side,#4a3a6652,#4a3a6600); }
-.next-post { position:absolute; left:50%; top:86%; width:104%; height:auto; transform:translateX(-50%) rotate(-4deg); display:none; pointer-events:none; } .next-home[data-at="1"] .next-post.for-1, .next-home[data-at="2"] .next-post.for-2 { display:block; }
-html:not(.reduced-motion) .next-daddy.is-stepping .next-body { animation:next-step .62s ease-in-out infinite; transform-origin:50% 100%; }
-@keyframes next-step { 0%,100% { transform:rotate(-3deg); } 25%,75% { transform:translateY(-3.5%); } 50% { transform:rotate(3deg); } }
-
-/* ---- What she made last, on a pedestal across from Ba's house: js/next/hers.js ------ */
-.next-hers, .next-again { position:absolute; margin:0; padding:0; border:0; background:none; cursor:pointer; touch-action:none; -webkit-tap-highlight-color:transparent; border-radius:20px; }
-.next-hers::before, .next-again::before { content:''; position:absolute; left:-4%; right:-4%; bottom:-3%; height:13%; border-radius:50%; background:radial-gradient(closest-side,#4a3a6652,#4a3a6600); pointer-events:none; }
-.next-hers-stone { position:absolute; left:0; bottom:0; width:100%; height:auto; }
-.next-hers-made { position:absolute; left:9%; width:82%; bottom:32%; aspect-ratio:1; display:block; } .next-hers-made > svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; translate:0 var(--sit,0); filter:drop-shadow(0 3px 2px #3a2a4a3d); }
-.next-hers-made.is-cake { left:4%; width:92%; bottom:33%; aspect-ratio:1200/725; } .next-hers-made.is-door { left:0; width:100%; bottom:30%; aspect-ratio:640/506; }
-.next-hers-made > span, .next-hers-fly > span { inset:0; pointer-events:none; }
-.next-hers-fly { position:absolute; z-index:130; pointer-events:none; transform-origin:50% 50%; filter:drop-shadow(0 7px 8px #4a2f4a40); } .next-hers-fly > svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
-:is(.next-hers, .next-again).is-hinted .next-body { filter:drop-shadow(0 0 4px #fff6c4) drop-shadow(0 0 14px #ffc83d); }
-
-/* ---- Where she can ask for her big laughs again, by the water: js/next/again.js ------ */
-.next-wool { position:absolute; inset:0; } .next-wool.is-rolling { inset:auto; z-index:125; pointer-events:none; filter:drop-shadow(0 6px 5px #4a2f4a40); } .next-wool > * { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
-.next-again-in { position:absolute; left:11%; right:11%; top:7%; bottom:1%; border-radius:50% 50% 0 0 / 30% 30% 0 0; overflow:hidden; background:linear-gradient(#5b3a6b,#8a5b86 70%,#b98aa4); }
-.next-again-ladoo { position:absolute; left:13%; width:33%; top:27%; } .next-again-in::before { content:''; position:absolute; left:calc(29.5% - 1px); top:0; width:2px; height:28%; background:#fff3dc; }
-.next-again-daddy { position:absolute; right:-7%; width:112%; top:33%; transform-origin:100% 60%; } .next-again-daddy.is-out, .next-scene--creek:has(.next-daddy) .next-again-daddy { display:none; }
-@media (prefers-reduced-motion:no-preference) { html:not(.reduced-motion) .is-here .next-again-daddy { animation:next-again-peep 7s ease-in-out 1.2s infinite; } @keyframes next-again-peep { 0%,56%,100% { translate:0 0; rotate:0deg; } 20% { translate:-3% -2%; rotate:2deg; } 62%,86% { translate:104% 0; } } }
-
-/* The party that is the thing to do is the biggest thing on the path, and the present in it cannot keep still: somebody is in there. */
-.next-party-door.is-lit .next-body { scale:1.06; }
-.npm-eyes { display:none; } .is-lit .npm-eyes { display:block; position:absolute; left:23%; width:54%; top:7%; height:27%; overflow:hidden; } .npm-eyes i { position:absolute; top:12%; width:36%; aspect-ratio:1; border-radius:50%; background:radial-gradient(circle at 50% 54%,#1d1420 0 27%,#ffc93d 30% 72%,#1d1420 76%); } .npm-eyes i:first-child { left:6%; } .npm-eyes i:last-child { right:6%; }
-@media (prefers-reduced-motion:no-preference) {
-  html:not(.reduced-motion) .is-lit .npm-spot--bag:not(.is-empty) { animation:npm-wiggle 3.6s ease-in-out infinite; transform-origin:50% 100%; } @keyframes npm-wiggle { 0%,40%,100% { rotate:0deg; translate:0 0; } 46% { rotate:-7deg; } 52% { rotate:6deg; } 58% { rotate:-5deg; translate:0 -7%; } 64% { rotate:4deg; translate:0 0; } 70% { rotate:0deg; } }
-  html:not(.reduced-motion) .is-lit .npm-eyes i { animation:npm-peek 3.6s ease-in-out infinite; } @keyframes npm-peek { 0%,34%,96%,100% { translate:0 130%; } 44%,58% { translate:0 0; scale:1 1; } 61% { scale:1 .1; } 64%,88% { translate:0 0; scale:1 1; } }
-}
-
-/* One counter with its waiting guest, one temple and one visible road. */
-.next-place--shop .next-customer {
-  left:91%; top:52%; width:33%; height:49%; z-index:3;
-}
-.next-place--shop .next-customer .next-art { transform:scaleX(-1); }
-.next-place--shop .next-wish { left:auto; right:-9%; border-radius:50% 50% 50% 10%; transform:translateY(-8%); }
-.next-home[data-page=phone] .next-place--shop .next-wish { right:15%; top:-27%; }
-.next-place--ba .next-sanctum { filter:drop-shadow(0 5px 3px #53302755); }
-.next-place--ba .next-host {
-  position:absolute; left:83%; top:49%; width:28%; height:55%; object-fit:contain;
-  object-position:center bottom; filter:drop-shadow(0 4px 2px #4a24182b);
-}
-.next-place--ba .next-lamp {
-  position:absolute; width:33%; height:32%; bottom:-3%; left:32%;
-  filter:drop-shadow(0 2px 3px #84330345);
-}
-.next-place--ba .next-lamp img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
-.next-place--ba .next-lamp::before {
-  content:""; position:absolute; left:30%; top:-48%; width:112%; height:132%;
-  background:radial-gradient(closest-side,#fff7afed,#ffbc337a 41%,#ff9c3200 99%); mix-blend-mode:screen;
-}
-#app .next-home .next-more.control-disc { overflow:visible; }
-.next-home .next-more .next-signpost {
-  position:absolute; left:14%; bottom:90%; width:72%; height:81%;
-  display:flex; align-items:flex-end; justify-content:center; transform:rotate(6deg);
-  filter:drop-shadow(0 2px 1px #50271942);
-}
-.next-home .next-more .next-signpost img {
-  width:100%; height:100%; max-width:100%; max-height:100%; object-fit:contain; object-position:center bottom;
-}
-@media (max-height:500px) and (orientation:landscape) {
-  #app .next-home[data-stop=bend] > .next-prev { top:auto; bottom:max(11px,env(safe-area-inset-bottom)); }
-  .next-home > .next-more { --disc-w:clamp(66px,19vmin,79px); }
-  .next-home .next-more .next-signpost { bottom:92%; width:66%; left:17%; height:65%; }
-}
-@media (orientation:portrait) {
-  .next-place--ba .next-host { left:78%; }
-  .next-place--shop .next-customer { left:88%; }
-  .next-home .next-more .next-signpost { height:60%; }
-}
-@media (prefers-reduced-motion:no-preference) {
-  html:not(.reduced-motion) .next-lamp::before { animation:valley-wick 2.8s ease-in-out alternate infinite; }
-  html:not(.reduced-motion) .next-more:not(.is-down,.next-prev) { animation-iteration-count:2; }
-  @keyframes valley-wick { from { opacity:.65; transform:scale(.84) } to {opacity:1; transform:scale(1.1)} }
-}
-
-@media (orientation:landscape) and (min-aspect-ratio:7/4) {
-  .next-music .next-music-piano { left:13%; bottom:min(45%,55vh); width:clamp(78px,26vh,138px); }
-  .next-music-board { height:max(59px,13.2vh); top:41%; right:1.5%; left:22%; }
-  .next-music-row { padding:0 9px; gap:6px; border-width:3px; }
-  .next-music-token { height:88%; min-width:44px; border-width:3px; }
-  .next-music-badge { height:98%; border-width:3px; }
-}
-
-/* The piano unfolds at the foot of the treehouse. The two hands own the
-   whole key rail, even when the player slides across a seam. */
-.next-music.at-keys :is(.next-music-band,.next-music-board,.next-music-piano,.next-hand),
-.next-music.at-keys .next-music-painting::after { display:none; }
-.next-music.at-keys > :is(.way-back,.mute) { z-index:5; }
-.kp-player { position:absolute; inset:0; z-index:3; touch-action:none; pointer-events:auto;
-  background:linear-gradient(#4b22204a,#602c190b 36%,#461c1290); }
-.kp-player button { padding:0; border:0; cursor:pointer; background:none; color:inherit; touch-action:none;
-  -webkit-tap-highlight-color:transparent; font:inherit; outline-offset:3px; }
-.kp-player button:focus-visible { outline:4px solid #ffdc4d; }
-.kp-player img { object-fit:contain; }
-.kp-wood { position:absolute; left:3%; width:94%; bottom:4%; height:54%; box-sizing:border-box;
-  padding:clamp(15px,3.9vh,32px) 2.2% clamp(10px,2.4vh,20px);
-  border:3px solid #55282a; border-radius:3.4vmin;
-  background:repeating-linear-gradient(-4deg,#491e1000 0px,#42171214 4px,#e7771911 9px,#af441210 16px),
-    linear-gradient(#c7713e,#8e3824 18%,#a64c27 68%,#65221f);
-  box-shadow:0 1.35vmin 0 #471819,0 2.5vmin 2vmin #341e24ae,inset 0 0 0 2px #ffcc73,inset 0 4px 0 #ffeebb80; }
-.kp-wood::before { content:''; position:absolute; top:1.2%; left:3%; right:3%; height:7%;
-  border-bottom:2px solid #f9c477aa; background:radial-gradient(ellipse closest-side,#fbc578 40%,transparent 53%) center / 4% 65% repeat-x; }
-.kp-keys { position:relative; display:flex; align-items:stretch; height:100%; border-radius:1.3vmin;
-  background:#472723; box-shadow:0 -5px 0 #a31c36,0 -8px 0 #461719,0 4px 5px #481814,0 7px 0 #471c19; }
-.kp-player .kp-ivory { position:relative; width:12.5%; height:100%; border-radius:.5vmin .5vmin 1.5vmin 1.5vmin;
-  border:1px solid #784534; border-top:none; color:#693228; line-height:1;
-  background:linear-gradient(#c48c5a,#ffedc5 10%,#fffae0 37%,#fffff7 88%,#fbe8bd 96%,#d39756 97%);
-  box-shadow:inset 2px -1.1vmin 0 #e9c692,inset -3px 0 0 #fff9e8,inset 0 0 8px #cb985888; }
-.kp-ivory img,.kp-swar { position:absolute; left:0; width:100%; line-height:1.1; }
-.kp-ivory img { bottom:18%; height:28%; filter:drop-shadow(0 2px 1px #923a2422); }
-.kp-ivory.is-hers img { height:32%; bottom:16%; }
-.kp-swar { bottom:4.6%; color:#793e29; font-size:clamp(16px,3.6vmin,32px); font-weight:900; }
-.kp-player .kp-black { position:absolute; left:0; top:0; z-index:1; height:53%; transform:translateX(-50%); width:6.8%; min-width:46px;
-  border:2px solid #2c1a21; border-radius:0 0 1vmin 1vmin; color:#efe4d1; text-align:center;
-  background:linear-gradient(105deg,#23161e,#53414a 13%,#35232c 38%,#24202a 84%,#4e4146 88%);
-  box-shadow:0 1vmin 0 #1e121c,0 1.6vmin 1.4vmin #602e2499,inset 0 -.7vmin 0 #685247;
-  font-size:clamp(13px,2.2vmin,20px); font-weight:800; display:grid; place-items:end center; padding-bottom:1vmin; }
-.kp-ivory.is-down,.kp-ivory.is-hint { background:linear-gradient(#c36e30,#ffd55d 36%,#fff898); }
-.kp-player .kp-black:is(.is-down,.is-hint) { background:linear-gradient(#444648,#18898a,#235860); }
-.kp-keys .is-down { translate:0 .9vmin; scale:1 .99; }
-.kp-keys .is-hint::before { content:''; position:absolute; inset:0; border:4px solid #27a78a; border-radius:inherit; }
-.kp-cat,.kp-bear { position:absolute; bottom:56.6%; width:16%; height:26%; object-position:50% 100%; filter:drop-shadow(0 4px 3px #581e2c55); }
-.kp-cat { left:6%; } .kp-bear { right:6%; }
-.kp-card { position:absolute; top:5%; left:29%; width:42%; height:30%; display:grid; grid-template-rows:39% 60%; box-sizing:border-box;
-  padding:1vh 1.1vw 1.5vh; background:linear-gradient(7deg,#f6cc86,#fff4d2 44%,#fff7da 70%,#ffe8b8);
-  border:2px solid #84431e; box-shadow:0 5px 0 #733628,0 9px 8px #52271a55,inset 0 0 0 3px #ffeda1;
-  border-radius:3.6vmin; text-align:center; color:#773025; }
-.kp-card::after { content:''; position:absolute; inset:.9vmin; border:2px dashed #bb603d55; border-radius:2.9vmin; }
-.kp-prompt { align-self:center; font:900 clamp(19px,4.15vmin,34px)/1.2 'Noto Sans Gujarati','Shruti',sans-serif; }
-.kp-roll { display:flex; align-items:center; justify-content:space-evenly; }
-.kp-token { display:grid; place-items:center; width:min(5.7vw,13.5vh); aspect-ratio:1; box-sizing:border-box;
-  border-radius:50%; border:2px dashed #ac59375e; color:#aa5530; background:#73362811; font-size:4vmin; font-weight:900; }
-.kp-token img { width:89%; height:89%; min-width:0; min-height:0; }
-.kp-token.is-filled { background:#fffdf5; border:2px solid #f6be62; }
-.kp-token.is-ink { background:#4c3637; color:#fff2c7; font-size:clamp(14px,2.8vmin,27px); }
-.kp-token.is-right { border-color:#239a81; box-shadow:0 0 0 2px #70c775; }
-.kp-token.is-here { box-shadow:0 0 0 3px #e05934; translate:0 -5%; }
-.kp-player :is(.kp-hear,.kp-clear,.kp-band) { position:absolute; width:clamp(56px,8.6vw,13vh); aspect-ratio:1;
-  filter:drop-shadow(0 4px 2px #411b2080); color:#74352b; }
-.kp-player :is(.kp-hear,.kp-clear) { top:20%; translate:0 -50%; background:radial-gradient(ellipse at 50% 30%,#fffde9,#ffdf91);
-  border-radius:50%; border:3px solid #743427; box-shadow:inset 0 0 0 3px #fff3b4,0 4px 0 #642e19; }
-.kp-hear { right:72.6%; } .kp-clear { left:72.6%; }
-.kp-player .kp-band { top:1.3%; right:12%; width:clamp(54px,8vw,14vh); }
-.kp-player :is(.kp-hear,.kp-clear,.kp-band) img { width:94%; height:94%; }
-.kp-player :is(.kp-hear,.kp-clear):disabled { filter:sepia(.22) saturate(.65) brightness(.82); cursor:default; }
-.kp-player button:active:not([data-note]) { scale:.93; }
-@media (prefers-reduced-motion:no-preference) {
-  html:not(.reduced-motion) .kp-player[data-mode=solved] :is(.kp-bear,.kp-cat) { animation:kp-joy .53s ease-in-out 2 alternate; }
-  html:not(.reduced-motion) .kp-player[data-mode=solved] .kp-bear { animation-delay:.19s; }
-  @keyframes kp-joy { 0%,100% { translate:0 0; } 48% { translate:0 -9%; rotate:-6deg; } }
-}
-@media (orientation:portrait) {
-  .kp-wood { left:1%; width:98%; bottom:8%; height:43%; }
-  .kp-cat,.kp-bear { bottom:48%; height:19%; width:31%; }
-  .kp-card { width:64%; left:18%; top:14%; height:17%; }
-  .kp-token { width:9vw; } .kp-player .kp-black { min-width:0; width:7.4%; }
-  .kp-hear { right:82.5%; } .kp-clear { left:82.5%; }
-  .kp-player .kp-band { right:41%; }
-}
-
-.next-home .next-more .next-signpost.has-kitten { width:95%; left:-3%; transform:none; }
-.next-home .next-more .next-signpost.has-kitten img:first-child { position:absolute; width:78%; left:-11%; }
-.next-home .next-more .next-signpost.has-kitten .next-sign-kitten { position:absolute; width:51%; right:-5%; }
-@media (orientation:portrait) and (max-width:600px) and (max-height:860px) {
-  .next-home[data-stop=home] > .next-more:not(.next-prev) { --disc-w:clamp(62px,9.6vh,80px); }
-  .next-home[data-stop=home] .next-more .next-signpost.has-bridge { width:104%; left:-8%; height:63%; }
-}
-.next-home .next-more .next-signpost.has-cone { transform:rotate(-3deg); }
-.next-home .next-more .next-signpost.has-cone img:first-child { position:absolute; left:-23%; width:94%; }
-.next-home .next-more .next-signpost.has-cone .next-sign-cone {
-  position:absolute; left:53%; bottom:2%; width:61%; height:86%; transform:rotate(15deg);
-  filter:drop-shadow(0 1px 1px #69412b70);
-}
-/* The same two paintings as the creek door, sharing one touch target. */
-.next-home .next-more .next-signpost.has-bridge {
-  left:-21%; width:117%; height:97%; transform:none;
-}
-.next-home .next-more .next-signpost.has-bridge :is(img:first-child,.next-sign-bear) {
-  position:absolute; inset:auto auto 0 -8%; width:100%; height:100%;
-}
-.next-home .next-more .next-signpost.has-bridge .next-sign-cone {
-  left:67%; width:46%; bottom:14%; height:60%;
-}
-@media (max-height:500px) and (orientation:landscape) {
-  .next-home .next-more .next-signpost.has-bridge .next-sign-bear { left:-23%; width:94%; }
-}
-.next-place--ba .next-toran {
-  position:absolute; left:10%; top:27.8%; width:80%; height:13.6%; pointer-events:none;
-  filter:drop-shadow(0 1px 1px #5d291a77);
-}
-.next-place--ba .next-toran img { position:absolute; width:6.85%; height:auto; aspect-ratio:1; translate:-50% -50%; }
-.next-place--ba .next-toran img:nth-child(5n+3) { filter:hue-rotate(-38deg); transform:scale(1.12); }
-.next-place--ba .next-toran img:nth-child(2n) { filter:hue-rotate(13deg) brightness(1.13); }
-@media (orientation:landscape) and (max-height:500px) {
-  .next-home .next-more .next-signpost.has-cone { width:86%;height:75%;left:7%; }
-}

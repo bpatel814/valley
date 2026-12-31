@@ -1,8 +1,8 @@
 const guide = (text, note) => ({ text, speaker: 'guide', note });
 
 export const MILK_PHRASES = {
-  object_milk: guide('A glass of milk.', 'Drawing a glass of milk'),
-  object_cookie: guide('A cookie!', 'Drawing a cookie'),
+  object_milk: guide('દૂધનો ગ્લાસ.', 'Drawing a glass of milk'),
+  object_cookie: guide('વાહ, બિસ્કિટ!', 'Drawing a cookie'),
   milk_cousins: guide('Cookies for the cousins! And milk to go with them.', 'Sharing a snack at Ba’s house'),
   milk_sip: guide('A sip of milk. Yum!', 'Taking a sip at snack time'),
   milk_santa: guide('Milk and cookies for Santa!', 'Setting out Santa’s snack'),

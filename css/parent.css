@@ -592,22 +592,6 @@ html.hand-left .rv-parent-entry-hint { right: auto; left: calc(100% + 8px); }
 .rv-share-link-row input { display: block; box-sizing: border-box; width: 100%; min-height: 44px; margin-top: 6px; padding: 10px; border: 2px solid #b3a1cb; border-radius: 10px; color: #49382f; background: #fffdf8; font-size: 16px; }
 .rv-share-link-row button { min-height: 44px; }
 
-/* ---------------------------------------------------------------- ice cream memory line */
-
-.rv-shop-recent { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
-.rv-shop-marks { display: inline-flex; gap: 5px; }
-.rv-shop-legend { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 14px; }
-.rv-shop-legend .rv-shop-mark { width: 12px; height: 12px; margin-left: 6px; }
-.rv-shop-mark { display: inline-block; width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--mint-deep); background: var(--mint-deep); }
-.rv-shop-mark.is-peeked { border-color: var(--sky-deep); background: linear-gradient(90deg, var(--sky-deep) 50%, transparent 50%); }
-.rv-shop-mark.is-fixed { border-color: var(--mint-deep); background: radial-gradient(circle, var(--mint-deep) 38%, transparent 42%); }
-.rv-shop-mark.is-surprise { border-color: var(--lilac-deep); background: transparent; }
-.rv-shop-recent[hidden] { display: none; }
-.rv-shop-trace { margin-top: 8px; font-size: 15px; }
-.rv-shop-trace summary { cursor: pointer; min-height: 32px; }
-.rv-shop-orders { margin: 6px 0 0; padding-left: 22px; }
-.rv-shop-orders li { margin: 3px 0; }
-
 /* Grown-ups → Backups: the Home Screen move steps. */
 .rv-home-move-steps { margin: 10px 0 0; padding-left: 26px; font-size: 17px; line-height: 1.45; }
 .rv-home-move-steps li + li { margin-top: 6px; }

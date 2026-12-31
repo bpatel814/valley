@@ -55,7 +55,6 @@ export function count(n, vars) {
 export const free = () => !speech.isSpeaking();
 
 export function newStep() {
-  speech.dropEnglish();
   if (speech.kind === 'hint') speech.cancel();
   hints = 0;
   told.clear();

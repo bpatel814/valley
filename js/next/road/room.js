@@ -196,8 +196,7 @@ class RoadRoom {
       count: n => {
         if (n > 0 && n <= 10) {
           const gujarati = n === 10 || (state.visit ?? state.lap + 1) % 2 === 0;
-          if (gujarati) voice.count(n);
-          else voice.count(n, { language: 'en' });
+          voice.count(n, { character: 'daddy', language: gujarati ? 'gu' : 'en' });
         }
       },
       calm: this.calm, heard: this.heard, onward: () => this.next(),

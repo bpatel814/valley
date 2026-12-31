@@ -2,7 +2,7 @@ import { Paper, printMarks } from '../shop/paper.js';
 import { shopArt } from '../shop/plan.js';
 import { node,image,move,painted,tray,calm } from './stage.js';
 import { capacity,project } from './economy.js';
-import { room,grid,number,price,prop,tap,cue,arrow,pull,frame,fits,glow,keepsakes,downArrow } from './objects.js';
+import { room,grid,number,price,prop,tap,cue,arrow,pull,frame,fits,glow,keepsakes,pullGuide } from './objects.js';
 import { answer } from '../voice.js';
 
 const jarArt='assets/art/final/ice-cream-shop/tip-jar.webp';
@@ -46,12 +46,14 @@ function shutter(ui) {
       }
     }
     if (!s.sign.length) {
-      prop(door,shopArt('keeper-hello'),38,12,24,43);
-      prop(door,shopArt('mango'),25,25,13,20);
-      prop(door,shopArt('apple'),62,25,13,20);
+      // Fit the printed portrait to the oval, even when the shutter is tall.
+      const badge=node(door,fits(20,9.2,59.4,47.5)+';pointer-events:none;border-radius:50%;overflow:hidden');
+      prop(badge,shopArt('keeper-hello'),...(ui.tall?[15,6,70,98]:[30,4,40,99])).style.objectPosition='bottom';
+      prop(badge,shopArt('mango'),...(ui.tall?[19,7,19,22]:[7,31,22,41]));
+      prop(badge,shopArt('apple'),...(ui.tall?[62,7,19,22]:[71,31,22,41]));
     }
     const lift=node(door,fits(45,75,10,14));
-    lift.innerHTML='<svg viewBox="0 0 100 100" width="100%" height="100%"><path d="M50 88V16M17 50L50 16 83 50" stroke="#804320" stroke-width="25" stroke-linejoin="round" stroke-linecap="round" fill="none"/><path d="M50 88V16M17 50L50 16 83 50" stroke="#fff7d9" stroke-width="14" stroke-linejoin="round" stroke-linecap="round" fill="none"/></svg>';
+    pullGuide(lift,true);
     cue(lift);
     // The painting fills the screen. Only the sign and handle are the
     // latch, leaving the upper corners free for the three global controls.
@@ -174,7 +176,7 @@ function showRefill(ui) {
   move(delivery,[{transform:'translateX(105%)'},{transform:'none'}],390);
   const line=ui.say('order_tray');
   const arrow=still && node(scene,fits(37,44,10,11));
-  if (arrow) arrow.innerHTML=downArrow;
+  if (arrow) pullGuide(arrow);
   for(let i=0;i<refilled;i++) {
     const target=trayOfCoins.slots[ten?i:start+i], source=money[s.till+i];
     ui.after(still ? 1050 : ten ? 900 : 850+i*630/Math.max(1,refilled-1),()=>{
@@ -231,7 +233,7 @@ function sweepDrawer(ui,line) {
   }
   if(s.till) {
     const path=node(root,fits(45,44,10,11)+';pointer-events:none');
-    path.innerHTML=downArrow;
+    pullGuide(path);
   }
   const sweep=tap(root,'Sweep the coins',null,()=>send(1),23,5,54,39);
   let held;

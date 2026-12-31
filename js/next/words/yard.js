@@ -1,11 +1,13 @@
 import { homeButton, muteButton } from '../../world/router.js';
 import settings from '../../state/settings.js';
 import { drawMarks } from '../ink-paint.js';
+import { crayon } from '../crayon-box.js';
 import { leave } from '../voice.js';
 import { idleClock } from '../timing.js';
 import { picture, el } from './line.js';
 import { poseKey, PICTURES } from './book.js';
 import { style } from './style.js';
+import { catCostume, loadCat } from './cat.js';
 
 const poses = {
   writingName:PICTURES.RAYNA[0],
@@ -32,12 +34,15 @@ export class Yard {
     root.classList.toggle('hw-left',settings.get().handedness === 'left');
     this.dream = el('div','hw-dream');
     this.actor = el('div','hw-actor');
+    this.catSheets = loadCat();
     this.paper = el('div','hw-paper');
     this.strip = el('div','hw-strip');
     this.pencil = el('button','hw-pencil');
     this.pencil.type = 'button';
     this.pencil.setAttribute('aria-label','Show me this letter');
-    this.pencil.append(el('span','hw-crayon'),picture('ui/showme','hw-touch'));
+    const wax = crayon('#b04272');
+    wax.classList.add('hw-crayon');
+    this.pencil.append(wax,picture('ui/showme','hw-touch'));
     this.rub = el('button','hw-eraser');
     this.rub.type = 'button';
     this.rub.setAttribute('aria-label','Rub out this letter');
@@ -73,9 +78,15 @@ export class Yard {
 
   pose(key,animate = false,archive) {
     this.actor.dataset.pose = key;
+    this.cat = this.tag = null;
+    if (key === 'CAT' && !archive && this.catSheets.every(sheet => sheet.naturalWidth)) {
+      const marks = (animate || this.result?.word === 'CAT') && this.s.cards.CAT?.marks;
+      this.cat = catCostume(this.catSheets,marks,animate);
+      this.actor.replaceChildren(this.cat.body);
+      return;
+    }
     const body = el('div','hw-costume'+(animate ? ' hw-change' : ''));
     const p = picture(archive || poses[key] || poseKey(key),'hw-person');
-    this.tag = null;
     if (tags[key]) {
       const [x,y,w,tilt] = tags[key], portrait = el('div','hw-worn');
       this.tag = el('canvas','hw-tag');

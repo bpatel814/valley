@@ -5,7 +5,7 @@ import sfx from '../../../audio/sfx.js';
 
 import { today } from '../../../state/session.js';
 
-import { alsoEnglish, countGap, predict } from './teller.js';
+import { countGap, predict } from './teller.js';
 import { ShowingHand } from '../../hand.js';
 import { paperTaps } from '../../paper-tap.js';
 import { WordCard } from '../../words/card.js';
@@ -273,7 +273,7 @@ export class Shore {
       });
     } else if (writing && !s.draft && !s.word) {
       Promise.resolve(speech.current).then(() => {
-        if (!this.closed && this.card && !this.busy && !s.draft) void tell('stone_write',alsoEnglish('stone_write',this.story.play,this.story));
+        if (!this.closed && this.card && !this.busy && !s.draft) void tell('stone_write');
       });
     } else if (line) {
       // “It floated!” is still being said. What came of it waits for that, if she hasn't moved on.

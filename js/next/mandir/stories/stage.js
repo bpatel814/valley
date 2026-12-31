@@ -4,7 +4,6 @@ import { idleClock, QUIET } from '../../timing.js';
 import { handDown, tell } from '../../voice.js';
 import speech from '../../../audio/speech.js';
 import { item, picture } from './shore.js';
-import { alsoEnglish } from './teller.js';
 
 export const centre = el => {
   const r = el.getBoundingClientRect();
@@ -41,7 +40,7 @@ export class Stage {
     // on, don't say something that no longer fits the picture.
     const page=this.root;
     if (speech.current) await speech.current;
-    if (!this.closed && this.root===page && !this.busy && !document.hidden) await tell(key,alsoEnglish(key,this.page,this.box.story));
+    if (!this.closed && this.root===page && !this.busy && !document.hidden) await tell(key);
   }
   tick() {
     if (this.closed) return;

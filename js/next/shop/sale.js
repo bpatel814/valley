@@ -21,13 +21,12 @@ function pic(src, cls = '') { const i = el(cls, 'img'); i.src = src; i.alt = '';
 const put = (node, r) => Object.assign(node.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
 const mid = r => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
 const coins = (n, cls = 'mk-dot wk-dot') => Array.from({ length: n }, () => { const d = el(cls); d.append(pic(shopArt('coin1'))); return d; });
-const TICK = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M12 34l14 14 27-32" fill="none" stroke="#2f9e5b" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 export const Sale = {
   buildSale() {
     this.beltEl = el('mk-belt'); this.receipt = el('mk-receipt'); this.receiptIn = el('mk-receipt-in'); this.receipt.append(this.receiptIn);
     this.drawer = el('mk-drawer'); this.drawer.append(pic(shopArt('drawer')));
-    this.reader = el('mk-reader'); this.readerTick = el('mk-reader-tick'); this.readerTick.innerHTML = TICK; this.reader.append(pic(shopArt('reader')), this.readerTick);
+    this.reader = el('mk-reader'); this.readerTick = el('mk-reader-tick'); this.readerTick.append(pic(shopArt('tick'))); this.reader.append(pic(shopArt('reader')), this.readerTick);
     this.card = el('mk-card'); this.cardFace = el('mk-whose'); this.cardFace.append(pic('')); this.card.append(pic(shopArt('card')), this.cardFace); this.wireCard();
     // What they chose comes in their own basket, and she stands behind her own counter: she greets, says the price, and is glad.
     this.basket = el('mk-basket'); this.basketIn = el('mk-basket-in'); this.basketFace = el('mk-whose'); this.basketFace.append(pic('')); this.basket.append(pic(shopArt('basket'), 'mk-basket-back'), this.basketIn, pic(shopArt('basket'), 'mk-basket-front'), this.basketFace);

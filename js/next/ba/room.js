@@ -25,7 +25,6 @@ import { BA_SAY, baVoice } from '../../data/ba-phrases.js';
 import { newestWith } from '../../state/gallery-newest.js';
 import session from '../../state/session.js';
 import sfx from '../../audio/sfx.js';
-import { PHRASES } from '../../data/phrases.js';
 import speech, { hasLocalLine, hasOwnLine, useFamilyLine } from '../../audio/speech.js';
 import { marksSVG } from '../ink-paint.js';
 import { loadShopView as loadShop } from '../business/save-day.js';
@@ -48,8 +47,6 @@ const ART = 'assets/art/final/';
 const FIRST_HINT_MS = 4200, HINT_EVERY_MS = 9500;
 const make = (tag, cls) => { const el = document.createElement(tag); if (cls) el.className = cls; return el; };
 const press = (cls, label) => { const b = make('button', cls); b.type = 'button'; b.setAttribute('aria-label', label); return b; };
-const PENCIL = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M12 52 17 36 44 9q4-4 8 0l3 3q4 4 0 8L28 47Z" fill="#ffd34d" stroke="#5a3a2c" stroke-width="4" stroke-linejoin="round"/><path d="m12 52 5-16 11 11Z" fill="#ffe9cf" stroke="#5a3a2c" stroke-width="4" stroke-linejoin="round"/></svg>';
-const LEAF = '<svg class="nb-leaf" viewBox="0 0 24 40" aria-hidden="true"><path d="M12 1C22 12 21 27 12 39 3 27 2 12 12 1Z" fill="#5aa64a" stroke="#2f6a33" stroke-width="2.4" stroke-linejoin="round"/><path d="M12 6v27" stroke="#2f6a33" stroke-width="1.6" opacity=".6"/></svg>';
 
 let room = null, dreamt = null;
 /** A small rangoli to dream of: the first pattern she learns, in two powders. */
@@ -62,7 +59,7 @@ class BaRoom {
   get calm() { return prefersReducedMotion(); }
   move(el, frames, opts) { return this.calm ? null : el?.animate?.(frames, opts); }
 
-  /** Start with the family's recording, then the matching guide in Gujarati or English. */
+  /** Start with the family's recording, then the matching spoken line. */
   say(moment) {
     // One calm voice: any one thing is said twice at most in a visit, then it stays quiet.
     if (this.mandir) return Promise.resolve();
@@ -76,13 +73,13 @@ class BaRoom {
     await recoverAarti();
     const ba = loadBa();
     const [state, words, shop, mat, pictures] = await Promise.all([ba, herWords(), loadShop(), loadRangoli().then(s => onTheStep(s, session.today(), at => session.today(at))).catch(() => null), ba.then(s => newestWith(s.wall.map(p => p.id), 10)).catch(() => null),
-      ...Object.entries(BA_SAY).map(async ([moment, [key, english]]) => {
+      ...Object.entries(BA_SAY).map(async ([moment, [key, alternate]]) => {
         if (moment === 'brought' && !(await hasLocalLine(key))) {
           // Either a recorded question or Ba's own welcome beats a stock question.
-          if (await hasLocalLine(english)) { this.recorded.add(english); return; }
+          if (await hasLocalLine(alternate)) { this.recorded.add(alternate); return; }
           if (await hasLocalLine('ba_come')) return;
         }
-        if (await useFamilyLine(key, moment === 'come' ? 'grandma_hello' : english)) this.recorded.add(key);
+        if (await useFamilyLine(key, moment === 'come' ? 'grandma_hello' : alternate)) this.recorded.add(key);
       })]);
     if (!this.alive) return;
     this.lesson = router.registered().includes('words-room') ? { askFor,tagsFor } : null;
@@ -101,7 +98,7 @@ class BaRoom {
     this.wall = make('div', 'nb-wall'); this.toran = make('div', 'nb-toran'); this.floor = make('div', 'nb-floor'); this.rug = make('div', 'nb-rug');
     this.shrine = press('nb-shrine', 'Visit the mandir with Ba and Dada'); this.shrine.append(pictureOf(ART + 'family-home/ba-room-mandir.webp'));
     this.shrine.addEventListener('click', () => void this.toMandir());
-    this.hand = pictureOf(ART + 'ui/hand.webp', 'next-hand'); this.hand.hidden = true;
+    this.hand = pictureOf(ART + 'next/shared/hand.webp', 'next-hand'); this.hand.hidden = true;
     this.home = homeButton(); this.mute = muteButton(); this.basket = this.makeBasket();
     this.step = this.stepDoor(); root.append(this.wall, this.step, this.shrine, this.toran, this.floor, this.rug, this.basket, this.hand);
     this.step.style.minHeight = '88px';
@@ -335,11 +332,20 @@ class BaRoom {
   }
   /** A card with nothing on it. When somebody dreams of a word, it has a place for each letter. */
   blankThing(word = '') {
-    const b = press('nb-thing nb-tag nb-tag--blank', word ? 'Write ' + word : 'Write another word'); b.innerHTML = '<span class="nb-tagface">' + (word ? '<span class="nb-places">' + '<i></i>'.repeat(word.length) + '</span>' : '') + PENCIL + '</span>';
+    const b = press('nb-thing nb-tag nb-tag--blank', word ? 'Write ' + word : 'Write another word');
+    const face = make('span', 'nb-tagface');
+    if (word) {
+      const places = make('span', 'nb-places');
+      for (let i = 0; i < word.length; i++) places.append(make('i'));
+      face.append(places);
+    }
+    face.append(pictureOf(ART + 'next/business/crayon.webp', 'nb-crayon'));
+    b.append(face);
     b.addEventListener('click', () => this.toWords(word)); return b;
   }
   moreThing() {
-    const more = press('nb-thing nb-more', 'More words'); more.innerHTML = '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="27" fill="#fff6dc" stroke="#5a3a2c" stroke-width="4"/><path d="M44 24a15 15 0 1 0 3 13M46 14v12H34" fill="none" stroke="#6b8f3c" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    const more = press('nb-thing nb-more', 'More words');
+    more.append(pictureOf(ART + 'next/ba/more-words.webp'));
     more.addEventListener('click', () => { this.turn++; sfx.play('patter'); this.slots = null; this.lay(); for (const [i, t] of [...this.rug.querySelectorAll('.nb-tag')].entries()) this.move(t, [{ translate: '0 30px', opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 260, delay: i * 45, fill: 'backwards' }); });
     return more;
   }
@@ -393,7 +399,7 @@ class BaRoom {
     else if (w.kind === 'food') pic.append(pictureOf(ART + 'family-home/ba-room-mandir.webp', 'nb-wish-shrine'), pictureOf(goodArt(this.food().good), 'nb-wish-good'));
     else if (w.kind === 'puja') pic.append(pictureOf(ART + 'family-home/ba-room-mandir.webp', 'nb-wish-shrine'), pictureOf(ART + 'family-home/mandir-thali.webp', 'nb-wish-good is-thali'));
     else if (w.kind === 'rangoli') { const mat = make('canvas'); pic.append(mat); paintRangoli(mat, dreamMat(), { size: 170 }); }
-    else pic.innerHTML = '<svg viewBox="0 0 100 60" aria-hidden="true"><path d="M8 8Q50 66 92 8" fill="none" stroke="#8a5a34" stroke-width="2.6"/></svg>' + [22, 34, 50, 66, 78].map((x, i) => `<img src="${ART}family-home/mandir-flower.webp" alt="" draggable="false" style="left:${x}%;top:${[34, 54, 62, 54, 34][i]}%">`).join('');
+    else pic.append(pictureOf(ART + 'next/ba/toran-wish.webp'));
     b.addEventListener('click', () => { if (this.offering) return; sfx.play('pop'); this.hop(w.who); this.move(b, [{ scale: '1' }, { scale: '1.12' }, { scale: '1' }], { duration: 300 }); void this.sayWish(); this.hint(true); });
     this.root.append(b); if (!first) this.move(b, [{ scale: '0' }, { scale: '1.12', offset: .7 }, { scale: '1' }], { duration: 420, easing: 'ease-out' });
   }
@@ -411,10 +417,9 @@ class BaRoom {
   async sayWish() {
     const w = this.wish; if (!w) return; const key = w.kind === 'food' ? 'ba_say_offer' : w.kind === 'word' ? 'find_' + w.word : w.kind === 'write' ? 'wr_' + w.word : 'ba_ask_' + w.kind, times = this.told.get(key) || 0; if (times >= 2) return; this.told.set(key, times + 1);
     const gu = { flowers: 'gu_ba_flowers', picture: 'gu_ba_picture', rangoli: 'gu_ba_rangoli', puja: 'mandir_come', food: 'ba_first' }[w.kind];
-    // On her first day at Ba's the guide says it in English too.
-    if (gu) { void voice.hint(gu, { was: key, ...(this.state.asked.turn < 1 && PHRASES[key] ? { then: key } : {}) }); return; }
+    if (gu) { void voice.hint(gu, { was: key }); return; }
     const own = await hasOwnLine(key); if (!this.alive || this.mandir || this.wish !== w) return;
-    if (own) void voice.hint(key); else if (w.word) void voice.hint(this.lesson ? wordKey(w.word) : 'word_' + w.word);
+    if (own) void voice.hint(key, { character: w.who }); else if (w.word) void voice.hint(this.lesson ? wordKey(w.word) : 'word_' + w.word);
   }
   /** Did she do what they wanted? Then a moment to enjoy it, and only then the next thing. */
   granted(kind, after = 2600) {
@@ -585,8 +590,22 @@ class BaRoom {
   drawToran() {
     this.toran.replaceChildren();
     const line = Array.from({ length: 61 }, (_, i) => { const s = toranSpot(i / 60 * TORAN - .5); return (i ? 'L' : 'M') + s.x.toFixed(2) + ' ' + s.y.toFixed(2); }).join('');
-    this.toran.innerHTML = '<svg class="nb-thread" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="' + line + '" fill="none" stroke="#8a5a34" stroke-width="3" vector-effect="non-scaling-stroke"/></svg>';
-    for (let i = 0; i < TORAN; i++) { const s = toranSpot(i), slot = make('span', 'nb-slot'); Object.assign(slot.style, { left: s.x + '%', top: s.y + '%' }); slot.innerHTML = LEAF; if (i < this.state.toran.n) slot.append(this.flower()); this.toran.append(slot); }
+    // The thread follows all twenty slots through rotation, with the same twist as the little toran.
+    const strand = (color, width, twist = '') => `<path d="${line}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-dasharray="${twist || 'none'}" vector-effect="non-scaling-stroke"/>`;
+    this.toran.innerHTML = '<svg class="nb-thread" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' +
+      strand('#81451e', 5) + strand('#dd892c', 3) + strand('#ffd572', 2, '1 4') + '</svg>';
+    for (const x of [0, 50, 100]) {
+      const pin = pictureOf(ART + 'next/ba/toran-stud.webp', 'nb-toran-pin');
+      pin.style.left = x + '%';
+      this.toran.append(pin);
+    }
+    for (let i = 0; i < TORAN; i++) {
+      const s = toranSpot(i), slot = make('span', 'nb-slot');
+      Object.assign(slot.style, { left: s.x + '%', top: s.y + '%' });
+      slot.append(pictureOf(ART + 'next/ba/mango-leaf.webp', 'nb-leaf'));
+      if (i < this.state.toran.n) slot.append(this.flower());
+      this.toran.append(slot);
+    }
     this.toran.setAttribute('role', 'img'); this.toran.setAttribute('aria-label', this.state.toran.n + ' of 20 marigolds');
   }
   flower() { return pictureOf(ART + 'family-home/mandir-flower.webp', 'nb-flower'); }

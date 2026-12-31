@@ -1,5 +1,5 @@
 import sfx from '../../audio/sfx.js';
-import { count, answer, newStep } from '../voice.js';
+import { answer, newStep } from '../voice.js';
 import { talk } from './talk.js';
 import { shopArt, GUESTS } from '../shop/plan.js';
 import { node, image, move, calm, painted } from './stage.js';
@@ -144,7 +144,8 @@ export function deliver(root, stage, good, n, balance, finish, stocked = 0) {
       coin?.remove();
       image(slot,shopArt(good));
       sfx.play('shop_plop');
-      count(i+1,{speaker:'grandpa'});
+      // The slip already read the number. Let Dada respond when the
+      // goods settle, without a last count talking over the next question.
     });
   }
   later(n ? first+420+n*190 : 1020+hold,end);

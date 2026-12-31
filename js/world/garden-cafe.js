@@ -17,7 +17,7 @@ export const CAFE_PHASES = Object.freeze([
   { id: 'music', label: 'Our welcome', invitation: 'Change a sound or a quiet beat. Choose who keeps the beat and who echoes.' },
   { id: 'kept', label: 'Our café', invitation: 'Keep your café, play again, or change anything. Your places and meal are still yours.' },
 ]);
-const instrumentArt = id => id === 'rest' ? null : `assets/art/final/music-band/${id}-v1.png`;
+const instrumentArt = id => id === 'rest' ? null : `assets/art/final/music-band/${id}-v1.webp`;
 // Reviewed full-figure extents from Picture Show and Ishan's approved River
 // greeting pose keep the foreground performers comparable in this scene.
 const performerFrames = {

@@ -217,13 +217,18 @@ function phase(s,cap) {
 // The opening balance is never a sale. Older test versions recorded
 // the exchange but gave no savings. Only an intact old ledger with
 // that exact balance is eligible for its one-time credit.
+// Her first counter's bank was never more than 99. What was left in the ice cream jar is added
+// to it once (save-day.js), and `iceJar` is the mark that it has been.
+export const MOST_ICE = 999;
+const OPENING = 99 + MOST_ICE;
+export const iceMark = m => m === undefined || (amount(m?.coins,MOST_ICE) && count(m.at));
 const openingBalance = s => s.recovery?.jar ?? (s.oldJar.credited ? s.oldJar.spent : 0);
 const paidOut = s => s.choices.reduce((n,x)=>n+(s.recovery && x.day<s.recovery.day ? 0 : x.price||0),0);
 const partial = s => ['pay','bag'].includes(s.step) ? s.paid : 0;
-const maxJar = day => 99 + day * 20 * (GUEST_IDS.length+1);
+const maxJar = day => OPENING + day * 20 * (GUEST_IDS.length+1);
 function openingAccount(s) {
   const r=s.recovery;
-  if (!amount(s.oldJar?.spent,99) || !count(s.oldJar.at) ||
+  if (!amount(s.oldJar?.spent,OPENING) || !count(s.oldJar.at) || !iceMark(s.iceJar) ||
       (s.oldJar.credited!==undefined && s.oldJar.credited!==true)) return false;
   if (r!==undefined && (!s.oldJar.credited || s.oldJar.spent!==0 || !positive(r?.day) || r.day>s.day ||
       !amount(r.jar,maxJar(r.day-1)) || s.choices.some(x=>x.day<r.day && !projects.some(p=>p.id===x.id)) ||
@@ -253,7 +258,7 @@ export function savedJar(s) {
   const receipt=last && last.id===s.seq && last.day===day ? last.jar : undefined;
   const atOpen=!closing.includes(s.step) && usable(s.jarAtOpen);
   if (usable(s.jar) && (s.jar===receipt || (atOpen && s.jar===s.jarAtOpen))) return s.jar;
-  if (positive(s.day) && count(s.earned) && amount(s.oldJar?.spent,99) && purchases(s) &&
+  if (positive(s.day) && count(s.earned) && amount(s.oldJar?.spent,OPENING) && purchases(s) &&
       list(s.sales,x=>positive(x?.n) && x.n<=20) && earningsMatch(s) &&
       amount(s.tray) && count(s.till) && amount(s.bag) && map(s.shelf,(g,n)=>good(g) && amount(n)) &&
       count(partial(s)) && (s.recovery===undefined || (positive(s.recovery?.day) && usable(s.recovery.jar)))) {

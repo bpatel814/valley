@@ -103,7 +103,7 @@ function button(label, text, action, icon = '') {
   }); return el;
 }
 function image(key, className = '') {
-  const img = document.createElement('img'); img.src = art.get(key)?.src || `assets/art/final/${key}.png`; img.alt = ''; img.draggable = false; img.className = className; return img;
+  const img = document.createElement('img'); img.src = art.get(key)?.src || art.sourceFor(key) || `assets/art/final/${key}.png`; img.alt = ''; img.draggable = false; img.className = className; return img;
 }
 function message(text) { if (status) status.textContent = text; }
 function reduced() { return settings.get().reducedMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches; }

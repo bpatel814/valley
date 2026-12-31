@@ -602,7 +602,7 @@ export async function mount(el, params = {}) {
     }
     if (kind === "music-band") {
       tab.replaceChildren();
-      const picture = document.createElement("img"); picture.src = "assets/art/final/music-band/drum-v1.png";
+      const picture = document.createElement("img"); picture.src = "assets/art/final/music-band/drum-v1.webp";
       picture.alt = ""; picture.style.cssText = "width:100%;height:100%;object-fit:contain"; tab.append(picture);
     }
     tab.dataset.page = kind;

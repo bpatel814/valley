@@ -8,16 +8,12 @@ import { onPress } from '../shop/press.js';
 import { Paper, printMarks } from '../shop/paper.js';
 import { cleanMarks } from '../shop/save.js';
 import { POLISH, card, shape, clawAt, onClaw } from './plan.js';
-import { BOWL, FILE, bottle, soreSVG, tips } from './tools.js';
-import { make, press, pic, move, beat } from './pieces.js';
+import { colors as shades, maskInk, roughTips, sheen } from './tools.js';
+import { make, press, pic, kitty, move, beat } from './pieces.js';
 
 function masked(design, cls) {
   const ink = make('canvas', 'kpaw-ink ' + cls);
-  const ovals = design.claws.map(([x,y,rx,ry]) => design.height === 901 ?
-    `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}"/>` :
-    `<rect x="${x-rx}" y="${y-ry}" width="${2*rx}" height="${2*ry}" rx="${rx}" ry="${rx+6}"/>`).join('');
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 ${design.height}" preserveAspectRatio="none">${ovals}</svg>`;
-  ink.style.webkitMaskImage = ink.style.maskImage = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+  maskInk(ink, design);
   return ink;
 }
 
@@ -26,7 +22,12 @@ export function painted(s, large = false) {
   const paw = make('span', large ? 'kpaw-paw' : 'kpaw-paw kpaw-small');
   paw.style.aspectRatio = '1000/' + design.height;
   paw.append(pic(design.art));
-  if (large && !s.soaked) paw.insertAdjacentHTML('beforeend', soreSVG());
+  if (large && s.day === 1) {
+    const rough = make('span', 'kpaw-rough');
+    rough.append(...roughTips());
+    paw.append(rough);
+    paw.classList.toggle('kpaw-tender', !s.soaked);
+  }
   if (s.faded.length) {
     const old = masked(design, 'kpaw-worn');
     printMarks(old, s.faded, { width: large ? 760 : 260, height: (large ? .76 : .26) * design.height });
@@ -34,7 +35,7 @@ export function painted(s, large = false) {
   }
   const ink = masked(design, 'kpaw-fresh');
   if (!large) printMarks(ink, s.marks, { width:260, height:.26 * design.height });
-  paw.append(ink);
+  paw.append(ink, sheen(design));
   return paw;
 }
 
@@ -42,7 +43,7 @@ export function painted(s, large = false) {
 // Nothing else on the tray gets an exception to the usual resting-hand rules.
 function wrist(paw, settle, room, guide) {
   const pad = press('kpaw-pad', 'Hold her paw');
-  pad.append(pic('next/clinic/hand'));
+  pad.append(kitty('hold-heart'), pic('next/clinic/hand', 'kpaw-guide'));
   paw.append(pad);
   const memory = guardHands();
   memory.papers.add(pad);
@@ -79,10 +80,11 @@ export function paint(room, { grew }) {
   const table = make('div','kpaw-table'), paw = painted(s, true);
   table.style.setProperty('--ratio', 901 / design.height);
   const ink = paw.querySelector('.kpaw-fresh');
-  const rough = make('div','kpaw-rough', s.day === 1 ? tips() : '');
   const water = make('div','kpaw-water');
-  const bowl = press('kpaw-tool kpaw-bowl', 'A warm bowl for her paw', BOWL);
-  const file = press('kpaw-tool kpaw-file', 'A soft file', FILE);
+  const bowl = press('kpaw-tool kpaw-bowl', 'A warm bowl for her paw');
+  bowl.append(kitty('soak-bowl'));
+  const file = press('kpaw-tool kpaw-file', 'A soft file');
+  file.append(kitty('emery'));
   const done = press('kpaw-show','Show her the painting');
   done.append(pic('next/clinic/kitten-well'), pic('ui/heart', 'kpaw-heart'));
   const tray = make('div','kpaw-tray'), colors = make('div','kpaw-colors');
@@ -98,7 +100,6 @@ export function paint(room, { grew }) {
   tray.append(tools,done);
   const hand = pic('ui/hand','kpaw-cue');
   hand.hidden = true;
-  paw.append(rough);
   let heldOnce = false;
   const pad = wrist(paw, settle, room, () => {
     if (heldOnce || paper.live || wet || toolHeld) return;
@@ -106,18 +107,16 @@ export function paint(room, { grew }) {
     cue(ink, true);
   });
   paw.append(water);
-  table.append(paw, make('div','kpaw-towel'));
+  table.append(paw, kitty('towel','kpaw-towel'));
   scene.append(table,tray,colors,hand);
 
   const patience = new Patience(4000, 8500);
-  let wiggle, gesture, wait = 0, open = true, handling = false, wet = false, toolHeld = false;
+  let gesture, filing = false, open = true, handling = false, wet = false, toolHeld = false;
   const base = s.marks.length;
   const ready = () => s.marks.length > 0 || s.faded.length > 0;
-  function settle() { wiggle?.cancel(); wait = 0; }
+  function settle() { hand.hidden = true; gesture?.cancel(); }
   function hush() {
     patience.touch();
-    hand.hidden = true;
-    gesture?.cancel();
     settle();
   }
   const down = () => { handling = true; hush(); };
@@ -129,7 +128,12 @@ export function paint(room, { grew }) {
     onChange() {
       if (!open) return;
       const last = paper.marks.at(-1);
-      if (last && !onClaw(last, design)) paper.marks.pop();
+      if (last && !onClaw(last, design)) {
+        paper.marks.pop();
+        paper.paint();
+        patience.fumble();
+        return;
+      }
       room.keep();
       if (s.marks.length === base + 1) { beat(done); room.after(540, offer); }
     }
@@ -139,7 +143,7 @@ export function paint(room, { grew }) {
     done.classList.toggle('kpaw-ready', ready());
   }
   if (grew) answer('kitten_grew');
-  else if (!s.soaked && !ready()) hint('dr_claws');
+  else if (!s.soaked && !ready() && !room.fromExam) hint('dr_claws');
   let offered = false;
   function offer() {
     if (offered || pad.held() || paper.live || handling || wet || speech.isSpeaking?.()) return;
@@ -149,10 +153,12 @@ export function paint(room, { grew }) {
   }
 
   const pots = POLISH.map((c, i) => {
-    const pot = press('kpaw-color', ['Pink','Purple','Blue','Orange','Green'][i], bottle(c));
+    const pot = press('kpaw-color', shades[i]);
+    pot.append(kitty('polish-' + shades[i].toLowerCase()));
     pot.setAttribute('aria-pressed', i === s.color);
     colors.append(pot);
     onPress(pot, () => {
+      if (wet) dry();
       paper.color = c;
       s.color = i;
       pots.forEach(b => b.setAttribute('aria-pressed', b === pot));
@@ -169,16 +175,17 @@ export function paint(room, { grew }) {
   const end = () => { toolHeld = false; };
   carry(bowl, { start, end, over, drop: at => { if (at) soak(); }, tap: soak });
 
-  let finishSoak;
   function soak() {
-    if (wet || paper.live || pad.held()) return;
+    if (wet || paper.live || pad.held() || filing) return;
+    water.append(kitty('lather','kpaw-lather'));
     wet = true;
     water.classList.add('kpaw-wet');
     sfx.play('pond_swim');
-    const positions = [[15,31], [38,19], [62,19], [85,31], [26,65], [50,55], [74,65]];
+    const positions = [[15,42], [38,24], [62,24], [85,42], [28,72], [50,59], [72,72]];
     let left = positions.length;
     for (const [i,[x,y]] of positions.entries()) {
       const b = press('kpaw-bubble','Pop a bubble');
+      b.append(kitty('bubble'));
       b.style.left = x + '%';
       b.style.top = y + '%';
       const pop = () => {
@@ -194,15 +201,13 @@ export function paint(room, { grew }) {
       b.addEventListener('click', pop);
       water.append(b);
     }
-    finishSoak = room.after(9000, dry);
   }
   function dry() {
     if (!wet) return;
     wet = false;
-    finishSoak?.();
     water.classList.remove('kpaw-wet');
     water.replaceChildren();
-    paw.querySelector('.kpaw-sore')?.remove();
+    paw.classList.remove('kpaw-tender');
     s.soaked = true;
     room.keep();
     if (s.filed.every(f => f === 1)) room.after(700, offer);
@@ -210,17 +215,18 @@ export function paint(room, { grew }) {
   }
 
   let lastPoint;
-  const tipsNow = rough.querySelectorAll('.kpaw-tip');
+  const tipsNow = paw.querySelectorAll('.kpaw-tip');
   function reveal(i) {
     const el = tipsNow[i];
     if (!el) return;
-    el.style.opacity = s.filed[i] === 1 ? 0 : 1;
-    el.style.translate = '0 ' + (-s.filed[i] * 34) + 'px';
+    el.classList.toggle('kpaw-smooth', s.filed[i] === 1);
+    el.style.scale = '1 ' + (1 - s.filed[i] * .09);
   }
   s.filed.forEach((_,i) => reveal(i));
   function rub(i, amount) {
     if (wet || i < 0) return;
-    if (s.filed[i] === 1) { beat(file,1.05,280); return; }
+    if (s.filed[i] === 1) return;
+    const previous = s.filed[i];
     s.filed[i] += amount;
     if (s.filed[i] > .8) s.filed[i] = 1;
     reveal(i);
@@ -228,10 +234,10 @@ export function paint(room, { grew }) {
       sfx.play('claw_smooth');
       room.keep();
       if (s.filed.every(f => f === 1)) room.after(640, offer);
-    } else sfx.play('claw_file');
+    } else if (Math.floor(previous * 3) !== Math.floor(s.filed[i] * 3)) sfx.play('claw_file');
   }
   carry(file, {
-    over, start() { start(); lastPoint = null; }, end() { end(); room.keep(); },
+    over, start() { if (wet) dry(); start(); lastPoint = null; }, end() { end(); room.keep(); },
     move(x,y) {
       const r = paw.getBoundingClientRect();
       const u = (x-r.left)/r.width*1000, v = (y-r.top)/r.height*901;
@@ -242,12 +248,22 @@ export function paint(room, { grew }) {
     tap() {
       const i = s.filed.findIndex(f => f < 1);
       if (i === -1) { beat(file); sfx.play('claw_smooth'); return; }
-      for (let j = 0; j < 5; j++) room.after(j*82, () => rub(i,.2));
+      if (filing || wet) return;
+      filing = true;
+      file.disabled = true;
+      const board = kitty('emery', 'kpaw-filing');
+      const [cx, cy] = design.claws[i];
+      board.style.left = cx / 10 + '%';
+      board.style.top = 100 * (cy - 65) / design.height + '%';
+      paw.append(board);
+      move(board, [{transform:'translateX(-16%)'}, {transform:'translateX(15%)'}, {transform:'translateX(-16%)'}], 300, 2);
+      for (let j = 1; j <= 5; j++) room.after(j * 105, () => rub(i,.2));
+      room.after(600, () => { board.remove(); filing = file.disabled = false; });
     }
   });
 
   onPress(done, () => {
-    if (paper.live || wet || toolHeld) return;
+    if (paper.live || wet || filing || toolHeld || pad.held()) return;
     if (!ready()) { cue(ink, true); return; }
     snapshot();
     room.open('box');
@@ -257,22 +273,18 @@ export function paint(room, { grew }) {
     const r = target.getBoundingClientRect(), p = scene.getBoundingClientRect();
     hand.hidden = false;
     hand.style.left = r.left - p.left + r.width * (draw ? .37 : .5) + 'px';
-    hand.style.top = r.top - p.top + r.height * (draw ? .14 : .5) + 'px';
+    hand.style.top = r.top - p.top + r.height * (draw ? .14 : target === done ? .8 : .5) + 'px';
     gesture = move(hand, draw ? [{translate:'-20px 0'},{translate:'20px -8px'},{translate:'-10px 8px'}] :
       [{ scale:'1' }, { scale:'.83' }, { scale:'1' }], 950);
     room.after(1150, () => { hand.hidden = true; });
   }
-  const busy = () => handling || toolHeld || !!paper.live || pad.held();
+  const busy = () => filing || handling || toolHeld || !!paper.live || pad.held();
   function tick(dt) {
-    if (busy()) { wait = 0; return; }
+    if (busy()) return;
     const key = [wet, s.soaked, s.filed.join(), s.marks.length].join(':');
-    if (!wet && patience.shown < 4 && (wait += dt) >= 4000) {
-      wait = 0;
-      wiggle = move(paw, [{rotate:'0deg'},{rotate:'-1.5deg'},{rotate:'1.5deg'},{rotate:'0deg'}],560);
-    }
     if (!patience.tick(dt,key,speech.isSpeaking?.())) return;
-    if (wet) cue(water.querySelector('button'));
-    else if (s.marks.length > base) cue(done);
+    if (wet) cue(water.querySelector('button:not(:disabled)'));
+    else if (s.marks.length > base || ready() && patience.shown > 1) cue(done);
     else if (!s.soaked) cue(bowl);
     else if (s.filed.some(f => f < 1)) cue(file);
     else if (patience.shown === 1) { offer(); cue(pad.pad); }

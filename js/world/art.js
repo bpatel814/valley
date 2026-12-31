@@ -14,29 +14,6 @@ import { usesFullCorner } from '../data/cat-corner-mode.js';
 import { halloweenActive, seasonalArtKey, seasonalBackgroundKey, seasonLogo, seasonLogoFallback, valleyLandscape } from '../data/season.js';
 const BASE = "assets/art/";
 
-// WebP siblings for older PNG-only manifest entries. PNG stays available on decode failure.
-const WEBP_SIBLINGS = new Set([
-  "assets/art/final/music-band/bell-v1.png",
-  "assets/art/final/music-band/drum-v1.png",
-  "assets/art/final/music-band/shaker-v1.png",
-  "assets/art/final/music-band/wood-v1.png",
-  "assets/art/final/props/blanket-waves.png",
-  "assets/art/final/props/coat-spots.png",
-  "assets/art/final/props/counting-apple.png",
-  "assets/art/final/props/counting-leaf.png",
-  "assets/art/final/props/counting-star.png",
-  "assets/art/final/props/scarf-stripes.png",
-  "assets/art/final/props/sorting-basket.png",
-  "assets/art/final/river-run/dock-v1.png",
-  "assets/art/final/rolling-run/ramp-v1.png",
-  "assets/art/final/stickers/draw_friendlyghost-v2.png",
-  "assets/art/final/stickers/draw_pumpkin-v2.png",
-  "assets/art/final/stickers/draw_skeleton-v2.png",
-  "assets/art/final/stickers/draw_spider-v2.png",
-  "assets/art/final/stickers/draw_witchhat-v2.png",
-  "assets/art/final/toy-workshop/puppet-handle-v1.png",
-]);
-
 let manifest = {};
 let loaded = false;
 let manifestPromise = null;
@@ -143,8 +120,8 @@ const ROUTE_ART = Object.freeze({
 });
 
 const ROUTE_DIRECT = Object.freeze({
-  welcome: [["assets/art/final/ui/raynas-valley-logo.webp", "assets/art/final/ui/raynas-valley-logo.png"]],
-  map: [["assets/art/final/ui/raynas-valley-logo.webp", "assets/art/final/ui/raynas-valley-logo.png"]],
+  welcome: ["assets/art/final/ui/raynas-valley-logo.webp"],
+  map: ["assets/art/final/ui/raynas-valley-logo.webp"],
   discovery: [
     "assets/art/final/characters/pip_idle.webp",
     "assets/art/final/characters/unicorn_idle.webp",
@@ -190,12 +167,18 @@ function loadImageSources(sources) {
   });
 }
 
-/** One image, WebP first, PNG on error. Missing or stalled art is just null. */
+/** Direct fallback paths must follow the manifest even when preloading failed. */
+export function sourceFor(key) {
+  const entry = manifest[key];
+  return resolve(entry?.webp || entry?.png || entry?.svg);
+}
+
+/** WebP first, then any alternate formats the manifest actually provides. */
 function loadOne(key, entry) {
   if (images.has(key)) return Promise.resolve(images.get(key));
   if (pending.has(key)) return pending.get(key);
   const png = resolve(entry?.png);
-  const webp = resolve(entry?.webp) || (WEBP_SIBLINGS.has(png) ? png.replace(/\.png$/, ".webp") : null);
+  const webp = resolve(entry?.webp);
   const sources = [webp, png, resolve(entry?.svg)].filter(Boolean);
   const promise = loadImageSources(sources).then(img => {
     if (img) images.set(key, img);
@@ -374,5 +357,5 @@ export function keys() {
   return Object.keys(manifest);
 }
 
-export const art = { load, ensure, ensureRoute, warmRoute, routeKeys, get, getOriginal, has, anchor, keys, landscape };
+export const art = { load, ensure, ensureRoute, warmRoute, routeKeys, sourceFor, get, getOriginal, has, anchor, keys, landscape };
 export default art;

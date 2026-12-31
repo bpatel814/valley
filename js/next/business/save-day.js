@@ -6,7 +6,7 @@ import { restoredNumbers, NUMBERS_SAVE } from '../shop/save-numbers.js';
 import { firstDay } from './day.js';
 import { capacity, projects, sweep } from './economy.js';
 import { planDay } from './plan.js';
-import { validDay, savedJar, savedHistory, sameRecovery } from './valid.js';
+import { validDay, savedJar, savedHistory, sameRecovery, MOST_ICE } from './valid.js';
 
 export const SHOP_DAY = 'next:shop-day:v1';
 let owner, tail = Promise.resolve();
@@ -57,6 +57,8 @@ function recover(raw) {
   s.tray=capacity(s);
   const {seq,bags,sales,slips,best}=savedHistory(raw,s.tray,s.served);
   s.oldJar.at=whole(raw?.oldJar?.at);
+  // The ice cream coins are in that jar already, if they ever came.
+  if (raw?.iceJar!==undefined) s.iceJar={coins:0,at:whole(raw.iceJar?.at)};
   s.recovery={day:s.day,jar:s.jar,seq,sales};
   Object.assign(s,{seq,bags,slips,best});
   planDay(s,s.rec.plan.level);
@@ -99,6 +101,27 @@ function current(raw) {
   return {...raw,oldJar:{...raw.oldJar,credited:true},choices,events,jar,jarAtOpen:raw.jarAtOpen+credit};
 }
 
+// The ice cream shop is closed. Whatever was still in its jar comes to this one, once. Its own
+// row is only read. The mark is in the same row as the coins, so neither is ever there without
+// the other, in a backup too. Nothing there yet means no mark: an older backup may still bring some.
+export const ICE_JAR = 'ice-cream-shop:visit:v1';
+export function withIceJar(day,visit) {
+  if (day.iceJar!==undefined || !record(visit)) return day;
+  const coins=Math.min(MOST_ICE,whole(visit.bank)+whole(visit.jar));
+  if (!coins) return day;
+  const s={...day,iceJar:{coins,at:Date.now()},jar:day.jar+coins,jarAtOpen:day.jarAtOpen+coins,
+    choices:day.choices.map(x=>x.id==='save' && x.day===day.day ? {...x,jar:x.jar+coins} : x), events:day.events.slice()};
+  if (s.recovery) s.recovery={...s.recovery,jar:s.recovery.jar+coins};
+  else s.oldJar={...s.oldJar,spent:s.oldJar.spent+coins};
+  if (s.events.length) s.events[s.events.length-1]={...s.events.at(-1),jar:s.jar};
+  return validDay(s) ? s : day;
+}
+async function addIceJar(day) {
+  if (day.iceJar!==undefined || !validDay(day)) return day;
+  // Not readable just now? The shop opens as it is, and this is tried again next time.
+  try { return withIceJar(day,await db.getStrict('kv',ICE_JAR)); } catch { return day; }
+}
+
 // The route runs this before the previous room is torn down. Only a
 // first visit depends on the two old accounts. New days stand alone.
 export async function readableDay(io=db, existing) {
@@ -120,6 +143,7 @@ async function open(visit) {
     if (a !== version(SHOP_SAVE) || b !== version(NUMBERS_SAVE)) throw changed();
     day=migrate(...old);
   } else day=current(raw);
+  day=await addIceJar(day);
   if (before !== version(SHOP_DAY) || db.readLocked('kv',SHOP_DAY)) throw changed();
   if (!validDay(day)) throw damaged();
   // In temporary storage getStrict can return the actual stored object.
@@ -190,7 +214,7 @@ export async function saveDay(day) {
       (day.day===prev.day && day.jarAtOpen!==prev.jarAtOpen) ||
       day.oldJar.spent !== prev.oldJar.spent || day.oldJar.at !== prev.oldJar.at ||
       day.oldJar.credited !== prev.oldJar.credited ||
-      !sameRecovery(day.recovery,prev.recovery) ||
+      !sameRecovery(day.recovery,prev.recovery) || (prev.iceJar && day.iceJar?.coins!==prev.iceJar.coins) ||
       day.big.length<prev.big.length || prev.things.some(t=>!day.things.includes(t)) ||
       prev.choices.some((x,i)=>['day','id','price','at','jar','added'].some(k=>x[k]!==day.choices[i]?.[k]))) throw damaged();
   // Freeze each lift immediately. db.put orders writes on this key, and

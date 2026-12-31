@@ -55,6 +55,7 @@ export class WhereTo {
   async start() {
     const did = whatHappens(this.o.word, 'dada'), more = did?.kind === 'become' ? { act: file(did.art), ...(did.prop && !did.prop.endsWith('.svg') ? { prop: file(did.prop) } : {}) } : did?.kind === 'comes' ? { guest: file(poseArt(did.guest, poseFor(did.guest, 'cheer'))) } : {};
     const ba = whatHappens(this.o.word, 'ba'); if (ba?.kind === 'become') more.baact = file(ba.art);
+    if (this.places.includes('boat')) more.pond = 'next/word61/pond';
     const load = list => Promise.all(list.map(async ([key, path]) => { this.img[key] = await picture(key === 'house' && snowySeason() ? path + '-snow' : path); })); await load(FIRST.map(key => [key, ART[key]]));
     if (!this.canvas) return; this.did = did; this.rest = load(Object.entries({ ...ART, ...more }).filter(([key]) => !FIRST.includes(key))); this.layout(); this.set();
     let last = performance.now(); const frame = now => { this.raf = requestAnimationFrame(frame); this.tick(Math.min(50, now - last)); last = now; }; this.raf = requestAnimationFrame(frame);
@@ -189,7 +190,36 @@ export class WhereTo {
       const to = this.goal ?? mid, go = clamp(to - this.sail, -dt / 2600, dt / 2600); this.sail += go; const tip = Math.sin(s.t / 640) * (.025 + this.sink * .002) + go * 9; for (const b of [hull, mast, a]) { b.x = this.sail; b.y = wl - 3 - this.sink + Math.sin(s.t / 520) * .7; b.rot = tip; }
       this.crew.forEach((c, i) => { if (c.free) return; c.x = this.sail + ([0, -.095, .1, .02][i] * (this.tall ? 1.35 : 1)); c.y = hull.y + 12 + (i === 3 ? 15 : 0); c.rot = tip; }); was?.(dt);
     };
-    const water = (g, front) => { s.pond.w = rx * this.lake; s.pond.h = 9 * this.lake; const cx = s.X(mid), w = rx * this.lake * s.view.w, h = 9 * s.u * this.lake, y = s.Y(wl); if (w < 2) return; g.save(); g.beginPath(); if (front) { g.moveTo(cx - w, y); for (let i = 0; i <= 24; i++) { const x = cx - w + 2 * w * i / 24; g.lineTo(x, y + Math.sin(i * 1.1 + s.t / 380) * s.u * .55); } g.ellipse(cx, y, w, h, 0, 0, Math.PI); g.fillStyle = 'rgba(58,150,190,.88)'; g.fill(); g.strokeStyle = 'rgba(235,252,255,.9)'; g.lineWidth = s.u * .5; g.beginPath(); for (let i = 0; i <= 24; i++) { const x = cx - w + 2 * w * i / 24, yy = y + Math.sin(i * 1.1 + s.t / 380) * s.u * .55; i ? g.lineTo(x, yy) : g.moveTo(x, yy); } g.stroke(); } else { g.ellipse(cx, y, w + s.u * 1.6, h + s.u * 1.6, 0, 0, TAU); g.fillStyle = '#ffffff'; g.fill(); g.beginPath(); g.ellipse(cx, y, w, h, 0, 0, TAU); g.fillStyle = '#5db9d6'; g.fill(); } g.restore(); };
+    // Paint the same pond behind the crew and in front of their feet.
+    // Its waterline is at y=416 with snow banks near 280 and 534.
+    const water = (g, front) => {
+      const w = rx * this.lake * s.view.w, h = 9 * this.lake * s.u, x = s.X(mid), y = s.Y(wl);
+      // Only open water can mask a submerged actor. Keep the underwater
+      // clip well inside the uneven banks of the transparent painting.
+      s.pond.w = rx * this.lake * .88; s.pond.h = 5 * this.lake;
+      if (w < 2) return;
+      g.save();
+      if (front) {
+        g.beginPath();
+        for (let i = 0; i <= 48; i++) {
+          const xx = x - w + w * i / 24, yy = y + Math.sin(i * .55 + s.t / 380) * s.u * .55;
+          if (i) g.lineTo(xx, yy); else g.moveTo(xx, yy);
+        }
+        const gleam = g.createLinearGradient(x - w, y, x + w, y);
+        for (const [at, a] of [[.13,0], [.28,.65], [.48,.26], [.7,.72], [.87,0]])
+          gleam.addColorStop(at, 'rgba(240,255,255,' + a + ')');
+        g.strokeStyle = gleam; g.lineWidth = s.u * .6; g.stroke();
+        g.lineTo(x + w, y + 1.5 * h); g.lineTo(x - w, y + 1.5 * h);
+        g.clip();
+      }
+      if (im.pond) {
+        g.drawImage(im.pond, 0, 256, 2172, 320, x - w, y - 1.5 * h, 2 * w, 3 * h);
+      } else {
+        // Keep the sinking trick working if the painting failed to load.
+        g.beginPath(); g.ellipse(x, y, w, h, 0, 0, TAU); g.fillStyle = '#5db9d6'; g.fill();
+      }
+      g.restore();
+    };
     s.behind = g => water(g, false); this.front = g => { water(g, true); if (this.sign) { const q = this.sign; this.sign.alpha = 0; g.save(); g.translate(s.X(q.x), s.Y(q.y)); g.rotate(q.rot); const h = q.h * s.u; g.drawImage(q.img, -h * q.aspect / 2, -h / 2, h * q.aspect, h); g.restore(); } };
     s.play('pond_swim'); await s.to(this, { lake: 1 }, 520, 'out'); s.splash(mid, wl, 1.1);
     const board = async (img, sit, h, sound, down) => { const c = s.add({ wet: true, img, h, x: this.crew.length % 2 ? 1.15 : -.15, y: this.low + 4, z: this.crew.length ? 2.4 + this.crew.length * .1 : 3, free: true }); this.crew.push(c); const i = this.crew.length - 1, x = mid + [0, -.095, .1, .02][i] * (this.tall ? 1.35 : 1); s.play('spring'); await s.hop(c, { x, y: wl + 9 + (i === 3 ? 15 : 0) }, { ms: 620, high: 34 }); c.free = false; if (sit) c.img = sit; s.play(sound); s.splash(mid - .12, wl, .7); s.splash(mid + .12, wl, .7); await s.to(this, { sink: down }, 420, 'back'); };
@@ -200,12 +230,37 @@ export class WhereTo {
     await this.forTouch(3600, ring); s.play('fall_whistle'); const d = s.add({ wet: true, img: jumper.dive, h: 42, x: mid + .02, y: 120, z: 2.9, free: true }); this.crew.push(d); await s.to(d, { y: wl + 22 }, 620, 'in'); d.img = jumper.row; d.h = 31; d.y = wl + 24; d.free = false; s.play('shop_thunk'); s.shake = .7; s.splash(mid, wl, 2); await s.to(this, { sink: 13 }, 260, 'back'); await s.wait(420); for (let i = 0; i < 4; i++) { s.play(i % 2 ? 'pond_lip' : 'pond_drop'); s.burst(mid + (i - 1.5) * .06, wl, { n: 3, colors: ['#eafcff'], size: 1.2, up: 14, out: 4, fall: -6, life: 700 }); await s.to(this, { sink: 14 + i * 1.2 }, 210); }
     // Down it goes, and only her word stays dry.
     s.play('hose_swell'); void s.to(this, { sink: 46 }, 900, 'in'); await s.wait(500); this.loose = true; const g0 = this.sign; await s.to(g0, { y: wl + 7, rot: 0, x: mid }, 420, 'back'); const bob = s.tick; let float = true; s.tick = dt => { bob(dt); if (float) { g0.y = wl + 6 + Math.sin(s.t / 360) * 1.2; g0.rot = Math.sin(s.t / 500) * .09; } };
-    s.splash(mid, wl, 1.8); await s.wait(520); for (const [i, c] of this.crew.entries()) { if (!i) continue; c.free = true; c.z = 4.6; c.img = i === 3 ? jumper.wet : c.img; c.h = i === 3 ? 38 : c.h; c.x = clamp(mid + [0, -.27, .27, .15][i] * (this.tall ? 1.25 : 1), .1, .9); c.y = wl - 40; c.rot = 0; void s.script(async () => { await s.wait(i * 170); s.play(i === 3 ? 'pond_swim' : 'pop'); s.splash(c.x, wl, 1); await s.to(c, { y: wl - c.h * .5 }, 420, 'back'); }); }
+    // One swimmer beside the stern and two beside the bow. Allow a
+    // little extra space on a narrow pond so the sign never hides a face.
+    const swimmerX = i => mid + rx * [0, -.63, .71, .46][i];
+    const scale = Math.min(1, rx * s.wide / 70);
+    s.splash(mid, wl, 1.8); await s.wait(520);
+    for (const [i, c] of this.crew.entries()) {
+      if (!i) continue;
+      c.free = true; c.z = 4.6; c.img = i === 3 ? jumper.wet : c.img;
+      c.h = (i === 3 ? 38 : c.h) * scale;
+      c.x = swimmerX(i); c.y = wl - 40; c.rot = 0;
+      void s.script(async () => { await s.wait(i * 170); s.play(i === 3 ? 'pond_swim' : 'pop'); s.splash(c.x, wl, 1); await s.to(c, { y: wl - c.h * .5 }, 420, 'back'); });
+    }
     await s.wait(900); s.play('giggles'); await s.wait(500);
     // Up again, with only its captain.
     float = false; s.play('slide_up'); s.splash(mid, wl, 2); await s.to(this, { sink: 1.5 }, 700, 'back'); this.loose = false; s.play(voiceOf(word)); s.play('success'); s.stars(mid, wl + 40, 10);
-    const swim = s.tick; s.tick = dt => { swim(dt); this.crew.forEach((c, i) => { if (i && c.free) c.rot = Math.sin(s.t / 420 + i) * .09; }); };
-    this.touch = (kind, at) => { if (kind !== 'up' && kind !== 'cancel') this.goal = clamp(at.x, mid - rx * .45, mid + rx * .45); if (kind === 'down' && !this.busy) { this.busy = true; void s.script(async () => { s.play(voiceOf(word)); await s.hop(this.crew[0], {}, { ms: 10, high: 0 }); await s.wait(500); this.busy = false; }); } };
+    const swim = s.tick;
+    s.tick = dt => {
+      swim(dt);
+      this.crew.forEach((c, i) => {
+        if (!i || !c.free) return;
+        c.rot = Math.sin(s.t / 420 + i) * .09;
+        const drift = this.sail - mid;
+        c.x = swimmerX(i) + (i === 1 ? Math.min(0, drift + rx * .17) : Math.max(0, drift - rx * (i === 2 ? .14 : .09)));
+      });
+    };
+    this.touch = (kind, at) => {
+      // Leave enough room for the whole bow to lean, even in portrait.
+      const travel = rx - 29 * k / s.wide;
+      if (kind !== 'up' && kind !== 'cancel') this.goal = clamp(at.x, mid - Math.min(rx * .31, travel), mid + Math.min(rx * .18, travel));
+      if (kind === 'down' && !this.busy) { this.busy = true; void s.script(async () => { s.play(voiceOf(word)); await s.hop(this.crew[0], {}, { ms: 10, high: 0 }); await s.wait(500); this.busy = false; }); }
+    };
   }
 
   // ------------------------------------------------------------------ Daddy's back

@@ -5,7 +5,7 @@ import { GUESTS, goodArt, shopArt } from './plan.js';
 import { checkJob, tooMany } from './numbers.js';
 import { benchLayout, cellAt, scatter } from './bench-layout.js';
 import { askWords } from './ask.js';
-import { PULL } from './wish.js';
+import { pullArrows } from './wish.js';
 import { hasOwnLine } from '../../audio/speech.js';
 
 const el = (cls, tag = 'div') => Object.assign(document.createElement(tag), { className: cls });
@@ -108,7 +108,7 @@ export class Bench {
   /** Two little heaps that want to be one: a line round both, and an arrow from each to the other. */
   placePull() {
     const on = !!this.baskets, G = this.G, c = G.cell; if (!on) { for (const n of this.pull || []) n.classList.add('is-off'); return; }
-    if (!this.pull) { const line = el('bn-pull'), arrows = el('bn-pull is-arrows'); arrows.innerHTML = PULL; this.pull = [line, arrows]; this.layer.insertBefore(line, this.layer.firstChild); this.layer.append(arrows); }
+    if (!this.pull) { const line = el('bn-pull'), arrows = el('bn-pull is-arrows'); arrows.append(pullArrows()); this.pull = [line, arrows]; this.layer.insertBefore(line, this.layer.firstChild); this.layer.append(arrows); }
     const [a, b] = G.trays, pad = c * .34; for (const n of this.pull) { Object.assign(n.style, { left: a.x - pad + 'px', top: a.y - pad + 'px', width: b.x + b.w - a.x + pad * 2 + 'px', height: a.h + pad * 2 + 'px' }); n.style.setProperty('--gap', b.x - a.x - a.w + 'px'); }
   }
   pileSpot(s, k) { const c = this.G.cell; return { x: s.x + (.15 + (k % s.cols) + .5) * c, y: s.y + (.15 + Math.floor(k / s.cols) + .5) * c }; }

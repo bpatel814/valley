@@ -75,7 +75,7 @@ export const MAP_ROUTE_PICTURES = Object.freeze({
   "treehouse": "assets/art/final/places/together.webp",
   "grandma": "assets/art/final/characters/family_grandma_idle.webp",
   "picnic": "assets/art/final/props/fruit_bowl.webp",
-  "music-band": "assets/art/final/music-band/drum-v1.png",
+  "music-band": "assets/art/final/music-band/drum-v1.webp",
   "play-stage": "assets/art/final/play-stage/play_stage_backdrop.webp"
 });
 export function mapChoices(regions, registered) {

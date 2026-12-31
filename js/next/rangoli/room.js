@@ -44,7 +44,7 @@ class Step {
   /** One calm voice, at most once for any one thing, never while her hand is moving. */
   async say(key) {
     if (this.said.has(key) || this.live || performance.now() < this.busyUntil || speech.isSpeaking?.()) return;
-    // Ba is right there on the step, so she says it herself. The cat's name stays the word it is.
+    // Ba is right there on the step, including when the cat runs across.
     const own = { rg_dots: 'gu_rangoli_dots', rg_round: 'gu_rangoli_round', rg_own: 'gu_rangoli_own', rg_diya: 'gu_rangoli_diya', rg_colour: 'gu_rangoli_colour', rg_sweep: 'gu_rangoli_sweep', rg_mend: 'gu_rangoli_mend', rg_light: 'mandir_diya' }[key], line = own || key, vars = own && { was: key };
     this.said.set(key, true); await (key === 'rg_round' ? voice.answer(line, vars) : voice.hint(line, vars));
   }

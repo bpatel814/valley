@@ -37,7 +37,7 @@ export function show(room, {resume}) {
   function raise() {
     room.offeredThisVisit = true;
     active = true;
-    lifted = move(paw,[{rotate:'-94deg'}, {rotate:'-20deg'}],3000);
+    lifted = move(paw,[{rotate:'-62deg'}, {rotate:'-42deg'}],3000);
     if (!lifted) paw.classList.add('kpaw-raised');
     room.after(3000, () => {
       if (!active) return;
@@ -45,7 +45,7 @@ export function show(room, {resume}) {
       room.after(450, () => {
         if (!active) return;
         look();
-        move(paw,[{rotate:'-20deg'},{rotate:'-94deg'}],560);
+        move(paw,[{rotate:'-42deg'},{rotate:'-62deg'}],560);
         room.after(720, toys);
       });
     });
@@ -53,6 +53,7 @@ export function show(room, {resume}) {
   paw.addEventListener('pointerdown', () => {
     if (!active) return;
     look();
+    room.onHelped?.();
     sfx.play('cat_laugh');
     beat(paw);
     room.after(860, () => room.open('paws'));
@@ -82,13 +83,14 @@ export function show(room, {resume}) {
   function play(id,art,box) {
     if (chosen) return;
     chosen = true;
+    room.onHelped?.();
     box.remove();
     const toy = pic(art,'kpaw-prize kpaw-' + id);
     friend.append(toy);
     for (let i = 0; i < 3; i++) room.after(i * 520, () => {
       if (id === 'carrot') {
         sfx.play('cat_crunch');
-        // Keep the tip at her mouth as the leaves draw closer.
+        // Leave her paw out to the side as the carrot gets shorter.
         const size = [40, 30, 19][i];
         toy.style.width = size + '%';
         toy.style.height = size * .9 + '%';
@@ -135,7 +137,7 @@ export function paws(room) {
       const at = 1500 + n * rhythm.beat;
       room.after(at, () => {
         showPose(1);
-        if (rhythm.squeezes > 3) count(n+1, {language:rhythm.language});
+        if (rhythm.squeezes > 3) count(n+1, {language:rhythm.language, character:'mama'});
         else if (!n) say(room, 'kitten_squeeze');
         beat(pose,.92,490);
       });

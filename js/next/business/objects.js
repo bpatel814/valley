@@ -1,6 +1,6 @@
 import { image,node, button, move, painted } from './stage.js';
 import { shopArt } from '../shop/plan.js';
-import { finger } from './tools.js';
+import { finger, onward } from './tools.js';
 export const glow = 'drop-shadow(0 0 4px #fff) drop-shadow(0 0 12px #ffe384)';
 export const frame = 'border:4px solid #774124;box-shadow:0 5px #8a4623,0 8px 9px #69321547;background:#fff6df;border-radius:26px';
 export const fits = (x,y,w,h) => `left:${x}%;top:${y}%;width:${w}%;height:${h}%`;
@@ -13,13 +13,11 @@ export function tap(root,label,src,fn,...at) {
 export function cue(b) {
   b.style.filter=glow;
   const hand=node(b,'pointer-events:none;bottom:0;right:0;width:min(46%,8vmin);height:min(48%,9vmin)');
-  hand.innerHTML=finger;
+  image(hand,finger);
   move(hand,[{transform:'translateY(0)'},{transform:'translateY(-14%)'},{transform:'none'}],750);
 }
 export function arrow(root,fn,label='Next',x=84,y=79) {
-  const b=tap(root,label,null,fn,x,y,13,16);
-  b.innerHTML='<svg viewBox="0 0 100 100" width="100%" height="100%"><circle cx="50" cy="51" r="45" fill="#843f22"/><circle cx="50" cy="47" r="43" fill="#4fa981" stroke="#633b27" stroke-width="4"/><path d="M23 47H77M51 24L77 47 51 70" fill="none" stroke="#fffde9" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  return b;
+  return tap(root,label,onward,fn,x,y,13,16);
 }
 export function number(root,n,...at) {
   const el=node(root,fits(...at)+';font-size:5.6vmin;font-weight:900;color:#612d4a;line-height:1;display:grid;place-items:center;pointer-events:none');
@@ -42,12 +40,15 @@ export function price(root,n,...at) {
   total.style.fontSize='4.8vmin';
   return tag;
 }
-export const downArrow='<svg viewBox="0 0 90 90" width="100%" height="100%"><path d="M45 9V76M16 48L45 76 74 48" fill="none" stroke="#6c3a22" stroke-width="21" stroke-linecap="round" stroke-linejoin="round"/><path d="M45 9V76M16 48L45 76 74 48" fill="none" stroke="#fffada" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+// Keep the hint inside the same touch area, even on narrow portrait controls.
+export function pullGuide(parent,up=false) {
+  return image(parent,shopArt('guide-arrow'),'transform:rotate('+(up?-90:90)+'deg)');
+}
 // Deliberate pull to buy. An exploratory tap shows the path without spending.
 export function pull(root,label,src,fn,x,y,w,h,tapToKeep=false) {
   const b=tap(root,label,src,e=>{ if (e.type==='click' && e.detail===0) fn(); },x,y,w,h);
   const drag=node(b,'pointer-events:none;bottom:1%;left:32%;width:36%;height:32%');
-  drag.innerHTML=downArrow;
+  pullGuide(drag);
   let start;
   b.addEventListener('pointerdown',e=>{
     if(b.disabled || e.isPrimary===false || start || e.button>0 || Math.max(e.width,e.height)>48) return;

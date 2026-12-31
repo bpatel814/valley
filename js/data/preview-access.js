@@ -10,12 +10,14 @@ const PAUSED_ROUTES = new Set([
 // A door can have both an old and a new address. Keep this separate from
 // family switches and save lists so resting a room never changes either.
 const RESTING = new Set([
-  'toy-till', 'clinic', 'doctor', 'caterpillar', 'garden', 'riverlight', 'stowaway',
-  'next-music', 'piano', 'music-band', 'studio', 'stories',
+  'toy-till', 'doctor', 'caterpillar', 'garden', 'riverlight', 'stowaway',
+  'next-music', 'piano', 'music-band', 'studio', 'stories', 'ice-cream-shop',
+  'cat-mystery', 'animal-friends', 'story-room', 'fire-rescue',
+  'party', 'day-book', 'moonpath',
 ]);
 
 // Shared by the shelf and callers. TALES remains the full save vocabulary.
-export const SHOWN = Object.freeze(['doorway', 'rain']);
+export const SHOWN = Object.freeze([]);
 
 export function isPreviewRouteEnabled(route) {
   if (RESTING.has(route)) return false;

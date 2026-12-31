@@ -73,11 +73,18 @@ export function sell(ui) {
     const poses=JOKES[who+':'+g];
     const picture=poses?.[0].art() || happyGuest(who);
     const party=node(root,'inset:0');
-    const hero=tap(party,'Another customer',picture,()=>leave(),37,9,50,72);
-    if (poses) ui.after(950,()=>{hero.firstChild.src=who==='bear' ? happyGuest(who) : poses.at(-1).art();});
+    const hero=tap(party,'Another customer',picture,()=>leave(),37,tall?6:9,50,tall?69:72);
+    // Keep both poses planted on the same spot, clear of the front of her bag.
+    const actor=hero.firstChild;
+    actor.style.objectPosition='center bottom';
+    if(tall && who==='bear') Object.assign(actor.style,{left:'10%',width:'90%',height:'90%'});
+    hero.style.background=tall && who==='bear'
+      ? 'radial-gradient(ellipse 46% 4% at 55% 89%,#72350c66,transparent)'
+      : 'radial-gradient(ellipse 37% 4% at 50% 99%,#72350c75,transparent)';
+    if (poses) ui.after(950,()=>{hero.firstChild.src=poses.at(-1).art();});
     // Reprint her actual strokes at the same place on the bag she gave.
     const carried=node(party,(tall?fits(8,47,35,27):fits(14,47,31,43))+';pointer-events:none');
-    image(carried,bag,'object-fit:fill');
+    image(carried,bag,'object-fit:fill;filter:drop-shadow(0 5px 3px #7036124d)');
     if(!poses) for(const [i,slot] of grid(carried,p.n,Math.min(5,p.n),15,16,70,22).entries()) {
       const item=image(slot,good);
       move(item,[{transform:'translateY(-64%)'},{transform:'none'}],360,i*40);
@@ -258,7 +265,7 @@ export function sell(ui) {
   } else if (ui.action==='ring') {
     const item=excess?holder:bubble;
     move(item,[{filter:'none'},{filter:glow},{filter:'none'}],900);
-    // Dada counted along. He says which way it is out, and slows her down if it keeps happening.
+    // Dada helps with the difference when a price check needs another try.
     if (!t.silent && s.checked) void answer((s.miscounts||0)>=3 ? 'gu_slowly' : excess ? 'gu_too_many' : 'gu_too_few');
   } else if(!s.bag && !s.checked && ui.action!=='undo') ui.say(pack?'mkt_job_ten':'mkt_scan');
 }

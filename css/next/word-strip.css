@@ -98,9 +98,6 @@ html:not(.reduced-motion) .nx-strip__tool--turn:not(.is-down) { animation: nx-cu
 @media (prefers-reduced-motion: reduce) { .nx-strip__tool.brings-back { animation: none; box-shadow: 0 0 0 6px #ffd45c; } }
 .reduced-motion .nx-strip__tool.brings-back { animation: none; box-shadow: 0 0 0 6px #ffd45c; }
 
-.nx-strip .sl-crayon-body { fill:var(--nx-wax,#9a7fe0); }
-.nx-strip .sl-crayon-tip { fill:var(--nx-wax,#6e4fd0); }
-.nx-strip .sl-crayon-wrap { fill:#fff1bc; }
 .nx-strip .sl-crayon-art { filter: drop-shadow(0 0 2px #fffaf0) drop-shadow(1px 2px 0 #532e2429); }
 .nx-strip .sl-here-dot { background:#ffcb3d; box-shadow:0 0 0 2px #683c1b,0 0 0 5px #fff8d7dc; }
 @media (prefers-reduced-motion:no-preference) {

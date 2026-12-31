@@ -1886,7 +1886,7 @@ export class PlayStageController {
     if (geometry.handle) {
       node.classList.add('is-picture-puppet'); node.setAttribute('aria-label', 'Move your exact picture puppet; give it to a family member');
       const paper = node.querySelector('img'); if (paper) { paper.classList.add('play-stage-puppet-paper'); Object.assign(paper.style, { left: `${geometry.content.x - box.x}px`, top: `${geometry.content.y - box.y}px`, width: `${geometry.content.width}px`, height: `${geometry.content.height}px` }); }
-      const handle = new Image(); handle.src = art.get('toy-workshop/puppet-handle-v1')?.src || 'assets/art/final/toy-workshop/puppet-handle-v1.png'; handle.alt = ''; handle.draggable = false; handle.className = 'play-stage-puppet-handle';
+      const handle = new Image(); handle.src = art.get('toy-workshop/puppet-handle-v1')?.src || 'assets/art/final/toy-workshop/puppet-handle-v1.webp'; handle.alt = ''; handle.draggable = false; handle.className = 'play-stage-puppet-handle';
       Object.assign(handle.style, { left: `${geometry.handle.x - box.x}px`, top: `${geometry.handle.y - box.y}px`, width: `${geometry.handle.width}px`, height: `${geometry.handle.height}px` });
       const card = document.createElement('span'); card.className = 'play-stage-puppet-card'; Object.assign(card.style, { left: `${geometry.bounds.x - box.x}px`, top: `${geometry.bounds.y - box.y}px`, width: `${geometry.bounds.width}px`, height: `${geometry.bounds.height}px` });
       if (this.selectedPropId === prop.id) {
@@ -2531,7 +2531,7 @@ export class PlayStageController {
   _pictureInstrument(instrument) {
     if (instrument === 'rest') { const picture = instrumentPicture(instrument); picture.className = 'play-stage-tune-instrument'; picture.setAttribute('role', 'img'); picture.setAttribute('aria-label', 'Quiet beat'); return picture; }
     const row = MUSIC_INSTRUMENTS.find(item => item.id === instrument), image = document.createElement('img');
-    image.src = art.get(row.art)?.src || `assets/art/final/music-band/${instrument}-v1.png`; image.alt = row.label; image.draggable = false; image.className = 'play-stage-tune-instrument'; return image;
+    image.src = art.get(row.art)?.src || `assets/art/final/music-band/${instrument}-v1.webp`; image.alt = row.label; image.draggable = false; image.className = 'play-stage-tune-instrument'; return image;
   }
   _openPictureShowChoices() {
     const show = this.scene.pictureShow; if (!show || this.gesture || this.saving || this.preparing || this.checkpointing) return;
@@ -2829,7 +2829,7 @@ export class PlayStageController {
     const image = await imageForSource(asset?.png || art.get(prop.art));
     const geometry = playStagePropGeometry(prop, scene, layout);
     if (geometry.handle) {
-      const handle = await imageForSource(art.get('toy-workshop/puppet-handle-v1') || 'assets/art/final/toy-workshop/puppet-handle-v1.png');
+      const handle = await imageForSource(art.get('toy-workshop/puppet-handle-v1') || 'assets/art/final/toy-workshop/puppet-handle-v1.webp');
       if (handle) ctx.drawImage(handle, geometry.handle.x, geometry.handle.y, geometry.handle.width, geometry.handle.height);
     }
     if (image) drawPlayStageProp(ctx, image, geometry);

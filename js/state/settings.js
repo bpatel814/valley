@@ -7,7 +7,7 @@ import { savedWorld } from './saved-world.js';
 // Old installs saved zero even when nobody had touched the timer. The opt-in
 // marker distinguishes a parent's deliberate Off from that former default.
 // Read the effective choice here without rewriting any imported backup.
-export const BREAK_MINUTES = 0;
+export const BREAK_MINUTES = 15;
 export function playMinutes(s) {
   if (s?.timerEnabled === false) return 0;
   const minutes = Math.max(0, Math.min(60, Math.round(Number(s?.sessionMinutes) || 0)));

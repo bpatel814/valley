@@ -46,7 +46,7 @@ export const VALLEY_THINGS = Object.freeze({
   'picture-post': { art: 'assets/art/final/picture-post/envelope.png', label: 'Picture mail' },
   'toy-workshop': { art: 'assets/art/final/toy-workshop/wheels-v1.png', label: 'Toy workshop' },
   'build-lab': { art: 'assets/art/final/characters/discovery_idle.webp', label: 'Build a bridge' },
-  'music-band': { art: 'assets/art/final/music-band/drum-v1.png', label: 'Music' },
+  'music-band': { art: 'assets/art/final/music-band/drum-v1.webp', label: 'Music' },
   piano: { art: 'assets/art/final/home/music-house.webp', label: 'Play the treehouse piano', sound: 'sparkle' },
   picnic: { art: 'assets/art/final/garden-cafe/table-v1.png', label: 'Café and picnic' },
 });

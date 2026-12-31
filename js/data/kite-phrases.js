@@ -58,7 +58,7 @@ export const KITE_GUJARATI = {
   kite_gu_khench: { speaker: 'grandpa', text: 'ખેંચ!', reading: 'Khench!', meaning: 'Pull!' },
   kite_gu_lapet: { speaker: 'grandpa', text: 'લપેટ!', reading: 'Lapet!', meaning: 'Wind it up! (shouted at a cut)' },
   kite_gu_jo_patang: { speaker: 'grandpa', text: 'જો, પતંગ આવ્યો!', reading: 'Jo, patang aavyo!', meaning: 'Look, a kite is coming!' },
-  kite_gu_shabash: { speaker: 'grandpa', text: 'શાબાશ!', reading: 'Shabash!', meaning: 'Well done!' },
+  kite_gu_vaah_saras: { speaker: 'grandpa', text: 'વાહ, સરસ!', reading: 'Vaah, saras!', meaning: 'Well done!' },
   kite_gu_firki: { speaker: 'grandpa', text: 'ફિરકી ફેરવ.', reading: 'Firki pherav.', meaning: 'Turn the firki.' },
   kite_gu_laal: { speaker: 'grandpa', text: 'લાલ', reading: 'Laal', meaning: 'Red' },
   kite_gu_peelo: { speaker: 'grandpa', text: 'પીળો', reading: 'Peelo', meaning: 'Yellow' },

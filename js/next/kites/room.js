@@ -50,7 +50,7 @@ class Roof {
     newSeason(s);
     this.plan = dayPlan(day);
     this.morning = this.plan.festival && !this.today.sun;
-    if (this.morning) { this.today.sun = true; hint('gu_kite_sun',{was:'roof_sun',then:'roof_sun'}); }
+    if (this.morning) { this.today.sun = true; hint('gu_kite_sun',{was:'roof_sun'}); }
     this.root.addEventListener('pointerdown',()=>{
       if (this.morning) { this.morning = false; this.dirty = true; }
     },true);
@@ -135,7 +135,7 @@ class Roof {
     this.phaseTo('draw');
     this.studio = new Studio(this);
     if (!this.morning && this.s.visits === 1 && !this.s.draft.length && !this.askedDraw) {
-      this.askedDraw = true; hint('gu_kite_draw',{was:'roof_draw',then:'roof_draw'});
+      this.askedDraw = true; hint('gu_kite_draw',{was:'roof_draw'});
     }
     this.save();
   }
@@ -412,7 +412,7 @@ class Roof {
       if (s.rival.phase === 'warn' && prior !== 'warn') {
         this.sound.cue('reel');
         if (this.losses >= 2 && !this.warned) {
-          this.warned = true; answer('gu_kite_slack',{was:'roof_let_out',then:this.slackSaid ? null : 'roof_let_out'}); this.slackSaid = true; help(this.s,'hint');
+          this.warned = true; answer('gu_kite_slack',{was:'roof_let_out'}); help(this.s,'hint');
         }
       }
       if (s.rival.crossed && !this.grip && !this.s.calledPull) {
@@ -480,7 +480,7 @@ class Roof {
     if (this.phase === 'flop' && this.age > 1.15) this.phaseTo('hold');
     if (this.phase === 'delivered' && this.age > 1.9) this.phaseTo('hold');
     if (this.phase === 'rest' && this.riders && !this.askedWho && this.age > 2 && !this.grip && !this.snack) {
-      this.askedWho = true; hint('gu_kite_who',{was:'roof_who',then:this.s.lifts.length<3 ? 'roof_who' : null});
+      this.askedWho = true; hint('gu_kite_who',{was:'roof_who'});
     }
     if (this.phase === 'lost' && this.age > 2) {
       recover(this.s);
@@ -490,7 +490,7 @@ class Roof {
     }
     if (this.phase === 'hold' && !this.s.launched && this.patience.tick(dt*1000,this.phase,!!this.grip)) {
       if (this.patience.shown <= 2) {
-        this.showHand = .001; hint('gu_kite_pull',{was:'roof_pull',then:'roof_pull'}); help(this.s,'hint');
+        this.showHand = .001; hint('gu_kite_pull',{was:'roof_pull'}); help(this.s,'hint');
       }
       if (this.patience.shown === 2) this.easier = true;
       this.save();

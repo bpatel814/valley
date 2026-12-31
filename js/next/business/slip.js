@@ -57,7 +57,7 @@ export class Slip {
     this.cards = node(root, 'display:grid;justify-content:center;align-content:center;gap:8px;pointer-events:none;z-index:3');
     this.tip = node(stage.dada,'left:9%;top:61%;width:29%;height:22%;pointer-events:none;filter:drop-shadow(0 4px 1px #773a254d)');
     this.tip.style.top='34%';
-    this.tip.innerHTML = finger;
+    image(this.tip,finger);
     this.paper = new Paper(canvas,{ marks:draft.ink, color:'#793477', width:24, onChange: marks => this.change(marks) });
     const start = this.paper.pen.onStrokeStart;
     this.paper.pen.onStrokeStart = (point, event) => {

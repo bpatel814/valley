@@ -7,6 +7,14 @@ export const style = `
 .hw-actor::before { content:""; position:absolute; width:68%; height:9%; bottom:-2%; left:16%; background:#76412854; border-radius:50%; filter:blur(.55vmin); }
 .hw-costume { position:absolute; inset:0; }
 .hw-person { position:absolute; width:100%; height:100%; object-position:bottom; }
+.hw-cat { container-type:size; }
+.hw-cat-view { position:absolute; overflow:hidden; width:100%; width:min(105cqw,106cqh); aspect-ratio:1; left:50%; bottom:-3.5%; translate:-50% 0; }
+.hw-yard .hw-cat-sheet { position:absolute; width:300%; max-width:none; height:200%; object-fit:fill; }
+.hw-yard .hw-cat-sheet[hidden] { display:none; }
+.hw-cat-tag { position:absolute; width:18%; height:auto; translate:-50% -50%; rotate:-4deg; padding:.65%;
+  background:center/100% 100% no-repeat url('./assets/art/final/next/words/card.webp'); filter:drop-shadow(0 2px 1px #532f2359); }
+/* He faces the paper on both sides. His name stays readable. */
+.hw-left:not(.hw-tall) .hw-cat-view, .hw-left:not(.hw-tall) .hw-cat-tag { scale:-1 1; }
 .hw-actor[data-pose=BAT] .hw-costume { transform-origin:50% 0; }
 .hw-actor[data-pose=BAT] .hw-person { height:90%; object-position:top; }
 .hw-actor[data-pose=BAT]::before { opacity:.4; }
@@ -50,21 +58,18 @@ export const style = `
   .hw-two .hw-pencil { top:calc(48% + min(23cqw,29cqh)); }
 }
 .hw-touch { position:absolute; width:39%; height:78%; top:12%; left:0; filter:drop-shadow(0 .35vmin .15vmin #82462566); }
-.hw-pencil .hw-crayon { left:47%; width:58%; top:20%; transform:rotate(24deg); }
+.hw-crayon { position:absolute; pointer-events:none; left:36%; top:25%; width:55%; height:auto;
+  transform-origin:3% 3%; translate:-3% -3%; transform:rotate(-21deg); filter:drop-shadow(0 .4vmin .4vmin #80403247); }
 .hw-pencil.hw-mystery { margin-left:-5%; width:26%; height:19%; top:77.5%; background:linear-gradient(#fffdfa,#ffebbb);
   border:.4vmin solid #a96836; border-radius:5vmin; box-shadow:inset 0 0 0 .33vmin #fff8e6,0 .4vmin #cc8b47,0 .58vmin #8e552c; }
 .hw-mystery .hw-touch { display:none; }
 .hw-mystery::before { content:"?"; position:absolute; display:grid; place-items:center; inset:0 50% 0 3%;
   background:center/contain no-repeat url('./assets/art/final/marks/cloud.webp'); color:#91407a; font:bold 4.5vmin/1 Georgia,serif; }
-.hw-mystery .hw-crayon { width:39%; left:54%; top:31%; height:23%; }
+.hw-mystery .hw-crayon { width:37%; left:47%; top:35%; }
 .hw-choose { animation:hw-invite .8s ease-in-out 4s 2; }
 .hw-pencil .hw-touch { animation:hw-invite .8s ease-in-out 1.5s 2; }
 @keyframes hw-invite { 50% { transform:translateY(-.65vmin) scale(1.1); } }
 .hw-pencil:active { transform:translateY(3px); }
-.hw-crayon { position:absolute; pointer-events:none; top:11%; left:15%; height:28%; min-height:16px; width:85%; transform:rotate(24deg); transform-origin:left center;
-  border:.26vmin solid #682747; background:linear-gradient(#bb5278,#f893a5 24%,#b04272 74%,#802246); box-shadow:0 .4vmin .5vmin #80403247; border-radius:.6vmin; }
-.hw-crayon::before { content:""; position:absolute; left:-22%; width:23%; top:2%; height:96%; clip-path:polygon(0 50%,100% 0,100% 100%); background:linear-gradient(to right, #78224b 32%,#c67b44 33%,#f4c97f 72%,#ffe2a6); }
-.hw-crayon::after { content:""; position:absolute; right:12%; width:10%; top:0; height:100%; background:linear-gradient(#aa622e,#ffdb77 24%,#e8993a 74%,#bd7535); }
 .hw-yard.hw-left .hw-paper { left:3.5%; right:38%; }
 .hw-yard.hw-left .hw-actor { right:3.5%; left:auto; }
 .hw-yard.hw-left .hw-dream { right:12%; left:auto; }
@@ -89,6 +94,19 @@ export const style = `
 .hw-turned img { height:100%; width:100%; }
 .hw-unicorn { position:absolute; width:14%; height:27%; right:-3%; top:-14%; transform:rotate(6deg); }
 .hw-go-cat { position:absolute; inset:0; background:transparent; border:none; cursor:pointer; padding:0; }
+/* On the first name, the cat offers another page. Keep it out of the
+   thought bubble, which means "write this", and away from the paper. */
+.hw-yard.hw-name .hw-dream {
+  inset:auto auto 2% 2%; width:clamp(68px,min(15vmin,12vw),136px); height:auto;
+  aspect-ratio:1.15; background:none;
+}
+.hw-yard.hw-name.hw-left .hw-dream { left:auto; right:2%; }
+.hw-yard.hw-name.hw-tall .hw-dream { inset:26% 3% auto auto; width:clamp(72px,16vmin,144px); }
+.hw-name .hw-dream::before,.hw-name .hw-dream::after { content:none; }
+.hw-name .hw-go-cat { background:left center/auto 100% no-repeat url('./assets/art/final/ui/button_base.webp'); }
+.hw-name .hw-go-cat img { left:16%; bottom:20%; width:55%; height:62%; }
+.hw-name .hw-go-cat .hw-switch { left:auto; right:0; bottom:1%; width:41%; height:47%; }
+.hw-name .hw-go-cat:active { transform:translateY(3px); }
 .hw-question { position:absolute; left:25%; top:12%; width:50%; height:74%; text-align:center; color:#91407a; font:bold 11vmin/1.5 system-ui; }
 .hw-nap { position:absolute; bottom:0; width:100%; aspect-ratio:3.76; }
 .hw-catnap { position:absolute; bottom:67%; width:32%; left:31%; }

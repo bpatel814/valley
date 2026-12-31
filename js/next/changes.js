@@ -4,13 +4,23 @@
 // BUILT_AT is stamped by `node tools/stamp-build.mjs` just before the release build
 // (then run tools/build_precache.py as always). To add a line, put a new entry on top:
 //   { at: '2026-12-25T09:30:00-05:00', title: 'Short name', play: 'One sentence a parent can act on.' }
-export const BUILT_AT = '2026-12-30T20:14:00-05:00';
+export const BUILT_AT = '2026-12-31T04:19:00-05:00';
 
 export const CHANGES = [
+  { at: '2026-12-31T03:57:00-05:00', title: 'A heartbeat and a picture to keep',
+    play: 'At the clinic, tap the stethoscope and match the beat. Tap the frame to see who left a thank-you drawing.' },
+  { at: '2026-12-31T03:56:00-05:00', title: 'Daddy grows whiskers',
+    play: 'Write CAT in Her Words. Watch Daddy’s ears and tail, and see where her letters land.' },
+  { at: '2026-12-31T03:55:00-05:00', title: 'Puppy rolls first',
+    play: 'Tap the ball at Home. Roll it back to Puppy and hold the hand to wave. Later, look for Tinu and see who’s ready to play.' },
+  { at: '2026-12-31T02:47:00-05:00', title: 'Familiar voices across the Valley',
+    play: 'Listen for the same person from hello to payment. Mama helps at the clinic and talks her through a slow breath at break time. Gujarati prompts leave room for an answer.' },
+  { at: '2026-12-31T01:37:00-05:00', title: 'Six places on one painting',
+    play: 'Find Bear at the bridge and Kitten at the clinic. Tap the ball to play with Tinu. Coins from the ice cream jar go into Her Shop once. Breaks come after 15 minutes unless you choose a different time.' },
   { at: '2026-12-30T19:47:00-05:00', title: 'Ba tells the stories in Gujarati',
-    play: "In the story box, Ba tells the floating stones and the little squirrel in Gujarati. Ask her what happened next. The questions are said in English too, the first times she meets them." },
+    play: "In the story box, Ba tells the floating stones and the little squirrel in Gujarati. Ask her what happened next." },
   { at: '2026-12-30T19:20:00-05:00', title: 'Ba and Dada in Gujarati',
-    play: "Ba, Dada and Hiral Ba speak Gujarati at the shop, the ice cream counter, the Mandir and on the roof. Mama and Daddy mix it in. Say a line back to her, or record it in your own voice under Voices." },
+    play: "Ba, Dada and Hiral Ba speak Gujarati at the shop, the Mandir and on the roof. Mama and Daddy mix it in. Say a line back to her, or record it in your own voice under Voices." },
   { at: '2026-12-30T00:59:00-05:00', title: 'A ball on the green',
     play: "Roll the ball to a friend. Look for the same friend at the shop and the river. Let her draw a crossing for Daddy, then look together at her writing and the orders she filled." },
   { at: '2026-12-30T00:08:00-05:00', title: 'The story box',
@@ -326,4 +336,4 @@ export const CHANGES = [
 ];
 
 /** The sign's one line: what to try right now. */
-export const TRY_FIRST = 'Fly a kite upstairs at Ba’s';
+export const TRY_FIRST = 'Visit Kitten at the clinic';

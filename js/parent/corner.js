@@ -71,7 +71,7 @@ import {
 } from "../state/meadow-labels.js";
 import { normalizeDiscoveryState, flushDiscoveryWrites, load as loadDiscovery } from "../state/discovery.js";
 import { enterFullscreen, exitFullscreen, fullscreenElement, isStandalone } from "../engine/immersive.js";
-import { SHOP_KEY, MEMORY_KEY as SHOP_MEMORY_KEY, VISIT_KEY as SHOP_VISIT_KEY, restoredShop, cleanMemory, restoredMemory as restoredShopMemory, cleanVisit as cleanShopVisit, nextItem as nextShopItem, ITEMS as SHOP_ITEMS, FAVORITES_KEY as SHOP_FAVORITES_KEY, FAVORITES as SHOP_FAVORITES, BY_HEART_AFTER as SHOP_BY_HEART, cleanFavorites as cleanShopFavorites, easyTonight, memoryWords, LABELS as SHOP_LABELS, guestName as shopGuestName } from "../data/ice-cream-shop.js";
+import { SHOP_KEY, MEMORY_KEY as SHOP_MEMORY_KEY, VISIT_KEY as SHOP_VISIT_KEY, restoredShop, cleanMemory, cleanVisit as cleanShopVisit, FAVORITES_KEY as SHOP_FAVORITES_KEY, cleanFavorites as cleanShopFavorites } from "../data/ice-cream-shop.js";
 import picnicState, { PICNIC_KEY, normalizePicnicStore } from "../state/picnic.js";
 import buildLabState, { BUILD_LAB_KEY, normalizeBuildLabState, buildLabGalleryKey, buildLabGalleryRow } from "../state/build-lab.js";
 import { WATER_GARDEN_KEY, normalizeWaterGardenStore, flushWaterGarden } from "../state/water-garden.js";
@@ -1077,7 +1077,6 @@ function progressSection(refreshers) {
   paint();
   return card("Progress", [
     summary,
-    shopMemoryLine(refreshers),
     doctorLine(refreshers),
     namePractice,
     grid,
@@ -1089,9 +1088,6 @@ function progressSection(refreshers) {
   ]);
 }
 
-// What she holds in memory at the ice cream counter, and her last five orders.
-const SHOP_MARKS = { remembered: "remembered", peeked: "peeked", fixed: "fixed it", surprise: "surprise" };
-const shopMark = (mark) => h("span", { class: "rv-shop-mark is-" + mark, attrs: { "aria-hidden": "true" } });
 /** Doctor Rayna: what she does by herself now, and what her hearts are saving for. */
 function doctorLine(refreshers) {
   const box = h("div", { class: "rv-doctor-progress" });
@@ -1104,82 +1100,6 @@ function doctorLine(refreshers) {
   void paint();
   return box;
 }
-function shopMemoryLine(refreshers) {
-  const words = h("p", { class: "rv-note" });
-  const coins = h("p", { class: "rv-note" });
-  const hearts = h("p", { class: "rv-note" });
-  const marks = h("span", { class: "rv-shop-marks", attrs: { role: "img" } });
-  const legend = h("span", { class: "rv-shop-legend" }, Object.keys(SHOP_MARKS).flatMap((mark) => [shopMark(mark), document.createTextNode(SHOP_MARKS[mark])]));
-  const recent = h("p", { class: "rv-note rv-shop-recent" }, [document.createTextNode("Last orders "), marks, legend]);
-  // What each of the last five customers asked for and what she made, newest first.
-  const orders = h("ol", { class: "rv-shop-orders" });
-  const trace = h("details", { class: "rv-shop-trace" }, [h("summary", { text: "What they asked for and what she made" }), orders]);
-  const swirlWords = (s) => s ? [s.flavor + " soft serve, " + s.coils + (s.coils === 1 ? " coil" : " coils")] : [];
-  const dishWords = (d) => [...[d.base === "cone" ? "cone" : d.base, ...d.scoops].filter(Boolean).map((id) => id === "cone" ? "cone" : String(SHOP_LABELS[id] || id).toLowerCase()),
-    ...swirlWords(d.swirl), ...(d.topping ? [String(SHOP_LABELS[d.topping] || d.topping).toLowerCase()] : [])].join(", ") || "nothing";
-  let read = 0;
-  const paint = async () => {
-    const ticket = ++read;
-    let memory = null, shop = null, visit = null, favs = null;
-    try {
-      [memory, shop, visit, favs] = await Promise.all([db.get("kv", SHOP_MEMORY_KEY), db.get("kv", SHOP_KEY), db.get("kv", SHOP_VISIT_KEY), db.get("kv", SHOP_FAVORITES_KEY)]);
-    } catch (_) {}
-    // Favourites: known by heart, and on the way (made right, not yet asked by heart).
-    const f = cleanShopFavorites(favs), favDish = (id) => shopGuestName(id) + "’s " + dishWords(SHOP_FAVORITES[id]);
-    const learning = Object.keys(f.made).filter((id) => !f.known.includes(id));
-    hearts.hidden = !f.known.length && !learning.length;
-    hearts.textContent = (f.known.length ? "Knows by heart: " + f.known.map(favDish).join("; ") + ". " : "") +
-      (learning.length ? "Learning favourites: " + learning.map((id) => shopGuestName(id) + (f.made[id] >= SHOP_BY_HEART ? " (asked by heart next time)" : " (made right " + f.made[id] + " of " + SHOP_BY_HEART + ")")).join(", ") + "." : "");
-    if (ticket !== read) return;
-    const m = cleanMemory(memory), served = Number(shop?.served) || 0;
-    // The same rung the shop would put her on (an older save has other numbers).
-    const level = served ? restoredShopMemory(memory, served, session.today(), Date.now()).level : m.level ?? 0;
-    words.textContent = "Ice cream shop: " + memoryWords(level).toLowerCase() +
-      (easyTonight(m, session.today()) ? ". Easy tonight is on." : ".");
-    // The tip jar: coins come only from customers served right (first time or fixed).
-    const v = cleanShopVisit(visit), plural = (n, one) => n + " " + one + (n === 1 ? "" : "s");
-    coins.hidden = v.start == null;
-    const item = nextShopItem(v), has = SHOP_ITEMS.filter((it) => v.owned.includes(it.id)).map((it) => it.name.toLowerCase());
-    coins.textContent = "Tip jar: " + plural(v.jar, "coin") + " in this line of " + v.size + ". " +
-      (item ? "Saving for " + item.name.toLowerCase() + ": " + Math.min(v.bank, item.cost) + " of " + item.cost + " coins. "
-        : "Saved: " + plural(v.bank, "coin") + ". ") +
-      (has.length ? "The shop has " + has.join(", ") + ". " : "") + plural(v.lines, "line") + " of customers finished.";
-    marks.textContent = "";
-    recent.hidden = !m.results.length;
-    marks.setAttribute("aria-label", m.results.map((mark) => SHOP_MARKS[mark]).join(", ") + ", newest last");
-    for (const mark of m.results) marks.append(shopMark(mark));
-    orders.textContent = "";
-    trace.hidden = !m.log.length;
-    for (const row of [...m.log].reverse()) {
-      orders.append(h("li", { text: shopGuestName(row.guest) + " asked for " + dishWords(row.asked) + ". She made " +
-        dishWords(row.made) + (row.fixed ? ". Fixed it after looking again." : row.matched ? ". Right." : ". A surprise.") + (row.favorite ? " (Their favourite.)" : "") }));
-    }
-  };
-  refreshers.push(() => { void paint(); });
-  void paint();
-  return h("div", { class: "rv-shop-memory" }, [words, coins, hearts, recent, trace]);
-}
-
-/** Ice cream orders stay small and on screen for tonight only. */
-function easyTonightRow() {
-  const row = toggle("Easy tonight", false, async (on) => {
-    try {
-      const m = cleanMemory(await db.get("kv", SHOP_MEMORY_KEY));
-      m.easy = on ? session.today() : "";
-      await db.put("kv", SHOP_MEMORY_KEY, m);
-      refreshers.forEach((f) => { try { f(); } catch (_) {} });
-    } catch (_) {
-      row.paint(!on);
-      status.textContent = "Easy tonight could not be saved on this device. Try again.";
-    }
-  });
-  const status = note("Ice cream orders stay small and stay on screen. Turns itself off tomorrow.");
-  (async () => {
-    try { row.paint(easyTonight(cleanMemory(await db.get("kv", SHOP_MEMORY_KEY)), session.today())); } catch (_) {}
-  })();
-  return [row, status];
-}
-
 export function toyPhotoSection(refreshers = []) {
   let disposed = false, revision = 0, candidate = null, saving = false, selectedFile = null, crop = 'whole', rotation = 0;
   let decodeTail = Promise.resolve();
@@ -1509,7 +1429,6 @@ function playSection() {
       segmented([{ value: "right", label: "right hand" }, { value: "left", label: "left hand" }],
         s.handedness, (v) => settings.set({ handedness: v })),
     ],
-    easy: easyTonightRow(),
     worldStatus,
     worlds: card("Saved worlds", [
       worldStatus,
@@ -2425,7 +2344,7 @@ function build() {
   ]);
   const timer = h("div", { class: "rv-row" }, [h("span", { class: "rv-row-label" }, [document.createTextNode("Break timer"), h("span", { class: "rv-row-hint" })]), btn("change", () => openFold("time"), "rv-btn-soft rv-btn-small")]);
   mirror(time.value, timer.querySelector(".rv-row-hint"));
-  const switches = card("Switches", [play.soundOff, timer, ...whereSheLands(), ...play.pens, ...play.hand, h("h3", { class: "rv-h3", text: "Ice cream shop" }), ...play.easy]);
+  const switches = card("Switches", [play.soundOff, timer, ...whereSheLands(), ...play.pens, ...play.hand]);
   const growth=growthSection(refreshers);
   void db.getStrict('kv',RECOVERY_KEY).then(rows=>{
     if (rows?.length) growth.prepend(h('p',{class:'rv-note',text:'Some earlier play could not be read. The original is still saved on this device.'}));

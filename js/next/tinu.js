@@ -11,6 +11,8 @@ const beats = ['home', 'shop', 'road', 'green', 'ball'];
 export function available(book, beat, day = today()) {
   // Keep her partner on the green until she finishes the interrupted turn.
   if (book.game?.who==='tinu' && ['home','shop','road'].includes(beat)) return false;
+  if (!book.beats.green && book.played?.tinu === day) return false;
+  if (beat === 'green' && !(book.games >= 3)) return false;
   return beats.includes(beat) && !book.beats[beat] && book.lastDay !== day &&
     !Object.values(book.beats).includes(day) && (beat !== 'ball' || !!book.beats.green);
 }

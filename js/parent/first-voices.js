@@ -4,7 +4,7 @@ import { MANDIR_LINES } from '../data/mandir-phrases.js';
 import { KITE_GUJARATI } from '../data/kite-phrases.js';
 import { FAMILY_TALK, STONE_LINES } from '../data/valley-guides.js';
 
-// Ba's telling, without the English she adds at first.
+// Ba's recording list shows the lines that have a reading guide.
 const STORIES = Object.fromEntries(Object.entries(STONE_LINES).filter(([, line]) => line.reading));
 
 // Two possible greetings, then what she can carry into Ba's house and the
@@ -21,7 +21,7 @@ const familyChecks = {
 
 function familyPrompt(id) {
   const line = BA_LINES[id] || MANDIR_LINES[id] || KITE_GUJARATI[id] || FAMILY_TALK[id] || STORIES[id];
-  const place = line.place || (id === 'kite_gu_shabash' ? 'Writing' : id.startsWith('dada_ginti_') ? 'Shop' : id.startsWith('ba_') ? 'Ba’s house' : id.startsWith('kite_') ? 'Kite roof' : 'Mandir');
+  const place = line.place || (id === 'kite_gu_vaah_saras' ? 'Writing' : id.startsWith('dada_ginti_') ? 'Shop' : id.startsWith('ba_') ? 'Ba’s house' : id.startsWith('kite_') ? 'Kite roof' : 'Mandir');
   return {
     key: () => id, label: line.text, place,
     family: { ...line, check: familyChecks[id] },
@@ -34,7 +34,7 @@ export const GUJARATI_VOICES = thisWeek.map(familyPrompt);
 // current puja lets her ring the bell or offer flowers whenever she likes.
 const unused = new Set([
   'ba_bye', 'mandir_bell', 'mandir_flower', 'mandir_namaste', 'mandir_share',
-  'mandir_aarti_give', 'kite_gu_shabash',
+  'mandir_aarti_give', 'kite_gu_vaah_saras',
 ]);
 // The January roof calls six colors by ID as well as the cut, pull and count.
 const later = Object.keys({ ...BA_LINES, ...MANDIR_LINES, ...KITE_GUJARATI, ...FAMILY_TALK, ...STORIES })

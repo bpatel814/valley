@@ -7,17 +7,16 @@ import { duck } from '../audio/music.js';
 export const NARRATION_REVIEW_SAMPLES = Object.freeze([
   ['word_RAYNA', 'Rayna'], ['word_VEER', 'Veer'], ['word_ISHAN', 'Ishan'],
   ['word_MAMA', 'Mama'], ['word_DADDY', 'Daddy'], ['word_BA', 'Ba'], ['word_DADA', 'Dada'],
-  ['play_stage_parade_route', 'Stage trail'], ['picnic_help', 'Picnic help'],
-  ['build_lab_settle', 'Bridge retry'], ['wg_help', 'Water Garden'],
-  ['picture_post_help_make', 'Picture Post'], ['show_and_tell_describe', 'Co-play'],
-  ['grandma_time_for_break', 'Break with Ba'],
+  ['gu_hiral_count_them', 'Hiral Ba'], ['gu_shop_open', 'Her Shop'],
+  ['gu_road_deep', 'Bear’s Road'], ['gu_draw_come', 'Drawing'],
+  ['green_ask', 'Ball game'], ['dr_bell', 'Clinic'], ['kitten_hold', 'Kitten'],
 ].map(([key, label]) => Object.freeze({ key, label })));
 
 const voiceRoot = new URL('../../assets/voices/neural/', import.meta.url);
 
-/** Only the selected Heart entries whose text still matches this build may play. */
+/** Only the selected entries whose text still matches this build may play. */
 export function narrationReviewEntries(manifest) {
-  if (manifest?.voice !== 'af_heart') return [];
+  if (manifest?.voice !== 'per-entry') return [];
   const keys = new Set(Array.isArray(manifest.keys) ? manifest.keys : []);
   return NARRATION_REVIEW_SAMPLES.flatMap(sample => {
     const entry = manifest.entries?.[sample.key];
@@ -26,7 +25,7 @@ export function narrationReviewEntries(manifest) {
       || !/^[a-f0-9]{64}$/i.test(entry?.audioHash || '')) return [];
     const url = new URL(entry.file, voiceRoot);
     url.searchParams.set('v', entry.audioHash);
-    return [{ ...sample, text: entry.text, url: url.href }];
+    return [{ ...sample, text: entry.text, voice: entry.voice, url: url.href }];
   });
 }
 
@@ -34,7 +33,7 @@ export async function loadNarrationReview() {
   // The slim runtime manifest has every field read here and is in the offline cache.
   let response = await fetch(new URL('manifest.runtime.json', voiceRoot), { cache: 'no-cache' }).catch(() => null);
   if (!response?.ok) response = await fetch(new URL('manifest.json', voiceRoot), { cache: 'no-cache' });
-  if (!response.ok) throw new Error('The Heart samples could not be checked on this address.');
+  if (!response.ok) throw new Error('The voice samples could not be checked on this address.');
   return narrationReviewEntries(await response.json());
 }
 

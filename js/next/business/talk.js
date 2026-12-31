@@ -19,18 +19,17 @@ const GUEST = {
   mama:{ask:'gu_mama_please',thanks:'gu_mama_thanks'},
   daddy:{ask:'gu_daddy_hungry',thanks:'gu_daddy_thanks'},
 };
-// These tell her what to do next. On her first days the guide says it in English
-// as well, once Dada has finished and only if her hands are still free.
-const STEERS = new Set(['mkt_open','order_mangoes','order_want','order_left','order_pack','order_again',
-  'order_send','mkt_scan','order_choice','order_tray_question']);
-const FIRST_DAYS = 2;
 
 export const thanks = who => GUEST[who]?.thanks || null;
 export const asksForPicture = who => !!GUEST[who]?.bag;
 
-/** One count, one language, settled by who is at the counter. Dada helps the rest of the grown-ups. */
+// The customer stays in view from the scanner through payment. Use their
+// own count and price takes even when the source words are shared.
+const visiting = who => who==='hiralba' || who==='mama' || who==='daddy';
 export function countFor(who) {
-  return who==='ba' ? {counter:'ba'} : ['dada','hiralba','mama'].includes(who) ? {speaker:'grandpa'} : {language:'en'};
+  if (who==='ba') return {counter:'ba'};
+  if (who==='dada') return {speaker:'grandpa'};
+  return visiting(who) ? {character:who} : {language:'en'};
 }
 
 function gujarati(line,{who,good,day}) {
@@ -40,13 +39,14 @@ function gujarati(line,{who,good,day}) {
   if (line==='mkt_scan') return GUEST[who]?.ask;
   if (line==='mkt_bag_draw') return GUEST[who]?.bag;
   const cost=/^(?:mkt_total|order_price)_(\d+)$/.exec(line)?.[1];
-  if (cost) return who==='ba' ? 'gu_ba_rs_'+cost : ['dada','hiralba','mama'].includes(who) ? 'gu_dada_rs_'+cost : null;
+  if (cost) return who==='ba' ? 'gu_ba_rs_'+cost : who==='dada' || visiting(who) ? 'gu_dada_rs_'+cost : null;
   return DADA[line];
 }
 /** The line for this moment, as [key, vars] for voice.js. English where nobody at the counter speaks Gujarati. */
 export function talk(line,scene={}) {
   const key=gujarati(line,scene);
+  if (line==='mkt_bag_draw' && !key && visiting(scene.who)) return [line,{character:scene.who}];
   if (!key || !PHRASES[key]) return [line];
-  const both=STEERS.has(line) && scene.day<=FIRST_DAYS;
-  return [key,{was:line,...(both ? {then:line} : {})}];
+  if (key.startsWith('gu_dada_rs_') && visiting(scene.who)) return [key,{was:line,character:scene.who}];
+  return [key,{was:line}];
 }

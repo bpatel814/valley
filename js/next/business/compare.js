@@ -1,5 +1,6 @@
 import { button, image, node, move, happyGuest } from './stage.js';
 import { pull, glow } from './objects.js';
+import { onward } from './tools.js';
 import { GUESTS,shopArt } from '../shop/plan.js';
 
 export function compare(stage, have, arrived=false) {
@@ -41,6 +42,6 @@ export function actions(sheet, short, go) {
     tomorrow.firstChild.style.cssText+=';top:2%;height:68%';
     return;
   }
-  const onward = button(sheet,'Start selling', () => go(false),disc+';background:#59b68d;right:17%');
-  onward.innerHTML = '<svg viewBox="0 0 100 100" width="100%" height="100%"><path d="M17 50H80M54 20L84 50 54 80" fill="none" stroke="#fffde9" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const sell = button(sheet,'Start selling', () => go(false),'bottom:4%;height:90%;aspect-ratio:1;right:17%');
+  image(sell,onward);
 }

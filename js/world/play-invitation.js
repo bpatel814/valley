@@ -20,12 +20,8 @@ export function shouldInvitePlay(screen, doc = globalThis.document, win = global
 // take a tap through; Play itself, the sound button and the gear never do.
 const THROUGH = ['[data-destination]', '.valley-family-visitor', '.valley-keepsake-tree']
   .flatMap(door => ['.valley-home ', '.next-home .is-here '].map(home => '.screen:not(.is-leaving) ' + home + door)).join(', ');
-// The guest carries the counter's action. A painted sign and its arrow
-// are one path. Scan only destinations in the current room.
-const ALSO = [
-  '.is-here .next-customer', '> .next-more:not([hidden])', '> .next-more:not([hidden]) .next-signpost',
-  '> .next-back:not([hidden])', '.is-here .next-moon:not([hidden])', '.is-here .next-hers',
-].map(part => '.screen:not(.is-leaving) .next-home ' + part).join(', ');
+// The ball game stays on the path. Its button has no room destination.
+const ALSO = '.screen:not(.is-leaving) .next-home .is-here .rv61-friends';
 export function doorUnderTap(doc, x, y) {
   let best = null, area = Infinity;
   for (const el of doc.querySelectorAll?.(THROUGH + ', ' + ALSO) || []) {

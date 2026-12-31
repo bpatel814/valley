@@ -4,7 +4,7 @@
 //   (a) a recording in IndexedDB  (`voices` store, key `${speaker}/${key}`)  - the in-app
 //       recorder writes these, so a family voice always wins
 //   (b) the narrator pack          file named by assets/voices/neural/manifest.json
-//       (see tools/build_kokoro_voices.py)
+//       (see tools/make_cast.py for the current cast)
 //
 // Speakers are tried in order: the phrase's own speaker first, then whatever
 // settings.voices asks for. If no verified authored recording can play, the line is
@@ -108,7 +108,7 @@ function el() {
   return audioEl;
 }
 
-let narratorIndex = null;       // Map of keys to { text, file } verified by the manifest
+let narratorIndex = null;       // Map of keys to { text, file, voice } verified by the manifest
 let narratorIndexPending = null;
 
 /** The narrator pack's manifest, fetched once: manifest.runtime.json (the fields read
@@ -132,15 +132,15 @@ function narratorIndexOnce() {
         const parts = entry.file.replace(/\\/g, "/").split("/");
         if (!entry.file || parts.includes("..") || !/\.(mp3|wav|webm|ogg)$/i.test(entry.file)) return [];
         const version = /^[a-f0-9]{64}$/i.test(entry.audioHash || "") ? "?v=" + entry.audioHash : "";
-        return [[key, { text: entry.text, file: parts.map(encodeURIComponent).join("/") + version }]];
+        return [[key, { text: entry.text, voice: entry.voice, file: parts.map(encodeURIComponent).join("/") + version }]];
       }));
       return narratorIndex;
     });
   return narratorIndexPending;
 }
 
-/** Device voices are intentionally unused for authored narration. */
-export function voiceName() { return null; }
+/** Stock voice of the last resolved line. Local recordings have no voice ID. */
+export function voiceName() { return lastResolutionInfo.voice; }
 
 // ------------------------------------------------------------------ clip playback
 
@@ -291,6 +291,13 @@ export async function useFamilyLine(key, alternate) {
   return !!PHRASES[key] && (await narratorIndexOnce()).get(key)?.text === PHRASES[key].text;
 }
 
+// A voice ID describes the actual take. It does not change a local recording slot.
+const CAST = Object.freeze({
+  Gacrux: 'grandma', Algenib: 'grandpa', Laomedeia: 'hiralba',
+  Puck: 'papa', Vindemiatrix: 'mama', Sadachbia: 'bear', Leda: 'tinu',
+  Fenrir: 'puppy', Aoede: 'penguin', Zephyr: 'squirrel', Achernar: 'chellar'
+});
+
 async function resolveAndPlay(key, vars, my) {
   const phrase = PHRASES[key];
   if (!phrase) return;
@@ -298,7 +305,8 @@ async function resolveAndPlay(key, vars, my) {
   // The shop keeps gu_count_N as the public cue for scanners, prices and
   // coins. Both the named family take and the old shared take beat stock.
   const count = /^gu_count_(\d+)$/.exec(key);
-  const variant = count && vars?.counter ? (vars.counter === 'dada' ? 'dada_ginti_' : 'ba_ginti_') + count[1] : null;
+  const counter = count && (vars?.character || vars?.counter);
+  const variant = counter === 'ba' || counter === 'dada' ? counter + '_ginti_' + count[1] : null;
   const ids = variant && PHRASES[variant]?.text === text ? [variant, key] : [key];
   // A Gujarati line took over from an English one. If the family has recorded
   // only the English one, that is still a voice she knows, so it wins.
@@ -328,7 +336,8 @@ async function resolveAndPlay(key, vars, my) {
   let narrator = narrated.get(ids[0])?.text === text ? narrated.get(ids[0]) : narrated.get(key), spoken = text;
   // A shared line may belong to a different customer or seeker on every visit.
   // Keep the original key for local recordings, subtitles and replay.
-  const character = vars?.character && narrated.get(key + '__' + vars.character);
+  const who = vars?.character || counter;
+  const character = who && narrated.get(key + '__' + who);
   if (character?.text === text) narrator = character;
   if (narrator?.text !== text) {
     const other = guideInstead(key, vars);
@@ -338,7 +347,7 @@ async function resolveAndPlay(key, vars, my) {
     }
   }
   if (narrator?.text === spoken) {
-    startedSaying(key, "guide", "neural", null, spoken);
+    startedSaying(key, CAST[narrator.voice] || "guide", "neural", narrator.voice, spoken);
     if (my !== token) return;
     const shortCue = /^(?:(?:gu_count|mkt_count|digit)_\d+$|(?:letter|ink|word|object)_)/.test(key);
     const result = await playSrc(VOICES_ROOT + "neural/" + narrator.file, false, shortCue);
@@ -386,27 +395,11 @@ function request(key, vars, kind, owner) {
     cancel();
     if (line || song) return null; // a synchronous say:end listener took its turn
   }
-  dropEnglish();
   const item = line = { key, kind };
   item.promise = new Promise(resolve => { item.resolve = resolve; });
-  resolveAndPlay(key, vars, token).catch(() => {}).finally(() => {
-    const whole = line === item;
-    finish(item);
-    if (whole && vars?.then) thenEnglish(vars, owner);
-  });
+  resolveAndPlay(key, vars, token).catch(() => {}).finally(() => finish(item));
   return item.promise;
 }
-
-// A little English after a new Gujarati line, for the first few times she meets it.
-// Only if it was heard to its end, nobody else has started, and her hand is still free.
-let english = 0;
-function dropEnglish() { clearTimeout(english); english = 0; }
-function thenEnglish(vars, owner) {
-  if (line || lastResolutionInfo.key === vars.was || !PHRASES[vars.then]) return;
-  dropEnglish();
-  english = setTimeout(() => { english = 0; if (!line && !song) request(vars.then, undefined, 'hint', owner); }, 320);
-}
-if (typeof document !== "undefined") document.addEventListener?.('pointerdown', dropEnglish, true);
 
 function handDown() {
   if (line?.kind === 'hint') cancel();
@@ -465,7 +458,6 @@ export function hushHint(key) {
 /** Release even a line still looking for its recording. */
 export function cancel() {
   token++;
-  dropEnglish();
   const item = line;
   const a = active;
   active = null;
@@ -547,7 +539,7 @@ export function isSpeaking() { return !!(line || song); }
 
 export const speech = {
   say, praise, retry, letter, word, object, cancel, hushHint,
-  request, available, handDown, beginSong, leave, dropEnglish,
+  request, available, handDown, beginSong, leave,
   get kind() { return song ? 'song' : line?.kind; },
   get current() { return line?.promise; },
   unlock, isUnlocked, isSpeaking, lastResolution, voiceName,

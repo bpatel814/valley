@@ -31,6 +31,7 @@ import { answerTurns, askForTurn } from './state/take-turns.js';
 import { lazyScreen, preloadScreens } from './world/lazy-screen.js';
 import { startStoragePersist, STORAGE_PERSIST_KEY } from './state/storage-persist.js';
 import { loadNextHome, nextHomeOn, takeAsked } from './next/pref.js';
+import { HOME_PLACES } from './next/places.js';
 // Activities load on first use (work order item 10, Nov 16 2026): the title and
 // home no longer wait for every activity's code. They are fetched in the
 // background once home is showing, and the offline cache still holds them all.
@@ -82,10 +83,16 @@ const baRoof = lazyScreen('ba-roof', () => import('./next/kites/room.js'));
 const nextClinic = lazyScreen('clinic', () => import('./next/clinic/room.js'));
 const nextParty = lazyScreen('party', () => import('./next/party/place.js'));
 const LAZY_ACTIVITIES = [doctor, garden, meadow, bridge, studio, stories, discovery, treehouse, playStage, animalFriends, grandma,
-  picnic, shop, buildLab, waterGarden, picturePost, toyWorkshop, rollingRun, townTracks, musicBand, riverRun, booHollow, cornerShop, toyTill, drawRoom, wordsRoom, drawAlong, caterpillar, fireRescue, kitten, storyRoom, dayBook, catMystery];
+  picnic, shop, buildLab, waterGarden, picturePost, toyWorkshop, rollingRun, townTracks, musicBand, riverRun, booHollow, cornerShop, toyTill, drawRoom, wordsRoom, drawAlong, caterpillar, fireRescue, kitten, storyRoom, dayBook, catMystery, baHouse, bridgeStory, baRoof, rangoli, nextClinic];
 
 // The name room goes with the meadow's switch, the new Draw along with the old one's.
-const openRooms = () => settings.enabledActivities().flatMap(id => id === 'meadow' ? [id, 'words-room'] : id === 'bridge' ? [id, 'draw-along'] : [id]).filter(isPreviewRouteEnabled);
+function openRooms() {
+  if (!nextHomeOn()) return settings.enabledActivities().filter(isPreviewRouteEnabled);
+  const open = HOME_PLACES.map(p => p.route).filter(settings.isActivityEnabled);
+  if (open.includes('ba-house')) open.push('bridge-story', 'ba-roof', 'rangoli');
+  if (open.includes('clinic') && settings.isActivityEnabled('kitten')) open.push('kitten');
+  return open.filter(isPreviewRouteEnabled);
+}
 
 let sessionStarted = false;
 let entryReady = false;
@@ -465,7 +472,7 @@ async function boot() {
     await router.go('welcome');
   } else if (launchURL.hash === '#stowaway') {
     await router.go('map');
-  } else if (requestedWord && available.includes('meadow')) {
+  } else if (requestedWord && (available.includes('meadow') || (nextHomeOn() && available.includes('words-room')))) {
     // The same link, in whichever Valley is home: the new word room or the old one.
     await router.go(nextHomeOn() && available.includes('words-room') ? 'words-room' : 'meadow', { word: requestedWord.word, mode: settings.get().learningLevel || 'explore' });
   } else if (raw && available.includes(saved.screen)) {

@@ -70,7 +70,7 @@ export function instrumentPicture(id) {
   const row = instruments.get(id), frame = document.createElement('span'); frame.className = `band-instrument-picture band-${id}`;
   frame.innerHTML = `<svg viewBox="0 0 64 64" aria-hidden="true">${fallback[id]}</svg>`;
   if (id === 'rest') return frame;
-  const image = document.createElement('img'); image.src = art.get(row.art)?.src || `assets/art/final/music-band/${id}-v1.png`;
+  const image = document.createElement('img'); image.src = art.get(row.art)?.src || `assets/art/final/music-band/${id}-v1.webp`;
   image.alt = ''; image.draggable = false; image.hidden = true;
   const show = () => { frame.querySelector('svg')?.remove(); image.hidden = false; };
   image.addEventListener('load', show, { once: true }); if (image.complete && image.naturalWidth) show(); frame.append(image); return frame;

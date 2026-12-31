@@ -26,7 +26,7 @@
 .mk-slip-paper[data-rows="3"] .mk-want { width: 31%; }
 .mk-want img { width: 100%; height: 100%; object-fit: contain; }
 .mk-want.is-off { opacity: 0; transform: scale(.3); }
-.mk-want::after { content: ''; position: absolute; right: -4%; bottom: -2%; width: 44%; aspect-ratio: 1; border-radius: 50%; background: #48b06a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m6 12.5 4 4 8-9' fill='none' stroke='%23fff' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/72% no-repeat; border: 3px solid #fffdf4; transform: scale(0); transition: transform .24s cubic-bezier(.3, 1.8, .5, 1); }
+.mk-want::after { content: ''; position: absolute; right: -4%; bottom: -2%; width: 44%; aspect-ratio: 1; border-radius: 50%; background: #fffdf4 url(../../assets/art/final/next/shop/tick.webp) center/90% no-repeat; border: 3px solid #408451; transform: scale(0); transition: transform .24s cubic-bezier(.3, 1.8, .5, 1); }
 .mk-want.is-got::after { transform: scale(1); }
 .mk-want.is-gap { animation: mk-gap 1s ease-in-out infinite; }
 .mk-want.is-gap::before { content: ''; position: absolute; inset: -8%; border-radius: 50%; border: 5px dashed #e8772e; }
@@ -91,7 +91,7 @@
 .mk-scanner, .mk-bell { transition: opacity .25s; }
 .mk[data-phase="choose"] .mk-bag { opacity: 0; }
 
-.mk-hand { position: absolute; left: 0; top: 0; z-index: 50; width: 92px; height: 92px; margin: -8px 0 0 -34px; pointer-events: none; filter: drop-shadow(0 6px 6px rgba(50, 25, 10, .35)); }
+.mk-hand { position: absolute; left: 0; top: 0; z-index: 50; width: 92px; height: 92px; margin: -2px 0 0 -25px; object-fit: contain; transform-origin: 27% 0; pointer-events: none; filter: drop-shadow(0 6px 6px rgba(50, 25, 10, .35)); }
 .mk-hand[hidden] { display: none; }
 .do-hop { animation: mk-hop .5s ease-out !important; } .do-shake { animation: mk-shake .55s ease-in-out; } .do-nod { animation: mk-nod .45s ease-in-out; } .do-pulse { animation: mk-pulse .32s ease-out; }
 /* A nod is a nod: without these the walk-in won, and whoever nodded ran in from the side again. */
@@ -116,12 +116,12 @@
 .mk-pot.is-on { transform: translateX(14px) scale(1.12); box-shadow: 0 0 0 6px #fffdf4, 0 5px 0 6px rgba(91, 64, 51, .4); }
 /* Upright, the colours stand above the bag: along the bottom they were under the heel of her drawing hand (Fable, Dec 24). */
 .is-tall .mk-pots { left: 50%; top: 11.5%; bottom: auto; transform: translateX(-50%); grid-auto-flow: column; gap: min(10px, 1.6vw); } .is-tall .mk-pot.is-on { transform: translateY(12px) scale(1.12); }
-.mk .mk-undo { position: absolute; right: 26px; top: 21%; width: 78px; height: 78px; border-radius: 50%; border: 4px solid #5b4033; background: #cfe7f7; color: #5b4033; display: grid; place-items: center; } .mk-undo svg { display: none; } .mk-undo:disabled { opacity: .35; }
 /* Undo is one thing in the whole valley: the painted arrow on its cream tile, as in the drawing room, the fire lawn and the stories. */
-.mk .mk-undo { border: 0; border-radius: 22px; background: #fff6df url(../../assets/art/final/ui/undo.webp) 50% / 76% no-repeat; box-shadow: 0 4px 0 #cfa86a, 0 7px 12px rgb(50 30 20 / .3); }
+.mk .mk-undo { position: absolute; right: 26px; top: 21%; width: 78px; height: 78px; border: 0; border-radius: 22px; background: #fff6df url(../../assets/art/final/ui/undo.webp) 50% / 76% no-repeat; box-shadow: 0 4px 0 #cfa86a, 0 7px 12px rgb(50 30 20 / .3); }
+.mk-undo:disabled { opacity: .35; }
 .mk .mk-give { position: absolute; right: 22px; bottom: 5%; width: clamp(128px, 20vmin, 176px); height: clamp(128px, 20vmin, 176px); border-radius: 50%; border: 6px solid #5b4033; background: #fff1cc; overflow: visible; box-shadow: 0 7px 0 rgba(91, 64, 51, .45); }
 .mk-give > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; border-radius: 50%; }
-.mk-give-arrow { position: absolute; left: -26px; bottom: -4px; width: 64px; height: 64px; border-radius: 50%; border: 4px solid #5b4033; background: #6cc788; color: #fff; display: grid; place-items: center; } .mk-give-arrow svg { width: 38px; }
+.mk-give-arrow { position: absolute; left: -26px; bottom: -4px; width: 68px; height: 68px; filter: drop-shadow(0 3px 2px #59301b66); } .mk-give-arrow img { width: 100%; height: 100%; }
 .mk-give.is-ready { animation: mk-ready 1.3s ease-in-out infinite; }
 .is-tall .mk-give { bottom: 14.5%; } .is-tall .mk-undo { right: auto; left: 26px; top: auto; bottom: 16.5%; }
 .mk-tag { position: absolute; left: 6%; right: 6%; top: 24%; height: 58%; box-sizing: border-box; padding: 1.5% 2% 1.5% 8%; background: linear-gradient(#fffdf4, #fdf0d2); border: 6px solid #5b4033; border-radius: 34px; box-shadow: 0 14px 30px rgba(60, 30, 10, .35); }
@@ -172,8 +172,8 @@
 .mk-shutter.is-up { pointer-events: none; }
 .mk .mk-pull { position: absolute; left: 32%; right: 32%; bottom: 0; height: 22%; animation: mk-tug 2.4s ease-in-out infinite; } @keyframes mk-tug { 0%, 70%, 100% { translate: 0 0; } 82% { translate: 0 -10px; } }
 /* Three cream chevrons climb from the handle: up is the only way this goes. */
-.mk-pull::before { content: ''; position: absolute; left: 50%; top: -92%; width: 96px; height: 150px; margin-left: -48px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 150'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 44 48 16l30 28M18 90l30-28 30 28M18 136l30-28 30 28' stroke='%235b4033' stroke-width='19'/%3E%3Cpath d='M18 44 48 16l30 28M18 90l30-28 30 28M18 136l30-28 30 28' stroke='%23ffe9a8' stroke-width='10'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; animation: mk-climb 1.5s ease-in-out infinite; }
-@keyframes mk-climb { 0% { transform: translateY(26px); opacity: 0; } 25% { opacity: 1; } 70% { opacity: 1; } 100% { transform: translateY(-30px); opacity: 0; } }
+.mk-pull::before { content: ''; position: absolute; left: 50%; bottom: 71%; width: 108px; aspect-ratio: 1; margin-left: -54px; rotate: -90deg; background: url(../../assets/art/final/next/shop/guide-arrow.webp) center / contain no-repeat; filter: drop-shadow(-2px 0 3px #59301b66); animation: mk-climb 1.5s ease-in-out 2; }
+@keyframes mk-climb { 0% { translate: 0 26px; opacity: 0; } 25% { opacity: 1; } 70% { opacity: 1; } 100% { translate: 0 -30px; opacity: 0; } }
 .mk-sign { position: absolute; left: 19.6%; top: 9.2%; width: 60.2%; height: 47.8%; pointer-events: none; } .mk-sign.is-open { pointer-events: auto; touch-action: none; border-radius: 50%; }
 .mk-today { position: absolute; z-index: 42; left: 0; right: 0; bottom: 3%; display: flex; justify-content: center; gap: 2.5%; pointer-events: none; } .mk-today-bag { position: relative; width: clamp(96px, 16vmin, 150px); aspect-ratio: 326/358; animation: mk-rise2 .5s cubic-bezier(.3, 1.4, .5, 1) both; } .mk-today-bag:nth-child(2) { animation-delay: .14s; } .mk-today-bag:nth-child(3) { animation-delay: .28s; } .mk-today-bag:nth-child(4) { animation-delay: .42s; } .mk-today-bag:nth-child(5) { animation-delay: .56s; }
 .mk .mk-reopen { position: absolute; z-index: 43; right: 3%; bottom: 25%; width: clamp(120px, 19vmin, 170px); } .mk-reopen img { width: 100%; }
@@ -290,7 +290,7 @@ html.reduced-motion .mk *, html.reduced-motion .mk *::after { animation-duration
 
 .mk-pile { position: absolute; width: 0; height: 0; z-index: 6; } .mk-pile img { position: absolute; margin-left: calc(min(100vw, 100vh) * -.0525); object-fit: contain; max-width: none; } .mk-pile.is-wobbly { animation: mk-wobble 1.3s ease-in-out infinite; transform-origin: 50% 100%; } @keyframes mk-wobble { 0%, 100% { transform: rotate(-5deg) skewX(-3deg); } 50% { transform: rotate(5deg) skewX(3deg); } }
 .mk-pile-num { position: absolute; z-index: 30; min-width: 58px; height: 58px; display: grid; place-items: center; box-sizing: border-box; border-radius: 99px; border: 4px solid #5b4033; background: #fffdf4; font: 800 36px/1 ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", Nunito, system-ui, sans-serif; color: #5b2f1c; transition: bottom .16s; }
-.wk-ear { display: none; width: 44cqw; } .mk-slip.is-heard .wk-fold .wk-ear { display: block; } .mk-slip.is-heard .wk-fold .wk-num { display: none; }
+.wk-fold img.wk-ear { display: none; width: 40cqw; height: 40cqw; object-fit: contain; border-radius: 0; } .mk-slip.is-heard .wk-fold .wk-ear { display: block; } .mk-slip.is-heard .wk-fold .wk-num { display: none; }
 
 /* ---- the sale: their edge of the counter, her till, her jar (js/next/shop/sale.js, jar.js) ---- */
 .mk[data-stage="sale"] .mk-bell, .mk[data-stage="bench"] :is(.mk-belt, .mk-receipt, .mk-jar, .mk-goal, .mk-drawer, .mk-reader, .mk-card) { display: none; }
@@ -322,7 +322,7 @@ html.reduced-motion .mk *, html.reduced-motion .mk *::after { animation-duration
 /* what the customer pays with has the customer's own face on it */
 .mk-drawer { position: absolute; z-index: 4; transform: translateY(-14%) scale(.8, .1); transform-origin: 50% 0; opacity: 0; transition: transform .26s cubic-bezier(.4, 0, .4, 1), opacity .1s .18s; pointer-events: none; } .mk-drawer.is-out { transform: none; opacity: 1; pointer-events: auto; cursor: pointer; transition: transform .34s cubic-bezier(.3, 1.35, .5, 1), opacity .06s; } .mk-drawer img, .mk-reader > img, .mk-card > img, .mk-jar-glass { position: absolute; inset: 0; width: 100%; height: 100%; }
 .mk-whose { position: absolute; border-radius: 50%; border: 3px solid #5b4033; background: #fff1cc; overflow: hidden; } .mk-whose img { position: absolute; left: 50%; top: 0; width: 118%; translate: -50% 0; } .mk-whose[data-who="bear"] img, .mk-whose[data-who="ishan"] img { width: 104%; }
-.mk-reader { position: absolute; z-index: 6; transform: translateY(-20%) scale(.2); opacity: 0; transition: transform .3s cubic-bezier(.3, 1.4, .5, 1), opacity .12s; pointer-events: none; } .mk-reader.is-out { transform: none; opacity: 1; } .mk-reader-tick { position: absolute; left: 21%; top: 13%; width: 56%; height: 30%; display: grid; place-items: center; } .mk-reader-tick svg { height: 100%; opacity: 0; } .mk-reader-tick.is-on svg { opacity: 1; animation: mk-pop .3s cubic-bezier(.3, 1.8, .5, 1) both; } .mk-reader.is-lit > img { filter: brightness(1.12) drop-shadow(0 0 18px #ffd84d); } .mk-reader.is-out:not(.is-lit)::before { content: ''; position: absolute; left: 32%; top: 48%; width: 38%; aspect-ratio: 1; border-radius: 50%; box-shadow: 0 0 0 0 #ffd84d; animation: mk-tapme 1.2s ease-out infinite; z-index: 1; } @keyframes mk-tapme { from { box-shadow: 0 0 0 0 rgba(255, 216, 77, .95); } to { box-shadow: 0 0 0 38px rgba(255, 216, 77, 0); } }
+.mk-reader { position: absolute; z-index: 6; transform: translateY(-20%) scale(.2); opacity: 0; transition: transform .3s cubic-bezier(.3, 1.4, .5, 1), opacity .12s; pointer-events: none; } .mk-reader.is-out { transform: none; opacity: 1; } .mk-reader-tick { position: absolute; left: 21%; top: 13%; width: 56%; height: 30%; display: grid; place-items: center; } .mk-reader-tick img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; } .mk-reader-tick.is-on img { opacity: 1; animation: mk-pop .3s cubic-bezier(.3, 1.8, .5, 1) both; } .mk-reader.is-lit > img { filter: brightness(1.12) drop-shadow(0 0 18px #ffd84d); } .mk-reader.is-out:not(.is-lit)::before { content: ''; position: absolute; left: 32%; top: 48%; width: 38%; aspect-ratio: 1; border-radius: 50%; box-shadow: 0 0 0 0 #ffd84d; animation: mk-tapme 1.2s ease-out infinite; z-index: 1; } @keyframes mk-tapme { from { box-shadow: 0 0 0 0 rgba(255, 216, 77, .95); } to { box-shadow: 0 0 0 38px rgba(255, 216, 77, 0); } }
 .mk-card { position: absolute; z-index: 12; visibility: hidden; translate: 0 -34%; scale: .3; opacity: 0; transition: transform .28s ease-in-out, translate .34s cubic-bezier(.3, 1.3, .5, 1), scale .34s cubic-bezier(.3, 1.3, .5, 1), opacity .16s; touch-action: none; cursor: grab; filter: drop-shadow(0 10px 7px rgba(60, 30, 10, .35)); } .mk-card.is-out { visibility: visible; translate: 0 0; scale: 1; opacity: 1; } .mk-card.is-held { transition: none; } .mk-card.is-out:not(.is-held, .is-tapping) > * { animation: mk-offer 1.3s ease-in-out infinite; } @keyframes mk-offer { 50% { translate: 0 5%; } } .mk-card .mk-whose { left: 43.5%; top: 14%; width: 47%; aspect-ratio: 1; border-width: 2px; }
 .mk-fly { position: absolute; left: 0; top: 0; height: auto; }
 /* coins on their side, places for them in her drawer */
@@ -372,10 +372,13 @@ html.reduced-motion .mk *, html.reduced-motion .mk *::after { animation-duration
 .mk-thing.is-newest::before { content: ''; position: absolute; z-index: -1; inset: -26%; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 246, 170, .98) 45%, rgba(255, 214, 80, .75) 70%, rgba(255, 214, 80, 0)); }
 /* Two little heaps that want to be one */
 .bn-pull { position: absolute; z-index: 0; box-sizing: border-box; border: 6px dashed #c9762c; border-radius: 34px; background: rgba(255, 246, 214, .5); display: grid; place-items: center; pointer-events: none; transition: opacity .2s; } .bn-pull.is-off { opacity: 0; }
-.bn-pull svg { width: calc(var(--gap) * 1.75); overflow: visible; filter: drop-shadow(0 4px 3px rgba(80, 40, 10, .35)); }
-.bn-pull.is-arrows { z-index: 4; border: 0; background: none; } .bn-pull.is-arrows:not(.is-off) path { pointer-events: auto; cursor: pointer; }
+.wk-arrows { display: flex; align-items: center; justify-content: space-between; }
+.wk-arrows img { width: 47%; height: auto; }
+.wk-arrows .is-b { transform: scaleX(-1); }
+.bn-pull .wk-arrows { width: calc(var(--gap) * 1.75); filter: drop-shadow(0 4px 3px rgba(80, 40, 10, .35)); }
+.bn-pull.is-arrows { z-index: 4; border: 0; background: none; } .bn-pull.is-arrows:not(.is-off) img { pointer-events: auto; cursor: pointer; }
 .mk[data-bench="pack"] .bn-pull { opacity: 0; }
-.wk > .wk-join { gap: 0; align-items: center; } .wk > .wk-join .wk-pile { width: 34cqw; } .wk > .wk-join .wk-heap { width: 34cqw; } .wk > .wk-join .wk-heap img { width: 25cqw; } .wk-into { flex: none; width: 26cqw; } .wk-into svg { width: 100%; display: block; overflow: visible; }
+.wk > .wk-join { gap: 0; align-items: center; } .wk > .wk-join .wk-pile { width: 34cqw; } .wk > .wk-join .wk-heap { width: 34cqw; } .wk > .wk-join .wk-heap img { width: 25cqw; } .wk-into { flex: none; width: 26cqw; }
 .wk > .wk-join + .wk-ask { width: 74cqw; height: 34cqw; border-radius: 16px; margin-top: 6cqw; }
 /* The drawer: as many places as it costs, or none at all when she has to know when to stop */
 .bn.is-plain[data-skill="price"] .bn-well:not(.is-gap)::before { opacity: 0; }
@@ -388,7 +391,7 @@ html.reduced-motion .mk *, html.reduced-motion .mk *::after { animation-duration
   html:not(.reduced-motion) .mk-glory::before { animation: mk-rays 10s linear infinite; } @keyframes mk-rays { to { rotate: 360deg; } }
   html:not(.reduced-motion) .mk-big-thing.is-hers::after { content: ''; position: absolute; left: 50%; top: 50%; width: 46%; aspect-ratio: 1; margin: -23%; border-radius: 50%; border: 9px solid rgba(255, 255, 255, .95); animation: mk-tapme 1.3s ease-out infinite; }
   html:not(.reduced-motion) .mk-thing.is-newest::before { animation: mk-newest 1.5s ease-in-out infinite; } @keyframes mk-newest { 50% { scale: 1.18; opacity: .6; } }
-  html:not(.reduced-motion) .bn-pull .is-a { animation: bn-pull-a 1.1s ease-in-out infinite; } html:not(.reduced-motion) .bn-pull .is-b { animation: bn-pull-b 1.1s ease-in-out infinite; } @keyframes bn-pull-a { 50% { translate: 9px 0; } } @keyframes bn-pull-b { 50% { translate: -9px 0; } }
+  html:not(.reduced-motion) .bn-pull .is-a { animation: bn-pull-a 1.1s ease-in-out 2; } html:not(.reduced-motion) .bn-pull .is-b { animation: bn-pull-b 1.1s ease-in-out 2; } @keyframes bn-pull-a { 50% { translate: 8% 0; } } @keyframes bn-pull-b { 50% { translate: -8% 0; } }
   html:not(.reduced-motion) .has-party .mk-waiting { animation-delay: 1.4s; }
 }
 /* Upright there is less room side by side: each of the two is seen whole, and nobody hides behind the other. */

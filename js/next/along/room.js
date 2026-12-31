@@ -130,12 +130,12 @@ class Along {
     this.seen = new Set(); this.redraw(true);
     requestAnimationFrame(() => this.sheet.classList.add('is-here')); this.setGo();
     if (this.together) this.sayTurn();
-    // Mama asks her to come and draw, once a visit. Then the thing itself is named, if she hasn't begun.
+    // One invitation, specific to the picture whenever it has a name.
     else if (!resume) this.later(520, () => {
       const key = 'object_' + pic.id, named = Object.hasOwn(PHRASES, key);
       if (turn !== this.turn || this.phase !== 'draw' || this.strip?._live || this.strip?.coach.strokes.length || speech.isSpeaking() || this.crayonTime) return;
-      if (!this.welcomed) { this.welcomed = true; void speech.say('gu_draw_come', named ? { then: key } : undefined); }
-      else if (named) void speech.say(key);
+      if (named || !this.welcomed) void speech.say(named ? key : 'gu_draw_come');
+      this.welcomed = true;
     });
   }
 
@@ -193,7 +193,7 @@ class Along {
   tell(key, english, showPen = false, was) {
     if (speech.isSpeaking() || !speech.available(key)) return;
     clearTimeout(this.noteTimer);
-    const said = speech.say(key, was && { was }), mine = this.telling = {};
+    const said = speech.say(key, { character: 'mama', was }), mine = this.telling = {};
     this.note.lang = 'gu'; this.note.textContent = PHRASES[key].text.replace(/\.$/, '');
     if (showPen) this.note.prepend(crayon(CRAYONS[this.pen]));
     this.note.setAttribute('aria-label', english);
@@ -451,7 +451,7 @@ class Along {
     if (n >= 10 || !Object.hasOwn(PHRASES, key)) return;
     const speak = () => {
       if (cue !== this.countCue || turn !== this.turn || phase !== this.phase || this.strip?._live || speech.isSpeaking()) return;
-      void speech.say(key);
+      void speech.say(key, { character: 'mama' });
     };
     if (phase === 'draw') this.later(720, speak);
     else speak();

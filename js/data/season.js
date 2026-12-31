@@ -142,7 +142,7 @@ export function seasonalWordArtKey(key, preferences = {}, date = seasonNow()) {
 }
 
 export function seasonLogoFallback(profile, preferences = {}, date = seasonNow()) {
+  // If October's special title fails, the regular painting still works.
   return profile.id === 'rayna' && halloweenActive(preferences, date)
-    ? 'assets/art/final/halloween/refresh/title-rebuilt-v1.png'
-    : `assets/art/final/ui/${profile.logo}.png`;
+    ? `assets/art/final/ui/${profile.logo}.webp` : '';
 }
