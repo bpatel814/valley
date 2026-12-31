@@ -5,6 +5,7 @@ import { laughFor } from '../../audio/room-sounds.js';
 import router, { homeButton, muteButton, iconSVG } from '../../world/router.js';
 import settings from '../../state/settings.js';
 import speech from '../../audio/speech.js';
+import { PHRASES } from '../../data/phrases.js';
 import sfx from '../../audio/sfx.js';
 import { PEOPLE, PLANS, catArt, planCase, nextFaces, lineUp, trailsOf, fits, thieves, hides, jokeArt, nestOf, crumbsOn, CHOCOLATE } from './plan.js';
 import { loadCat, saveCat } from './save.js';
@@ -29,11 +30,16 @@ const HANG = { chellar: 1.4, ishan: 1.4, bear: 1.22, rayna: 1.12 };   // those w
 
 /** Whoever stands where she let go, the nearest first. */
 export const nearestFig = (figs, p) => figs.map(o => ({ ...o, d: Math.hypot(o.at.x - p.x, o.at.y - p.y) })).filter(o => o.d < o.r).sort((a, b) => a.d - b.d)[0]?.f || null;
+const NIGHT = { cat_missing: 'gu_night_gone', cat_lights_out: 'gu_night_dark', cat_shine: 'gu_night_who', cat_lights_on: 'gu_night_light', cat_try: 'gu_night_foot', cat_nope: 'gu_night_no', cat_tickle: 'gu_night_tickle', cat_more: 'gu_night_more', cat_again: 'gu_night_next' };
 class Mystery {
   constructor(host) { this.host = host; this.alive = true; this.timers = new Set(); this.stops = new Set(); this.phase = 'start'; this.held = null; this.figs = new Map(); this.trails = []; this.solo = 0; }
   wait(ms, hold = false) { return new Promise(done => { const t = setTimeout(() => { this.timers.delete(t); done(this.alive); }, !hold && calm() ? Math.min(ms, 600) : ms); this.timers.add(t); }); }
   // One calm line, twice at most in a visit, then the picture has to carry it (Balk, Dec 24).
-  say(key) { this.said ||= {}; if (!this.alive || (this.said[key] = (this.said[key] || 0) + 1) > (key === 'ink_match' ? 99 : 2)) return Promise.resolve(); return speech.say(key); }
+  say(key) { this.said ||= {}; if (!this.alive || (this.said[key] = (this.said[key] || 0) + 1) > (key === 'ink_match' ? 99 : 2)) return Promise.resolve();
+    // Dada is the detective. On the first two nights the guide says her own two jobs in English as well.
+    const own = NIGHT[key], both = own && ['cat_try', 'cat_lights_out'].includes(key) && this.save?.solved < 2;
+    return speech.say(own || key, own && { was: key, ...(both ? { then: key } : {}) });
+  }
   play(name) { if (this.alive) { try { sfx.play(name); } catch { /* a missing sound never stops play */ } } }
   until(wire) { return new Promise(done => { const end = v => { this.stops.delete(end); done(v); }; this.stops.add(end); wire(end); }); }
 
@@ -137,10 +143,10 @@ class Mystery {
   /** Why there is paint at all: in the dark somebody takes a cookie, and nobody knows who. Once a visit; a tap moves it on. */
   async missing() {
     this.told = true; this.setPhase('missing'); let on = null; const tap = () => on?.(); this.root.addEventListener('pointerdown', tap);
-    const beat = ms => Promise.race([this.wait(ms), new Promise(done => { on = () => done(this.alive); })]);
+    const beat = (ms, said) => Promise.race([Promise.all([this.wait(ms), Promise.race([said, this.wait(3600)])]), new Promise(done => { on = () => done(this.alive); })]);
     await this.wait(430); if (!this.alive) return; this.hop(this.plate, 'pulse'); this.play('pop'); await beat(550); if (!this.alive) return;
     this.play('cat_light'); this.setNight(true); await beat(370); if (!this.alive) return; this.play('cat_crunch'); await beat(490); if (!this.alive) return;
-    this.setCookies(1); const gap = el('cm-gap', 'i'); this.plate.append(gap); this.keep('paint'); this.play('cat_light'); this.setNight(false); this.crumbs(this.table, 9); this.hop(this.plate, 'pulse'); this.say('cat_missing'); const thoughts = [...this.figs.values()].map(f => { this.hop(f.el.firstChild, 'hop'); const b = el('cm-bubble cm-bubble--gone'); b.append(pic(COOKIE)); f.el.append(b); return b; }); await beat(1650); for (const b of thoughts) b.remove(); if (!this.alive) return;
+    this.setCookies(1); const gap = el('cm-gap', 'i'); this.plate.append(gap); this.keep('paint'); this.play('cat_light'); this.setNight(false); this.crumbs(this.table, 9); this.hop(this.plate, 'pulse'); const said = this.say('cat_missing'), thoughts = [...this.figs.values()].map(f => { this.hop(f.el.firstChild, 'hop'); const b = el('cm-bubble cm-bubble--gone'); b.append(pic(COOKIE)); f.el.append(b); return b; }); await beat(1650, said); for (const b of thoughts) b.remove(); if (!this.alive) return;
     // Paint on a foot, prints on the floor, and they lead to whoever it was.
     const card = this.reason('is-big'); this.root.append(card); this.play('pop'); this.say('cat_catch'); await beat(1650); this.root.removeEventListener('pointerdown', tap); card.remove(); gap.remove();
   }
@@ -266,17 +272,17 @@ class Mystery {
     };
     const cluePaws = strip(clue.slot, 'cm-sample');
     repeat.append(pic(catArt(CAT_FACE)), cluePaws);
-    // A one-line read-aloud for the person beside her. The picture, sound
-    // and gesture carry the whole game when she is on her own.
+    // What Dada says is written there for as long as he is saying it. The picture,
+    // sound and gesture carry the whole game without it.
     const line = el('cm-caption', 'span'); line.lang = 'gu';
-    line.textContent = 'કઈ ચાદર નીચે?';
+    const tells = key => {
+      if (!this.alive || !speech.available(key)) return Promise.resolve();
+      const said = speech.say(key), mine = tells.now = {}; line.textContent = PHRASES[key].text;
+      return said.then(() => { if (tells.now === mine) line.textContent = ''; });
+    };
     scene.append(repeat, row, line); this.root.append(scene);
     const toys = ['hide/squishy_spider_idle', 'hide/plush_unicorn_kitty_idle', 'hide/plush_bear_idle', 'next/cat/mouse'];
-    const toyLines = ['અરે, કરોળિયો!', 'અરે, શિંગડાવાળી બિલાડી!', 'આ તો રીંછ છે!', 'અરે, ઉંદર!'];
-    const ending = {
-      milk: 'દૂધની મૂછ!', wool: 'ઊનમાં ફસાઈ ગયો!', slipper: 'ચંપલમાં ઊંઘી ગયો!',
-      mouse: 'ઉંદર સાથે ચા!', fish: 'માછલીને ઝપ્પી!', bowl: 'વાટકીની ટોપી!',
-    };
+    const toyLines = ['gu_night_spider', 'gu_night_horn', 'gu_night_bear', 'gu_night_mouse'];
     const asset = path => 'assets/art/final/' + path + '.webp';
     const quiet = calm();
     let turn = 0;
@@ -321,7 +327,7 @@ class Mystery {
       }
     };
     this.nestHint = hint;
-    if (!saved) void call();
+    if (!saved) void call().then(() => { if (this.phase === 'seek' && !clue.opened.length && !speech.isSpeaking()) void tells('gu_night_under'); });
     const winner = await this.until(done => {
       const lift = i => {
         if (this.phase !== 'seek') return;
@@ -329,13 +335,13 @@ class Mystery {
         if (b.classList.contains('is-open')) { this.hop(friend, 'nod'); this.play('squeak'); return; }
         b.classList.add('is-open'); this.play('sheet_swish');
         if (i === clue.slot) {
-          line.textContent = 'મળી ગયો!'; this.setPhase('found'); friend.getAnimations?.().forEach(a => a.cancel()); ++turn; scene.classList.add('has-cat'); b.classList.add('is-cat');
+          void tells('gu_night_found'); this.setPhase('found'); friend.getAnimations?.().forEach(a => a.cancel()); ++turn; scene.classList.add('has-cat'); b.classList.add('is-cat');
           done(bed);
         } else {
           clue.opened.push(i); if (!replay) this.keep();
-          line.textContent = toyLines[(i + c.n) % toys.length];
+          ++turn; const said = tells(toyLines[(i + c.n) % toys.length]);
           this.hop(friend, 'hop');
-          void this.wait(390).then(ok => {
+          void Promise.all([this.wait(390), Promise.race([said, this.wait(2600)])]).then(([ok]) => {
             if (!ok || !scene.isConnected || this.phase !== 'seek') return;
             this.play('squeak');
             if (clue.opened.length + 1 === covers.length) hint(1);
@@ -372,14 +378,13 @@ class Mystery {
     if (!await this.wait(390)) return;
     this.play('meow'); this.hop(winner.guest, 'nod');
     if (!await this.wait(520)) return;
-    line.textContent = guilty ? 'આ ભૂકો કોનો?' : ending[c.plan];
-    if (clue.opened.length) this.say('ba_wah');
+    const told = tells(guilty ? 'gu_night_crumbs' : 'gu_plan_' + c.plan);
     winner.guest.src = guilty ? asset('riverlight/cat-wow') : catArt(plan.pose);
     this.hop(winner.guest, 'pop'); this.play(guilty ? 'cat_crunch' : plan.sound);
     if (guilty) this.crumbs(winner.guest, 5);
     const more = () => { this.hop(winner.guest, 'nod'); this.play('purr'); };
     winner.b.addEventListener('pointerdown', more);
-    if (!await this.wait(1730, true)) return;
+    if (!(await Promise.all([this.wait(1730, true), Promise.race([told, this.wait(3400, true)])]))[0]) return;
     scene.classList.add('is-leaving');
     if (!await this.wait(320)) return;
     scene.remove(); this.setNight(false);

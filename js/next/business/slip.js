@@ -4,6 +4,7 @@ import { readNumber } from '../own-hand.js';
 import * as voice from '../voice.js';
 import { idleClock, PEN_PAUSE, FIRST_LOOK, FIRST_NUDGE } from '../timing.js';
 import { acceptOrder, logicalInk, isMark, cardsFor } from './order.js';
+import { talk } from './talk.js';
 import { node, place, button, image, move, painted } from './stage.js';
 import { finger } from './tools.js';
 import { GLYPHS } from '../../data/letters.js';
@@ -31,8 +32,8 @@ const tile = 'background:linear-gradient(#fffcee,#ffe2ab);border:3px solid #8844
 const warm = 'drop-shadow(0 0 4px white) drop-shadow(0 0 10px #ffe984)';
 
 export class Slip {
-  constructor(root, stage, { good, max, draft, line, save, send, guide, hint }) {
-    Object.assign(this,{ stage, good, max, draft, line, save, send, hint });
+  constructor(root, stage, { good, max, draft, line, save, send, guide, hint, scene }) {
+    Object.assign(this,{ stage, good, max, draft, line, save, send, hint, scene });
     const sheet = this.sheet = node(root, 'border-radius:6%;background:#935021;box-shadow:0 6px 0 #6e3d20,0 10px 10px #81391266');
     sheet.style.background='none';
     image(sheet, painted('slip'), 'object-fit:fill;top:-12%;height:112%');
@@ -93,9 +94,10 @@ export class Slip {
         this.save();
         this.render(true);
       }
-      if (!draft.ink.length && !this.prompted && this.idle > 450) {
+      // Somebody may still be saying goodbye. Dada lets them finish.
+      if (!draft.ink.length && !this.prompted && this.idle > 450 && voice.free()) {
         this.prompted = true;
-        if (line) voice.hint(line);
+        if (line) this.hintLine(line);
         if(this.example.hidden) this.introduce();
       }
       if (!draft.ink.length && !this.look && this.idle > FIRST_LOOK) {
@@ -105,8 +107,8 @@ export class Slip {
       }
       if (!this.nudge && this.idle > FIRST_NUDGE) {
         this.nudge = true;
-        if (draft.read?.status === 'clear') voice.hint('order_send');
-        else if (!draft.ink.length && line) voice.hint(line);
+        if (draft.read?.status === 'clear') this.hintLine('order_send');
+        else if (!draft.ink.length && line) this.hintLine(line);
       }
       if (!draft.ink.length && !this.resting && !this.paper.live && this.idle>45000) {
         this.resting=true;
@@ -116,6 +118,7 @@ export class Slip {
     };
     this.frame = requestAnimationFrame(tick);
   }
+  hintLine(line) { return voice.hint(...talk(line,this.scene)); }
   introduce() {
     move(this.wax, [{transform:'none'},{transform:'translate(-70%,25%) rotate(-6deg)'},{transform:'none'}],1250);
   }
@@ -216,14 +219,14 @@ export class Slip {
     if (sure) {
       this.preview(read.value);
       if (fresh) {
-        if (read.value===0) voice.answer('digit_0');
+        if (read.value===0) voice.answer(...talk('digit_0',this.scene));
         else voice.count(read.value, {speaker:'grandpa'});
         move(this.tip, [{transform:'translateY(12%)'},{transform:'translateY(-10%)'},{transform:'none'}],660);
         if (read.backwards) move(this.canvas,[{ transform:'scaleX(1)' }, { transform:'scaleX(-1)' }],700);
       }
     } else {
       this.showCards(read);
-      if (fresh) voice.hint('order_again');
+      if (fresh) this.hintLine('order_again');
     }
   }
   pickAll() {

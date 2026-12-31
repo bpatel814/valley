@@ -39,7 +39,7 @@ export const BA_LINES = Object.freeze({ ...FAMILY, ...COUNT, ...DADA_COUNT, ...N
 /** Each moment pairs the Gujarati line with its English alternative. */
 export const BA_SAY = Object.freeze({
   come: ['ba_come', null], brought: ['ba_brought', 'ba_say_come'], stick: [null, 'ba_say_stick'], still: ['ba_still', 'ba_say_still'], back: ['ba_dada_nice', 'ba_say_back'],
-  hang: ['ba_wah', 'ba_say_hang'], tilt: [null, 'ba_say_tilt'], offer: ['ba_first', 'ba_say_offer'], share: ['ba_share', 'ba_say_share'], more: [null, 'ba_say_more'], toran: ['ba_toran', null], bye: ['ba_bye', null], oh: ['ba_oh', null], ten: [null, 'ba_say_ten'],
+  hang: ['ba_wah', 'ba_say_hang'], tilt: ['gu_ba_tilt', 'ba_say_tilt'], offer: ['ba_first', 'ba_say_offer'], share: ['ba_share', 'ba_say_share'], more: [null, 'ba_say_more'], toran: ['ba_toran', null], bye: ['ba_bye', null], oh: ['ba_oh', null], ten: ['gu_ba_ten', 'ba_say_ten'],
 });
 
 export function baVoice(moment, recorded) {

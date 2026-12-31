@@ -6,7 +6,8 @@ import db from '../../state/db.js';
 import speech from '../../audio/speech.js';
 import sfx from '../../audio/sfx.js';
 import { Patience } from '../../next/patience.js';
-import { recipe, phrase, thanks } from '../../next/icecream/slip.js';
+import { recipe } from '../../next/icecream/slip.js';
+import { iceTalk, coinTalk } from '../../next/icecream/talk.js';
 import { openPlace, withScoop, nextFix, placeFor } from '../../next/icecream/stack.js';
 import { ShowingHand } from '../../next/hand.js';
 import { shareMilk } from '../family-christmas.js';
@@ -173,9 +174,7 @@ function paintRecipe(game, order, ticket) {
     if (slots.next === i) step.classList.add('is-next');
     row.append(step);
   }
-  const label = node('span','scoop-line-gu'); label.lang = 'gu';
-  label.textContent = phrase(slots, order, dish, fixing(game));
-  note.append(row, label); scene.append(note);
+  note.append(row); scene.append(note);
 }
 function announceOrder(game, resume = false) {
   const order = orderNow(game);
@@ -196,8 +195,9 @@ async function showRecipe(game, order, run, replay) {
       if (!alive()) return;
       sceneLightOff(game);
       note.firstElementChild.children[i]?.classList.add('is-saying');
-      const said = BASES.includes(id) ? speech.say('mkt_' + id, { character: order.guest }) : say('name_' + id);
-      await Promise.all([wait(i ? 540 : 390), Promise.race([said, wait(1420)])]);
+      const said = BASES.includes(id) ? talk('mkt_' + id) : say('name_' + id);
+      // Ba asks for it in a whole sentence. Nobody hurries her.
+      await Promise.all([wait(i ? 540 : 390), Promise.race([said, wait(i ? 1420 : 2300)])]);
     }
   } finally {
     if (game.reading === run) {
@@ -255,7 +255,7 @@ async function present(game, replay = false) {
     let named = Promise.resolve();
     if (order.kind && !replay) {
       if (order.kind === 'invent') stack.classList.add('is-landing');
-      named = speech.say(order.kind === 'invent' ? 'ice_invent' : 'ice_special', { character: order.guest });
+      named = talk(order.kind === 'invent' ? 'ice_invent' : 'ice_special');
       await watch.beat(calm ? 400 : 900, named, 2650);
       if (!alive()) return;
     }
@@ -339,7 +339,7 @@ async function presentRow(game, replay, run, alive) {
     await watch.beat(replay ? 80 : 420);
     await playRow(row, () => alive() && !watch.fast, watch);
     // Leave the missing scoop a beat of silence. Ask while her hands are free.
-    if (!replay && alive()) void speech.say('ice_row');
+    if (!replay && alive()) void talk('ice_row');
   } finally {
     watch.end();
     if (game.presentRun === run) {
@@ -477,8 +477,20 @@ function preload(paths) {
     img.decode?.().then(done, done);
   })));
 }
-function say(key) {
-  return speech.say('shop_' + key);
+function say(key) { return talk('shop_' + key); }
+/** Whoever is at the counter says it, in Gujarati when it is one of the grandparents. */
+function talk(key) {
+  const game = current, last = game?.state?.last, order = !last && game?.state ? orderNow(game) : null, guest = last?.guest || order?.guest || '';
+  const hidden = !!order?.memory && !!game.meltAt && !fixing(game);
+  // Saying that it is melting already says to remember it.
+  if (key === 'shop_memory' && game?.meltAt && game.meltSaid === game.state.served && performance.now() - game.meltAt < 900) return Promise.resolve();
+  return speech.say(...iceTalk(key, guest === MINE ? '' : guest, { served: game?.state?.served, scoops: game?.state?.dish?.scoops?.length, hidden }));
+}
+// The first time the picture starts to run, somebody says what is happening and what she has to do.
+function melting(game) {
+  if (game.meltSaid === game.state.served || (game.meltsSaid || 0) >= 3) return;
+  game.meltSaid = game.state.served; game.meltsSaid = (game.meltsSaid || 0) + 1;
+  setTimeout(() => { if (current === game && game.meltAt && !game.state.last && !game.busy) void talk('ice_melt'); }, 260);
 }
 function mountControls(game) {
   game.home = homeButton();
@@ -1105,7 +1117,7 @@ function showDifference(game) {
   sfx.play('shop_wobble');
   if (miss.base) {
     wobble(stack?.querySelector('.scoop-base')); glow('.scoop-base'); lit(order.base);
-    if (BASES.includes(order.base)) void speech.say('mkt_' + order.base, { character: order.guest });
+    if (BASES.includes(order.base)) void talk('mkt_' + order.base);
     else void say('name_' + order.base);
     return;
   }
@@ -1175,7 +1187,7 @@ async function react(game, last, coins, fixed, remembered) {
     if (stack && !(k === n && jokeFor(n) === 'hat' && stack.querySelector('.scoop-ball'))) { lick(stack, calm); for (const cls of ['scoop-top', 'scoop-also']) if (stack.querySelector('canvas.' + cls)) paintSauce(stack, game.madeNow?.sauce, cls); }
     if (coins) void dropCoin(game, k, coins);
     await wait(calm ? 260 : 200);
-    if (alive() && coins > 1) void speech.say('mkt_count_' + k);
+    if (alive() && coins > 1) void speech.say(...coinTalk(k, last.guest));
     await wait(calm ? 260 : 400);
   }
   if (!alive()) return;
@@ -1192,7 +1204,9 @@ async function react(game, last, coins, fixed, remembered) {
     await spoken('remembered');
   } else if (!last.matched) await spoken('surprise');
   if (!alive()) return;
-  if (remembered || (!fixed && game.kindNow !== 'invent')) await spoken((remembered ? 'fav_known_' : '') + last.guest.replaceAll('-', '_'));
+  // Made from memory: that is what they are happiest about.
+  if (!remembered && game.byHeart && !fixed && !game.rowDone) await spoken('remembered');
+  else if (remembered || (!fixed && game.kindNow !== 'invent')) await spoken((remembered ? 'fav_known_' : '') + last.guest.replaceAll('-', '_'));
   if (!alive()) return;
   if (game.errand || !lineDone(game.visit, game.state.served)) return void onward(game);
   // That was the last customer in the line: the shop closes for a moment.
@@ -1448,7 +1462,8 @@ async function endMine(game) {
 function countOne(game, coin) {
   const c = game.counting; if (!c || !coin || coin.dataset.k) return false;
   coin.dataset.k = String(++c.k); coin.classList.add('is-counted'); placeCoins(game, c.row); sfx.play('shop_count');
-  if (c.k <= 20) void speech.say('mkt_count_' + c.k);
+  // The jar is counted in Gujarati one time and in English the next.
+  if (c.k <= 20) void speech.say((Math.floor(game.state.served / 5) % 2 ? 'gu_count_' : 'mkt_count_') + c.k);
   if (c.k === c.n) setTimeout(c.done, calmMotion() ? 300 : 700);
   return true;
 }
@@ -1748,11 +1763,6 @@ function render(game, editing = false, coinIncoming = 0) {
   }
   if (last && !away && previousPhase === 'ordering') {
     hold(game, last);
-    if (!order?.mine && (game.fixedNow || game.byHeart) && !game.rowDone) {
-      const note = node('div','scoop-thanks'); note.lang = 'gu';
-      note.textContent = thanks({ repaired: game.fixedNow, recalled: game.byHeart, scoops: last.dish.scoops.length });
-      scene.append(note);
-    }
   }
   if (last && game.rowDone && !away) scene.append(paintRow(game, last.dish));
   if (!last && !away && order.kind === 'row') scene.append(paintRow(game));
@@ -1773,7 +1783,7 @@ function render(game, editing = false, coinIncoming = 0) {
     if (editing && melts(order) && state.dish.base && game.peeks < 2 && !fixing(game) && !ticket.classList.contains('is-recall')) {
       ticket.setAttribute('aria-label', 'See the order again');
       ticket.classList.add('is-hidden-order');
-      game.meltAt ||= performance.now();
+      if (!game.meltAt) { game.meltAt = performance.now(); melting(game); }
       meltPicture(ticket.querySelector('.scoop-stack'), order, performance.now() - game.meltAt, shopArt, calmMotion(), firstRecall(game, order));
     } else game.meltAt = 0;
     scene.append(ticket);

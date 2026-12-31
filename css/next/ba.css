@@ -265,9 +265,3 @@ html.reduced-motion .nb-plate.is-hers .nb-ladoo { animation:none; filter:drop-sh
   .nb-plate.is-hers .nb-ladoo { animation:none; filter:drop-shadow(0 0 10px #ffd257); }
 }
 
-.nb-plate .nb-prasad-saying {
-  position:absolute; left:50%; bottom:3.5%; translate:-50% 0; white-space:nowrap; pointer-events:none;
-  font:700 clamp(16px,2.8vmin,24px)/1.24 "Nirmala UI","Gujarati Sangam MN",sans-serif;
-  color:#fff6d3; background:linear-gradient(105deg,#6c1f30,#883c1a,#6c1f30);
-  border:2px solid #f9d584; border-radius:1.3em; padding:.23em .82em .3em; box-shadow:0 3px 6px #3d180f48;
-}

@@ -11,6 +11,8 @@ import { act } from './day.js';
 import { morning } from './morning.js';
 import { sell } from './selling.js';
 import { closeUI } from './closing.js';
+import { talk, countFor } from './talk.js';
+import { guest } from './plan.js';
 
 class Shop {
   constructor(host, day, visitor) {
@@ -77,8 +79,12 @@ class Shop {
       root,s,home:this.home,timers:[],action,jarGain,tillAtEntry:s.till,refilled,
       left:settings.get().handedness==='left',tall:root.clientHeight>root.clientWidth*1.05,
       save:()=>this.save(),
-      say:(line,answer=false)=>answer?voice.answer(line):voice.hint(line),
-      count:n=>voice.count(n,{language:'en'}),
+      scene:()=>({who:guest(s)?.who,good:s.plan[0]?.good,day:s.day}),
+      say:(line,answer=false)=>{
+        const said=talk(line,ui.scene());
+        return answer?voice.answer(...said):voice.hint(...said);
+      },
+      count:n=>voice.count(n,countFor(guest(s)?.who)),
       after:(ms,fn)=>ui.timers.push(setTimeout(fn,ms)),
       rapid:()=>{
         const now=performance.now(), rapid=now-this.lastScan<170;

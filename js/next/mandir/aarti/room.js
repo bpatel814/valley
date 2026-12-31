@@ -42,7 +42,7 @@ export function openMandir(host, onBack, { from, after, pending, waiting } = {})
   }
   const now = idleClock();
   let p, old, song, book, closed = false, busy = false, held, idle = 0, guide = 0, helped = false;
-  let noticed = false, missed = false, nudged = false, half = false, lastSave = 0, nextTurn = 0;
+  let noticed = false, missed = false, nudged = false, asked = false, half = false, lastSave = 0, nextTurn = 0;
   let why, waitForWhy = 0, readyToSay = false, invitation;
   const timers = new Set(), cooldown = new Map();
   const later = (fn, ms) => {
@@ -238,6 +238,7 @@ export function openMandir(host, onBack, { from, after, pending, waiting } = {})
     const r = stage.getBoundingClientRect();
     movePlate({x:r.left+r.width*.5, y:r.top+r.height*(p.gave.length===2 ? .60 : .72)}, true);
     show(); keep();
+    void voice.answer(who === 'ba' ? 'mandir_done' : 'mandir_jai_dada');
   }
   function guest() {
     const pair = [['haathi-walk','haathi-bow'],['mushak','mushak-ah'],['mor-walk','mor-dance'],['vaanar-sit','vaanar-cheeks']][(p.turn-1)%4];
@@ -261,7 +262,7 @@ export function openMandir(host, onBack, { from, after, pending, waiting } = {})
       show();
       if (!settled) {
         guest();
-        if (!readyToSay && !speech.isSpeaking()) void voice.answer('mandir_done');
+        if (!readyToSay) void voice.answer('mandir_prasad');
       }
     } catch { blocked(); }
   }
@@ -408,11 +409,16 @@ export function openMandir(host, onBack, { from, after, pending, waiting } = {})
     if (held) return;
     if (readyToSay && !speech.isSpeaking()) {
       waitForWhy -= dt;
-      if (waitForWhy <= 0) { readyToSay = false; void voice.answer('aarti_why_'+p.why); }
+      if (waitForWhy <= 0) {
+        readyToSay = false;
+        const said = voice.answer('aarti_why_'+p.why);
+        if (p.why === 'adult') void said.then(() => { if (active()) void voice.answer('aarti_safe'); });
+      }
     }
     if (p.stage === 'done') return;
     idle += dt;
     if (p.stage === 'offer') {
+      if (!hands.hidden && !asked && !speech.isSpeaking()) { asked = true; void voice.answer('mandir_aarti_you'); }
       if (idle > 8000 && !nudged) {
         nudged = true;
         const target = !hands.hidden ? hands : p.gave.includes('ba') ? dada : ba;

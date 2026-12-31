@@ -40,7 +40,7 @@ export function morning(ui) {
     ui.save();
   }
   const slip=ui.slip=new Slip(root,stage,{
-    good,max:cap,draft,guide:draft.guide,line:ten?'order_tray_question':line(s,t),
+    good,max:cap,draft,guide:draft.guide,line:ten?'order_tray_question':line(s,t),scene:ui.scene(),
     save:()=>ui.save(),
     hint:s.step==='order' && !t.silent && demand-have>1 ? ()=>{
       s.usedHelp=true;

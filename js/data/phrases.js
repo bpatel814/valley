@@ -32,7 +32,7 @@ import { MESSAGE_DAY_PHRASES } from "./message-day-phrases.js";
 import { HALLOWEEN_PHRASES } from './halloween-phrases.js';
 import { KITE_PHRASES } from './kite-phrases.js';
 import { ROOF_PHRASES } from '../next/kites/lines.js';
-import { KITTEN_PHRASES, ROAD_PHRASES, HW_PHRASES, STONE_LINES, GREEN_LINES } from './valley-guides.js';
+import { KITTEN_PHRASES, ROAD_PHRASES, HW_PHRASES, STONE_LINES, GREEN_LINES, FAMILY_TALK } from './valley-guides.js';
 import { TREE_PHRASES } from './tree-phrases.js';
 
 // Example word per uppercase letter, used by the phonic line "A says ah, like apple."
@@ -93,6 +93,7 @@ export const PHRASES = {
   ...HW_PHRASES,
   ...GREEN_LINES,
   ...STONE_LINES,
+  ...Object.fromEntries(Object.entries(FAMILY_TALK).map(([key, p]) => [key, { text: p.text, speaker: p.speaker, note: p.place + ' · ' + p.reading + ' = ' + p.meaning }])),
   ...TREE_PHRASES,
   ...GAG_PHRASES,
   christmas_hello: P("Merry Christmas, little star!", "guide", "Rayna taps her Christmas portrait on the title page"),

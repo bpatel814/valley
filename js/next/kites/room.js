@@ -50,7 +50,7 @@ class Roof {
     newSeason(s);
     this.plan = dayPlan(day);
     this.morning = this.plan.festival && !this.today.sun;
-    if (this.morning) { this.today.sun = true; hint('roof_sun'); }
+    if (this.morning) { this.today.sun = true; hint('gu_kite_sun',{was:'roof_sun',then:'roof_sun'}); }
     this.root.addEventListener('pointerdown',()=>{
       if (this.morning) { this.morning = false; this.dirty = true; }
     },true);
@@ -78,6 +78,8 @@ class Roof {
     if (this.morning && (returned || s.now.lift || s.now.won || s.now.tag ||
         !['draw','hold'].includes(s.now.phase))) this.greeting = resume;
     else resume();
+    // Dada is glad to see her. On the first visit of all he asks for a kite instead.
+    if (!this.morning && s.visits>1 && ['hold','draw'].includes(this.phase)) hint('gu_kite_hello');
     this.save();
     this.observer = new ResizeObserver(() => this.arrange());
     this.observer.observe(this.root);
@@ -133,7 +135,7 @@ class Roof {
     this.phaseTo('draw');
     this.studio = new Studio(this);
     if (!this.morning && this.s.visits === 1 && !this.s.draft.length && !this.askedDraw) {
-      this.askedDraw = true; hint('roof_draw');
+      this.askedDraw = true; hint('gu_kite_draw',{was:'roof_draw',then:'roof_draw'});
     }
     this.save();
   }
@@ -327,6 +329,7 @@ class Roof {
       this.s.launched = true; this.easier = false;
       this.patience = new Patience(QUIET,QUIET);
       this.save();
+      if (!this.chagyo) { this.chagyo = true; answer('gu_kite_up'); }
       this.sound.cue('tug');
     } else {
       this.phaseTo('flop');
@@ -409,7 +412,7 @@ class Roof {
       if (s.rival.phase === 'warn' && prior !== 'warn') {
         this.sound.cue('reel');
         if (this.losses >= 2 && !this.warned) {
-          this.warned = true; answer('roof_let_out'); help(this.s,'hint');
+          this.warned = true; answer('gu_kite_slack',{was:'roof_let_out',then:this.slackSaid ? null : 'roof_let_out'}); this.slackSaid = true; help(this.s,'hint');
         }
       }
       if (s.rival.crossed && !this.grip && !this.s.calledPull) {
@@ -469,13 +472,15 @@ class Roof {
     if (this.shout && this.age > .22) {
       this.shout = false;
       const who = this.sky.rival?.who;
-      answer(this.phase === 'lost' && who !== 'veer' ? 'roof_'+who+'_win' : 'kite_gu_kai_po_che');
+      // Every third cut of hers, Dada shouts the other roof shout.
+      answer(this.phase === 'lost' ? who !== 'veer' ? 'roof_'+who+'_win' : 'kite_gu_kai_po_che'
+        : this.s.cuts % 3 === 0 ? 'kite_gu_lapet' : 'kite_gu_kai_po_che');
     }
     this.sound.step(this);
     if (this.phase === 'flop' && this.age > 1.15) this.phaseTo('hold');
     if (this.phase === 'delivered' && this.age > 1.9) this.phaseTo('hold');
     if (this.phase === 'rest' && this.riders && !this.askedWho && this.age > 2 && !this.grip && !this.snack) {
-      this.askedWho = true; hint('roof_who');
+      this.askedWho = true; hint('gu_kite_who',{was:'roof_who',then:this.s.lifts.length<3 ? 'roof_who' : null});
     }
     if (this.phase === 'lost' && this.age > 2) {
       recover(this.s);
@@ -485,7 +490,7 @@ class Roof {
     }
     if (this.phase === 'hold' && !this.s.launched && this.patience.tick(dt*1000,this.phase,!!this.grip)) {
       if (this.patience.shown <= 2) {
-        this.showHand = .001; hint('roof_pull'); help(this.s,'hint');
+        this.showHand = .001; hint('gu_kite_pull',{was:'roof_pull',then:'roof_pull'}); help(this.s,'hint');
       }
       if (this.patience.shown === 2) this.easier = true;
       this.save();

@@ -25,6 +25,7 @@ import { BA_SAY, baVoice } from '../../data/ba-phrases.js';
 import { newestWith } from '../../state/gallery-newest.js';
 import session from '../../state/session.js';
 import sfx from '../../audio/sfx.js';
+import { PHRASES } from '../../data/phrases.js';
 import speech, { hasLocalLine, hasOwnLine, useFamilyLine } from '../../audio/speech.js';
 import { marksSVG } from '../ink-paint.js';
 import { loadShopView as loadShop } from '../business/save-day.js';
@@ -189,9 +190,16 @@ class BaRoom {
     if (this.dragged && performance.now() - this.dragged < 350) return;
     const worn = this.state.worn[who], did = worn && whatHappens(worn.word, who);
     if (did) { sfx.play(did.sound); this.hop(who, 1.4); return; }
-    sfx.play(sfx.familyCue(who)); this.hop(who); void voice.answer('word_' + PEOPLE.find(p => p.id === who).word);
+    sfx.play(sfx.familyCue(who)); this.hop(who); this.chat(who);
     const heart = pictureOf(ART + 'ui/heart.webp', 'nb-heart'); this.people.get(who).b.append(heart);
     this.move(heart, [{ transform: 'translateY(10px) scale(.7)', opacity: .8 }, { transform: 'translateY(-60px)', opacity: 0 }], { duration: 950 }); this.later(() => heart.remove(), 900);
+  }
+
+  /** They answer her like they do at home. The next touch is the word for them, as on her tags. */
+  chat(who) {
+    const name = 'word_' + PEOPLE.find(p => p.id === who).word, own = { ba: 'gu_ba_yes', dada: 'gu_dada_yes', hiralba: 'gu_hiral_yes' }[who];
+    const turn = this.chats ||= {}; turn[who] = (turn[who] || 0) + 1;
+    void voice.answer(own && turn[who] % 2 ? own : name);
   }
 
   // ------------------------------------------------------------- a word on somebody
@@ -402,6 +410,9 @@ class BaRoom {
   /** Said twice at most, like everything here. */
   async sayWish() {
     const w = this.wish; if (!w) return; const key = w.kind === 'food' ? 'ba_say_offer' : w.kind === 'word' ? 'find_' + w.word : w.kind === 'write' ? 'wr_' + w.word : 'ba_ask_' + w.kind, times = this.told.get(key) || 0; if (times >= 2) return; this.told.set(key, times + 1);
+    const gu = { flowers: 'gu_ba_flowers', picture: 'gu_ba_picture', rangoli: 'gu_ba_rangoli', puja: 'mandir_come', food: 'ba_first' }[w.kind];
+    // On her first day at Ba's the guide says it in English too.
+    if (gu) { void voice.hint(gu, { was: key, ...(this.state.asked.turn < 1 && PHRASES[key] ? { then: key } : {}) }); return; }
     const own = await hasOwnLine(key); if (!this.alive || this.mandir || this.wish !== w) return;
     if (own) void voice.hint(key); else if (w.word) void voice.hint(this.lesson ? wordKey(w.word) : 'word_' + w.word);
   }

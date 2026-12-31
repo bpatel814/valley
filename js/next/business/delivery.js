@@ -1,5 +1,6 @@
 import sfx from '../../audio/sfx.js';
 import { count, answer, newStep } from '../voice.js';
+import { talk } from './talk.js';
 import { shopArt, GUESTS } from '../shop/plan.js';
 import { node, image, move, calm, painted } from './stage.js';
 
@@ -112,7 +113,7 @@ export function deliver(root, stage, good, n, balance, finish, stocked = 0) {
   });
   later(1020,() => {
     if (n===0) {
-      answer('order_zero');
+      answer(...talk('order_zero'));
       driver.src=painted('dada-bow');
     } else if (good==='banana' && !one && !tower) {
       const top = fruits.at(-1);

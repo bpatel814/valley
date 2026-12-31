@@ -7,8 +7,8 @@ import { TRY, NOTICE, ROAD_ARRIVAL, ROAD_SKIP_AFTER } from '../timing.js';
 export const OPENING = 720, ARRIVAL = ROAD_ARRIVAL;
 
 export class Stop {
-  constructor(plan, scene, { sound, say, count, calm, onward, heard, endHint }) {
-    Object.assign(this, { plan, scene, sound, say, count, calm, onward, heard, endHint });
+  constructor(plan, scene, { sound, say, count, calm, onward, heard, endHint, over }) {
+    Object.assign(this, { plan, scene, sound, say, count, calm, onward, heard, endHint, over });
     const s = this.state;
     this.returnCue = !!s.justReturned;
     this.lines = s.lines.slice();
@@ -132,6 +132,7 @@ export class Stop {
     this.set(r.solved ? 'through' : 'quiet');
     this.checkHelp(cue);
     if (r.solved && r.rungs > 1) this.count?.(r.rungs);
+    else if (r.solved && !cue) this.over?.();
   }
   update(ms) {
     if (this.live) return;

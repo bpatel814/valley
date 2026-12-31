@@ -213,17 +213,19 @@ const NARRATOR = {
  * Grown-ups lists only the family ones (speaker grandma/grandpa) for recording. */
 // Only one small explanation on a visit. Each can have a local recording.
 const AARTI = {
-  diya: "We light the diya so there's light in our home.",
-  circles: "Aarti is how we say thank you, and we love you.",
-  bell: "We ring the bell to say, we're here.",
-  sweet: "We give God the first sweet. Then everybody shares.",
-  ganpati: "Ganpati helps us start new things.",
-  hanuman: "Hanuman is so strong, and he uses it to help.",
-  adult: "A grown-up lights the real one.",
+  diya: ['દીવો કરીએ એટલે ઘરમાં અજવાળું થાય.', 'Divo kariye etle ghar ma ajvaalu thaay.', "We light the diya so there's light in our home."],
+  circles: ['આરતી કરીને આપણે ભગવાનને વહાલ કરીએ.', 'Aarti kari ne aapne Bhagwan ne vahaal kariye.', 'Aarti is how we show God our love.'],
+  bell: ['ઘંટડી વગાડીએ એટલે ભગવાનને ખબર પડે, આપણે આવ્યા!', 'Ghantdi vagaadiye etle Bhagwan ne khabar pade, aapne aavya!', "We ring the bell so God knows we've come."],
+  sweet: ['પહેલાં ભગવાનને ધરાવીએ, પછી બધા ખાઈએ.', 'Pahela Bhagwan ne dharaviye, pachhi badha khaiye.', 'First we offer it to God, then everybody eats.'],
+  ganpati: ['કંઈ નવું કરીએ ત્યારે પહેલાં ગણપતિ બાપ્પાને યાદ કરીએ.', 'Kai navu kariye tyare pahela Ganpati Bappa ne yaad kariye.', 'When we start something new, we think of Ganpati Bappa first.'],
+  hanuman: ['હનુમાનજીમાં બહુ જોર! બધાને મદદ કરે.', 'Hanumanji ma bahu jor! Badha ne madad kare.', 'Hanuman is so strong! He helps everybody.'],
+  adult: ['સાચો દીવો તો મોટા જ કરે, હોં!', 'Saacho divo to mota j kare, ho!', 'Only a grown-up lights the real diya, all right?'],
 };
 export const MANDIR_LINES = {
   ...FAMILY, ...NARRATOR,
-  ...Object.fromEntries(Object.entries(AARTI).map(([id, text]) => ['aarti_why_' + id, { text, speaker: 'grandma', meaning: 'Ba explains the aarti' }])),
+  ...Object.fromEntries(Object.entries(AARTI).map(([id, [text, reading, meaning]]) => ['aarti_why_' + id, { text, reading, speaker: 'grandma', meaning }])),
+  // Real fire is the one thing she has to follow, so this one is said in English too.
+  aarti_safe: { text: 'A grown-up lights the real one.', speaker: 'grandma', meaning: 'After Ba says it in Gujarati' },
 };
 
 /** Each moment pairs the Gujarati line with its English alternative. */

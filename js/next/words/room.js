@@ -17,6 +17,9 @@ import { paperJob } from './paper-job.js';
 import { archivePicture, load, store } from './save.js';
 export { ROOM_KEY } from './save.js';
 
+// Who answers when she has written them, or turned Daddy into something.
+const REACTS = {CAT:'gu_words_cat',HAT:'gu_words_hat',BAT:'gu_words_bat',RAT:'gu_words_rat',MAT:'gu_words_mat',MAMA:'gu_words_mama',BA:'gu_words_ba',DADA:'gu_words_dada',RAYNA:'gu_words_hers'};
+
 const model = (node,word) => {
   node.replaceChildren(...[...word].map(ch=>Object.assign(el('span',''),{textContent:ch})));
 };
@@ -254,9 +257,11 @@ class Courtyard extends Yard {
       const w = t.word.toLowerCase();
       const key = name ? 'hw_name' : t.swap ? 'hw_make_'+w :
         t.step === REMEMBER && FAMILY.includes(t.word) ? 'hw_remember_'+w : wordKey(t.word);
-      hint(key);
+      if (this.invited) hint(key);
+      else hint('gu_words_come',{then:key});
+      this.invited = true;
       this.showFirst();
-    }
+    } else if (t.play && !t.began && !this.heart) hint('gu_words_more');
     this.save();
   }
 
@@ -344,11 +349,21 @@ class Courtyard extends Yard {
     if (FREE_WORDS.includes(result.word)) s.latestFamily = result.draft;
     s.pose = result.word;
     this.pose(s.pose,s.played[s.pose] <= 2);
-    if (s.played[s.pose] <= 2) answer(wordKey(result.word));
+    if (s.played[s.pose] <= 2) this.react(result,answer(wordKey(result.word)));
     this.pencil.hidden = this.rub.hidden = this.look.hidden = true;
     if (!this.heart) this.refreshLine();
     s.transition = {correct,draft:result.draft};
     this.save();
+  }
+
+  /** The word she wrote is heard first, in English. Then whoever it is about answers, and the card waits for that. */
+  react(result,said) {
+    const line = !this.heart && REACTS[result.word];
+    if (!line) return;
+    const mine = this.reacting = {};
+    const over = ()=>{ if (this.reacting === mine) this.reacting = null; };
+    void said.then(()=>this.result === result && this.root.isConnected ? answer(line) : null).then(over);
+    setTimeout(over,5200);
   }
 
   advance() {
@@ -392,6 +407,7 @@ class Courtyard extends Yard {
         const name=!FREE_WORDS.includes(this.result.word);
         const hold = name ? NAME_REACTION : this.firstReaction ? FIRST_WORD_REACTION : s.transition.correct ? WORD_REACTION : NOTICE;
         const slide = s.transition.correct ? WORD_SLIDE : 350;
+        if (this.reacting) this.age = Math.min(this.age,hold);
         if (this.age >= (name ? hold : this.fresh ? Math.max(hold,NOTICE*2) : hold+slide)) this.advance();
         else if (this.age > hold && FAMILY.includes(this.result.word)) {
           if ((this.heart && !this.t.play && this.result.word !== 'BAT') || !s.transition.correct ||

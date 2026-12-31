@@ -17,18 +17,3 @@ export function recipe(order, dish, { hidden = false, fixing = false, gap = null
   });
   return { parts, next, hidden: hidden && !fixing };
 }
-
-// Keep the longer saying for the first bite of a tower made from memory.
-export function thanks({ repaired, recalled, scoops }) {
-  if (repaired) return 'વાહ, સુધારી લીધું!';
-  if (!recalled) return '';
-  return scoops >= 3 ? 'મહેનતનું ફળ મીઠું!' : 'વાહ, યાદ રહ્યું!';
-}
-
-export function phrase(slots, order, dish, fixing = false) {
-  if (fixing) return slots.next === -1 ? 'વાહ, સુધારી લીધું!' : 'ફરી જોઈ લઈએ.';
-  if (slots.next === -1) return 'ઘંટડી વગાડ!';
-  if (!dish.base) return order.memory ? 'યાદ રાખજે!' : 'ચાલ, બનાવીએ!';
-  if (dish.scoops.length < order.scoops.length) return dish.scoops.length ? 'હજુ એક!' : 'કયો સ્વાદ?';
-  return !slots.hidden && order.topping === 'sauce' ? 'થોડી ચોકલેટ!' : 'ઉપર શું મૂકીએ?';
-}

@@ -6,6 +6,8 @@ import { CLAWS } from '../clinic/claws.js';
 import { printMarks } from '../shop/paper.js';
 import { whatHappens, poseArt, toranSpot, TORAN } from '../ba/plan.js';
 import { drawLines } from './ink.js';
+import speech from '../../audio/speech.js';
+import { PHRASES } from '../../data/phrases.js';
 import { Scene, wave, hopOf, bare, P, R } from './scene.js';
 
 const DOC = 'doctor/', HOLDS = ['spider', 'flower', 'bell'], HELP = { cold: 'blanket', nose: 'tissue', hungry: 'mango', owie: 'bandage' };
@@ -62,28 +64,37 @@ export class BaHouse extends Scene {
     if (this.thing.what !== 'aarti') return super.touch(p,t,s);
     const u = (p[0] - this.g.x) / this.g.w;
     this.story = u < .47 ? 'share' : u > .53 ? 'help' : '';
-    this.hit = Math.max(.001,t); this.hits++;
+    this.hit = Math.max(.001,t); this.hits++; this.told = 0;
     if (!this.lastChime || t - this.lastChime > 1000) {
       this.lastChime = t || .001;
       s.play(this.story === 'share' ? 'mandir_ganpati' : this.story === 'help' ? 'mandir_hanuman' : 'mandir_bell');
     }
     return true;
   }
+  /** Ba tells the two halves of it, one after the other. What she says is on the page while she says it. */
+  tells(first, second, elapsed) {
+    if (this.told === 0 || this.told === 1 && elapsed > 2300 && !speech.isSpeaking()) {
+      const key = this.told++ ? second : first, mine = this.words = { key };
+      if (!speech.available(key)) { this.words = null; return ''; }
+      void speech.say(key).then(() => { if (this.words === mine) this.words = null; });
+    }
+    return this.words ? PHRASES[this.words.key].text : '';
+  }
   littleStory(b, elapsed, calm) {
     const g = this.g, k = g.k, active = this.story && elapsed < 5600;
-    if (!active) return 'સૌ સુખી રહે.';
+    if (!active) return '';
     const t = clamp(elapsed/5200), grow = calm ? 1 : Math.min(clamp(t*6),clamp((1-t)*6));
     if (this.story === 'help') {
       // Hanuman brings the mountain. Keep it upright, with a gentle flight.
       const flight = calm ? .39 : .5 - .5*Math.cos(Math.PI*t), [x,y] = g.at(.65 - .34*flight, .50 - .125*Math.sin(flight*Math.PI));
       b.put('mountain', x, y, { h:k*.31*grow, shade:.2, v:.5 });
-      return elapsed < 2470 ? 'લક્ષ્મણને દવા જોઈએ.' : 'હનુમાનજી પર્વત લાવ્યા!';
+      return this.tells('gu_book_medicine', 'gu_book_mountain', elapsed);
     }
     const come = calm ? 1 : clamp(t*3), give = calm ? 1 : clamp((t-.32)*3);
     const [x,y] = g.at(.21 + .102*come, .80);
     b.put('mushak', x, y, { h: k*.156*grow, shade:.18 });
     b.put('modak', x + k*(.212-.139*give), y - k*(.155-.10*give+.075*Math.sin(Math.PI*give)), { h:k*.095*grow, shade:.25 });
-    return elapsed < 2300 ? 'મૂષક પણ આવ્યો!' : 'એક મોદક મૂષક માટે.';
+    return this.tells('gu_book_mouse', 'gu_book_modak', elapsed);
   }
   paint(b, t, calm = false) {
     const { g } = this, o = this.thing, n = this.since(t), side = (u, who, h, flip) => { const p = g.at(u, .97); b.put(who, p[0], p[1] - (o.what === 'aarti' ? 0 : Math.abs(wave(t + u * 700, 260, n < 1800 ? .035 : .010))), { h: g.k * h, shade: .3, flip }); };
@@ -119,9 +130,12 @@ export class BaHouse extends Scene {
       ctx.font = 'bold ' + Math.round(size * .068) + 'px "Nirmala UI", "Gujarati Sangam MN", sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       const [cx,cy] = g.at(.5, .896);
-      ctx.fillStyle = '#fff2d2'; ctx.beginPath();
-      ctx.roundRect(cx*S-half, cy*S - size*.068, half*2, size*.135, size*.066); ctx.fill();
-      ctx.fillStyle = '#773724'; ctx.fillText(line, cx*S, cy*S + size*.005, 1.83*half); ctx.restore();
+      if (line) {
+        ctx.fillStyle = '#fff2d2'; ctx.beginPath();
+        ctx.roundRect(cx*S-half, cy*S - size*.068, half*2, size*.135, size*.066); ctx.fill();
+        ctx.fillStyle = '#773724'; ctx.fillText(line, cx*S, cy*S + size*.005, 1.83*half);
+      }
+      ctx.restore();
       side(g.tall ? .20 : .14, 'ba', .48); side(g.tall ? .80 : .86, 'dada', .50, true);
       return;
     }

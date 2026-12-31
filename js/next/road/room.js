@@ -19,6 +19,8 @@ import { MangoScene, fruitPictures } from './orchard.js';
 import { Stop } from './stop.js';
 
 const SCENES = { 1: RiverScene, 2: StairScene, 3: StairScene, 4: RiverScene, 5: RiverScene, 7: MangoScene };
+// Daddy says who wants to come. Bear's river and Kitty's pond stay in English.
+const DADDY = { road_open_duck: 'gu_road_duck', road_open_2: 'gu_road_wall', road_open_4: 'gu_road_elephant', road_open_5: 'gu_road_deep', road_open_7: 'gu_road_mango' };
 const art = 'assets/art/final/';
 const crayon = ['red', 'blue', 'green'];
 const node = (name, className) => Object.assign(document.createElement(name), { className });
@@ -188,7 +190,8 @@ class RoadRoom {
     this.act = new Stop(this.plan, scene, {
       sound: name => sfx.play(name),
       // A count waits for an answer. It would cancel a hint immediately.
-      say: key => key === 'road_kept' ? voice.answer(key) : voice.hint(key),
+      say: key => key === 'road_kept' ? voice.answer(key) : DADDY[key] ? voice.hint(DADDY[key], { was: key }) : voice.hint(key),
+      over: () => { if ((this.cheers = (this.cheers || 0) + 1) <= 2) voice.answer('gu_road_yes'); },
       endHint: () => voice.newStep(),
       count: n => {
         if (n > 0 && n <= 10) {

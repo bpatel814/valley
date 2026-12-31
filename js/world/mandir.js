@@ -306,7 +306,7 @@ export function openMandir(host, onBack, { from, after = null, pending = null } 
   function say(moment) {
     const [family, narrator] = MANDIR_SAY[moment] || [];
     const key = gujarati.has(moment) ? family : narrator;
-    if (family && MANDIR_LINES[family]?.text && !singing()) caption(moment === 'yourself' && key === narrator ? 'આજે તું જાતે પૂજા કરીશ?' : MANDIR_LINES[family].text);
+    if (family && key === family && !singing()) caption(MANDIR_LINES[family].text);
     if (!key) return Promise.resolve();
     return speech.say(key);
   }
@@ -931,7 +931,7 @@ export function openMandir(host, onBack, { from, after = null, pending = null } 
         flyFrom(prasad, gift);
       }
       blessVisual(side); sfx.play('mandir_petals');
-      if (!singing()) caption('પહેલાં ભગવાનને ધરાવીએ.');
+      if (!singing()) { caption('પહેલાં ભગવાનને ધરાવીએ.'); void speech.say('ba_first'); }
       return;
     }
     prasadTap(who);

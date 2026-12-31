@@ -51,7 +51,11 @@ export function count(n, vars) {
   });
 }
 
+/** Is nobody talking or singing? */
+export const free = () => !speech.isSpeaking();
+
 export function newStep() {
+  speech.dropEnglish();
   if (speech.kind === 'hint') speech.cancel();
   hints = 0;
   told.clear();

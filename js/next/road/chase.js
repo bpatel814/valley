@@ -161,7 +161,10 @@ export function chase({ host, plan, onward, paintings = chasePaintings() }) {
     if (!alive) return;
     scene = new Lawn({
       ctx, images, chase: state.chase, calm: calm(), changed: save,
-      say: key => { if (!busy()) voice.hint(key); },
+      say: key => {
+        const own = { chase_get: 'gu_chase_get', chase_wound: 'gu_chase_tied' }[key];
+        if (!busy()) voice.hint(own || key, own && { was: key });
+      },
       play: key => sfx.play(key),
       count: n => voice.count(n, n < 10 && state.visit % 2 ? { language: 'en' } : undefined),
     });

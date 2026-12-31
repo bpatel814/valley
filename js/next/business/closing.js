@@ -3,6 +3,7 @@ import { shopArt } from '../shop/plan.js';
 import { node,image,move,painted,tray,calm } from './stage.js';
 import { capacity,project } from './economy.js';
 import { room,grid,number,price,prop,tap,cue,arrow,pull,frame,fits,glow,keepsakes,downArrow } from './objects.js';
+import { answer } from '../voice.js';
 
 const jarArt='assets/art/final/ice-cream-shop/tip-jar.webp';
 const projectArt=id=>id==='table'?painted('table'):id==='barrow'?painted('wheelbarrow-big'):shopArt('thing-'+id);
@@ -65,6 +66,7 @@ function shutter(ui) {
     jar(root,s.jar,[8,59,22,32]);
     prop(root,'assets/art/final/next/stories/moon.webp',39,63,22,21);
     arrow(root,()=>doIt('tomorrow'),'Another day');
+    if (ui.action!=='resume') ui.after(350,()=>void answer(ui.action==='save' && s.jar>s.jarAtOpen ? 'gu_saved' : 'gu_shop_shut'));
     ui.home.style.filter=glow;
   }
 }
@@ -86,6 +88,7 @@ export function closeUI(ui) {
     prop(root,painted('dada-hammer'),12,13,34,53);
     const project=prop(root,projectArt(s.bought),41,29,46,45);
     move(project,[{transform:'translateY(12%)'},{transform:'none'}],500);
+    if (ui.action!=='resume') ui.after(420,()=>void answer('gu_shop_grew'));
     arrow(root,()=>doIt('next'));
     return;
   }

@@ -55,6 +55,8 @@ let visits = 0, visitsOn = ''; // how often she has come home since the game was
 let fromTheMoon = false; // she has just walked Bear home, or read her book by the moon: the valley is still asleep
 let left = null; // the page she went out from, and when: a room's door brings her back to it, not to the shop
 bus.on('screen:leave', ({ id } = {}) => { if (id === 'welcome' || id === 'party') left = null; fromTheMoon = id === 'moonpath' || id === 'day-book' && asleep; if (id !== 'next-home') asleep = false; });
+// Whoever is calling her says it the way they would at home.
+const AT_HOME = { chase_get: 'gu_chase_get', story_door_treat: 'gu_door_give', cat_missing: 'gu_night_gone', story_rain_ba: 'gu_rain_ba', halloween_ba_knock: 'ba_come', ui_lets_draw: 'gu_draw_come' };
 let cameFrom = '', playedPart = ''; // the room she has just come home from, and which story or act it was
 bus.on('screen:enter', ({ id, params } = {}) => { if (id === 'next-home' || id === 'map' || id === 'welcome') return; cameFrom = id; playedPart = partOf(params); if (nextHomeOn()) void changeCalls(state => gone(state, id, partOf(params))); });
 let greeted = ''; // the customer she has already been told about
@@ -514,7 +516,7 @@ export const home = {
     const name = (tries = 5) => this._timers.push(setTimeout(() => {
       if (!here() || this._today !== it || this._page || this._said || settings.get().muted || !speech.isUnlocked?.()) return;
       if (speech.isSpeaking()) { if (tries) name(tries - 1); return; }
-      saidToday = session.today() + this._today.id; if (this._today.id === 'shop') greeted = this._guest; this._said = 1; void speech.say(line, { character: this._today.face?.who }); this.wave();
+      saidToday = session.today() + this._today.id; if (this._today.id === 'shop') greeted = this._guest; this._said = 1; void speech.say(AT_HOME[line] || line, { character: this._today.face?.who, was: line }); this.wave();
     }, SAY_MS));
     name();
   },
@@ -664,7 +666,7 @@ export const home = {
     try { music.layer(on ? 'calm' : 'map'); } catch (_) { /* the quiet still comes */ }
     if (on && !quiet && !settings.get().muted) this._endDusk = lantern(() => {
       if (this._alive && !this._leaving && this.root?.classList.contains('is-night') &&
-          !document.querySelector('dialog[open]') && !speech.isSpeaking()) void speech.say('grandma_goodnight');
+          !document.querySelector('dialog[open]') && !speech.isSpeaking()) void speech.say('gu_sleep', { was: 'grandma_goodnight' });
     });
     // Everyone settles: Chellar curls up, the unicorn nods, Rayna closes her eyes.
     for (const character of this._chars) character.set?.(on ? 'sleepy' : 'idle');
@@ -793,7 +795,7 @@ export const home = {
       if (door) {
         this.hint(door);
         const place = ALL_PLACES.find(p => p.route === door.dataset.destination || p.was === door.dataset.destination), line = door === lit ? this._said ? '' : this.lineNow() : place?.line;
-        if (line && PHRASES[line] && this._said < most && !settings.get().muted && speech.isUnlocked?.() && !speech.isSpeaking()) { this._said++; void speech.say(line, { character: this._today.face?.who }); }
+        if (line && PHRASES[line] && this._said < most && !settings.get().muted && speech.isUnlocked?.() && !speech.isSpeaking()) { this._said++; void speech.say(AT_HOME[line] || line, { character: this._today.face?.who, was: line }); }
       }
       turn++; wait(HINT_EVERY_MS * Math.min(5, Math.max(1, turn - 1)));
     };

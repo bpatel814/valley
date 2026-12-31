@@ -1449,7 +1449,7 @@ html.dark-paper .scoop-swirls { background: #4f5e57; }
 
 
 /* The whole order stays in the customer's bubble. Her copy sits by the tubs. */
-.scoop-scene .scoop-recipe, .scoop-scene .scoop-thanks {
+.scoop-scene .scoop-recipe {
   position: absolute; z-index: 2; left: 1.8%; width: 24.5%; top: 23%; height: 18.8%;
   display: flex; flex-direction: column; justify-content: center; align-items: center;
   background: linear-gradient(#fffbee,#ffedc5); border-radius: 14px;
@@ -1465,22 +1465,18 @@ html.dark-paper .scoop-swirls { background: #4f5e57; }
 .scoop-step.is-made::after { position: absolute; right: -2%; bottom: 2%; width: min(23%,13px); aspect-ratio: 1; content: ''; background: #46865a; border-radius: 50%; box-shadow: 0 0 0 1px #fffdf2; }
 .scoop-step.is-waiting::before { content: ''; position: absolute; inset: 15% 6%; border-radius: 50%; border: 2px dashed #ac7e51; }
 .scoop-step.is-mending { outline: 2px dotted #c7762f; }
-.scoop-line-gu, .scoop-thanks { color: #633927; font: 750 clamp(16px,3.1vmin,24px)/1.28 "Nirmala UI", sans-serif; white-space: nowrap; pointer-events: none; }
-.scoop-scene .scoop-thanks { top: 35%; height: auto; padding: 9px 0; }
 .scoop-peek { position: absolute; right: -6%; top: 4%; width: 31%; height: 31%; border-radius: 50%; background: #ffd979; border: 2px solid #79482d; display: grid; place-items: center; box-shadow: 0 3px 0 #79482d44; pointer-events: none; }
 .scoop-peek svg { width: 80%; }
 .scoop-scene .scoop-bell:not(.is-waiting) > img { filter: drop-shadow(0 3px 3px #6d35024d); }
 @media (orientation:landscape) {
   .scoop-scene[data-rows=two]:not([data-machine=true]) .scoop-guest { left: 28.5%; width: 30.5%; }
   .scoop-scene[data-rows=two] .scoop-recipe { top: 16%; left: 6%; width: 22%; height: 15%; }
-  .scoop-scene[data-rows=two] .scoop-line-gu { font-size: clamp(14px,2.5vmin,22px); }
 }
 @media (orientation:landscape) and (min-aspect-ratio:8/5) {
   .scoop-scene[data-rows=two]:not([data-machine=true]) .scoop-guest { left: 36%; width: 23%; }
 }
 @media (orientation:landscape) and (max-height:450px) {
   .scoop-scene .scoop-recipe { top: 27%; height: 17.5%; }
-  .scoop-line-gu { font-size: 15px; }
   .scoop-scene[data-rows=two] .scoop-recipe { left: 11%; top: 7.5%; height: 16.6%; width: 22%; }
 }
 /* Turning the tablet puts the order on the awning, above the customer.
@@ -1489,12 +1485,11 @@ html.dark-paper .scoop-swirls { background: #4f5e57; }
   .scoop-scene .scoop-line {
     top: .45%; height: min(5.25vh, 10.4vw, 66px); gap: min(1.15vw, 9px);
   }
-  .scoop-scene .scoop-recipe, .scoop-scene .scoop-thanks {
+  .scoop-scene .scoop-recipe {
     box-sizing: border-box; left: 23%; width: 54%; top: 6.8%; height: 9.1%;
   }
   .scoop-scene .scoop-recipe { padding: 3px 6px 4px; }
   .scoop-scene .scoop-sequence { padding-top: 0; gap: 1.5%; }
-  .scoop-scene .scoop-line-gu { margin-top: 2px; font-size: clamp(15px,2.9vmin,22px); }
 }
 
 
@@ -1543,7 +1538,6 @@ html.dark-paper .scoop-swirls { background: #4f5e57; }
   width:clamp(12px,31%,22px); background:#33805a;
   background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M5 12l5 5L19 7' fill='none' stroke='%23fff9d0' stroke-linecap='round' stroke-linejoin='round' stroke-width='4'/%3E%3C/svg%3E");
 }
-.scoop-line-gu { margin-top:3px; }
 @media (max-height:450px) and (orientation:landscape) {
   .scoop-scene[data-rows=one] .scoop-recipe { top:25.7%; height:19.6%; }
   .scoop-scene .scoop-sequence { gap:3.4%; }

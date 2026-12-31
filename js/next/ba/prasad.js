@@ -4,7 +4,7 @@ import { laughFor } from '../../audio/room-sounds.js';
 // comes back for another with a hat and a big moustache. If she lets him have it there is none left
 // for her, so he breaks his in half. If she touches him instead, he is caught.
 import sfx from '../../audio/sfx.js';
-import { count } from '../voice.js';
+import { count, answer } from '../voice.js';
 import speech from '../../audio/speech.js';
 import { pictureOf } from '../entry.js';
 import { prefersReducedMotion } from '../../world/scene.js';
@@ -29,13 +29,10 @@ export function sharePrasad(room, turn, done) {
   if (guest) room.people.get(guest).b.style.visibility = 'hidden';
   const plate = el('nb-plate');
   plate.append(pictureOf(HERE + 'plate.webp', 'nb-plate-dish')); root.append(plate);
-  const blessing = el('nb-prasad-saying', 'span');
-  blessing.lang = 'gu'; blessing.textContent = 'સૌને એક એક લાડુ.';
-  plate.append(blessing);
   const remaining = eat.length - at;
   for (let i = 0; i < remaining; i++) addSweet(i, remaining, last === 'half');
   if (!calm) plate.animate?.([{ translate: '0 -64px', opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 370, easing: 'ease-out' });
-  if (remaining > 1) void room.say('share');
+  if (remaining > 1) void answer(turn % 3 === 2 ? 'ba_share' : 'gu_prasad_all');
 
   function addSweet(i, total, half = false) {
     const b = el('nb-ladoo' + (half ? ' is-half' : ''), 'button');
@@ -100,7 +97,7 @@ export function sharePrasad(room, turn, done) {
     const again = room.people.get('daddy');
     room.show(again, HERE + 'daddy-disguise.webp', again.small * 1.1);
     for (const h of ['ba', 'dada']) room.pose(h, h === 'ba' ? 'huh' : 'squint', 2400);
-    blessing.textContent = 'અરે, આ કોણ આવ્યું?';
+    void answer('gu_prasad_who');
     tricked = true; now = 'daddy'; room.thinks('daddy', HERE + 'ladoo.webp');
     again.b.classList.add('is-asking'); busy = false;
   }
@@ -109,6 +106,7 @@ export function sharePrasad(room, turn, done) {
     busy = true; last = 'mine'; room.keepPlate(eat.length, last);
     const p = room.people.get('daddy'); room.thinks(null); p.b.classList.remove('is-asking');
     room.show(p, ART + 'people/daddy/duck.webp', p.small); room.hop('daddy', 1.25);
+    void answer('gu_prasad_caught');
     await room.wait(520); sfx.play('giggle');
     for (const h of ['ba', 'dada']) room.pose(h, 'cheer', 1300);
     await room.wait(630); tricked = false;
@@ -118,7 +116,7 @@ export function sharePrasad(room, turn, done) {
   async function shareHalf(p) {
     room.show(p, ART + 'people/daddy/looking.webp', p.small);
     await room.wait(620); if (!room.alive) return;
-    sfx.play('crunch'); room.show(p, HERE + 'daddy-half.webp', p.small);
+    sfx.play('crunch'); room.show(p, HERE + 'daddy-half.webp', p.small); void answer('gu_prasad_half');
     const half = addSweet(0, 1, true);
     if (!calm) half.animate?.([{ translate: '0 -110px' }, { translate: '0 0' }], { duration: 420, easing: 'ease-in' });
     tricked = false; hers();
@@ -134,11 +132,11 @@ export function sharePrasad(room, turn, done) {
   /** The last one is hers. */
   function hers() {
     now = 'rayna'; busy = false; plate.classList.add('is-hers');
-    blessing.textContent = last === 'half' ? 'અડધો તારો, અડધો મારો!' : 'હવે તારો વારો!';
+    if (last !== 'half') void answer('gu_prasad_yours');
     sfx.play('sparkle');
   }
   async function eatMine(b) { if (over || busy) return; over = true;
-    blessing.textContent = turn % 2 ? 'વહેંચીએ તો મજા વધે!' : 'સૌ સાથે, સૌ ખુશ!';
+    void answer('gu_prasad_liked');
     room.keepPlate(null); sfx.play('munch'); const hearts = Array.from({ length: 5 }, (_, i) => { const n = pictureOf(ART + 'ui/heart.webp', 'nb-prasad-heart'); n.style.left = 42 + i * 4 + '%'; root.append(n); if (!calm) n.animate?.([{ transform: 'translateY(0) scale(.4)', opacity: 1 }, { transform: `translateY(${-120 - i % 3 * 40}px) scale(1.1)`, opacity: 0 }], { duration: 1100, delay: i * 90, fill: 'both' }); return n; }); room.move(b, [{ scale: '1' }, { scale: '1.4' }, { scale: '0' }], { duration: 420, fill: 'forwards' }); await room.wait(420); if (!room.alive) return; sfx.play('munch'); for (const h of ['ba', 'dada']) { room.pose(h, 'cheer', 1500); room.hop(h); } await room.wait(1000); hearts.forEach(n => n.remove()); finish(); }
   function finish() { over = true; room.thinks(null); plate.remove(); for (const who of [...room.people.keys()]) if (!['ba', 'dada', guest].includes(who)) { room.people.get(who).b.remove(); room.people.delete(who); } if (guest && room.people.has(guest)) { const p = room.people.get(guest); p.b.style.visibility = ''; room.settle(guest); } room.rug.classList.remove('is-put-away'); room.offering = false; done?.(); }
   function fly(b, to) { if (calm) return; const a = room.box(b), c = room.box(to); b.style.zIndex = 40; b.animate?.([{ translate: b.style.translate || '0 0' }, { translate: `${c.x + c.w / 2 - a.x - a.w / 2 + (parseFloat(b.style.translate) || 0)}px ${c.y + c.h * .45 - a.y - a.h / 2 + (parseFloat((b.style.translate || '').split(' ')[1]) || 0)}px`, scale: '.7' }], { duration: 330, easing: 'ease-in', fill: 'forwards' }); }

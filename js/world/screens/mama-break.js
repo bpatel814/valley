@@ -69,7 +69,6 @@ export const mamaBreak = {
         <div class="rest-pillow">
           <div class="rest-flower" aria-hidden="true"><i></i></div>
           <h1>Time for a break</h1>
-          <p class="rest-gu" lang="gu">ચાલ, થોડો આરામ કરીએ.</p>
           <p class="mama-break__message">Let’s put the game down and take a slow breath together.</p>
           <button class="mama-break__hear" type="button">${heart}<span>Hear Mama</span></button>
           <p class="mama-break__status" role="status" aria-live="polite"></p>

@@ -6,6 +6,8 @@ import { guest } from './plan.js';
 import { quantity } from './economy.js';
 import { node, image, button, painted, move, happyGuest, fullBox } from './stage.js';
 import { room, grid, number, price, prop, tap, cue, arrow, frame, fits, glow } from './objects.js';
+import { answer, hint } from '../voice.js';
+import { thanks, asksForPicture } from './talk.js';
 
 const bag=shopArt('bag');
 const bagFront=fits(7/52*100,33/78*100,37/52*100,36/78*100);
@@ -23,6 +25,7 @@ export function sell(ui) {
       scanned=true;
       screen.replaceChildren();number(screen,'?',22,8,56,21);
       sfx.play('market_joke');
+      void answer('gu_cat_bag');
       cat.firstChild.src=shopArt('chellar-guilty');
       cat.style.filter='';
       cat.lastChild.hidden=true;
@@ -61,6 +64,7 @@ export function sell(ui) {
     } else {
       prop(root,shopArt('tray'),25,61,48,31);
       for(const cell of grid(root,2,2,32,65,34,21)) image(cell,good);
+      if (p.returns===2) void hint('gu_take_back');
     }
     arrow(root,()=>doIt('next'));
     return;
@@ -89,6 +93,7 @@ export function sell(ui) {
       skip.addEventListener('pointerdown',()=>ui.finishTrip(),{once:true});
       ui.after(540,()=>ui.finishTrip());
     };
+    if (thanks(who)) ui.after(420,()=>void answer(thanks(who)));
     arrow(root,leave);
     return;
   }
@@ -100,7 +105,8 @@ export function sell(ui) {
     const canvas=node(paper,bagFront+';touch-action:none','canvas');
     prop(paper,painted('crayon'),73,43,27,22);
     ui.paper=new Paper(canvas,{marks:s.marks,onChange:m=>{s.marks=m;ui.save();}});
-    if (!s.marks.length && s.plan.length===1 && t.people.length===1) ui.say('mkt_bag_draw');
+    // The grandparents always ask for a picture. For the others it is only a reminder.
+    if (!s.marks.length && (asksForPicture(who) || s.plan.length===1 && t.people.length===1)) ui.say('mkt_bag_draw');
     arrow(root,()=>doIt('give'),'Hand over the bag');
     return;
   }
@@ -252,5 +258,7 @@ export function sell(ui) {
   } else if (ui.action==='ring') {
     const item=excess?holder:bubble;
     move(item,[{filter:'none'},{filter:glow},{filter:'none'}],900);
+    // Dada counted along. He says which way it is out, and slows her down if it keeps happening.
+    if (!t.silent && s.checked) void answer((s.miscounts||0)>=3 ? 'gu_slowly' : excess ? 'gu_too_many' : 'gu_too_few');
   } else if(!s.bag && !s.checked && ui.action!=='undo') ui.say(pack?'mkt_job_ten':'mkt_scan');
 }

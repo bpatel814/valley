@@ -39,9 +39,9 @@ const AGAIN = { house: 'SneezeAct', spider: 'SpiderAgain', cookie: 'ShareAct', i
 const FACES = { rayna: 'gags/five/cone/peek', bear: 'riverlight/bear-reach', cat: 'riverlight/cat-reach', dada: 'people/dada/ordering', daddy: 'people/daddy/ordering', mama: 'people/mama/kite-cheer', veer: 'people/veer/kite-cheer', hiralba: 'people/hiralba/cheer' };
 const LOOK_MS = 3600, PEEK_MS = 2000;
 const COLORS = [
-  ['Red', 'લાલ', GUJARATI_COLOR.red], ['Blue', 'વાદળી', GUJARATI_COLOR.blue],
-  ['Green', 'લીલો', GUJARATI_COLOR.green], ['Orange', 'કેસરી', GUJARATI_COLOR.orange],
-  ['Purple', 'જાંબલી', 'toy_is_purple'], ['Brown', 'કથ્થાઈ', 'toy_is_brown'],
+  ['Red', GUJARATI_COLOR.red], ['Blue', GUJARATI_COLOR.blue],
+  ['Green', GUJARATI_COLOR.green], ['Orange', GUJARATI_COLOR.orange],
+  ['Purple', 'gu_purple'], ['Brown', 'gu_brown'],
 ];
 const el = (cls, tag = 'div') => Object.assign(document.createElement(tag), { className: cls });
 const calm = () => settings.get().reducedMotion || document.documentElement.classList.contains('reduced-motion') || !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -130,7 +130,13 @@ class Along {
     this.seen = new Set(); this.redraw(true);
     requestAnimationFrame(() => this.sheet.classList.add('is-here')); this.setGo();
     if (this.together) this.sayTurn();
-    if (!resume) this.later(520, () => { const key = 'object_' + pic.id; if (turn === this.turn && this.phase === 'draw' && !this.strip?._live && !this.strip?.coach.strokes.length && !speech.isSpeaking() && !this.crayonTime && Object.hasOwn(PHRASES, key)) void speech.say(key); });
+    // Mama asks her to come and draw, once a visit. Then the thing itself is named, if she hasn't begun.
+    else if (!resume) this.later(520, () => {
+      const key = 'object_' + pic.id, named = Object.hasOwn(PHRASES, key);
+      if (turn !== this.turn || this.phase !== 'draw' || this.strip?._live || this.strip?.coach.strokes.length || speech.isSpeaking() || this.crayonTime) return;
+      if (!this.welcomed) { this.welcomed = true; void speech.say('gu_draw_come', named ? { then: key } : undefined); }
+      else if (named) void speech.say(key);
+    });
   }
 
   async switchPicture(pic, ticket = null) {
@@ -174,42 +180,54 @@ class Along {
   nameCrayon(i) {
     // Let the colour she settles on speak once. Scrubbing across the box
     // never builds a queue and a spoken clue has first claim on her ears.
-    const [english, gu, voice] = COLORS[i], turn = this.turn;
+    const [english, voice] = COLORS[i], turn = this.turn;
     const at = this.crayonTime = performance.now();
-    this.tell(gu, english, true);
     this.later(320, () => {
       if (turn !== this.turn || at !== this.crayonTime || this.phase !== 'draw' ||
           !this.album.hidden || this.strip?._live || speech.isSpeaking() ||
           at - (this.lastColorAt ?? -Infinity) < 1750 || this.lastColor === i) return;
-      this.lastColorAt = at; this.lastColor = i; void speech.say(voice);
+      this.lastColorAt = at; this.lastColor = i; this.tell(voice, english, true);
     });
   }
-  tell(gu, english, showPen = false) {
+  /** What Mama says stands on the paper for as long as she is saying it, and no longer. */
+  tell(key, english, showPen = false, was) {
+    if (speech.isSpeaking() || !speech.available(key)) return;
     clearTimeout(this.noteTimer);
-    this.note.textContent = gu;
+    const said = speech.say(key, was && { was }), mine = this.telling = {};
+    this.note.lang = 'gu'; this.note.textContent = PHRASES[key].text.replace(/\.$/, '');
     if (showPen) this.note.prepend(crayon(CRAYONS[this.pen]));
     this.note.setAttribute('aria-label', english);
     this.note.hidden = false;
-    this.noteTimer = this.later(2550, () => { this.note.hidden = true; });
+    void said.then(() => { if (this.telling === mine) this.noteTimer = this.later(350, () => { this.note.hidden = true; }); });
   }
-  sayTurn() {
-    if (this.other) this.tell('હવે મારો વારો!', 'My turn!', true);
-    else this.tell('હવે તારો વારો!', 'Your turn!', true);
+  sayTurn(tries = 60) {
+    const [key, english, was] = this.other ? ['gu_draw_their_turn', 'Now the other one', 'family_mural_family_turn'] : ['gu_draw_your_turn', 'Now your turn', 'mu_turn'];
+    const { turn, edits } = this;
+    this.later(380, () => {
+      if (!this.together || this.turn !== turn || this.edits !== edits || this.phase !== 'draw' || this.strip?._live) return;
+      // She chose it in the picture book: it is said once she is back at her paper.
+      if (this.album.hidden) this.tell(key, english, true, was); else if (tries) this.sayTurn(tries - 1);
+    });
+  }
+  /** After a stroke, once her hand has really come up and nothing else is being said. */
+  soon(fn, ms = 380) {
+    const { turn, edits } = this;
+    this.later(ms, () => { if (this.turn === turn && this.edits === edits && this.phase === 'draw' && !this.strip?._live && this.album.hidden) fn(); });
   }
   // A quiet reminder on the first hand-off in each direction. When they
   // already know to carry on, leave the visible crayon to do the talking.
   handOff() {
     const finished = this.whole && this.pic.id !== 'own';
-    const key = finished ? 'family_mural_saved' : this.other ? 'family_mural_family_turn' : 'mu_turn';
+    const [key, was] = finished ? ['gu_draw_together', 'family_mural_saved'] : this.other ? ['gu_draw_their_turn', 'family_mural_family_turn'] : ['gu_draw_your_turn', 'mu_turn'];
     if (this.passes.has(key)) return;
     this.passes.add(key);
     const turn = this.turn, edits = this.edits;
     this.later(680, () => {
       if (!this.alive || this.turn !== turn || !this.together || this.phase !== 'draw' ||
           this.edits !== edits || this.strip?._live || !this.album.hidden || speech.isSpeaking() ||
-          !Object.hasOwn(PHRASES, key) || performance.now() - (this.lastPass ?? -Infinity) < 4300) return;
+          performance.now() - (this.lastPass ?? -Infinity) < 4300) return;
       this.lastPass = performance.now();
-      void speech.say(key);
+      this.tell(key, PHRASES[was].text, !finished, was);
     });
   }
   usePair(on) {
@@ -226,12 +244,12 @@ class Along {
       if (previous != null) {
         this.other = previous;
         this.pen = this.pair[+previous]; this.ink.pen = CRAYONS[this.pen];
-        this.markPen(); this.sayTurn();
+        this.markPen();
       }
       return;
     }
     if (d.type === 'miss') {
-      if (!this.missed && !this.whole) this.tell('ચાલ, ફરી દોરીએ!', 'Let’s draw that part again');
+      if (!this.missed && !this.whole && (this.misses = (this.misses || 0) + 1) <= 2) this.soon(() => this.tell('gu_draw_again', 'Try it again'));
       this.missed = true;
     }
     const step = d.type === 'step' || d.type === 'free' && this.pic.id === 'own';
@@ -243,11 +261,9 @@ class Along {
       this.shared = true; this.other = !this.other;
       this.pen = this.pair[+this.other]; this.ink.pen = CRAYONS[this.pen];
       this.markPen();
-      if (this.whole && this.pic.id !== 'own') this.tell('આપણે સાથે દોર્યું!', 'We drew it together!');
-      else this.sayTurn();
       this.handOff();
     } else if (this.missed && !this.repaired && d.type === 'step') {
-      this.repaired = true; this.tell('વાહ, સરસ!', 'You tried again and got it!');
+      this.repaired = true; this.soon(() => this.tell('gu_draw_nice', 'You tried again and got it!'));
     }
     this.missed = false;
   }
@@ -334,6 +350,8 @@ class Along {
     const ended = await this.stage.script(() => this.act.play()); this.hint(null);
     if (!this.alive || turn !== this.turn || typeof ended === 'symbol') return;
     this.phase = 'after'; this.root.classList.add('is-after'); this.offer();
+    // Mama has seen what became of her drawing.
+    if (!speech.isSpeaking()) void speech.say(turn % 2 ? 'gu_draw_done' : 'gu_draw_nice');
   }
   hush() { try { speech.cancel?.(); } catch { /* quiet */ } }
   /** Her drawing itself goes to whoever asked: it leaves the scene here, from exactly where it stands. */
@@ -428,7 +446,7 @@ class Along {
     this.tally.textContent = String(n); this.tally.classList.remove('is-new'); void this.tally.offsetWidth; this.tally.classList.add('is-new');
     // Each new ray gets its light immediately. If she draws a burst, say only the
     // standing total when she pauses, never a queue of out-of-date numbers.
-    const turn = this.turn, phase = this.phase, key = 'digit_' + n;
+    const turn = this.turn, phase = this.phase, key = (this.turn % 2 ? 'gu_count_' : 'digit_') + n; // each picture is counted in one language
     const cue = this.countCue = (this.countCue || 0) + 1;
     if (n >= 10 || !Object.hasOwn(PHRASES, key)) return;
     const speak = () => {

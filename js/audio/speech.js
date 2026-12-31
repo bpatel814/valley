@@ -209,6 +209,7 @@ function playElement(src) {
       done = true;
       a.removeEventListener("ended", ended);
       a.removeEventListener("error", failed);
+      a.removeEventListener("timeupdate", moving);
       clearTimeout(timeout);
       resolve(result);
     };
@@ -221,6 +222,9 @@ function playElement(src) {
     };
     // A media promise can remain pending across an interruption.
     const timeout = setTimeout(() => { if (!a.currentTime) failed(); }, 4000);
+    // Once it has moved it did start. A line about four seconds long is just ending when that check comes round.
+    const moving = () => { if (a.currentTime) clearTimeout(timeout); };
+    a.addEventListener("timeupdate", moving);
     a.addEventListener("ended", ended);
     a.addEventListener("error", failed);
     active = {
@@ -296,15 +300,19 @@ async function resolveAndPlay(key, vars, my) {
   const count = /^gu_count_(\d+)$/.exec(key);
   const variant = count && vars?.counter ? (vars.counter === 'dada' ? 'dada_ginti_' : 'ba_ginti_') + count[1] : null;
   const ids = variant && PHRASES[variant]?.text === text ? [variant, key] : [key];
+  // A Gujarati line took over from an English one. If the family has recorded
+  // only the English one, that is still a voice she knows, so it wins.
+  const local = vars?.was && PHRASES[vars.was] ? [...ids, vars.was] : ids;
 
   // (a) a recording made in the app
-  for (const id of ids) for (const sp of speakerOrder(PHRASES[id].speaker)) {
+  for (const id of local) for (const sp of speakerOrder(PHRASES[id].speaker)) {
     const rec = await dbGet("voices", sp + "/" + id);
     if (my !== token) return;
     const b = blobOf(rec);
     if (b) {
       const url = URL.createObjectURL(b);
-      startedSaying(key, sp, "idb", null, text);
+      const own = id === vars?.was;
+      startedSaying(own ? id : key, sp, "idb", null, own ? fill(PHRASES[id].text, vars) : text);
       // A foreground scene may dismiss a stale map prompt synchronously
       // from say:start. Do not give it a new token or start the element.
       if (my !== token) { URL.revokeObjectURL(url); return; }
@@ -378,11 +386,27 @@ function request(key, vars, kind, owner) {
     cancel();
     if (line || song) return null; // a synchronous say:end listener took its turn
   }
+  dropEnglish();
   const item = line = { key, kind };
   item.promise = new Promise(resolve => { item.resolve = resolve; });
-  resolveAndPlay(key, vars, token).catch(() => {}).finally(() => finish(item));
+  resolveAndPlay(key, vars, token).catch(() => {}).finally(() => {
+    const whole = line === item;
+    finish(item);
+    if (whole && vars?.then) thenEnglish(vars, owner);
+  });
   return item.promise;
 }
+
+// A little English after a new Gujarati line, for the first few times she meets it.
+// Only if it was heard to its end, nobody else has started, and her hand is still free.
+let english = 0;
+function dropEnglish() { clearTimeout(english); english = 0; }
+function thenEnglish(vars, owner) {
+  if (line || lastResolutionInfo.key === vars.was || !PHRASES[vars.then]) return;
+  dropEnglish();
+  english = setTimeout(() => { english = 0; if (!line && !song) request(vars.then, undefined, 'hint', owner); }, 320);
+}
+if (typeof document !== "undefined") document.addEventListener?.('pointerdown', dropEnglish, true);
 
 function handDown() {
   if (line?.kind === 'hint') cancel();
@@ -441,6 +465,7 @@ export function hushHint(key) {
 /** Release even a line still looking for its recording. */
 export function cancel() {
   token++;
+  dropEnglish();
   const item = line;
   const a = active;
   active = null;
@@ -522,7 +547,7 @@ export function isSpeaking() { return !!(line || song); }
 
 export const speech = {
   say, praise, retry, letter, word, object, cancel, hushHint,
-  request, available, handDown, beginSong, leave,
+  request, available, handDown, beginSong, leave, dropEnglish,
   get kind() { return song ? 'song' : line?.kind; },
   get current() { return line?.promise; },
   unlock, isUnlocked, isSpeaking, lastResolution, voiceName,

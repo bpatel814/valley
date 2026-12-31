@@ -42,8 +42,7 @@ export function attachAlbum(room, sketch) {
       wax.replaceChildren(...pair.map(c => crayon(c)));
     }
     book.dataset.turn = colors ? String(index) : '';
-    ribbon.lang = colors ? 'gu' : 'en';
-    ribbon.textContent = colors ? (index ? 'મારો વારો' : 'તારો વારો') : 'My book';
+    ribbon.textContent = 'My book';
   };
   room.showBook();
   const drawer = make('da-album'), insides = make('da-album-inner'), pages = make('da-album-pages'), sleeping = [];
@@ -68,7 +67,7 @@ export function attachAlbum(room, sketch) {
   // A little folded curtain. The book on its reverse takes her back to the paper.
   const curtain = make('da-marquee', 'span');
   curtain.innerHTML = '<svg viewBox="0 0 86 62" aria-hidden="true"><rect x="5" y="6" width="76" height="51" rx="6" fill="#4d305f"/><path d="M4 4H82V15Q68 23 61 15Q43 31 25 15Q15 23 4 15Z M5 9H26Q27 26 16 32L24 56L3 58Z M81 9H60Q59 26 70 32L62 56L83 58Z" fill="#bc3f50" stroke="#8b2b41" stroke-width="3"/><path d="M5 34L17 32 M81 34L69 32 M4 5H82" stroke="#ffc35f" stroke-width="5" stroke-linecap="round"/><path d="M43 21L48 30L58 31L51 39L53 50L43 45L33 50L35 39L28 31L38 30Z" fill="#ffdd6c"/></svg>';
-  const label = make('', 'span'); label.lang = 'gu';
+  const label = make('', 'span');
   const next = button('Turn the page', 'next', () => {
     sfx.play('sheet_swish'); page = (page + 1) % (theatre ? SHOWS : spreads).length; paint();
   });
@@ -78,7 +77,7 @@ export function attachAlbum(room, sketch) {
   function paint() {
     showPair();
     title.setAttribute('aria-label', theatre ? 'Back to my sketchbook' : 'Draw for a family show');
-    label.textContent = theatre ? 'મારી ચોપડી' : 'ચાલ, હસીએ!';
+    label.textContent = theatre ? 'My book' : 'A show!';
     title.replaceChildren(theatre ? icon('next/day/book') : curtain, label);
     drawer.classList.toggle('is-show', theatre);
     nums.textContent = [1 + page, (theatre ? SHOWS : spreads).length].join(' / ');
