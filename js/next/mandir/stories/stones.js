@@ -5,7 +5,7 @@ import sfx from '../../../audio/sfx.js';
 
 import { today } from '../../../state/session.js';
 
-import { countGap, predict } from './teller.js';
+import { alsoEnglish, countGap, predict } from './teller.js';
 import { ShowingHand } from '../../hand.js';
 import { paperTaps } from '../../paper-tap.js';
 import { WordCard } from '../../words/card.js';
@@ -273,9 +273,15 @@ export class Shore {
       });
     } else if (writing && !s.draft && !s.word) {
       Promise.resolve(speech.current).then(() => {
-        if (!this.closed && this.card && !this.busy && !s.draft) void tell('stone_write');
+        if (!this.closed && this.card && !this.busy && !s.draft) void tell('stone_write',alsoEnglish('stone_write',this.story.play,this.story));
       });
-    } else if (line) void tell(line);
+    } else if (line) {
+      // “It floated!” is still being said. What came of it waits for that, if she hasn't moved on.
+      const placed=s.placed;
+      Promise.resolve(speech.current).then(() => {
+        if (!this.closed && this.page===s && s.placed===placed && !this.busy) void tell(line);
+      });
+    }
   }
 
   tryLetter(i, wrong, picked) {

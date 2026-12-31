@@ -185,6 +185,16 @@ export function finish(story,day) {
   story.latestOrders=[...(story.latestOrders || []),result].slice(-3);
 }
 
+// Ba tells it all in Gujarati. What there is to do or to answer is said in English too, for her
+// first two of each: rungs 0 to 2 are two tellings apiece. Some only ever come once.
+const NEW={
+  box_choose:()=>true, squirrel_show:()=>true, stone_cat:()=>true, squirrel_wrong:()=>true,
+  stone_write:(p,story)=>story.told<2, box_order:p=>p.rung<=2 && !p.whole,
+  stone_why:p=>p.rung<=1 && !p.whole, squirrel_why:p=>p.rung<=1 && !p.whole, squirrel_gap:p=>p.rung===2 && !p.whole,
+  bridge_both:p=>p.visit<28, bridge_job:p=>p.visit<28,
+};
+export const alsoEnglish=(line,p,story)=>NEW[line]?.(p,story) ? {then:line+'_en'} : undefined;
+
 export function question(p,id='stones') {
   if (p.step==='job') return ['bridge_job','glasses','shoes'];
   if (id==='squirrel') {

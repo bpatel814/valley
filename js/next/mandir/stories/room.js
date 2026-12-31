@@ -10,7 +10,7 @@ import { left } from '../../goes.js';
 import { paperTaps } from '../../paper-tap.js';
 import { STORY_KEY } from './stone.js';
 import { loadBook } from './save.js';
-import { available, begin, afterPlay, finish, names, validBook, titleWord } from './teller.js';
+import { alsoEnglish, available, begin, afterPlay, finish, names, validBook, titleWord } from './teller.js';
 import { item, picture, printStone } from './shore.js';
 import { Squirrel, squirrelPictures } from './squirrel.js';
 import { Shore } from './stones.js';
@@ -81,7 +81,7 @@ class Box {
     else if (!this.book.seen) {
       this.book.seen=true;
       this.save();
-      void tell('box_choose');
+      void tell('box_choose',alsoEnglish('box_choose'));
     }
   }
   open(id) {

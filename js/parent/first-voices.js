@@ -2,7 +2,10 @@ import { textFor } from '../data/phrases.js';
 import { BA_LINES } from '../data/ba-phrases.js';
 import { MANDIR_LINES } from '../data/mandir-phrases.js';
 import { KITE_GUJARATI } from '../data/kite-phrases.js';
-import { FAMILY_TALK } from '../data/valley-guides.js';
+import { FAMILY_TALK, STONE_LINES } from '../data/valley-guides.js';
+
+// Ba's telling, without the English she adds at first.
+const STORIES = Object.fromEntries(Object.entries(STONE_LINES).filter(([, line]) => line.reading));
 
 // Two possible greetings, then what she can carry into Ba's house and the
 // short puja she can do there. Keep the wording and owners from the rooms.
@@ -17,7 +20,7 @@ const familyChecks = {
 };
 
 function familyPrompt(id) {
-  const line = BA_LINES[id] || MANDIR_LINES[id] || KITE_GUJARATI[id] || FAMILY_TALK[id];
+  const line = BA_LINES[id] || MANDIR_LINES[id] || KITE_GUJARATI[id] || FAMILY_TALK[id] || STORIES[id];
   const place = line.place || (id === 'kite_gu_shabash' ? 'Writing' : id.startsWith('dada_ginti_') ? 'Shop' : id.startsWith('ba_') ? 'Ba’s house' : id.startsWith('kite_') ? 'Kite roof' : 'Mandir');
   return {
     key: () => id, label: line.text, place,
@@ -34,7 +37,7 @@ const unused = new Set([
   'mandir_aarti_give', 'kite_gu_shabash',
 ]);
 // The January roof calls six colors by ID as well as the cut, pull and count.
-const later = Object.keys({ ...BA_LINES, ...MANDIR_LINES, ...KITE_GUJARATI, ...FAMILY_TALK })
+const later = Object.keys({ ...BA_LINES, ...MANDIR_LINES, ...KITE_GUJARATI, ...FAMILY_TALK, ...STORIES })
   .filter(id => !thisWeek.includes(id) && !unused.has(id))
   .map(familyPrompt);
 
