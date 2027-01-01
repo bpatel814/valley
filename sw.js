@@ -11,7 +11,7 @@
  * CACHE_VERSION. The worker policy and app bytes both contribute to the version.
  */
 
-const CACHE_VERSION = "ac2b03286709";
+const CACHE_VERSION = "074c89160662";
 const PRECACHE_NAME = `rv-precache-${CACHE_VERSION}`;
 const RUNTIME_NAME = `rv-runtime-${CACHE_VERSION}`;
 const RUNTIME_MAX = 60; // LRU cap on lazily fetched voices and art
@@ -7920,8 +7920,8 @@ const PRECACHE_REVISIONS = {
   "./css/water-garden.css": "d3fe8dce39f5",
   "./css/way-back.css": "300993586389",
   "./css/word-alive.css": "3d0370737445",
-  "./demo.html": "23af9f9d802c",
-  "./index.html": "c402faec8b56",
+  "./demo.html": "bc54946d560f",
+  "./index.html": "f0fea485d50f",
   "./js/app.js": "23881e654caf",
   "./js/audio/ending-sounds.js": "440e239d6aac",
   "./js/audio/music.js": "3ef7b5a58faa",
@@ -8248,9 +8248,9 @@ const PRECACHE_REVISIONS = {
   "./js/next/ladder.js": "97f6c99869eb",
   "./js/next/mandir/aarti/altar.js": "937800bca7b6",
   "./js/next/mandir/aarti/puja.js": "16e11d48ff57",
-  "./js/next/mandir/aarti/room.js": "9f7f8f564f53",
+  "./js/next/mandir/aarti/room.js": "165da3d82953",
   "./js/next/mandir/aarti/save.js": "c24575a0a060",
-  "./js/next/mandir/aarti/sing.js": "8c22fc9ca95b",
+  "./js/next/mandir/aarti/sing.js": "f3ef6a116d32",
   "./js/next/mandir/stories/pages.js": "c9aacf781cc5",
   "./js/next/mandir/stories/pebbles.js": "862a466d973d",
   "./js/next/mandir/stories/room.js": "8b5c1bccf9ea",

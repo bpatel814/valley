@@ -262,7 +262,8 @@ export function openMandir(host, onBack, { from, after, pending, waiting } = {})
       show();
       if (!settled) {
         guest();
-        if (!readyToSay) void voice.answer('mandir_prasad');
+        await song.rest(); // their line ends before Ba speaks
+        if (!closed && !readyToSay) void voice.answer('mandir_prasad');
       }
     } catch { blocked(); }
   }
